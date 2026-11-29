@@ -388,10 +388,11 @@ A research task with a decision as output; it gates the analyzer design.
 ## Spec 010: Spike — History Ref Across Providers
 
 ### Purpose
-Decide between an orphan branch and a custom ref (`refs/xping/history`) and verify push/fetch, CI-trigger exclusion and branch protection on all three providers (pre-spec §5, §11.7).
+Verify the default history branch `xping-history` (decided, Q15) on all three providers: push/fetch, CI-trigger exclusion, branch protection and clone growth (pre-spec §5, §11.7).
 
 ### Scope
-- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push a custom ref with the job token; fetch `--depth=1`; does the push trigger CI; can branch protection exclude it; is it cloned by default.
+- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push the `xping-history` orphan branch with the writer credential; fetch `--depth=1`; does the push trigger CI and how to exclude it.
+- In: clone growth: measure the size a year of history adds to a fresh `git clone` (pruned run files stay in git history), and check that a negative refspec (`git config --add remote.origin.fetch '^refs/heads/xping-history'`, git ≥ 2.29) keeps it out of developer clones.
 - In: the minimal permissions per provider (feeds Spec 043 and docs).
 - In: history trust (Q7). On each provider, can the history ref be written only by a credential that only default-branch pipelines can read? GitHub: environment secret (deploy key or app token) limited to the default branch, with `GITHUB_TOKEN` blocked from the ref by a ruleset. GitLab: protected CI/CD variable plus a protected history branch. ADO: variable group with a branch check plus ref permissions. Can a PR job's token be stopped from pushing the ref?
 - Out: store implementation.
@@ -400,7 +401,7 @@ Decide between an orphan branch and a custom ref (`refs/xping/history`) and veri
 None.
 
 ### Architectural decisions
-- Default ref name and type. Constrains Specs 006, 026, 043.
+- Default (decided, Q15): orphan branch `xping-history`, configurable via `history.ref`. A custom ref (`refs/xping/history`) was rejected: GitHub rulesets and GitLab protected branches cover branches and tags only, and ADO may not accept it, so the Q7 writer-credential defence would not hold. The cost is clone size, measured here.
 
 ### Complexity
 S
@@ -875,6 +876,7 @@ The default, durable store: read history from and write to a ref in the customer
 
 ### Scope
 - In: read: fetch `--depth=1` of the history ref into a temp location without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
+- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch.
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).
@@ -1395,7 +1397,7 @@ Writes source code; its own safety review and goldens.
 One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
-- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the history ref, block the job token from it (Q7). The scheduled job runs `history verify` before `compact`.
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). The scheduled job runs `history verify` before `compact`.
 - Out: changing CI provider settings via API.
 
 ### Dependencies
@@ -2179,7 +2181,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. | 012, 033, 042 |
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
 | Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
-| Q15 | **Default history ref** — orphan branch `xping-history` (in the sample config) or `refs/xping/history` (pre-spec §11.7)? | 010 → 006, 026, 043 |
+| Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
 | Q16 | **Retries in history** — does a pass-on-retry count as a pass, a fail, or a separate "flaky" outcome in baselines? | 006, 025 |
 | Q17 | **Test + production changed together** — "treat differently" how: lower severity, different wording, or never block? Also decides the "expected value changed, same strength" signal and updated snapshot files (from Q9): flag them when only the test changed? | 019, 028–031 |
 | Q18 | **Agent vs human policy** — config shape, and what happens with "unknown" authorship? Signals are spoofable: can a policy ever be *lower* for humans? | 005, 019, 050 |

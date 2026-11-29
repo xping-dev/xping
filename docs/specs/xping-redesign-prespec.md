@@ -120,7 +120,7 @@ Xping: `XP005` — one test fails 6.1% on main and is unrelated to the diff (re-
 ║ scheduled: xping compact ─► stats/ rollup, prune raw > N days              ║
 ╚════════════════════════════════════════════════════════════════════════════╝
 
-xping-history (orphan branch or custom ref, in customer repo)
+xping-history (orphan branch in the customer repo)
 ├── meta.json                              schema version, retention
 ├── runs/YYYY/MM/<sha>-<runid>.json.gz     one immutable file per run
 └── stats/tests.json.gz                    lifetime counters + last-N window (what PRs read)
@@ -277,7 +277,7 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 ### Technical
 5. **Roslyn performance — biggest technical risk.** Full MSBuild workspace load can take minutes. Options: syntax-level analysis + heuristics; semantic model only for changed files using reference assemblies from existing build output; reading the binlog. Prototype early.
 6. **Fork PRs & security.** Comments need write tokens; fork PRs get read-only. Avoid `pull_request_target` ("pwn requests"). Safe design: check runs read-only and uploads findings as an artifact; a trusted job (`workflow_run` on GitHub) posts it with `xping comment --from`. The artifact is untrusted (the fork can edit the workflow that made it): the target PR comes only from the trusted event, and the content is validated and escaped. v1: fork PRs on every provider get the CI-native summary only; GitLab and ADO stay that way (fork pipelines run without the parent's secrets).
-7. **History branch side effects:** every `git clone` downloads it → consider a custom ref (`refs/xping/history`, not fetched by default; verify all three providers accept it); pushes can trigger CI (exclude); anyone with push can poison baselines → restrict writes by branch (writer credential, §5), never let history lower a finding (it only adds evidence), and run `xping history verify` (append-only, stats match runs) before every `compact`.
+7. **History branch side effects:** every `git clone` downloads it → keep it a branch anyway (only branches can be protected for the writer credential on all three providers), measure clone growth, and document a negative refspec (`^refs/heads/xping-history`) for developers; pushes can trigger CI (exclude); anyone with push can poison baselines → restrict writes by branch (writer credential, §5), never let history lower a finding (it only adds evidence), and run `xping history verify` (append-only, stats match runs) before every `compact`.
 8. **Monorepos, sharding, matrix builds:** merge results from parallel jobs before checking; baselines per environment.
 9. **History requirements:** backfill (ADO Test Results API, GitLab JUnit reports per pipeline, GitHub artifacts ~90-day default retention); confidence on every history verdict ("12 runs: low confidence" vs "412 runs"), fall back to diff-only wording below threshold; default-branch only.
 
