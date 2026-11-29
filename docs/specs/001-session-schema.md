@@ -1,6 +1,12 @@
+---
+spec: "001"
+status: done
+depends_on: []
+---
+
 # Spec 001: Session Schema v1
 
-> Status: done · 2026-11-29 · built in #16 (model), #17 (signature), #18 (importer contract)
+> Built in #16 (model), #17 (signature), #18 (importer contract); done 2026-11-29. Follow-ups: `FU-0001`–`FU-0003` in [`followups/backlog.yml`](followups/backlog.yml).
 > Scope settled in [`work-breakdown.md`](work-breakdown.md#spec-001-session-schema-v1) (PR #14). This file says exactly what to build.
 > Contract: [`schema/session.schema.json`](../../schema/session.schema.json). Projects: `Xping.Session`, `Xping.Evidence` (importer contract), `Xping.Core` (diagnostics).
 

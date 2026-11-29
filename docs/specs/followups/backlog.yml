@@ -1,0 +1,41 @@
+# Follow-ups: valid findings that belong to another spec or a later phase. Format and lifecycle:
+# tools/docs/specs/001-spec-runner.md §9. Ordered by id. Only humans set status: wontfix.
+
+- id: FU-0001
+  from: { spec: "001", phase: 3, pr: 18, finding: null }
+  target_spec: "024"
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: false
+  summary: >-
+    Environment-key parts are not escaped, so job "a[b]" keys like job "a" on matrix leg "b", and a
+    job named "linux-x64/test" on an unknown runner like job "test" on linux x64. The interim rule
+    is EnvironmentKey in Xping.Session (TODO(spec 024)); the real algorithm must make parts unambiguous.
+  created: 2026-11-29
+
+- id: FU-0002
+  from: { spec: "001", phase: 2, pr: 17, finding: null }
+  target_spec: "020"
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: false
+  summary: >-
+    Replace the hand-written signature fixtures in samples/signatures (jvm junit5-surefire,
+    junit5-gradle, kotlin-lambdas, caused-by, native-method, java8-lambda; python pytest-long,
+    pytest-short; javascript jest, mocha, vitest; none go-panic) with output captured from the real
+    runners' JUnit XML. A changed hash means the dialect rules need fixing, not the fixture.
+  created: 2026-11-29
+
+- id: FU-0003
+  from: { spec: "001", phase: 3, pr: 18, finding: null }
+  target_spec: "038"
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: false
+  summary: >-
+    Map an import error diagnostic (ImportResult.HasErrors) to exit code 2 (ExitCodes.InputError)
+    in xping check, and print the diagnostics. Spec 001 §7 requires it; no command imports yet.
+  created: 2026-11-29

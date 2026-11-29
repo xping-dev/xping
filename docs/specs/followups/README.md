@@ -1,4 +1,10 @@
-# Follow-ups for other repositories
+# Follow-ups
+
+| File | What | Format |
+|---|---|---|
+| [`backlog.yml`](backlog.yml) | Follow-ups from spec work: valid findings that belong to another spec or a later phase, each with the spec it targets. Added in the PR that found them; picked up when the target spec's phase starts. | `tools/docs/specs/001-spec-runner.md` §9 |
+
+## Drafts for other repositories
 
 Drafts prepared in Phase 5 of [the migration plan](../migration-plan.md). Nothing here has been applied to another repository yet.
 
