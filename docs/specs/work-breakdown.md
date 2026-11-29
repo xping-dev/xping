@@ -1,6 +1,6 @@
 # Xping Redesign Work Breakdown
 
-> Status: draft · 2026-11-27
+> Status: draft · 2026-11-27 · all open questions (Q1–Q30) decided 2026-11-29
 > Source: [`xping-redesign-prespec.md`](xping-redesign-prespec.md) (the "pre-spec"). Current repo state: [`migration-plan.md`](migration-plan.md).
 > This file splits the pre-spec into implementation specs. It does not specify behaviour in detail. Each `Spec NNN` below becomes its own file under `docs/specs/` before an agent implements it.
 
@@ -679,6 +679,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 ### Scope
 - In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
+- In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
@@ -1530,7 +1531,8 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
   - Command killed by a signal: 128 + n (Ctrl+C → 130, matching `Cancelled`).
   - Command never ran, following `env`/`timeout`/`nice`: 64 bad `capture` arguments, 126 found but not executable, 127 not found. 126 and 127 are new entries in `ExitCodes.cs`, used only by `capture`.
 - In: `.xping/capture/summary.json` with the command's exit code and attempt count, so `check` reads facts instead of guessing from the process exit.
-- Out: CI-level re-runs ("Re-run failed jobs", Spec 082); letting proven-flaky tests pass (Q30).
+- Out: CI-level re-runs ("Re-run failed jobs", Spec 082).
+- Out, permanently (Q30, decided): letting proven-flaky tests pass. No option, flag or policy makes a pass on re-run change the exit code.
 
 ### Dependencies
 001, 002, 005, 020–022, 023, 081.
@@ -2313,4 +2315,4 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q27 | ~~**Weakening outside test code**~~ — **Decided 2026-11-29:** in scope as XP010 `pipeline-weakened` (Spec 086, category `pipeline`, warn): a fixed pattern list for pipeline YAML, test config and build files, diff-only. Xping can't guard its own step, so `init` sets up a required status check. Milestone M4. | 004, 011, 043, 086 |
 | Q28 | ~~**PR description claims**~~ — **Decided 2026-11-29:** in v1. GitHub event file and GitLab predefined variables give the PR text without an API call; ADO uses the PR API when a token is configured; commit messages work everywhere, incl. `--local`. Keyword match, untrusted and escaped; a claim adds evidence, never changes the level. | 008, 030, 047, 048, 049 |
 | Q29 | ~~**`capture` exit codes**~~ — **Decided 2026-11-29:** transparent wrapper, documented as the exception in `exit-codes.md`. The command's code passes through exactly; signals give 128 + n; when the command never ran: 64 bad arguments, 126 not executable, 127 not found (new in `ExitCodes.cs`, `capture` only). `.xping/capture/summary.json` records the code and attempts. | 080 |
-| Q30 | **Proven-flaky passes** — should a policy ever let a test that failed and then passed on re-run turn the build green? Proposed: not in v1; opt-in later at most. | 080, 019 |
+| Q30 | ~~**Proven-flaky passes**~~ — **Decided 2026-11-29: no, and not planned.** It would quietly weaken the safety net inside Xping, break Q29 (transparent exit code) and Q20 (never flips red/green over test failures), and make Xping a retry tool. Teams that want auto-retry use framework retries, which Xping records as evidence. If paying teams ask for quarantine, it becomes a separate feature: a reviewed list in `.xping.yml` with reason and expiry, never `capture` behaviour. | 019, 080 |
