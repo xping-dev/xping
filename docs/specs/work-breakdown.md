@@ -1525,13 +1525,18 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
 - In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xping-rerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
+- In: exit codes (Q29, decided). `capture` is a transparent wrapper and the documented exception in `exit-codes.md`:
+  - Command ran: its exit code exactly (`dotnet test` 1, `pytest` 5 "no tests collected", …), never mapped.
+  - Command killed by a signal: 128 + n (Ctrl+C → 130, matching `Cancelled`).
+  - Command never ran, following `env`/`timeout`/`nice`: 64 bad `capture` arguments, 126 found but not executable, 127 not found. 126 and 127 are new entries in `ExitCodes.cs`, used only by `capture`.
+- In: `.xping/capture/summary.json` with the command's exit code and attempt count, so `check` reads facts instead of guessing from the process exit.
 - Out: CI-level re-runs ("Re-run failed jobs", Spec 082); letting proven-flaky tests pass (Q30).
 
 ### Dependencies
 001, 002, 005, 020–022, 023, 081.
 
 ### Architectural decisions
-- Exit-code pass-through vs the `ExitCodes` contract: a wrapped command's 1 is not Xping's "Blocked" (Q29).
+- Pass-through, not mapping (Q29): mapping test failures to one Xping code would lose the runner's own meanings that CI scripts rely on.
 - Re-running a test alone can make an order-dependent test pass. The evidence records "passed when re-run alone", so XP005 says "order-dependent", not "flaky, unrelated".
 - Default attempt count and caps, measured against the CI time they add.
 
@@ -1543,6 +1548,7 @@ M
 - A test that fails on every attempt yields three failing attempts with the same failure signature.
 - An unknown runner gives one run, a diagnostic and the original exit code.
 - Caps are respected, and output is passed through unchanged.
+- Exit codes: a fake runner exiting 5 gives 5; a missing command gives 127; a non-executable file gives 126; a runner killed by SIGTERM gives 143; bad arguments give 64. The exit-code sync test covers 126 and 127.
 
 ### Risks
 - Extra CI time; re-runs of tests with side effects (shared databases).
@@ -2306,5 +2312,5 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q26 | ~~**Paid code in a private repo**~~ — **Decided 2026-11-29:** no runtime plugins (they would freeze `IRule` and the facts model as public API and load DLLs in CI). Dashboard and audit reports are separate tools over public contracts. Rule packs ship in a paid build `xping-pro`, composed in the private repo from the OSS packages plus paid rules, with the license check. v1 only keeps rule registration in one place in `Xping.Cli`. Built after ~10 teams. | 018, 075, 076 |
 | Q27 | ~~**Weakening outside test code**~~ — **Decided 2026-11-29:** in scope as XP010 `pipeline-weakened` (Spec 086, category `pipeline`, warn): a fixed pattern list for pipeline YAML, test config and build files, diff-only. Xping can't guard its own step, so `init` sets up a required status check. Milestone M4. | 004, 011, 043, 086 |
 | Q28 | ~~**PR description claims**~~ — **Decided 2026-11-29:** in v1. GitHub event file and GitLab predefined variables give the PR text without an API call; ADO uses the PR API when a token is configured; commit messages work everywhere, incl. `--local`. Keyword match, untrusted and escaped; a claim adds evidence, never changes the level. | 008, 030, 047, 048, 049 |
-| Q29 | **`capture` exit codes** — it passes through the wrapped command's exit code, so 1 means "tests failed", not Xping's "Blocked". Document it as an exception in `exit-codes.md`, or map test failures to a new code? | 080 |
+| Q29 | ~~**`capture` exit codes**~~ — **Decided 2026-11-29:** transparent wrapper, documented as the exception in `exit-codes.md`. The command's code passes through exactly; signals give 128 + n; when the command never ran: 64 bad arguments, 126 not executable, 127 not found (new in `ExitCodes.cs`, `capture` only). `.xping/capture/summary.json` records the code and attempts. | 080 |
 | Q30 | **Proven-flaky passes** — should a policy ever let a test that failed and then passed on re-run turn the build green? Proposed: not in v1; opt-in later at most. | 080, 019 |
