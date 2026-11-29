@@ -1,0 +1,338 @@
+# Spec 001: Session Schema v1
+
+> Status: draft · 2026-11-30
+> Scope settled in [`work-breakdown.md`](work-breakdown.md#spec-001-session-schema-v1) (PR #14). This file says exactly what to build.
+> Contract: [`schema/session.schema.json`](../../schema/session.schema.json). Projects: `Xping.Session`, `Xping.Evidence` (importer contract), `Xping.Core` (diagnostics).
+
+## 1. Summary
+
+A session is one producer's record of one test run: one input file, one SDK run, or one `xping capture` attempt. Importers write it, history projects it (Spec 006) and rules read it. This spec fixes:
+
+- the v1 JSON shape and the C# model behind it;
+- the failure signature algorithm (version 1);
+- how v0 files are read;
+- the `IEvidenceImporter` contract and the first diagnostic codes.
+
+Three values are **stored, never recomputed when read**: the identity key, the environment key and the failure signature. The raw inputs may be gone (history keeps no text), may not be recomputable (`--env` override), and history is grouped by these values.
+
+## 2. Conventions
+
+| Topic | Rule |
+|---|---|
+| Names | camelCase properties, camelCase enum values. |
+| Timestamps | ISO 8601, UTC, `Z` suffix (`2026-11-30T09:15:02.123Z`). |
+| Durations | `…Ms` properties: a non-negative JSON number of milliseconds, up to 4 decimals (tick precision). Not .NET `TimeSpan` strings: teams query these files from any language. |
+| Unknown vs absent | Absent means the producer didn't know. Never write `"unknown"`, `""`, `0` or `null` as a placeholder. Explicit "none" values exist only where none differs from unknown (`timeoutBudget.kind: infinite`). |
+| `null` | Readers treat `null` as absent. Writers never write it. |
+| Unknown properties | Readers ignore them. Unknown enum values in a newer minor are read as absent, never as an error. |
+| Sensitive fields | Marked in the schema with `"x-xping-sensitive": true`. Any writer whose output leaves the machine (history, artifacts, PR comments) drops them. |
+| Case | Writers emit exact property names. Readers match them case-insensitively (hand-edited files, v0 from the SDK). |
+
+## 3. Document
+
+### 3.1 Session
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `schemaVersion` | string `"major.minor"` | yes | `"1.0"`. See §5. Written first. |
+| `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-session` (this library's default). |
+| `sessionId` | string (uuid) | yes | |
+| `startedAt` | timestamp | yes | |
+| `endedAt` | timestamp | | |
+| `state` | enum | yes | `complete` or `partial` (the run stopped early: crash, cancel, killed shard). |
+| `run` | object | | §3.2. Absent for local runs. |
+| `environment` | object | | §3.3. Absent only in files the SDK wrote outside CI; every importer sets it (§7). |
+| `executions` | array | yes | §3.4. May be empty. |
+
+### 3.2 `run`
+
+Where the session came from in CI. Filled from `ProviderContext` (Spec 008). The CLI's values win over the file's.
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `provider` | enum | yes | `gitHub`, `gitLab`, `azureDevOps`. |
+| `repository` | string | | As the provider names it: `owner/name`, `group/sub/project`, `org/project/repo`. |
+| `runId` | string | | Provider's pipeline/workflow run id. String, because ADO and GitLab ids are not all numeric-safe. |
+| `runAttempt` | integer ≥ 1 | | CI-level re-run number ("Re-run failed jobs"). |
+| `commitSha` | string | | The commit actually checked out and tested. On GitHub PRs that is the merge commit (`GITHUB_SHA`). |
+| `branch` | string | | The branch the run belongs to; for PRs the head branch. |
+| `pullRequest` | object | | `{ number, baseBranch, headBranch }`. No author: authorship comes from the provider API at check time (Q18). |
+
+No job fields: the job is part of the environment.
+
+### 3.3 `environment`
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent. |
+| `keySource` | enum | yes | `auto` or `override` (`--env`, `.xping.yml`). |
+| `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key. |
+| `runnerClass.os` | enum | | `linux`, `windows`, `macos`. |
+| `runnerClass.arch` | enum | | `x64`, `x86`, `arm64`, `arm`. |
+| `runnerClass.image` | string | | Hosted image, e.g. `ubuntu24` (GitHub `ImageOS`). |
+| `runnerClass.pool` | string | | ADO agent pool. |
+| `runnerClass.tags` | string[] | | GitLab runner tags, sorted ordinal. |
+| `job` | object | | `{ name, matrixLeg }`. Part of the key. |
+| `runner` | object | | `{ name, type, cpuCount }`. Information only, not part of the key (Q4). |
+| `runner.name` | string | | **Sensitive.** |
+| `runner.type` | enum | | `hosted`, `selfHosted`. |
+| `runner.cpuCount` | integer ≥ 1 | | |
+
+### 3.4 Execution
+
+One run of one test. A retried test appears once per attempt.
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `identity` | object | yes | §3.5. |
+| `target` | string | | Build target of the test binary when one job runs a project for several targets (`net8.0`). Language-neutral and optional: a Python matrix varies the interpreter per job leg instead. |
+| `attempt` | object | yes | §3.6. |
+| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`. |
+| `durationMs` | number | | |
+| `startedAt` | timestamp | | End time is `startedAt + durationMs`. |
+| `timeoutBudget` | object | | `{ kind: "declared", ms }` or `{ kind: "infinite" }`. Absent: unknown. |
+| `failure` | object | | §3.7. Only on `failed` and `timeout`; may be absent there too (JUnit without a message). |
+
+### 3.5 `identity`
+
+All values are opaque strings here. Spec 002 defines how `key`, `keyKind`, `caseId` and `caseIdSource` are built.
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `key` | string | yes | The join key for history. Stored. |
+| `keyKind` | enum | yes | `fingerprint` or `fqn`. |
+| `fingerprint` | string | | `[TestFingerprint]` value, as written. |
+| `fullyQualifiedName` | string | yes | `Namespace.Class.Method`, as written by the producer. |
+| `concreteClass` | string | | The class the test ran on, when it differs from the declaring class (inherited tests). |
+| `caseId` | string | | One case of a parameterized test. |
+| `caseIdSource` | enum | | `producer` (exact, from the SDK) or `displayName` (derived). |
+| `displayName` | string | | Raw, as the producer gave it (Q13). |
+| `assembly` | string | | Test assembly or project name. |
+| `source` | object | | `{ file, line }`. `file` is repo-relative with `/` separators. |
+
+Until Spec 002 lands, the builder sets `key = fingerprint ?? fullyQualifiedName`, plus `#case:<caseId>` when there is a case ID. That interim rule is marked `TODO(spec 002)` in the code.
+
+### 3.6 `attempt`
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `number` | integer ≥ 1 | yes | This test's runs in this job, counting from 1. |
+| `origin` | enum | yes | `initial`, `frameworkRetry`, `xpingRerun`. |
+| `retryAttribute` | string | | Retry attribute name, when the framework gives one. |
+
+- SDK-observed retries are `frameworkRetry`; `producer` says who saw them.
+- `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent".
+- A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. XP005 orders evidence by `run.runAttempt` → `origin` → `number`.
+
+### 3.7 `failure`
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `exceptionType` | string | | Full type name as reported. |
+| `message` | string | | Raw. **Sensitive.** |
+| `stackTrace` | string | | Raw. **Sensitive.** |
+| `site` | enum | | `testBody`, `testSetup`, `testTeardown`, `fixtureSetup`, `fixtureTeardown`, `assemblySetup`, `assemblyTeardown`. Absent: unknown. |
+| `signature` | object | | §4. Absent when there is nothing to sign. |
+
+### 3.8 Signature object
+
+| Property | Type | Req. | Notes |
+|---|---|---|---|
+| `version` | integer | yes | `1`. |
+| `hash` | string | yes | 16 lowercase hex characters. |
+| `quality` | enum | yes | `full` (user frames found) or `degraded` (framework frames only, or no frames). |
+| `exceptionType` | string | | Copy of `failure.exceptionType`, trimmed. |
+| `site` | enum | | Copy of `failure.site`. Not part of the hash. |
+
+The copies let the history projection, which keeps only the signature, still say "NullReferenceException in setup". Neither is sensitive.
+
+### 3.9 Sensitive fields
+
+Exactly: `failure.message`, `failure.stackTrace`, `environment.runner.name`. A test keeps this list and the schema in sync (§10).
+
+## 4. Failure signature, version 1
+
+The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, moved to `Xping.Session` and written down here so other implementations can match it. The golden fixtures (§9) are the reference; this prose explains them.
+
+**Input:** `outcome`, `failure.exceptionType`, `failure.message`, `failure.stackTrace`.
+
+1. **Exception type:** trimmed. Empty or whitespace counts as absent.
+2. **Message**, normalized:
+   1. `\r\n` and `\r` become `\n`.
+   2. Cut to 4 096 characters.
+   3. Whitespace runs become one space; trim.
+   4. Quoted literals (`"…"`, `'…'`) with no digit, URI or path are copied through as they are, case kept. A quoted literal that is only a path becomes `"<path>"` (same quote). Other quoted literals are treated like the text around them.
+   5. The text between literals has these replaced, in this order: GUIDs → `<guid>`; URIs → `<uri>`; paths (two or more segments, Windows or Unix) → `<path>`; ISO timestamps, dates, clock times → `<time>`; `0x…` and runs of 16+ hex digits → `<hex>`; numbers not part of an identifier (`Nullable`1`, `SHA256` stay) → `<num>`. Then it is lowercased (invariant).
+3. **Frames** from the stack trace:
+   1. A frame line is matched by shape, not by the localized words: a word, an identifier with a dot, an argument list, then nothing or a location ending `:<word> <number>`. Other lines are skipped.
+   2. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) are rewritten to the declared method. Generic arity stays.
+   3. A frame is a framework frame if it starts with one of the roots in `FrameworkNamespaces` (assertion and mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_`).
+   4. Keep the first 5 user frames. If there are none, keep the first 5 framework frames and mark the result degraded.
+4. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`.
+5. **Canonical string:** `("timeout" US, if outcome is timeout)` + exceptionType + US + message + US + frames joined by RS, where US = U+001F and RS = U+001E. Neither can occur in the parts.
+6. **Hash:** SHA-256 over UTF-8; the first 8 bytes as lowercase hex.
+7. **Quality:** `full` when user frames were found; otherwise `degraded`. Non-.NET traces (Python, Java) don't match the frame shape and come out `degraded`, so they match on exception type and message only.
+
+**Versioning.** Signatures are compared only within one `version`. Any change to steps 1–7 or to the framework roots bumps the version. Stored hashes are never rewritten. After a bump, older history stops matching until new runs build up.
+
+**Removed with this:** the "unsignable" hash that mixed in the test fingerprint, `errorMessageHash`, `stackTraceHash`, and `ITestIdentityGenerator.GenerateErrorMessageHash` / `GenerateStackTraceHash`.
+
+## 5. Versioning and reading
+
+- `SessionSchema.Current` = `1.0`. `schemaVersion` matches `^\d+\.\d+$`.
+- **Additive only within a major:** new optional properties, new enum values. Anything else is a new major, a new schema file, and a reader for the old one.
+- `SessionDocument.Read`:
+  - no `schemaVersion` → v0, upgraded through `LegacySessionImporter` (§6);
+  - major 1, any minor → read; unknown properties and enum values ignored;
+  - newer major → `UnsupportedSchemaVersionException`;
+  - anything else (integer `1` from draft dev builds, garbage) → `JsonException`. There is no migration for draft files.
+- The writer emits `1.0` only.
+
+## 6. Reading v0
+
+v0 is the format `Xping.Sdk.Core` 1.0.0-rc.x wrote (no `schemaVersion`; sample: `tests/Xping.Session.Tests/Serialization/TestData/afbba725-….json`). `LegacySessionImporter` maps it as follows and drops everything else.
+
+| v0 | v1 |
+|---|---|
+| `sdkVersion` | `producer = { xping-sdk-dotnet, sdkVersion ?? "0.0.0" }` |
+| `sessionId`, `startedAt`, `endedAt` | same |
+| `sessionState` `finalized` | `state: complete` |
+| `sessionState` `initial` / `partial` | `state: partial` |
+| no `sessionState` | `complete` if `endedAt` is present, else `partial` |
+| `pullRequestContext.platform` | `run.provider` (`unknown` → no `run`) |
+| `pullRequestContext.repositoryOwner` + `repositoryName` | `run.repository` = `owner/name` |
+| `pullRequestContext.commitSha` | `run.commitSha` |
+| `pullRequestContext.pullRequestNumber`, `baseBranch`, `headBranch` | `run.pullRequest` |
+| `environmentInfo.machineName` | `environment.runner.name` |
+| `environmentInfo.customProperties.Platform` | `environment.runnerClass.os` (lowercased; `osx` → `macos`) |
+| `environmentInfo.customProperties.ProcessorArchitecture` | `environment.runnerClass.arch` (lowercased) |
+| `environmentInfo.customProperties.ProcessorCount` | `environment.runner.cpuCount` |
+| — | `environment.key` per the interim rule (§3.3), `keySource: auto` |
+| `identity.testFingerprint` / `identity.testId` | `identity.fingerprint` |
+| `identity.fullyQualifiedName`, `assembly`, `displayName`, `sourceFile`, `sourceLineNumber` | same / `source` |
+| `identity.parameterHash` | `identity.caseId`, `caseIdSource: producer` |
+| — | `identity.key`, `keyKind` per the interim rule (§3.5) |
+| `retry.attemptNumber` | `attempt.number` (absent → 1) |
+| — | `attempt.origin`: `frameworkRetry` if `number > 1`, else `initial` |
+| `retry.retryAttributeName` | `attempt.retryAttribute` (empty → absent) |
+| `outcome` | same |
+| `duration` (TimeSpan) | `durationMs` |
+| `startTimeUtc` | `startedAt` |
+| `timeoutBudget` + `timeoutBudgetSource` | `timeoutBudget` (`infinite` → `{kind: infinite}`) |
+| `exceptionType`, `errorMessage`, `stackTrace` | `failure.exceptionType`, `message`, `stackTrace` |
+| `site` | `failure.site` (`unknown` → absent) |
+| — | `failure.signature`, computed from the mapped text |
+
+Dropped: `assemblies`, `quickStatistics`, `statisticsByAssembly`, `executionId`, `testName`, `endTimeUtc`, `metadata`, `testOrchestrationRecord`, the rest of `retry`, `errorMessageHash`, `stackTraceHash`, `stackTraceOmitted`, `failureSiteMember`, `identity.namespace` / `className` / `methodName`, and `environmentInfo.operatingSystem` / `runtimeVersion` / `framework` / `environmentName` / `isCIEnvironment` / `utcOffset` / `timeZoneId` and other custom properties.
+
+## 7. Importer contract (`Xping.Evidence`)
+
+```csharp
+public interface IEvidenceImporter
+{
+    EvidenceFormat Format { get; }
+
+    // head: the first 4 KiB of the file. Used for --results auto-detect; must not throw.
+    bool CanRead(string path, ReadOnlyMemory<byte> head);
+
+    Task<ImportResult> ImportAsync(string path, ImportContext context, CancellationToken cancellationToken);
+}
+
+public sealed record ImportContext(RunContext? Run, SessionEnvironment Environment, TimeProvider Clock);
+
+public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
+```
+
+- **Stamping:** every session gets `run` and `environment` from the context. A value in the file is used only when the context has none (`Run` is null in local runs).
+- **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
+- **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
+- **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. The command maps an `error` on an input to exit code 2.
+- Stryker (Spec 068) is not covered; it gets its own contract.
+
+## 8. Diagnostics (`Xping.Core`)
+
+```csharp
+public sealed record Diagnostic(string Code, DiagnosticSeverity Severity, string Message, string? File = null, int? Line = null);
+
+public enum DiagnosticSeverity { Info, Warning, Error }
+```
+
+- Codes are defined once in `src/Xping.Core/Diagnostics/DiagnosticCodes.cs` and documented in `docs/reference/diagnostics.md`. A test keeps them in sync, as for exit codes. Codes are never reused.
+- Diagnostics are never findings, never block, and can't be suppressed (Q19). Spec 007 serializes them.
+
+| Code | Name | Severity | When |
+|---|---|---|---|
+| XPD001 | `InputFormatUnknown` | error | No importer can read the file. |
+| XPD002 | `InputUnreadable` | error | Malformed or truncated XML/JSON, or an invalid `schemaVersion`. |
+| XPD003 | `SchemaVersionUnsupported` | error | The file's major version is newer than this Xping. The message names both versions. |
+| XPD004 | `ExecutionSkipped` | warning | One execution is unusable (e.g. no test name). The rest of the file is read. |
+
+## 9. Fixtures (`samples/`)
+
+| Path | Content |
+|---|---|
+| `samples/sessions/v1/minimal.json` | Required fields only, one passing execution. |
+| `samples/sessions/v1/full.json` | Every property at least once: CI `run`, full `environment`, `target`, a framework retry, a timeout, every `failure.site`. |
+| `samples/sessions/v1/partial.json` | `state: partial`. |
+| `samples/sessions/v1/future-minor.json` | `schemaVersion: "1.7"` with unknown properties and an unknown enum value. |
+| `samples/sessions/v1/future-major.json` | `schemaVersion: "2.0"`. |
+| `samples/sessions/v0/sdk-rc.json` | Copy of the existing v0 test file, with `expected-v1.json` beside it. |
+| `samples/signatures/dotnet/*.json` | One file per case, `{ input: { outcome, exceptionType, message, stackTrace }, expected: { hash, quality } \| null }`. Real failures from xUnit, NUnit and MSTest: assertion failure, NRE, async trace with `--- End of stack trace ---`, de-DE localized trace, Windows CRLF, framework-only trace, timeout. |
+| `samples/signatures/other/*.json` | A Python and a Java trace (`degraded`); no type, message or trace (`null`). |
+| `samples/signatures/pairs.json` | Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
+
+Update `samples/README.md`.
+
+## 10. Tests
+
+Projects mirror `src/`. Names are behaviours.
+
+**`Xping.Session.Tests`**
+- `EverySampleSessionMatchesTheSchema`: every `samples/sessions/v1/*.json` except `future-major` validates against `schema/session.schema.json`.
+- `ASessionSurvivesARoundTrip`: model → JSON → model is equal, and `full.json` → model → JSON is byte-equal.
+- `TheWriterEmitsTheCurrentVersionOnly`
+- `ANewerMinorIsReadAndItsUnknownPartsAreIgnored`
+- `ANewerMajorIsRefused`
+- `AnIntegerSchemaVersionIsRefused`
+- `AV0SessionReadsAsItsExpectedV1Form`
+- `EverySchemaPropertyIsClassifiedForSensitivity`: walks the schema; the set of `x-xping-sensitive` paths equals the list in §3.9, and every other leaf is in a non-sensitive list kept in the test. A new property must be added to one of them.
+- `NoPlaceholderIsWrittenForAnUnknownValue`: a model with no optional values serializes with no optional properties.
+- `EverySignatureFixtureHashesAsExpected`
+- `EquivalentFailuresShareASignature` / `DifferentFailuresGetDifferentSignatures` (from `pairs.json`)
+- `ANonDotnetTraceGivesADegradedSignature`
+- `AFailureWithNothingToSignHasNoSignature`
+- `SchemaVersionInCodeMatchesTheSchemaFile` (exists; update to the string form)
+
+**`Xping.Evidence.Tests`**
+- `AnImporterStampsTheContextsRunAndEnvironment` (fake importer)
+- `AFileValueIsUsedOnlyWhenTheContextHasNone`
+- `AnUnreadableFileGivesADiagnosticNotAnException`
+
+**`Xping.Core.Tests`**
+- `DiagnosticCodesMatchTheReferencePage`
+- `DiagnosticCodesAreUnique`
+
+Schema validation needs a JSON Schema 2020-12 validator in the test project only (`JsonSchema.Net`, MIT). The PR states the reason, as `AGENTS.md` asks. No shipped project gets a new dependency.
+
+## 11. Code changes
+
+| Where | Change |
+|---|---|
+| `schema/session.schema.json` | Rewrite to §3; no `TODO(spec)`; `$id` stays `urn:xping:schema:session:v1`. `schema/README.md`: version rule as in §5. |
+| `Xping.Session/Models` | Reshape to §3. Renames: `EnvironmentInfo` → `SessionEnvironment`, `PullRequestContext` → `RunContext` (+ `PullRequestInfo`), `RetryMetadata` → `Attempt`, new `Failure`, `FailureSignature`, `TimeoutBudget`, `RunnerClass`, `JobIdentity`, `RunnerInfo`. Delete `QuickStatistics`, `AssemblyStatistics`, `TestMetadata`, `TestOrchestrationRecord`, `PrecedingTestRecord`, `TimeoutBudgetSource`, `TestSessionState.Initial`. Builders follow. |
+| `Xping.Session/Signatures` (new) | `FailureSignatureBuilder` (public: the SDK and importers call it), moved from `Xping.Core/Signatures`. `SHA256.Create().ComputeHash` for netstandard2.0. `MessageNormaliser`, `StackFrameExtractor`, `StackFrameLookup`, `FrameworkNamespaces` stay in `Diagnostics`. |
+| `Xping.Session/Identity` | Drop the hash methods and the `fingerprint:parameterHash` mixing; add the interim key rule (`TODO(spec 002)`). |
+| `Xping.Session/Serialization` | `SessionDocument` version parsing per §5; `LegacySessionImporter` per §6; duration and timestamp converters. |
+| `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. |
+| `Xping.Evidence` | `IEvidenceImporter`, `ImportContext`, `ImportResult`. |
+| `Xping.Core/Diagnostics` (new) | `Diagnostic`, `DiagnosticSeverity`, `DiagnosticCodes`. `docs/reference/diagnostics.md`. |
+| `Xping.Core/Signatures` | Delete; callers use `failure.signature`. |
+| `Xping.Core/Triage` | Delete `ParallelSensitiveProvider`. Adapt `RetryProvider` to `attempt`, and `FailureModeProvider` to `failure` and `failure.signature` (dropping the `FailureSiteMember` and message-hash paths). `SessionView` and `SessionSource` stop using session statistics and `assemblies`. Spec 060 inventories what is left. |
+
+Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, Core and the CLI integration tests, and `dotnet format --verify-no-changes` passes.
+
+## 12. Out of scope
+
+- Identity and case-ID rules (Spec 002), the environment key algorithm (Spec 024), filling `run` from the provider (Spec 008).
+- Importer implementations (Specs 020–022), run assembly (Spec 023), the history projection (Spec 006).
+- The SDK writer API and moving `sdk-dotnet` onto this model (Spec 061).
