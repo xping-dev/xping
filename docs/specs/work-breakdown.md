@@ -301,7 +301,11 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 
 ### Scope
 - In: `CheckResult`: inputs summary (base/head, result files, history available + confidence), findings after policy, suppressed findings, diagnostics (warnings like "no fingerprint"), outcome (pass/warn/block), timing.
-- In: `schema/check-result.schema.json`, versioning rule, `--format` values list.
+- In: `schema/check-result.schema.json`, `--format` values list.
+- In: versioning (Q22, decided). `schemaVersion` is `major.minor`.
+  - Within a major: additions only (optional fields, rule IDs, evidence kinds, enum values, diagnostics); the minor goes up. Readers ignore unknown fields and evidence kinds and accept unknown enum values.
+  - Removing, renaming or retyping a field, or changing what a field means, is a new major and a new schema file, shipped only with a CLI major version. The CLI writes only the latest major.
+  - Every finding carries generic fields that are enough to show it: `ruleId`, `slug`, `category`, `level`, `message`, `location`. Rule-specific numbers go in `evidence[].data` keyed by `kind`, so an old reader can show a rule it doesn't know.
 - In: the `IReporter` contract.
 - In: `CheckResult` JSON is self-contained, so `xping comment --from` (Spec 051) can render the comment from the file alone. Readers treat a file from another job as untrusted.
 - Out: the reporters themselves (Specs 034–037).
@@ -318,6 +322,8 @@ S
 
 ### Acceptance Criteria
 - Schema published; a golden JSON for each worked example of pre-spec §4.
+- A schema-compatibility test compares the schema with the last released one and fails on anything that isn't an addition, or on an addition without a minor bump (Q22).
+- A v1.0 reader fixture reads a later-minor golden with an unknown rule and evidence kind and still shows its message, level and location.
 - Reporter contract has a fake used in CLI tests.
 
 ### Risks
@@ -1443,7 +1449,7 @@ Templates and onboarding UX change often and depend on integrations being final.
 Give coding agents the evidence and the rule "don't weaken tests; run `xping check --local`" (pre-spec §8).
 
 ### Scope
-- In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
+- In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Skills declare the JSON major they read and stop with a clear message on an unknown major; they show unknown rules from the generic fields (Q22). Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
 - In: the AGENTS.md text used by `init`.
 - In: skills run `xping check --local --agent --format json`, so agents see the stricter verdict while they work (Q18).
 
@@ -2248,7 +2254,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q19 | ~~**Rule IDs for fingerprint rules**~~ — **Decided 2026-11-29:** flat sequential IDs, never reused: XP006 fingerprint-duplicated, XP007 fingerprint-changed, XP008 fingerprint-missing, XP009 expectation-changed. Grouping by a `category` in rule metadata (docs, SARIF, `policy.categories`), not by ID ranges. The ID is the only key in config and suppressions. Diagnostics use `XPDnnn`. | 004, 005, 019, 033, 037, 046, 085 |
 | Q20 | ~~**XP005 and exit codes**~~ — **Decided 2026-11-29:** only annotates. Fixed at info (`levelLocked` in rule metadata); configuring it is exit 2. The test step is the gate; Xping's red means "a test was weakened". Mirror of Q30: Xping never turns red builds green or green builds red over test failures. Verdicts in a "Failing tests" section. | 004, 019, 032, 035 |
 | Q21 | ~~**`--local` inputs**~~ — **Decided 2026-11-29:** base = merge-base with `origin/<default>` (not the branch upstream; no fetch; `--base` overrides). All uncommitted changes in test globs. Current = latest run only, with a warning if it predates the edits. History = local copy of `xping-history` only; local sessions are never history. | 011, 022, 039 |
-| Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |
+| Q22 | ~~**JSON contract versioning**~~ — **Decided 2026-11-29:** additive-only within a major (`schemaVersion` `major.minor`); readers ignore unknown fields/kinds and accept unknown enum values. Breaking changes are a new major and file, only with a CLI major; the CLI writes only the latest. Generic finding fields always suffice to show a finding; rule data in `evidence[].data`. A CI test checks additions only. Skills declare their major. | 007, 044 |
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
 | Q24 | **30 s budget scope** — does it include fetching history and importing results? What PR size is "typical"? | 038, 006 |
 | Q25 | **Monorepos** — one `.xping.yml` at the root or per project? Per-project history? | 005, 006 |
