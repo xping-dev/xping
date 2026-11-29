@@ -340,7 +340,7 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, runner info, job/matrix identity.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
 - Out: per-provider implementations (Specs 047–049), refactor of existing code (Spec 059).
@@ -1049,7 +1049,8 @@ Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
 - In: skip added, test deleted without a replacement (per Spec 017), commented out — all from the source diff. A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
-- Out: reading PR descriptions (needs provider API; proposed: skip reason only in v1).
+- In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
+- In: `--local` uses commit messages only; ADO without a token has no PR text.
 
 ### Dependencies
 004, 015, 017; verification: 025.
@@ -1062,6 +1063,8 @@ S
 
 ### Acceptance Criteria
 - Problem 2 fixture: skip "as flaky" with 0/380 failures produces the evidence line.
+- A PR description "Skip RefundsOrder, it's flaky" with a bare skip gives the claim evidence; the same claim in a commit message does too; the level is the same with and without the claim.
+- PR text with markdown or HTML is quoted escaped in every reporter.
 - A history with 6 `flaky` runs out of 380 does not say "not flaky"; flaky runs count as failures for the claim (Q16).
 
 ### Risks
@@ -1694,7 +1697,7 @@ Different inputs (YAML, XML) and a different pattern list from the C# rules; its
 Fill the provider contract for GitHub Actions.
 
 ### Scope
-- In: context from `GITHUB_*` env and event payload (exists), fork detection, token scopes, comment client (exists), summary writer, history push credentials, run attempt.
+- In: context from `GITHUB_*` env and event payload (exists), PR title and body from the event file (no API call, Q28), fork detection, token scopes, comment client (exists), summary writer, history push credentials, run attempt.
 - In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
 
 ### Dependencies
@@ -1718,7 +1721,7 @@ One adapter per provider keeps provider quirks isolated (module boundaries alrea
 Fill the provider contract for Azure Pipelines.
 
 ### Scope
-- In: context from `SYSTEM_*`/`BUILD_*` env; `System.AccessToken`; PR threads (exists); summary upload; history push with the writer credential (Q7).
+- In: context from `SYSTEM_*`/`BUILD_*` env; `System.AccessToken`; PR title and description via the PR API when a token is configured, otherwise absent (Q28); PR threads (exists); summary upload; history push with the writer credential (Q7).
 - In: fork builds (no secrets, limited token by default): summary only, no comment (Q8).
 
 ### Dependencies
@@ -1742,7 +1745,7 @@ As 047.
 Fill the provider contract for GitLab CI.
 
 ### Scope
-- In: context from `CI_*` env; MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
+- In: context from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION` (Q28); MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
 
 ### Dependencies
 008, 059, 010.
@@ -2302,6 +2305,6 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q25 | ~~**Monorepos**~~ — **Decided 2026-11-29:** one `.xping.yml` at the root with path-scoped `overrides`; nested files are ignored with a diagnostic, so policy can't be escaped per folder. One history branch per repo; run files named per job; a test missing from a run means "not run", never skipped or deleted. | 005, 006, 019, 030, 040 |
 | Q26 | ~~**Paid code in a private repo**~~ — **Decided 2026-11-29:** no runtime plugins (they would freeze `IRule` and the facts model as public API and load DLLs in CI). Dashboard and audit reports are separate tools over public contracts. Rule packs ship in a paid build `xping-pro`, composed in the private repo from the OSS packages plus paid rules, with the license check. v1 only keeps rule registration in one place in `Xping.Cli`. Built after ~10 teams. | 018, 075, 076 |
 | Q27 | ~~**Weakening outside test code**~~ — **Decided 2026-11-29:** in scope as XP010 `pipeline-weakened` (Spec 086, category `pipeline`, warn): a fixed pattern list for pipeline YAML, test config and build files, diff-only. Xping can't guard its own step, so `init` sets up a required status check. Milestone M4. | 004, 011, 043, 086 |
-| Q28 | **PR description claims** — XP003 "verifies flaky claims", but the claim is often in the PR text, not the code. Reading it needs the provider API. In v1? | 030 |
+| Q28 | ~~**PR description claims**~~ — **Decided 2026-11-29:** in v1. GitHub event file and GitLab predefined variables give the PR text without an API call; ADO uses the PR API when a token is configured; commit messages work everywhere, incl. `--local`. Keyword match, untrusted and escaped; a claim adds evidence, never changes the level. | 008, 030, 047, 048, 049 |
 | Q29 | **`capture` exit codes** — it passes through the wrapped command's exit code, so 1 means "tests failed", not Xping's "Blocked". Document it as an exception in `exit-codes.md`, or map test failures to a new code? | 080 |
 | Q30 | **Proven-flaky passes** — should a policy ever let a test that failed and then passed on re-run turn the build green? Proposed: not in v1; opt-in later at most. | 080, 019 |
