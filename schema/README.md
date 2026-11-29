@@ -9,6 +9,6 @@ Public, versioned data contracts. Teams query these files directly, so a change 
 
 Rules:
 
-- Every document carries `schemaVersion`. Readers reject versions newer than they know and ignore unknown properties.
-- A breaking change adds a new major version and a new file. The old schema stays here, and Xping keeps an importer for it.
-- Session files written before v1 (by `Xping.Sdk.Core` 1.0.0-rc.x) have no `schemaVersion`. Xping reads them as version 0 through the legacy importer.
+- Every document carries `schemaVersion` as `"major.minor"`. Within a major, changes are additive only. Readers refuse a newer major, read a newer minor, and ignore unknown properties and enum values.
+- A breaking change is a new major and a new file, and only comes with a CLI major.
+- Until the first release these schemas change freely. Files from the pilot SDK (`Xping.Sdk.Core` 1.0.0-rc.x) are not read: a file without a valid `schemaVersion` is invalid input. The SDK is changed to write the current schema instead.
