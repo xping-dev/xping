@@ -170,7 +170,7 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
 
       | Dialect | Frame line | Frame string | Framework roots (examples; full list in code) |
       |---|---|---|---|
-      | `dotnet` | A localized "at" word (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `위치`), an identifier with a dot, a .NET argument list (`()` or `<type> <name>` pairs), then nothing or a location ending `:<word> <number>`. | `Namespace.Type.Method(args)`. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) rewritten to the declared method; generic arity kept. | Assertion/mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_` (today's `FrameworkNamespaces`). |
+      | `dotnet` | A localized "at" word (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `위치`), an identifier with a dot, a .NET argument list (`()` or `<type> <name>` pairs; never `(Native Method)` or `(Unknown Source)`, which are JVM), then nothing or a location ending `:<word> <number>`. | `Namespace.Type.Method(args)`. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) rewritten to the declared method; generic arity kept. | Assertion/mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_` (today's `FrameworkNamespaces`). |
       | `jvm` (Java, Kotlin, Scala) | `at <qualified.method>(<File>:<line>)`, `(Native Method)` or `(Unknown Source)`; no space before `(`. Reading stops at the first `Caused by:`; `... N more` is skipped. | `pkg.Class.method`. Module prefixes (`java.base/`, `app//`) dropped; lambda ordinals (`lambda$add$0` → `add`) and anonymous-class ordinals (`Foo$1` → `Foo`) rewritten. | `java.`, `javax.`, `jdk.`, `sun.`, `com.sun.`, `kotlin.`, `scala.`, `org.junit.`, `junit.`, `org.opentest4j.`, `org.assertj.`, `org.hamcrest.`, `org.mockito.`, `io.mockk.`, `org.testng.`, `io.kotest.`, `org.spockframework.`, `org.gradle.`, `org.apache.maven.surefire.` |
       | `python` | Traceback `File "<path>", line <n>, in <function>`, or pytest's `<path>.py:<n>: in <function>`. pytest's closing `<path>.py:<n>: <ExceptionType>` line counts as a frame with no function. | `<path>:<function>`, path normalized (below). | Paths under `site-packages/`, `dist-packages/`, the standard library (`lib/python3.*/`, `<frozen …>`), `_pytest/`, `pluggy/`, `unittest/`. |
       | `javascript` (Node/V8: jest, mocha, vitest) | `at <function> (<path>:<line>:<col>)`, `at <path>:<line>:<col>`, with optional `async ` / `new `. | `<path>:<function>`, path normalized; `Object.<anonymous>` and missing names become `<anonymous>`. | Paths under `node_modules/`, `node:` and `internal/` built-ins. |
@@ -179,12 +179,12 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
    4. A frame is a framework frame if it matches one of its dialect's roots.
    5. Keep the first 5 user frames. If there are none, keep the first 5 framework frames and mark the result degraded.
 4. **Separators:** U+001E and U+001F are removed from the exception type, the normalized message and each frame, so step 6 can't collide.
-5. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`.
+5. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`. A failure without a signature **never groups** with any other failure (XP005, triage, history): consumers treat it as unique, never as one shared "null" key. `outcome` still tells a timeout from a failure.
 6. **Canonical string:** dialect + US + `("timeout" US, if outcome is timeout)` + exceptionType + US + message + US + frames joined by RS, where US = U+001F and RS = U+001E.
 7. **Hash:** SHA-256 over UTF-8; the first 8 bytes as lowercase hex.
 8. **Quality:** `full` when user frames were found; otherwise `degraded`. A trace in a language with no dialect yet (Go, Ruby, PHP…) gets `dialect: none` and `degraded`, so it matches on exception type and message only. It still works, just more coarsely.
 
-**Versioning.** Signatures are compared only when `version` and `dialect` are both equal. Adding a dialect does **not** bump the version: only that language's traces change, from `none` to the new dialect, and other languages' history keeps matching. Any change to the shared steps or to an existing dialect's rules or roots bumps the version. Stored hashes are never rewritten. After a bump, older history stops matching until new runs build up.
+**Versioning.** Signatures are compared only when `version` and `dialect` are both equal. Adding a dialect does **not** bump the version, as long as every existing dialect fixture keeps its dialect and hash (test `AddingADialectChangesNoExistingFixture`). Then only that language's traces change, from `none` to the new dialect. If an existing fixture would change, the new pattern must be narrowed, or the version bumped. Any change to the shared steps or to an existing dialect's rules or roots bumps the version. Stored hashes are never rewritten. After a bump, older history stops matching until new runs build up.
 
 **Removed with this:** the "unsignable" hash that mixed in the test fingerprint, `errorMessageHash`, `stackTraceHash`, and `ITestIdentityGenerator.GenerateErrorMessageHash` / `GenerateStackTraceHash`.
 
@@ -197,7 +197,7 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
   - newer major → `UnsupportedSchemaVersionException`;
   - no `schemaVersion`, an integer (`1`), or anything else → `JsonException`. There is no migration for pilot or draft files (§6).
 - An unknown value in a **required** enum (from a newer minor):
-  - `outcome`, `attempt.origin`, `identity.keyKind` → the execution is skipped with XPD004. Guessing a value could turn a failure into a pass or mix histories.
+  - `outcome`, `attempt.origin`, `identity.keyKind` → the execution is skipped. `Xping.Session` can't reference `Xping.Core`, so `SessionDocument.Read` returns a `SessionReadResult { Session, Skipped }`, where each skipped entry has the execution's index and the reason. `Xping.Evidence` turns each one into XPD004. Guessing a value could turn a failure into a pass or mix histories.
   - `state` → read as `partial`, the cautious reading.
   - `run.provider` → `run` is dropped; `environment.keySource` → read as `auto`; `signature.quality` → read as `degraded`; `signature.dialect` → the signature is dropped (it can't be compared).
 - The writer emits `1.0` only.
@@ -224,10 +224,10 @@ public sealed record ImportContext(RunContext? Run, SessionEnvironment Environme
 public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
-- **Stamping, field by field:** for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). `Run` is null in local runs, so the file's `run`, if any, is kept. `environment.key` and `keySource` are rebuilt after the merge.
+- **Stamping, field by field:** for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). `Run` is null in local runs, so the file's `run`, if any, is kept. `environment.key` is rebuilt after the merge only when `keySource` is `auto`. An `override` key from the context (`--env`) is kept as it is.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
 - **`RepositoryRoot`** is the checkout root (the git work tree), used only for path normalization in signatures (§4 step 3.3). The SDK passes its own `RepositoryRoot` lookup.
-- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` is a UUIDv5 (fixed Xping namespace) over the SHA-256 of the file's bytes plus the index of the session within the file. A missing `startedAt` stays absent.
+- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` is a UUIDv5 (fixed Xping namespace) over the SHA-256 of the file's bytes, the index of the session within the file, and the context's `run.runId`, `run.runAttempt` and `environment.key`. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
 - **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. The command maps an `error` on an input to exit code 2.
 - Stryker (Spec 068) is not covered; it gets its own contract.
@@ -259,7 +259,7 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 | `samples/sessions/v1/partial.json` | `state: partial`. |
 | `samples/sessions/v1/future-minor.json` | `schemaVersion: "1.7"` with unknown properties, an unknown optional enum value and an unknown `outcome`. Not schema-valid by design. |
 | `samples/sessions/v1/future-major.json` | `schemaVersion: "2.0"`. |
-| `samples/signatures/<dialect>/*.json` | One folder per dialect (`dotnet`, `jvm`, `python`, `javascript`). Each file is one case, `{ input: { outcome, exceptionType, message, stackTrace }, expected: { hash, quality } \| null }`. Real failures from xUnit, NUnit and MSTest: assertion failure, NRE, async trace with `--- End of stack trace ---`, de-DE localized trace, Windows CRLF, framework-only trace, timeout. |
+| `samples/signatures/<dialect>/*.json` | One folder per dialect (`dotnet`, `jvm`, `python`, `javascript`). Each file is one case, `{ input: { outcome, exceptionType, message, stackTrace }, expected: { dialect, hash, quality } \| null }`. Cases per dialect below. |
 | | Per dialect, real failures from its runners: **dotnet** xUnit, NUnit, MSTest (assertion failure, NRE, async trace with `--- End of stack trace ---`, one trace per localized "at" word, Windows CRLF, framework-only trace, timeout); **jvm** JUnit 5 via Surefire and Gradle, Kotlin with lambdas, a `Caused by:` chain, `Native Method`; **python** pytest default and `--tb=short`, a unittest traceback, indented source lines that call methods; **javascript** jest, mocha, vitest, async frames, `Object.<anonymous>`. |
 | `samples/signatures/none/*.json` | A Go and a Ruby trace (`dialect: none`, `degraded`); a message containing U+001F; no type, message or trace (`null`). |
 | `samples/signatures/pairs.json` | Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine, checkout root) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
@@ -291,12 +291,16 @@ Projects mirror `src/`. Names are behaviours.
 - `TheCheckoutLocationDoesntChangeTheHash` (python, javascript)
 - `SeparatorCharactersInAMessageDontChangeTheCanonicalForm`
 - `AFailureWithNothingToSignHasNoSignature`
+- `AddingADialectChangesNoExistingFixture`: every fixture's detected dialect and hash are pinned; a new dialect must not change any.
 - `SchemaVersionInCodeMatchesTheSchemaFile` (exists; update to the string form)
 
 **`Xping.Evidence.Tests`**
 - `AnImporterStampsTheContextsRunAndEnvironment` (fake importer)
 - `AFileValueFillsOnlyWhatTheContextLacks` (for `run` and `environment`)
 - `ImportingTheSameFileTwiceGivesTheSameSessionId`
+- `IdenticalFilesFromTwoMatrixLegsGetDifferentSessionIds`
+- `AnEnvOverrideSurvivesTheMerge`
+- `ASkippedExecutionBecomesXPD004`
 - `AnUnreadableFileGivesADiagnosticNotAnException`
 
 **`Xping.Core.Tests`**
@@ -334,8 +338,8 @@ Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off i
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Model and serialization | `1-model` | §2, §3, §5, §6; the `schema/` rows of §11; `Xping.Session/Models`, `Identity` (interim key), `Serialization`, `Store`; the `Xping.Core/Triage` row of §11, because the dropped fields break it. `failure.signature` exists but stays unset; triage keeps using `Xping.Core/Signatures` for now. The session fixtures of §9. | Schema, round-trip, versioning, unknown-enum, sensitivity, no-placeholder tests | — |
-| 2. Failure signature | `2-signature` | §4: `FailureSignatureBuilder` in `Xping.Session/Signatures`, the four dialects, path normalization; builders set `failure.signature`; delete `Xping.Core/Signatures` and switch triage to `failure.signature`. The signature fixtures of §9. | Signature, dialect, localized-word, checkout-location, separator tests | 1 |
+| 1. Model and serialization | `1-model` | §2, §3, §5, §6; the `schema/` rows of §11; `Xping.Session/Models`, `Identity` (interim key), `Serialization`, `Store`; the `Xping.Core/Triage` row of §11 except the switch to `failure.signature`, because the dropped fields break it. `failure.signature` exists but stays unset. Triage keeps using `Xping.Core/Signatures` for now: `FailureSignatureFactory` is adapted to read `failure.exceptionType`, `message` and `stackTrace` and loses its `ErrorMessageHash` path; `FailureModeProvider` keeps calling it. The session fixtures of §9. | Schema, round-trip, versioning, unknown-enum, sensitivity, no-placeholder tests | — |
+| 2. Failure signature | `2-signature` | §4: `FailureSignatureBuilder` in `Xping.Session/Signatures`, the four dialects, path normalization; builders set `failure.signature`; delete `Xping.Core/Signatures` and switch `FailureModeProvider` to `failure.signature`, with missing signatures never grouping (§4 step 5). The signature fixtures of §9. | Signature, dialect, localized-word, checkout-location, separator tests | 1 |
 | 3. Importer contract and diagnostics | `3-importer` | §7, §8: `IEvidenceImporter`, `ImportContext`, `ImportResult`, field-by-field stamping, deterministic session ids, the fake importer; `Diagnostic`, `DiagnosticCodes`, `docs/reference/diagnostics.md`. | `Xping.Evidence.Tests`, `Xping.Core.Tests` diagnostics tests | 1 (can run alongside 2) |
 
 Phase 2 carries the most risk: four dialects, each needing real traces as fixtures.
