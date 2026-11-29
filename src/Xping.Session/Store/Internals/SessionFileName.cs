@@ -18,7 +18,7 @@ namespace Xping.Session.Store.Internals;
 /// </para>
 /// <para>
 /// A session covering more than <see cref="MaxTags"/> assemblies, or none, is written untagged. Its
-/// name says nothing about what it covers, so callers read the file's head to find out.
+/// name says nothing about what it covers, so callers read the file to find out.
 /// </para>
 /// </remarks>
 internal static class SessionFileName
@@ -46,6 +46,17 @@ internal static class SessionFileName
     private const int IdLength = 8;
     private const int TagLength = 8;
     private const char TagSeparator = '.';
+
+    /// <summary>
+    /// Builds the file name for a session, tagged with the assemblies its executions name.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <returns>The file name, without a directory.</returns>
+    /// <remarks>
+    /// An undated session gets tick 0, so it sorts as the oldest and retention removes it first.
+    /// </remarks>
+    public static string For(Models.TestSession session) =>
+        Build(session.StartedAt ?? new DateTime(0, DateTimeKind.Utc), session.SessionId, SessionAssemblies.Of(session));
 
     /// <summary>
     /// Builds the file name for a session.

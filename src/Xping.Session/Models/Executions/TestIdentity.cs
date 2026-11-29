@@ -4,144 +4,68 @@
 namespace Xping.Session.Models.Executions;
 
 /// <summary>
-/// Immutable, stable, deterministic identity for a test that persists across:
-/// - Different machines and environments (CI, local, Docker)
-/// - Different .NET versions
-/// - Code refactorings and minor formatting changes
-/// - Parameterized test variations
+/// Which test an execution ran (Spec 001 §3.5). Every value is opaque here; Spec 002 defines how
+/// <see cref="Key"/>, <see cref="KeyKind"/>, <see cref="CaseId"/> and <see cref="CaseIdSource"/> are built.
 /// </summary>
-/// <remarks>
-/// The TestFingerprint is a SHA256 hash computed from the fully qualified name and parameters,
-/// ensuring the same test always generates the same ID regardless of execution context.
-/// This enables reliable test tracking and historical analysis across test runs.
-/// </remarks>
-public sealed class TestIdentity
+public sealed record TestIdentity
 {
-    /// <summary>
-    /// Parameterless constructor for JSON deserialization.
-    /// </summary>
-    public TestIdentity()
-    {
-        TestFingerprint = string.Empty;
-        FullyQualifiedName = string.Empty;
-        Assembly = string.Empty;
-        Namespace = string.Empty;
-        ClassName = string.Empty;
-        MethodName = string.Empty;
-        DisplayName = string.Empty;
-    }
+    /// <summary>The join key for history. Stored, never recomputed when read.</summary>
+    public required string Key { get; init; }
 
-    /// <summary>
-    /// Internal constructor for manual construction.
-    /// </summary>
-    internal TestIdentity(
-        string testFingerprint,
-        string fullyQualifiedName,
-        string assembly,
-        string @namespace,
-        string className,
-        string methodName,
-        string displayName,
-        string? parameterHash,
-        string? sourceFile,
-        int? sourceLineNumber)
-    {
-        TestFingerprint = testFingerprint;
-        FullyQualifiedName = fullyQualifiedName;
-        Assembly = assembly;
-        Namespace = @namespace;
-        ClassName = className;
-        MethodName = methodName;
-        ParameterHash = parameterHash;
-        DisplayName = displayName;
-        SourceFile = sourceFile;
-        SourceLineNumber = sourceLineNumber;
-    }
+    /// <summary>What <see cref="Key"/> was built from.</summary>
+    public required IdentityKeyKind KeyKind { get; init; }
 
-    /// <summary>
-    /// Gets the stable test identifier (SHA256 hash of FQN + parameters).
-    /// This ID remains constant for the same test across all environments and runs.
-    /// </summary>
-    /// <remarks>
-    /// Format: SHA256 hash as lowercase hex string (64 characters).
-    /// Example: "a3f5e9c2d1b4a7f8e0c9d6b3a2f1e8d5c7b4a9f6e3d0c8b5a2f9e6d3c0b7a4f1"
-    /// </remarks>
-    public string TestFingerprint { get; init; }
+    /// <summary>The <c>[TestFingerprint]</c> value, as written.</summary>
+    public string? Fingerprint { get; init; }
 
-    /// <summary>
-    /// Gets the fully qualified name of the test.
-    /// Format: Namespace.ClassName.MethodName
-    /// </summary>
-    /// <remarks>
-    /// Example: "MyApp.Tests.CalculatorTests.Add_ReturnSum"
-    /// This may change during refactoring, but TestFingerprint remains stable.
-    /// </remarks>
-    public string FullyQualifiedName { get; init; }
+    /// <summary><c>Namespace.Class.Method</c>, as written by the producer.</summary>
+    public required string FullyQualifiedName { get; init; }
 
-    /// <summary>
-    /// Gets the assembly name where the test is defined.
-    /// </summary>
-    /// <remarks>
-    /// Example: "MyApp.Tests"
-    /// </remarks>
-    public string Assembly { get; init; }
+    /// <summary>The class the test ran on, when it differs from the declaring class (inherited tests).</summary>
+    public string? ConcreteClass { get; init; }
 
-    /// <summary>
-    /// Gets the namespace where the test is defined.
-    /// </summary>
-    /// <remarks>
-    /// Example: "MyApp.Tests"
-    /// </remarks>
-    public string Namespace { get; init; }
+    /// <summary>One case of a parameterized test.</summary>
+    public string? CaseId { get; init; }
 
-    /// <summary>
-    /// Gets the class name where the test method is defined.
-    /// </summary>
-    /// <remarks>
-    /// Example: "CalculatorTests"
-    /// </remarks>
-    public string ClassName { get; init; }
+    /// <summary>Where <see cref="CaseId"/> came from.</summary>
+    public CaseIdSource? CaseIdSource { get; init; }
 
-    /// <summary>
-    /// Gets the test method name.
-    /// </summary>
-    /// <remarks>
-    /// Example: "Add_ReturnSum"
-    /// </remarks>
-    public string MethodName { get; init; }
+    /// <summary>The display name, raw, as the producer gave it.</summary>
+    public string? DisplayName { get; init; }
 
-    /// <summary>
-    /// Gets the display name for human readability.
-    /// This is the name shown in test runners and reports.
-    /// </summary>
-    /// <remarks>
-    /// Example: "Add_ReturnSum(a: 2, b: 3, expected: 5)"
-    /// May include parameter names and values for better readability.
-    /// </remarks>
-    public string DisplayName { get; init; }
+    /// <summary>The test assembly or project name.</summary>
+    public string? Assembly { get; init; }
 
-    /// <summary>
-    /// Gets the parameter hash for parameterized tests.
-    /// Null for non-parameterized tests.
-    /// </summary>
-    /// <remarks>
-    /// For parameterized tests (xUnit [Theory], NUnit [TestCase], MSTest [DataRow]),
-    /// this contains a stable hash of the parameter values.
-    /// Example: "2,3,5" for Add_ReturnSum(2, 3, 5)
-    ///
-    /// Format: Comma-separated string representation of parameters.
-    /// </remarks>
-    public string? ParameterHash { get; init; }
+    /// <summary>Where the test is declared.</summary>
+    public SourceLocation? Source { get; init; }
+}
 
-    /// <summary>
-    /// Gets the source file path where the test is defined.
-    /// Optional, useful for IDE navigation and debugging.
-    /// </summary>
-    public string? SourceFile { get; init; }
+/// <summary>What an identity key was built from.</summary>
+public enum IdentityKeyKind
+{
+    /// <summary>A <c>[TestFingerprint]</c> value.</summary>
+    Fingerprint,
 
-    /// <summary>
-    /// Gets the line number in the source file where the test begins.
-    /// Optional, useful for IDE navigation and debugging.
-    /// </summary>
-    public int? SourceLineNumber { get; init; }
+    /// <summary>The fully qualified name.</summary>
+    Fqn,
+}
+
+/// <summary>Where a case ID came from.</summary>
+public enum CaseIdSource
+{
+    /// <summary>Exact, from the SDK.</summary>
+    Producer,
+
+    /// <summary>Derived from the display name.</summary>
+    DisplayName,
+}
+
+/// <summary>A place in the repository's source.</summary>
+public sealed record SourceLocation
+{
+    /// <summary>The file, repo-relative with <c>/</c> separators.</summary>
+    public required string File { get; init; }
+
+    /// <summary>The line, from 1.</summary>
+    public int? Line { get; init; }
 }

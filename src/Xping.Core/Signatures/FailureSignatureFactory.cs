@@ -56,16 +56,17 @@ internal static class FailureSignatureFactory
     {
         ArgumentNullException.ThrowIfNull(execution);
 
-        string? exceptionType = string.IsNullOrWhiteSpace(execution.ExceptionType)
+        Failure? failure = execution.Failure;
+        string? exceptionType = string.IsNullOrWhiteSpace(failure?.ExceptionType)
             ? null
-            : execution.ExceptionType.Trim();
+            : failure.ExceptionType.Trim();
 
         bool timedOut = execution.Outcome == TestOutcome.Timeout;
-        string message = MessageNormaliser.Normalise(execution.ErrorMessage);
-        FrameExtraction frames = StackFrameExtractor.Extract(execution.StackTrace);
+        string message = MessageNormaliser.Normalise(failure?.Message);
+        FrameExtraction frames = StackFrameExtractor.Extract(failure?.StackTrace);
 
         if (exceptionType == null && message.Length == 0 && frames.Frames.Count == 0)
-            return Unsignable(fingerprint, timedOut, execution.ErrorMessageHash);
+            return Unsignable(fingerprint, timedOut);
 
         var canonical = new StringBuilder(OutcomeKey(timedOut));
         canonical.Append(exceptionType).Append(FieldSeparator);
@@ -86,8 +87,7 @@ internal static class FailureSignatureFactory
             frames.Frames,
             frames.Degraded,
             Unavailable: false,
-            timedOut,
-            execution.ErrorMessageHash);
+            timedOut);
     }
 
     /// <summary>
@@ -95,12 +95,11 @@ internal static class FailureSignatureFactory
     /// </summary>
     /// <param name="fingerprint">The failing test's stable identity.</param>
     /// <param name="timedOut">Whether the attempt timed out rather than failed.</param>
-    /// <param name="errorMessageHash">The SDK's hash of the message, as stored.</param>
     /// <returns>
     /// A signature that can only ever group with this same test's other blank failures of the same
     /// outcome.
     /// </returns>
-    private static FailureSignature Unsignable(string fingerprint, bool timedOut, string? errorMessageHash) =>
+    private static FailureSignature Unsignable(string fingerprint, bool timedOut) =>
         new(
             Hash(string.Create(
                 CultureInfo.InvariantCulture,
@@ -110,8 +109,7 @@ internal static class FailureSignatureFactory
             Frames: [],
             Degraded: true,
             Unavailable: true,
-            TimedOut: timedOut,
-            ErrorMessageHash: errorMessageHash);
+            TimedOut: timedOut);
 
     private static string OutcomeKey(bool timedOut) =>
         timedOut ? TimeoutKey + FieldSeparator : string.Empty;

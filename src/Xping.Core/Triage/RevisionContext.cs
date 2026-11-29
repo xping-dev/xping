@@ -10,14 +10,11 @@ namespace Xping.Core.Triage;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Recovered from the environment properties the SDK collects by reading <c>.git/HEAD</c> directly.
-/// That collection runs for local runs only, so sessions recorded in CI carry no commit and simply
-/// contribute nothing here.
+/// Read from the session's <c>run</c> block (<c>commitSha</c>, <c>branch</c>). A local run has
+/// none, and contributes nothing here.
 /// </para>
 /// <para>
-/// There is deliberately no <c>dirty</c> flag. The SDK records whether there are <i>staged</i>
-/// changes, which is a different question — a working tree full of unstaged edits reports clean —
-/// and a field that is wrong in the common case is worse than a field that is absent.
+/// There is deliberately no <c>dirty</c> flag: the session doesn't record one.
 /// </para>
 /// </remarks>
 /// <param name="Sha">The commit the newest analysed session ran at.</param>
@@ -25,9 +22,6 @@ namespace Xping.Core.Triage;
 /// <param name="Assembly">The test assembly the report covers, when scoped to one.</param>
 internal sealed record RevisionContext(string? Sha, string? Branch, string? Assembly)
 {
-    private const string ShaProperty = "Git.SHA";
-    private const string BranchProperty = "Git.Branch";
-
     /// <summary>
     /// Builds the context from the newest session in a window.
     /// </summary>
@@ -53,7 +47,7 @@ internal sealed record RevisionContext(string? Sha, string? Branch, string? Asse
         TestSession newest = sessions[0];
 
         string? sha = ReadSha(newest);
-        string? branch = ReadProperty(newest, BranchProperty);
+        string? branch = NonEmpty(newest.Run?.Branch);
 
         if (sha == null && branch == null && assembly == null)
             return null;
@@ -66,16 +60,7 @@ internal sealed record RevisionContext(string? Sha, string? Branch, string? Asse
     /// </summary>
     /// <param name="session">The session to read.</param>
     /// <returns>The commit SHA.</returns>
-    public static string? ReadSha(TestSession session) => ReadProperty(session, ShaProperty);
+    public static string? ReadSha(TestSession session) => NonEmpty(session.Run?.CommitSha);
 
-    private static string? ReadProperty(TestSession session, string key)
-    {
-        if (session.EnvironmentInfo?.CustomProperties == null)
-            return null;
-
-        return session.EnvironmentInfo.CustomProperties.TryGetValue(key, out string? value) &&
-               !string.IsNullOrEmpty(value)
-            ? value
-            : null;
-    }
+    private static string? NonEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 }

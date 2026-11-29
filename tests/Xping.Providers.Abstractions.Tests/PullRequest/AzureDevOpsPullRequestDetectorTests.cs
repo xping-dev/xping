@@ -4,8 +4,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xping.Providers.Environment;
+using Xping.Providers.PullRequest;
 using Xping.Providers.PullRequest.Internals;
-using Xping.Session.Models.PullRequests;
 
 namespace Xping.Providers.Abstractions.Tests.PullRequest;
 

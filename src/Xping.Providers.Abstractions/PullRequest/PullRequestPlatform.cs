@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-namespace Xping.Session.Models.PullRequests;
+namespace Xping.Providers.PullRequest;
 
 /// <summary>
 /// Identifies the source control platform from which the pull request originates.

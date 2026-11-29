@@ -50,11 +50,11 @@ internal static class SessionOutcomes
 
         foreach (TestExecution execution in session.Executions)
         {
-            string fingerprint = execution.Identity.TestFingerprint;
+            string fingerprint = execution.Identity.Key;
             if (string.IsNullOrEmpty(fingerprint))
                 continue;
 
-            int attempt = execution.Retry?.AttemptNumber ?? 1;
+            int attempt = execution.Attempt.Number;
 
             if (!finalOutcomes.TryGetValue(fingerprint, out var existing) || attempt >= existing.Attempt)
                 finalOutcomes[fingerprint] = (attempt, execution.Outcome);

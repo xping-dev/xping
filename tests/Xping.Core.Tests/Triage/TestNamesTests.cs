@@ -139,18 +139,6 @@ public sealed class SubjectNamesTests
     public void WithNeitherNameTheSubjectSaysItIsUnnamed() =>
         Assert.Equal("(unnamed)", TestNames.ShortName(null, null));
 
-    private static BrokenFixtureEvidence Fixture(string? member, FailureSite site) =>
-        new(
-            site.ToString(),
-            member,
-            Signature("System.InvalidOperationException"),
-            3,
-            [new ClusterMember("fp", "MyApp.Tests.A", 4, 3, 20)],
-            12, 3, 20, 3,
-            new DateTime(2026, 8, 10, 9, 0, 0, DateTimeKind.Utc),
-            "a3f9c2e",
-            []);
-
     private static SharedFailureEvidence Shared(string? exceptionType) =>
         new(
             Signature(exceptionType),
@@ -175,6 +163,5 @@ public sealed class SubjectNamesTests
             FirstSeenSha: "a3f9c2e",
             FirstSeenSessionsAgo: 4,
             FirstSeenInLatestSession: false,
-            FirstSeenAfterFirstRun: true,
-            ErrorMessageHash: null);
+            FirstSeenAfterFirstRun: true);
 }

@@ -384,9 +384,9 @@ internal sealed class WindowResolver(TimeProvider timeProvider) : IWindowResolve
         string? argument,
         DatableRead read)
     {
-        // Sessions are newest first, so the bounds come from the ends of the list.
-        DateTime to = sessions[0].StartedAt;
-        DateTime from = sessions[sessions.Count - 1].StartedAt;
+        // Undated sessions don't bound the window; absent when none is dated.
+        DateTime? to = sessions.Max(s => s.StartedAt);
+        DateTime? from = sessions.Min(s => s.StartedAt);
 
         return WindowResult.Success(
             AnalysisWindow.Create(sessions, from, to, resolution, argument),

@@ -2,10 +2,9 @@
 // Copyright (c) Xping
 
 using System.Collections.ObjectModel;
-using Xping.Session.Models.Environments;
 using Xping.Shared;
 
-namespace Xping.Session.Models.Builders;
+namespace Xping.Providers.Environment;
 
 /// <summary>
 /// Builder for constructing immutable <see cref="EnvironmentInfo"/> instances.

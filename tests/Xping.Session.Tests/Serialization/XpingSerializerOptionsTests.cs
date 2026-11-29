@@ -45,21 +45,12 @@ public sealed class XpingSerializerOptionsTests
     }
 
     [Fact]
-    public void FileOptions_TestExecutionWithTimeoutBudget_RoundTripsBudgetAndSource()
+    public void FileOptions_TimeoutBudget_RoundTripsAsMilliseconds()
     {
-        var execution = new TestExecutionBuilder()
-            .WithTestName("HangsForever")
-            .WithOutcome(TestOutcome.Timeout)
-            .WithDuration(TimeSpan.FromMilliseconds(5000))
-            .WithTimeoutBudget(TimeSpan.FromMilliseconds(5000), TimeoutBudgetSource.Declared)
-            .Build();
+        string json = JsonSerializer.Serialize(TimeoutBudget.Declared(TimeSpan.FromSeconds(5)), XpingSerializerOptions.FileOptions);
 
-        var json = JsonSerializer.Serialize(execution, XpingSerializerOptions.FileOptions);
-        var roundTripped = JsonSerializer.Deserialize<TestExecution>(json, XpingSerializerOptions.FileOptions);
-
-        Assert.Equal(TestOutcome.Timeout, roundTripped!.Outcome);
-        Assert.Equal(TimeSpan.FromMilliseconds(5000), roundTripped.TimeoutBudget);
-        Assert.Equal(TimeoutBudgetSource.Declared, roundTripped.TimeoutBudgetSource);
+        Assert.Equal("""{"kind":"declared","ms":5000}""", json);
+        Assert.Equal(TimeoutBudget.Declared(TimeSpan.FromSeconds(5)), JsonSerializer.Deserialize<TimeoutBudget>(json, XpingSerializerOptions.FileOptions));
     }
 
     // ---------------------------------------------------------------------------
@@ -91,25 +82,25 @@ public sealed class XpingSerializerOptionsTests
     }
 
     // ---------------------------------------------------------------------------
-    // TestOptions
+    // IndentedOptions
     // ---------------------------------------------------------------------------
 
     [Fact]
-    public void TestOptions_ShouldWriteIndented()
+    public void IndentedOptions_ShouldWriteIndented()
     {
-        Assert.True(XpingSerializerOptions.TestOptions.WriteIndented);
+        Assert.True(XpingSerializerOptions.IndentedOptions.WriteIndented);
     }
 
     [Fact]
-    public void TestOptions_ShouldUseCamelCaseNaming()
+    public void IndentedOptions_ShouldUseCamelCaseNaming()
     {
-        Assert.Equal(JsonNamingPolicy.CamelCase, XpingSerializerOptions.TestOptions.PropertyNamingPolicy);
+        Assert.Equal(JsonNamingPolicy.CamelCase, XpingSerializerOptions.IndentedOptions.PropertyNamingPolicy);
     }
 
     [Fact]
-    public void TestOptions_ShouldBeSameInstance_OnMultipleAccesses()
+    public void IndentedOptions_ShouldBeSameInstance_OnMultipleAccesses()
     {
-        Assert.Same(XpingSerializerOptions.TestOptions, XpingSerializerOptions.TestOptions);
+        Assert.Same(XpingSerializerOptions.IndentedOptions, XpingSerializerOptions.IndentedOptions);
     }
 
     // ---------------------------------------------------------------------------

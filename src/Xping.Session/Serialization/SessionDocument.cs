@@ -1,57 +1,98 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Xping.Session.Models;
+using Xping.Session.Serialization.Internals;
 
 namespace Xping.Session.Serialization;
 
 /// <summary>
-/// Reads a session document of any known schema version into the current model.
+/// Reads and writes session documents (Spec 001 §5).
 /// </summary>
 /// <remarks>
-/// A document without <c>schemaVersion</c> is the pre-v1 format and goes through
-/// <see cref="LegacySessionImporter"/>. A version newer than <see cref="SessionSchema.CurrentVersion"/>
-/// is refused rather than guessed at.
+/// <para>
+/// Major <see cref="SessionSchema.CurrentMajor"/>, any minor, is read; unknown properties are
+/// ignored. A newer major is refused. A missing, integer or malformed <c>schemaVersion</c> is not a
+/// session: the pilot SDK's files are not read.
+/// </para>
+/// <para>
+/// Unknown enum values, which a newer minor may add, are read the cautious way: an execution with an
+/// unknown outcome, attempt origin or key kind is skipped (guessing could turn a failure into a pass
+/// or mix histories); an unknown state reads as partial; an unknown optional value reads as absent.
+/// </para>
 /// </remarks>
 public static class SessionDocument
 {
+    private static readonly Regex VersionPattern = new(@"^(\d+)\.(\d+)$", RegexOptions.CultureInvariant);
+
+    private static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>Reads <paramref name="json"/> into a session.</summary>
-    /// <exception cref="UnsupportedSchemaVersionException">The document is newer than this library.</exception>
+    /// <param name="json">The document.</param>
+    /// <returns>The session and the executions that were skipped.</returns>
+    /// <exception cref="UnsupportedSchemaVersionException">The document's major version is newer than this library's.</exception>
     /// <exception cref="JsonException">The document is not a session.</exception>
-    public static TestSession? Read(string json)
+    public static SessionReadResult Read(string json)
     {
-        if (JsonNode.Parse(json) is not JsonObject document)
+        if (json is null)
+            throw new ArgumentNullException(nameof(json));
+
+        if (JsonNode.Parse(json, NodeOptions) is not JsonObject document)
             throw new JsonException("A session document must be a JSON object.");
 
-        int version = VersionOf(document);
-        if (version > SessionSchema.CurrentVersion)
-            throw new UnsupportedSchemaVersionException(version);
+        CheckVersion(document["schemaVersion"]);
 
-        if (version == SessionSchema.LegacyVersion)
-            LegacySessionImporter.Upgrade(document);
+        var skipped = new List<SkippedExecution>();
+        UnknownValues.Apply(document, skipped);
 
-        return document.Deserialize<TestSession>(XpingSerializerOptions.FileOptions);
+        TestSession session = document.Deserialize<TestSession>(XpingSerializerOptions.FileOptions)
+            ?? throw new JsonException("A session document must be a JSON object.");
+
+        return new SessionReadResult(session, skipped);
     }
 
-    private static int VersionOf(JsonObject document)
+    /// <summary>Writes a session as the current schema version.</summary>
+    /// <param name="session">The session.</param>
+    /// <param name="indented">Whether to indent the output.</param>
+    /// <returns>The document.</returns>
+    public static string Write(TestSession session, bool indented = false) =>
+        JsonSerializer.Serialize(
+            session ?? throw new ArgumentNullException(nameof(session)),
+            indented ? XpingSerializerOptions.IndentedOptions : XpingSerializerOptions.FileOptions);
+
+    private static void CheckVersion(JsonNode? node)
     {
-        foreach (var property in document)
-        {
-            if (!string.Equals(property.Key, "schemaVersion", StringComparison.OrdinalIgnoreCase))
-                continue;
+        string? text = node is JsonValue value && value.GetValueKind() == JsonValueKind.String
+            ? value.GetValue<string>()
+            : null;
 
-            return property.Value is JsonValue value && value.TryGetValue(out int version) && version >= 0
-                ? version
-                : throw new JsonException("schemaVersion must be a non-negative integer.");
-        }
+        Match match = VersionPattern.Match(text ?? string.Empty);
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int major))
+            throw new JsonException("schemaVersion must be a \"major.minor\" string, e.g. \"" + SessionSchema.Current + "\".");
 
-        return SessionSchema.LegacyVersion;
+        if (major > SessionSchema.CurrentMajor)
+            throw new UnsupportedSchemaVersionException(text!);
+
+        if (major < SessionSchema.CurrentMajor)
+            throw new JsonException($"Session schema version {text} does not exist.");
     }
 }
 
-/// <summary>A session document declares a schema version newer than this library knows.</summary>
+/// <summary>What <see cref="SessionDocument.Read"/> read.</summary>
+/// <param name="Session">The session, without the skipped executions.</param>
+/// <param name="Skipped">The executions left out, in file order.</param>
+public sealed record SessionReadResult(TestSession Session, IReadOnlyList<SkippedExecution> Skipped);
+
+/// <summary>An execution <see cref="SessionDocument.Read"/> left out.</summary>
+/// <param name="Index">The execution's index in the file's <c>executions</c> array.</param>
+/// <param name="Reason">Why it was left out, for a diagnostic.</param>
+public sealed record SkippedExecution(int Index, string Reason);
+
+/// <summary>A session document's major version is newer than this library reads.</summary>
 public sealed class UnsupportedSchemaVersionException : Exception
 {
     /// <summary>Creates the exception.</summary>
@@ -59,25 +100,22 @@ public sealed class UnsupportedSchemaVersionException : Exception
     {
     }
 
-    /// <summary>Creates the exception with a message.</summary>
-    public UnsupportedSchemaVersionException(string message)
-        : base(message)
+    /// <summary>Creates the exception for <paramref name="version"/>.</summary>
+    /// <param name="version">The version the document declared.</param>
+    public UnsupportedSchemaVersionException(string version)
+        : base($"Session schema version {version} is newer than {SessionSchema.Current}, the newest this version of Xping reads. Upgrade Xping.")
     {
+        Version = version;
     }
 
     /// <summary>Creates the exception with a message and a cause.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="innerException">The cause.</param>
     public UnsupportedSchemaVersionException(string message, Exception innerException)
         : base(message, innerException)
     {
     }
 
-    /// <summary>Creates the exception for <paramref name="version"/>.</summary>
-    public UnsupportedSchemaVersionException(int version)
-        : base($"Session schema version {version} is newer than {SessionSchema.CurrentVersion}, the newest this version of Xping reads. Upgrade Xping.")
-    {
-        Version = version;
-    }
-
-    /// <summary>The version the document declared.</summary>
-    public int Version { get; }
+    /// <summary>Gets the version the document declared.</summary>
+    public string? Version { get; }
 }

@@ -17,6 +17,6 @@ public sealed class ServiceCollectionExtensionsTests
             .AddXpingCliServices(TextWriter.Null, TextWriter.Null, TextReader.Null, Terminals.All(false))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-        Assert.Equal(6, provider.GetServices<IFindingProvider>().Count());
+        Assert.Equal(4, provider.GetServices<IFindingProvider>().Count());
     }
 }

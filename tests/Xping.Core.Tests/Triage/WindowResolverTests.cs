@@ -235,7 +235,7 @@ public sealed class WindowResolverTests
 
         WindowResult result = CreateResolver().Resolve(source, new WindowRequest(null, null, null));
 
-        DateTime[] starts = [.. result.Window!.Sessions.Select(s => s.StartedAt)];
+        DateTime?[] starts = [.. result.Window!.Sessions.Select(s => s.StartedAt)];
         Assert.Equal(starts.OrderByDescending(s => s), starts);
     }
 

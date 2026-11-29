@@ -356,10 +356,9 @@ public sealed class VanishedProviderTests
     }
 
     /// <summary>
-    /// <see cref="Suite"/> recorded by a framework that reports its test cases: every session
-    /// discovered <paramref name="discovered"/>, and ran what it ran.
+    /// <see cref="Suite"/> where the producer marked each reduced run as stopping early.
     /// </summary>
-    private static AnalysisContext ReportedSuite(int total, int filtered, int suiteSize, int selected, int discovered)
+    private static AnalysisContext PartialSuite(int total, int filtered, int suiteSize, int selected)
     {
         string[] suite = [.. Enumerable.Range(0, suiteSize).Select(i => $"T{i:00}")];
 
@@ -367,36 +366,19 @@ public sealed class VanishedProviderTests
         for (int i = 0; i < total; i++)
         {
             bool reduced = i >= total - filtered;
-            string[] ran = reduced ? suite[..selected] : suite;
-            sessions.Add(TestSessionFactory.Reporting(
-                TestSessionFactory.Session(i, ran),
-                discovered: reduced ? discovered : suiteSize,
-                selected: ran.Length));
+            TestSession session = TestSessionFactory.Session(i, reduced ? suite[..selected] : suite);
+            sessions.Add(reduced ? TestSessionFactory.Partial(session) : session);
         }
 
         return TestSessionFactory.Context([.. sessions]);
     }
 
     [Fact]
-    public void AReportedDeletionOfMostOfASuiteIsReported()
+    public void APartialRunOfMostOfASuiteIsSetAside()
     {
-        // The case the threshold trades away. Sixteen tests deleted, one left: every later run
-        // discovered one test and ran it, so it was a run of the whole suite that remains, and each
-        // of the sixteen stopped running.
-        IReadOnlyList<FindingCandidate> candidates =
-            Analyze(ReportedSuite(total: 20, filtered: 3, suiteSize: 17, selected: 1, discovered: 1));
-
-        Assert.Equal(16, candidates.Count);
-        Assert.All(candidates, c => Assert.Equal(0, Assert.IsType<VanishedEvidence>(c.Evidence).PartialSessionsSetAside));
-    }
-
-    [Fact]
-    public void AReportedFilterOfMostOfASuiteIsSetAside()
-    {
-        // The case the threshold misses. A filter selecting sixteen of seventeen covers far more
-        // than half the suite, but the framework discovered seventeen, so the seventeenth was not
-        // asked about and its absence says nothing.
-        Assert.Empty(Analyze(ReportedSuite(total: 20, filtered: 3, suiteSize: 17, selected: 16, discovered: 17)));
+        // The case the threshold misses. Sixteen of seventeen covers far more than half the suite,
+        // but the producer said the run stopped early, so the seventeenth's absence says nothing.
+        Assert.Empty(Analyze(PartialSuite(total: 20, filtered: 3, suiteSize: 17, selected: 16)));
     }
 
     [Fact]

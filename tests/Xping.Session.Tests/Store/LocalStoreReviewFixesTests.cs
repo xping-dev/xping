@@ -38,27 +38,22 @@ public sealed class LocalStoreReviewFixesTests : IDisposable
         }
     }
 
-    private static TestSession BuildSession(
-        string name = "T", IDictionary<string, string>? customProperties = null) =>
+    private static TestSession BuildSession(string name = "T") =>
         new TestSessionBuilder()
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(DateTime.UtcNow)
-            .WithEnvironmentInfo(new EnvironmentInfoBuilder()
-                .AddCustomProperties(customProperties ?? new Dictionary<string, string>())
-                .Build())
             .AddExecutions(
             [
                 new TestExecutionBuilder()
                     .WithIdentity(new TestIdentityBuilder()
-                        .WithTestFingerprint("fp")
+                        .WithFullyQualifiedName("MyApp.Tests.Sample." + name)
+                        .WithFingerprint("fp")
                         .WithAssembly("MyApp.Tests")
                         .WithDisplayName(name)
                         .Build())
-                    .WithTestName(name)
                     .WithOutcome(TestOutcome.Passed)
                     .Build()
             ])
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
 
     private JsonSessionStore CreateStore() =>

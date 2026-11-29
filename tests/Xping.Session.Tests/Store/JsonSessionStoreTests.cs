@@ -9,6 +9,8 @@ using Xping.Session.Models;
 using Xping.Session.Models.Builders;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Executions;
+using Xping.Session.Models.Runs;
+using Xping.Session.Serialization;
 using Xping.Session.Store;
 using Xping.Session.Store.Internals;
 
@@ -49,45 +51,19 @@ public sealed class JsonSessionStoreTests : IDisposable
         string assembly = "MyApp.Tests")
     {
         TestIdentity identity = new TestIdentityBuilder()
-            .WithTestFingerprint($"fingerprint-{name}")
+            .WithFingerprint($"fingerprint-{name}")
             .WithFullyQualifiedName($"MyApp.Tests.SampleTests.{name}")
             .WithAssembly(assembly)
-            .WithNamespace("MyApp.Tests")
-            .WithClassName("SampleTests")
-            .WithMethodName(name)
             .WithDisplayName(name)
-            .WithSourceFile("SampleTests.cs")
-            .WithSourceLineNumber(41)
-            .Build();
-
-        TestOrchestrationRecord orchestration = new TestOrchestrationBuilder()
-            .WithThreadId("7")
-            .WithWorkerId("collection-a")
-            .WithCollectionName("collection-a")
-            .WithParallelization(wasParallelized: true, concurrentTestCount: 4)
-            .WithPositionInSuite(3)
-            .WithGlobalPosition(9)
-            .WithPreviousTest("fingerprint-Predecessor", "Predecessor", TestOutcome.Passed)
-            .WithSuiteElapsedTime(TimeSpan.FromSeconds(12.5))
-            .Build();
-
-        RetryMetadata retry = new RetryMetadataBuilder()
-            .WithAttemptNumber(2)
-            .WithMaxRetries(3)
-            .WithPassedOnRetry(true)
-            .WithRetryAttributeName("RetryFact")
+            .WithSource("SampleTests.cs", 41)
             .Build();
 
         return new TestExecutionBuilder()
-            .WithExecutionId(Guid.NewGuid())
             .WithIdentity(identity)
-            .WithTestName(name)
             .WithOutcome(outcome)
+            .WithAttempt(2, AttemptOrigin.FrameworkRetry, "RetryFact")
             .WithDuration(TimeSpan.FromMilliseconds(1234))
-            .WithStartTime(new DateTime(2026, 8, 1, 9, 0, 0, DateTimeKind.Utc))
-            .WithEndTime(new DateTime(2026, 8, 1, 9, 0, 1, DateTimeKind.Utc))
-            .WithTestOrchestrationRecord(orchestration)
-            .WithRetry(retry)
+            .WithStartedAt(new DateTime(2026, 8, 1, 9, 0, 0, DateTimeKind.Utc))
             .WithException(
                 "System.InvalidOperationException",
                 "Expected 3 but found 4",
@@ -98,20 +74,8 @@ public sealed class JsonSessionStoreTests : IDisposable
     private static TestSession BuildSession(
         DateTime startedAt,
         string assembly = "MyApp.Tests",
-        int testCount = 2,
-        IDictionary<string, string>? customProperties = null)
+        int testCount = 2)
     {
-        EnvironmentInfo environment = new EnvironmentInfoBuilder()
-            .WithMachineName("dev-box")
-            .WithEnvironmentName("Local")
-            .WithIsCIEnvironment(false)
-            .AddCustomProperties(customProperties ?? new Dictionary<string, string>
-            {
-                ["Git.SHA"] = "a3f9c2e1d0b7a4f18e6c5d3b2a190f8e7d6c5b4a",
-                ["Git.Branch"] = "main"
-            })
-            .Build();
-
         var executions = Enumerable
             .Range(0, testCount)
             .Select(i => BuildExecution($"Test{i}", assembly: assembly))
@@ -121,21 +85,19 @@ public sealed class JsonSessionStoreTests : IDisposable
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(startedAt)
             .WithEndedAt(startedAt.AddMinutes(1))
-            .WithEnvironmentInfo(environment)
+            .WithRun(new RunContext
+            {
+                Provider = CiProvider.GitHub,
+                CommitSha = "a3f9c2e1d0b7a4f18e6c5d3b2a190f8e7d6c5b4a",
+                Branch = "main",
+            })
+            .WithEnvironment(new SessionEnvironment { Key = "linux-x64/test", KeySource = EnvironmentKeySource.Auto })
             .AddExecutions(executions)
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
     }
 
     private static TestSession WithId(TestSession session, string id) =>
-        new TestSessionBuilder()
-            .WithSessionId(Guid.Parse(id))
-            .WithStartedAt(session.StartedAt)
-            .WithEndedAt(session.EndedAt)
-            .WithEnvironmentInfo(session.EnvironmentInfo)
-            .AddExecutions(session.Executions)
-            .WithSessionState(TestSessionState.Finalized)
-            .Build();
+        session with { SessionId = Guid.Parse(id) };
 
     /// <summary>
     /// Builds one session recording several test assemblies, as a shared test host produces.
@@ -155,9 +117,7 @@ public sealed class JsonSessionStoreTests : IDisposable
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(startedAt)
             .WithEndedAt(startedAt.AddMinutes(1))
-            .WithEnvironmentInfo(new EnvironmentInfoBuilder().WithMachineName("dev-box").Build())
             .AddExecutions(executions)
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
     }
 
@@ -216,34 +176,10 @@ public sealed class JsonSessionStoreTests : IDisposable
         Assert.Equal(0, result.UnreadableCount);
         Assert.Equal(written.SessionId, read.SessionId);
         Assert.Equal(written.StartedAt, read.StartedAt);
-        Assert.Equal(TestSessionState.Finalized, read.SessionState);
         Assert.Equal(written.Executions.Count, read.Executions.Count);
 
-        TestExecution execution = read.Executions.First();
-
-        // The whole point of this tier: the fields the slim run projection drops must survive.
-        Assert.Equal("MyApp.Tests.SampleTests.Test0", execution.Identity.FullyQualifiedName);
-        Assert.Equal("MyApp.Tests", execution.Identity.Assembly);
-        Assert.Equal("SampleTests.cs", execution.Identity.SourceFile);
-        Assert.Equal(41, execution.Identity.SourceLineNumber);
-        Assert.Equal("System.InvalidOperationException", execution.ExceptionType);
-        Assert.Equal("Expected 3 but found 4", execution.ErrorMessage);
-        Assert.Equal("   at MyApp.Tests.SampleTests.Failing()", execution.StackTrace);
-        Assert.Equal(TimeSpan.FromMilliseconds(1234), execution.Duration);
-        Assert.Equal(new DateTime(2026, 8, 1, 9, 0, 0, DateTimeKind.Utc), execution.StartTimeUtc);
-        Assert.True(execution.TestOrchestrationRecord.WasParallelized);
-        Assert.Equal(4, execution.TestOrchestrationRecord.ConcurrentTestCount);
-        Assert.Equal("fingerprint-Predecessor", execution.TestOrchestrationRecord.PreviousTestId);
-        Assert.Equal(TimeSpan.FromSeconds(12.5), execution.TestOrchestrationRecord.SuiteElapsedTime);
-        Assert.Equal(2, execution.Retry!.AttemptNumber);
-        Assert.Equal(3, execution.Retry.MaxRetries);
-        Assert.True(execution.Retry.PassedOnRetry);
-        Assert.Equal("RetryFact", execution.Retry.RetryAttributeName);
-
-        Assert.Equal(
-            "a3f9c2e1d0b7a4f18e6c5d3b2a190f8e7d6c5b4a",
-            read.EnvironmentInfo.CustomProperties["Git.SHA"]);
-        Assert.Equal("main", read.EnvironmentInfo.CustomProperties["Git.Branch"]);
+        // Everything survives: the stored session is the written one.
+        Assert.Equal(SessionDocument.Write(written), SessionDocument.Write(read));
     }
 
     [Fact]
@@ -277,7 +213,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         Assert.Equal(2, result.Sessions.Count);
         Assert.All(
             result.Sessions,
-            s => Assert.Equal("Alpha.Tests", s.Executions.First().Identity.Assembly));
+            s => Assert.Equal("Alpha.Tests", s.Executions[0].Identity.Assembly));
     }
 
     [Fact]
@@ -334,7 +270,6 @@ public sealed class JsonSessionStoreTests : IDisposable
         TestSession empty = new TestSessionBuilder()
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(new DateTime(2026, 8, 1, 10, 0, 0, DateTimeKind.Utc))
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
 
         store.Write(empty);
@@ -468,12 +403,12 @@ public sealed class JsonSessionStoreTests : IDisposable
     public void AWriteThatFailsRemovesItsTempFile()
     {
         JsonSessionStore store = CreateStore();
-        TestSession session = SessionAssemblies.WithDerivedAssemblies(BuildSession(DateTime.UtcNow.AddHours(-1)));
+        TestSession session = BuildSession(DateTime.UtcNow.AddHours(-1));
         store.Write(BuildSession(DateTime.UtcNow.AddHours(-2)));
 
         // A directory where the session file should go makes the move into place fail.
         string path = Path.Combine(
-            SessionsDirectory, SessionFileName.Build(session.StartedAt, session.SessionId, session.Assemblies));
+            SessionsDirectory, SessionFileName.For(session));
         Directory.CreateDirectory(path);
 
         Assert.False(store.Write(session));
@@ -611,7 +546,6 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void WriteNamesTheFileAfterTheAssembliesItsExecutionsCover()
     {
-        // BuildMixedSession leaves TestSession.Assemblies empty: the store derives it.
         JsonSessionStore store = CreateStore();
 
         store.Write(BuildMixedSession(
@@ -621,7 +555,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         Assert.Equal(
             [SessionFileName.Tag("Alpha.Tests"), SessionFileName.Tag("Beta.Tests")],
             SessionFileName.ParseTags(Path.GetFileName(file)));
-        Assert.Equal(["Alpha.Tests", "Beta.Tests"], SessionFileHeader.ReadAssemblies(file));
+
     }
 
     [Fact]
@@ -705,9 +639,9 @@ public sealed class JsonSessionStoreTests : IDisposable
         store.Write(WithId(BuildSession(startedAt, assembly: "Beta.Tests"), "11111111-0000-0000-0000-000000000000"));
 
         Assert.Equal(
-            store.ReadRecent(10).Sessions.Select(s => s.Executions.First().Identity.Assembly),
-            store.ReadEach().Select(f => f.Session!.Executions.First().Identity.Assembly));
-        Assert.Equal("Beta.Tests", store.ReadEach().First().Session!.Executions.First().Identity.Assembly);
+            store.ReadRecent(10).Sessions.Select(s => s.Executions[0].Identity.Assembly),
+            store.ReadEach().Select(f => f.Session!.Executions[0].Identity.Assembly));
+        Assert.Equal("Beta.Tests", store.ReadEach().First().Session!.Executions[0].Identity.Assembly);
     }
 
     [Fact]
@@ -813,7 +747,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         Assert.Equal(1, store.Delete("Alpha.Tests"));
 
         TestSession remaining = Assert.Single(store.ReadRecent(10).Sessions);
-        Assert.Equal("Beta.Tests", remaining.Executions.First().Identity.Assembly);
+        Assert.Equal("Beta.Tests", remaining.Executions[0].Identity.Assembly);
     }
 
     [Fact]
@@ -974,7 +908,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         // The stale temp is overwritten by the rewrite, and never read as a session either way: the
         // store's search pattern ends at .json.gz, so a .tmp is invisible to every read.
         TestSession remaining = Assert.Single(store.ReadRecent(10).Sessions);
-        Assert.Equal("Beta.Tests", remaining.Executions.First().Identity.Assembly);
+        Assert.Equal("Beta.Tests", remaining.Executions[0].Identity.Assembly);
     }
 
     [Fact]

@@ -50,7 +50,7 @@ internal sealed record VanishedEvidence(
     double BaselineRunRate,
     double PValue,
     int ExecutionsInWindow,
-    DateTime LastSeenAt,
+    DateTime? LastSeenAt,
     string? LastSeenSha) : FindingEvidence;
 
 /// <summary>

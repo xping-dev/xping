@@ -76,10 +76,7 @@ internal sealed class JsonSessionStore : ILocalSessionStore
 
             string directory = LocalStorePathResolver.GetSessionsDirectory(root);
 
-            session = SessionAssemblies.WithDerivedAssemblies(session);
-            string path = Path.Combine(
-                directory,
-                SessionFileName.Build(session.StartedAt, session.SessionId, session.Assemblies));
+            string path = Path.Combine(directory, SessionFileName.For(session));
 
             WriteFile(path, session);
             StoreRetention.Apply(directory, _options, TagsOf, _logger);
@@ -193,8 +190,8 @@ internal sealed class JsonSessionStore : ILocalSessionStore
             var runs = new Dictionary<string, (int Runs, DateTime Last)>(StringComparer.Ordinal);
             int unattributed = 0;
 
-            // Names come from each file's head rather than its tags, which are hashes. The start time
-            // comes from the name, so no session is loaded.
+            // Names come from each file's executions rather than its tags, which are hashes. The
+            // start time comes from the name.
             // Oldest first, so the last run seen for an assembly is its newest.
             IEnumerable<string> files = Directory
                 .GetFiles(directory!, SessionFileName.SearchPattern)
@@ -202,7 +199,7 @@ internal sealed class JsonSessionStore : ILocalSessionStore
 
             foreach (string file in files)
             {
-                IReadOnlyList<string>? assemblies = SessionFileHeader.ReadAssemblies(file);
+                IReadOnlyList<string>? assemblies = ReadAssemblies(file);
 
                 if (assemblies is not { Count: > 0 }
                     || !SessionFileName.TryParseStartedAt(Path.GetFileName(file), out DateTime startedAt))
@@ -387,7 +384,8 @@ internal sealed class JsonSessionStore : ILocalSessionStore
     /// </remarks>
     internal static int CompareNewestFirst(TestSession left, TestSession right)
     {
-        int byTime = right.StartedAt.CompareTo(left.StartedAt);
+        // An undated session sorts as the oldest, where its file name puts it too.
+        int byTime = Nullable.Compare(right.StartedAt, left.StartedAt);
         if (byTime != 0)
             return byTime;
 
@@ -471,9 +469,7 @@ internal sealed class JsonSessionStore : ILocalSessionStore
         {
             WriteFile(path, session);
 
-            string renamed = Path.Combine(
-                Path.GetDirectoryName(path)!,
-                SessionFileName.Build(session.StartedAt, session.SessionId, session.Assemblies));
+            string renamed = Path.Combine(Path.GetDirectoryName(path)!, SessionFileName.For(session));
 
             if (!string.Equals(renamed, path, StringComparison.Ordinal))
                 File.Move(path, renamed);
@@ -492,14 +488,21 @@ internal sealed class JsonSessionStore : ILocalSessionStore
 
     /// <summary>
     /// Returns the keys retention counts a session file under: its name's tags, or, for an untagged
-    /// name, the tags of the assemblies at the head of the file.
+    /// name, the tags of the assemblies its executions name.
     /// </summary>
     /// <remarks>
-    /// An unreadable head covers none, and is counted with the other runs that name no assembly.
+    /// An unreadable file covers none, and is counted with the other runs that name no assembly.
     /// </remarks>
-    private static IReadOnlyList<string> TagsOf(FileInfo file) =>
+    private IReadOnlyList<string> TagsOf(FileInfo file) =>
         SessionFileName.ParseTags(file.Name)
-        ?? (SessionFileHeader.ReadAssemblies(file.FullName) ?? []).Select(SessionFileName.Tag).ToList();
+        ?? (ReadAssemblies(file.FullName) ?? []).Select(SessionFileName.Tag).ToList();
+
+    /// <summary>
+    /// Returns the assemblies a session file's executions name, or <see langword="null"/> when the
+    /// file can't be read.
+    /// </summary>
+    private IReadOnlyList<string>? ReadAssemblies(string path) =>
+        TryReadFile(path) is { } session ? SessionAssemblies.Of(session) : null;
 
     private TestSession? TryReadFile(string path)
     {
@@ -513,8 +516,12 @@ internal sealed class JsonSessionStore : ILocalSessionStore
             if (content.Length == 0)
                 return null;
 
-            // Through SessionDocument, so pre-v1 files are upgraded and newer ones refused.
-            return SessionDocument.Read(content);
+            // Through SessionDocument, so the version is checked and unknown values handled.
+            SessionReadResult read = SessionDocument.Read(content);
+            if (read.Skipped.Count > 0)
+                _logger.LogDebug("Skipped {Count} unreadable executions in session file '{Path}'.", read.Skipped.Count, path);
+
+            return read.Session;
         }
         // JsonException covers a truncated or malformed document, InvalidDataException a corrupt
         // gzip container. Without these a single damaged file would abort the whole read instead of
