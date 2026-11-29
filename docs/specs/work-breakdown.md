@@ -225,7 +225,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs).
+- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs).
 - Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
 - Starting point: `samples/.xping.yml` draft.
 
@@ -255,12 +255,16 @@ Read by `check`, `record`, `compact`, `init`. Public contract with its own schem
 Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It is a public contract teams will query (pre-spec §5).
 
 ### Scope
-- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: counts, failure rate, duration quantiles, last-seen, sample size, window).
+- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: lifetime counters and the rolling window, Q14).
 - In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. No raw messages, stack traces, machine names, custom properties or descriptions. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
 - In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
 - In: run file naming, uniqueness (re-runs of the same pipeline), immutability.
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002, Q2).
-- In: compaction semantics: what stats are derived from, how long-term counts survive raw pruning (Q14).
+- In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
+  - **Lifetime counters**, exact and never pruned: runs, failures, passed-on-retry, runs since last failure, first seen, last failure. All are sums or min/max, so they merge exactly.
+  - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
+  - A compaction cursor (the last run folded in), so readers add raw runs newer than the cursor.
+- Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
 - In: `IHistoryStore` contract: read stats, list/read runs, append run, write stats; concurrency guarantees each method must provide.
 - Out: git implementation (Spec 026), statistics math (Spec 025).
 
@@ -277,7 +281,8 @@ M
 
 ### Acceptance Criteria
 - Schema complete, sample history tree in `samples/history/` validates.
-- Documented size estimate for 5 000 tests × 3 environments × 1 year, counting git history (pruned files stay in it).
+- Documented size estimate for 5 000 tests × 3 environments × 1 year, counting git history (pruned files stay in it). Window of 100 = 1.5 M samples; decide sharding from the measured size.
+- A fixture with 450 runs and 30-day retention keeps "0 failures in 450 runs" after pruning.
 - A projection test: a session full of planted secrets, paths and machine names produces a run file containing none of them; with `excerpt`, only the redacted, cut message appears.
 - Reader rejects newer versions, ignores unknown properties.
 
@@ -839,7 +844,7 @@ Shared by `capture`, `record`, `check` and backfill; small and testable with env
 Turn history runs into per-test, per-environment baselines and attach a confidence to every history-backed verdict (pre-spec §11.9).
 
 ### Scope
-- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor; incremental merge of stats (for compaction).
+- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor; fold new runs into stats (Q14): add to lifetime counters, push into the window and drop the oldest.
 - Out: IO (Specs 026, 041).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
 
@@ -847,17 +852,18 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 006.
 
 ### Architectural decisions
-- Quantiles exact vs sketch (needed if stats must be mergeable without raw runs).
+- Quantiles exact, computed from the window (Q14). No sketches: they are approximate, hard to explain in a verdict, and keep old data that is the wrong baseline.
+- Verdicts say which part they use: "0 failures in 450 runs" (lifetime) vs "p99 236 ms over the last 100 runs" (window).
 - Confidence thresholds — documented, configurable or fixed.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Deterministic results on fixture histories; merge(stats(A), stats(B)) ≈ stats(A ∪ B) within a stated error.
+- Deterministic results on fixture histories; fold(fold(S, A), B) = fold(S, A ∪ B) exactly, counters and window.
 
 ### Risks
-- Mergeable quantiles add approximation error; must be documented with the verdict.
+- A window of 100 can be too few for p99 on noisy tests; confidence (above) must reflect the window size, not the lifetime count.
 
 ### Why separate
 Pure math, reusable by XP002, XP003, XP005, compact and backfill.
@@ -1339,7 +1345,7 @@ Thin command, but it is the only write path — reviewed separately.
 Roll raw runs into `stats/` and prune old raw files (scheduled job).
 
 ### Scope
-- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then read runs since last compaction, merge into stats (Spec 025), write stats, delete runs older than retention, single-writer guard (fails cleanly if another compact won the race).
+- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then read runs after the compaction cursor, fold them into stats (Spec 025: counters and window), move the cursor, write stats, delete runs older than retention, single-writer guard (fails cleanly if another compact won the race).
 
 ### Dependencies
 006, 025, 026, 084.
@@ -1553,7 +1559,7 @@ Detect tampering with history after the fact (Q7, part C). Runs in the scheduled
 006, 025, 026, 041.
 
 ### Architectural decisions
-- Since pruned runs are gone, stats can only be recomputed for the window still held raw, plus the stored carry-over from earlier compactions (Q14).
+- Replay the history ref (Q14): for each `compact` commit, previous stats folded with the runs it consumed must equal the new stats. Pruned run files are still in git history, so the check is exact for counters and window.
 - Exit code for "tampering found" (a new code; never reuse one).
 
 ### Complexity
@@ -2172,7 +2178,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q11 | ~~**"Body mostly unchanged"**~~ — **Decided 2026-11-28:** Dice score of 4-token shingles (no comments or whitespace, locals normalized), comparing only tests deleted and added in the diff, one-to-one. Pair at ≥ 0.8 with a ≥ 0.1 lead over the runner-up, else "ambiguous" (no pair, no XP007). One rule for XP007 and pairing; thresholds are code constants tuned by the dataset study. Same name + new fingerprint is XP007 without any similarity check, unless it fixes a duplicate (info). Details in Specs 003, 017, 033. | 003, 017, 033, 065 |
 | Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. | 012, 033, 042 |
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
-| Q14 | **Compaction semantics** — if raw runs are pruned after N days, how do long-run stats (e.g. "0 failures in 380 runs") survive? Mergeable stats, or a rolling window by count? | 006, 025, 041 |
+| Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
 | Q15 | **Default history ref** — orphan branch `xping-history` (in the sample config) or `refs/xping/history` (pre-spec §11.7)? | 010 → 006, 026, 043 |
 | Q16 | **Retries in history** — does a pass-on-retry count as a pass, a fail, or a separate "flaky" outcome in baselines? | 006, 025 |
 | Q17 | **Test + production changed together** — "treat differently" how: lower severity, different wording, or never block? Also decides the "expected value changed, same strength" signal and updated snapshot files (from Q9): flag them when only the test changed? | 019, 028–031 |

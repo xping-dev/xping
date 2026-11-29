@@ -123,7 +123,7 @@ Xping: `XP005` — one test fails 6.1% on main and is unrelated to the diff (re-
 xping-history (orphan branch or custom ref, in customer repo)
 ├── meta.json                              schema version, retention
 ├── runs/YYYY/MM/<sha>-<runid>.json.gz     one immutable file per run
-└── stats/tests.json.gz                    compacted baselines (what PRs read)
+└── stats/tests.json.gz                    lifetime counters + last-N window (what PRs read)
 ```
 
 ### CLI module layout
