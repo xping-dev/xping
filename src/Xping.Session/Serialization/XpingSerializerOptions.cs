@@ -36,6 +36,10 @@ public static class XpingSerializerOptions
             NewLine = "\n",
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             PropertyNameCaseInsensitive = true,
+
+            // `required` only checks a member is present; this also refuses null in a
+            // non-nullable one, so `"executions": null` is a bad file rather than a crash later.
+            RespectNullableAnnotations = true,
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
 

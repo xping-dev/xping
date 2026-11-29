@@ -65,6 +65,20 @@ public sealed class WindowResolverTests
     }
 
     [Fact]
+    public void AnUndatedSessionStaysInTheDefaultWindowWithoutForcingADeepRead()
+    {
+        // An import that recorded no start time can't be aged out, and can't be ahead of the clock.
+        TestSession undated = TestSessionFactory.Session(50, "Alpha") with { StartedAt = null };
+        var source = new FakeSessionSource([.. Sessions(3), undated]);
+
+        DateTime now = TestSessionFactory.Epoch.AddDays(LocalAnalysisConstants.DefaultWindowDays).AddMinutes(1);
+        WindowResult result = CreateResolver(now).Resolve(source, new WindowRequest(null, null, null));
+
+        Assert.Contains(result.Window!.Sessions, s => s.StartedAt is null);
+        Assert.Single(source.Reads);
+    }
+
+    [Fact]
     public void DefaultWindowPrefersTheAgeBoundWhenItYieldsFewer()
     {
         var source = new FakeSessionSource(Sessions(10));

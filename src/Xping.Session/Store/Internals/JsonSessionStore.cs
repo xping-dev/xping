@@ -76,7 +76,7 @@ internal sealed class JsonSessionStore : ILocalSessionStore
 
             string directory = LocalStorePathResolver.GetSessionsDirectory(root);
 
-            string path = Path.Combine(directory, SessionFileName.For(session));
+            string path = Path.Combine(directory, SessionFileName.For(session, DateTime.UtcNow));
 
             WriteFile(path, session);
             StoreRetention.Apply(directory, _options, TagsOf, _logger);
@@ -301,9 +301,19 @@ internal sealed class JsonSessionStore : ILocalSessionStore
                 }
 
                 // An unreadable session has no assembly to match, so a scoped delete leaves it alone.
-                TestSession? session = TryReadFile(file);
+                SessionReadResult? read = TryReadDocument(file);
+                TestSession? session = read?.Session;
                 if (!SessionAssemblies.Covers(session, assembly))
                     continue;
+
+                // Rewriting a file this version only partly understood (a newer minor, or executions
+                // it had to skip) would drop the parts it didn't read, or delete them with the file.
+                // Leave it whole: losing nothing beats clearing it.
+                if (!read!.IsLossless)
+                {
+                    _logger.LogDebug("Session file '{Path}' left in place: written by a newer Xping.", file);
+                    continue;
+                }
 
                 // A run can hold several test projects' history, because one test host can execute
                 // several at once. Deleting the file would take the others with it, so the run is
@@ -469,7 +479,13 @@ internal sealed class JsonSessionStore : ILocalSessionStore
         {
             WriteFile(path, session);
 
-            string renamed = Path.Combine(Path.GetDirectoryName(path)!, SessionFileName.For(session));
+            // Keeps the time the name already carries, so an undated run keeps its place in the order.
+            DateTime named = SessionFileName.TryParseStartedAt(Path.GetFileName(path), out DateTime startedAt)
+                ? startedAt
+                : session.StartedAt ?? DateTime.UtcNow;
+            string renamed = Path.Combine(
+                Path.GetDirectoryName(path)!,
+                SessionFileName.Build(named, session.SessionId, SessionAssemblies.Of(session)));
 
             if (!string.Equals(renamed, path, StringComparison.Ordinal))
                 File.Move(path, renamed);
@@ -504,7 +520,9 @@ internal sealed class JsonSessionStore : ILocalSessionStore
     private IReadOnlyList<string>? ReadAssemblies(string path) =>
         TryReadFile(path) is { } session ? SessionAssemblies.Of(session) : null;
 
-    private TestSession? TryReadFile(string path)
+    private TestSession? TryReadFile(string path) => TryReadDocument(path)?.Session;
+
+    private SessionReadResult? TryReadDocument(string path)
     {
         try
         {
@@ -521,7 +539,7 @@ internal sealed class JsonSessionStore : ILocalSessionStore
             if (read.Skipped.Count > 0)
                 _logger.LogDebug("Skipped {Count} unreadable executions in session file '{Path}'.", read.Skipped.Count, path);
 
-            return read.Session;
+            return read;
         }
         // JsonException covers a truncated or malformed document, InvalidDataException a corrupt
         // gzip container. Without these a single damaged file would abort the whole read instead of

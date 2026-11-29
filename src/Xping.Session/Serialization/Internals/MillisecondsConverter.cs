@@ -17,6 +17,8 @@ namespace Xping.Session.Serialization.Internals;
 /// </remarks>
 internal sealed class MillisecondsConverter : JsonConverter<TimeSpan>
 {
+    private static readonly decimal MaxMilliseconds = (decimal)TimeSpan.MaxValue.Ticks / TimeSpan.TicksPerMillisecond;
+
     public override TimeSpan Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.Number || !reader.TryGetDecimal(out decimal milliseconds))
@@ -24,6 +26,10 @@ internal sealed class MillisecondsConverter : JsonConverter<TimeSpan>
 
         if (milliseconds < 0)
             throw new JsonException("A duration cannot be negative.");
+
+        // Checked before multiplying: the product overflows decimal itself for large enough input.
+        if (milliseconds > MaxMilliseconds)
+            throw new JsonException("The duration is too long.");
 
         decimal ticks = Math.Round(milliseconds * TimeSpan.TicksPerMillisecond, MidpointRounding.AwayFromZero);
         return ticks > TimeSpan.MaxValue.Ticks

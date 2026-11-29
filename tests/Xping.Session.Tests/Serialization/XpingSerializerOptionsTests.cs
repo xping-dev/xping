@@ -12,13 +12,13 @@ namespace Xping.Session.Tests.Serialization;
 public sealed class XpingSerializerOptionsTests
 {
     [Fact]
-    public void FileOptions_ShouldBeCaseInsensitive()
+    public void FileOptionsMatchPropertyNamesCaseInsensitively()
     {
         Assert.True(XpingSerializerOptions.FileOptions.PropertyNameCaseInsensitive);
     }
 
     [Fact]
-    public void FileOptions_ShouldSerializeEnumsAsStrings()
+    public void FileOptionsWriteEnumsAsStrings()
     {
         // TestOutcome is an enum — with JsonStringEnumConverter it should serialize as a string
         var obj = new { Outcome = TestOutcome.Passed };
@@ -31,7 +31,7 @@ public sealed class XpingSerializerOptionsTests
     /// what every stored session is pinned to.
     /// </summary>
     [Fact]
-    public void FileOptions_TimeoutOutcome_RoundTripsAsTheStringTimeout()
+    public void ATimeoutOutcomeRoundTripsAsTheStringTimeout()
     {
         var json = JsonSerializer.Serialize(
             new { Outcome = TestOutcome.Timeout }, XpingSerializerOptions.FileOptions);
@@ -45,7 +45,7 @@ public sealed class XpingSerializerOptionsTests
     }
 
     [Fact]
-    public void FileOptions_TimeoutBudget_RoundTripsAsMilliseconds()
+    public void ATimeoutBudgetRoundTripsAsMilliseconds()
     {
         string json = JsonSerializer.Serialize(TimeoutBudget.Declared(TimeSpan.FromSeconds(5)), XpingSerializerOptions.FileOptions);
 
@@ -58,25 +58,25 @@ public sealed class XpingSerializerOptionsTests
     // ---------------------------------------------------------------------------
 
     [Fact]
-    public void FileOptions_ShouldUseCamelCaseNaming()
+    public void FileOptionsUseCamelCaseNames()
     {
         Assert.Equal(JsonNamingPolicy.CamelCase, XpingSerializerOptions.FileOptions.PropertyNamingPolicy);
     }
 
     [Fact]
-    public void FileOptions_ShouldNotWriteIndented()
+    public void FileOptionsWriteCompactJson()
     {
         Assert.False(XpingSerializerOptions.FileOptions.WriteIndented);
     }
 
     [Fact]
-    public void FileOptions_ShouldIgnoreNullWhenWriting()
+    public void FileOptionsSkipNullWhenWriting()
     {
         Assert.Equal(JsonIgnoreCondition.WhenWritingNull, XpingSerializerOptions.FileOptions.DefaultIgnoreCondition);
     }
 
     [Fact]
-    public void FileOptions_ShouldBeSameInstance_OnMultipleAccesses()
+    public void FileOptionsAreOneSharedInstance()
     {
         Assert.Same(XpingSerializerOptions.FileOptions, XpingSerializerOptions.FileOptions);
     }
@@ -86,19 +86,19 @@ public sealed class XpingSerializerOptionsTests
     // ---------------------------------------------------------------------------
 
     [Fact]
-    public void IndentedOptions_ShouldWriteIndented()
+    public void IndentedOptionsWriteIndentedJson()
     {
         Assert.True(XpingSerializerOptions.IndentedOptions.WriteIndented);
     }
 
     [Fact]
-    public void IndentedOptions_ShouldUseCamelCaseNaming()
+    public void IndentedOptionsUseCamelCaseNames()
     {
         Assert.Equal(JsonNamingPolicy.CamelCase, XpingSerializerOptions.IndentedOptions.PropertyNamingPolicy);
     }
 
     [Fact]
-    public void IndentedOptions_ShouldBeSameInstance_OnMultipleAccesses()
+    public void IndentedOptionsAreOneSharedInstance()
     {
         Assert.Same(XpingSerializerOptions.IndentedOptions, XpingSerializerOptions.IndentedOptions);
     }
@@ -108,7 +108,7 @@ public sealed class XpingSerializerOptionsTests
     // ---------------------------------------------------------------------------
 
     [Fact]
-    public void FileOptions_ShouldOmitNullProperties_InSerializedOutput()
+    public void NullPropertiesAreLeftOutOfTheOutput()
     {
         var obj = new { Name = "test", Optional = (string?)null };
         var json = JsonSerializer.Serialize(obj, XpingSerializerOptions.FileOptions);

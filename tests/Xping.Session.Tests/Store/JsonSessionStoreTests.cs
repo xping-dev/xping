@@ -408,7 +408,7 @@ public sealed class JsonSessionStoreTests : IDisposable
 
         // A directory where the session file should go makes the move into place fail.
         string path = Path.Combine(
-            SessionsDirectory, SessionFileName.For(session));
+            SessionsDirectory, SessionFileName.For(session, DateTime.UtcNow));
         Directory.CreateDirectory(path);
 
         Assert.False(store.Write(session));
@@ -425,6 +425,52 @@ public sealed class JsonSessionStoreTests : IDisposable
 
         Assert.Equal(1, store.Delete());
         Assert.Empty(Directory.GetFiles(SessionsDirectory));
+    }
+
+    [Theory]
+    [InlineData("1.7", "passed")]
+    [InlineData("1.0", "quarantined")]
+    public void AScopedDeleteLeavesAFileItOnlyPartlyReadWhole(string version, string betaOutcome)
+    {
+        // A newer minor's unknown parts, or an execution this version had to skip, would be lost if
+        // the file were rewritten without Alpha's executions.
+        JsonSessionStore store = CreateStore();
+        Directory.CreateDirectory(SessionsDirectory);
+        string path = Path.Combine(SessionsDirectory, "session-0638900000000000000-aaaaaaaa.json.gz");
+        string json = $$"""
+            {"schemaVersion":"{{version}}","producer":{"name":"p","version":"1"},"sessionId":"aaaaaaaa-0000-0000-0000-000000000000","state":"complete","shard":3,"executions":[
+              {"identity":{"key":"a","keyKind":"fqn","fullyQualifiedName":"A.T","assembly":"Alpha.Tests"},"attempt":{"number":1,"origin":"initial"},"outcome":"passed"},
+              {"identity":{"key":"b","keyKind":"fqn","fullyQualifiedName":"B.T","assembly":"Beta.Tests"},"attempt":{"number":1,"origin":"initial"},"outcome":"{{betaOutcome}}"}]}
+            """;
+        using (var file = new FileStream(path, FileMode.Create))
+        using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
+        using (var writer = new StreamWriter(gzip, new UTF8Encoding(false)))
+        {
+            writer.Write(json);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+
+        Assert.Equal(0, store.Delete("Alpha.Tests"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void AnUndatedSessionIsNotTheFirstRunRetentionRemoves()
+    {
+        // Importers leave startedAt absent when the input doesn't say. Named at tick 0, such a run
+        // would be the oldest file and pruned the moment it was written.
+        JsonSessionStore store = CreateStore(new LocalStoreOptions { MaxRuns = 3 });
+        var baseTime = DateTime.UtcNow.AddHours(-3);
+
+        for (int i = 0; i < 3; i++)
+            store.Write(BuildSession(baseTime.AddMinutes(i)));
+
+        Assert.True(store.Write(BuildSession(baseTime) with { StartedAt = null, EndedAt = null }));
+
+        LocalSessionReadResult result = store.ReadRecent(20);
+        Assert.Equal(3, result.Sessions.Count);
+        Assert.Contains(result.Sessions, s => s.StartedAt is null);
     }
 
     [Fact]

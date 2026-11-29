@@ -213,6 +213,40 @@ public sealed class SessionDocumentTests
         Assert.Equal(DateTimeKind.Utc, session.StartedAt!.Value.Kind);
     }
 
+    [Theory]
+    [InlineData("\"executions\":[]", "\"executions\":null")]
+    [InlineData("\"executions\":[]", "\"executions\":[null]")]
+    [InlineData("\"executions\":[]", "\"executions\":[{\"identity\":null,\"attempt\":{\"number\":1,\"origin\":\"initial\"},\"outcome\":\"passed\"}]")]
+    [InlineData("\"producer\":{\"name\":\"p\",\"version\":\"1\"}", "\"producer\":null")]
+    public void NullInARequiredMemberIsRefused(string find, string replace) =>
+        Assert.Throws<JsonException>(() => SessionDocument.Read(Minimal.Replace(find, replace, StringComparison.Ordinal)));
+
+    [Theory]
+    [InlineData("1e25")]
+    [InlineData("79228162514264337593543950335")]
+    [InlineData("1e300")]
+    public void AnEnormousDurationIsRefused(string duration) =>
+        Assert.Throws<JsonException>(() => SessionDocument.Read(WithExecution(
+            $$"""{"identity":{"key":"k","keyKind":"fqn","fullyQualifiedName":"A.B"},"attempt":{"number":1,"origin":"initial"},"outcome":"passed","durationMs":{{duration}}}""")));
+
+    [Fact]
+    public void APropertyRepeatedInAnotherCaseIsRefused() =>
+        Assert.Throws<JsonException>(() => SessionDocument.Read(
+            Minimal.Replace("\"state\":\"complete\"", "\"state\":\"complete\",\"State\":\"partial\"", StringComparison.Ordinal)));
+
+    [Fact]
+    public void ASchemaVersionWithATrailingNewlineIsRefused() =>
+        Assert.Throws<JsonException>(() => SessionDocument.Read(Minimal.Replace("\"1.0\"", "\"1.0\\n\"", StringComparison.Ordinal)));
+
+    [Fact]
+    public void OnlyACurrentVersionFileWithNothingSkippedIsLossless()
+    {
+        Assert.True(SessionDocument.Read(Minimal).IsLossless);
+        Assert.False(SessionDocument.Read(Minimal.Replace("\"1.0\"", "\"1.1\"", StringComparison.Ordinal)).IsLossless);
+        Assert.False(SessionDocument.Read(WithExecution(
+            """{"identity":{"key":"k","keyKind":"fqn","fullyQualifiedName":"A.B"},"attempt":{"number":1,"origin":"initial"},"outcome":"quarantined"}""")).IsLossless);
+    }
+
     private static string WithExecution(string execution) =>
         Minimal.Replace("\"executions\":[]", "\"executions\":[" + execution + "]", StringComparison.Ordinal);
 

@@ -27,7 +27,7 @@ namespace Xping.Session.Serialization;
 /// </remarks>
 public static class SessionDocument
 {
-    private static readonly Regex VersionPattern = new(@"^(\d+)\.(\d+)$", RegexOptions.CultureInvariant);
+    private static readonly Regex VersionPattern = new(@"^([0-9]+)\.([0-9]+)\z", RegexOptions.CultureInvariant);
 
     private static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -41,18 +41,31 @@ public static class SessionDocument
         if (json is null)
             throw new ArgumentNullException(nameof(json));
 
-        if (JsonNode.Parse(json, NodeOptions) is not JsonObject document)
-            throw new JsonException("A session document must be a JSON object.");
+        try
+        {
+            if (JsonNode.Parse(json, NodeOptions) is not JsonObject document)
+                throw new JsonException("A session document must be a JSON object.");
 
-        CheckVersion(document["schemaVersion"]);
+            string version = CheckVersion(document["schemaVersion"]);
 
-        var skipped = new List<SkippedExecution>();
-        UnknownValues.Apply(document, skipped);
+            var skipped = new List<SkippedExecution>();
+            UnknownValues.Apply(document, skipped);
 
-        TestSession session = document.Deserialize<TestSession>(XpingSerializerOptions.FileOptions)
-            ?? throw new JsonException("A session document must be a JSON object.");
+            TestSession session = document.Deserialize<TestSession>(XpingSerializerOptions.FileOptions)
+                ?? throw new JsonException("A session document must be a JSON object.");
 
-        return new SessionReadResult(session, skipped);
+            // Nullable annotations aren't checked on collection elements.
+            if (session.Executions.Contains(null!))
+                throw new JsonException("executions must not contain null.");
+
+            return new SessionReadResult(session, skipped, version);
+        }
+        catch (ArgumentException ex)
+        {
+            // Two property names differing only in case: with case-insensitive names that is a
+            // duplicate key, and a broken file rather than a bug.
+            throw new JsonException("The document repeats a property name.", ex);
+        }
     }
 
     /// <summary>Writes a session as the current schema version.</summary>
@@ -64,7 +77,7 @@ public static class SessionDocument
             session ?? throw new ArgumentNullException(nameof(session)),
             indented ? XpingSerializerOptions.IndentedOptions : XpingSerializerOptions.FileOptions);
 
-    private static void CheckVersion(JsonNode? node)
+    private static string CheckVersion(JsonNode? node)
     {
         string? text = node is JsonValue value && value.GetValueKind() == JsonValueKind.String
             ? value.GetValue<string>()
@@ -79,13 +92,23 @@ public static class SessionDocument
 
         if (major < SessionSchema.CurrentMajor)
             throw new JsonException($"Session schema version {text} does not exist.");
+
+        return text!;
     }
 }
 
 /// <summary>What <see cref="SessionDocument.Read"/> read.</summary>
 /// <param name="Session">The session, without the skipped executions.</param>
 /// <param name="Skipped">The executions left out, in file order.</param>
-public sealed record SessionReadResult(TestSession Session, IReadOnlyList<SkippedExecution> Skipped);
+/// <param name="Version">The <c>schemaVersion</c> the document declared.</param>
+public sealed record SessionReadResult(TestSession Session, IReadOnlyList<SkippedExecution> Skipped, string Version)
+{
+    /// <summary>
+    /// Gets a value indicating whether writing <see cref="Session"/> back keeps everything the file
+    /// held: nothing was skipped, and the file is not a newer minor whose unknown parts were dropped.
+    /// </summary>
+    public bool IsLossless => Skipped.Count == 0 && string.Equals(Version, SessionSchema.Current, StringComparison.Ordinal);
+}
 
 /// <summary>An execution <see cref="SessionDocument.Read"/> left out.</summary>
 /// <param name="Index">The execution's index in the file's <c>executions</c> array.</param>

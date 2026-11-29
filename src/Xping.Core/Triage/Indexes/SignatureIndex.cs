@@ -178,11 +178,6 @@ internal sealed class SignatureIndex
             }
         }
 
-        // Each execution carries its own message hash, and the signature kept per composite was
-        // whichever execution came last. The composite and the SDK hash normalise the same message,
-        // but nothing forces them to agree on every literal, so the group is given the hash most of
-        // its failures carry, ordinally smallest on a tie, and never one that depends on read order
-        // (cloud-data-in-cli-cli-spec §5.2).
         return new SignatureIndex(
             byExecution,
             BuildPerTest(perTest, signatures),

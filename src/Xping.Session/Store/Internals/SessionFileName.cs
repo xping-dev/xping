@@ -51,12 +51,15 @@ internal static class SessionFileName
     /// Builds the file name for a session, tagged with the assemblies its executions name.
     /// </summary>
     /// <param name="session">The session.</param>
+    /// <param name="writtenAt">When the file is written, used when the session has no time of its own.</param>
     /// <returns>The file name, without a directory.</returns>
     /// <remarks>
-    /// An undated session gets tick 0, so it sorts as the oldest and retention removes it first.
+    /// An undated session (common for imports) is named by its end, else by when it was written.
+    /// Naming it at tick 0 would make it the oldest file, and retention would remove it first, as
+    /// soon as it was written. Only the name uses the fallback; the session still says it has no start.
     /// </remarks>
-    public static string For(Models.TestSession session) =>
-        Build(session.StartedAt ?? new DateTime(0, DateTimeKind.Utc), session.SessionId, SessionAssemblies.Of(session));
+    public static string For(Models.TestSession session, DateTime writtenAt) =>
+        Build(session.StartedAt ?? session.EndedAt ?? writtenAt, session.SessionId, SessionAssemblies.Of(session));
 
     /// <summary>
     /// Builds the file name for a session.

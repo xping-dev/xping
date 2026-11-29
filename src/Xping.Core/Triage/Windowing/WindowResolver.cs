@@ -189,7 +189,9 @@ internal sealed class WindowResolver(TimeProvider timeProvider) : IWindowResolve
         DateTime cutoff = timeProvider.GetUtcNow().UtcDateTime
             - TimeSpan.FromDays(LocalAnalysisConstants.DefaultWindowDays);
 
-        var withinAge = read.Sessions.Where(s => s.StartedAt >= cutoff).ToList();
+        // An undated session can't be aged out, so it stays in: dropping it would hide every run an
+        // importer recorded without a start time.
+        var withinAge = read.Sessions.Where(s => s.StartedAt is null || s.StartedAt >= cutoff).ToList();
 
         // "Whichever yields fewer" — but never zero. A developer returning after a fortnight would
         // otherwise be told they have no history at all, when what they have is old history, which
@@ -244,6 +246,7 @@ internal sealed class WindowResolver(TimeProvider timeProvider) : IWindowResolve
     {
         DatableRead read = Read(source, Unbounded, request.Assembly);
 
+        // An explicit date asks for runs known to be after it; an undated run isn't.
         var selected = read.Sessions.Where(s => s.StartedAt >= boundary).ToList();
 
         if (selected.Count == 0)
@@ -342,7 +345,8 @@ internal sealed class WindowResolver(TimeProvider timeProvider) : IWindowResolve
 
         DateTime horizon = Horizon();
 
-        if (read.Sessions.All(s => s.StartedAt <= horizon))
+        // An undated session can't be ahead of the clock, so it never forces the deeper read.
+        if (read.Sessions.All(s => s.StartedAt is not { } startedAt || startedAt <= horizon))
             return new DatableRead(read.Sessions, read.UnreadableFiles, [], WholeStoreSkewed: false);
 
         // Already the whole store, so there is nothing deeper to read.
