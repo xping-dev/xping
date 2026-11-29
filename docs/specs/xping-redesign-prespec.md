@@ -35,7 +35,7 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | R7 | **Useful without history, better with it.** Value on the first PR; history adds evidence-backed verdicts. |
 | R8 | History stored in the customer's own repo (`xping-history`), written only from the default branch. |
 | R9 | CLI output usable by coding agents (`--format json`, skills). |
-| R10 | Check runtime budget: **< ~30 s** on a typical PR. |
+| R10 | Check runtime budget: **< ~30 s** on a typical PR, for the whole `xping check` step (history fetch, import, analysis, posting); not the test run. |
 
 ---
 

@@ -289,7 +289,7 @@ M
 - Reader rejects newer versions, ignores unknown properties.
 
 ### Risks
-- Underestimating stats size; PR checks then miss the 30 s budget.
+- Underestimating stats size; the history stage (fetch + read) has a 5 s target in the 30 s budget (Q24, Spec 038).
 
 ### Why separate
 Public contract with a different change cadence than code. Store implementations and baseline math depend on it.
@@ -453,7 +453,7 @@ M
 - Total time on a 40-file diff < 1 s locally.
 
 ### Risks
-- Huge diffs (generated files) blow the budget — needs a file cap with a diagnostic.
+- Huge diffs (generated files) blow the budget — a file cap skips the extra files with a diagnostic (Q24); git stage target 3 s.
 
 ### Why separate
 Pure IO module used by `check`, `--local`, batch mode and the fingerprint codemod.
@@ -1289,6 +1289,9 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 
 ### Scope
 - In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Time budget tracking per stage.
+- In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
+- In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s, rules 2 s, posting 3 s (27 s).
+- In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
 - Starting point: `CheckCommand` stub (options exist).
 
 ### Dependencies
@@ -1302,7 +1305,8 @@ M
 
 ### Acceptance Criteria
 - End-to-end tests with a temp git repo + sample results + fake provider; three worked examples produce expected exit codes and JSON.
-- Stage timings in verbose output; a 40-file PR sample finishes < 30 s on CI hardware.
+- Stage timings in verbose output.
+- Benchmark on a fixture of the typical PR (Q24): 40 changed files (15 test files), a repo with 5 000 tests and a year of history. Finishes < 30 s on CI hardware; the CI benchmark fails if any stage exceeds 1.5× its target.
 
 ### Risks
 - Integration surprises between contracts; keep fakes in sync with real modules.
@@ -2108,7 +2112,7 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ## Spec 065: Public-PR Dataset Study
 - **Purpose:** measure "X % of agent PRs that touch tests weaken them" and rule precision before launch.
-- **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs.
+- **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs. Measure the p90 PR size (changed files, test files) to replace the provisional "typical PR" of the 30 s budget (Q24).
 - **Deps:** 027, 028–031. **Size:** L.
 - **Done when:** dataset manifest, labelled sample, precision per rule, published write-up.
 - **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort.
@@ -2256,7 +2260,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q21 | ~~**`--local` inputs**~~ — **Decided 2026-11-29:** base = merge-base with `origin/<default>` (not the branch upstream; no fetch; `--base` overrides). All uncommitted changes in test globs. Current = latest run only, with a warning if it predates the edits. History = local copy of `xping-history` only; local sessions are never history. | 011, 022, 039 |
 | Q22 | ~~**JSON contract versioning**~~ — **Decided 2026-11-29:** additive-only within a major (`schemaVersion` `major.minor`); readers ignore unknown fields/kinds and accept unknown enum values. Breaking changes are a new major and file, only with a CLI major; the CLI writes only the latest. Generic finding fields always suffice to show a finding; rule data in `evidence[].data`. A CI test checks additions only. Skills declare their major. | 007, 044 |
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
-| Q24 | **30 s budget scope** — does it include fetching history and importing results? What PR size is "typical"? | 038, 006 |
+| Q24 | ~~**30 s budget scope**~~ — **Decided 2026-11-29:** the whole `xping check` process, start to exit, incl. history fetch, import and posting; not the test run, `capture` re-runs or download. Typical PR (provisional): 40 files, 15 test files, 5 000-test repo, a year of history; Spec 065 measures the real p90. Per-stage targets summing to 27 s; over budget prints timings, never fails; CI benchmark fails past 1.5× a stage target. | 006, 011, 038, 065 |
 | Q25 | **Monorepos** — one `.xping.yml` at the root or per project? Per-project history? | 005, 006 |
 | Q26 | **Paid code in a private repo** — the CLI needs an extension point to load it (plugin assemblies? separate binary?). Not designed. | 075, 076 |
 | Q27 | **Weakening outside test code** — CI filter changes (`--filter`, `continue-on-error`, coverage thresholds) also weaken the safety net. In scope? | future rule spec |
