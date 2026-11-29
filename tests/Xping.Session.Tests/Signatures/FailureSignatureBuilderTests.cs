@@ -144,7 +144,7 @@ public sealed class FailureSignatureBuilderTests
         // One fixture per word the spec lists; all are the same failure.
         List<SignatureCase> localized = [.. SignatureSamples.In("dotnet").Where(c => c.Name.StartsWith("dotnet/localized-", StringComparison.Ordinal))];
 
-        Assert.Equal(13, localized.Count);
+        Assert.Equal(14, localized.Count);
         Assert.All(localized, c =>
         {
             SignatureComputation result = c.Input.Compute();

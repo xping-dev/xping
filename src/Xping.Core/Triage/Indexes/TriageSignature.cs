@@ -75,7 +75,7 @@ internal sealed record TriageSignature(
                 CultureInfo.InvariantCulture,
                 $"v{stored.Version}:{FailureSignatureBuilder.DialectName(stored.Dialect)}:{stored.Hash}"),
             stored.Hash,
-            stored.ExceptionType ?? failure.ExceptionType?.Trim(),
+            stored.ExceptionType ?? (string.IsNullOrWhiteSpace(failure.ExceptionType) ? null : failure.ExceptionType.Trim()),
             readable.NormalizedMessage,
             readable.Frames,
             stored.Quality == SignatureQuality.Degraded,

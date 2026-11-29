@@ -32,8 +32,13 @@ internal sealed class PythonFrameReader : FrameReader
         "site-packages/", "dist-packages/", "_pytest/", "pluggy/", "unittest/",
     ];
 
-    // The standard library sits in a version-named directory: /usr/lib/python3.12/.
-    private static readonly Regex StandardLibrary = new(@"(?:^|/)lib/python3[^/]*/", Options | RegexOptions.IgnoreCase);
+    // The standard library sits in a version-named directory: /usr/lib/python3.12/ on Unix;
+    // C:/Python312/Lib/, …/Programs/Python/Python312/Lib/ or the runner's
+    // hostedtoolcache/windows/Python/3.12.0/x64/Lib/ on Windows. The Windows forms need the
+    // version next to "Python", so a repository's own "python-sdk/…/lib/" is not taken for it.
+    private static readonly Regex StandardLibrary = new(
+        @"(?:^|/)lib/python3[^/]*/|(?:^|/)(?:python3\d*|python/3[\d.]*/(?:x64|x86|arm64))/lib/",
+        Options | RegexOptions.IgnoreCase);
 
     /// <inheritdoc/>
     public override SignatureDialect Dialect => SignatureDialect.Python;

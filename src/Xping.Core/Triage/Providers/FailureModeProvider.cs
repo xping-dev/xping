@@ -539,7 +539,9 @@ internal sealed class FailureModeProvider : IFindingProvider
         // because the kind is half of it and BrokenFixture is a different claim from SharedFailure —
         // that is the id doing its job. What must not move is the group id alone, or the same
         // cluster would carry two subjects the first time an adapter learned to name a member.
-        string groupId = string.Create(CultureInfo.InvariantCulture, $"sig_{cluster.Signature.Hash}");
+        // From the key, not the bare hash: the same hash under two signature versions is two
+        // clusters and must be two subjects.
+        string groupId = "sig_" + cluster.Signature.Key.Replace(':', '_');
 
         FailureSite? site = AgreedSite(cluster);
         FindingKind kind = site == null ? FindingKind.SharedFailure : FindingKind.BrokenFixture;

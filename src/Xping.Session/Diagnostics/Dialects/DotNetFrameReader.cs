@@ -12,17 +12,24 @@ internal sealed class DotNetFrameReader : FrameReader
     private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
 
     // "at Type.Method(args) in /file.cs:line 12". The runtime localizes "at", "in" and "line"
-    // ("bei … in …:Zeile 12", "위치: … 파일 …:줄 12"), so the "at" word comes from a fixed list and
-    // the rest is matched by shape: an identifier with a dot, a .NET argument list ("()" or
-    // "Type name" pairs), then nothing or a location ending ":word number". The fixed word keeps
-    // Python source lines ("return foo.bar()") out; the argument shape keeps JVM frames
-    // ("(Foo.java:12)", "(Native Method)") out; the location keeps prose ("Expected Foo.Bar(x) to …")
-    // out.
+    // ("bei … in …:Zeile 12", "於 … 於 …: 行 12"), so the "at" word comes from a fixed list and the
+    // rest is matched by shape: an identifier with a dot, a .NET argument list, then nothing or a
+    // location ending ":word number". The fixed word keeps Python source lines ("return foo.bar()")
+    // out; the argument shape keeps JVM frames out; the location keeps prose
+    // ("Expected Foo.Bar(x) to …") out.
+    //
+    // An argument is a type, optionally followed by a name: stubs print "(Object, Object, IntPtr*)".
+    // .NET prints a parameter's short type name, so a type never holds "." or ":", which is what
+    // keeps "(Foo.java:12)" and "(Foo.java)" out; "(Native Method)" and "(Unknown Source)" are
+    // excluded by name. Array ranks ("Int32[,]") may hold commas.
+    private const string ArgumentType = @"[^\s,()\[\].:]+(?:\[[^\]]*\])*";
+    private const string Argument = ArgumentType + @"(?:\s+[^\s,()]+)?";
+
     private static readonly Regex FrameLine = new(
-        @"^(?:at|bei|à|en|em|in|w|v|в|konum|場所|在|위치):?\s+" +
+        @"^(?:at|bei|à|en|em|in|w|v|в|konum|場所|在|於|위치):?\s+" +
         @"(?<identifier>[^\s(]*\.[^\s(]+)" +
-        @"(?<arguments>\((?!Native Method\)|Unknown Source\))(?:[^\s,()]+\s+[^\s,()]+(?:,\s*[^\s,()]+\s+[^\s,()]+)*)?\))" +
-        @"(?:$|\s+\S+\s+.*:\S+\s+\d+$)",
+        @"(?<arguments>\((?!Native Method\)|Unknown Source\))(?:" + Argument + @"(?:,\s*" + Argument + @")*)?\))" +
+        @"(?:$|\s+\S+\s+.*:\s*\S+\s+\d+$)",
         Options);
 
     /// <inheritdoc/>

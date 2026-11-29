@@ -74,6 +74,17 @@ public sealed class SignatureIndexTests
     }
 
     [Fact]
+    public void AWhitespaceExceptionTypeIsShownAsAbsent()
+    {
+        TestExecution execution = Failing("Alpha", "boom", Stored("00000000000000aa"));
+        execution = execution with { Failure = execution.Failure! with { ExceptionType = "  " } };
+
+        SignatureIndex index = Index(execution);
+
+        Assert.Null(index.GroupFor(Assert.Single(index.Keys))!.Signature.ExceptionType);
+    }
+
+    [Fact]
     public void TheReadablePartsComeWithTheStoredSignature()
     {
         SignatureIndex index = Index(Failing("Alpha", "Watchdog (126 ms) fired"));

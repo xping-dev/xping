@@ -185,6 +185,21 @@
         "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10",
         "site": "testSetup"
       }
+    },
+    {
+      "name": "java 8: another lambda class suffix",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "cart is empty",
+        "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:41)\n\tat com.acme.shop.CartTest$$Lambda$1/1283928880.accept(Unknown Source)\n\tat java.util.ArrayList.forEach(ArrayList.java:1259)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "cart is empty",
+        "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:41)\n\tat com.acme.shop.CartTest$$Lambda$1/791452441.accept(Unknown Source)\n\tat java.util.ArrayList.forEach(ArrayList.java:1259)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n"
+      }
     }
   ],
   "different": [
