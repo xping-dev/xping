@@ -145,9 +145,11 @@ xping (CLI)
 | Command | Purpose |
 |---|---|
 | `xping init` | Add CI steps, `.xping.yml`, AGENTS.md rules, fingerprint attribute; run `fingerprint add` |
+| `xping capture -- <test command>` | Run the tests, re-run only the failed ones, write one session per attempt; exit code passes through unchanged |
 | `xping check` | PR/MR analysis (CI) or `--local` (dev/agent machine) |
 | `xping record` | Append default-branch run to history |
 | `xping compact` | Roll up raw runs into `stats/`, prune |
+| `xping history verify` | Check history is append-only and `stats/` matches the runs; runs before every `compact` |
 | `xping backfill` | Import past test results from the customer's CI API |
 | `xping fingerprint add` | Codemod: add fingerprints to tests without one |
 | `xping skills install` | Install agent skills |
@@ -160,8 +162,8 @@ xping (CLI)
 - PRs fetch `--depth=1`; `stats/` carries the aggregated history.
 - **The session schema is the canonical data model.** JUnit/TRX importers convert into it; history stores a slim projection of it (identity, outcome, duration, attempts, failure signature, environment; no raw messages or stack traces — they may hold secrets and git never forgets); rules read it. Version it and define stable test identity before the first file is written anywhere.
 - **History format is a public, versioned contract** — teams will query it; that's part of the compliance story.
-- `xping record` captures environment from CI env vars (runner type, OS, CPU count, runner name) — reports don't contain it, and runner baselines are needed for the slow-runner verdict.
-- Baselines are kept **per environment** (OS/matrix), never mixed.
+- `xping record` captures environment from CI env vars — reports don't contain it, and runner baselines are needed for the slow-runner verdict.
+- Baselines are kept **per environment key** (runner class + job identity incl. matrix leg; not the runner name, not runtime versions), never mixed.
 
 ### Push permissions per provider
 Restrict writes **by branch, not by identity**: on GitHub and ADO the PR job and the default-branch job push as the same identity, and a coding agent's job often has write rights. Pushes to the history ref use a dedicated writer credential that only default-branch pipelines can read; the ref is protected against the ordinary job token. Verify each provider (work breakdown Spec 010).
@@ -273,7 +275,7 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 ## 11. Risks and things not to miss
 
 ### Product
-1. **False positives kill CI checks.** Default `warn`, opt-in `block`; inline suppressions with reason (`// xping-ignore XP001: requirement changed, see #123`); **baseline mode** (report only new findings); measure precision on the public-PR dataset before launch.
+1. **False positives kill CI checks.** Default `warn`, opt-in `block`; inline suppressions with reason (`// xping-ignore XP001: requirement changed, see #123`); every rule reports only on tests in the diff, so every finding is new (no baseline mode; repo-wide cleanup on request via `xping fingerprint add --check`); measure precision on the public-PR dataset before launch.
 2. **Legitimate test changes.** Moves/renames/splits/merges must not read as "assertions removed" (fingerprints + Roslyn move detection). "Test and production changed together" never lowers a weakening finding (an agent changing code and editing the test to match looks exactly like that); it only adds context. Changed expected values and snapshots get their own info-level rule (XP009) for human review.
 3. **PR authorship.** Detect agent PRs (Co-authored-by trailers, bot accounts, branch prefixes, commit metadata); allow a stricter policy for agent PRs. The agent policy can only raise levels; unknown authorship gets the base policy, so spoofing or stripping signals never weakens a check.
 4. **Test identity across renames** — solved by fingerprints (§7).
