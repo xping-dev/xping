@@ -327,3 +327,16 @@ Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, 
 - Identity and case-ID rules (Spec 002), the environment key algorithm (Spec 024), filling `run` from the provider (Spec 008).
 - Importer implementations (Specs 020–022), run assembly (Spec 023), the history projection (Spec 006).
 - The SDK writer API and moving `sdk-dotnet` onto this model (Spec 061).
+
+## 13. Implementation phases
+
+Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off it (`feat/spec-001-session-schema/<n>-<name>`) with a PR into the feature branch; the feature branch merges into `main` after phase 3 (`AGENTS.md`, Workflow). Every phase leaves the build clean and its tests passing.
+
+| Phase | Branch suffix | Covers | Tests from §10 | Depends on |
+|---|---|---|---|---|
+| 1. Model and serialization | `1-model` | §2, §3, §5, §6; the `schema/` rows of §11; `Xping.Session/Models`, `Identity` (interim key), `Serialization`, `Store`; the `Xping.Core/Triage` row of §11, because the dropped fields break it. `failure.signature` exists but stays unset; triage keeps using `Xping.Core/Signatures` for now. The session fixtures of §9. | Schema, round-trip, versioning, unknown-enum, sensitivity, no-placeholder tests | — |
+| 2. Failure signature | `2-signature` | §4: `FailureSignatureBuilder` in `Xping.Session/Signatures`, the four dialects, path normalization; builders set `failure.signature`; delete `Xping.Core/Signatures` and switch triage to `failure.signature`. The signature fixtures of §9. | Signature, dialect, localized-word, checkout-location, separator tests | 1 |
+| 3. Importer contract and diagnostics | `3-importer` | §7, §8: `IEvidenceImporter`, `ImportContext`, `ImportResult`, field-by-field stamping, deterministic session ids, the fake importer; `Diagnostic`, `DiagnosticCodes`, `docs/reference/diagnostics.md`. | `Xping.Evidence.Tests`, `Xping.Core.Tests` diagnostics tests | 1 (can run alongside 2) |
+
+Phase 2 carries the most risk: four dialects, each needing real traces as fixtures.
+
