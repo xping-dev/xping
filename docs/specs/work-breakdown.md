@@ -1187,7 +1187,7 @@ Keep fingerprints trustworthy: duplicated, changed, missing (pre-spec §7).
 ### Scope
 - In: XP006 duplicate fingerprint, XP007 fingerprint changed (Q11): same name and a new fingerprint fires always; a renamed test with a new fingerprint fires when Spec 017 pairs it by body similarity. Exception: if the old fingerprint still exists elsewhere in the repo, it is a fix for a duplicate (XP006), reported as info. XP008 test without fingerprint (info level by default).
 - In: diff scope (Q1). XP006 fires only when a test in the diff takes part in the duplicate. XP008 fires only for tests added or changed in the diff. Pre-existing problems in untouched tests stay silent in PRs.
-- In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the checked-out head (`--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a `[TestFingerprint]` attribute, not a comment or string. The same lookup serves XP006 and the XP007 duplicate-fix exception.
+- In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the checked-out head (`--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a fingerprint marker (Spec 002 §6.2: a `[TestFingerprint]` attribute or an `// xping:fp` comment directly above a test), not in other comments or strings. The same lookup serves XP006 and the XP007 duplicate-fix exception.
 - Out: the codemod (Spec 042).
 
 ### Dependencies
@@ -1445,7 +1445,7 @@ Only writer of `stats/`; distinct concurrency story.
 Deterministic codemod that adds fingerprints to tests without one — not agents (pre-spec §7).
 
 ### Scope
-- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002; `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide integrity scan (Q12); generates the 3-line attribute class if absent.
+- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002 and writes the native marker where there is one, else the `// xping:fp` comment (Spec 002 §6.2); `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide integrity scan (Q12); generates the 3-line attribute class if absent.
 - Out: other languages.
 
 ### Dependencies
@@ -2230,7 +2230,7 @@ Compact format: these are not needed for the kill-criteria milestone.
 | 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output | 009, 012–016 | L | Only if 009/065 show syntax-only precision is too low |
 | 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID) |
 | 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints |
-| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`) |
+| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 002, 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); run names as jest-junit/vitest/mocha print them (Spec 002 §4.5) |
 | 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI | — | M | Paid build composed from the OSS projects (as NuGet packages) plus paid rules, with its own composition root; no runtime plugins (Q26) |
 | 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |

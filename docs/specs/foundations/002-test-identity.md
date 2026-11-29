@@ -17,7 +17,7 @@ One test gets one key, whoever reports it: Roslyn, TRX, a JUnit logger or the SD
 - the key format (§3);
 - one canonical fully qualified name (FQN) for every producer (§4);
 - the case ID of a parameterized test, and when a display name is too unsafe to use (§5);
-- fingerprint values, attribute names and how producers without source get them (§6);
+- fingerprint values, markers (attributes and the `// xping:fp` comment) and how producers without source get them (§6);
 - the run-level pass that demotes unsafe cases to one method key (§7);
 - how history keyed by FQN carries over when a test gets a fingerprint (§8).
 
@@ -110,6 +110,10 @@ Input: the class name and the method name as the report gives them. Output: the 
 
 Every runner reports the class the test ran on, never the declaring class (`DerivedA.InheritedTest`, `IntTests.GenericBaseTest`). The declaring class comes only from source (§6.3) or the SDK. With it, `fullyQualifiedName` is the declaring FQN and `concreteClass` the run class; without it, `fullyQualifiedName` is the run name and `concreteClass` is absent. Either way the run name is the same, so the FQN key doesn't depend on whether the lookup was available.
 
+### 4.5 Other languages
+
+§4.1–§4.4 and §5.1 are the .NET rules. The key format (§3), fingerprints (§6), the run-level pass (§7) and aliases (§8) hold for every language. Each later analyzer spec (072 Java, 073 Python, 074 JS/TS) adds its language here with one rule: **its run name is built exactly as that language's JUnit reporters print it** (jest-junit's `classname`/`name` from the `describe`/`it` titles, pytest's `module::test`, Surefire's `pkg.Class.method`), proven with real-report fixtures as in §10. Otherwise the fingerprint lookup can't join source to results.
+
 ## 5. Case ID
 
 ### 5.1 From the display name (`CaseIds.FromDisplayName`)
@@ -166,9 +170,30 @@ A bare undotted name (`Red`, `True`) is an enum or a bool, not a type name. A ty
 - Empty or whitespace counts as missing.
 - A fingerprint is the test's identity, not the case's: the pilot SDK's `<fingerprint>:<parameters>` form is gone. Cases are the `#` part of the key.
 
-### 6.2 Attribute names
+### 6.2 Fingerprint markers
 
-Matched by name, never by type (no SDK reference). After dropping a `global::` prefix and any namespace or alias qualifier, the name must be one of `TestFingerprint`, `TestFingerprintAttribute`, `XpingFingerprint`, `XpingFingerprintAttribute` (the SDK's), ordinal. `FingerprintAttributes.IsMatch(string)` is the one implementation; Spec 012 (Roslyn), Spec 070 (metadata) and the SDK call it.
+A test carries its fingerprint in a **marker**. There are two kinds, read in this order.
+
+**1. Native marker** (attribute, annotation, decorator), where the language has one.
+
+- **.NET:** an attribute matched by name, never by type (no SDK reference). After dropping a `global::` prefix and any namespace or alias qualifier, the name must be one of `TestFingerprint`, `TestFingerprintAttribute`, `XpingFingerprint`, `XpingFingerprintAttribute` (the SDK's), ordinal. Its value is the first constructor argument, a string literal (Spec 012). `FingerprintAttributes.IsMatch(string)` is the one implementation; Spec 012 (Roslyn), Spec 070 (metadata) and the SDK call it.
+- Java annotations and Python decorators are defined by their analyzer specs (072, 073), matched by name the same way.
+
+**2. Comment marker**, the fallback for every language. It needs no code at run time, so it also suits languages with no native marker (JS/TS, Go, Ruby) and teams that don't want one.
+
+```js
+// xping:fp 3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93
+it('adds an item to the cart', () => { … });
+```
+
+- **Syntax:** a line comment in the language's own style (`//`, `#`, `--`) whose text, trimmed, is `xping:fp` followed by whitespace and the value. Ordinal, lowercase `xping:fp`. The value follows §6.1 (trimmed, opaque; empty means missing). Block comments don't count.
+- **Placement:** directly above the test declaration. Only other comments, attributes, annotations or decorators may stand between the marker and the test. A blank line or any other code breaks the link, so a comment a formatter or refactor separated from its test reads as "no fingerprint", never as another test's.
+- **Readers:** `FingerprintMarkers.ParseComment(string commentText)` is the one parser for the comment text. Which syntax node is "the test" (`it(…)`, `test(…)`, `def test_…`, `func Test…`, a C# method) is each analyzer's job (Specs 012, 072–074).
+- **Runtime:** the SDK can't see comments. In .NET prefer the attribute; a comment-only .NET test is still keyed by fingerprint through the source scan (§6.3).
+
+**Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(native, comments)` implements this, so every analyzer applies it alike.
+
+**Writers.** `xping fingerprint add` (Spec 042) writes the native marker where the language has one and the project has the attribute class, and the comment marker otherwise.
 
 ### 6.3 Producers without source
 
@@ -215,12 +240,13 @@ When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its 
 
 ## 9. Diagnostics
 
-Two codes in `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`:
+Three codes in `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`:
 
 | Code | Name | Severity | When |
 |---|---|---|---|
 | XPD005 | `TestsWithoutFingerprint` | info | Once per imported file: N tests have no fingerprint and are keyed by name. Names the first five run names. One per file, not per test: a suite without fingerprints would otherwise print thousands of lines. |
 | XPD006 | `CaseIdUnsafe` | warning | Once per demoted method (§7): the run name, the reason and an example display name. |
+| XPD007 | `FingerprintConflict` | warning | A test's fingerprint markers disagree (§6.2). File and line of the test; which value was kept. Emitted by the analyzers. |
 
 ## 10. Fixtures (`samples/identity/`)
 
@@ -245,6 +271,8 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `NonGuidFingerprintsAreReadAndJoinedLikeGuids` / `AFingerprintIsTrimmedButNotCaseFolded` / `ABlankFingerprintIsMissing`
 - `NewFingerprintsAreLowercaseHyphenatedGuids`
 - `EveryAttributeSpellingIsMatchedByName` (with `global::`, namespaces, aliases; `MyTestFingerprint` is not)
+- `ACommentMarkerIsReadInEveryCommentStyle` (`//`, `#`, `--`; extra spaces; `xping:fpx`, `XPING:FP`, a block comment and a marker with no value are not markers)
+- `TheNativeMarkerWinsOverAComment` / `DisagreeingMarkersAreAConflict` / `TheSameValueTwiceIsNotAConflict`
 - `TheNameBuilderWritesNestedGenericAndFileScopedNames`
 - `EveryReportOfOneTestGivesTheSameRunName` / `EveryReportOfOneCaseGivesTheSameCaseId` (from `cases.json`)
 - `EveryFixtureReportAppearsInItsFile` (keeps `cases.json` honest)
@@ -272,11 +300,11 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 | Where | Change |
 |---|---|
 | `schema/session.schema.json` | `identity.key` description: the §3 format. `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. No shape change. |
-| `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseResolution` (§7), `IdentityAliases` (§8), `FingerprintAttributes`, `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry`. Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
+| `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseResolution` (§7), `IdentityAliases` (§8), `FingerprintAttributes`, `FingerprintMarkers` (§6.2), `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry`. Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
 | `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key, `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7 and exposes its notes (`IdentityNotes`). |
 | `Xping.Session` fixtures | `samples/sessions/v1/*.json` keys rewritten to §3 (the files are examples, not history). |
 | `Xping.Evidence` | `ImportContext.Fingerprints`; notes → XPD006; the XPD005 summary. |
-| `Xping.Core/Diagnostics` | XPD005, XPD006; `docs/reference/diagnostics.md`. |
+| `Xping.Core/Diagnostics` | XPD005, XPD006, XPD007; `docs/reference/diagnostics.md`. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 
@@ -302,8 +330,8 @@ Built on `feat/spec-002-test-identity` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Depends on |
 |---|---|---|---|
-| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | — |
+| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | — |
 | 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | 1 |
-| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006; the alias history fixture. | 2 |
+| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | 2 |
 
 Phase 2 carries the most risk: the display-name grammar has to hold for every captured report.
