@@ -30,7 +30,7 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | R2 | **No data leaves** the customer's environment. No Cloud/platform dependency. |
 | R3 | Runs entirely in the customer's CI: **GitHub, GitLab, Azure DevOps**. |
 | R4 | **No SDK required.** Inputs: JUnit XML (universal), TRX; Xping SDK session as optional richer input. |
-| R5 | **Deterministic by default.** No LLM calls. Any AI feature is opt-in and uses the customer's own model endpoint. |
+| R5 | **Deterministic.** No LLM calls. AI happens in the customer's own coding agents, fed by `--format json` and skills; Xping supplies the evidence they lack. |
 | R6 | **Approvable by security teams:** signed releases (Sigstore/cosign), SBOM (CycloneDX), SLSA provenance, pinned versions, no telemetry, least-privilege tokens. |
 | R7 | **Useful without history, better with it.** Value on the first PR; history adds evidence-backed verdicts. |
 | R8 | History stored in the customer's own repo (`xping-history`), written only from the default branch. |
@@ -147,21 +147,24 @@ xping (CLI)
 | `xping backfill` | Import past test results from the customer's CI API |
 | `xping fingerprint add` | Codemod: add fingerprints to tests without one |
 | `xping skills install` | Install agent skills |
+| `xping comment --from <file>` | GitHub fork PRs: post the comment from a trusted `workflow_run` job, using an untrusted check result (later milestone) |
+| `xping stats` | Print anonymous totals from the team's own history, for the team to share by hand if it wants (no phone-home) |
 
 ### Key design rules
 - **PRs read history; only the default branch writes it.** Fork PRs have no push rights; unmerged data pollutes baselines.
 - **One immutable file per run** → concurrent writers never conflict; rebase + retry always succeeds.
 - PRs fetch `--depth=1`; `stats/` carries the aggregated history.
-- **The session schema is the canonical data model.** JUnit/TRX importers convert into it; history stores it; rules read it. Version it and define stable test identity before the first file is written anywhere.
+- **The session schema is the canonical data model.** JUnit/TRX importers convert into it; history stores a slim projection of it (identity, outcome, duration, attempts, failure signature, environment; no raw messages or stack traces — they may hold secrets and git never forgets); rules read it. Version it and define stable test identity before the first file is written anywhere.
 - **History format is a public, versioned contract** — teams will query it; that's part of the compliance story.
 - `xping record` captures environment from CI env vars (runner type, OS, CPU count, runner name) — reports don't contain it, and runner baselines are needed for the slow-runner verdict.
 - Baselines are kept **per environment** (OS/matrix), never mixed.
 
 ### Push permissions per provider
-- **GitHub:** `contents: write` on the default-branch job only.
-- **Azure DevOps:** `System.AccessToken` + Contribute permission for the Build Service on the history ref.
-- **GitLab:** project access token or deploy key (newer versions may allow job-token push via a setting — verify per customer version).
-- Exclude `xping-history` from branch protection rules and from CI triggers.
+Restrict writes **by branch, not by identity**: on GitHub and ADO the PR job and the default-branch job push as the same identity, and a coding agent's job often has write rights. Pushes to the history ref use a dedicated writer credential that only default-branch pipelines can read; the ref is protected against the ordinary job token. Verify each provider (work breakdown Spec 010).
+- **GitHub:** deploy key or app token in an environment secret limited to the default branch; a ruleset keeps `GITHUB_TOKEN` off the history ref.
+- **Azure DevOps:** credential in a variable group with a branch check; ref permissions on the history ref.
+- **GitLab:** project access token or deploy key in a protected CI/CD variable; the history branch protected.
+- Exclude the history ref from CI triggers.
 
 ---
 
@@ -192,7 +195,7 @@ xping (CLI)
 |---|---|---|
 | `DisplayName` / `TestName` | Report shows display name | Use TRX FQN, or assembly-metadata fallback |
 | Inherited test methods | One fingerprint, many concrete classes | Key = fingerprint + concrete class |
-| Parameterized tests | One fingerprint, many cases | Key = fingerprint + case ID (from args) |
+| Parameterized tests | One fingerprint, many cases | Key = fingerprint + case ID (SDK case ID, else normalized args); unsafe names (truncated, type name only, collision) fall back to the method |
 | Partial / nested classes | Name building is fiddly | Handle in the name builder, cover with tests |
 | Tests without fingerprint | No stable ID | Fall back to FQN; warn |
 
@@ -273,13 +276,13 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 
 ### Technical
 5. **Roslyn performance — biggest technical risk.** Full MSBuild workspace load can take minutes. Options: syntax-level analysis + heuristics; semantic model only for changed files using reference assemblies from existing build output; reading the binlog. Prototype early.
-6. **Fork PRs & security.** Comments need write tokens; fork PRs get read-only. Avoid `pull_request_target` ("pwn requests"). Safe design: check runs read-only and uploads findings as an artifact; a trusted job (`workflow_run` on GitHub) posts the comment. Design per provider.
-7. **History branch side effects:** every `git clone` downloads it → consider a custom ref (`refs/xping/history`, not fetched by default; verify all three providers accept it); pushes can trigger CI (exclude); anyone with push can poison baselines → restrict writes to the CI identity, treat history as evidence not ground truth.
+6. **Fork PRs & security.** Comments need write tokens; fork PRs get read-only. Avoid `pull_request_target` ("pwn requests"). Safe design: check runs read-only and uploads findings as an artifact; a trusted job (`workflow_run` on GitHub) posts it with `xping comment --from`. The artifact is untrusted (the fork can edit the workflow that made it): the target PR comes only from the trusted event, and the content is validated and escaped. v1: fork PRs on every provider get the CI-native summary only; GitLab and ADO stay that way (fork pipelines run without the parent's secrets).
+7. **History branch side effects:** every `git clone` downloads it → consider a custom ref (`refs/xping/history`, not fetched by default; verify all three providers accept it); pushes can trigger CI (exclude); anyone with push can poison baselines → restrict writes by branch (writer credential, §5), never let history lower a finding (it only adds evidence), and run `xping history verify` (append-only, stats match runs) before every `compact`.
 8. **Monorepos, sharding, matrix builds:** merge results from parallel jobs before checking; baselines per environment.
 9. **History requirements:** backfill (ADO Test Results API, GitLab JUnit reports per pipeline, GitHub artifacts ~90-day default retention); confidence on every history verdict ("12 runs: low confidence" vs "412 runs"), fall back to diff-only wording below threshold; default-branch only.
 
 ### Business
-10. **Measuring success without telemetry:** GitHub "Used by", Marketplace installs, image/`dotnet tool` downloads, opt-in anonymous findings counts, feedback link in every PR comment. Also investor evidence.
+10. **Measuring success without telemetry:** GitHub "Used by", Marketplace installs, release binary downloads (the Action downloads the binary on every run, so counts roughly track CI runs), image/`dotnet tool` downloads, code search for the Action in public workflows, feedback link in every PR comment, and `xping stats` totals that teams paste into a survey or issue themselves. The binary never phones home, not even opt-in: one disabled code path is enough to complicate a security review. Also investor evidence.
 11. **Competitive scan first** (half a day): test-smell tools (e.g. tsDetect), Stryker dashboard/diff mode, whether CodeRabbit / Copilot code review already flag test weakening.
 12. **Wind down the old product:** decide on app.xping.io, the $99 pilot on the pricing page, the GitHub App, Azure costs, xping.io messaging. Freeze Cloud rather than maintain two products.
 13. **Public demo repo** reproducing the three scenarios — docs, test fixture, sales material (investor call), and the AGENTS.md vs Xping experiment setup.

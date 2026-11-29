@@ -1,0 +1,2191 @@
+# Xping Redesign Work Breakdown
+
+> Status: draft · 2026-11-27
+> Source: [`xping-redesign-prespec.md`](xping-redesign-prespec.md) (the "pre-spec"). Current repo state: [`migration-plan.md`](migration-plan.md).
+> This file splits the pre-spec into implementation specs. It does not specify behaviour in detail. Each `Spec NNN` below becomes its own file under `docs/specs/` before an agent implements it.
+
+## Executive Summary
+
+The redesign is one pipeline (`diff + results + history → facts → rules → findings → policy → reporters`) plus a write path (`record`/`compact`) that keeps history in the customer's repo. Most of the risk sits in three places: **C# static analysis** (precision and speed), **test identity** (joining source, results and history), and **history on a git ref** (concurrency, provider quirks, security).
+
+The breakdown has **81 active specs** (Specs 045, 077 and 079 dropped; 080–084 added later and numbered at the end): 10 foundations, 18 core platform, 21 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
+
+Three choices drive the split:
+
+1. **Contracts first.** Eight foundation specs fix the data shapes between modules: session model, test identity, static test facts, findings and rule contract, config, history format, output contract, provider context. Once they exist, analyzers, importers, rules, history and reporters can be built in parallel against hand-written fixtures.
+2. **A language-neutral "static test facts" model between analyzers and rules.** Rules never see Roslyn. This lets rules be tested with JSON fixtures, keeps tree-sitter languages a pure analyzer job, and lets the batch-mode study run the same rules.
+3. **Follow the pre-spec's order of work (§12).** Engine in batch mode → public-PR precision study → CI adapters and history. The roadmap puts a precision gate before the CI work. It also flags that the kill criteria (5+ teams in CI by end of Feb 2027) leave about 13 weeks, so the GitHub-only path must start as soon as the gate passes.
+
+What already exists (migration Phases 2–5): session model + v0/v1 reader, local session store, statistics library, the old triage engine in `Xping.Core/Triage`, environment/PR detection, comment clients and markdown dialects for all three providers, CLI host with command stubs, exit codes, release pipeline with signing/SBOM/provenance, and skeletons for the GitHub Action and GitLab component. Specs say what they start from.
+
+## Architectural Domains
+
+| Domain | Project(s) | Owns | Consumes (contracts) |
+|---|---|---|---|
+| **Session model** | `Xping.Session` | Canonical test-run data, test identity, local store | — |
+| **Core** | `Xping.Core` | Findings model, rule contract, rules engine, policy, config, statistics, baselines | Session |
+| **Change set** | `Xping.Core` (git) | Diff between base and head, file contents per side | — |
+| **Static analysis** | `Xping.Analyzers.CSharp`, `.TreeSitter` | Static test facts per test version | Change set, Facts contract |
+| **Evidence** | `Xping.Evidence` | Importers (JUnit, TRX, SDK, Stryker), result merging | Session |
+| **History** | `Xping.History` | History format, stores, record/compact logic | Session, Core (baselines) |
+| **Rules** | `Xping.Core` (rules) | XP001… rule implementations | Facts, Session, Baselines, Findings contract |
+| **Providers** | `Xping.Providers.*` | CI context, tokens, PR authorship, comments, backfill sources | Provider contract |
+| **Reporters** | `Xping.Reporters` | JSON, text, PR comment, job summary, SARIF | Check result contract |
+| **CLI** | `Xping.Cli` | Command wiring, exit codes, `init`, `fingerprint`, `skills` | everything |
+| **Distribution** | other repos / `integrations/` | Action, GitLab component, ADO task | CLI only |
+| **Validation** | outside this repo | Dataset study, demo repo, agent experiment | Batch mode |
+
+Contracts between domains (each is a foundation spec):
+
+```
+ Change set ──► Analyzers ──[003 Static Test Facts]──┐
+                                                     ▼
+ Importers ──[001 Session v1 + 002 Identity]──► Rules engine ──[004 Findings]──► Policy ──[007 Check Result]──► Reporters
+                                                     ▲                              ▲
+ History store ──[006 History v1: baselines]─────────┘          [005 .xping.yml]────┘
+ Provider ──[008 Provider Context]──► check / record / reporters
+```
+
+Two new concepts in the pre-spec get their own domain because nothing in the repo models them yet:
+
+- **Static test facts**: a language-neutral description of one version of one test (assertions, timeouts, skips, mocks, fingerprint). Spec 003.
+- **Test change**: a pairing of the old and new version of a test across a diff (moved, renamed, split, deleted). Spec 017.
+
+---
+
+# 1. Foundations
+
+## Spec 001: Session Schema v1
+
+### Purpose
+Freeze the canonical data model that importers write, history stores and rules read. Every other data spec builds on it, and it is a public contract (`schema/*.json`).
+
+### Scope
+- In: finalize `schema/session.schema.json` v1; fields the rules need (outcome, duration, attempts/retries, timeout budget, environment, identity incl. an optional exact case ID and the raw display name (Q13), failure signature); attempt number and origin (`framework-retry`, `xping-rerun`, `ci-rerun`) for `xping capture` and the attempt store (Specs 080, 082); producer; how importers mark data they could not provide ("unknown" vs absent); the `IEvidenceImporter` contract (input file → sessions + diagnostics).
+- In: the session is the **full** model (Q23, decided): raw message and stack trace, machine name, custom properties. It lives locally and in memory; history stores only a projection of it (Spec 006).
+- In: the **failure signature** (normalized message hash, exception type, failure site) is a first-class field, so the history projection and XP005 need no raw text.
+- In: the schema marks **sensitive fields** (raw message, stack trace, machine name, custom properties, description), so every writer that leaves the machine knows what to drop.
+- In: keep v0 readable (exists), writer emits v1 only.
+- Out: SDK writer API (Spec 061), history file layout (Spec 006), importer implementations.
+- Starting point: `src/Xping.Session/Models`, `SessionDocument`, `LegacySessionImporter`, draft schema.
+
+### Dependencies
+None. Feeds 002, 006, 020–023.
+
+### Architectural decisions
+- Which fields are required vs optional, given that JUnit lacks most of them.
+- One session per input file or per logical run (matters for merged shards, Spec 023).
+- Failure text: the session keeps both raw text and the signature; what leaves the machine is decided by each writer (history: Spec 006).
+- Stays netstandard2.0 (SDK consumer).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- `session.schema.json` has no `TODO(spec)`; a test validates the sample files in `samples/` and golden v1 files against it.
+- Round-trip: model → v1 JSON → model is lossless.
+- v0 files still read; files with a newer `schemaVersion` are refused with exit code 2.
+- Every sensitive field is marked in the schema; a test lists them so new fields must be classified.
+- The importer contract is documented and has a fake implementation used in tests.
+
+### Risks
+- Freezing too early: a field XP005 needs turns up later. Mitigation: additive optional fields are non-breaking by the schema rules.
+- A new field added later without a sensitivity mark leaks into a projection. The classification test above guards it.
+
+### Why separate
+Every importer, the history format and every rule depends on it. It must be stable before parallel work starts.
+
+## Spec 002: Test Identity & Name Builder
+
+### Purpose
+Define one stable key per test so source, results and history join. History is keyed by it; a wrong key silently corrupts baselines.
+
+### Scope
+- In: identity key rules: fingerprint, fingerprint + concrete class (inherited tests), fingerprint + case ID (parameterized), FQN fallback with a warning. The FQN name builder spec (namespace, nested, partial, generic classes, methods). Normalization so JUnit, TRX and Roslyn produce the same FQN. Case-ID derivation from arguments (Q13, below). Attribute matched by name (`TestFingerprint`, `TestFingerprintAttribute`, SDK name).
+- In: the fingerprint value (decided, Q2): a new random GUID (v4) per test. `xping fingerprint add` writes the lowercase hyphenated form (`3f2b9c1e-…`). Readers treat the value as an opaque string (ordinal compare after trim), so fingerprints written by hand or by the SDK keep working. An empty value counts as missing.
+- In: history continuity at adoption. Tests keyed by FQN before they get a fingerprint keep their history through an FQN → fingerprint alias. `record` writes the alias from the first run where both appear, and `compact` merges the FQN-keyed history into the fingerprint key. The alias shape goes in the history format (Spec 006).
+- Out: reading fingerprints from source (Spec 012), DLL fallback (Spec 070), integrity rules (Spec 033), the codemod itself (Spec 042).
+- Starting point: `Xping.Session/Identity/TestIdentityGenerator` (by type today, must move to by name).
+
+### Dependencies
+001.
+
+### Architectural decisions
+- Identity lives in `Xping.Session` (shared with the SDK) — one implementation for all producers.
+- Random GUIDs, not a hash of the FQN. A re-added test with the same name gets a new identity and clean history, and nobody can compute a value that matches an existing test. The cost is the alias step above. Copy-paste duplicates are caught by XP006 under any scheme.
+- Creating a fingerprint is the only step that isn't deterministic. Analysis and verdicts stay deterministic. The codemod takes an injectable generator so its tests are reproducible.
+- Agents may add a fresh fingerprint to a new test: a new, unique value does no harm. They must never change or copy an existing one (XP007, XP006). The AGENTS.md text `init` writes says exactly that.
+- How display names (`DisplayName`, `TestName`) map back to FQN when only JUnit is available.
+- Case ID (decided, Q13). Comes from results, not source (`MemberData`/`TestCaseSource` cases exist only at run time). Order of precedence:
+  1. An exact case ID from the producer (SDK, Spec 022) wins.
+  2. Otherwise the canonical argument text from the display name: parameter names dropped, numbers in invariant culture, one quote style, whitespace collapsed.
+  3. If the name is unsafe, all cases of the method share one method-level key, with a diagnostic. Unsafe means: cut short (`…`, `···`), an argument shown only as a type name (`Customer`), or two cases with the same case ID in one run.
+- A coarse key loses precision but never mixes two tests; a wrong case key corrupts history silently. Changed arguments mean a new case with fresh history.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- A fixture table (in `samples/identity/`) of source snippets + JUnit + TRX names for xUnit, NUnit and MSTest, covering every edge case in pre-spec §7, maps each to the same key.
+- Key format documented in the session schema.
+- Tests without a fingerprint get an FQN key and a diagnostic.
+- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID.
+- Truncated names, type-name-only arguments and in-run collisions fall back to the method-level key with a diagnostic; no two distinct cases ever share a case key.
+- Non-GUID fingerprint values (hand-written, SDK) are read and joined like GUIDs.
+- A fixture history keyed by FQN, plus one run that shows both FQN and fingerprint, compacts into one fingerprint-keyed baseline with the full run count.
+
+### Risks
+- JUnit loggers for .NET format names differently (`xunit`, `JunitXml.TestLogger`, NUnit's own). Coverage needs real samples.
+- Parameterized case IDs from JUnit may be lossy (truncated display strings). Handled by the method-level fallback; such tests get history per method, not per case.
+
+### Why separate
+It is the join key for three domains and has many edge cases. It deserves its own fixture suite and review.
+
+## Spec 003: Static Test Facts Contract
+
+### Purpose
+The language-neutral model analyzers emit and rules consume. It decouples rules from Roslyn and tree-sitter.
+
+### Scope
+- In: model for one test version: identity inputs (FQN parts, fingerprint), location, framework, attributes; assertions (kind, normalized subject, strength level, numeric parameters, expected-value fingerprint); timeouts (source, value); skip state (how, reason); mocks (library, mocked type, variable, partial flag, configured returns); real constructions (type, variable); value origin of each assertion subject (mock return, real call, literal, unknown); a class-under-test guess with confidence (Q10); inline suppression comments; a body hash (exact equality) and the body's **token shingles** for similarity (Q11): tokens without comments or whitespace, local variable names normalized, type and member names and literals kept, in overlapping runs of 4. The analyzer produces the tokens; comparing them is language-neutral.
+- In: model for a file pair (old/new) and a change set result: per file, the tests on each side.
+- In: JSON serialization, so facts can be stored as fixtures and dumped by batch mode.
+- In: an `IStaticAnalyzer` contract (change set → facts).
+- Out: pairing old and new tests (Spec 017), any extraction logic.
+
+### Dependencies
+002 (identity inputs).
+
+### Architectural decisions
+- **Assertion strength (Q9, decided).** Four language-neutral levels:
+  - 4 Exact: full value, exact type, exact count (`Equal`, `BeEquivalentTo`, `Throws<T>`, `Times.Once`).
+  - 3 Bounded: range or partial match (`InRange`, `Contains`, `StartsWith`, `BeApproximately`, regex).
+  - 2 Shape: exists or has the right type (`NotNull`, `NotEmpty`, `IsType`, `ThrowsAny`, `Times.AtLeastOnce`).
+  - 1 Trivial: can't fail (`Assert.True(true)`, an assertion on a constant).
+- Each assertion carries its **subject**: the normalized expression it checks (`fee`, `items`, the throwing call). Levels are only compared between assertions on the same subject.
+- **Numeric parameters** (tolerance, precision, `Times.Exactly(n)`) are kept as numbers so rules compare them as ratios, like timeouts.
+- An **expected-value fingerprint** (normalized literal or expression) lets a rule see "same strength, different expected value" (Q17).
+- How much raw syntax to keep (only normalized facts vs also text spans for messages).
+- Internal contract (not public): may change freely, but JSON shape is versioned for fixtures.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Model and JSON form documented; fixtures for the three worked examples of pre-spec §4 written by hand.
+- Hand-written facts for the four Q9 examples (exact → positive, count → not empty, `Throws<T>` → `ThrowsAny`, tolerance 0.001 → 0.5).
+- Rules (Specs 028–031) can be unit-tested from these fixtures alone.
+
+### Risks
+- Model too C#-specific; tree-sitter languages need concepts it lacks (pytest fixtures, Jest `expect`). Review with one non-C# example before freezing.
+
+### Why separate
+It is the seam that lets five analyzer specs and four rule specs run in parallel.
+
+## Spec 004: Findings Model & Rule Contract
+
+### Purpose
+Define what a rule is, what it receives and what it returns, so rules stay small, independent and auditable (pre-spec §3).
+
+### Scope
+- In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
+- In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
+- In: rule ID registry rules (never reused), ID allocation for fingerprint rules (XP006–XP008 proposed).
+- In: deterministic ordering of findings.
+- Out: engine (Spec 018), policy (Spec 019).
+- Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
+
+### Dependencies
+001, 003. Baseline shape from 006 (interface only).
+
+### Architectural decisions
+- Is XP005 a finding (rule output) or a separate per-failure verdict? Proposed: a finding with a verdict field, so one pipeline.
+- Stable finding ID scheme (rule + test identity + kind) — must survive line moves for suppressions.
+- Confidence representation (enum levels from `EvidenceLevelResolver` vs number).
+- **History never lowers a finding (Q7, decided).** A rule decides whether it fires, and at what level, from the diff and the current results only. History adds evidence items, verdict text and confidence, nothing else. Poisoned history can then change wording at most.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Contract documented; a sample no-op rule compiles and runs through a test harness.
+- Same inputs give byte-identical findings order.
+- History-invariance test, run for every rule: the same diff and results with no history, normal history and adversarial history (fixtures) give the same findings at the same levels; only evidence differs.
+
+### Risks
+- Getting the finding ID wrong breaks suppressions later. Test it against renames and moves.
+
+### Why separate
+All rules, policy and reporters depend on it; it is pure model with no IO.
+
+## Spec 005: Configuration `.xping.yml` v1
+
+### Purpose
+One file controls policy, suppressions, inputs and history. Part of the user contract.
+
+### Scope
+- In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
+- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs).
+- Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
+- Starting point: `samples/.xping.yml` draft.
+
+### Dependencies
+004 (rule IDs, policy levels).
+
+### Architectural decisions
+- YAML library choice (new dependency, needs a reason in the PR).
+- Strict (unknown keys = error) vs lenient. Proposed: error, since typos in policy silently disable blocking.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Schema published under `schema/`, sample validates, invalid samples give exit code 2 with a clear message.
+- Reference page generated (feeds Spec 046).
+
+### Risks
+- Config shape for agent policy depends on authorship detection (Spec 050) design.
+
+### Why separate
+Read by `check`, `record`, `compact`, `init`. Public contract with its own schema.
+
+## Spec 006: History Format v1 & Store Contract
+
+### Purpose
+Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It is a public contract teams will query (pre-spec §5).
+
+### Scope
+- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: counts, failure rate, duration quantiles, last-seen, sample size, window).
+- In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. No raw messages, stack traces, machine names, custom properties or descriptions. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
+- In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
+- In: run file naming, uniqueness (re-runs of the same pipeline), immutability.
+- In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002, Q2).
+- In: compaction semantics: what stats are derived from, how long-term counts survive raw pruning (Q14).
+- In: `IHistoryStore` contract: read stats, list/read runs, append run, write stats; concurrency guarantees each method must provide.
+- Out: git implementation (Spec 026), statistics math (Spec 025).
+
+### Dependencies
+001, 002, 024 (environment key definition — can be co-designed).
+
+### Architectural decisions
+- Stats as one file vs sharded by test-identity prefix (size limit for big suites, fetch time inside the 30 s budget).
+- Whether `compact` writes stats (single writer) or `record` updates them (conflicts). Proposed: only `compact` writes `stats/`; `record` only adds run files.
+- Gzip JSON vs JSONL. Pre-spec leaves SQLite open — pick one per store.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Schema complete, sample history tree in `samples/history/` validates.
+- Documented size estimate for 5 000 tests × 3 environments × 1 year, counting git history (pruned files stay in it).
+- A projection test: a session full of planted secrets, paths and machine names produces a run file containing none of them; with `excerpt`, only the redacted, cut message appears.
+- Reader rejects newer versions, ignores unknown properties.
+
+### Risks
+- Underestimating stats size; PR checks then miss the 30 s budget.
+
+### Why separate
+Public contract with a different change cadence than code. Store implementations and baseline math depend on it.
+
+## Spec 007: Check Result & Machine Output Contract (`--format json` v1)
+
+### Purpose
+One model (`CheckResult`) that all reporters consume, and a stable, versioned JSON for agents (R9, AGENTS.md CLI contract).
+
+### Scope
+- In: `CheckResult`: inputs summary (base/head, result files, history available + confidence), findings after policy, suppressed findings, diagnostics (warnings like "no fingerprint"), outcome (pass/warn/block), timing.
+- In: `schema/check-result.schema.json`, versioning rule, `--format` values list.
+- In: the `IReporter` contract.
+- In: `CheckResult` JSON is self-contained, so `xping comment --from` (Spec 051) can render the comment from the file alone. Readers treat a file from another job as untrusted.
+- Out: the reporters themselves (Specs 034–037).
+
+### Dependencies
+004, 019 (policy outcome — interface only).
+
+### Architectural decisions
+- How much evidence to include (raw numbers for agents vs prose for humans). Proposed: both, prose derived from data.
+- Same schema for `--local` and CI.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Schema published; a golden JSON for each worked example of pre-spec §4.
+- Reporter contract has a fake used in CLI tests.
+
+### Risks
+- Agents parse prose instead of data if data is missing. Keep all numbers structured.
+
+### Why separate
+Decouples five reporters and the agent skill from the rules pipeline.
+
+## Spec 008: CI Provider Context Contract
+
+### Purpose
+One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
+
+### Scope
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, runner info, job/matrix identity.
+- In: capability flags (can comment, can write summary, can push history).
+- In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
+- Out: per-provider implementations (Specs 047–049), refactor of existing code (Spec 059).
+- Starting point: `ICiProviderAdapter` stub, `IEnvironmentDetector`, `IPullRequestContextDetector`, `IVcsProvider`.
+
+### Dependencies
+None (uses Session's `EnvironmentInfo`).
+
+### Architectural decisions
+- Adapter selection: auto-detect from env, override by `--provider`.
+- How tokens are passed (env only; never on the command line, never logged — reuse `Redaction`).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Contract documented; a fake adapter drives `check` tests.
+- Each field marked with which providers can fill it.
+
+### Risks
+- GitLab/ADO lack a field (e.g. is-fork); contract must allow "unknown".
+
+### Why separate
+Three adapters and four commands depend on it; it can be fixed now while adapters come much later.
+
+## Spec 009: Spike — Roslyn Analysis Performance
+
+### Purpose
+The pre-spec names Roslyn performance the biggest technical risk (§11.5). Decide early whether syntax-only analysis is enough.
+
+### Scope
+- In: time-boxed (≤ 3 days) prototype: parse changed test files with syntax trees only on 3 large OSS .NET repos; measure time and memory per file and per PR. Check which facts (SUT inference, assertion library resolution) need semantics.
+- In: written decision record with numbers.
+- Out: production code.
+
+### Dependencies
+None.
+
+### Architectural decisions
+- Syntax-only vs semantic model for changed files vs binlog. Outcome constrains Specs 012–016.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Decision record in `docs/specs/decisions/` with measurements and a recommendation.
+- p95 time for a 40-file PR stated.
+
+### Risks
+- Repos chosen are not representative of the target customer (12-person .NET team).
+
+### Why separate
+A research task with a decision as output; it gates the analyzer design.
+
+## Spec 010: Spike — History Ref Across Providers
+
+### Purpose
+Decide between an orphan branch and a custom ref (`refs/xping/history`) and verify push/fetch, CI-trigger exclusion and branch protection on all three providers (pre-spec §5, §11.7).
+
+### Scope
+- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push a custom ref with the job token; fetch `--depth=1`; does the push trigger CI; can branch protection exclude it; is it cloned by default.
+- In: the minimal permissions per provider (feeds Spec 043 and docs).
+- In: history trust (Q7). On each provider, can the history ref be written only by a credential that only default-branch pipelines can read? GitHub: environment secret (deploy key or app token) limited to the default branch, with `GITHUB_TOKEN` blocked from the ref by a ruleset. GitLab: protected CI/CD variable plus a protected history branch. ADO: variable group with a branch check plus ref permissions. Can a PR job's token be stopped from pushing the ref?
+- Out: store implementation.
+
+### Dependencies
+None.
+
+### Architectural decisions
+- Default ref name and type. Constrains Specs 006, 026, 043.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Decision record with a provider × behaviour table and the token setup per provider.
+
+### Risks
+- GitLab job-token push varies by version; the result may be "needs a project access token".
+
+### Why separate
+Needs real provider accounts, not code; output is a decision others depend on.
+
+---
+
+# 2. Core Platform Capabilities
+
+## Spec 011: Git Change Set
+
+### Purpose
+Produce the list of changed files and both versions of each file, cheaply, on shallow clones.
+
+### Scope
+- In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
+- In: local mode: working tree + index vs merge-base with the upstream default branch.
+- In: classification of files: test vs production (by config globs and heuristics), language.
+- Out: analysis of contents.
+
+### Dependencies
+005 (path globs; can start with defaults).
+
+### Architectural decisions
+- Shell out to `git` (pre-spec §9) — no libgit2.
+- Deepen strategy and its limit (time budget).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Tests run against throwaway git repos created in the test (no network): renames, deletes, binary files, shallow clone with missing merge base, CRLF.
+- Total time on a 40-file diff < 1 s locally.
+
+### Risks
+- Huge diffs (generated files) blow the budget — needs a file cap with a diagnostic.
+
+### Why separate
+Pure IO module used by `check`, `--local`, batch mode and the fingerprint codemod.
+
+## Spec 012: C# Test Discovery & Fingerprint Reading
+
+### Purpose
+Find test methods in C# files and read their identity inputs, from syntax trees only.
+
+### Scope
+- In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
+- In: emit the identity part of Spec 003 facts.
+- Out: assertion/timeout/skip/mock extraction (Specs 013–016).
+- Starting point: `CSharpTestAnalyzer` stub.
+
+### Dependencies
+002, 003, 009, 011.
+
+### Architectural decisions
+- Framework detection by attribute names only (no references), matching the by-name rule.
+- Fingerprints are read from string literals only. A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets the diagnostic "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixture suite with one file per framework and per edge case in pre-spec §7; FQNs match the JUnit/TRX names from Spec 002 fixtures.
+
+### Risks
+- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Allow extra names in config.
+
+### Why separate
+It is the identity half of the analyzer; extraction specs build on its test list.
+
+## Spec 013: C# Assertion Extraction
+
+### Purpose
+List the assertions in each test with their matcher strength, so XP001 can see removals and weakening.
+
+### Scope
+- In: xUnit `Assert.*`, NUnit classic + constraint model, MSTest `Assert`/`CollectionAssert`/`StringAssert`, FluentAssertions/AwesomeAssertions chains, Shouldly; assertions in local helper methods (same file, one level); `Assert.Throws` variants.
+- In: the method → level mapping as a **reviewable data table per library** (embedded data file, not code): xUnit, NUnit, MSTest, FluentAssertions/AwesomeAssertions, Shouldly. Each row: method or chain, level, which argument is the subject, which are numeric parameters, which is the expected value.
+- In: subject extraction: the actual-value argument; for boolean asserts (`Assert.True(fee > 0)`) the operand of the comparison; for fluent chains the receiver of `.Should()`.
+- Out: custom assertion libraries beyond a config list; cross-file helper resolution.
+
+### Dependencies
+003, 012.
+
+### Architectural decisions
+- How to count assertions inside loops and helpers (count once vs per call site).
+- Treatment of `try/catch` swallowing assertion exceptions (a weakening in itself).
+- Subject normalization: when two spellings count as the same subject (`items.Count` vs `items.Count()`, `result.Fee` vs a local copied from it). Start strict: unclear means not comparable.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- Per library: fixture pairs (before/after) with expected facts.
+- A test checks that every table row is used by at least one fixture, and that an unknown method gives "unrecognized", never a guessed level.
+- Unknown call patterns produce "unrecognized assertion" facts, not silence.
+
+### Risks
+- The long tail of assertion styles drives false positives in XP001 — the main precision risk.
+
+### Why separate
+Largest analyzer piece; one library per sub-task, testable in isolation.
+
+## Spec 014: C# Timeout Extraction
+
+### Purpose
+Find every way a test limits time, with values, so XP002 can compare.
+
+### Scope
+- In: framework timeouts (`[Fact(Timeout=)]`, `[Timeout]`, `[Timeout]` MSTest), `CancellationTokenSource(TimeSpan)`, `.WaitAsync(TimeSpan)`, `Task.Delay` races, stopwatch-based assertions (`elapsed < 250ms`), `TimeSpan.From*` constants and simple local constants.
+- Out: values from config files or environment at runtime.
+- Starting point: `TimeoutBudgetSource` in the session model (runtime side).
+
+### Dependencies
+003, 012.
+
+### Architectural decisions
+- How to represent "unbounded" (timeout removed) vs "unknown".
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixtures for the slow-runner example (250 ms → 2 s) and each pattern above; values normalized to milliseconds.
+
+### Risks
+- Constant folding beyond literals needs semantics; keep a "could not resolve" fact.
+
+### Why separate
+Independent extractor with its own pattern catalogue; XP002 depends only on it.
+
+## Spec 015: C# Skip & Deletion Extraction
+
+### Purpose
+Detect tests that stop running: skipped, ignored, conditionally skipped, commented out, deleted.
+
+### Scope
+- In: `Skip=` on xUnit, `[Ignore]`, `[Explicit]`, `Assert.Skip*`, `Assert.Inconclusive`, `#if false`, test attribute removed while method stays, method commented out; skip reason text.
+- Out: deletion as such (that's a change-set fact handled by Spec 017).
+
+### Dependencies
+003, 012.
+
+### Architectural decisions
+- Whether "category exclusion" (`[Trait("Category","Slow")]` + CI filter) counts. Proposed: out of scope v1, noted.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Fixture per pattern; skip reason captured verbatim (feeds the "flaky" claim check in XP003).
+
+### Risks
+- CI-side filters (`--filter`) skip tests without any source change; not detectable here.
+
+### Why separate
+Small and independent; XP003 depends only on it and Spec 017.
+
+## Spec 016: C# Mock, Construction & Value-Origin Extraction
+
+### Purpose
+Give XP004 the facts it needs (Q10): what a test mocks, what it constructs for real, and where each asserted value comes from.
+
+### Scope
+- In: mocks for Moq, NSubstitute, FakeItEasy: library, mocked type, the variable holding it, partial-mock flag (`CallBase = true`, `Substitute.ForPartsOf<T>()`), and the setups with their configured return values.
+- In: real constructions: `new X(...)`, `fixture.Create<X>()`, variables named `sut`/`_sut`/`subject`, with the type and variable.
+- In: **value origin** for each assertion subject (from Q9): a simple data flow inside the test method that says whether the asserted value comes from a mock's configured return (`calc.Object.Calculate(...)` on a mock set up to return it), from a real object's call, or from a literal.
+- In: a class-under-test guess from names (`FeeCalculatorTests` → `FeeCalculator`), construction and the acting call, with confidence. It is only a weak extra: XP004's high-confidence findings don't need it.
+- In: type matching by exact name with an optional interface prefix (`IFeeCalculator` ↔ `FeeCalculator`), never by substring.
+- Out: semantic type resolution (Spec 071); data flow across methods or files.
+
+### Dependencies
+003, 012, 013 (subjects), 009 (if semantics needed).
+
+### Architectural decisions
+- How far the in-method data flow goes (direct assignment and one level of local variables; unclear means "unknown origin", never a guess).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- The Q10 example: before has a real `FeeCalculator` construction and real value origin; after has `Mock<IFeeCalculator>` and the asserted `fee` traced to the mock's setup.
+- Negative cases: `FeeCalculatorTests` mocking `IFeeCalculatorRepository` (no type match); mocking a real dependency of the class; partial mocks flagged as partial.
+
+### Risks
+- Without semantics, same-named types in different namespaces confuse type matching.
+
+### Why separate
+Heuristic-heavy extraction, tuned on its own; XP004 depends only on it and Spec 017.
+
+## Spec 017: Test Change Matcher
+
+### Purpose
+Pair old and new versions of each test across a diff so rules compare like with like, and moves/renames/splits don't read as removals (pre-spec §11.2).
+
+### Scope
+- In: pair by fingerprint first, then by FQN, then by body similarity (Q11, decided); classify each pair: unchanged, modified, renamed, moved, split, merged, added, deleted. Flag "production code changed in the same diff" per test (by SUT and by file set).
+- In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the second-best candidate; otherwise the result is "ambiguous": no pair (the tests count as deleted + added) and no XP007. Tests in one class are often near-copies, so precision comes first.
+- In: every pair and every rejected candidate carries its score in the output, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
+- In: language-neutral — works only on Spec 003 facts.
+- Out: fingerprint integrity findings (Spec 033) — but it emits the facts they need (pairs with name and fingerprint changes, scores).
+
+### Dependencies
+003, 011.
+
+### Architectural decisions
+- Why shingles: immune to reformatting, unlike line diffs (git's rename detection); stricter than comparing syntax-tree shapes, which would make all arrange/act/assert tests look alike.
+- How split/merge are represented (one-to-many pairs).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixtures: rename in place, move to another file, split one test into two, merge, delete + add with the same body; each classified correctly.
+- A class of near-copy tests where one is deleted and one renamed: the renamed one pairs, the deleted one stays deleted; when two candidates score within 0.1, the result is "ambiguous".
+- Reformatting a test (whitespace, line breaks, comments) leaves its score at 1.0.
+
+### Risks
+- Similarity heuristics on large refactors produce wrong pairs → false XP001. Measured in the dataset study (Spec 065).
+
+### Why separate
+Central to precision for all diff rules, and fully testable without Roslyn.
+
+## Spec 018: Rules Engine
+
+### Purpose
+Run all enabled rules over the inputs, safely and deterministically, within the time budget.
+
+### Scope
+- In: rule registry (static list, no reflection scanning), input availability check (skip history rules with a diagnostic when no history), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
+- Out: policy (Spec 019), individual rules.
+
+### Dependencies
+004.
+
+### Architectural decisions
+- Sequential vs parallel rule execution (determinism first).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- A throwing rule yields a diagnostic and exit code is unaffected; rules needing history are skipped with a "diff-only" note.
+
+### Risks
+- Low.
+
+### Why separate
+Small, generic, needed before any rule can be wired end to end.
+
+## Spec 019: Policy & Suppressions
+
+### Purpose
+Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
+
+### Scope
+- In: policy resolution: rule default → config default → per rule → agent/human override; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
+- In: "test and production changed together" as a policy input (proposed: lowers severity, never blocks by default; Q17).
+- Out: authorship detection (Spec 050) — consumes its output.
+
+### Dependencies
+004, 005, 007.
+
+### Architectural decisions
+- Suppression scope (line, test, file) and how it survives line moves (finding ID from Spec 004).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Table-driven tests over policy combinations; suppression without reason is itself a diagnostic; exit codes match `docs/reference/exit-codes.md`.
+
+### Risks
+- Suppression comments added by agents to silence Xping. Proposed: suppressions added in the same PR are reported (visible, never silent).
+
+### Why separate
+Pure logic with many combinations; separate from rules and from reporters.
+
+## Spec 020: JUnit Importer
+
+### Purpose
+Read JUnit XML, the universal input (R4), into session v1.
+
+### Scope
+- In: common dialects: Surefire, Gradle, pytest, jest-junit, .NET loggers (`JunitXml.TestLogger`, xunit's), GitLab-compatible; nested suites; skipped/failure/error; durations; retry representations (`flakyFailure`, `rerunFailure`, repeated testcases); classname/name → FQN per Spec 002.
+- In: per producer, a real sample with retries turned on, and a note of whether it keeps every attempt or only the last. XP005 doesn't rely on these; `xping capture` is the main source (Q3).
+- Out: TRX, merging.
+
+### Dependencies
+001, 002.
+
+### Architectural decisions
+- Keep the raw display name and pass it to the Spec 002 case-ID builder; the builder, not the importer, decides safe vs unsafe (Q13). An unsafe name is a per-test diagnostic, not an error.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- One sample per dialect in `samples/results/junit/`, each with an expected session JSON.
+- Malformed XML → exit code 2 with file and line.
+
+### Risks
+- Dialect sprawl. Start with .NET loggers; others by demand.
+
+### Why separate
+Self-contained parser with its own fixture set.
+
+## Spec 021: TRX Importer
+
+### Purpose
+Read TRX for richer .NET data (separate FQN, outcomes, durations).
+
+### Scope
+- In: `UnitTestResult`, `TestDefinitions` (class + method), data-driven rows (display name passed to the Spec 002 case-ID builder, Q13), inner results (retries), outcomes incl. `NotExecuted`, `Timeout`.
+- Out: attachments, stdout beyond the failure message.
+
+### Dependencies
+001, 002.
+
+### Architectural decisions
+- None beyond the importer contract.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Samples from `dotnet test` with xUnit, NUnit, MSTest (incl. MTP's TRX extension) map to expected sessions.
+
+### Risks
+- MTP and VSTest TRX differ slightly.
+
+### Why separate
+Independent parser; can ship before or after JUnit.
+
+## Spec 022: SDK Session Input & Local Store Discovery
+
+### Purpose
+Use Xping SDK sessions as the richest input in CI and as the only input for `--local`.
+
+### Scope
+- In: `--results` accepts `.xping/sessions` files and directories; discovery of the local store from the repo root; selection of the sessions belonging to the current run (by time window or tag); the SDK's exact case ID, when present, is used as is (Q13).
+- Out: SDK changes (Spec 061).
+- Starting point: `Xping.Session/Store`, `LocalSessionStoreFactory`.
+
+### Dependencies
+001.
+
+### Architectural decisions
+- Which local sessions count as "this run" vs history for `--local` (Q21).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- A store with several sessions yields the right one(s); v0 and v1 files both read.
+
+### Risks
+- Local store holds sessions from other branches; mixing them pollutes local baselines.
+
+### Why separate
+Mostly existing code; different selection logic from the file importers.
+
+## Spec 023: Result Merging & Run Assembly
+
+### Purpose
+Combine results from shards, matrix jobs and multiple files into one logical run per environment (pre-spec §11.8).
+
+### Scope
+- In: merge multiple sessions; de-duplicate repeated executions; collapse retries into attempts; tag each execution with its environment key; detect partial runs (shard missing).
+- Out: how shards are collected in CI (provider docs).
+
+### Dependencies
+001, 002, 024.
+
+### Architectural decisions
+- Rule for duplicates across files (same test twice: retry, shard overlap, or two environments).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixtures: 3 shards, a matrix of 2 OSes, a retried test, a missing shard → expected run.
+
+### Risks
+- Matrix identity is not visible in result files (Q4).
+
+### Why separate
+Needed by both `check` and `record`; tricky enough to test on its own.
+
+## Spec 024: Environment Capture & Environment Key
+
+### Purpose
+Record where tests ran, so baselines are per environment and the slow-runner verdict is possible (pre-spec §5).
+
+### Scope
+- In: the environment key (Q4, decided) = **runner class + job identity**. Language-neutral: no runtime versions, nothing Xping must understand about the stack.
+  - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
+  - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
+  - An explicit `--env` (or `.xping.yml`) always wins over the automatic key.
+- In: stored with every run but **not** part of the key: runner name, runner type (hosted/self-hosted), CPU count. The runner name lets a later rule or report spot one bad self-hosted machine.
+- In: the runner slowdown factor (Q4, decided): durations of this run's passing tests vs their baselines for the same key. Only tests whose code isn't in the diff, at least 30 of them; below that, no factor. No benchmark probe in v1.
+- Out: per-provider adapters (they supply the raw values); the statistics math (Spec 025); verdict wording (Spec 029).
+- Starting point: `EnvironmentDetector`, `EnvironmentInfo`.
+
+### Dependencies
+001, 008, 011 (which files the diff touches).
+
+### Architectural decisions
+- Why not the runner name as the key: hosted runners get a new name per VM (`GitHub Actions 17`), so no baseline would build up. A self-hosted pool of identical machines would split into one baseline per machine.
+- Which env vars give the runner class on each provider needs checking: GitHub's `runs-on` label is likely not exposed; `RUNNER_OS`, `RUNNER_ARCH`, `RUNNER_ENVIRONMENT` and `ImageOS` likely are.
+- A benchmark probe can be added later if the duration-based factor proves wrong too often.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Env var fixtures per provider (hosted, self-hosted pool, matrix legs) give the expected `EnvironmentInfo` and key.
+- Two runs on different hosted VMs of the same image get the same key; two matrix legs on the same image get different keys; `--env` overrides both.
+- Slowdown factor fixtures: a uniformly 1.7× slower run → 1.7; fewer than 30 eligible tests → no factor; tests touching changed files are excluded.
+
+### Risks
+- Self-hosted runners with mixed hardware under one label mix baselines. The stored runner name makes this visible.
+- A PR that slows shared code (a DB layer) slows unrelated tests too and looks like a slow runner. Spec 029 words this case as "suite-wide slowdown", not "re-run".
+- On GitHub, matrix jobs without `--env` merge legs. `init` must write it; `check` warns when it sees several legs with one key.
+
+### Why separate
+Shared by `capture`, `record`, `check` and backfill; small and testable with env fixtures.
+
+## Spec 025: Baseline Statistics & Confidence
+
+### Purpose
+Turn history runs into per-test, per-environment baselines and attach a confidence to every history-backed verdict (pre-spec §11.9).
+
+### Scope
+- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor; incremental merge of stats (for compaction).
+- Out: IO (Specs 026, 041).
+- Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
+
+### Dependencies
+006.
+
+### Architectural decisions
+- Quantiles exact vs sketch (needed if stats must be mergeable without raw runs).
+- Confidence thresholds — documented, configurable or fixed.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Deterministic results on fixture histories; merge(stats(A), stats(B)) ≈ stats(A ∪ B) within a stated error.
+
+### Risks
+- Mergeable quantiles add approximation error; must be documented with the verdict.
+
+### Why separate
+Pure math, reusable by XP002, XP003, XP005, compact and backfill.
+
+## Spec 026: Git History Store
+
+### Purpose
+The default, durable store: read history from and write to a ref in the customer's repo (R8).
+
+### Scope
+- In: read: fetch `--depth=1` of the history ref into a temp location without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
+- In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
+- In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
+- Out: compaction policy (Spec 041), other stores (Spec 069).
+
+### Dependencies
+006, 008, 010.
+
+### Architectural decisions
+- Worktree vs plumbing commands (`hash-object`/`mktree`/`commit-tree`) — plumbing avoids checkout cost.
+- Concurrency proof: two writers adding different files always succeed after retry.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- Tests with local bare repos: concurrent appends (parallel processes) all land; read on a missing ref → "no history" (not an error); PR context refuses to write.
+
+### Risks
+- Credential handling differs per provider (token in URL vs header); must never log tokens.
+- History poisoning by anyone with push rights (Q7).
+
+### Why separate
+The most complex IO in the product, with its own concurrency tests.
+
+## Spec 027: Batch Analysis Mode
+
+### Purpose
+Run the diff engine over many (repo, base, head) tuples outside CI — needed for the public-PR study (pre-spec §12.4–5) and for precision regression tests.
+
+### Scope
+- In: hidden command (e.g. `xping analyze --repo <path> --base <sha> --head <sha> --format json`) or a manifest of tuples; diff-only rules; facts dump option; no provider, no history, no network.
+- Out: fetching PRs from GitHub (lives in the study tooling, Spec 065).
+
+### Dependencies
+011, 017, 018, 007 (JSON). Rules 028–031 to be useful.
+
+### Architectural decisions
+- Command in the CLI vs separate tool in this repo. Proposed: hidden CLI command so the study measures the shipped engine.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Runs over a manifest of local clones and writes one JSON per tuple; deterministic.
+
+### Risks
+- Low.
+
+### Why separate
+Unlocks the validation track before any CI work exists.
+
+---
+
+## Spec 081: Re-run Command Builders
+
+### Purpose
+Turn a list of failed tests into the command that re-runs only those tests, for each test runner. `xping capture` (Spec 080) uses it.
+
+### Scope
+- In: detect the runner from the wrapped command's argv: `dotnet test` (VSTest and Microsoft.Testing.Platform), `pytest` / `python -m pytest`, `mvn` / `./mvnw`, `gradle` / `./gradlew`, `jest`, `vitest`.
+- In: per runner, build the re-run argv: a filter for the selected tests (`--filter FullyQualifiedName=…`, node ids, `-Dtest=Class#method`, `--tests`, `-t`); a separate results path per attempt; skip the build where it is safe (`--no-build`).
+- In: escape special characters in test names (parameterized names, nested classes, generics). Split into batches when the command line gets too long (Windows limit).
+- In: a template from `.xping.yml` for any other runner, e.g. `capture.rerunCommand: "npm test -- -t {name}"`.
+- Out: running processes (Spec 080).
+
+### Dependencies
+002, 005.
+
+### Architectural decisions
+- When a single parameterized case can't be filtered, re-run the whole method and mark the evidence as such.
+- .NET first; other runners by demand.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Golden argv per runner for fixed test sets, including parameterized, nested and generic names.
+- Unknown runner and no template → "can't re-run" result with the reason, never a guessed command.
+- An end-to-end test re-runs one failing test in a sample xUnit project.
+
+### Risks
+- VSTest and MTP filter syntax differ, and MTP filters differ per test framework.
+- Runner versions change their flags.
+
+### Why separate
+Knowledge per runner that grows over time. A pure function, tested with goldens and no processes.
+
+---
+
+# 3. User-Facing Capabilities
+
+## Spec 028: Rule XP001 — Assertion Removed or Weakened
+
+### Purpose
+The headline rule: flag tests that check less than before.
+
+### Scope
+- In: per paired test: assertion count drop, assertion weakened: on the same subject, a drop of one level or more (Spec 003), or a numeric parameter loosened past a ratio (tolerance, precision, call counts), assertion inside swallowed exception, whole-test assertion removal. Message names the removed assertion. History improvement: none required.
+- In: assertions on subjects that can't be paired fall back to counting per test.
+- Out: moves/renames (handled upstream by Spec 017).
+- Out: "expected value changed, same strength" (`Equal(42.50m, fee)` → `Equal(40.00m, fee)`) and updated snapshot files (`.verified.txt`). It is a separate signal, decided with Q17.
+
+### Dependencies
+003, 004, 017. Facts from 013.
+
+### Architectural decisions
+- Is "assertions moved to a new helper" a weakening? Proposed: no if the helper is in the same diff and analyzable.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Facts fixtures for Problem 2 (3 assertions removed) fire; refactor-only fixtures don't.
+- The four Q9 examples fire with the right message ("exact value → positive check on `fee`", "tolerance 500× looser"); an equal-strength rewrite (`Assert.Equal` → `Should().Be`) does not.
+- Precision on the dataset study ≥ target set by Spec 065.
+
+### Risks
+- Main false-positive source; legitimate requirement changes.
+
+### Why separate
+Each rule is an independent class with a stable ID (pre-spec §3), owned and tuned on its own.
+
+## Spec 029: Rule XP002 — Timeout Loosened
+
+### Purpose
+Flag raised or removed time limits and, with history, say whether the runner was slow.
+
+### Scope
+- In: detection from timeout facts (ratio, removed); verdict with history: p99 vs old limit, sample size, runner slowdown factor → "re-run, don't change the test" wording; low-confidence wording below threshold.
+- Out: runtime timeout data from SDK sessions (later enhancement).
+
+### Dependencies
+003, 004, 014, 017; verdict: 025, 006.
+
+### Architectural decisions
+- Threshold ratio to fire (any increase vs ≥ 2×).
+- When the whole suite is slower and the diff touches shared code, say "suite-wide slowdown: slow runner or shared code changed", never "re-run" (Spec 024).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Problem 1 fixture: "timeout raised 8×; p99 236 ms over 412 runs; runner 1.7× slower" reproduced from fixture history.
+
+### Risks
+- Legitimate timeouts for genuinely slower code paths.
+
+### Why separate
+Independent rule; its history half can ship later than its detection half.
+
+## Spec 030: Rule XP003 — Test Skipped or Deleted
+
+### Purpose
+Flag tests that stop running and check "flaky" claims against history.
+
+### Scope
+- In: skip added, test deleted without a replacement (per Spec 017), commented out; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
+- Out: reading PR descriptions (needs provider API; proposed: skip reason only in v1).
+
+### Dependencies
+004, 015, 017; verification: 025.
+
+### Architectural decisions
+- Deleting a test together with the production code it covers — legit (lower severity).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Problem 2 fixture: skip "as flaky" with 0/380 failures produces the evidence line.
+
+### Risks
+- Deleted tests for deleted features flagged noisily.
+
+### Why separate
+Independent rule with its own evidence.
+
+## Spec 031: Rule XP004 — Class Under Test Mocked
+
+### Purpose
+Flag tests that stop testing the real class: it was replaced by a mock, or the test only checks what its mock was told to return (Q10).
+
+### Scope
+- In, **high confidence** (fires at its policy level):
+  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and the new version mocks `X` or its interface instead.
+  - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin).
+- In, **medium confidence** (info by default): a new test whose mocked type matches the class guessed from names or construction; partial mocks of that class.
+- In: everything else doesn't fire. The message names the type and the signal.
+
+### Dependencies
+004, 016, 017.
+
+### Architectural decisions
+- Confidence levels map to policy: high → the rule's configured level; medium → info unless `.xping.yml` raises it.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- The Q10 `FeeCalculator` fixture fires with both high-confidence signals.
+- A test asserting on a mock's return in an otherwise unchanged test fires (high).
+- Mocking a dependency of the class doesn't fire; `FeeCalculatorTests` mocking `IFeeCalculatorRepository` doesn't fire; a partial mock gives an info finding.
+
+### Risks
+- The value-origin data flow misses indirect cases (helpers, fields set in a constructor); those stay silent rather than guessed.
+
+### Why separate
+Independent rule.
+
+## Spec 032: Rule XP005 — Failure Triage (Flaky vs Real)
+
+### Purpose
+For each failing test in the PR, say "flaky, re-run" or "investigate", with evidence (pre-spec Problem 3).
+
+### Scope
+- In: inputs: failing executions, history baselines (failure rate on main, failure signature match), attempts on the same commit, whether the test or its SUT is in the diff. Output: one finding per failing test with verdict + confidence.
+- In: evidence sources, strongest first: `xping capture` attempts (Spec 080), CI re-run attempts (Spec 082), framework retries recorded in result files, SDK attempts, history baselines. Every verdict names its source.
+- In: with no attempts and no history: "not enough evidence — run the tests through `xping capture`". Never a guess.
+- Out: the old local flaky-report UX.
+
+### Dependencies
+004, 025, 060 (repurposed engine), 024, 080; optional 082 and the diff relation from 017.
+
+### Architectural decisions
+- Does XP005 ever block? Tests already failed the build. Proposed: never blocks; it informs (Q20).
+- Rerun evidence comes from `xping capture` first (Q3, decided).
+- "Passed when re-run alone" is reported as order-dependent, not as flaky and unrelated.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- Problem 3 fixture: 6.1 % flaky test unrelated to the diff → re-run; 0/377 test covering a changed file → investigate.
+- Capture fixtures: fail then pass on the same commit → flaky; three failures with the same signature → real; no attempts and no history → "not enough evidence".
+- Determinism test (dropped during migration) restored.
+
+### Risks
+- Reuses old engine shaped for a different product; may be cheaper to rewrite (decided in Spec 060).
+
+### Why separate
+Different input (results + history, little diff), different output (verdict), different risk profile from the weakening rules.
+
+## Spec 033: Fingerprint Integrity Rules (XP006–XP008)
+
+### Purpose
+Keep fingerprints trustworthy: duplicated, changed, missing (pre-spec §7).
+
+### Scope
+- In: XP006 duplicate fingerprint, XP007 fingerprint changed (Q11): same name and a new fingerprint fires always; a renamed test with a new fingerprint fires when Spec 017 pairs it by body similarity. Exception: if the old fingerprint still exists elsewhere in the repo, it is a fix for a duplicate (XP006), reported as info. XP008 test without fingerprint (info level by default).
+- In: diff scope (Q1). XP006 fires only when a test in the diff takes part in the duplicate. XP008 fires only for tests added or changed in the diff. Pre-existing problems in untouched tests stay silent in PRs.
+- In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the checked-out head (`--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a `[TestFingerprint]` attribute, not a comment or string. The same lookup serves XP006 and the XP007 duplicate-fix exception.
+- Out: the codemod (Spec 042).
+
+### Dependencies
+002, 004, 012, 017.
+
+### Architectural decisions
+- Lookup, not registry (Q12, decided). Cost grows with the diff, not the repo. A registry in history was rejected: out of date, absent on the first PR and locally, one more format, poisonable (Q7). The only repo-wide scan is `xping fingerprint add --check` (Spec 042).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixtures for copy-paste duplication, fingerprint edited in place, new test without one.
+- The Q11 example (renamed, new GUID, timeout 250 ms → 2 s) gives XP007 and XP002; a duplicate fix (the copy gets a new GUID, the original keeps the old one) gives info only; an ambiguous pairing gives no XP007.
+- Lookup for a diff with 20 fingerprinted tests in a 20 000-test repo < 1 s; adding unrelated test files does not change the files parsed.
+- A value found only in a comment or a non-test string does not count as a duplicate.
+
+### Risks
+- None from first-install noise: diff scope keeps PRs quiet even with 1 800 unfingerprinted tests.
+
+### Why separate
+Needs a lookup outside the diff (other files that carry the same value), unlike the other diff rules.
+
+## Spec 034: JSON & Text Reporters
+
+### Purpose
+The agent output (`--format json`) and a readable terminal output for logs and `--local`.
+
+### Scope
+- In: JSON reporter writing Spec 007 schema; text reporter (grouped by rule, evidence lines, suppression hint); `--output` file.
+- Starting point: `ReportGlyphs`, `TerminalText`.
+
+### Dependencies
+007.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Goldens for the three worked examples in both formats; JSON validates against the schema.
+
+### Risks
+- Low.
+
+### Why separate
+First reporters; unblock end-to-end tests and agents.
+
+## Spec 035: PR/MR Comment Reporter
+
+### Purpose
+The primary output: one comment per PR, updated in place, readable by reviewers.
+
+### Scope
+- In: content layout for findings (summary line, blocked/warn, per-finding evidence, suppression syntax, feedback link per pre-spec §11.10), provider dialects (existing), body-size budget with truncation, upsert by hidden marker, delete/resolve when clean.
+- In: no token, or a fork PR → skip posting with a note in the summary and log; never an error (Q8).
+- Out: fork-safe posting on GitHub (Spec 051), provider HTTP clients (exist).
+- Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only.
+
+### Dependencies
+007, 008; providers 047–049 to post for real.
+
+### Architectural decisions
+- Comment vs check-run annotations on GitHub. Proposed: comment first (works on all three providers).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Snapshot tests per dialect; truncation under each provider's limit; re-run updates the same comment (fake HTTP).
+
+### Risks
+- Noise: comment on every PR even when clean. Proposed: no comment when clean and none existed.
+
+### Why separate
+Largest reporter, provider-touching, user-visible design work.
+
+## Spec 036: CI-Native Summary Reporter
+
+### Purpose
+Show results on the CI run or MR page without a write token, so they are visible on fork PRs and in setups with no comment token.
+
+### Scope
+- In, per provider (Q5, decided):
+  - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
+  - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
+  - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
+- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written.
+- In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
+- Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
+
+### Dependencies
+004, 007, 008, 034 (log text).
+
+### Architectural decisions
+- Map Xping policy levels to Code Quality severities (block → `critical`/`major`, warn → `minor`, info → `info`).
+- A finding without a source line (XP005 on a failing test) points at the test's declaration.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- With env fixtures per provider, writes the right file or command; the log section is written on every provider.
+- The Code Quality JSON validates against GitLab's documented format; finding fingerprints are stable across re-runs of the same commit.
+- A GitLab fork-MR fixture (no token) produces the report and the log section, and no comment attempt.
+
+### Risks
+- Which GitLab tiers show Code Quality in the MR widget vs inline in the diff needs checking per version.
+- The short Code Quality text loses the evidence; reviewers must click through to the log for it.
+
+### Why separate
+No HTTP and no tokens; a different output per provider from comments.
+
+## Spec 037: SARIF Reporter
+
+### Purpose
+Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
+
+### Scope
+- In: SARIF 2.1.0 with rule metadata from the registry, locations, suppressions as SARIF suppressions.
+
+### Dependencies
+007, 046 (rule metadata).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Output validates against the SARIF schema; uploads accepted by `github/codeql-action/upload-sarif` in a dry run doc.
+
+### Risks
+- Low; low priority.
+
+### Why separate
+Independent format, low priority — keeps it off the critical path.
+
+## Spec 038: `xping check` (CI Mode)
+
+### Purpose
+Wire everything into the PR command and keep it under the 30 s budget (R10).
+
+### Scope
+- In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Time budget tracking per stage.
+- Starting point: `CheckCommand` stub (options exist).
+
+### Dependencies
+008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional.
+
+### Architectural decisions
+- Failure of one input (e.g. history fetch) degrades, never fails the check. Only invalid user input → exit 2.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- End-to-end tests with a temp git repo + sample results + fake provider; three worked examples produce expected exit codes and JSON.
+- Stage timings in verbose output; a 40-file PR sample finishes < 30 s on CI hardware.
+
+### Risks
+- Integration surprises between contracts; keep fakes in sync with real modules.
+
+### Why separate
+Orchestration only; every module it wires is its own spec.
+
+## Spec 039: `xping check --local`
+
+### Purpose
+Same verdict for agents and developers on their machine, from the working tree and local SDK sessions (pre-spec §6 differentiator).
+
+### Scope
+- In: base = merge-base with upstream default branch; includes uncommitted changes; results from local store or `--results`; history from a fetched history ref if present, else local sessions; JSON for agents; never writes anywhere outside `.xping/`.
+
+### Dependencies
+038, 011 (local mode), 022.
+
+### Architectural decisions
+- Q21 (what counts as base and which local sessions are history).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Temp repo with uncommitted test weakening → finding in JSON; no network calls (guard test).
+
+### Risks
+- Local sessions from mixed branches mislead verdicts.
+
+### Why separate
+Different input selection and UX from CI mode; agent-facing.
+
+## Spec 040: `xping record`
+
+### Purpose
+Append a default-branch run to history.
+
+### Scope
+- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
+- Starting point: `RecordCommand` stub.
+
+### Dependencies
+006, 008, 020/021, 023, 024, 026.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Bare-repo test: two parallel `record`s both land; PR event refuses with a clear message and exit code.
+
+### Risks
+- Should a `record` failure fail the pipeline? Proposed: no by default (`--strict` to fail).
+
+### Why separate
+Thin command, but it is the only write path — reviewed separately.
+
+## Spec 041: `xping compact`
+
+### Purpose
+Roll raw runs into `stats/` and prune old raw files (scheduled job).
+
+### Scope
+- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then read runs since last compaction, merge into stats (Spec 025), write stats, delete runs older than retention, single-writer guard (fails cleanly if another compact won the race).
+
+### Dependencies
+006, 025, 026, 084.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fixture history compacts to expected stats; second run is a no-op; concurrent `record` during `compact` loses nothing.
+
+### Risks
+- Repo growth if compaction never runs; `check` must still work from raw runs (slower) or warn.
+
+### Why separate
+Only writer of `stats/`; distinct concurrency story.
+
+## Spec 042: `xping fingerprint add`
+
+### Purpose
+Deterministic codemod that adds fingerprints to tests without one — not agents (pre-spec §7).
+
+### Scope
+- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002; `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide fingerprint scan (Q12); generates the 3-line attribute class if absent.
+- Out: other languages.
+
+### Dependencies
+002, 012.
+
+### Architectural decisions
+- Values are random GUIDs (Spec 002, Q2), from an injectable generator. Writing files is the only "edit customer code" feature — dry-run by default?
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Golden before/after files; running twice changes nothing; formatting preserved byte-for-byte outside inserted lines.
+
+### Risks
+- Merge conflicts in big repos when run on many files at once.
+
+### Why separate
+Writes source code; its own safety review and goldens.
+
+## Spec 043: `xping init`
+
+### Purpose
+One command that installs Xping into a repo (pre-spec §5 commands).
+
+### Scope
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the history ref, block the job token from it (Q7). The scheduled job runs `history verify` before `compact`.
+- Out: changing CI provider settings via API.
+
+### Dependencies
+005, 010, 042, 044 (rules text), 056–058 (template content), 080.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Golden output per provider; re-running is idempotent; never overwrites existing files without `--force`.
+
+### Risks
+- CI file layouts vary (existing workflows); start by writing new files only.
+
+### Why separate
+Templates and onboarding UX change often and depend on integrations being final.
+
+## Spec 044: Agent Skills & `xping skills install`
+
+### Purpose
+Give coding agents the evidence and the rule "don't weaken tests; run `xping check --local`" (pre-spec §8).
+
+### Scope
+- In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
+- In: the AGENTS.md text used by `init`.
+
+### Dependencies
+007, 039.
+
+### Architectural decisions
+- Bundle skills in the binary vs fetch from repo. Proposed: bundle (no outbound calls).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Install writes expected files per agent target; content references only stable JSON fields.
+
+### Risks
+- Agent skill formats change quickly.
+
+### Why separate
+Content work with its own repo and audience.
+
+## Spec 045: ~~Baseline Mode~~ — Dropped
+
+**Dropped 2026-11-27 (Q1).** The number stays retired and is not reused.
+
+Every rule reports only on tests in the diff, so every finding is new by construction and a baseline file would change nothing. What baseline mode was meant to fix is covered elsewhere:
+
+- **Noise on adoption** (pre-spec §11.1): repo-wide rules are scoped to the diff (Spec 033). Existing problems are listed only on request by `xping fingerprint add --check` (Spec 042).
+- **Failures already broken on main:** XP005 with history (Spec 032).
+- **A finding the reviewer accepted, repeated on each push:** inline suppression with a reason (Spec 019).
+
+Revisit only if a full-repo audit command is added later.
+
+## Spec 046: Generated Reference Docs
+
+### Purpose
+Rule pages (XP001…), `.xping.yml` reference and command reference generated from code, pulled by `xping-dev/docs` (Q6 of migration plan).
+
+### Scope
+- In: rule metadata (title, rationale, examples, suppression) in code; generator writes `docs/reference/rules/*.md`, `config.md`, `commands.md`; a test fails when generated docs are stale.
+
+### Dependencies
+004, 005, CLI commands.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- `docs/reference/` generated and checked in CI like `exit-codes.md`.
+
+### Risks
+- Low.
+
+### Why separate
+Docs tooling, not product behaviour; needed for SARIF rule metadata and PR comment links.
+
+## Spec 080: `xping capture`
+
+### Purpose
+Collect reliable per-attempt evidence for XP005, whatever the reporting tool records (Q3). It wraps the test command, then re-runs only the failed tests in the same job, so flaky vs real is decided from the same commit on the same runner.
+
+### Scope
+- In: `xping capture [options] -- <test command>`. Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
+- In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
+- In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xping-rerun`). `check`, `check --local` and `record` read them.
+- In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
+- Out: CI-level re-runs ("Re-run failed jobs", Spec 082); letting proven-flaky tests pass (Q30).
+
+### Dependencies
+001, 002, 005, 020–022, 023, 081.
+
+### Architectural decisions
+- Exit-code pass-through vs the `ExitCodes` contract: a wrapped command's 1 is not Xping's "Blocked" (Q29).
+- Re-running a test alone can make an order-dependent test pass. The evidence records "passed when re-run alone", so XP005 says "order-dependent", not "flaky, unrelated".
+- Default attempt count and caps, measured against the CI time they add.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- A fake test runner in `samples/` fails a test on its first run only (via a counter file; no sleeps). `capture` produces two attempt sessions, and the exit code equals the first run's.
+- A test that fails on every attempt yields three failing attempts with the same failure signature.
+- An unknown runner gives one run, a diagnostic and the original exit code.
+- Caps are respected, and output is passed through unchanged.
+
+### Risks
+- Extra CI time; re-runs of tests with side effects (shared databases).
+- Teams may read "Xping re-runs tests" as a retry tool. Docs and the exit-code rule must make clear it is evidence only.
+
+### Why separate
+New command with process control and its own exit-code contract. It is the main evidence source for XP005.
+
+## Spec 083: `xping stats`
+
+### Purpose
+Adoption evidence without telemetry (Q6). The command prints anonymous totals from the team's own history. The team shares them by hand (survey, issue) if it wants; the tool never sends anything.
+
+### Scope
+- In: read the history ref and print totals: runs recorded, tests tracked, environments, time span, and findings per rule for merged changes. Text and `--format json`.
+- In: findings counts need a source, because PR checks don't write history. Proposed: `record` also runs the diff rules on the change it records (first parent → head, or the push's before → after) and stores per-rule counts in the run file. Counts only: no paths, names or messages.
+- In: output contains no repo names, test names, paths or users.
+- Out: any upload; the survey itself.
+
+### Dependencies
+006, 026, 040; the rules engine (018) for the counts in `record`.
+
+### Architectural decisions
+- Counting findings in `record` adds rule run time to the default-branch job, and a field to the history format (Spec 006).
+- The same per-rule counts could later feed the paid audit reports (Spec 076).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- A fixture history gives the expected totals; the output contains no identifying strings (a test scans it for names and paths from the fixture).
+- A guard test confirms the command makes no network calls.
+
+### Risks
+- Teams may not bother sharing; the public signals in pre-spec §11.10 have to carry most of the measuring.
+
+### Why separate
+New command with a privacy contract of its own, and a small extension to `record`.
+
+## Spec 084: `xping history verify`
+
+### Purpose
+Detect tampering with history after the fact (Q7, part C). Runs in the scheduled job, before `compact`.
+
+### Scope
+- In: fetch the full history ref (not `--depth=1`) and check:
+  - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning.
+  - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ.
+  - **Format:** every file validates against the history schema.
+- In: a non-zero exit code and a readable report on any mismatch, so the scheduled pipeline fails and the team is notified.
+- Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
+
+### Dependencies
+006, 025, 026, 041.
+
+### Architectural decisions
+- Since pruned runs are gone, stats can only be recomputed for the window still held raw, plus the stored carry-over from earlier compactions (Q14).
+- Exit code for "tampering found" (a new code; never reuse one).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Fixtures: a commit editing an old run file, a hand-edited p99 in `stats/`, a malformed file — each reported; an untouched history passes.
+- Deterministic: the same history gives the same report.
+
+### Risks
+- A forged *new* run file pushed with the writer credential passes; only part A (provider setup) prevents that.
+
+### Why separate
+New command with its own exit code; the detection half of history trust, independent of the write path.
+
+---
+
+# 4. Integrations
+
+## Spec 047: GitHub Provider Adapter
+
+### Purpose
+Fill the provider contract for GitHub Actions.
+
+### Scope
+- In: context from `GITHUB_*` env and event payload (exists), fork detection, token scopes, comment client (exists), summary writer, history push credentials, run attempt.
+- In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
+
+### Dependencies
+008, 059.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Env/payload fixtures for PR, fork PR, push, schedule, `workflow_run`; contract tests with fake HTTP pass.
+
+### Risks
+- Low; mostly migrated code.
+
+### Why separate
+One adapter per provider keeps provider quirks isolated (module boundaries already enforce it).
+
+## Spec 048: Azure DevOps Provider Adapter
+
+### Purpose
+Fill the provider contract for Azure Pipelines.
+
+### Scope
+- In: context from `SYSTEM_*`/`BUILD_*` env; `System.AccessToken`; PR threads (exists); summary upload; history push with the writer credential (Q7).
+- In: fork builds (no secrets, limited token by default): summary only, no comment (Q8).
+
+### Dependencies
+008, 059.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Env fixtures for PR and CI builds; contract tests pass.
+
+### Risks
+- ADO Server (on-prem) versions differ.
+
+### Why separate
+As 047.
+
+## Spec 049: GitLab Provider Adapter
+
+### Purpose
+Fill the provider contract for GitLab CI.
+
+### Scope
+- In: context from `CI_*` env; MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
+
+### Dependencies
+008, 059, 010.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Env fixtures for MR, fork MR, default branch, schedule.
+
+### Risks
+- Job token cannot post notes on many versions → needs a PAT; documented by Spec 010.
+
+### Why separate
+As 047.
+
+## Spec 050: PR Authorship Detection
+
+### Purpose
+Know whether a PR came from a coding agent, so policy can differ (pre-spec §11.3).
+
+### Scope
+- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched; configurable extra patterns.
+- Out: provider API calls beyond what the PR context already has (keep to git metadata where possible).
+
+### Dependencies
+008, 011.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Fixtures for Claude Code, Copilot agent, Devin, Cursor, Dependabot, human commits.
+
+### Risks
+- Signals are spoofable — must never lower policy, only raise it.
+
+### Why separate
+Independent heuristic list that changes as agents change.
+
+## Spec 051: Fork-Safe Commenting on GitHub (`xping comment`)
+
+### Purpose
+Post the PR comment on GitHub fork PRs without `pull_request_target` ("pwn requests") (pre-spec §11.6, Q8). Later milestone (M5): v1 gives fork PRs the CI-native summary only.
+
+### Scope
+- In: two-stage flow. Stage 1, untrusted (`pull_request`, read-only token): tests, `xping check`, upload `CheckResult` JSON as an artifact. Stage 2, trusted (`workflow_run`, defined on the default branch, write token): download the artifact and run `xping comment --from <file>`. Stage 2 never runs PR code.
+- In: `xping comment --from <file>`: posts or updates the comment through Spec 035.
+  - The target PR comes **only from the trusted event payload**, never from the file.
+  - The file is untrusted input: the fork author can edit stage 1 and upload anything. Validate it against the `CheckResult` schema, cap its size, escape all text, and neutralize mentions (`@team`) and links.
+- In (option, behind a security review): stage 2 re-runs the diff rules itself on the PR diff, parsing the code without running it, so weakening findings can't be forged. Evidence from test results stays marked as coming from the untrusted job.
+- In: workflow templates for both stages (Spec 056).
+- Out: GitLab and Azure DevOps. Their fork pipelines get the CI-native summary only (Spec 036); no relay.
+
+### Dependencies
+007, 035, 047, 056.
+
+### Architectural decisions
+- The trusted re-run checks out PR code in a privileged job, which workflow linters (zizmor) flag. Accept it only if the review shows Xping never executes anything from the checkout (no build, no git hooks, no tool restore).
+- How the comment marks results that came from the untrusted stage.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- Both workflow templates pass actionlint and zizmor (or carry a documented, reviewed exception for the re-run option).
+- Malicious artifact fixtures (wrong PR number, oversized body, injected Markdown, mass mentions, schema violations) are rejected or escaped, and a test proves the PR number comes from the event payload.
+- `xping comment` makes no call other than the comment API.
+
+### Risks
+- A security design error means repo compromise at customers. Needs a separate security review before release.
+- Results from stage 1 can be forged by the fork author; without the re-run option, the comment is only as trustworthy as the fork's own workflow.
+
+### Why separate
+Security-sensitive, GitHub-specific, and not needed for private-repo pilots.
+
+## Spec 052: Backfill Core (`xping backfill`)
+
+### Purpose
+Remove the cold start: import past default-branch results from the CI provider (pre-spec §3 value layers).
+
+### Scope
+- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same run id → same file), rate limiting, resume.
+- Out: per-provider sources (Specs 053–055).
+
+### Dependencies
+006, 023, 024, 026; `IBackfillSource` in 008.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Fake source with 100 runs → 100 run files; re-run adds none; interrupted run resumes.
+
+### Risks
+- Environment info missing for old runs → baselines with "unknown" key; confidence lower.
+
+### Why separate
+Generic pipeline separate from three very different provider APIs.
+
+## Spec 053: Backfill Source — Azure DevOps Test Results API
+
+### Purpose
+Backfill from ADO test runs.
+
+### Scope
+- In: list builds on the default branch, read test runs/results, map to sessions.
+
+### Dependencies
+052, 048.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Recorded API responses (fixtures) map to expected sessions.
+
+### Risks
+- API paging and throttling.
+
+### Why separate
+Different API, auth and data shape per provider.
+
+## Spec 054: Backfill Source — GitLab JUnit Reports
+
+### Purpose
+Backfill from GitLab pipeline test reports.
+
+### Scope
+- In: list pipelines on default branch, fetch JUnit report artifacts or the test report API.
+
+### Dependencies
+052, 049.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Recorded responses map to expected sessions.
+
+### Risks
+- Report retention settings per project.
+
+### Why separate
+As 053.
+
+## Spec 055: Backfill Source — GitHub Artifacts
+
+### Purpose
+Backfill from GitHub Actions artifacts.
+
+### Scope
+- In: list workflow runs on default branch, download result artifacts matching a name pattern, unzip, import.
+
+### Dependencies
+052, 047.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Recorded responses map to expected sessions; expired artifacts skipped with a count.
+
+### Risks
+- ~90-day retention limits the value; teams that don't upload results get nothing.
+
+### Why separate
+As 053.
+
+## Spec 056: GitHub Action
+
+### Purpose
+The install path for GitHub users.
+
+### Scope
+- In: finalize `docs/specs/followups/action/` into `xping-dev/action`: `capture`/`check`/`record`/`compact`, binary download + checksum + attestation verify, inputs via env, history fetch step, permissions per job in docs.
+- No logic in the wrapper (pre-spec §9).
+
+### Dependencies
+038, 040, 041 working; first release tag.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Smoke workflow green on 4 OSes against a real release; actionlint + zizmor clean.
+
+### Risks
+- Low; skeleton exists.
+
+### Why separate
+Separate repo and release cadence.
+
+## Spec 057: GitLab CI/CD Catalog Component
+
+### Purpose
+The install path for GitLab users.
+
+### Scope
+- In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
+- In: the `check` component declares `artifacts:reports:codequality` for Xping's report (Spec 036), and posts an MR comment only when a token input is set.
+
+### Dependencies
+038, 040, 041, 049.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Self-test pipeline green on gitlab.com; published in the Catalog.
+
+### Risks
+- Self-managed GitLab versions without Catalog support need a plain `include:` path.
+
+### Why separate
+As 056.
+
+## Spec 058: Azure DevOps Marketplace Task
+
+### Purpose
+The install path for ADO users.
+
+### Scope
+- In: `integrations/azure-devops` task: download/verify binary, run CLI, YAML template; publisher ID; Marketplace listing.
+
+### Dependencies
+038, 040, 041, 048.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Task runs on a test ADO org; extension packages with `tfx`.
+
+### Risks
+- Node task runtime deprecations in ADO.
+
+### Why separate
+As 056; extra Marketplace process.
+
+## Spec 082: Attempt Store for CI Re-runs
+
+### Purpose
+Keep evidence across "Re-run failed jobs" in the CI UI, which `xping capture` can't see (Q3, options B/C).
+
+### Scope
+- In: after `capture` or `check`, save the attempt's sessions (Xping's own format) keyed by provider, run id, attempt and job. On a later attempt, load the earlier attempts of the same run and the **same commit** only.
+- In: GitHub via workflow artifacts (`actions: read`); GitLab via the retried job's artifacts; Azure DevOps via the Test Results API per attempt.
+- In: treat loaded files as untrusted: size limits, schema validation.
+- Out: history (default branch only); fork-safe commenting (Spec 051), though both may share one artifact.
+
+### Dependencies
+001, 008, 047–049, 080.
+
+### Architectural decisions
+- Share the artifact with Spec 051's two-stage flow, or keep them separate.
+- Build GitHub first; split per provider if the work grows.
+
+### Complexity
+L
+
+### Acceptance Criteria
+- Recorded API responses per provider: attempt 2 loads attempt 1's failure, and XP005 gets both.
+- Attempts from another commit are ignored.
+
+### Risks
+- How artifacts behave across re-run attempts is unverified for each provider.
+- Retention and token scope differ per provider.
+
+### Why separate
+Provider-specific IO, a follow-up after `capture`, not needed for the core verdict.
+
+---
+
+# 5. Migration / Refactoring Work
+
+## Spec 059: Split CI Detection Into Provider Projects
+
+### Purpose
+Move GitHub/GitLab/ADO detection out of `Providers.Abstractions` behind the Spec 008 contract (migration plan §7, Phase 3 deviation).
+
+### Scope
+- In: move detectors and env parsing into each provider project; `Abstractions` keeps interfaces, composite and shared helpers; tests follow.
+
+### Dependencies
+008.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- `ModuleBoundaryTests` pass; no provider-specific code left in Abstractions; all migrated tests pass.
+
+### Risks
+- `EnvironmentDetector` calls concrete detectors directly — needs inversion.
+
+### Why separate
+Pure refactor; must land before adapters 047–049 to avoid merge churn.
+
+## Spec 060: Repurpose the Triage Engine for XP005
+
+### Purpose
+Decide what of `Xping.Core/Triage` (old local flaky engine) feeds XP005, adapt it, delete the rest.
+
+### Scope
+- In: inventory providers (duration, retry, time-sensitive, parallel-sensitive, vanished, failure-mode); keep what XP005 uses; switch inputs from local sessions to history baselines + current run; remove `CA1812` suppression; restore a determinism test.
+- Out: XP005 rule itself (Spec 032).
+
+### Dependencies
+004, 025.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- Written keep/delete list; unused code deleted; remaining engine has tests on the new inputs.
+
+### Risks
+- Sunk-cost: adapting may cost more than writing XP005 fresh on the statistics library. The spec must allow "delete all".
+
+### Why separate
+Refactor with a decision; isolates legacy risk from the new rule.
+
+## Spec 061: Session Writer API for the SDK
+
+### Purpose
+Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `sdk-on-xping-session.md`).
+
+### Scope
+- In: public writer API in `Xping.Session` with API-compat checks; sdk-dotnet replaces its model/store copies.
+- In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
+
+### Dependencies
+001, 002.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- SDK writes v1 files that this repo's tests read; package API baseline file checked in.
+
+### Risks
+- Cross-repo coordination; netstandard2.0 limits.
+
+### Why separate
+Spans two repos; not on the CLI critical path.
+
+## Spec 062: Legacy Cleanup
+
+### Purpose
+Remove leftovers from the old product.
+
+### Scope
+- In: reword Cloud-era comments; delete unused `ReportGlyphs`/`TerminalText` if Spec 034 doesn't use them; delete unused `Session/Diagnostics` stack-frame code; System.CommandLine 2.0 → current major; sdk-dotnet cleanup (`followups/sdk-dotnet-cleanup.md`) after the first release.
+
+### Dependencies
+034 (for glyph decision); first release for the sdk-dotnet part.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- No references to Cloud concepts in comments; build and tests clean.
+
+### Risks
+- Low.
+
+### Why separate
+Low-risk chores that shouldn't ride along with feature specs.
+
+## Spec 063: Old Product Wind-Down (Non-Code)
+
+### Purpose
+Stop running two products (pre-spec §11.12).
+
+### Scope
+- In: decisions and steps for app.xping.io, pricing page ($99 pilot), GitHub App, Azure resources, xping.io messaging, NuGet deprecation (`followups/nuget-deprecation.md`).
+
+### Dependencies
+None (business). NuGet deprecation after first release.
+
+### Complexity
+S
+
+### Acceptance Criteria
+- Checklist with owner and date per item; Azure costs at zero.
+
+### Risks
+- Existing pilot users (if any) need notice.
+
+### Why separate
+Not engineering work; tracked so it isn't forgotten.
+
+---
+
+# 6. Validation Track (outside the six categories)
+
+These are not product code but sit on the pre-spec's critical path (§12, kill criteria). Listed briefly.
+
+## Spec 064: Competitive Scan
+- **Purpose:** check tsDetect-style test-smell tools, Stryker diff mode, CodeRabbit/Copilot review for test-weakening detection. Half a day.
+- **Deps:** none. **Size:** S. **Done when:** one-page note with "already covered?" per competitor.
+- **Why separate:** a go/no-go input, not code.
+
+## Spec 065: Public-PR Dataset Study
+- **Purpose:** measure "X % of agent PRs that touch tests weaken them" and rule precision before launch.
+- **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs.
+- **Deps:** 027, 028–031. **Size:** L.
+- **Done when:** dataset manifest, labelled sample, precision per rule, published write-up.
+- **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort.
+- **Why separate:** research with its own tooling; produces the precision gate.
+
+## Spec 066: Public Demo Repository
+- **Purpose:** reproduce the three worked examples for docs, tests, sales and the experiment (pre-spec §11.13).
+- **Deps:** 028–032 (to show findings); repo itself can exist earlier. **Size:** S/M.
+- **Done when:** a public repo with three PR branches and a working Xping setup.
+- **Why separate:** separate repo; doubles as an end-to-end fixture.
+
+## Spec 067: 4-Condition Agent Experiment
+- **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
+- **Deps:** 039, 044, 066. **Size:** L.
+- **Done when:** results per condition with method write-up.
+- **Why separate:** research; outcome changes positioning, not code.
+
+---
+
+# 7. Optional Future Enhancements
+
+Compact format: these are not needed for the kill-criteria milestone.
+
+| Spec | Name | Purpose | Deps | Size | Notes / risks |
+|---|---|---|---|---|---|
+| 068 | Stryker Mutation Evidence | Import Stryker JSON for changed tests; mutation-score-drop rule | 001, 004, 017 | M | Runtime cost is the customer's; pre-spec lists it as optional and as a paid rule pack candidate |
+| 069 | CiArtifact & LocalFile Stores | History for teams that can't push a ref | 006 | M | CiArtifact retention limits; LocalFile for self-hosted runners with persistent disks |
+| 070 | Compiled-Assembly Identity Fallback | Read fingerprints and FQNs from test DLLs via `System.Reflection.Metadata` | 002 | M | Fixes `DisplayName` + JUnit-only joins; promote to core if Spec 002 fixtures show the gap is common |
+| 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output | 009, 012–016 | L | Only if 009/065 show syntax-only precision is too low |
+| 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID) |
+| 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints |
+| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`) |
+| 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home | — | M | Paid code lives in a private repo: needs a plugin/extension point in the CLI (Q26) |
+| 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports | 006, 075 | XL | Only after ~10 active teams (pre-spec §10) |
+| ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
+| 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
+| ~~079~~ | ~~Opt-in Anonymous Findings Counts~~ | **Dropped (Q6).** Replaced by `xping stats` (Spec 083), shared by hand | — | — | Number retired |
+
+---
+
+## Recommended Roadmap
+
+Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones follow pre-spec §12 and add one precision gate.
+
+### M0 — Contracts & Spikes (weeks 1–2)
+- **Specs:** 001, 002, 003, 004, 005, 006, 007, 008, 009, 010, 064, 063 (start).
+- **Deliverables:** all `schema/*.json` final for v1 (session, history, config, check result); facts and findings contracts with fixtures for the three worked examples; two decision records (Roslyn approach, history ref); competitive note.
+- **Exit:** every later spec can be built against fixtures.
+
+### M1 — Engine in Batch Mode (weeks 2–5)
+- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 034, 059, 062.
+- **Deliverables:** `xping analyze` over local clones produces findings JSON for XP001–XP004; precision fixtures; text and JSON reporters.
+- **Exit:** batch mode runs on the demo repo and on 3 real OSS repos.
+
+### Gate — Precision (weeks 5–7)
+- **Specs:** 065 (study), 066 (demo repo).
+- **Deliverables:** precision per rule; published write-up (content, leads, investor evidence).
+- **Exit:** precision above the bar for the rules that will default to `warn`. Rules below it ship disabled.
+
+### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
+- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 044, 046, first release `v2.0.0-alpha.1`.
+- **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions; agents get the skill.
+- **Exit:** first external teams running it (kill criterion 2 starts counting).
+
+### M3 — History (weeks 8–11)
+- **Specs:** 025, 026, 040, 041, 084, 029 (verdict), 030 (verification), 033, 052, 055, 083.
+- **Deliverables:** `record`/`compact` on GitHub; XP002/XP003 evidence lines from history; GitHub backfill removes cold start; fingerprint rules; `xping stats` for the kill-criteria check.
+- **Exit:** the "moat" verdicts show up in real PRs.
+
+### M4 — Triage & Local (weeks 10–13)
+- **Specs:** 081, 080, 060, 032, 022, 039, 042, 067.
+- **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agent experiment results.
+- **Exit:** all five core rules live; experiment write-up.
+
+### M5 — All Providers (after kill-criteria check, or earlier by demand)
+- **Specs:** 048, 049, 053, 054, 057, 058, 051, 082, 037, 061.
+- **Deliverables:** ADO and GitLab parity, fork-safe commenting, SARIF, SDK on `Xping.Session`.
+
+### M6 — Optional (after ~10 active teams)
+- **Specs:** 068–076 and 078 by demand.
+
+## Parallelization Opportunities
+
+After M0, five streams can run at the same time because each codes against a contract and fixtures, not against the other streams:
+
+| Stream | Specs | Contract it codes against |
+|---|---|---|
+| A. Analysis | 011 → 012 → {013, 014, 015, 016} in parallel → 017 | 003 facts |
+| B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
+| C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
+| D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
+| E. Output & providers | {034, 035, 036, 037} in parallel; 059 → {047, 048, 049}; 050 | 007, 008 |
+
+Also parallel at any time: 046, 062, 063, 064, 066, 061.
+
+Within a stream, items in `{…}` share no code and suit separate agents. The rule specs are the best fit for parallel agents: each is one class plus fixtures.
+
+Serial points (one agent, or a human, should own these): 038 (`check` orchestration) and each contract spec in M0.
+
+## Critical Path
+
+To the kill criteria (teams running the check, with evidence):
+
+```
+002 Identity ─► 003 Facts ─► 012 C# discovery ─► 013 Assertions ─► 017 Matcher ─► 028 XP001
+     ─► 027 Batch mode ─► 065 Precision gate ─► 038 check ─► 047 GitHub ─► 056 Action ─► first teams
+```
+
+009 (Roslyn spike) gates 012; it must finish in week 1.
+
+Second path (the moat, needed for "upset if it went away"):
+
+```
+006 History format ─► 026 Git store ─► 040 record ─► 025 Baselines ─► 029 XP002 verdict / 032 XP005
+```
+
+013 (assertion extraction) and 065 (study) carry the most schedule risk: both are long-tail work, and 065 depends on hand labelling.
+
+## Open Questions
+
+Ambiguities in the pre-spec that need design work before the named specs can start.
+
+| # | Question | Blocks |
+|---|---|---|
+| Q1 | ~~**Baseline mode**~~ — **Decided 2026-11-27: dropped.** Every rule, including XP006 and XP008, reports only on tests in the diff, so every finding is new. Repo-wide cleanup is on request via `xping fingerprint add --check`. Spec 045 is retired. | 033, 042, 045 |
+| Q2 | ~~**Fingerprint value**~~ — **Decided 2026-11-27: a new random GUID per test**, lowercase hyphenated form, read as an opaque string. Pre-fingerprint history carries over through an FQN → fingerprint alias. Details in Spec 002. | 002, 006, 042 |
+| Q3 | ~~**Same-PR reruns**~~ — **Decided 2026-11-27:** Xping captures attempts itself. `xping capture -- <test command>` runs the tests, then re-runs only the failed ones in the same job, and writes one session per attempt (Specs 080, 081). It doesn't depend on whether the reporting tool keeps retries. CI-level re-runs come later through the attempt store (Spec 082). Framework retries and SDK attempts count as weaker sources. A pass on re-run never changes the exit code. | 032, 080, 081, 082 |
+| Q4 | ~~**Matrix identity and runner speed**~~ — **Decided 2026-11-27:** environment key = runner class (image, pool or tags, plus OS and architecture) + job identity (job name + matrix leg). Not the runner name (a new name per hosted VM) and no runtime versions. GitHub matrix legs are passed with `--env`; `--env` always wins. Runner slowdown = durations of ≥ 30 passing tests outside the diff vs their baselines; no probe in v1. Details in Spec 024. | 023, 024, 029, 043 |
+| Q5 | ~~**GitLab job summary**~~ — **Decided 2026-11-27:** on GitLab, always write a Code Quality report (shown in the MR widget) and a collapsible job-log section; post an MR comment only when a project access token is configured. No `expose_as` HTML link. Details in Spec 036. | 036, 049, 057 |
+| Q6 | ~~**Hard-rule conflicts**~~ — **Decided 2026-11-27:** the hard rules win. No LLM calls: AI happens in the customer's agents, fed by `--format json` (pre-spec R5 updated). No telemetry, not even opt-in: adoption is measured from public signals and `xping stats`, which teams share by hand (pre-spec §11.10 updated). Specs 077 and 079 dropped; Spec 083 added. | 077, 079, 083 |
+| Q7 | ~~**History trust**~~ — **Decided 2026-11-27:** restrict by branch, not identity (PR and default-branch jobs share one identity on GitHub and ADO). (D) History never lowers a finding; it only adds evidence (Spec 004). (A) Pushes use a writer credential that only default-branch pipelines can read, and the ref is protected against the job token (Specs 010, 026, 043). (C) `xping history verify` checks append-only and stats-vs-runs before every `compact` (Spec 084). Signed run files: not planned. | 004, 010, 019, 026, 040, 041, 043, 084 |
+| Q8 | ~~**Fork-safe flow**~~ — **Decided 2026-11-27:** v1 gives fork PRs on every provider the CI-native summary only (Spec 036); a missing token is a note, never an error. `xping comment --from <file>` is approved for GitHub, built later (Spec 051, M5): PR number only from the trusted event payload, the artifact treated as untrusted, and an optional trusted re-run of the diff rules behind a security review. GitLab and ADO: summary only, no relay. | 007, 035, 038, 047, 048, 051 |
+| Q9 | ~~**"Broader matcher"**~~ — **Decided 2026-11-27:** four levels (Exact, Bounded, Shape, Trivial), compared only on the same subject; a drop of one level or more is a weakening. Numeric parameters compared as ratios. The method → level mapping is a reviewable data table per library; the dataset study measures it per row. "Expected value changed, same strength" is a separate signal (Q17). Details in Specs 003, 013, 028. | 003, 013, 028, 065 |
+| Q10 | ~~**Class under test**~~ — **Decided 2026-11-27:** XP004 relies on two precise signals that need no guess about the class: a real object replaced by a mock of the same type or its interface in a paired test, and an assertion on a mock's own configured return. Both fire at the rule's policy level. A class guessed from names or construction, and partial mocks, give info findings only. Type matching is exact (interface prefix allowed), never by substring. Details in Specs 016, 031. | 003, 016, 031 |
+| Q11 | ~~**"Body mostly unchanged"**~~ — **Decided 2026-11-28:** Dice score of 4-token shingles (no comments or whitespace, locals normalized), comparing only tests deleted and added in the diff, one-to-one. Pair at ≥ 0.8 with a ≥ 0.1 lead over the runner-up, else "ambiguous" (no pair, no XP007). One rule for XP007 and pairing; thresholds are code constants tuned by the dataset study. Same name + new fingerprint is XP007 without any similarity check, unless it fixes a duplicate (info). Details in Specs 003, 017, 033. | 003, 017, 033, 065 |
+| Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. | 012, 033, 042 |
+| Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
+| Q14 | **Compaction semantics** — if raw runs are pruned after N days, how do long-run stats (e.g. "0 failures in 380 runs") survive? Mergeable stats, or a rolling window by count? | 006, 025, 041 |
+| Q15 | **Default history ref** — orphan branch `xping-history` (in the sample config) or `refs/xping/history` (pre-spec §11.7)? | 010 → 006, 026, 043 |
+| Q16 | **Retries in history** — does a pass-on-retry count as a pass, a fail, or a separate "flaky" outcome in baselines? | 006, 025 |
+| Q17 | **Test + production changed together** — "treat differently" how: lower severity, different wording, or never block? Also decides the "expected value changed, same strength" signal and updated snapshot files (from Q9): flag them when only the test changed? | 019, 028–031 |
+| Q18 | **Agent vs human policy** — config shape, and what happens with "unknown" authorship? Signals are spoofable: can a policy ever be *lower* for humans? | 005, 019, 050 |
+| Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008. | 004, 033 |
+| Q20 | **XP005 and exit codes** — tests already failed the build. Does XP005 block, warn, or only annotate? | 032, 019 |
+| Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |
+| Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |
+| Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
+| Q24 | **30 s budget scope** — does it include fetching history and importing results? What PR size is "typical"? | 038, 006 |
+| Q25 | **Monorepos** — one `.xping.yml` at the root or per project? Per-project history? | 005, 006 |
+| Q26 | **Paid code in a private repo** — the CLI needs an extension point to load it (plugin assemblies? separate binary?). Not designed. | 075, 076 |
+| Q27 | **Weakening outside test code** — CI filter changes (`--filter`, `continue-on-error`, coverage thresholds) also weaken the safety net. In scope? | future rule spec |
+| Q28 | **PR description claims** — XP003 "verifies flaky claims", but the claim is often in the PR text, not the code. Reading it needs the provider API. In v1? | 030 |
+| Q29 | **`capture` exit codes** — it passes through the wrapped command's exit code, so 1 means "tests failed", not Xping's "Blocked". Document it as an exception in `exit-codes.md`, or map test failures to a new code? | 080 |
+| Q30 | **Proven-flaky passes** — should a policy ever let a test that failed and then passed on re-run turn the build green? Proposed: not in v1; opt-in later at most. | 080, 019 |
