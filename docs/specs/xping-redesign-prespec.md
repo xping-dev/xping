@@ -53,6 +53,7 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | XP007 | fingerprint-changed | No |
 | XP008 | fingerprint-missing | No |
 | XP009 | expectation-changed (expected value or snapshot changed, same strength); info, for human review | No |
+| XP010 | pipeline-weakened (`continue-on-error`, wider test filters, lowered coverage thresholds, test steps removed) | No |
 | opt. | mutation-score drop on changed tests (Stryker `--since`) | No |
 
 Rules are small, independent classes with stable IDs → auditable, individually suppressible, reusable in batch mode for the public-PR dataset study.

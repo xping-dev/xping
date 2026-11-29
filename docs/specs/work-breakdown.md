@@ -8,7 +8,7 @@
 
 The redesign is one pipeline (`diff + results + history → facts → rules → findings → policy → reporters`) plus a write path (`record`/`compact`) that keeps history in the customer's repo. Most of the risk sits in three places: **C# static analysis** (precision and speed), **test identity** (joining source, results and history), and **history on a git ref** (concurrency, provider quirks, security).
 
-The breakdown has **82 active specs** (Specs 045, 077 and 079 dropped; 080–085 added later and numbered at the end): 10 foundations, 18 core platform, 22 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
+The breakdown has **83 active specs** (Specs 045, 077 and 079 dropped; 080–086 added later and numbered at the end): 10 foundations, 18 core platform, 23 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
 
 Three choices drive the split:
 
@@ -190,7 +190,7 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 ### Scope
 - In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
 - In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
-- In: rule IDs (Q19, decided): flat sequential `XPnnn`, never reused or renumbered; the number only says when a rule was added. Grouping comes from a `category` in rule metadata, not from ID ranges. Allocation: XP001–XP004 `weakening`, XP005 `triage`, XP006 `fingerprint-duplicated`, XP007 `fingerprint-changed`, XP008 `fingerprint-missing` (category `fingerprint`), XP009 `expectation-changed` (category `review`, Q17). A later fingerprint rule takes the next free number (e.g. XP016) with category `fingerprint`.
+- In: rule IDs (Q19, decided): flat sequential `XPnnn`, never reused or renumbered; the number only says when a rule was added. Grouping comes from a `category` in rule metadata, not from ID ranges. Allocation: XP001–XP004 `weakening`, XP005 `triage`, XP006 `fingerprint-duplicated`, XP007 `fingerprint-changed`, XP008 `fingerprint-missing` (category `fingerprint`), XP009 `expectation-changed` (category `review`, Q17), XP010 `pipeline-weakened` (category `pipeline`, Q27). A later fingerprint rule takes the next free number (e.g. XP016) with category `fingerprint`.
 - In: rule metadata: ID, slug, category, default level, and a `levelLocked` flag for rules whose level config can't change (XP005, Q20). The ID is the only key in config and suppressions; the slug appears only in output and docs.
 - In: diagnostics (tool messages such as "fingerprint must be a string literal" or "unsafe case name") use their own prefix `XPDnnn`: never findings, never blocking, never suppressible, and they don't use up rule IDs.
 - In: deterministic ordering of findings.
@@ -437,7 +437,7 @@ Produce the list of changed files and both versions of each file, cheaply, on sh
 ### Scope
 - In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
 - In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
-- In: classification of files: test vs production (by config globs and heuristics), language.
+- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27).
 - Out: analysis of contents.
 
 ### Dependencies
@@ -1431,7 +1431,7 @@ Writes source code; its own safety review and goldens.
 One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
-- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). The scheduled job runs `history verify` before `compact`.
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). The scheduled job runs `history verify` before `compact`.
 - Out: changing CI provider settings via API.
 
 ### Dependencies
@@ -1647,6 +1647,42 @@ S
 
 ### Why separate
 New rule with its own ID and policy, built on facts other rules already produce; small and testable on its own.
+
+## Spec 086: Rule XP010 — Pipeline Weakened
+
+### Purpose
+Catch weakening outside test code: CI and test-config edits that make failing tests stop failing the build (Q27). No test file changes, so XP001–XP004 see nothing.
+
+### Scope
+- In: diff-only, a fixed list of patterns per file type:
+  - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
+  - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
+  - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
+  - Xping's own step, when Xping still runs: `--policy` lowered, rules disabled, `.xping.yml` policy lowered.
+- In: category `pipeline`, default warn; the message quotes the changed line.
+- Out: understanding arbitrary scripts; anything beyond the listed patterns.
+
+### Dependencies
+004, 005, 011 (file classification: pipeline and test-config files).
+
+### Architectural decisions
+- Pattern table per file type, reviewable like the assertion table (Q9); YAML and XML parsing, no Roslyn. Can be built in parallel with the C# rules.
+- Xping can't guard its own step: PR pipelines run the PR's version of the workflow, so a deleted `xping check` step or `continue-on-error` on it just stops Xping. The defence is a required status check, set up by `xping init` (Spec 043).
+
+### Complexity
+M
+
+### Acceptance Criteria
+- One fixture per pattern and provider fires; reformatting the YAML (indentation, key order) without a semantic change doesn't.
+- Lowering `<Threshold>80</Threshold>` to `60` fires; raising it doesn't.
+- `continue-on-error` on a non-test step (lint, deploy) doesn't fire.
+
+### Risks
+- Telling a test step from other steps by command patterns (`dotnet test`, `pytest`, `mvn test`, `xping capture`); unknown runners stay silent.
+- Legitimate filter changes (moving slow tests to a nightly job) fire as warn; teams suppress with a reason.
+
+### Why separate
+Different inputs (YAML, XML) and a different pattern list from the C# rules; its own precision study.
 
 ---
 
@@ -2185,7 +2221,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** the "moat" verdicts show up in real PRs.
 
 ### M4 — Triage & Local (weeks 10–13)
-- **Specs:** 081, 080, 060, 032, 022, 039, 042, 067.
+- **Specs:** 081, 080, 060, 032, 022, 039, 042, 086, 067.
 - **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agent experiment results.
 - **Exit:** all five core rules live; experiment write-up.
 
@@ -2265,7 +2301,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q24 | ~~**30 s budget scope**~~ — **Decided 2026-11-29:** the whole `xping check` process, start to exit, incl. history fetch, import and posting; not the test run, `capture` re-runs or download. Typical PR (provisional): 40 files, 15 test files, 5 000-test repo, a year of history; Spec 065 measures the real p90. Per-stage targets summing to 27 s; over budget prints timings, never fails; CI benchmark fails past 1.5× a stage target. | 006, 011, 038, 065 |
 | Q25 | ~~**Monorepos**~~ — **Decided 2026-11-29:** one `.xping.yml` at the root with path-scoped `overrides`; nested files are ignored with a diagnostic, so policy can't be escaped per folder. One history branch per repo; run files named per job; a test missing from a run means "not run", never skipped or deleted. | 005, 006, 019, 030, 040 |
 | Q26 | ~~**Paid code in a private repo**~~ — **Decided 2026-11-29:** no runtime plugins (they would freeze `IRule` and the facts model as public API and load DLLs in CI). Dashboard and audit reports are separate tools over public contracts. Rule packs ship in a paid build `xping-pro`, composed in the private repo from the OSS packages plus paid rules, with the license check. v1 only keeps rule registration in one place in `Xping.Cli`. Built after ~10 teams. | 018, 075, 076 |
-| Q27 | **Weakening outside test code** — CI filter changes (`--filter`, `continue-on-error`, coverage thresholds) also weaken the safety net. In scope? | future rule spec |
+| Q27 | ~~**Weakening outside test code**~~ — **Decided 2026-11-29:** in scope as XP010 `pipeline-weakened` (Spec 086, category `pipeline`, warn): a fixed pattern list for pipeline YAML, test config and build files, diff-only. Xping can't guard its own step, so `init` sets up a required status check. Milestone M4. | 004, 011, 043, 086 |
 | Q28 | **PR description claims** — XP003 "verifies flaky claims", but the claim is often in the PR text, not the code. Reading it needs the provider API. In v1? | 030 |
 | Q29 | **`capture` exit codes** — it passes through the wrapped command's exit code, so 1 means "tests failed", not Xping's "Blocked". Document it as an exception in `exit-codes.md`, or map test failures to a new code? | 080 |
 | Q30 | **Proven-flaky passes** — should a policy ever let a test that failed and then passed on re-run turn the build green? Proposed: not in v1; opt-in later at most. | 080, 019 |
