@@ -1,0 +1,18 @@
+{
+  "source": "pytest default (--tb=long) output, as pytest's JUnit XML carries it.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "KeyError",
+    "message": "KeyError: 'SAVE10'",
+    "stackTrace": "cart = <shop.cart.Cart object at 0x7f3a2c1b9d90>\n\n    def test_checkout_applies_discount(cart):\n>       checkout(cart, \"SAVE10\")\n\ntests/test_checkout.py:21: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncart = <shop.cart.Cart object at 0x7f3a2c1b9d90>, code = 'SAVE10'\n\n    def checkout(cart, code):\n>       discount = DISCOUNTS[code]\nE       KeyError: 'SAVE10'\n\nshop/checkout.py:8: KeyError"
+  },
+  "expected": {
+    "dialect": "python",
+    "hash": "e4183ab45e838ffd",
+    "quality": "full",
+    "frames": [
+      "tests/test_checkout.py",
+      "shop/checkout.py"
+    ]
+  }
+}

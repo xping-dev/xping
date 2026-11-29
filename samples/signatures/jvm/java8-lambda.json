@@ -1,0 +1,19 @@
+{
+  "source": "Java 8: the lambda class carries a decimal suffix that changes every run.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "java.lang.IllegalStateException",
+    "message": "cart is empty",
+    "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:41)\n\tat com.acme.shop.CartTest$$Lambda$1/1283928880.accept(Unknown Source)\n\tat java.util.ArrayList.forEach(ArrayList.java:1259)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n"
+  },
+  "expected": {
+    "dialect": "jvm",
+    "hash": "419abb3672685c2c",
+    "quality": "full",
+    "frames": [
+      "com.acme.shop.Cart.checkout",
+      "com.acme.shop.CartTest$$Lambda.accept",
+      "com.acme.shop.CartTest.checkoutEach"
+    ]
+  }
+}

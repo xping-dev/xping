@@ -1,0 +1,18 @@
+{
+  "source": "The pytest-long failure with --tb=short.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "KeyError",
+    "message": "KeyError: 'SAVE10'",
+    "stackTrace": "tests/test_checkout.py:21: in test_checkout_applies_discount\n    checkout(cart, \"SAVE10\")\nshop/checkout.py:8: in checkout\n    discount = DISCOUNTS[code]\nE   KeyError: 'SAVE10'"
+  },
+  "expected": {
+    "dialect": "python",
+    "hash": "e54a7f91c6edfcb0",
+    "quality": "full",
+    "frames": [
+      "tests/test_checkout.py:test_checkout_applies_discount",
+      "shop/checkout.py:checkout"
+    ]
+  }
+}

@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Session.Models.Executions;
+using Xping.Session.Signatures;
 
 namespace Xping.Session.Models.Builders;
 
@@ -22,6 +23,8 @@ public sealed class TestExecutionBuilder
     private string? _stackTrace;
     private FailureSite? _site;
     private FailureSignature? _signature;
+    private bool _signatureSet;
+    private string? _repositoryRoot;
 
     /// <summary>Sets which test ran. Required.</summary>
     /// <param name="identity">The identity.</param>
@@ -128,12 +131,28 @@ public sealed class TestExecutionBuilder
         return this;
     }
 
-    /// <summary>Sets the failure signature.</summary>
+    /// <summary>
+    /// Sets the failure signature instead of building it from the exception. For a producer that
+    /// copies a signature already computed.
+    /// </summary>
     /// <param name="signature">The signature, or <see langword="null"/> when there is nothing to sign.</param>
     /// <returns>This builder.</returns>
     public TestExecutionBuilder WithFailureSignature(FailureSignature? signature)
     {
         _signature = signature;
+        _signatureSet = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the checkout root, so the signature's Python and JavaScript frame paths are made
+    /// repo-relative (Spec 001 §4 step 3.3).
+    /// </summary>
+    /// <param name="repositoryRoot">The git work tree root, or <see langword="null"/> when unknown.</param>
+    /// <returns>This builder.</returns>
+    public TestExecutionBuilder WithRepositoryRoot(string? repositoryRoot)
+    {
+        _repositoryRoot = Present(repositoryRoot);
         return this;
     }
 
@@ -141,7 +160,8 @@ public sealed class TestExecutionBuilder
     /// <returns>A new execution.</returns>
     /// <remarks>
     /// A failure is kept only on a failed or timed-out run. NUnit records a trace for
-    /// <c>Assert.Ignore</c> too, and a skipped test must not read as a failure.
+    /// <c>Assert.Ignore</c> too, and a skipped test must not read as a failure. Its signature is built
+    /// from the exception here, unless one was set, so every producer stores the same value.
     /// </remarks>
     public TestExecution Build() => new()
     {
@@ -155,8 +175,13 @@ public sealed class TestExecutionBuilder
         Failure = _outcome.IsFailure() ? BuildFailure() : null,
     };
 
-    private Failure? BuildFailure() =>
-        _exceptionType is null && _message is null && _stackTrace is null && _site is null && _signature is null
+    private Failure? BuildFailure()
+    {
+        FailureSignature? signature = _signatureSet
+            ? _signature
+            : FailureSignatureBuilder.Build(_outcome, _exceptionType, _message, _stackTrace, _site, _repositoryRoot);
+
+        return _exceptionType is null && _message is null && _stackTrace is null && _site is null && signature is null
             ? null
             : new Failure
             {
@@ -164,8 +189,9 @@ public sealed class TestExecutionBuilder
                 Message = _message,
                 StackTrace = _stackTrace,
                 Site = _site,
-                Signature = _signature,
+                Signature = signature,
             };
+    }
 
     private static string? Present(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

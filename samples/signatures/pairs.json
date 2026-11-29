@@ -1,0 +1,292 @@
+{
+  "equal": [
+    {
+      "name": "different GUIDs",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Order 3f2504e0-4f89-11d3-9a0c-0305e82c3301 not found",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Order 9b2d6c1a-0e7f-4a3b-8c55-1d2e3f4a5b6c not found",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      }
+    },
+    {
+      "name": "different paths in the message",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.IO.FileNotFoundException",
+        "message": "Could not find file '/home/runner/work/shop/shop/data/prices.json'."
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.IO.FileNotFoundException",
+        "message": "Could not find file 'D:\\a\\shop\\shop\\data\\prices.json'."
+      }
+    },
+    {
+      "name": "different line numbers",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 57"
+      }
+    },
+    {
+      "name": "different timestamps",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "Token expired at 2026-11-30T09:15:02.123Z",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "Token expired at 2026-12-01T17:44:59Z",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      }
+    },
+    {
+      "name": "different machine (Linux LF, Windows CRLF)",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.NullReferenceException",
+        "message": "Object reference not set to an instance of an object.",
+        "stackTrace": "   at Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount) in /src/Shop/Services/PriceCalculator.cs:line 51\n   at Shop.Services.CartService.Checkout(Cart cart) in /src/Shop/Services/CartService.cs:line 33\n   at Shop.Tests.CheckoutTests.CheckoutAppliesDiscount() in /src/tests/Shop.Tests/CheckoutTests.cs:line 19"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.NullReferenceException",
+        "message": "Object reference not set to an instance of an object.",
+        "stackTrace": "   at Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount) in C:\\agent\\_work\\1\\s\\Shop\\Services\\PriceCalculator.cs:line 51\r\n   at Shop.Services.CartService.Checkout(Cart cart) in C:\\agent\\_work\\1\\s\\Shop\\Services\\CartService.cs:line 33\r\n   at Shop.Tests.CheckoutTests.CheckoutAppliesDiscount() in C:\\agent\\_work\\1\\s\\tests\\Shop.Tests\\CheckoutTests.cs:line 19"
+      }
+    },
+    {
+      "name": "different JVM runner (Surefire, Gradle)",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <42> but was: <41>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CartTest.totalIncludesTax(CartTest.java:27)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <42> but was: <41>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat app//com.acme.shop.CartTest.totalIncludesTax(CartTest.java:27)\n\tat java.base@21.0.2/java.lang.reflect.Method.invoke(Method.java:580)\n\tat app//org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:728)\n\tat org.gradle.api.internal.tasks.testing.junitplatform.JUnitPlatformTestClassProcessor$CollectAllTestClassesExecutor.processAllTestClasses(JUnitPlatformTestClassProcessor.java:124)\n\tat worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)\n"
+      }
+    },
+    {
+      "name": "different localized frame word",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Order has no lines.",
+        "stackTrace": "   at Shop.Cart.Total(Order order) in /src/Shop/Cart.cs:line 12"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Order has no lines.",
+        "stackTrace": "   場所 Shop.Cart.Total(Order order) 場所 C:\\src\\Shop\\Cart.cs:行 12"
+      }
+    },
+    {
+      "name": "python: different checkout root, both given",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "shop.payments.PaymentError",
+        "message": "refund failed",
+        "stackTrace": "Traceback (most recent call last):\n  File \"/home/runner/work/shop/shop/tests/test_orders.py\", line 8, in test_cancel_refunds\n    service.cancel(order)\n  File \"/home/runner/work/shop/shop/shop/orders.py\", line 9, in cancel\n    return self.payments.refund(order.payment_id)\nshop.payments.PaymentError: refund failed\n",
+        "repositoryRoot": "/home/runner/work/shop/shop"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "shop.payments.PaymentError",
+        "message": "refund failed",
+        "stackTrace": "Traceback (most recent call last):\n  File \"/builds/acme/shop/tests/test_orders.py\", line 8, in test_cancel_refunds\n    service.cancel(order)\n  File \"/builds/acme/shop/shop/orders.py\", line 9, in cancel\n    return self.payments.refund(order.payment_id)\nshop.payments.PaymentError: refund failed\n",
+        "repositoryRoot": "/builds/acme/shop"
+      }
+    },
+    {
+      "name": "python: one repository in two checkouts, no root given",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "shop.payments.PaymentError",
+        "message": "refund failed",
+        "stackTrace": "Traceback (most recent call last):\n  File \"/home/runner/work/shop/shop/tests/test_orders.py\", line 8, in test_cancel_refunds\n    service.cancel(order)\n  File \"/home/runner/work/shop/shop/shop/orders.py\", line 9, in cancel\n    return self.payments.refund(order.payment_id)\nshop.payments.PaymentError: refund failed\n"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "shop.payments.PaymentError",
+        "message": "refund failed",
+        "stackTrace": "Traceback (most recent call last):\n  File \"/builds/acme/shop/tests/test_orders.py\", line 8, in test_cancel_refunds\n    service.cancel(order)\n  File \"/builds/acme/shop/shop/orders.py\", line 9, in cancel\n    return self.payments.refund(order.payment_id)\nshop.payments.PaymentError: refund failed\n"
+      }
+    },
+    {
+      "name": "javascript: different checkout root, Windows and Linux",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "TypeError",
+        "message": "Cannot read properties of null (reading 'items')",
+        "stackTrace": "TypeError: Cannot read properties of null (reading 'items')\n    at loadCart (/home/runner/work/shop/shop/src/cart.js:7:26)\n    at async /home/runner/work/shop/shop/src/cart.test.js:8:5",
+        "repositoryRoot": "/home/runner/work/shop/shop"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "TypeError",
+        "message": "Cannot read properties of null (reading 'items')",
+        "stackTrace": "TypeError: Cannot read properties of null (reading 'items')\n    at loadCart (D:\\a\\1\\s/src/cart.js:7:26)\n    at async D:\\a\\1\\s/src/cart.test.js:8:5",
+        "repositoryRoot": "D:\\a\\1\\s"
+      }
+    },
+    {
+      "name": "javascript: file:// URLs",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "TypeError",
+        "message": "x",
+        "stackTrace": "TypeError: Cannot read properties of null (reading 'items')\n    at loadCart (/home/runner/work/shop/shop/src/cart.js:7:26)\n    at async /home/runner/work/shop/shop/src/cart.test.js:8:5",
+        "repositoryRoot": "/home/runner/work/shop/shop"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "TypeError",
+        "message": "x",
+        "stackTrace": "TypeError: Cannot read properties of null (reading 'items')\n    at loadCart (file:///home/runner/work/shop/shop/src/cart.js:7:26)\n    at async file:///home/runner/work/shop/shop/src/cart.test.js:8:5",
+        "repositoryRoot": "/home/runner/work/shop/shop"
+      }
+    },
+    {
+      "name": "site is not hashed",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10",
+        "site": "testBody"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10",
+        "site": "testSetup"
+      }
+    },
+    {
+      "name": "java 8: another lambda class suffix",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "cart is empty",
+        "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:41)\n\tat com.acme.shop.CartTest$$Lambda$1/1283928880.accept(Unknown Source)\n\tat java.util.ArrayList.forEach(ArrayList.java:1259)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "cart is empty",
+        "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:41)\n\tat com.acme.shop.CartTest$$Lambda$1/791452441.accept(Unknown Source)\n\tat java.util.ArrayList.forEach(ArrayList.java:1259)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:20)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n"
+      }
+    }
+  ],
+  "different": [
+    {
+      "name": "another exception type",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.InvalidOperationException",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.ArgumentException",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      }
+    },
+    {
+      "name": "another user frame",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Cancel(Order order) in /src/Shop/OrderService.cs:line 10"
+      }
+    },
+    {
+      "name": "timeout vs failure",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      },
+      "b": {
+        "outcome": "timeout",
+        "exceptionType": "System.Exception",
+        "message": "boom",
+        "stackTrace": "   at Shop.Services.OrderService.Place(Order order) in /src/Shop/OrderService.cs:line 10"
+      }
+    },
+    {
+      "name": "another message",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "connection refused"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "connection reset"
+      }
+    },
+    {
+      "name": "another quoted literal",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "Unknown key 'price'"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "System.Exception",
+        "message": "Unknown key 'total'"
+      }
+    },
+    {
+      "name": "same text, another dialect",
+      "a": {
+        "outcome": "failed",
+        "exceptionType": "KeyError",
+        "message": "KeyError: 'SAVE10'",
+        "stackTrace": "tests/test_checkout.py:21: in test_checkout_applies_discount\n    checkout(cart, \"SAVE10\")\nshop/checkout.py:8: in checkout\n    discount = DISCOUNTS[code]\nE   KeyError: 'SAVE10'"
+      },
+      "b": {
+        "outcome": "failed",
+        "exceptionType": "KeyError",
+        "message": "KeyError: 'SAVE10'"
+      }
+    }
+  ]
+}

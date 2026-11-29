@@ -8,10 +8,9 @@ using Xping.Session.Diagnostics;
 namespace Xping.Session.Tests.Diagnostics;
 
 /// <summary>
-/// Pins <c>errorMessageHash</c> for fixed messages. The hash is the failure signature Xping Cloud and
-/// the CLI match on (cloud-data-in-cli contract §5.1), and the normaliser behind it is frozen by
-/// contract §5.2: a change makes every stored hash in Cloud and in local session files stop matching
-/// new ones. If one of these fails, the change is a contract amendment first, not a test update.
+/// Pins the normalized form of fixed messages, by hash. The normalizer is step 2 of the failure
+/// signature (Spec 001 §4): a change makes every stored signature stop matching new ones. If one of
+/// these fails, the change is a signature version bump first, not a test update.
 /// </summary>
 /// <remarks>
 /// The expected values were computed outside .NET (<c>printf %s '…' | shasum -a 256</c>) from the

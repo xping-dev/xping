@@ -1,0 +1,19 @@
+{
+  "source": "Captured from Node 24: an awaited call, so the caller is an 'at async <path>' frame.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "TypeError",
+    "message": "Cannot read properties of null (reading 'items')",
+    "stackTrace": "TypeError: Cannot read properties of null (reading 'items')\n    at loadCart (/home/runner/work/shop/shop/src/cart.js:7:26)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /home/runner/work/shop/shop/src/cart.test.js:8:5",
+    "repositoryRoot": "/home/runner/work/shop/shop"
+  },
+  "expected": {
+    "dialect": "javascript",
+    "hash": "0c71701d0104b894",
+    "quality": "full",
+    "frames": [
+      "src/cart.js:loadCart",
+      "src/cart.test.js:<anonymous>"
+    ]
+  }
+}

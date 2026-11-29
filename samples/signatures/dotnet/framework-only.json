@@ -1,0 +1,18 @@
+{
+  "source": "Only framework frames: signed from them, degraded.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "Xunit.Sdk.TrueException",
+    "message": "Assert.True() Failure\nExpected: True\nActual:   False",
+    "stackTrace": "   at Xunit.Assert.True(Boolean condition) in /_/src/xunit.assert/Asserts/BooleanAsserts.cs:line 123\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "14a061cc18b88575",
+    "quality": "degraded",
+    "frames": [
+      "Xunit.Assert.True(Boolean condition)",
+      "System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)"
+    ]
+  }
+}

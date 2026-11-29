@@ -61,6 +61,7 @@ public enum SignatureDialect
     Python,
 
     /// <summary>Node/V8.</summary>
+    [System.Text.Json.Serialization.JsonStringEnumMemberName("javascript")]
     JavaScript,
 
     /// <summary>No frames read.</summary>

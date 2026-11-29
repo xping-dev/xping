@@ -1,0 +1,17 @@
+{
+  "source": ".NET Framework with the Turkish language pack. Every localized-* case hashes alike.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.InvalidOperationException",
+    "message": "Order has no lines.",
+    "stackTrace": "   konum: Shop.Cart.Total(Order order)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "9bed9e1d1c22c90d",
+    "quality": "full",
+    "frames": [
+      "Shop.Cart.Total(Order order)"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "source": "Unnamed parameters (first line, and the CLR's invoke stub) and a multi-dimensional array: all .NET frames, never JVM.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.IndexOutOfRangeException",
+    "message": "Index was outside the bounds of the array.",
+    "stackTrace": "   at Shop.Grid.Normalize(Object)\n   at Shop.Grid.Fill(Int32[,] cells, Int32 value) in /src/Shop/Grid.cs:line 9\n   at Shop.Tests.GridTests.FillingAGridSetsEveryCell() in /src/tests/Shop.Tests/GridTests.cs:line 15\n   at InvokeStub_GridTests.FillingAGridSetsEveryCell(Object, Object, IntPtr*)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "50f8131fdfec938a",
+    "quality": "full",
+    "frames": [
+      "Shop.Grid.Normalize(Object)",
+      "Shop.Grid.Fill(Int32[,] cells, Int32 value)",
+      "Shop.Tests.GridTests.FillingAGridSetsEveryCell()"
+    ]
+  }
+}
