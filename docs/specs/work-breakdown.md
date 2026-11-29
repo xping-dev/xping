@@ -159,10 +159,10 @@ L
 - A fixture table (in `samples/identity/`) of source snippets + JUnit + TRX names for xUnit, NUnit and MSTest, covering every edge case in pre-spec §7, maps each to the same key.
 - Key format documented in the session schema.
 - Tests without a fingerprint get an FQN key and a diagnostic.
-- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID for xUnit and NUnit. MSTest can't be read back across cultures (it separates arguments with a bare `,`), so its case IDs are per culture: a culture change splits history; it can mix only for variable-arity methods (spec §13).
+- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID for xUnit and NUnit. MSTest can't be read back across cultures (it separates arguments with a bare `,`), so its case IDs are per culture; within a non-invariant culture two numeric cases can print alike and mix across runs (accepted, spec §13).
 - Truncated names, type-name-only arguments and in-run collisions fall back to the method-level key with a diagnostic; no two distinct cases ever share a case key.
 - Non-GUID fingerprint values (hand-written, SDK) are read and joined like GUIDs.
-- A fixture history keyed by FQN, plus one run that shows both FQN and fingerprint, compacts into one fingerprint-keyed baseline with the full run count.
+- A fixture history keyed by FQN, plus one run that shows both FQN and fingerprint, yields one alias covering the FQN runs (the compaction into one baseline with the full run count is tested in Spec 006 on the same fixture).
 
 ### Risks
 - JUnit loggers for .NET format names differently (`xunit`, `JunitXml.TestLogger`, NUnit's own). Coverage needs real samples.
@@ -293,7 +293,7 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
 - In: run file naming, uniqueness (re-runs of the same pipeline; several jobs recording the same commit in a monorepo, Q25), immutability.
 - In: one history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix. A run file holds only the tests that ran: a missing test means "not run", never "skipped" or "deleted".
-- In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002, Q2).
+- In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002 §8, Q2): stored with the run where it was first seen; only earlier FQN runs are re-keyed; ambiguous aliases are not applied. Executions marked `identity.indistinct` (Spec 002 §7) are not recorded.
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
   - **Lifetime counters**, exact and never pruned: runs, first-attempt failures, flaky runs, final failures, runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
   - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
@@ -319,6 +319,7 @@ M
 - A fixture with 450 runs and 30-day retention keeps "0 failures in 450 runs" after pruning.
 - A projection test: a session full of planted secrets, paths and machine names produces a run file containing none of them; with `excerpt`, only the redacted, cut message appears.
 - Reader rejects newer versions, ignores unknown properties.
+- `samples/identity/history/` (five FQN-keyed runs, then one fingerprinted run) compacts into one fingerprint-keyed baseline with six runs (Spec 002 §8).
 
 ### Risks
 - Underestimating stats size; the history stage (fetch + read) has a 5 s target in the 30 s budget (Q24, Spec 038).

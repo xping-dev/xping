@@ -7,7 +7,7 @@ depends_on: ["001"]
 # Spec 002: Test Identity & Name Builder
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-002-test-identity--name-builder) (Q2, Q13). This file says exactly what to build.
-> Contract: the `identity` object of [`schema/session.schema.json`](../../../schema/session.schema.json) (Spec 001 §3.5). Project: `Xping.Session` (`Identity/`), plus two diagnostic codes in `Xping.Core` and one `ImportContext` property in `Xping.Evidence`.
+> Contract: the `identity` object of [`schema/session.schema.json`](../../../schema/session.schema.json) (Spec 001 §3.5). Project: `Xping.Session` (`Identity/`), plus three diagnostic codes in `Xping.Core` and one `ImportContext` property in `Xping.Evidence`.
 
 ## 1. Summary
 
@@ -35,6 +35,7 @@ Spec 001 §3.5 lists the fields; this is what each one holds.
 | `caseId` | The canonical case ID (§5), absent for non-parameterized tests and for cases demoted to the method key (§7). |
 | `caseIdSource` | `producer` (exact, from the real arguments, §5.2) or `displayName` (parsed, §5.1). Set exactly when `caseId` is. |
 | `displayName` | Raw, as the producer gave it. Never normalized, never used as a key directly. |
+| `indistinct` | `true` when two different tests in the session share the key and §7 couldn't split them. Absent otherwise. History ignores such executions. |
 | `key`, `keyKind` | §3. |
 
 The **run name** of a test is `concreteClass + "." + method` when `concreteClass` is set, else `fullyQualifiedName`. It is the name the test runner reports, so every producer can build it.
@@ -88,7 +89,9 @@ type      = name [ "`" arity ]         open generic: Base`1
 
 ### 4.2 From source (`TestNames.Build`)
 
-Input: the namespace (block or file-scoped; nested namespace blocks joined), the containing types outermost first with their generic arity, and the method name. Partial classes need nothing special: every part declares the same type. Used by Spec 012 and the SDK (which can also use `Type.FullName` of the generic definition).
+Input: the namespace (block or file-scoped; nested namespace blocks joined), the containing types outermost first with their generic arity, and the method name. Partial classes need nothing special: every part declares the same type. Used by Spec 012 and the SDK for declaring names (open generics in arity form).
+
+**Run names in the SDK.** The SDK must write the run class exactly as the runner prints it in TRX: it takes the class name the framework reports for the test (xUnit `TestClass.Class.Name`, NUnit `ITest.ClassName`, MSTest `TestContext.FullyQualifiedTestClassName`), never `Type.FullName`, which writes closed generics as ``GenericFixture`1[[System.Int32, …]]``. Spec 061 adds an SDK report to every `cases.json` entry that has a TRX one, and the entries must agree.
 
 ### 4.3 From results (`TestNames.FromResult`)
 
@@ -100,9 +103,10 @@ Input: the class name and the method name as the report gives them. Output: the 
 | JUnit | `testcase classname` | `testcase name` |
 
 1. Trim both. If the method text starts with `<class>.`, drop that prefix (xUnit writes the full name into the display name).
-2. If the class text has no type part (JunitXml splits NUnit's `GenericFixture<Int32>.GenericFixtureTest` after the namespace), join `class + "." + method` and split again at the last `.` that is outside `<…>` and outside the argument list.
-3. Drop a trailing argument list (§5.1 finds it) and the whitespace before it (MSTest writes `Multi (1,"two",3.5)`), then generic type arguments.
+2. Drop a trailing argument list (§5.1 finds it) from the method text. If what is left matches `Type{+Type}.Identifier`, where `Type` is an identifier with an optional `<…>` and the `.` is outside `<…>`, the class text stopped short (JunitXml splits NUnit's `GenericFixture<Int32>.GenericFixtureTest` after the namespace): the class becomes `class + "." + Type{+Type}` and the method `Identifier`. Any other `.` (a display name such as `Adds 1.5 items`) leaves both as they are.
+3. Drop the whitespace before the argument list (MSTest writes `Multi (1,"two",3.5)`), then generic type arguments.
 4. If what is left is a C# identifier, it is the method (**recovered**). Otherwise it is a custom display name: whitespace is collapsed and the text is used as the method name as it is (**not recovered**). Such a test gets a run name nobody can join to source (no fingerprint lookup, §6.3), and a renamed display name gives it a new key. Seen in real output: NUnit `TestName` through VSTest and JunitXml, MSTest `DisplayName` through JunitXml. TRX `TestMethod name` keeps the method for xUnit, MSTest and NUnit under MTP.
+5. A method read from a display name can be wrong: `[Fact(DisplayName = "Checkout (happy path)")] void Foo()` reads as method `Checkout`, case `happy path`. That gives a key no real test has (`fqn:…Checkout#happy path`), so it mixes nothing, but it must never take another test's fingerprint. So the lookup (§6.3) joins a result **with** a case ID only to a parameterized method, and a result **without** one only to a method without parameters.
 
 `TestNames.Open(runName)` rewrites closed generic types to arity form (`GenericFixture<Int32>` → ``GenericFixture`1``, nested `<…>` counted at the top level). The fingerprint lookup and the declaring FQN use the open form; the run name, and so `concreteClass` and the key, keep the closed one, so `GenericFixture<Int32>` and `GenericFixture<String>` stay two tests.
 
@@ -122,11 +126,11 @@ Input: the raw display name and its escaping. Output: a case ID, nothing (not pa
 
 **Escaping.** xUnit's own writers (in-process runner, its MTP reports, the v2 console) escape the display name once more with backslashes (`sku: \"a\"`, `say \\\"hi\\\"`). The importer knows the writer and passes `DisplayNameEscaping.Backslash`; the parser undoes one level first. Everything else is `None`.
 
-**Argument list.** The display name's argument list is the parenthesized text that ends it: scanning left to right outside literals, the depth-0 `(` whose matching `)` is the last character. Literals are `"…"` (with `\"` and `\\` inside) and `'…'`. No such list, or `()`, means no case ID: the test is not parameterized, or every case has its own custom name (MSTest `DataRow DisplayName`, NUnit `TestName`), which §7 then handles as a collision if two cases share one. The text before the list is ignored, so a custom prefix (`Priced item(qty: 1, sku: "a")`) still gives the argument text. Unbalanced quotes or brackets → unsafe, `unparsable`.
+**Argument list.** The display name's argument list is the parenthesized text that ends it: scanning left to right outside literals, the depth-0 `(` whose matching `)` is the last character. Literals are `"…"` (with `\"` and `\\` inside) and `'…'`. No such list, or `()`, means no case ID: the test is not parameterized, or every case has its own custom name (MSTest `DataRow DisplayName`, NUnit `TestName`), which §7 then handles if two cases share one key. The text before the list is ignored, so a custom prefix (`Priced item(qty: 1, sku: "a")`) still gives the argument text. Unbalanced quotes or brackets → unsafe, `unparsable`.
 
 **Canonical text.**
 
-1. **Named arguments** (xUnit: the list starts with `<identifier>: `). Split at depth-0 `, <identifier>: ` and drop each name. A `,` directly between two digits inside a value is a decimal comma (xUnit separates with `, `, never `,`), so it becomes `.`: de-DE `c: 3,5` → `3.5`.
+1. **Named arguments** (xUnit: the list starts with `<identifier>: `). Split at depth-0 `, <identifier>: ` and drop each name. Outside literals, a `,` directly between two digits is a decimal comma (xUnit separates with `, `, never `,`), so it becomes `.`: de-DE `c: 3,5` → `3.5`. Inside a literal it stays: `"3,5"` and `"3.5"` are two cases.
 2. **Unnamed arguments** (NUnit, MSTest). Taken as written. NUnit formats invariantly. MSTest formats with the current culture **and** separates with a bare `,`, so `Multi (1,"two",3,5)` can't be split back: its case IDs are per culture (§13).
 3. Outside literals, whitespace runs are removed, except that one space stays between two identifier or digit characters. Inside literals, nothing changes: all three frameworks write `"say \"hi\""` and `"line1\nline2"` the same way.
 4. Arguments are joined with `,`.
@@ -141,6 +145,7 @@ Examples (real output, §10):
 | `Multi(1,"two",3.5d)` (NUnit) | `1,"two",3.5d` |
 | `Multi (1,"two",3.5)` (MSTest) | `1,"two",3.5` |
 | `Customers(value: Customer { Id = 7, Name = "Ann" })` | `Customer{Id=7,Name="Ann"}` |
+| `Strings(value: "3,5")` | `"3,5"` |
 | `CheckoutWorks`, `Checkout works` | none |
 
 Case IDs are compared within one framework only. They don't try to agree across frameworks (NUnit `3.5d`, xUnit `0.10000000000000001`, MSTest `0.1`): a test lives in one framework.
@@ -207,8 +212,11 @@ public interface IFingerprintLookup
     FingerprintEntry? Find(string runName);
 }
 
-public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQualifiedName);
+public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
 ```
+
+- **An ambiguous run name gets no fingerprint.** The scan covers the whole repo and the key has no assembly, so one run name can have several entries: two test projects with the same FQN, or NUnit overloads. `Find` then returns null and the test is FQN-keyed (which those tests share anyway, §3). A wrong fingerprint would mix two histories; no fingerprint only loses the rename-proofing.
+- `IsParameterized` guards the join (§4.3 step 5): a mismatch returns null.
 
 - `ImportContext` gains `IFingerprintLookup? Fingerprints` (null: none known; every test gets an FQN key).
 - `DeclaringFullyQualifiedName` differs from the run name for inherited tests; the importer then sets `fullyQualifiedName` to it and `concreteClass` to the run name's class (§2).
@@ -225,7 +233,8 @@ Some problems only show across a whole session, so `TestSessionBuilder.Build()` 
    - its `caseIdSource` is `displayName` and §5.3 marked it unsafe (cut short, or an argument shown only as a type name); or
    - **collision:** two executions share the full key and the same `attempt` (`number` and `origin`). A producer numbers attempts per test, so two first attempts of one key are two different cases that printed the same way. (A JUnit file that repeats one testcase is read as retries by Spec 020; such a collision can't be seen and is a known risk, §13.)
 3. If any case of a method is unsafe, **every** execution of that method loses its `caseId` and `caseIdSource`, and its key is rebuilt without `#`. All cases then share one method-level history. A key that holds only some of the cases would mean something different in every run.
-4. Each demoted method yields one note: the method key, the reason (`truncated`, `typeNameOnly`, `unparsable`, `collision`) and an example display name. `Xping.Evidence` turns notes into XPD006 (§9).
+4. **A collision on a key with no `#` part** can't be fixed by demotion: there is nothing to drop. It happens when cases have only custom names (MSTest `DataRow(…, DisplayName = …)` read through TRX, where the method is the bare `TestMethod name`). Every execution with that key gets `identity.indistinct: true` (a new optional schema field). Rules and reports still see their outcomes; history keeps no record of them (Spec 006), so two tests' runs are never counted as one test's attempts.
+5. Each demoted or indistinct method yields one note: the method key, the reason (`truncated`, `typeNameOnly`, `unparsable`, `collision`, `indistinct`) and an example display name. `Xping.Evidence` turns notes into XPD006 (§9).
 
 A method demoted in one run and not in the next has two histories (per case and per method). That loses precision, never mixes.
 
@@ -234,8 +243,9 @@ A method demoted in one run and not in the next has two histories (per case and 
 When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its earlier history carries over through an **alias**:
 
 - Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it; `IdentityAliases.Collect(sessions)` collects them.
-- `record` writes the aliases from the first run where both appear; `compact` re-keys FQN-keyed history through them (Spec 006 owns the file shape and the merge into `stats/`). Once merged, the FQN key gets no new runs.
-- An alias whose FQN key maps to **two** fingerprint keys (two tests renamed into each other's names, or a duplicated fingerprint) is ambiguous and not applied: the old history stays under the FQN key. It never mixes.
+- `record` writes each alias with the run where it was first seen; `compact` re-keys only FQN-keyed runs **recorded before** that run (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
+- An alias is **ambiguous** and not applied when its FQN key maps to two fingerprint keys (two tests renamed into each other's names) or two FQN keys map to one fingerprint key (a copied fingerprint, XP006). The old histories stay under their FQN keys. They never mix.
+- A test renamed in the same change that gives it a fingerprint aliases its new name only; the history under the old name stays there.
 - No reverse alias. Removing a fingerprint starts a fresh FQN history (and XP007 reports it).
 
 ## 9. Diagnostics
@@ -245,7 +255,7 @@ Three codes in `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/d
 | Code | Name | Severity | When |
 |---|---|---|---|
 | XPD005 | `TestsWithoutFingerprint` | info | Once per imported file: N tests have no fingerprint and are keyed by name. Names the first five run names. One per file, not per test: a suite without fingerprints would otherwise print thousands of lines. |
-| XPD006 | `CaseIdUnsafe` | warning | Once per demoted method (§7): the run name, the reason and an example display name. |
+| XPD006 | `CaseIdUnsafe` | warning | Once per demoted or indistinct method (§7): the run name, the reason and an example display name. |
 | XPD007 | `FingerprintConflict` | warning | A test's fingerprint markers disagree (§6.2). File and line of the test; which value was kept. Emitted by the analyzers. |
 
 ## 10. Fixtures (`samples/identity/`)
@@ -281,12 +291,15 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `ClosedGenericFixturesAreTwoTestsButOneDeclaration`
 - `TruncatedNamesAreUnsafe` / `TypeNameOnlyArgumentsAreUnsafe` / `UnbalancedArgumentListsAreUnsafe`
 - `AnyUnsafeCaseDemotesTheWholeMethod`
-- `TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` / `RetriesOfOneCaseAreNotACollision`
+- `TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` / `RetriesOfOneCaseAreNotACollision` / `CustomNamedCasesSharingAKeyAreIndistinct`
+- `AnAmbiguousRunNameGetsNoFingerprint` / `ADisplayNameCaseNeverJoinsAMethodWithoutParameters`
+- `ACommaInsideAStringIsNotADecimalComma`
 - `NoTwoDistinctFixtureCasesShareAKey` (all frameworks, all reports, after §7)
 - `AProducerCaseIdWins`
 - `ASessionReadFromDiskIsNotResolvedAgain`
 - `AFingerprintedRunAliasesItsFqnKey` / `AnAmbiguousAliasIsNotApplied`
-- `FqnHistoryAndOneFingerprintedRunGroupUnderOneKey` (from `samples/identity/history/`: six runs under the fingerprint key)
+- `AnAliasCoversOnlyRunsRecordedBeforeIt` / `ACopiedFingerprintMakesTheAliasAmbiguous`
+- `TheFixtureHistoryYieldsOneAliasForItsFqnRuns` (from `samples/identity/history/`: `Collect` gives the one alias, and it covers the five FQN runs). The merge into one baseline with six runs is Spec 006's acceptance test, on the same fixture.
 
 **`Xping.Evidence.Tests`**
 - `AnImporterKeysATestFromTheFingerprintLookup` (fake importer)
@@ -299,7 +312,7 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 
 | Where | Change |
 |---|---|
-| `schema/session.schema.json` | `identity.key` description: the §3 format. `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. No shape change. |
+| `schema/session.schema.json` | `identity.key` description: the §3 format. `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. New optional `identity.indistinct` (boolean, `true` only; not sensitive). |
 | `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseResolution` (§7), `IdentityAliases` (§8), `FingerprintAttributes`, `FingerprintMarkers` (§6.2), `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry`. Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
 | `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key, `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7 and exposes its notes (`IdentityNotes`). |
 | `Xping.Session` fixtures | `samples/sessions/v1/*.json` keys rewritten to §3 (the files are examples, not history). |
@@ -319,7 +332,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Decided 2026-11-30:** TRX and JUnit runs get fingerprints from a source scan in `record`/`check` (§6.3, Q12 amendment).
 - The lookup joins on the run name, so a test whose results show only a custom display name (no recoverable method name) can't be joined and stays FQN-keyed by whatever §4 recovers.
 - A JUnit file that repeats one testcase for two distinct cases reads as retries; §7 can't see that collision.
-- **MSTest outside the invariant culture.** MSTest formats numbers and dates with the current culture and separates arguments with a bare `,`, so a de-DE run (`Doubles (10,5)`) can't be read back to the en-US case (`Doubles (10.5)`). Its case IDs are per culture: a culture change splits per-case history once. It can only mix for a method with a variable number of arguments (`params object[]`), where en-US `(10,5)` and de-DE `10.5` print alike; accepted. xUnit (named arguments) and NUnit (always invariant) are not affected.
+- **MSTest outside the invariant culture.** MSTest formats numbers and dates with the current culture and separates arguments with a bare `,`, so a de-DE run (`Doubles (10,5)`) can't be read back to the en-US case (`Doubles (10.5)`). Its case IDs are per culture: a culture change splits per-case history once. Worse, within one non-invariant culture two cases can print alike: de-DE `(1.5, 2)` and `(1, 5.2)` are both `(1,5,2)`. In one run that is a collision (§7, demoted); if one case is removed and the other added between runs, their histories mix. Accepted: it needs adjacent numeric arguments, a non-invariant culture and that exact swap; teams can avoid it by running MSTest under the invariant culture or with the SDK. The coarse alternative (demote every MSTest method with digits on both sides of a `,`) would cost per-case history for most MSTest data rows, en-US included. xUnit (named arguments) and NUnit (always invariant) are not affected.
 - The same test through two xUnit v3 writers isn't always printed alike: a `decimal` from a string is `"10.5"` under MTP and `10.5` in-process. A team that switches writers gets new case keys for such cases once.
 - NUnit `TestName` templates such as `{m}_qty{a}` give `PricedItem_qty(2,"b")`: a valid identifier that isn't the method. The run name is stable while the template is, but it won't join to source.
 - Moving a suite from JUnit/TRX to the SDK changes case IDs (§5.2), so per-case history splits once at that switch. Method and fingerprint keys don't change.
@@ -332,6 +345,6 @@ Built on `feat/spec-002-test-identity` off `main`, one branch per phase (`phase/
 |---|---|---|---|
 | 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | — |
 | 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | 1 |
-| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | 2 |
+| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `identity.indistinct`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | 2 |
 
 Phase 2 carries the most risk: the display-name grammar has to hold for every captured report.
