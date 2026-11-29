@@ -225,7 +225,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
+- In: sections: `policy` (default, per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
 - Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
 - Starting point: `samples/.xping.yml` draft.
 
@@ -667,8 +667,10 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per rule → agent/human override; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per rule → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
+- In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
+- In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
 - Out: authorship detection (Spec 050) — consumes its output.
 
@@ -682,7 +684,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 M
 
 ### Acceptance Criteria
-- Table-driven tests over policy combinations; suppression without reason is itself a diagnostic; exit codes match `docs/reference/exit-codes.md`.
+- Table-driven tests over policy combinations, including: agent overlay raises warn → block; unknown authorship gets the base; an overlay that lowers a level is exit 2; suppression without reason is itself a diagnostic; exit codes match `docs/reference/exit-codes.md`.
 
 ### Risks
 - Suppression comments added by agents to silence Xping. Proposed: suppressions added in the same PR are reported (visible, never silent).
@@ -1303,7 +1305,7 @@ Orchestration only; every module it wires is its own spec.
 Same verdict for agents and developers on their machine, from the working tree and local SDK sessions (pre-spec §6 differentiator).
 
 ### Scope
-- In: base = merge-base with upstream default branch; includes uncommitted changes; results from local store or `--results`; history from a fetched history ref if present, else local sessions; JSON for agents; never writes anywhere outside `.xping/`.
+- In: base = merge-base with upstream default branch; includes uncommitted changes; results from local store or `--results`; history from a fetched history ref if present, else local sessions; JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
 
 ### Dependencies
 038, 011 (local mode), 022.
@@ -1429,6 +1431,7 @@ Give coding agents the evidence and the rule "don't weaken tests; run `xping che
 ### Scope
 - In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
 - In: the AGENTS.md text used by `init`.
+- In: skills run `xping check --local --agent --format json`, so agents see the stricter verdict while they work (Q18).
 
 ### Dependencies
 007, 039.
@@ -1701,6 +1704,7 @@ Know whether a PR came from a coding agent, so policy can differ (pre-spec §11.
 
 ### Scope
 - In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched; configurable extra patterns.
+- In: a PR is `agent` if any commit in it carries an agent signal (Q18), including a human finishing an agent's branch.
 - Out: provider API calls beyond what the PR context already has (keep to git metadata where possible).
 
 ### Dependencies
@@ -1713,7 +1717,7 @@ S
 - Fixtures for Claude Code, Copilot agent, Devin, Cursor, Dependabot, human commits.
 
 ### Risks
-- Signals are spoofable — must never lower policy, only raise it.
+- Signals are spoofable. Safe by design (Q18): the agent overlay can only raise levels, so a stripped signal falls back to the base policy.
 
 ### Why separate
 Independent heuristic list that changes as agents change.
@@ -2226,7 +2230,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
 | Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count first-attempt failures, flaky runs and final failures. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
 | Q17 | ~~**Test + production changed together**~~ — **Decided 2026-11-29:** never lowers a weakening finding (XP001–XP004); it only adds context ("`FeeCalculator` also changed"). "Together" means the class under test changed. Changed expected values (same strength) and snapshot files get a new rule XP009 (Spec 085), info by default, with a message per case and its own PR-comment section. | 004, 005, 018, 019, 028, 035, 085 |
-| Q18 | **Agent vs human policy** — config shape, and what happens with "unknown" authorship? Signals are spoofable: can a policy ever be *lower* for humans? | 005, 019, 050 |
+| Q18 | ~~**Agent vs human policy**~~ — **Decided 2026-11-29:** `policy.agents` is an overlay that can only raise levels (a lower entry is exit 2). `human` and `unknown` get the base policy, the trusted minimum. A PR is `agent` if any commit has an agent signal. Output names the policy and signals. `check --local --agent` for skills. | 005, 019, 039, 044, 050 |
 | Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008, and XP009 for expectation changed (Q17). | 004, 033, 085 |
 | Q20 | **XP005 and exit codes** — tests already failed the build. Does XP005 block, warn, or only annotate? | 032, 019 |
 | Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |

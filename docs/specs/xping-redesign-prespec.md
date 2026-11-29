@@ -272,7 +272,7 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 ### Product
 1. **False positives kill CI checks.** Default `warn`, opt-in `block`; inline suppressions with reason (`// xping-ignore XP001: requirement changed, see #123`); **baseline mode** (report only new findings); measure precision on the public-PR dataset before launch.
 2. **Legitimate test changes.** Moves/renames/splits/merges must not read as "assertions removed" (fingerprints + Roslyn move detection). "Test and production changed together" never lowers a weakening finding (an agent changing code and editing the test to match looks exactly like that); it only adds context. Changed expected values and snapshots get their own info-level rule (XP009) for human review.
-3. **PR authorship.** Detect agent PRs (Co-authored-by trailers, bot accounts, branch prefixes, commit metadata); allow different policy for agent vs human PRs.
+3. **PR authorship.** Detect agent PRs (Co-authored-by trailers, bot accounts, branch prefixes, commit metadata); allow a stricter policy for agent PRs. The agent policy can only raise levels; unknown authorship gets the base policy, so spoofing or stripping signals never weakens a check.
 4. **Test identity across renames** — solved by fingerprints (§7).
 
 ### Technical
