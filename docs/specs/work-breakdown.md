@@ -256,12 +256,12 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 
 ### Scope
 - In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: lifetime counters and the rolling window, Q14).
-- In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. No raw messages, stack traces, machine names, custom properties or descriptions. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
+- In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. Outcome per run (Q16): `pass`, `fail` (the final attempt failed) or `flaky` (failed, then passed on a re-run); each attempt keeps its origin, duration and failure signature. No raw messages, stack traces, machine names, custom properties or descriptions. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
 - In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
 - In: run file naming, uniqueness (re-runs of the same pipeline), immutability.
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002, Q2).
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
-  - **Lifetime counters**, exact and never pruned: runs, failures, passed-on-retry, runs since last failure, first seen, last failure. All are sums or min/max, so they merge exactly.
+  - **Lifetime counters**, exact and never pruned: runs, first-attempt failures, flaky runs, final failures, runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
   - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
   - A compaction cursor (the last run folded in), so readers add raw runs newer than the cursor.
 - Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
@@ -846,6 +846,7 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 
 ### Scope
 - In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor; fold new runs into stats (Q14): add to lifetime counters, push into the window and drop the oldest.
+- In: retries (Q16): the flakiness measure is the **first-attempt failure rate** (flaky + fail over runs); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
 - Out: IO (Specs 026, 041).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
 
@@ -1047,6 +1048,7 @@ S
 
 ### Acceptance Criteria
 - Problem 2 fixture: skip "as flaky" with 0/380 failures produces the evidence line.
+- A history with 6 `flaky` runs out of 380 does not say "not flaky"; flaky runs count as failures for the claim (Q16).
 
 ### Risks
 - Deleted tests for deleted features flagged noisily.
@@ -1104,12 +1106,14 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 - Does XP005 ever block? Tests already failed the build. Proposed: never blocks; it informs (Q20).
 - Rerun evidence comes from `xping capture` first (Q3, decided).
 - "Passed when re-run alone" is reported as order-dependent, not as flaky and unrelated.
+- The history signal is the first-attempt failure rate on main, plus how often those failures recovered (Q16). A test that is `flaky` on main 6 % of the time → re-run; one with final failures on main → main is broken, not flaky.
 
 ### Complexity
 L
 
 ### Acceptance Criteria
 - Problem 3 fixture: 6.1 % flaky test unrelated to the diff → re-run; 0/377 test covering a changed file → investigate.
+- History with 94 pass and 6 `flaky` runs gives "flaky, re-run", not "never fails on main".
 - Capture fixtures: fail then pass on the same commit → flaky; three failures with the same signature → real; no attempts and no history → "not enough evidence".
 - Determinism test (dropped during migration) restored.
 
@@ -1323,7 +1327,7 @@ Different input selection and UX from CI mode; agent-facing.
 Append a default-branch run to history.
 
 ### Scope
-- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
+- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
 - Starting point: `RecordCommand` stub.
 
 ### Dependencies
@@ -2182,7 +2186,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
 | Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
 | Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
-| Q16 | **Retries in history** — does a pass-on-retry count as a pass, a fail, or a separate "flaky" outcome in baselines? | 006, 025 |
+| Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count first-attempt failures, flaky runs and final failures. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
 | Q17 | **Test + production changed together** — "treat differently" how: lower severity, different wording, or never block? Also decides the "expected value changed, same strength" signal and updated snapshot files (from Q9): flag them when only the test changed? | 019, 028–031 |
 | Q18 | **Agent vs human policy** — config shape, and what happens with "unknown" authorship? Signals are spoofable: can a policy ever be *lower* for humans? | 005, 019, 050 |
 | Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008. | 004, 033 |
