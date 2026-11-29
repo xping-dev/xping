@@ -428,7 +428,7 @@ Produce the list of changed files and both versions of each file, cheaply, on sh
 
 ### Scope
 - In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
-- In: local mode: working tree + index vs merge-base with the upstream default branch.
+- In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
 - In: classification of files: test vs production (by config globs and heuristics), language.
 - Out: analysis of contents.
 
@@ -765,7 +765,7 @@ Use Xping SDK sessions as the richest input in CI and as the only input for `--l
 001.
 
 ### Architectural decisions
-- Which local sessions count as "this run" vs history for `--local` (Q21).
+- `--local` reads only the latest run as current results; local sessions are never history (Q21, Spec 039).
 
 ### Complexity
 S
@@ -1310,22 +1310,31 @@ Orchestration only; every module it wires is its own spec.
 Same verdict for agents and developers on their machine, from the working tree and local SDK sessions (pre-spec §6 differentiator).
 
 ### Scope
-- In: base = merge-base with upstream default branch; includes uncommitted changes; results from local store or `--results`; history from a fetched history ref if present, else local sessions; JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
+- In: inputs (Q21, decided):
+  - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
+  - **Changes:** staged, unstaged and untracked files matching the test globs; gitignored files excluded.
+  - **Current results:** the latest run only (newest session or newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
+  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`. Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
+  - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
+- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
 
 ### Dependencies
 038, 011 (local mode), 022.
 
 ### Architectural decisions
-- Q21 (what counts as base and which local sessions are history).
+- Base, changes, current results and history as above (Q21).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - Temp repo with uncommitted test weakening → finding in JSON; no network calls (guard test).
+- A branch with 2 pushed commits and uncommitted edits: findings cover all three, measured from the merge-base with `origin/main`.
+- 15 local sessions with a loosened timeout don't change the XP002 verdict; with no history branch, the verdict is diff-only.
+- Results older than the newest test edit give the "re-run tests" warning.
 
 ### Risks
-- Local sessions from mixed branches mislead verdicts.
+- A stale `origin/<default>` widens the diff; the base's age is printed so the user can fetch.
 
 ### Why separate
 Different input selection and UX from CI mode; agent-facing.
@@ -2238,7 +2247,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q18 | ~~**Agent vs human policy**~~ — **Decided 2026-11-29:** `policy.agents` is an overlay that can only raise levels (a lower entry is exit 2). `human` and `unknown` get the base policy, the trusted minimum. A PR is `agent` if any commit has an agent signal. Output names the policy and signals. `check --local --agent` for skills. | 005, 019, 039, 044, 050 |
 | Q19 | ~~**Rule IDs for fingerprint rules**~~ — **Decided 2026-11-29:** flat sequential IDs, never reused: XP006 fingerprint-duplicated, XP007 fingerprint-changed, XP008 fingerprint-missing, XP009 expectation-changed. Grouping by a `category` in rule metadata (docs, SARIF, `policy.categories`), not by ID ranges. The ID is the only key in config and suppressions. Diagnostics use `XPDnnn`. | 004, 005, 019, 033, 037, 046, 085 |
 | Q20 | ~~**XP005 and exit codes**~~ — **Decided 2026-11-29:** only annotates. Fixed at info (`levelLocked` in rule metadata); configuring it is exit 2. The test step is the gate; Xping's red means "a test was weakened". Mirror of Q30: Xping never turns red builds green or green builds red over test failures. Verdicts in a "Failing tests" section. | 004, 019, 032, 035 |
-| Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |
+| Q21 | ~~**`--local` inputs**~~ — **Decided 2026-11-29:** base = merge-base with `origin/<default>` (not the branch upstream; no fetch; `--base` overrides). All uncommitted changes in test globs. Current = latest run only, with a warning if it predates the edits. History = local copy of `xping-history` only; local sessions are never history. | 011, 022, 039 |
 | Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
 | Q24 | **30 s budget scope** — does it include fetching history and importing results? What PR size is "typical"? | 038, 006 |
