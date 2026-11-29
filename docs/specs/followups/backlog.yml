@@ -1,7 +1,7 @@
 # Follow-ups: valid findings that belong to another spec or a later phase. Format and lifecycle:
 # tools/docs/specs/001-spec-runner.md §9. Ordered by id. Only humans set status: wontfix.
 
-- id: FU-0001
+- id: FU-001-0001
   from: { spec: "001", phase: 3, pr: 18, finding: null }
   target_spec: "024"
   target_phase: null
@@ -14,7 +14,7 @@
     is EnvironmentKey in Xping.Session (TODO(spec 024)); the real algorithm must make parts unambiguous.
   created: 2026-11-29
 
-- id: FU-0002
+- id: FU-001-0002
   from: { spec: "001", phase: 2, pr: 17, finding: null }
   target_spec: "020"
   target_phase: null
@@ -28,7 +28,7 @@
     runners' JUnit XML. A changed hash means the dialect rules need fixing, not the fixture.
   created: 2026-11-29
 
-- id: FU-0003
+- id: FU-001-0003
   from: { spec: "001", phase: 3, pr: 18, finding: null }
   target_spec: "038"
   target_phase: null
