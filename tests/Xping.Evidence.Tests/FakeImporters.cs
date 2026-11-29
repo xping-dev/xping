@@ -32,7 +32,7 @@ internal sealed class FakeLineImporter : IEvidenceImporter
                 .WithSessionId(SessionIds.Derive(bytes, 0, context))
                 .WithState(TestSessionState.Complete);
 
-            string[] lines = Encoding.UTF8.GetString(bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            string[] lines = Encoding.UTF8.GetString(bytes).Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
             for (int i = 0; i < lines.Length; i++)
             {
                 string[] parts = lines[i].Split(' ');
@@ -45,9 +45,15 @@ internal sealed class FakeLineImporter : IEvidenceImporter
                     continue;
                 }
 
+                if (!Enum.TryParse(parts[1], ignoreCase: true, out TestOutcome outcome) || !Enum.IsDefined(outcome))
+                {
+                    diagnostics.Add(ImportDiagnostics.ExecutionSkipped(path, i, $"'{parts[1]}' is not an outcome.", i + 1));
+                    continue;
+                }
+
                 session.AddExecution(new TestExecutionBuilder()
                     .WithIdentity(new TestIdentityBuilder().WithFullyQualifiedName(parts[0]).Build())
-                    .WithOutcome(Enum.Parse<TestOutcome>(parts[1], ignoreCase: true))
+                    .WithOutcome(outcome)
                     .WithRepositoryRoot(context.RepositoryRoot)
                     .Build());
             }

@@ -12,6 +12,8 @@ namespace Xping.Session.Models.Environments;
 /// TODO(spec 024): the interim rule. Spec 024 defines the real algorithm, including the image, pool
 /// and tags. Until then: <c>&lt;os&gt;-&lt;arch&gt;/&lt;job.name&gt;[&lt;job.matrixLeg&gt;]</c>, each
 /// part left out when absent, and <see cref="SessionEnvironment.DefaultKey"/> when none is known.
+/// The parts are not escaped, so a job named <c>a[b]</c> keys like job <c>a</c> on matrix leg
+/// <c>b</c>; TODO(spec 024): make the parts unambiguous.
 /// </remarks>
 public static class EnvironmentKey
 {
@@ -22,10 +24,10 @@ public static class EnvironmentKey
     public static string Build(RunnerClass? runnerClass, JobIdentity? job)
     {
         var runner = new List<string>(2);
-        if (runnerClass?.Os is { } os)
-            runner.Add(Name(os));
-        if (runnerClass?.Arch is { } arch)
-            runner.Add(Name(arch));
+        if (Name(runnerClass?.Os) is { } os)
+            runner.Add(os);
+        if (Name(runnerClass?.Arch) is { } arch)
+            runner.Add(arch);
 
         string jobPart = Present(job?.Name) ?? string.Empty;
         if (Present(job?.MatrixLeg) is { } leg)
@@ -42,31 +44,42 @@ public static class EnvironmentKey
 
     /// <summary>Rebuilds an environment's key from its parts, unless the key is an override.</summary>
     /// <param name="environment">The environment.</param>
-    /// <returns>The environment with its key rebuilt, or as it was when the key is an override.</returns>
+    /// <returns>
+    /// The environment with its key rebuilt, or as it was when the key is an override. A blank
+    /// override (<c>--env ""</c>) is no override: the key is built instead, since it is never empty.
+    /// </returns>
     public static SessionEnvironment Rebuild(SessionEnvironment environment)
     {
         if (environment is null)
             throw new System.ArgumentNullException(nameof(environment));
 
-        return environment.KeySource == EnvironmentKeySource.Override
-            ? environment
-            : environment with { Key = Build(environment.RunnerClass, environment.Job) };
+        if (environment.KeySource == EnvironmentKeySource.Override && !string.IsNullOrWhiteSpace(environment.Key))
+            return environment;
+
+        return environment with
+        {
+            Key = Build(environment.RunnerClass, environment.Job),
+            KeySource = EnvironmentKeySource.Auto,
+        };
     }
 
-    // The schema's spelling of each value.
-    private static string Name(RunnerOs os) => os switch
+    // The schema's spelling of each value. A value this version doesn't know is left out of the key
+    // rather than read as another OS or architecture.
+    private static string? Name(RunnerOs? os) => os switch
     {
         RunnerOs.Linux => "linux",
         RunnerOs.Windows => "windows",
-        _ => "macos",
+        RunnerOs.MacOS => "macos",
+        _ => null,
     };
 
-    private static string Name(RunnerArch arch) => arch switch
+    private static string? Name(RunnerArch? arch) => arch switch
     {
         RunnerArch.X64 => "x64",
         RunnerArch.X86 => "x86",
         RunnerArch.Arm64 => "arm64",
-        _ => "arm",
+        RunnerArch.Arm => "arm",
+        _ => null,
     };
 
     private static string? Present(string? value) => string.IsNullOrWhiteSpace(value) ? null : value!.Trim();

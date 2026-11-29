@@ -46,6 +46,28 @@ public sealed class EnvironmentKeyTests
         Assert.Same(environment, EnvironmentKey.Rebuild(environment));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void ABlankOverrideIsBuiltInstead(string key)
+    {
+        SessionEnvironment rebuilt = EnvironmentKey.Rebuild(new SessionEnvironment
+        {
+            Key = key,
+            KeySource = EnvironmentKeySource.Override,
+            Job = new JobIdentity { Name = "test" },
+        });
+
+        Assert.Equal("test", rebuilt.Key);
+        Assert.Equal(EnvironmentKeySource.Auto, rebuilt.KeySource);
+    }
+
+    [Fact]
+    public void AnUnknownOsOrArchitectureIsLeftOut() =>
+        Assert.Equal(
+            "test",
+            EnvironmentKey.Build(new RunnerClass { Os = (RunnerOs)99, Arch = (RunnerArch)99 }, new JobIdentity { Name = "test" }));
+
     [Fact]
     public void AnAutoKeyIsRebuiltFromItsParts() =>
         Assert.Equal(

@@ -12,6 +12,8 @@ Fixtures for tests and documentation. Keep them small and realistic.
 | `sessions/v1/partial.json` | `state: partial`, an imported session with an overridden environment key |
 | `sessions/v1/future-minor.json` | `schemaVersion: "1.7"` with unknown properties and enum values. Not schema-valid by design |
 | `sessions/v1/future-major.json` | `schemaVersion: "2.0"`, which this version refuses |
+| `sessions/invalid/*.json` | Files that are not sessions: truncated, and an integer `schemaVersion`. Each import gives XPD002 |
+| `fake-importer/*.lines` | Input for the test-only importer that checks the importer contract (`<fqn> <outcome>` per line). `crlf.lines` keeps CRLF endings (`.gitattributes`) |
 | `signatures/<dialect>/*.json` | Golden failure-signature cases (Spec 001 §4, §9), one folder per stack-trace dialect plus `none`. Each is `{ source, input, expected }`; `expected` pins the dialect, hash, quality and the frames read, or is `null` when there is nothing to sign. Python, Node and Ruby traces marked "Captured" came from real runs; the others follow the runners' documented output |
 | `signatures/pairs.json` | Failures that must share a signature (`equal`) and failures that must not (`different`) |
 

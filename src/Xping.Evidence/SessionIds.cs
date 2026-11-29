@@ -13,9 +13,10 @@ namespace Xping.Evidence;
 /// Gives a session a stable id when its file has none (Spec 001 §7). Never random at import.
 /// </summary>
 /// <remarks>
-/// A UUIDv5 (RFC 9562) in <see cref="Namespace"/> over
-/// <c>&lt;sha256 of the file, lowercase hex&gt;\n&lt;session index&gt;\n&lt;run.runId&gt;\n&lt;run.runAttempt&gt;\n&lt;environment.key&gt;</c>,
-/// absent values as empty strings, all from the context. The key is the context's environment key
+/// A UUIDv5 (RFC 9562) in <see cref="Namespace"/> over the UTF-8 name made of five fields, each
+/// written as <c>&lt;length in UTF-16 code units&gt;:&lt;value&gt;</c>, so no value can run into the
+/// next: the file's SHA-256 (lowercase hex), the session's index, <c>run.runId</c>,
+/// <c>run.runAttempt</c> and <c>environment.key</c>. Absent values are empty, all from the context. The key is the context's environment key
 /// after the key rule (an override as it is). Importing one file twice gives one id;
 /// byte-identical files from two matrix legs or shards still get two, because their environment
 /// keys or runs differ.
@@ -35,15 +36,16 @@ public static class SessionIds
         ArgumentNullException.ThrowIfNull(context);
         ArgumentOutOfRangeException.ThrowIfNegative(index);
 
-        string name = string.Join(
-            '\n',
+        string name = string.Concat(new[]
+        {
             Convert.ToHexStringLower(SHA256.HashData(file)),
             index.ToString(CultureInfo.InvariantCulture),
             context.Run?.RunId ?? string.Empty,
             context.Run?.RunAttempt?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
             // Built from the parts, as stamping will build it: an auto key passed in may be stale,
             // and two matrix legs that differ only in their job would then share an id.
-            EnvironmentKey.Rebuild(context.Environment).Key);
+            EnvironmentKey.Rebuild(context.Environment).Key,
+        }.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v.Length}:{v}")));
 
         return Version5(Namespace, name);
     }

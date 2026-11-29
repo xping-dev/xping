@@ -14,6 +14,12 @@ namespace Xping.Evidence;
 /// Field by field: each property the context has wins, and each property only the file has is kept
 /// (an SDK-recorded <c>runner.cpuCount</c>, say). The environment key is rebuilt after the merge,
 /// unless it is an override.
+/// <para>
+/// A nested object is merged field by field only when both sides describe the same thing: the same
+/// job name, runner OS, pull request number or runner name, or that field missing on one side.
+/// Otherwise the context's object is taken whole. Mixing two jobs would build an environment key,
+/// and so a history group, for a job that never ran.
+/// </para>
 /// </remarks>
 public static class SessionStamping
 {
@@ -85,7 +91,7 @@ public static class SessionStamping
     }
 
     private static PullRequestInfo? Merge(PullRequestInfo? context, PullRequestInfo? file) =>
-        context is null || file is null
+        context is null || file is null || context.Number != file.Number
             ? context ?? file
             : new PullRequestInfo
             {
@@ -95,7 +101,7 @@ public static class SessionStamping
             };
 
     private static RunnerClass? Merge(RunnerClass? context, RunnerClass? file) =>
-        context is null || file is null
+        context is null || file is null || !Agree(context.Os, file.Os)
             ? context ?? file
             : new RunnerClass
             {
@@ -107,7 +113,7 @@ public static class SessionStamping
             };
 
     private static JobIdentity? Merge(JobIdentity? context, JobIdentity? file) =>
-        context is null || file is null
+        context is null || file is null || !Agree(context.Name, file.Name)
             ? context ?? file
             : new JobIdentity
             {
@@ -116,7 +122,7 @@ public static class SessionStamping
             };
 
     private static RunnerInfo? Merge(RunnerInfo? context, RunnerInfo? file) =>
-        context is null || file is null
+        context is null || file is null || !Agree(context.Name, file.Name)
             ? context ?? file
             : new RunnerInfo
             {
@@ -124,4 +130,12 @@ public static class SessionStamping
                 Type = context.Type ?? file.Type,
                 CpuCount = context.CpuCount ?? file.CpuCount,
             };
+
+    // Missing on either side, or equal on both.
+    private static bool Agree<T>(T? context, T? file)
+        where T : struct =>
+        context is null || file is null || context.Value.Equals(file.Value);
+
+    private static bool Agree(string? context, string? file) =>
+        context is null || file is null || string.Equals(context, file, StringComparison.Ordinal);
 }

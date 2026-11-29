@@ -74,6 +74,11 @@ public static class ImportDiagnostics
     /// The diagnostic, or <see langword="null"/> when the exception is not about the input (a bug or
     /// a cancellation), which the importer rethrows.
     /// </returns>
+    /// <remarks>
+    /// A wrapper (<see cref="InvalidOperationException"/> from <c>XmlSerializer</c>,
+    /// <see cref="AggregateException"/>) is looked through to the exception it wraps. A path the file
+    /// APIs refuse (empty, invalid) is an unreadable input too.
+    /// </remarks>
     public static Diagnostic? FromException(string path, Exception exception) => exception switch
     {
         UnsupportedSchemaVersionException e => SchemaVersionUnsupported(path, e.Version),
@@ -82,8 +87,15 @@ public static class ImportDiagnostics
         InvalidDataException e => Unreadable(path, e.Message),
         DecoderFallbackException e => Unreadable(path, e.Message),
         FileNotFoundException or DirectoryNotFoundException => Unreadable(path, "it doesn't exist."),
+        UnauthorizedAccessException when Directory.Exists(path) => Unreadable(path, "it is a directory, not a file."),
         UnauthorizedAccessException => Unreadable(path, "access was denied."),
         IOException e => Unreadable(path, e.Message),
+        ArgumentException or NotSupportedException when !IsValidPath(path) => Unreadable(path, "it is not a valid file path."),
+        AggregateException { InnerExceptions.Count: 1 } e => FromException(path, e.InnerExceptions[0]),
+        InvalidOperationException { InnerException: { } inner } => FromException(path, inner),
         _ => null,
     };
+
+    private static bool IsValidPath(string path) =>
+        !string.IsNullOrWhiteSpace(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0;
 }

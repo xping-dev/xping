@@ -34,11 +34,15 @@ public sealed class ImporterContractTests : IDisposable
             RepositoryRoot: null,
             TimeProvider.System);
 
-    private string Write(string name, string content)
+    private static string Sample(params string[] parts) => RepositoryPaths.Combine(["samples", .. parts]);
+
+    private static string Lines(string file) => Sample("fake-importer", file);
+
+    private string CopyOf(string path, string name)
     {
-        string path = Path.Combine(_directory, name);
-        File.WriteAllText(path, content);
-        return path;
+        string copy = Path.Combine(_directory, name);
+        File.Copy(path, copy);
+        return copy;
     }
 
     private static Task<ImportResult> Import(IEvidenceImporter importer, string path, ImportContext context) =>
@@ -49,7 +53,7 @@ public sealed class ImporterContractTests : IDisposable
     {
         ImportContext context = Context();
 
-        ImportResult result = await Import(new FakeLineImporter(), Write("a.lines", "Shop.Tests.A passed\n"), context);
+        ImportResult result = await Import(new FakeLineImporter(), Lines("one-test.lines"), context);
 
         TestSession session = Assert.Single(result.Sessions);
         Assert.Equal(context.Run, session.Run);
@@ -94,16 +98,41 @@ public sealed class ImporterContractTests : IDisposable
             {
                 Key = "file-key",
                 KeySource = EnvironmentKeySource.Auto,
-                RunnerClass = new RunnerClass { Os = RunnerOs.Windows, Image = "win22" },
-                Job = new JobIdentity { Name = "other", MatrixLeg = "net8.0" },
+                RunnerClass = new RunnerClass { Image = "ubuntu24" },
+                Job = new JobIdentity { Name = "test", MatrixLeg = "net8.0" },
                 Runner = new RunnerInfo { CpuCount = 4 },
             });
 
         Assert.Equal(RunnerOs.Linux, merged.RunnerClass!.Os);
-        Assert.Equal("win22", merged.RunnerClass.Image);
+        Assert.Equal("ubuntu24", merged.RunnerClass.Image);
         Assert.Equal(new JobIdentity { Name = "test", MatrixLeg = "net8.0" }, merged.Job);
         Assert.Equal(4, merged.Runner!.CpuCount);
         Assert.Equal("linux-x64/test[net8.0]", merged.Key);
+    }
+
+    [Fact]
+    public void ObjectsThatDescribeDifferentThingsAreNotMixed()
+    {
+        // Mixing would build a key, and so a history group, for a job that never ran.
+        SessionEnvironment merged = SessionStamping.Merge(
+            Context(job: new JobIdentity { Name = "test" }).Environment,
+            new SessionEnvironment
+            {
+                Key = "file-key",
+                KeySource = EnvironmentKeySource.Auto,
+                RunnerClass = new RunnerClass { Os = RunnerOs.Windows, Image = "win22" },
+                Job = new JobIdentity { Name = "other", MatrixLeg = "net8.0" },
+            });
+
+        Assert.Equal(new JobIdentity { Name = "test" }, merged.Job);
+        Assert.Null(merged.RunnerClass!.Image);
+        Assert.Equal("linux-x64/test", merged.Key);
+
+        RunContext run = SessionStamping.Merge(
+            new RunContext { Provider = CiProvider.GitHub, PullRequest = new PullRequestInfo { Number = 8 } },
+            new RunContext { Provider = CiProvider.GitHub, PullRequest = new PullRequestInfo { Number = 7, HeadBranch = "old" } })!;
+
+        Assert.Equal(new PullRequestInfo { Number = 8 }, run.PullRequest);
     }
 
     [Fact]
@@ -117,7 +146,7 @@ public sealed class ImporterContractTests : IDisposable
     [Fact]
     public async Task ImportingTheSameFileTwiceGivesTheSameSessionId()
     {
-        string path = Write("a.lines", "Shop.Tests.A passed\n");
+        string path = Lines("one-test.lines");
 
         ImportResult first = await Import(new FakeLineImporter(), path, Context());
         ImportResult second = await Import(new FakeLineImporter(), path, Context());
@@ -128,8 +157,8 @@ public sealed class ImporterContractTests : IDisposable
     [Fact]
     public async Task IdenticalFilesFromTwoMatrixLegsGetDifferentSessionIds()
     {
-        string a = Write("a.lines", "Shop.Tests.A passed\n");
-        string b = Write("b.lines", "Shop.Tests.A passed\n");
+        string a = Lines("one-test.lines");
+        string b = CopyOf(a, "b.lines");
 
         Guid legA = (await Import(new FakeLineImporter(), a, Context(job: new JobIdentity { Name = "test", MatrixLeg = "1" }))).Sessions[0].SessionId;
         Guid legB = (await Import(new FakeLineImporter(), b, Context(job: new JobIdentity { Name = "test", MatrixLeg = "2" }))).Sessions[0].SessionId;
@@ -141,19 +170,20 @@ public sealed class ImporterContractTests : IDisposable
     [Fact]
     public void TheSessionIdIsAUuidV5InTheXpingNamespace()
     {
-        // Computed with Python's uuid.uuid5 over the name §7 defines.
+        // Computed with Python's uuid.uuid5 over the name §7 defines:
+        // ''.join(f"{len(v)}:{v}" for v in [sha256_hex, "0", "42", "2", "linux-x64/test"]).
         ImportContext context = Context(key: "linux-x64/test");
 
         Assert.Equal(new Guid("8b3f462c-7f7d-5574-96e4-62295902111b"), SessionIds.Version5(SessionIds.Namespace, "hello"));
         Assert.Equal(
-            new Guid("940345f5-464f-5dcc-9d60-d16ae89e381a"),
+            new Guid("7ccea847-7eba-50ca-8871-0f849461ba68"),
             SessionIds.Derive("Shop.Tests.A passed\n"u8, 0, context));
     }
 
     [Fact]
     public async Task AnEnvOverrideSurvivesTheMerge()
     {
-        string path = Write("s.json", SessionSamples.Read("full.json"));
+        string path = Sample("sessions", "v1", "full.json");
 
         ImportResult result = await Import(new FakeSessionImporter(), path, Context(key: "nightly", keySource: EnvironmentKeySource.Override));
 
@@ -176,7 +206,7 @@ public sealed class ImporterContractTests : IDisposable
     public async Task ASkippedExecutionBecomesXPD004()
     {
         // future-minor.json has one execution with an outcome from a newer minor.
-        ImportResult result = await Import(new FakeSessionImporter(), Write("s.json", SessionSamples.Read("future-minor.json")), Context());
+        ImportResult result = await Import(new FakeSessionImporter(), Sample("sessions", "v1", "future-minor.json"), Context());
 
         Assert.Single(result.Sessions);
         Diagnostic diagnostic = Assert.Single(result.Diagnostics);
@@ -186,26 +216,23 @@ public sealed class ImporterContractTests : IDisposable
     }
 
     [Fact]
-    public async Task ABadLineIsSkippedAndTheRestIsRead()
+    public async Task BadLinesAreSkippedAndTheRestIsReadWhateverTheLineEndings()
     {
-        ImportResult result = await Import(new FakeLineImporter(), Write("a.lines", "Shop.Tests.A passed\n- failed\nShop.Tests.B failed\n"), Context());
+        // CRLF, a line with no name and an outcome that isn't one.
+        ImportResult result = await Import(new FakeLineImporter(), Lines("crlf.lines"), Context());
 
-        Assert.Equal(2, result.Sessions[0].Executions.Count);
-        Assert.Equal(DiagnosticCodes.ExecutionSkipped, Assert.Single(result.Diagnostics).Code);
+        Assert.Equal(["Shop.Tests.A", "Shop.Tests.C"], result.Sessions[0].Executions.Select(e => e.Identity.FullyQualifiedName));
+        Assert.Equal([1, 2], result.Diagnostics.Select(d => d.Line - 1));
+        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticCodes.ExecutionSkipped, d.Code));
     }
 
-    public static TheoryData<string, string, string> UnreadableFiles() => new()
-    {
-        { "s.json", "{\"schemaVersion\": \"1.0\", \"producer\": {", DiagnosticCodes.InputUnreadable },
-        { "s.json", "{\"schemaVersion\": 1}", DiagnosticCodes.InputUnreadable },
-        { "s.json", SessionSamples.Read("future-major.json"), DiagnosticCodes.SchemaVersionUnsupported },
-    };
-
     [Theory]
-    [MemberData(nameof(UnreadableFiles))]
-    public async Task AnUnreadableFileGivesADiagnosticNotAnException(string name, string content, string code)
+    [InlineData("invalid", "truncated.json", DiagnosticCodes.InputUnreadable)]
+    [InlineData("invalid", "numeric-version.json", DiagnosticCodes.InputUnreadable)]
+    [InlineData("v1", "future-major.json", DiagnosticCodes.SchemaVersionUnsupported)]
+    public async Task AnUnreadableFileGivesADiagnosticNotAnException(string folder, string file, string code)
     {
-        ImportResult result = await Import(new FakeSessionImporter(), Write(name, content), Context());
+        ImportResult result = await Import(new FakeSessionImporter(), Sample("sessions", folder, file), Context());
 
         Assert.Empty(result.Sessions);
         Diagnostic diagnostic = Assert.Single(result.Diagnostics);
@@ -218,10 +245,44 @@ public sealed class ImporterContractTests : IDisposable
     public async Task AMissingOrMalformedFileGivesADiagnosticNotAnException()
     {
         ImportResult missing = await Import(new FakeLineImporter(), Path.Combine(_directory, "nope.lines"), Context());
-        ImportResult malformed = await Import(new FakeLineImporter(), Write("a.lines", "just-one-word\n"), Context());
+        ImportResult malformed = await Import(new FakeLineImporter(), Lines("malformed.lines"), Context());
 
         Assert.Equal(DiagnosticCodes.InputUnreadable, Assert.Single(missing.Diagnostics).Code);
         Assert.Equal(DiagnosticCodes.InputUnreadable, Assert.Single(malformed.Diagnostics).Code);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("bad\0path")]
+    public async Task AnInvalidPathGivesADiagnosticNotAnException(string path)
+    {
+        ImportResult result = await Import(new FakeLineImporter(), path, Context());
+
+        Assert.Equal(DiagnosticCodes.InputUnreadable, Assert.Single(result.Diagnostics).Code);
+    }
+
+    [Fact]
+    public async Task ADirectoryIsReportedAsADirectory()
+    {
+        ImportResult result = await Import(new FakeSessionImporter(), _directory, Context());
+
+        Diagnostic diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.InputUnreadable, diagnostic.Code);
+        Assert.Contains("directory", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AWrappedParseErrorIsStillADiagnostic()
+    {
+        // XmlSerializer wraps the XmlException it hit.
+        var wrapped = new InvalidOperationException("There is an error in XML document (3, 7).", new System.Xml.XmlException("Unexpected end of file.", null, 3, 7));
+
+        Diagnostic? diagnostic = ImportDiagnostics.FromException("r.trx", wrapped);
+
+        Assert.Equal(DiagnosticCodes.InputUnreadable, diagnostic?.Code);
+        Assert.Equal(3, diagnostic?.Line);
+        Assert.Null(ImportDiagnostics.FromException("r.trx", new InvalidOperationException("a bug", new InvalidOperationException("another"))));
     }
 
     [Fact]
@@ -239,10 +300,4 @@ public sealed class ImporterContractTests : IDisposable
         Assert.Null(ImportDiagnostics.FromException("x", new OperationCanceledException()));
         Assert.Null(ImportDiagnostics.FromException("x", new InvalidOperationException()));
     }
-}
-
-/// <summary>The session fixtures in <c>samples/sessions/v1</c>.</summary>
-internal static class SessionSamples
-{
-    public static string Read(string file) => File.ReadAllText(RepositoryPaths.Combine("samples", "sessions", "v1", file));
 }
