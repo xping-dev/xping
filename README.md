@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Xping logo, mascot and run history" width="800">
+</p>
+
 # Xping
 
 **Xping checks that the safety net wasn't weakened.**
