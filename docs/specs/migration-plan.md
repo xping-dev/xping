@@ -225,7 +225,7 @@ Recommendation: apply for **ID prefix reservation `Xping.*`** on nuget.org now. 
    b. Keep everything as a hidden `xping report --local` until XP005 exists.
    c. Drop all of it except `Scoring` and `Signatures`.
 4. **`Xping.Cli` version line.** `1.0.0-rc.8` is already on nuget.org. Either deprecate + unlist rc.1–rc.8 and restart at `0.1.0`, or continue at `2.0.0-alpha.1`. I'd deprecate/unlist and restart at `0.1.0`. That also makes the "deprecation message for the old CLI package" a per-version deprecation, not a package rename.
-5. **`ProjectId` / `LocalSessionProperties`** in old session files: keep as an opaque optional field when reading, and drop it from the v1 writer? (I'd say yes.)
+5. **`ProjectId` / `LocalSessionProperties`** in old session files: keep as an opaque optional field when reading, and drop it from the v1 writer? (I'd say yes.) *Decided by Spec 001: dropped, and old session files are not read at all.*
 6. **Docs.** docs.xping.io today is mostly SDK + Cloud content. The SDK keeps living in sdk-dotnet. Should `docs/` here (a) host the whole site with an SDK section, or (b) host CLI docs only while SDK docs stay in sdk-dotnet? And copy from `main` or from the unmerged `feat/docs-overhaul` (15 commits ahead)?
 7. **Jenkins PR detector:** drop (outside R3)? I'd drop it.
 8. **Install `git-filter-repo`** via Homebrew on this machine: OK?
@@ -256,7 +256,7 @@ Done:
 - **Extraction** as in §2 (both passes), 131 commits merged with `--allow-unrelated-histories`. Commit maps (original → pass 1 → pass 2) are in `docs/specs/provenance/`. Imported messages carry `Migrated-From: xping-dev/sdk-dotnet` and link PRs as `xping-dev/sdk-dotnet#N`. Commits before 2026-01-02 come along where the kept paths existed in the old web-testing SDK.
 - **Dashboard copies:** four commits, each naming `xping-dev/dashboard@f250a6e` and the files. Headers say so too.
 - **Cuts** (§3): no `Xping.Sdk.*` reference, no Cloud configuration, auth, uploader, `ApiOptions`, `Mode`/`ProjectId`/`IsConnected`, Polly, `PublicOnlyConnect` or GitHub App auth. `NoCloudDependencyTests` enforces it on the package graph, the sources and the shipped assemblies. It was checked by planting a Cloud URL, which made it fail.
-- **Session format:** `schemaVersion` + `producer` in model and schema. `SessionDocument` reads every version: v0 goes through `LegacySessionImporter`, newer versions are refused. Covered with the embedded early-SDK file and an rc.8-style file.
+- **Session format:** `schemaVersion` + `producer` in model and schema. `SessionDocument` reads every version: v0 goes through `LegacySessionImporter`, newer versions are refused. Covered with the embedded early-SDK file and an rc.8-style file. *Superseded by Spec 001: no backward compatibility with the pilot, so `LegacySessionImporter` and the v0 files go.*
 - **Headers:** every `.cs` file has the SPDX MIT header.
 - **Result:** build has 0 warnings (Debug and Release), 2117 tests pass, the format check is clean.
 

@@ -6,7 +6,7 @@ Instructions for coding agents (and people) working in this repo. Keep it short:
 
 `xping` is an open-source (MIT), CI-native CLI. It detects when tests are weakened (assertions removed, timeouts loosened, tests skipped, class under test mocked) and backs findings with execution history stored in the customer's own repo. Source of truth for requirements: `docs/specs/xping-redesign-prespec.md`. Migration status: `docs/specs/migration-plan.md`.
 
-Nothing is released yet. There is no compatibility contract: rename, reshape or delete APIs freely. No `[Obsolete]` shims. **Exception:** `schema/*.json` and the files they describe are a public contract. Old session files stay readable.
+Nothing is released yet. There is no compatibility contract: rename, reshape or delete APIs freely. No `[Obsolete]` shims. **Exception:** `schema/*.json` and the files they describe become a public contract at the first release (additive within a major). Nothing from the pilot is kept readable: no reader for old SDK session files, no migration. Change the SDK instead.
 
 ## Hard rules
 
@@ -72,5 +72,7 @@ Enforced by `.editorconfig` and `Directory.Build.props` (`AnalysisMode=All`, war
 ## Workflow
 
 - Branch off `main`. Conventional commits: `feat(cli): …`, `fix(session): …`, `docs: …`, `ci: …`.
+- Each spec is built on a feature branch off `main` (`feat/spec-001-session-schema`). If the spec has phases, each phase gets its own branch off the feature branch (`feat/spec-001-session-schema/1-model`) and a PR into the feature branch. The feature branch merges into `main` only when the whole spec is done and its acceptance criteria pass.
+- Every phase PR leaves the feature branch building with its tests passing, so the feature branch is green at every merge and `main` is green when it lands.
 - Code that diverges from a spec updates the spec in the same PR.
 - Never commit secrets, `bin/`, `obj/`, `artifacts/` or `.xping/`.

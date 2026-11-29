@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:session:v1",
   "title": "Xping session",
-  "description": "One test session: the executions of one test run, with identity, outcome, timing and environment. Canonical data model of Xping: JUnit/TRX importers convert into it, history stores it, rules read it. DRAFT v1: may change until the first release that writes it. Readers must ignore unknown properties. Files without schemaVersion are the pre-v1 format written by Xping.Sdk.Core 1.0.0-rc.x and are read through the legacy importer.",
+  "description": "One test session: the executions of one test run, with identity, outcome, timing and environment. Canonical data model of Xping: JUnit/TRX importers convert into it, history stores it, rules read it. DRAFT v1: may change until the first release that writes it. Readers must ignore unknown properties. Files without schemaVersion are invalid: pilot SDK files are not read (Spec 001).",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -31,7 +31,7 @@
           "type": "string"
         }
       },
-      "description": "Replaces the pre-v1 sdkVersion property."
+      "description": "What wrote the session."
     },
     "assemblies": {
       "type": "array",
@@ -300,7 +300,7 @@
       "properties": {
         "testFingerprint": {
           "type": "string",
-          "description": "Stable identity from [TestFingerprint(\"...\")] when present. History is keyed by fingerprint, falling back to fullyQualifiedName. Pre-v1 files from early SDK builds call this testId."
+          "description": "Stable identity from [TestFingerprint(\"...\")] when present. History is keyed by fingerprint, falling back to fullyQualifiedName."
         },
         "fullyQualifiedName": {
           "type": "string"

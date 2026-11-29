@@ -16,7 +16,7 @@ Three choices drive the split:
 2. **A language-neutral "static test facts" model between analyzers and rules.** Rules never see Roslyn. This lets rules be tested with JSON fixtures, keeps tree-sitter languages a pure analyzer job, and lets the batch-mode study run the same rules.
 3. **Follow the pre-spec's order of work (§12).** Engine in batch mode → public-PR precision study → CI adapters and history. The roadmap puts a precision gate before the CI work. It also flags that the kill criteria (5+ teams in CI by end of Feb 2027) leave about 13 weeks, so the GitHub-only path must start as soon as the gate passes.
 
-What already exists (migration Phases 2–5): session model + v0/v1 reader, local session store, statistics library, the old triage engine in `Xping.Core/Triage`, environment/PR detection, comment clients and markdown dialects for all three providers, CLI host with command stubs, exit codes, release pipeline with signing/SBOM/provenance, and skeletons for the GitHub Action and GitLab component. Specs say what they start from.
+What already exists (migration Phases 2–5): session model + reader, local session store, statistics library, the old triage engine in `Xping.Core/Triage`, environment/PR detection, comment clients and markdown dialects for all three providers, CLI host with command stubs, exit codes, release pipeline with signing/SBOM/provenance, and skeletons for the GitHub Action and GitLab component. Specs say what they start from.
 
 ## Architectural Domains
 
@@ -64,42 +64,36 @@ Freeze the canonical data model that importers write, history stores and rules r
 - In: finalize `schema/session.schema.json` v1. Only what a rule, run assembly (Spec 023) or history needs:
   ```
   session:   schemaVersion, producer, sessionId, startedAt, endedAt, state, run, environment, executions
-  execution: identity, target, attempt, outcome, duration, startedAt, timeoutBudget, failure
+  execution: identity, target, attempt, outcome, durationMs, startedAt, timeoutBudget, failure
   failure:   exceptionType, message, stackTrace, site, signature
   ```
+- Detailed spec: [`001-session-schema.md`](001-session-schema.md).
 - In: **versioning** as in Q22: `schemaVersion` is `major.minor` (`"1.0"`), additive only within a major. Readers refuse a newer major and read a newer minor, ignoring unknown fields and enum values.
+- In: durations as `…Ms` numbers, not .NET `TimeSpan` strings; camelCase enum values.
 - In: **`state`**: `complete | partial`. Spec 023 uses `partial` to spot a crashed shard.
-- In: **`run`**: `provider` (`gitHub | gitLab | azureDevOps | local`), `repository`, `runId`, `runAttempt`, `commitSha` (the commit actually checked out and tested; on GitHub PRs the merge commit), `branch`, `pullRequest { number, baseBranch, headBranch }`. Replaces `pullRequestContext`; no PR author (authorship comes from the provider API at check time, Q18). Absent for local runs. No job fields: the job is part of the environment.
+- In: **`run`**: `provider` (`gitHub | gitLab | azureDevOps`), `repository`, `runId`, `runAttempt`, `commitSha` (the commit actually checked out and tested; on GitHub PRs the merge commit), `branch`, `pullRequest { number, baseBranch, headBranch }`. Replaces `pullRequestContext`; no PR author (authorship comes from the provider API at check time, Q18). Absent for local runs. No job fields: the job is part of the environment.
 - In: **`environment`**: `key` (stored, opaque here; built by Spec 024), `keySource` (`auto | override`), `runnerClass { os, arch, image, pool, tags }`, `job { name, matrixLeg }`, `runner { name, type, cpuCount }`. Only `runnerClass` and `job` go into the key (Q4); `runner` is information. Replaces `environmentInfo`.
 - In: **`identity`**: `key`, `keyKind` (`fingerprint | fqn`), `fingerprint`, `fullyQualifiedName`, `concreteClass`, `caseId`, `caseIdSource` (`producer | displayName`), `displayName` (raw, Q13), `assembly`, `source { file, line }`. All values are opaque strings here; Spec 002 defines how `key`, `keyKind` and `caseId` are built. `key` is stored, because history is grouped by it.
 - In: **`target`** (optional): the build target of the test binary when one runner runs a test project for several targets (e.g. `net8.0`). Language-neutral and never required; a Python matrix needs nothing here, its interpreter is in `job.matrixLeg`. Spec 024 adds it to the baseline key when present.
-- In: **`attempt`** on each execution: `{ number, origin, retryAttribute? }`. `number` is 1-based, counting this test's runs in this job. `origin` is `initial | framework-retry | xping-rerun`. SDK-observed retries are `framework-retry`; `producer` says who saw them. `xping-rerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent". A CI-level re-run is not an origin: it is a new job, recorded as `run.runAttempt`. XP005 orders evidence by run attempt → origin → number.
-- In: **`timeoutBudget`**: a duration or `"infinite"`; absent means unknown.
-- In: **failure signature** (owned here; XP005 and Spec 080 consume it): `failure.signature = { version, hash, quality, exceptionType, site }`, written once when the session is built and never recomputed.
-  - `hash`, version 1: what `Xping.Core/Signatures/FailureSignatureFactory` does today. Inputs are timeout-or-not, exception type, the normalized message (`MessageNormaliser`) and the stack frames (method signatures only, no paths or line numbers). SHA-256, first 16 hex characters. The spec writes the algorithm down in prose, with golden fixtures.
-  - `quality`: `full | degraded`. Frame extraction knows .NET traces only; other languages come out `degraded` and match on exception type and message.
+- In: **`attempt`** on each execution: `{ number, origin, retryAttribute? }`. `number` is 1-based, counting this test's runs in this job. `origin` is `initial | frameworkRetry | xpingRerun`. SDK-observed retries are `frameworkRetry`; `producer` says who saw them. `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent". A CI-level re-run is not an origin: it is a new job, recorded as `run.runAttempt`. XP005 orders evidence by run attempt → origin → number.
+- In: **`timeoutBudget`**: `{ kind: declared, ms }` or `{ kind: infinite }`; absent means unknown.
+- In: **failure signature** (owned here; XP005 and Spec 080 consume it): `failure.signature = { version, dialect, hash, quality, exceptionType, site }`, written once when the session is built and never recomputed.
+  - `hash`, version 1: what `Xping.Core/Signatures/FailureSignatureFactory` does today, with frames read per stack-trace dialect (`dotnet`, `jvm`, `python`, `javascript`), so JUnit from any language gets a full signature (details in the spec file). Inputs are timeout-or-not, exception type, the normalized message (`MessageNormaliser`) and the stack frames (method signatures only, no paths or line numbers). SHA-256, first 16 hex characters. The spec writes the algorithm down in prose, with golden fixtures.
+  - `dialect` and `quality` (`full | degraded`). A language with no dialect yet gets `dialect: none`, `degraded`, and matches on exception type and message. Signatures compare only within the same version and dialect; adding a dialect doesn't bump the version.
   - `exceptionType` and `site` are readable copies, so the history projection can say "NullReferenceException in setup" without raw text.
   - Absent when there is nothing to sign. No "unsignable" hash.
   - Compared only within one `version`. A normalizer change bumps the version; stored hashes are never rewritten.
   - Moves to `Xping.Session` so the SDK, the importers and `capture` produce the same hash (netstandard2.0 fallback for `SHA256.HashData`).
-- In: **unknown vs absent**: absent means the producer didn't know. Never write placeholders such as `"unknown"`. Explicit values exist only where "none" differs from "unknown" (`timeoutBudget: "infinite"`).
+- In: **unknown vs absent**: absent means the producer didn't know. Never write placeholders such as `"unknown"`. Explicit values exist only where "none" differs from "unknown" (`timeoutBudget.kind: infinite`).
 - In: the session is the **full** model (Q23): raw message and stack trace stay in it. It lives locally and in memory; history stores only a projection (Spec 006).
 - In: the schema marks **sensitive fields**: `failure.message`, `failure.stackTrace`, `environment.runner.name`. Every writer that leaves the machine knows what to drop.
 - In: **dropped** from the draft (derived, unused or Cloud-era): `quickStatistics`, `statisticsByAssembly`, `assemblies`, `executionId`, `testName`, `endTimeUtc`, `metadata` (categories, tags, custom attributes, description), `testOrchestrationRecord`, `retry` (replaced by `attempt`), `stackTraceOmitted`, `errorMessageHash`, `stackTraceHash`, `failureSiteMember`, `namespace`/`className`/`methodName`, `parameterHash` (now `caseId`), and from the environment `machineName`, `runtimeVersion`, `framework`, `environmentName`, `isCIEnvironment`, `utcOffset`, `timeZoneId`, `customProperties`. Optional fields can come back additively if a rule needs them.
-- In: the **`IEvidenceImporter`** contract in `Xping.Evidence` (not `Xping.Session`: the SDK never imports, and every Session type is published API):
-  ```csharp
-  EvidenceFormat Format { get; }
-  bool CanRead(string path, Stream head);   // --results auto-detect
-  Task<ImportResult> ImportAsync(string path, ImportContext context, CancellationToken ct);
-  // ImportContext: run, environment (from ProviderContext), clock
-  // ImportResult:  Sessions, Diagnostics
-  ```
-  The importer stamps `run` and `environment` from the context; a value in the file is used only when the CLI has none (local runs). It is a pure mapping: identity keys and signatures come from the Session builders. A bad file (unknown format, truncated, newer major) gives no sessions and a diagnostic, not an exception; the command decides whether that is exit 2. Stryker (Spec 068) is not covered.
+- In: the **`IEvidenceImporter`** contract in `Xping.Evidence` (not `Xping.Session`: the SDK never imports, and every Session type is published API). The importer merges `run` and `environment` field by field: the CLI's context wins, the file fills the gaps. It is a pure, deterministic mapping: identity keys and signatures come from the Session builders, and a session id the file lacks is derived from the file content. A bad file gives a diagnostic, not an exception. Stryker (Spec 068) is not covered.
 - In: a minimal **`Diagnostic`** in `Xping.Core`: `{ code (XPDnnn, Q19), severity, message, file?, line? }`. Spec 007 serializes it.
-- In: keep v0 readable through `LegacySessionImporter`, mapping to this shape and dropping removed fields. The writer emits v1 only.
+- In: **no backward compatibility** with the pilot SDK's files. Nobody used the pilot, so `LegacySessionImporter` is deleted and a file without a valid `schemaVersion` is invalid input. `sdk-dotnet` moves to this schema instead (Spec 061).
 - In: delete the old triage providers that lose their inputs (`ParallelSensitiveProvider`, the parts of `RetryProvider` and `FailureModeProvider` that read dropped fields) to keep the build green; record it in Spec 060's inventory.
 - Out: SDK writer API (Spec 061), history file layout (Spec 006), importer implementations (020–022), identity and case-ID rules (Spec 002), the environment key algorithm (Spec 024), filling `run` from the provider (Spec 008).
-- Starting point: `src/Xping.Session/Models`, `SessionDocument`, `LegacySessionImporter`, draft schema, `Xping.Core/Signatures`.
+- Starting point: `src/Xping.Session/Models`, `SessionDocument`, draft schema, `Xping.Core/Signatures`.
 
 ### Dependencies
 None. Feeds 002, 006, 008, 020–024, 060, 080, 082.
@@ -115,7 +109,7 @@ M
 ### Acceptance Criteria
 - `session.schema.json` has no `TODO(spec)`; a test validates the sample files in `samples/` and golden v1 files against it.
 - Round-trip: model → v1 JSON → model is lossless.
-- v0 files still read; a newer major `schemaVersion` gives a diagnostic and exit code 2; a newer minor reads, with unknown fields ignored.
+- A file without a valid `schemaVersion` or with a newer major gives a diagnostic and exit code 2; a newer minor reads, with unknown fields ignored.
 - Golden signature fixtures: the same failure with different GUIDs, paths, line numbers and timestamps gets one hash; a different exception type or frame gets another; a non-.NET trace is `degraded`.
 - Every sensitive field is marked in the schema; a test lists them so new fields must be classified.
 - The importer contract is documented and has a fake implementation used in tests; a fake importer's sessions carry the context's `run` and `environment`, not the file's.
@@ -818,7 +812,7 @@ Use Xping SDK sessions as the richest input in CI and as the only input for `--l
 S
 
 ### Acceptance Criteria
-- A store with several sessions yields the right one(s); v0 and v1 files both read.
+- A store with several sessions yields the right one(s).
 
 ### Risks
 - Local store holds sessions from other branches; mixing them pollutes local baselines.
@@ -1565,7 +1559,7 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
 ### Scope
 - In: `xping capture [options] -- <test command>`. Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
-- In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xping-rerun`). `check`, `check --local` and `record` read them.
+- In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xpingRerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
 - In: exit codes (Q29, decided). `capture` is a transparent wrapper and the documented exception in `exit-codes.md`:
   - Command ran: its exit code exactly (`dotnet test` 1, `pytest` 5 "no tests collected", …), never mapped.

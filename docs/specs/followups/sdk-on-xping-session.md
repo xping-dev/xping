@@ -30,14 +30,14 @@
 7. **Keep in the SDK:** `[TestFingerprint]` / `XpingFingerprintAttribute`. The CLI matches it by name, so its package location doesn't matter.
 8. **Drop Cloud from the SDK** (a separate decision, but it simplifies 5): the uploader, `ApiKey`/`ProjectId`/`ApiEndpoint`, `XpingMode.Cloud`, `LocalSessionProperties.Mode/ProjectId`. Sessions written afterwards no longer carry the Cloud properties. The CLI already reads them as opaque.
 9. **Check compatibility:**
-   - add an SDK test that a session it writes is read back by `SessionDocument.Read` with `schemaVersion: 1`;
-   - add an SDK test that rc.8 files still in a developer's `.xping/` keep reading. The CLI covers the latter already (`LegacySessionImporter`).
+   - add an SDK test that a session it writes is read back by `SessionDocument.Read` with `schemaVersion: "1.0"` and validates against `schema/session.schema.json`;
+   - no test for rc.8 files: they are not read any more (no backward compatibility with the pilot, Spec 001).
 
 ## Risks
 
 | Risk | Handling |
 |---|---|
-| The two repositories release on different cadences | `Xping.Session` follows SemVer for its public API; the SDK pins a minimum version. Schema changes add a new `schemaVersion` and an importer; they never change v1 in place. |
+| The two repositories release on different cadences | `Xping.Session` follows SemVer for its public API; the SDK pins a minimum version. Schema changes follow `schema/README.md`: additive within a major; the SDK writes only the current version. |
 | netstandard2.0 constraints leak into the CLI | Only `Xping.Session` is netstandard2.0. Rules, analyzers and providers stay net10.0. |
 | A hot path regresses (the SDK records per test) | Keep the `LocalStorePerformanceTests` budgets in `Xping.Session.Tests`. Add an SDK benchmark before switching. |
 | The SDK has a test framework that tests itself through the SDK (dogfooding) | Unchanged: it records through the package instead of project-internal code. |
