@@ -10,3 +10,9 @@
 ###############################################################################
 *.cs text eol=lf
 *.csx text eol=lf
+
+###############################################################################
+# Session fixtures are compared byte for byte with what the writer emits (LF on
+# every OS), so they must not be converted to CRLF on checkout.
+###############################################################################
+samples/sessions/**/*.json text eol=lf
