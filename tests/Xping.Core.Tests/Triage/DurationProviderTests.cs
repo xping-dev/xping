@@ -1380,9 +1380,7 @@ public sealed class DurationProviderTests
                     ordinal == environmental && companion < Failing
                         ? TestOutcome.Failed
                         : TestOutcome.Passed,
-                    durationMs: CompanionMs,
-                    executionId: TestSessionFactory.ExecutionIdFor(
-                        $"Companion{companion}", ordinal, TestOutcome.Passed)));
+                    durationMs: CompanionMs));
             }
 
             built.Add(TestSessionFactory.Session(ordinal, executions));
@@ -1598,24 +1596,13 @@ public sealed class DurationProviderTests
     }
 
     /// <summary>
-    /// Builds one execution with an id unique to its test and session.
+    /// Builds one execution. The ordinal is kept for the call sites; executions carry no id.
     /// </summary>
-    /// <remarks>
-    /// The factory's default id is derived from the name, attempt and outcome alone, so the same
-    /// test passing in ten sessions would carry one id ten times — and exemplar selection, which
-    /// deduplicates and breaks ties on that id, would be testing a fiction.
-    /// </remarks>
-    private static TestExecution Execution(string name, int ordinal, int durationMs, int attempt = 1) =>
-        TestSessionFactory.Execution(
-            name,
-            durationMs: durationMs,
-            attempt: attempt,
-
-            // Attempts past the first are folded into the name the id is derived from rather than
-            // into the ordinal, which would collide with the first attempt of a later session.
-            executionId: TestSessionFactory.ExecutionIdFor(
-                attempt == 1 ? name : $"{name}#{attempt}", ordinal, TestOutcome.Passed),
-            retry: attempt > 1);
+    private static TestExecution Execution(string name, int ordinal, int durationMs, int attempt = 1)
+    {
+        _ = ordinal;
+        return TestSessionFactory.Execution(name, durationMs: durationMs, attempt: attempt);
+    }
 
     private static IReadOnlyList<FindingCandidate> Analyze(AnalysisContext context) =>
         new DurationProvider().Analyze(context).Candidates;
@@ -1664,14 +1651,14 @@ public sealed class DurationProviderTests
 
         foreach (TestSession session in context.Window.Sessions)
         {
-            List<double> durations = [.. session.Executions.Select(e => e.Duration.TotalMilliseconds)];
+            List<double> durations = [.. session.Executions.Select(e => e.Duration!.Value.TotalMilliseconds)];
             durations.Sort();
 
             double median = durations[(int)Math.Ceiling(0.5 * durations.Count) - 1];
 
             normalised.AddRange(session.Executions
-                .Where(e => e.TestName == Subject)
-                .Select(e => e.Duration.TotalMilliseconds / median));
+                .Where(e => e.Identity.DisplayName == Subject)
+                .Select(e => e.Duration!.Value.TotalMilliseconds / median));
         }
 
         normalised.Sort();

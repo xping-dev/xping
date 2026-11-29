@@ -307,7 +307,7 @@ Projects mirror `src/`. Names are behaviours.
 - `DiagnosticCodesMatchTheReferencePage`
 - `DiagnosticCodesAreUnique`
 
-Schema validation needs a JSON Schema 2020-12 validator in the test project only (`JsonSchema.Net`, MIT). The PR states the reason, as `AGENTS.md` asks. No shipped project gets a new dependency.
+Schema validation needs a JSON Schema 2020-12 validator in the test project only (`JsonSchema.Net` 8.0.5, the last MIT release; 9.0 moved to the OSMF EULA). The PR states the reason, as `AGENTS.md` asks. No shipped project gets a new dependency.
 
 ## 11. Code changes
 
@@ -318,11 +318,12 @@ Schema validation needs a JSON Schema 2020-12 validator in the test project only
 | `Xping.Session/Signatures` (new) | `FailureSignatureBuilder` (public: the SDK and importers call it), moved from `Xping.Core/Signatures`. `SHA256.Create().ComputeHash` for netstandard2.0. `MessageNormaliser`, `StackFrameExtractor`, `StackFrameLookup`, `FrameworkNamespaces` stay in `Diagnostics`; `StackFrameExtractor` becomes one frame reader per dialect (§4 step 3); `FrameworkNamespaces` becomes the `dotnet` roots. |
 | `Xping.Session/Identity` | Drop the hash methods and the `fingerprint:parameterHash` mixing; add the interim key rule (`TODO(spec 002)`). |
 | `Xping.Session/Serialization` | `SessionDocument` version parsing per §5; delete `LegacySessionImporter` and `tests/…/Serialization/TestData/afbba725-….json`; duration and timestamp converters. |
-| `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. |
+| `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. Delete `SessionFileHeader` (it read `assemblies` from the file head) and `LocalSessionProperties` (it named `customProperties` keys). An undated session is named by `endedAt`, else by write time, so retention doesn't prune it first. A scoped delete leaves a file it only partly read (newer minor, skipped executions) whole. Reading a file's assemblies now deserializes it; a cheap header or index is left to Spec 006. |
+| `Xping.Providers.Abstractions` | The environment and pull-request detectors produced `EnvironmentInfo` and `PullRequestContext`, which the session no longer has. Those shapes move here, unchanged, as the detectors' own output (`TODO(spec 008)`): Spec 008 replaces them with `ProviderContext` and fills `run` and `environment`. |
 | `Xping.Evidence` | `IEvidenceImporter`, `ImportContext`, `ImportResult`. |
 | `Xping.Core/Diagnostics` (new) | `Diagnostic`, `DiagnosticSeverity`, `DiagnosticCodes`. `docs/reference/diagnostics.md`. |
 | `Xping.Core/Signatures` | Delete; callers use `failure.signature`. |
-| `Xping.Core/Triage` | Delete `ParallelSensitiveProvider`. Adapt `RetryProvider` to `attempt`, and `FailureModeProvider` to `failure` and `failure.signature` (dropping the `FailureSiteMember` and message-hash paths). `SessionView` and `SessionSource` stop using session statistics and `assemblies`. Spec 060 inventories what is left. |
+| `Xping.Core/Triage` | Delete `ParallelSensitiveProvider` and `TimeSensitiveProvider` (it read the dropped `utcOffset`/`timeZoneId`), with their finding kinds and constants, and `ReproTarget` (it read `customProperties`). Adapt `RetryProvider` to `attempt`: the configuration is the `retryAttribute` only (no limit, reason or delay), and a masked pass needs an earlier failed attempt in the same run. Adapt `FailureModeProvider` to `failure` and `failure.signature` (dropping the `FailureSiteMember` and message-hash paths). Executions have no id: ties break on their position in the session. `RevisionContext` reads `run.commitSha` and `run.branch`. `SessionView` reads `state: partial` instead of session statistics; `SessionSource` stops using `assemblies`. Spec 060 inventories what is left. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, Core and the CLI integration tests, and `dotnet format --verify-no-changes` passes.
 
@@ -334,7 +335,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, 
 
 ## 13. Implementation phases
 
-Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off it (`feat/spec-001-session-schema/<n>-<name>`) with a PR into the feature branch; the feature branch merges into `main` after phase 3 (`AGENTS.md`, Workflow). Every phase leaves the build clean and its tests passing.
+Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off it (`phase/spec-001-session-schema/<n>-<name>`) with a PR into the feature branch; the feature branch merges into `main` after phase 3 (`AGENTS.md`, Workflow). Every phase leaves the build clean and its tests passing.
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|

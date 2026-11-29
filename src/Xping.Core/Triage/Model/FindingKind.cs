@@ -86,19 +86,6 @@ internal enum FindingKind
     /// <summary>The test's duration varies too much for a regression to be measurable.</summary>
     DurationUnstable,
 
-    /// <summary>The test's failure rate moves with how many tests ran alongside it.</summary>
-    ParallelSensitive,
-
-    /// <summary>The test's failures cluster at one time of day, day group, or UTC offset.</summary>
-    /// <remarks>
-    /// Sorted after <see cref="ParallelSensitive"/> because it says the same sort of thing — the
-    /// test's failures track a condition of its surroundings rather than anything in the test — and
-    /// because it is the weaker of the two. Concurrency is a condition the suite imposed; a clock
-    /// reading is a condition the suite merely ran under, and correlating with one is a lead rather
-    /// than a cause.
-    /// </remarks>
-    TimeSensitive,
-
     /// <summary>The test appeared throughout the baseline and has stopped running.</summary>
     Vanished
 }

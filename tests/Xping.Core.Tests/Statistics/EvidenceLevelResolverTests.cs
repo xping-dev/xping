@@ -128,8 +128,6 @@ public sealed class EvidenceLevelResolverTests
                         Subject,
                         attempt == attempts ? TestOutcome.Passed : TestOutcome.Failed,
                         attempt: attempt,
-                        maxRetries: attempts - 1,
-                        passedOnRetry: attempt == attempts && attempts > 1,
                         errorMessage: attempt == attempts ? null : "boom"));
                 }
             }

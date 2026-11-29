@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-namespace Xping.Session.Models.PullRequests;
+namespace Xping.Providers.PullRequest;
 
 /// <summary>
-/// Immutable pull request or merge request context detected from the CI/CD environment.
+/// The pull or merge request the detectors found in the CI environment.
 /// </summary>
+/// <remarks>
+/// TODO(spec 008): the detectors' output until <c>ProviderContext</c> replaces it and fills the
+/// session's <c>run</c>. Not part of the session schema.
+/// </remarks>
 public sealed class PullRequestContext
 {
     /// <summary>
@@ -101,7 +105,7 @@ public sealed class PullRequestContext
     /// <remarks>
     /// This is not always the commit the build tested. GitHub <c>pull_request</c>, Azure Pipelines PR
     /// builds and GitLab merged-results pipelines build a merge commit, which the <c>CI.CommitSha</c>
-    /// entry of <see cref="Environments.EnvironmentInfo.CustomProperties"/> carries. When a pull
+    /// entry of <see cref="Environment.EnvironmentInfo.CustomProperties"/> carries. When a pull
     /// request context is present, consumers key the run by this commit, not by <c>CI.CommitSha</c>.
     /// </remarks>
     public string CommitSha { get; init; }

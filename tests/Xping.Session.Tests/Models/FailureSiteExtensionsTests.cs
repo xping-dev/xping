@@ -26,17 +26,6 @@ public class FailureSiteExtensionsTests
     }
 
     /// <summary>
-    /// An unresolved site is an admission that the adapter could not classify the failure, not an
-    /// observation that lifecycle code broke. Counting it as lifecycle would let every failure an
-    /// adapter failed to classify feed a finding that names a fixture as the defect.
-    /// </summary>
-    [Fact]
-    public void IsLifecycle_Unknown_ReturnsFalse()
-    {
-        Assert.False(FailureSite.Unknown.IsLifecycle());
-    }
-
-    /// <summary>
     /// Pins the classification of every declared member, so adding a site forces a decision rather
     /// than inheriting one by omission — the same guard <see cref="TestOutcomeExtensionsTests"/> keeps
     /// over <see cref="TestOutcome"/>.
@@ -46,7 +35,6 @@ public class FailureSiteExtensionsTests
     {
         var expected = new Dictionary<FailureSite, bool>
         {
-            [FailureSite.Unknown] = false,
             [FailureSite.TestBody] = false,
             [FailureSite.TestSetup] = true,
             [FailureSite.TestTeardown] = true,
@@ -65,15 +53,5 @@ public class FailureSiteExtensionsTests
             Assert.True(expected.ContainsKey(site), $"FailureSite.{site} has no expected classification.");
             Assert.Equal(expected[site], site.IsLifecycle());
         }
-    }
-
-    /// <summary>
-    /// Unknown is zero so that a record built without the adapter resolving a site cannot silently
-    /// claim the test body failed — a claim about the code under test, made without evidence.
-    /// </summary>
-    [Fact]
-    public void Unknown_IsTheDefaultValue()
-    {
-        Assert.Equal(FailureSite.Unknown, default(FailureSite));
     }
 }

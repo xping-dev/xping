@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Session.Models.PullRequests;
+using Xping.Providers.PullRequest;
 
-namespace Xping.Session.Tests.Models;
+namespace Xping.Providers.Abstractions.Tests.PullRequest;
 
 public sealed class PullRequestContextTests
 {

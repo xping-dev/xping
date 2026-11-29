@@ -6,158 +6,117 @@ using Xping.Session.Models.Executions;
 namespace Xping.Session.Models.Builders;
 
 /// <summary>
-/// Builder for constructing immutable <see cref="TestIdentity"/> instances.
+/// Builds <see cref="TestIdentity"/> instances, including the identity key every producer must
+/// agree on. Blank values are recorded as absent.
 /// </summary>
 public sealed class TestIdentityBuilder
 {
-    private string _testFingerprint;
-    private string _fullyQualifiedName;
-    private string _assembly;
-    private string _namespace;
-    private string _className;
-    private string _methodName;
-    private string _displayName;
-    private string? _parameterHash;
-    private string? _sourceFile;
-    private int? _sourceLineNumber;
+    /// <summary>Separates the case ID from the rest of an identity key.</summary>
+    public const string CaseSeparator = "#case:";
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TestIdentityBuilder"/> class.
-    /// </summary>
-    public TestIdentityBuilder()
-    {
-        _testFingerprint = string.Empty;
-        _fullyQualifiedName = string.Empty;
-        _assembly = string.Empty;
-        _namespace = string.Empty;
-        _className = string.Empty;
-        _methodName = string.Empty;
-        _displayName = string.Empty;
-    }
+    private string? _fullyQualifiedName;
+    private string? _fingerprint;
+    private string? _concreteClass;
+    private string? _caseId;
+    private CaseIdSource? _caseIdSource;
+    private string? _displayName;
+    private string? _assembly;
+    private SourceLocation? _source;
 
-    /// <summary>
-    /// Sets the test ID.
-    /// </summary>
-    public TestIdentityBuilder WithTestFingerprint(string testFingerprint)
-    {
-        _testFingerprint = testFingerprint;
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the fully qualified name.
-    /// </summary>
+    /// <summary>Sets the fully qualified name. Required.</summary>
+    /// <param name="fullyQualifiedName"><c>Namespace.Class.Method</c>, as the producer wrote it.</param>
+    /// <returns>This builder.</returns>
     public TestIdentityBuilder WithFullyQualifiedName(string fullyQualifiedName)
     {
-        _fullyQualifiedName = fullyQualifiedName;
+        _fullyQualifiedName = Present(fullyQualifiedName);
         return this;
     }
 
-    /// <summary>
-    /// Sets the assembly name.
-    /// </summary>
-    public TestIdentityBuilder WithAssembly(string assembly)
+    /// <summary>Sets the <c>[TestFingerprint]</c> value.</summary>
+    /// <param name="fingerprint">The value, as written.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithFingerprint(string? fingerprint)
     {
-        _assembly = assembly;
+        _fingerprint = Present(fingerprint);
         return this;
     }
 
-    /// <summary>
-    /// Sets the namespace.
-    /// </summary>
-    public TestIdentityBuilder WithNamespace(string @namespace)
+    /// <summary>Sets the class the test ran on, when it differs from the declaring class.</summary>
+    /// <param name="concreteClass">The class.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithConcreteClass(string? concreteClass)
     {
-        _namespace = @namespace;
+        _concreteClass = Present(concreteClass);
         return this;
     }
 
-    /// <summary>
-    /// Sets the class name.
-    /// </summary>
-    public TestIdentityBuilder WithClassName(string className)
+    /// <summary>Sets the case of a parameterized test.</summary>
+    /// <param name="caseId">The case ID.</param>
+    /// <param name="source">Where the case ID came from.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithCaseId(string? caseId, CaseIdSource source)
     {
-        _className = className;
+        _caseId = string.IsNullOrEmpty(caseId) ? null : caseId;
+        _caseIdSource = _caseId is null ? null : source;
         return this;
     }
 
-    /// <summary>
-    /// Sets the method name.
-    /// </summary>
-    public TestIdentityBuilder WithMethodName(string methodName)
+    /// <summary>Sets the display name, raw.</summary>
+    /// <param name="displayName">The display name.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithDisplayName(string? displayName)
     {
-        _methodName = methodName;
+        _displayName = Present(displayName);
         return this;
     }
 
-    /// <summary>
-    /// Sets the display name.
-    /// </summary>
-    public TestIdentityBuilder WithDisplayName(string displayName)
+    /// <summary>Sets the test assembly or project name.</summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithAssembly(string? assembly)
     {
-        _displayName = displayName;
+        _assembly = Present(assembly);
         return this;
     }
 
-    /// <summary>
-    /// Sets the parameter hash for parameterized tests.
-    /// </summary>
-    public TestIdentityBuilder WithParameterHash(string? parameterHash)
+    /// <summary>Sets where the test is declared.</summary>
+    /// <param name="file">The file, repo-relative. <c>\</c> becomes <c>/</c>.</param>
+    /// <param name="line">The line, from 1.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithSource(string? file, int? line = null)
     {
-        _parameterHash = parameterHash;
+        _source = Present(file) is { } path
+            ? new SourceLocation { File = path.Replace('\\', '/'), Line = line is > 0 ? line : null }
+            : null;
         return this;
     }
 
-    /// <summary>
-    /// Sets the source file location.
-    /// </summary>
-    public TestIdentityBuilder WithSourceFile(string? sourceFile)
-    {
-        _sourceFile = sourceFile;
-        return this;
-    }
-
-    /// <summary>
-    /// Sets the source line number.
-    /// </summary>
-    public TestIdentityBuilder WithSourceLineNumber(int? sourceLineNumber)
-    {
-        _sourceLineNumber = sourceLineNumber;
-        return this;
-    }
-
-    /// <summary>
-    /// Builds an immutable <see cref="TestIdentity"/> instance.
-    /// </summary>
+    /// <summary>Builds the identity.</summary>
+    /// <returns>A new identity.</returns>
+    /// <exception cref="InvalidOperationException">No fully qualified name was set.</exception>
     public TestIdentity Build()
     {
-        return new TestIdentity(
-            testFingerprint: _testFingerprint,
-            fullyQualifiedName: _fullyQualifiedName,
-            assembly: _assembly,
-            @namespace: _namespace,
-            className: _className,
-            methodName: _methodName,
-            displayName: _displayName,
-            parameterHash: _parameterHash,
-            sourceFile: _sourceFile,
-            sourceLineNumber: _sourceLineNumber);
+        string fullyQualifiedName = _fullyQualifiedName
+            ?? throw new InvalidOperationException("A test identity needs a fully qualified name.");
+
+        // TODO(spec 002): the interim key rule. Spec 002 defines how the key, its kind and the case
+        // ID are built; until then every producer uses this one.
+        string key = (_fingerprint ?? fullyQualifiedName) + (_caseId is null ? string.Empty : CaseSeparator + _caseId);
+
+        return new TestIdentity
+        {
+            Key = key,
+            KeyKind = _fingerprint is null ? IdentityKeyKind.Fqn : IdentityKeyKind.Fingerprint,
+            Fingerprint = _fingerprint,
+            FullyQualifiedName = fullyQualifiedName,
+            ConcreteClass = _concreteClass,
+            CaseId = _caseId,
+            CaseIdSource = _caseIdSource,
+            DisplayName = _displayName,
+            Assembly = _assembly,
+            Source = _source,
+        };
     }
 
-    /// <summary>
-    /// Resets the builder to its initial state.
-    /// </summary>
-    public TestIdentityBuilder Reset()
-    {
-        _testFingerprint = string.Empty;
-        _fullyQualifiedName = string.Empty;
-        _assembly = string.Empty;
-        _namespace = string.Empty;
-        _className = string.Empty;
-        _methodName = string.Empty;
-        _displayName = string.Empty;
-        _parameterHash = null;
-        _sourceFile = null;
-        _sourceLineNumber = null;
-        return this;
-    }
+    private static string? Present(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

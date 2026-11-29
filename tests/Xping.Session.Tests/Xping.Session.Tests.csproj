@@ -5,8 +5,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- A session file recorded by Xping.Sdk.Core before v1: the legacy format must stay readable. -->
-    <EmbeddedResource Include="Serialization\TestData\afbba725-d460-4b9f-88c6-a39c040e85aa.json" />
+    <!-- Validates samples/sessions against schema/session.schema.json. Test-only. -->
+    <PackageReference Include="JsonSchema.Net" />
   </ItemGroup>
 
 </Project>

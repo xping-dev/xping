@@ -40,8 +40,6 @@ public sealed class TestIndexTests
                         Subject,
                         outcome: attempt == attempts ? TestOutcome.Passed : TestOutcome.Failed,
                         attempt: attempt,
-                        passedOnRetry: attempt == attempts && attempts > 1,
-                        maxRetries: attempts - 1,
                         errorMessage: attempt == attempts ? null : "boom"));
                 }
             }
@@ -78,8 +76,8 @@ public sealed class TestIndexTests
             TestSessionFactory.Session(
                 0,
                 [
-                    TestSessionFactory.Execution(Subject, TestOutcome.Failed, attempt: 1, maxRetries: 1, errorMessage: "boom"),
-                    TestSessionFactory.Execution(Subject, TestOutcome.Skipped, attempt: 2, maxRetries: 1)
+                    TestSessionFactory.Execution(Subject, TestOutcome.Failed, attempt: 1, errorMessage: "boom"),
+                    TestSessionFactory.Execution(Subject, TestOutcome.Skipped, attempt: 2)
                 ]))
             .Tests;
 
@@ -190,8 +188,8 @@ public sealed class TestIndexTests
             TestSessionFactory.Session(
                 0,
                 [
-                    TestSessionFactory.Execution(Subject, TestOutcome.Failed, attempt: 1, maxRetries: 1, errorMessage: "boom"),
-                    TestSessionFactory.Execution(Subject, TestOutcome.Skipped, attempt: 2, maxRetries: 1)
+                    TestSessionFactory.Execution(Subject, TestOutcome.Failed, attempt: 1, errorMessage: "boom"),
+                    TestSessionFactory.Execution(Subject, TestOutcome.Skipped, attempt: 2)
                 ]),
             TestSessionFactory.Session(1, [TestSessionFactory.Execution(Subject)])).Tests;
 
@@ -236,7 +234,7 @@ public sealed class TestIndexTests
 
         foreach (ExecutionRef run in index.RunsOf(SubjectFingerprint))
         {
-            Assert.Equal(3, run.Execution.Retry?.AttemptNumber);
+            Assert.Equal(3, run.Execution.Attempt.Number);
             Assert.Equal(TestOutcome.Passed, run.Execution.Outcome);
             Assert.False(run.Failed);
         }
@@ -251,7 +249,7 @@ public sealed class TestIndexTests
             0,
             [
                 TestSessionFactory.Execution(
-                    Subject, TestOutcome.Failed, attempt: 2, maxRetries: 1, errorMessage: "boom"),
+                    Subject, TestOutcome.Failed, attempt: 2, errorMessage: "boom"),
                 TestSessionFactory.Execution(Subject, TestOutcome.Passed, attempt: 1)
             ]);
 
@@ -308,8 +306,6 @@ public sealed class TestIndexTests
                 Subject,
                 outcome: deciding ? ends : TestOutcome.Failed,
                 attempt: attempt,
-                passedOnRetry: deciding && ends == TestOutcome.Passed && attempts > 1,
-                maxRetries: attempts - 1,
                 errorMessage: deciding && ends == TestOutcome.Passed ? null : "boom"));
         }
 
@@ -501,11 +497,9 @@ public sealed class TestIndexTests
     [Fact]
     public void ASessionWhoseStartWasNeverWrittenFallsBackWithoutSkewingTheRest()
     {
-        // The case a bound against the window's own span cannot catch, through a real window rather
-        // than through the primitives. `From` is the oldest selected session's stamp, so the
-        // unwritten one becomes the boundary: measured against the span it reads as exactly as old
-        // as the window and decays to zero, which is the opposite of falling back. Its neighbours
-        // must be unaffected — their elapsed times are measured from `To`, which is still sound.
+        // Through a real window rather than through the primitives. The undated session must fall
+        // back to its position, and its neighbours must be unaffected — their elapsed times are
+        // measured from `To`, which is still sound.
         var sessions = new List<TestSession>();
 
         for (int ordinal = 1; ordinal < 6; ordinal++)
@@ -516,15 +510,14 @@ public sealed class TestIndexTests
                 startedAt: TestSessionFactory.Epoch.AddDays(ordinal)));
         }
 
-        sessions.Add(TestSessionFactory.Session(
-            0, [TestSessionFactory.Execution(Subject)], startedAt: default(DateTime)));
+        sessions.Add(TestSessionFactory.Session(0, [TestSessionFactory.Execution(Subject)]) with { StartedAt = null });
 
         TestIndex index = TestIndex.Build(TestSessionFactory.Window([.. sessions]));
         IReadOnlyList<TestSession> ordered = index.Window.Sessions;
 
         // Five sessions back, so the fallback reads one half — not the zero its unwritten stamp
         // would decay to.
-        Assert.Equal(default, ordered[^1].StartedAt);
+        Assert.Null(ordered[^1].StartedAt);
         Assert.Equal(0.5, Recency(index, ordered[^1]), 3);
 
         // Its neighbour is a day older than the newest and still dated in days.

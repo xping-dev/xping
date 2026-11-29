@@ -29,7 +29,7 @@ namespace Xping.Core.Triage.Providers;
 /// <param name="LastOccurrenceIn">
 /// The session the behaviour was last seen in. Carried as the session rather than as an instant
 /// because the recency term needs both when it was and where in the window it sits — see
-/// <see cref="Xping.Core.Triage.Indexes.TestIndex.Recency(DateTime, DateTime, int)"/> — and a provider handing over
+/// <see cref="Xping.Core.Triage.Indexes.TestIndex.Recency(DateTime?, DateTime?, int)"/> — and a provider handing over
 /// the two separately could hand over two that disagree.
 /// </param>
 /// <param name="EvidenceSessions">
@@ -55,8 +55,7 @@ namespace Xping.Core.Triage.Providers;
 /// <see langword="null"/> where no hypothesis was tested. Null is not "not computed yet": most kinds
 /// count things that demonstrably happened — every kind the retry and failure-mode providers emit,
 /// and <c>DurationUnstable</c> besides — and a probability of their happening by chance is not a
-/// question. Only <c>TimeSensitive</c>, <c>ParallelSensitive</c>, <c>DurationRegression</c> and
-/// <c>Vanished</c> carry one. The coordinator carries this so that
+/// question. Only <c>DurationRegression</c> and <c>Vanished</c> carry one. The coordinator carries this so that
 /// a multiplicity correction can be applied once, across every fingerprint a kind was tested on —
 /// which a provider cannot do, because by contract it cannot see the others.
 /// </param>

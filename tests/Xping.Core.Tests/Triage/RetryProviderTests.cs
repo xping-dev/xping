@@ -16,7 +16,6 @@ public sealed class RetryProviderTests
 {
     private const string Subject = "Masked";
     private const string RetryAttribute = "Retry";
-    private const int ConfiguredRetries = 2;
 
     /// <summary>
     /// Builds the two executions NUnit records when a test fails and passes on retry.
@@ -32,7 +31,6 @@ public sealed class RetryProviderTests
             TestOutcome.Failed,
             durationMs: failedMs,
             attempt: 1,
-            maxRetries: ConfiguredRetries,
             retryAttributeName: RetryAttribute,
             errorMessage: errorMessage),
 
@@ -41,8 +39,6 @@ public sealed class RetryProviderTests
             TestOutcome.Passed,
             durationMs: passedMs,
             attempt: 2,
-            passedOnRetry: true,
-            maxRetries: ConfiguredRetries,
             retryAttributeName: RetryAttribute)
     ];
 
@@ -129,7 +125,7 @@ public sealed class RetryProviderTests
         AnalysisContext context = WithSubjectExecutions(
             sessions: 6,
             _ => [TestSessionFactory.Execution(
-                Subject, TestOutcome.Passed, attempt: 1, maxRetries: ConfiguredRetries,
+                Subject, TestOutcome.Passed, attempt: 1,
                 retryAttributeName: RetryAttribute)]);
 
         Assert.Empty(Analyze(context));
@@ -138,13 +134,12 @@ public sealed class RetryProviderTests
     [Fact]
     public void ALaterAttemptThatDidNotFollowAFailureIsNotMasking()
     {
-        // Attempt above one but PassedOnRetry false: whatever produced the repeat, the SDK is not
-        // claiming a failure was hidden, and this finding may not claim it either.
+        // Attempt above one with no failed attempt before it: whatever produced the repeat, no
+        // failure was hidden, and this finding may not claim one.
         AnalysisContext context = WithSubjectExecutions(
             sessions: 6,
             _ => [TestSessionFactory.Execution(
-                Subject, TestOutcome.Passed, attempt: 2, passedOnRetry: false,
-                maxRetries: ConfiguredRetries, retryAttributeName: RetryAttribute)]);
+                Subject, TestOutcome.Passed, attempt: 2, retryAttributeName: RetryAttribute)]);
 
         Assert.Empty(Analyze(context));
     }
@@ -155,7 +150,7 @@ public sealed class RetryProviderTests
         // The common case in a real store: no retry attribute, so the adapter attaches nothing.
         AnalysisContext context = WithSubjectExecutions(
             sessions: 6,
-            _ => [TestSessionFactory.Execution(Subject, retry: false)]);
+            _ => [TestSessionFactory.Execution(Subject)]);
 
         Assert.Empty(Analyze(context));
     }
@@ -368,7 +363,6 @@ public sealed class RetryProviderTests
         RetryMaskedEvidence evidence = EvidenceFrom(Context(sessions: 6, maskedSessions: 3));
 
         Assert.Equal(RetryAttribute, evidence.Configuration.AttributeName);
-        Assert.Equal(ConfiguredRetries, evidence.Configuration.MaxRetriesAsDeclared);
         Assert.Equal(2, evidence.MaxAttemptObserved);
     }
 
@@ -380,13 +374,12 @@ public sealed class RetryProviderTests
             _ =>
             [
                 TestSessionFactory.Execution(Subject, TestOutcome.Failed, attempt: 1),
-                TestSessionFactory.Execution(Subject, attempt: 2, passedOnRetry: true)
+                TestSessionFactory.Execution(Subject, attempt: 2)
             ]);
 
         RetryMaskedEvidence evidence = EvidenceFrom(context);
 
         Assert.Null(evidence.Configuration.AttributeName);
-        Assert.Equal(0, evidence.Configuration.MaxRetriesAsDeclared);
     }
 
     [Fact]
@@ -660,12 +653,11 @@ public sealed class RetryProviderTests
             ordinal =>
             [
                 TestSessionFactory.Execution(
-                    Subject, TestOutcome.Failed, attempt: 1, retryAttributeName: RetryAttribute,
-                    executionId: TestSessionFactory.ExecutionIdFor($"{Subject}-first", ordinal, TestOutcome.Failed)),
+                    Subject, TestOutcome.Failed, attempt: 1, retryAttributeName: RetryAttribute),
                 TestSessionFactory.Execution(
                     Subject, TestOutcome.Passed, attempt: 1, retryAttributeName: RetryAttribute),
                 TestSessionFactory.Execution(
-                    Subject, TestOutcome.Passed, attempt: 2, passedOnRetry: true,
+                    Subject, TestOutcome.Passed, attempt: 2,
                     retryAttributeName: RetryAttribute)
             ]);
 
@@ -706,7 +698,7 @@ public sealed class RetryProviderTests
         AnalysisContext context = WithSubjectExecutions(
             sessions: 8,
             _ => [TestSessionFactory.Execution(
-                Subject, TestOutcome.Failed, attempt: 1, maxRetries: ConfiguredRetries,
+                Subject, TestOutcome.Failed, attempt: 1,
                 retryAttributeName: RetryAttribute)]);
 
         Assert.Empty(Analyze(context));
@@ -721,7 +713,7 @@ public sealed class RetryProviderTests
         AnalysisContext context = WithSubjectExecutions(
             sessions: 8,
             _ => [TestSessionFactory.Execution(
-                Subject, TestOutcome.Failed, attempt: 3, maxRetries: ConfiguredRetries,
+                Subject, TestOutcome.Failed, attempt: 3,
                 retryAttributeName: RetryAttribute)]);
 
         Assert.Empty(Analyze(context));
@@ -788,25 +780,6 @@ public sealed class RetryProviderTests
         FindingCandidate candidate = Assert.Single(Analyze(Retrying(sessions: 8, exhausted: 4)));
 
         Assert.Equal(FindingKind.RetryExhausted, candidate.Kind);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(99)]
-    public void ExhaustionIsNotReadFromTheDeclaredRetryLimit(int maxRetries)
-    {
-        // One unchanged attempt sequence against four different declared limits. The frameworks
-        // disagree about whether that number counts total attempts or retries after the first, so
-        // every case has to report identically: the finding is decided on attempts observed.
-        AnalysisContext context = Retrying(sessions: 8, exhausted: 4, maxRetries: maxRetries);
-
-        RetryExhaustedEvidence evidence = ExhaustedFrom(context);
-
-        Assert.Equal(4, evidence.ExhaustedRuns);
-        Assert.Equal(2, evidence.MaxAttemptObserved);
-        Assert.Equal(maxRetries, evidence.Configuration.MaxRetriesAsDeclared);
     }
 
     [Fact]
@@ -894,15 +867,13 @@ public sealed class RetryProviderTests
     }
 
     [Fact]
-    public void TheDeepestAttemptIsPublishedBesideTheDeclaredLimit()
+    public void TheDeepestAttemptIsPublished()
     {
-        // Five attempts observed against a declared limit of two. Both are published and neither is
-        // derived from the other, because they were written down by different parties.
+        // Observed, never read from a declared limit: the session records none.
         RetryExhaustedEvidence evidence = ExhaustedFrom(
-            Retrying(sessions: 8, exhausted: 4, attempts: 5, maxRetries: 2));
+            Retrying(sessions: 8, exhausted: 4, attempts: 5));
 
         Assert.Equal(5, evidence.MaxAttemptObserved);
-        Assert.Equal(2, evidence.Configuration.MaxRetriesAsDeclared);
     }
 
     [Fact]
@@ -914,39 +885,6 @@ public sealed class RetryProviderTests
             ExhaustedFrom(Retrying(sessions: 8, exhausted: 4, attempts: 3));
 
         Assert.Equal(800, evidence.RetryWallClockMs);
-    }
-
-    [Fact]
-    public void ConfiguredWaitingIsCountedApartFromMeasuredAttemptTime()
-    {
-        // Whether the framework actually waited is not in the session, so the declared delay is
-        // scaled by the attempts it applied to and published on its own line. Summing the two would
-        // present a figure nothing measured.
-        RetryExhaustedEvidence evidence = ExhaustedFrom(
-            Retrying(sessions: 8, exhausted: 4, attempts: 3, retryDelayMs: 250));
-
-        Assert.Equal(800, evidence.RetryWallClockMs);
-        Assert.Equal(2000, evidence.ConfiguredDelayTotalMs);
-    }
-
-    [Fact]
-    public void ARetryReasonIsPublishedVerbatim()
-    {
-        RetryExhaustedEvidence evidence = ExhaustedFrom(
-            Retrying(sessions: 8, exhausted: 4, retryReason: "NetworkError"));
-
-        Assert.Equal("NetworkError", evidence.Configuration.Reason);
-    }
-
-    [Fact]
-    public void AnEmptyRetryReasonIsAbsentRatherThanPublished()
-    {
-        // What the MSTest adapter writes where the other two leave null. A blank reason is not a
-        // reason, and publishing it would put an empty pair in front of a reader.
-        RetryExhaustedEvidence evidence = ExhaustedFrom(
-            Retrying(sessions: 8, exhausted: 4, retryReason: string.Empty));
-
-        Assert.Null(evidence.Configuration.Reason);
     }
 
     [Fact]
@@ -1217,17 +1155,12 @@ public sealed class RetryProviderTests
     public void DeepeningPublishesTheRetryConfigurationAsRecorded()
     {
         RetryDeepeningEvidence evidence = DeepeningFrom(Depths(
-            sessions: 12, baselineAttempts: 1, currentAttempts: 3,
-            retryReason: "NetworkError", retryDelayMs: 250));
+            sessions: 12, baselineAttempts: 1, currentAttempts: 3));
 
         Assert.Equal(RetryAttribute, evidence.Configuration.AttributeName);
-        Assert.Equal(ConfiguredRetries, evidence.Configuration.MaxRetriesAsDeclared);
-        Assert.Equal("NetworkError", evidence.Configuration.Reason);
-        Assert.Equal(250, evidence.Configuration.ConfiguredDelayMs);
 
         // Two attempts after the first in each of three recent runs.
         Assert.Equal(600, evidence.RetryWallClockMs);
-        Assert.Equal(1500, evidence.ConfiguredDelayTotalMs);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -1380,7 +1313,7 @@ public sealed class RetryProviderTests
         // so asserting the single candidate below would prove nothing on its own.
         Assert.Contains(
             executions,
-            e => e.Execution.Retry is { AttemptNumber: > 1, PassedOnRetry: true });
+            e => e.Execution.Attempt.Number > 1 && e.Execution.Outcome == TestOutcome.Passed);
         Assert.DoesNotContain(executions, e => e.Execution.Outcome.IsFailure() && IsFinalAttempt(e));
 
         FindingCandidate candidate = Assert.Single(Analyze(context));
@@ -1429,14 +1362,11 @@ public sealed class RetryProviderTests
     /// </summary>
     private static bool IsFinalAttempt(ExecutionRef reference)
     {
-        int attempt = reference.Execution.Retry?.AttemptNumber ?? 1;
+        int attempt = reference.Execution.Attempt.Number;
 
         return !reference.Session.Executions.Any(e =>
-            string.Equals(
-                e.Identity.TestFingerprint,
-                reference.Execution.Identity.TestFingerprint,
-                StringComparison.Ordinal) &&
-            (e.Retry?.AttemptNumber ?? 1) > attempt);
+            string.Equals(e.Identity.Key, reference.Execution.Identity.Key, StringComparison.Ordinal) &&
+            e.Attempt.Number > attempt);
     }
 
     private static RetryExhaustedEvidence ExhaustedFrom(AnalysisContext context) =>
@@ -1450,15 +1380,9 @@ public sealed class RetryProviderTests
     /// </summary>
     /// <param name="attempts">Attempts the run recorded.</param>
     /// <param name="settled">How the last attempt ended; the ones before it always failed.</param>
-    /// <param name="maxRetries">The limit the attribute declared, recorded verbatim.</param>
-    /// <param name="retryReason">The reason the attribute declared, or null for none.</param>
-    /// <param name="retryDelayMs">The delay the attribute declared between attempts.</param>
     private static IEnumerable<TestExecution> AttemptSequence(
         int attempts,
-        TestOutcome settled = TestOutcome.Passed,
-        int maxRetries = ConfiguredRetries,
-        string? retryReason = null,
-        int retryDelayMs = 0)
+        TestOutcome settled = TestOutcome.Passed)
     {
         for (int attempt = 1; attempt <= attempts; attempt++)
         {
@@ -1470,11 +1394,7 @@ public sealed class RetryProviderTests
                 last ? settled : TestOutcome.Failed,
                 durationMs: 100,
                 attempt: attempt,
-                passedOnRetry: passed && attempt > 1,
-                maxRetries: maxRetries,
                 retryAttributeName: RetryAttribute,
-                retryReason: retryReason,
-                retryDelayMs: retryDelayMs,
                 errorMessage: passed ? null : "Expected 3 but was 2");
         }
     }
@@ -1508,9 +1428,6 @@ public sealed class RetryProviderTests
     /// the fixture a deepening as well, which is a different finding and not what these tests mean.
     /// </param>
     /// <param name="attempts">Attempts each retrying run records.</param>
-    /// <param name="maxRetries">The limit the attribute declares, recorded verbatim.</param>
-    /// <param name="retryReason">The reason the attribute declares, or null for none.</param>
-    /// <param name="retryDelayMs">The delay the attribute declares between attempts.</param>
     /// <param name="settled">How the last attempt of an exhausted run ended.</param>
     /// <param name="sha">Commit every session records, or null for none.</param>
     private static AnalysisContext Retrying(
@@ -1518,9 +1435,6 @@ public sealed class RetryProviderTests
         int exhausted,
         int rescued = 0,
         int attempts = 2,
-        int maxRetries = ConfiguredRetries,
-        string? retryReason = null,
-        int retryDelayMs = 0,
         TestOutcome settled = TestOutcome.Failed,
         string? sha = null)
     {
@@ -1534,19 +1448,17 @@ public sealed class RetryProviderTests
 
             if (fromNewest < exhausted)
             {
-                executions.AddRange(
-                    AttemptSequence(attempts, settled, maxRetries, retryReason, retryDelayMs));
+                executions.AddRange(AttemptSequence(attempts, settled));
             }
             else if (ordinal < rescued)
             {
-                executions.AddRange(AttemptSequence(
-                    attempts, TestOutcome.Passed, maxRetries, retryReason, retryDelayMs));
+                executions.AddRange(AttemptSequence(attempts, TestOutcome.Passed));
             }
             else
             {
                 // A plain single-attempt pass, so the test has runs that neither retried nor failed.
                 executions.Add(TestSessionFactory.Execution(
-                    Subject, maxRetries: maxRetries, retryAttributeName: RetryAttribute));
+                    Subject, retryAttributeName: RetryAttribute));
             }
 
             built.Add(TestSessionFactory.Session(ordinal, executions, sha: sha));
@@ -1570,8 +1482,6 @@ public sealed class RetryProviderTests
     /// <param name="baselineRuns">Earlier sessions the subject passes in.</param>
     /// <param name="redBaselineRuns">Earlier sessions the subject ends red in, at four attempts.</param>
     /// <param name="outageOrdinal">A session to build as an outage, or null for none.</param>
-    /// <param name="retryReason">The reason the attribute declares, or null for none.</param>
-    /// <param name="retryDelayMs">The delay the attribute declares between attempts.</param>
     /// <param name="sha">Commit every session records, or null for none.</param>
     private static AnalysisContext Depths(
         int sessions,
@@ -1582,8 +1492,6 @@ public sealed class RetryProviderTests
         int baselineRuns = int.MaxValue,
         int redBaselineRuns = 0,
         int? outageOrdinal = null,
-        string? retryReason = null,
-        int retryDelayMs = 0,
         string? sha = null)
     {
         var built = new List<TestSession>();
@@ -1616,8 +1524,7 @@ public sealed class RetryProviderTests
             {
                 if (deepSeen < currentRuns)
                 {
-                    executions.AddRange(AttemptSequence(
-                        currentAttempts, TestOutcome.Passed, ConfiguredRetries, retryReason, retryDelayMs));
+                    executions.AddRange(AttemptSequence(currentAttempts, TestOutcome.Passed));
                     deepSeen++;
                 }
                 else if (shallowSeen < shallowCurrentRuns)

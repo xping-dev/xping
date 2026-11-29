@@ -2,34 +2,153 @@
 // Copyright (c) Xping
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Json.Schema;
+using Xping.Session.Serialization;
 using Xping.Testing;
 
 namespace Xping.Session.Tests;
 
 public sealed class SessionSchemaTests
 {
-    [Fact]
-    public void TheLibraryWritesTheVersionTheSchemaFileDeclares()
+    // Spec 001 §3.9: exactly these leave the machine never.
+    private static readonly string[] Sensitive =
+    [
+        "environment.runner.name",
+        "executions[].failure.message",
+        "executions[].failure.stackTrace",
+    ];
+
+    // Every other leaf. A new schema property must be added here or to Sensitive.
+    private static readonly string[] NotSensitive =
+    [
+        "schemaVersion", "producer.name", "producer.version", "sessionId", "startedAt", "endedAt", "state",
+        "run.provider", "run.repository", "run.runId", "run.runAttempt", "run.commitSha", "run.branch",
+        "run.pullRequest.number", "run.pullRequest.baseBranch", "run.pullRequest.headBranch",
+        "environment.key", "environment.keySource",
+        "environment.runnerClass.os", "environment.runnerClass.arch", "environment.runnerClass.image",
+        "environment.runnerClass.pool", "environment.runnerClass.tags",
+        "environment.job.name", "environment.job.matrixLeg",
+        "environment.runner.type", "environment.runner.cpuCount",
+        "executions[].identity.key", "executions[].identity.keyKind", "executions[].identity.fingerprint",
+        "executions[].identity.fullyQualifiedName", "executions[].identity.concreteClass",
+        "executions[].identity.caseId", "executions[].identity.caseIdSource", "executions[].identity.displayName",
+        "executions[].identity.assembly", "executions[].identity.source.file", "executions[].identity.source.line",
+        "executions[].target", "executions[].attempt.number", "executions[].attempt.origin",
+        "executions[].attempt.retryAttribute", "executions[].outcome", "executions[].durationMs",
+        "executions[].startedAt", "executions[].timeoutBudget.kind", "executions[].timeoutBudget.ms",
+        "executions[].failure.exceptionType", "executions[].failure.site",
+        "executions[].failure.signature.version", "executions[].failure.signature.hash",
+        "executions[].failure.signature.dialect", "executions[].failure.signature.quality",
+        "executions[].failure.signature.exceptionType", "executions[].failure.signature.site",
+    ];
+
+    // Parsed once: the validator registers a schema by its $id and refuses to register it twice.
+    private static readonly Lazy<JsonSchema> Schema = new(() =>
+        JsonSchema.FromText(File.ReadAllText(RepositoryPaths.Combine("schema", "session.schema.json"))));
+
+    private static readonly string[] NotSchemaValidByDesign = ["future-minor.json", "future-major.json"];
+
+    public static TheoryData<string> SampleSessions()
     {
-        using var schema = JsonDocument.Parse(File.ReadAllText(RepositoryPaths.Combine("schema", "session.schema.json")));
+        var data = new TheoryData<string>();
+        foreach (string file in Directory.GetFiles(SessionSamples.Directory, "*.json").Order(StringComparer.Ordinal))
+        {
+            if (!NotSchemaValidByDesign.Contains(Path.GetFileName(file)))
+                data.Add(Path.GetFileName(file));
+        }
 
-        int declared = schema.RootElement
-            .GetProperty("properties").GetProperty("schemaVersion").GetProperty("const").GetInt32();
+        return data;
+    }
 
-        Assert.Equal(SessionSchema.CurrentVersion, declared);
+    [Theory]
+    [MemberData(nameof(SampleSessions))]
+    public void EverySampleSessionMatchesTheSchema(string file)
+    {
+        EvaluationResults results = Validate(JsonNode.Parse(File.ReadAllText(Path.Combine(SessionSamples.Directory, file))));
+
+        Assert.True(results.IsValid, Describe(results));
+    }
+
+    [Theory]
+    [InlineData("future-minor.json")]
+    [InlineData("future-major.json")]
+    public void TheFutureFixturesAreNotSchemaValid(string file) =>
+        Assert.False(Validate(JsonNode.Parse(File.ReadAllText(Path.Combine(SessionSamples.Directory, file)))).IsValid);
+
+    [Fact]
+    public void WhatTheWriterWritesMatchesTheSchema()
+    {
+        SessionReadResult read = SessionDocument.Read(SessionSamples.Read("full.json"));
+
+        EvaluationResults results = Validate(JsonNode.Parse(SessionDocument.Write(read.Session)));
+
+        Assert.True(results.IsValid, Describe(results));
     }
 
     [Fact]
-    public void SchemaVersionIsRequired()
+    public void SchemaVersionInCodeMatchesTheSchemaFile()
     {
-        using var schema = JsonDocument.Parse(File.ReadAllText(RepositoryPaths.Combine("schema", "session.schema.json")));
+        JsonNode schema = LoadSchema();
 
-        var required = schema.RootElement.GetProperty("required").EnumerateArray().Select(e => e.GetString());
-
-        Assert.Contains("schemaVersion", required);
+        Assert.Equal(SessionSchema.Current, schema["properties"]!["schemaVersion"]!["const"]!.GetValue<string>());
+        Assert.Contains("schemaVersion", schema["required"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal("urn:xping:schema:session:v1", schema["$id"]!.GetValue<string>());
     }
 
     [Fact]
-    public void TheLegacyVersionIsOlderThanTheCurrentOne() =>
-        Assert.True(SessionSchema.LegacyVersion < SessionSchema.CurrentVersion);
+    public void EverySchemaPropertyIsClassifiedForSensitivity()
+    {
+        JsonNode schema = LoadSchema();
+        var leaves = new Dictionary<string, bool>(StringComparer.Ordinal);
+        Walk(schema, schema, string.Empty, leaves);
+
+        Assert.Equal(Sensitive.Order(StringComparer.Ordinal), leaves.Where(l => l.Value).Select(l => l.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(NotSensitive.Order(StringComparer.Ordinal), leaves.Where(l => !l.Value).Select(l => l.Key).Order(StringComparer.Ordinal));
+    }
+
+    private static JsonNode LoadSchema() =>
+        JsonNode.Parse(File.ReadAllText(RepositoryPaths.Combine("schema", "session.schema.json")))!;
+
+    private static EvaluationResults Validate(JsonNode? instance)
+    {
+        using JsonDocument document = JsonDocument.Parse(instance!.ToJsonString());
+
+        return Schema.Value.Evaluate(document.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.List, RequireFormatValidation = true });
+    }
+
+    private static string Describe(EvaluationResults results) =>
+        string.Join(
+            Environment.NewLine,
+            (results.Details ?? []).Where(d => d.Errors is { Count: > 0 })
+                .SelectMany(d => d.Errors!.Select(e => $"{d.InstanceLocation}: {e.Value}")));
+
+    private static void Walk(JsonNode root, JsonNode node, string path, Dictionary<string, bool> leaves)
+    {
+        while (node["$ref"] is JsonValue reference)
+            node = root["$defs"]![reference.GetValue<string>().Split('/')[^1]]!;
+
+        if (node["properties"] is JsonObject properties)
+        {
+            foreach (KeyValuePair<string, JsonNode?> property in properties)
+                Walk(root, property.Value!, path.Length == 0 ? property.Key : path + "." + property.Key, leaves);
+        }
+        else if (node["oneOf"] is JsonArray branches)
+        {
+            foreach (JsonNode? branch in branches)
+                Walk(root, branch!, path, leaves);
+        }
+        else if (node["items"] is JsonNode items && Resolve(root, items)["properties"] is not null)
+        {
+            Walk(root, items, path + "[]", leaves);
+        }
+        else
+        {
+            bool sensitive = node["x-xping-sensitive"]?.GetValue<bool>() == true;
+            leaves[path] = leaves.GetValueOrDefault(path) || sensitive;
+        }
+    }
+
+    private static JsonNode Resolve(JsonNode root, JsonNode node) =>
+        node["$ref"] is JsonValue reference ? root["$defs"]![reference.GetValue<string>().Split('/')[^1]]! : node;
 }

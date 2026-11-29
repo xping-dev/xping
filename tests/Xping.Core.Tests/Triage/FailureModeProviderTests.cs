@@ -31,16 +31,15 @@ public sealed class FailureModeProviderTests
             exceptionType: SharedType,
             errorMessage: SharedMessage);
 
-    /// <summary>The same shared failure, recorded in a named lifecycle member.</summary>
+    /// <summary>The same shared failure, recorded in a lifecycle site.</summary>
     private static TestExecution FixtureFailure(
-        string name, FailureSite site = FailureSite.TestSetup, string? member = "SampleTests.Setup") =>
+        string name, FailureSite? site = FailureSite.TestSetup) =>
         TestSessionFactory.Execution(
             name,
             TestOutcome.Failed,
             exceptionType: SharedType,
             errorMessage: SharedMessage,
-            failureSite: site,
-            failureSiteMember: member);
+            failureSite: site);
 
     /// <summary>A second failure every test can share, distinct from <see cref="SharedFailure"/>.</summary>
     private static TestExecution OtherSharedFailure(string name) =>
@@ -62,12 +61,11 @@ public sealed class FailureModeProviderTests
             stackTrace: $"   at MyApp.Tests.SampleTests.{name}()");
 
     /// <summary>The same failure, recorded as one attempt of a run that retried.</summary>
-    private static TestExecution FailedAttempt(string name, int attempt, int maxRetries) =>
+    private static TestExecution FailedAttempt(string name, int attempt) =>
         TestSessionFactory.Execution(
             name,
             TestOutcome.Failed,
             attempt: attempt,
-            maxRetries: maxRetries,
             exceptionType: "System.InvalidOperationException",
             errorMessage: "unexpected null",
             stackTrace: $"   at MyApp.Tests.SampleTests.{name}()");
@@ -687,7 +685,7 @@ public sealed class FailureModeProviderTests
                 [
                     SharedFailure("Alpha"),
                     SharedFailure("Beta"),
-                    TestSessionFactory.Execution("Beta", attempt: 2, passedOnRetry: true),
+                    TestSessionFactory.Execution("Beta", attempt: 2),
                     Passing("Gamma")
                 ]),
             TestSessionFactory.Session(
@@ -714,7 +712,7 @@ public sealed class FailureModeProviderTests
                 ordinal switch
                 {
                     0 => [TestSessionFactory.Execution("Subject", TestOutcome.Skipped)],
-                    7 => [FailedAttempt("Subject", 1, 1), TestSessionFactory.Execution("Subject", attempt: 2, passedOnRetry: true, maxRetries: 1)],
+                    7 => [FailedAttempt("Subject", 1), TestSessionFactory.Execution("Subject", attempt: 2)],
                     >= 8 => [Failure("Subject")],
                     _ => [Passing("Subject")]
                 }))];
@@ -770,7 +768,7 @@ public sealed class FailureModeProviderTests
 
     /// <summary>
     /// The point of the failure site: the same three failures, but every one of them recorded in the
-    /// same setup method, so the report can name the member to fix instead of listing three tests.
+    /// same setup site, so the report can name the broken lifecycle code instead of listing three tests.
     /// </summary>
     [Fact]
     public void ThreeTestsBlockedByOneLifecycleMemberNameIt()
@@ -785,7 +783,6 @@ public sealed class FailureModeProviderTests
         FindingCandidate candidate = Single(Analyze(sessions), FindingKind.BrokenFixture);
         var evidence = Assert.IsType<BrokenFixtureEvidence>(candidate.Evidence);
 
-        Assert.Equal("SampleTests.Setup", evidence.Member);
         Assert.Equal(nameof(FailureSite.TestSetup), evidence.Site);
         Assert.Equal(3, evidence.TestsBlocked);
         Assert.Equal(
@@ -811,31 +808,6 @@ public sealed class FailureModeProviderTests
 
         Assert.DoesNotContain(candidates, c => c.Kind == FindingKind.SharedFailure);
         Assert.Single(candidates);
-    }
-
-    /// <summary>
-    /// Two different broken setup methods failing with one signature are two defects. Naming either
-    /// would send the reader to the wrong one, so the finding claims only what it can support.
-    /// </summary>
-    [Fact]
-    public void FailuresDisagreeingOnTheMemberStayASharedFailure()
-    {
-        TestSession[] sessions =
-        [
-            .. FourQuietRuns(),
-            TestSessionFactory.Session(
-                4,
-                [
-                    FixtureFailure("Alpha", member: "SampleTests.Setup"),
-                    FixtureFailure("Beta", member: "OtherTests.Setup"),
-                    FixtureFailure("Gamma", member: "SampleTests.Setup")
-                ])
-        ];
-
-        List<FindingCandidate> candidates = Analyze(sessions);
-
-        Assert.Single(candidates, c => c.Kind == FindingKind.SharedFailure);
-        Assert.DoesNotContain(candidates, c => c.Kind == FindingKind.BrokenFixture);
     }
 
     /// <summary>
@@ -872,9 +844,9 @@ public sealed class FailureModeProviderTests
             TestSessionFactory.Session(
                 4,
                 [
-                    FixtureFailure("Alpha", FailureSite.TestBody, member: null),
-                    FixtureFailure("Beta", FailureSite.TestBody, member: null),
-                    FixtureFailure("Gamma", FailureSite.TestBody, member: null)
+                    FixtureFailure("Alpha", FailureSite.TestBody),
+                    FixtureFailure("Beta", FailureSite.TestBody),
+                    FixtureFailure("Gamma", FailureSite.TestBody)
                 ])
         ];
 
@@ -896,9 +868,9 @@ public sealed class FailureModeProviderTests
             TestSessionFactory.Session(
                 4,
                 [
-                    FixtureFailure("Alpha", FailureSite.Unknown, member: null),
-                    FixtureFailure("Beta", FailureSite.Unknown, member: null),
-                    FixtureFailure("Gamma", FailureSite.Unknown, member: null)
+                    FixtureFailure("Alpha", site: null),
+                    FixtureFailure("Beta", site: null),
+                    FixtureFailure("Gamma", site: null)
                 ])
         ];
 
@@ -1364,7 +1336,7 @@ public sealed class FailureModeProviderTests
             TestSessionFactory.Session(
                 9,
                 [.. Enumerable.Range(1, 7).Reverse().Select(
-                    attempt => FailedAttempt("Subject", attempt, maxRetries: 6))])
+                    attempt => FailedAttempt("Subject", attempt))])
         ];
 
         var evidence = Assert.IsType<FlakyEvidence>(
@@ -1376,16 +1348,13 @@ public sealed class FailureModeProviderTests
     [Fact]
     public void TwoFailuresRecordedAlikeInOneRunStillOrderTheSameWay()
     {
-        // The last tie-break. Two executions of one test in one run, recorded by an adapter that
-        // tracks no retry metadata, agree on everything the order reads except their execution ids
-        // — and the exemplars have to pick the same one every time, or the published report moves
-        // between runs over an unchanged store.
+        // The last tie-break. Two executions of one test in one run agree on everything the order
+        // reads except their position in the file — and the exemplars have to pick the same one
+        // every time, or the published report moves between runs over an unchanged store.
         TestExecution second = TestSessionFactory.Execution(
             "Subject",
             TestOutcome.Failed,
             durationMs: 100,
-            executionId: new Guid("00000000-0000-0000-0000-0000000000bb"),
-            retry: false,
             exceptionType: "System.InvalidOperationException",
             errorMessage: "unexpected null",
             stackTrace: "   at MyApp.Tests.SampleTests.Subject()");
@@ -1394,8 +1363,6 @@ public sealed class FailureModeProviderTests
             "Subject",
             TestOutcome.Failed,
             durationMs: 300,
-            executionId: new Guid("00000000-0000-0000-0000-0000000000aa"),
-            retry: false,
             exceptionType: "System.InvalidOperationException",
             errorMessage: "unexpected null",
             stackTrace: "   at MyApp.Tests.SampleTests.Subject()");
@@ -1407,8 +1374,8 @@ public sealed class FailureModeProviderTests
             TestSessionFactory.Session(7, [Failure("Subject", durationMs: 400)]),
             TestSessionFactory.Session(8, [Failure("Subject", durationMs: 200)]),
 
-            // Recorded id-descending, which is not the order they are published in.
-            TestSessionFactory.Session(9, [second, first])
+            // File order decides.
+            TestSessionFactory.Session(9, [first, second])
         ];
 
         var evidence = Assert.IsType<FlakyEvidence>(

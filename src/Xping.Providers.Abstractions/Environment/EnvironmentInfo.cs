@@ -3,11 +3,15 @@
 
 using System.Collections.ObjectModel;
 
-namespace Xping.Session.Models.Environments;
+namespace Xping.Providers.Environment;
 
 /// <summary>
-/// Immutable environment information where a test was executed.
+/// What the environment detector found where a test ran.
 /// </summary>
+/// <remarks>
+/// TODO(spec 008): the detectors' output until <c>ProviderContext</c> replaces it and fills the
+/// session's <c>run</c> and <c>environment</c>. Not part of the session schema.
+/// </remarks>
 public sealed class EnvironmentInfo
 {
     /// <summary>
@@ -131,7 +135,7 @@ public sealed class EnvironmentInfo
     /// <c>merge_group</c>, <c>release</c>, <c>create</c>, <c>deployment</c>, <c>deployment_status</c>);
     /// other non-PR events send neither entry.</description></item>
     /// </list>
-    /// The pull request's head commit is <see cref="PullRequests.PullRequestContext.CommitSha"/>.
+    /// The pull request's head commit is <see cref="PullRequest.PullRequestContext.CommitSha"/>.
     /// When a pull request context is present it identifies the run; <c>CI.CommitSha</c> does so
     /// only when <c>CI.IsPullRequest</c> is <c>false</c>.
     /// <para>

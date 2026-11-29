@@ -228,7 +228,8 @@ internal interface ILocalSessionStore
     /// Deletion is scoped the same way <see cref="ReadRecent"/> is, because one session can record
     /// several test projects. A run that covered the named assembly and nothing else is deleted; a
     /// run that also covered others is stripped of it and kept, so clearing one suite's history
-    /// never takes another's with it.
+    /// never takes another's with it. A file this version only partly read (a newer minor, or
+    /// executions it skipped) is left whole and not counted.
     /// </remarks>
     int Delete(string? assembly = null);
 }

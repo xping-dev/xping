@@ -27,5 +27,8 @@
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="WireMock.Net" Version="2.34.0" />
+    <!-- JSON Schema 2020-12 validation of the session fixtures. Pinned to 8.x: 8.0.5 is the last MIT
+         release; 9.0 moved to the OSMF EULA. -->
+    <PackageVersion Include="JsonSchema.Net" Version="8.0.5" />
   </ItemGroup>
 </Project>

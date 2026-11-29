@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Session.Models.Builders;
-using Xping.Session.Models.Environments;
+using Xping.Providers.Environment;
 
-namespace Xping.Session.Tests.Builders;
+namespace Xping.Providers.Abstractions.Tests.Environment;
 
 public sealed class EnvironmentInfoBuilderTests
 {

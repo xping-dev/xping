@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-sdk-dotnet",
+    "version": "2.0.0-alpha.1"
+  },
+  "sessionId": "3f2b8c1e-6d4a-4e7b-9a10-2c5d8e9f0a11",
+  "state": "complete",
+  "executions": [
+    {
+      "identity": {
+        "key": "Shop.Tests.CartTests.AddsItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    }
+  ]
+}

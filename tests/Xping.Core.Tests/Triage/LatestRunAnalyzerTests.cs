@@ -196,9 +196,9 @@ public sealed class LatestRunAnalyzerTests
                 1,
                 [
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Failed, attempt: 1, maxRetries: 2, errorMessage: "boom"),
+                        "Alpha", TestOutcome.Failed, attempt: 1, errorMessage: "boom"),
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Passed, attempt: 2, maxRetries: 2, passedOnRetry: true)
+                        "Alpha", TestOutcome.Passed, attempt: 2)
                 ]));
 
         LatestRunAnalysis analysis = Analyze(context);
@@ -216,15 +216,15 @@ public sealed class LatestRunAnalyzerTests
                 1,
                 [
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Failed, attempt: 1, maxRetries: 1, errorMessage: "first"),
+                        "Alpha", TestOutcome.Failed, attempt: 1, errorMessage: "first"),
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Failed, attempt: 2, maxRetries: 1, errorMessage: "second")
+                        "Alpha", TestOutcome.Failed, attempt: 2, errorMessage: "second")
                 ]));
 
         LatestRunFailure row = Single(Analyze(context));
 
         Assert.Equal(LatestRunStatus.New, row.Status);
-        Assert.Equal(2, row.Execution.Retry?.AttemptNumber);
+        Assert.Equal(2, row.Execution.Attempt.Number);
     }
 
     [Fact]
@@ -235,9 +235,9 @@ public sealed class LatestRunAnalyzerTests
                 0,
                 [
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Failed, attempt: 1, maxRetries: 1, errorMessage: "boom"),
+                        "Alpha", TestOutcome.Failed, attempt: 1, errorMessage: "boom"),
                     TestSessionFactory.Execution(
-                        "Alpha", TestOutcome.Passed, attempt: 2, maxRetries: 1, passedOnRetry: true)
+                        "Alpha", TestOutcome.Passed, attempt: 2)
                 ]),
             TestSessionFactory.Session(
                 1, [TestSessionFactory.Execution("Alpha", TestOutcome.Failed, errorMessage: "boom")]));

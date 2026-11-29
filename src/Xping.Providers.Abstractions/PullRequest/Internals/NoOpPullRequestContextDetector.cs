@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Session.Models.PullRequests;
 
 namespace Xping.Providers.PullRequest.Internals;
 

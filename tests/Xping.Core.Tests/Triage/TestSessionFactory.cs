@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.Security.Cryptography;
-using System.Text;
 using Xping.Core.Triage;
 using Xping.Core.Triage.Store;
 using Xping.Core.Triage.Windowing;
 using Xping.Session.Models;
 using Xping.Session.Models.Builders;
-using Xping.Session.Models.Environments;
 using Xping.Session.Models.Executions;
-using Xping.Session.Models.Statistics;
+using Xping.Session.Models.Runs;
 using Xping.Session.Store;
 
 namespace Xping.Core.Tests.Triage;
@@ -43,64 +40,26 @@ internal static class TestSessionFactory
         new($"00000000-0000-0000-0000-{ordinal + 1:D12}");
 
     /// <summary>
-    /// Builds an execution id that is stable for a given execution's inputs.
-    /// </summary>
-    /// <param name="name">Method name.</param>
-    /// <param name="attempt">Retry attempt number.</param>
-    /// <param name="outcome">How it ended.</param>
-    /// <returns>The id.</returns>
-    public static Guid ExecutionIdFor(string name, int attempt, TestOutcome outcome)
-    {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{name}|{attempt}|{outcome}"));
-        return new Guid(hash.AsSpan(0, 16));
-    }
-
-    /// <summary>
     /// Builds one execution.
     /// </summary>
     /// <param name="name">Method name; also seeds the fingerprint.</param>
     /// <param name="outcome">How it ended.</param>
     /// <param name="assembly">Owning assembly.</param>
     /// <param name="durationMs">How long it took.</param>
-    /// <param name="attempt">Retry attempt number.</param>
-    /// <param name="passedOnRetry">Whether this attempt is a pass that followed a failure.</param>
-    /// <param name="maxRetries">Retries the attribute allows.</param>
-    /// <param name="retryAttributeName">The retry mechanism the SDK identified.</param>
-    /// <param name="retryReason">
-    /// The reason the retry attribute declared, or <see langword="null"/> when it declared none.
-    /// An empty string is reachable on purpose: it is what the MSTest adapter writes where the other
-    /// two leave null, and the report has to read it as an absence rather than as a blank reason.
-    /// </param>
-    /// <param name="retryDelayMs">
-    /// The delay the retry attribute declared between attempts. Zero means the adapter recorded
-    /// none, which is what every NUnit execution looks like.
-    /// </param>
+    /// <param name="attempt">Attempt number; a later attempt is a framework retry.</param>
+    /// <param name="retryAttributeName">The retry attribute the producer named, if any.</param>
     /// <param name="errorMessage">Failure text, when the execution failed.</param>
-    /// <param name="executionId">Explicit execution id; defaults to one derived from the inputs.</param>
-    /// <param name="retry">
-    /// Whether to attach retry metadata at all. Passing <see langword="false"/> reproduces an
-    /// adapter that never detected a retry attribute, which is the common case in a real store.
-    /// </param>
     /// <param name="exceptionType">The type the adapter recorded, when it recorded one.</param>
     /// <param name="stackTrace">The stack trace the adapter recorded, when it recorded one.</param>
-    /// <param name="concurrency">
-    /// Tests in flight alongside this one, itself included, or <see langword="null"/> to record no
-    /// orchestration data at all. Null is the default because it is what an execution written before
-    /// the field existed looks like, and because every fixture that predates concurrency analysis
-    /// must keep meaning exactly what it did.
-    /// </param>
     /// <param name="timeoutBudgetMs">
     /// The timeout the test declared for itself, or <see langword="null"/> when it declared none.
     /// </param>
     /// <param name="failureSite">
-    /// Where in the lifecycle the failure happened, or <see langword="null"/> for an execution
-    /// recorded by an adapter that resolved no site — which is what every stored execution from
-    /// before this field existed looks like.
+    /// Where in the lifecycle the failure happened, or <see langword="null"/> when the producer
+    /// resolved no site.
     /// </param>
-    /// <param name="failureSiteMember">The lifecycle member that failed, when one was named.</param>
-    /// <param name="fingerprint">The fingerprint, when it must not derive from the name.</param>
+    /// <param name="fingerprint">The identity key, when it must not derive from the name.</param>
     /// <param name="fullyQualifiedName">The FQN, when it must not derive from the name.</param>
-    /// <param name="errorMessageHash">The SDK's message hash, as an adapter would have stored it.</param>
     /// <param name="startOffsetMs">How long after the shared epoch the attempt started.</param>
     /// <returns>The execution.</returns>
     public static TestExecution Execution(
@@ -109,87 +68,32 @@ internal static class TestSessionFactory
         string assembly = DefaultAssembly,
         int durationMs = 100,
         int attempt = 1,
-        bool passedOnRetry = false,
-        int maxRetries = 0,
-        string retryAttributeName = "",
-        string? retryReason = null,
-        int retryDelayMs = 0,
+        string? retryAttributeName = null,
         string? errorMessage = null,
-        Guid? executionId = null,
-        bool retry = true,
         string? exceptionType = null,
         string? stackTrace = null,
-        int? concurrency = null,
         int? timeoutBudgetMs = null,
         FailureSite? failureSite = null,
-        string? failureSiteMember = null,
         string? fingerprint = null,
         string? fullyQualifiedName = null,
-        string? errorMessageHash = null,
         int startOffsetMs = 0)
     {
         TestIdentity identity = new TestIdentityBuilder()
-            .WithTestFingerprint(fingerprint ?? $"fp-{name}")
+            .WithFingerprint(fingerprint ?? $"fp-{name}")
             .WithFullyQualifiedName(fullyQualifiedName ?? $"MyApp.Tests.SampleTests.{name}")
             .WithAssembly(assembly)
-            .WithNamespace("MyApp.Tests")
-            .WithClassName("SampleTests")
-            .WithMethodName(name)
             .WithDisplayName(name)
-            .WithSourceFile("SampleTests.cs")
-            .WithSourceLineNumber(10)
+            .WithSource("SampleTests.cs", 10)
             .Build();
 
-        RetryMetadata? retryMetadata = null;
-
-        if (retry)
-        {
-            RetryMetadataBuilder retryBuilder = new RetryMetadataBuilder()
-                .WithAttemptNumber(attempt)
-                .WithMaxRetries(maxRetries)
-                .WithPassedOnRetry(passedOnRetry)
-                .WithRetryAttributeName(retryAttributeName);
-
-            // Applied only when set, so every fixture written before these existed keeps meaning
-            // exactly what it did — an unset reason stays null rather than becoming an empty string.
-            if (retryReason != null)
-                retryBuilder.WithRetryReason(retryReason);
-
-            if (retryDelayMs > 0)
-                retryBuilder.WithDelayBetweenRetries(TimeSpan.FromMilliseconds(retryDelayMs));
-
-            retryMetadata = retryBuilder.Build();
-        }
-
         TestExecutionBuilder builder = new TestExecutionBuilder()
-
-            // Derived rather than random: the exemplar order in a finding falls back to the
-            // execution id, and a fixture that produced a new one per call would make the
-            // byte-identical-output requirement untestable.
-            .WithExecutionId(executionId ?? ExecutionIdFor(name, attempt, outcome))
             .WithIdentity(identity)
-            .WithTestName(name)
+            .WithAttempt(attempt, attempt > 1 ? AttemptOrigin.FrameworkRetry : AttemptOrigin.Initial, retryAttributeName)
             .WithOutcome(outcome)
             .WithDuration(TimeSpan.FromMilliseconds(durationMs))
-            .WithStartTime(Epoch.AddMilliseconds(startOffsetMs))
-            .WithEndTime(Epoch.AddMilliseconds(startOffsetMs + durationMs))
-            .WithRetry(retryMetadata)
-            .WithTimeoutBudget(
-                timeoutBudgetMs is { } budgetMs ? TimeSpan.FromMilliseconds(budgetMs) : null,
-                timeoutBudgetMs is null ? null : TimeoutBudgetSource.Declared)
-            .WithFailureSite(failureSite, failureSiteMember)
-            .WithErrorMessageHash(errorMessageHash);
-
-        // Attached only when asked for. The execution builder already defaults the record, and that
-        // default reports a concurrency of zero — which is precisely how concurrency analysis
-        // recognises an execution it cannot place in an arm.
-        if (concurrency is { } concurrent)
-        {
-            builder = builder.WithTestOrchestrationRecord(
-                new TestOrchestrationBuilder()
-                    .WithParallelization(concurrent > 1, concurrent)
-                    .Build());
-        }
+            .WithStartedAt(Epoch.AddMilliseconds(startOffsetMs))
+            .WithTimeoutBudget(timeoutBudgetMs is { } budgetMs ? TimeoutBudget.Declared(TimeSpan.FromMilliseconds(budgetMs)) : null)
+            .WithFailureSite(failureSite);
 
         // A caller that named a type or supplied a trace is exercising signature composition and
         // gets exactly what it passed — including a null type, which is what NUnit records for an
@@ -220,15 +124,7 @@ internal static class TestSessionFactory
     /// <param name="sha">Commit it ran at, or <see langword="null"/> for none.</param>
     /// <param name="branch">Branch it ran on, or <see langword="null"/> for none.</param>
     /// <param name="startedAt">Explicit start time; defaults to one minute per ordinal.</param>
-    /// <param name="customProperties">Extra environment properties, such as the recording mode.</param>
-    /// <param name="utcOffset">
-    /// The machine's offset from UTC, or <see langword="null"/> to record none at all. Null is the
-    /// default because it is what a session written before the field existed looks like, and because
-    /// every fixture that predates temporal analysis must keep meaning exactly what it did.
-    /// </param>
-    /// <param name="timeZoneId">
-    /// The zone the offset came from. Only meaningful alongside <paramref name="utcOffset"/>.
-    /// </param>
+    /// <param name="state">Whether the run finished.</param>
     /// <returns>The session.</returns>
     public static TestSession Session(
         int ordinal,
@@ -236,65 +132,26 @@ internal static class TestSessionFactory
         string? sha = null,
         string? branch = null,
         DateTime? startedAt = null,
-        IReadOnlyDictionary<string, string>? customProperties = null,
-        TimeSpan? utcOffset = null,
-        string? timeZoneId = "Europe/Berlin")
+        TestSessionState state = TestSessionState.Complete)
     {
-        var properties = new Dictionary<string, string>();
-        if (sha != null)
-            properties["Git.SHA"] = sha;
-        if (branch != null)
-            properties["Git.Branch"] = branch;
-
-        if (customProperties != null)
-        {
-            foreach (KeyValuePair<string, string> property in customProperties)
-                properties[property.Key] = property.Value;
-        }
-
-        EnvironmentInfo environment = new EnvironmentInfoBuilder()
-            .WithMachineName("dev-box")
-            .WithEnvironmentName("Local")
-            .WithLocalTimeZone(utcOffset, utcOffset is null ? null : timeZoneId)
-            .AddCustomProperties(properties)
-            .Build();
+        DateTime start = startedAt ?? Epoch.AddMinutes(ordinal);
 
         return new TestSessionBuilder()
             .WithSessionId(SessionIdFor(ordinal))
-            .WithStartedAt(startedAt ?? Epoch.AddMinutes(ordinal))
-            .WithEndedAt((startedAt ?? Epoch.AddMinutes(ordinal)).AddSeconds(30))
-            .WithEnvironmentInfo(environment)
+            .WithStartedAt(start)
+            .WithEndedAt(start.AddSeconds(30))
+            .WithRun(sha is null && branch is null ? null : new RunContext { Provider = CiProvider.GitHub, CommitSha = sha, Branch = branch })
             .AddExecutions(executions)
-            .WithSessionState(TestSessionState.Finalized)
+            .WithState(state)
             .Build();
     }
 
     /// <summary>
-    /// Returns the session as a test framework that reported its test cases would have recorded it.
+    /// Returns the session as a producer that saw the run stop early would have recorded it.
     /// </summary>
     /// <param name="session">The session.</param>
-    /// <param name="discovered">Test cases discovered, or <see langword="null"/> for not observed.</param>
-    /// <param name="selected">Test cases selected, or <see langword="null"/> for not observed.</param>
-    /// <param name="assembly">The assembly the counts belong to.</param>
-    /// <returns>The session, carrying one per-assembly entry with the counts.</returns>
-    public static TestSession Reporting(
-        TestSession session, int? discovered, int? selected, string assembly = DefaultAssembly) =>
-        new()
-        {
-            SessionId = session.SessionId,
-            StartedAt = session.StartedAt,
-            EndedAt = session.EndedAt,
-            EnvironmentInfo = session.EnvironmentInfo,
-            Executions = session.Executions,
-            Assemblies = session.Assemblies,
-            SessionState = session.SessionState,
-            SchemaVersion = session.SchemaVersion,
-            Producer = session.Producer,
-            StatisticsByAssembly = new Dictionary<string, AssemblyStatistics>
-            {
-                [assembly] = new() { DiscoveredTestCases = discovered, SelectedTestCases = selected }
-            }
-        };
+    /// <returns>The session, marked partial.</returns>
+    public static TestSession Partial(TestSession session) => session with { State = TestSessionState.Partial };
 
     /// <summary>
     /// Builds a window over the given sessions, ordered as the store would return them.

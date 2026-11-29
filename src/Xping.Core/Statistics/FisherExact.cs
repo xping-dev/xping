@@ -97,8 +97,7 @@ internal static class FisherExact
         // One row order for both ways of naming the same table. The answer is the same either way in
         // exact arithmetic, but the two orders enumerate the same tables by different sequences of
         // multiplications and can differ in the last bit. A caller that compares p-values exactly to
-        // choose between two descriptions of one division — which is what TimeSensitiveProvider's
-        // tie-break does — would then decide on rounding.
+        // choose between two descriptions of one division would then decide on rounding.
         if (otherTrials < trials || (otherTrials == trials && otherSuccesses < successes))
         {
             (successes, trials, otherSuccesses, otherTrials) =

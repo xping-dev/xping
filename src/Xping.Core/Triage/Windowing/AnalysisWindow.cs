@@ -53,8 +53,8 @@ internal enum WindowResolution
 /// <param name="BaselineSlice">The remaining sessions — the "before" side of a delta.</param>
 internal sealed record AnalysisWindow(
     IReadOnlyList<TestSession> Sessions,
-    DateTime From,
-    DateTime To,
+    DateTime? From,
+    DateTime? To,
     WindowResolution Resolution,
     string? ResolutionArgument,
     IReadOnlyList<TestSession> CurrentSlice,
@@ -88,8 +88,8 @@ internal sealed record AnalysisWindow(
     /// <param name="argument">The flag value that produced it.</param>
     public static AnalysisWindow Create(
         IReadOnlyList<TestSession> sessions,
-        DateTime from,
-        DateTime to,
+        DateTime? from,
+        DateTime? to,
         WindowResolution resolution,
         string? argument)
     {

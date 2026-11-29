@@ -1,0 +1,310 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-sdk-dotnet",
+    "version": "2.0.0-alpha.1"
+  },
+  "sessionId": "8d7c6b5a-4f3e-4d2c-8b1a-0f9e8d7c6b5a",
+  "startedAt": "2026-11-30T09:15:00Z",
+  "endedAt": "2026-11-30T09:16:12.5Z",
+  "state": "complete",
+  "run": {
+    "provider": "gitHub",
+    "repository": "acme/shop",
+    "runId": "12345678901",
+    "runAttempt": 2,
+    "commitSha": "4e1c2a9b7d3f5e6a8b0c1d2e3f4a5b6c7d8e9f0a",
+    "branch": "feature/cart",
+    "pullRequest": {
+      "number": 42,
+      "baseBranch": "main",
+      "headBranch": "feature/cart"
+    }
+  },
+  "environment": {
+    "key": "linux-x64/test[net8.0]",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64",
+      "image": "ubuntu24",
+      "pool": "Azure Pipelines",
+      "tags": [
+        "docker",
+        "linux"
+      ]
+    },
+    "job": {
+      "name": "test",
+      "matrixLeg": "net8.0"
+    },
+    "runner": {
+      "name": "GitHub Actions 17",
+      "type": "hosted",
+      "cpuCount": 4
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "cart-adds-item#case:2,3",
+        "keyKind": "fingerprint",
+        "fingerprint": "cart-adds-item",
+        "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
+        "concreteClass": "Shop.Tests.DiscountCartTests",
+        "caseId": "2,3",
+        "caseIdSource": "producer",
+        "displayName": "AddsItem(quantity: 2, price: 3)",
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "tests/Shop.Tests/CartTests.cs",
+          "line": 42
+        }
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 12.3456,
+      "startedAt": "2026-11-30T09:15:02.123Z",
+      "timeoutBudget": {
+        "kind": "declared",
+        "ms": 5000
+      },
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure: Values differ\nExpected: 5\nActual:   6",
+        "stackTrace": "   at Shop.Tests.CartTests.AddsItem(Int32 quantity, Int32 price) in /home/runner/work/shop/shop/tests/Shop.Tests/CartTests.cs:line 47",
+        "site": "testBody",
+        "signature": {
+          "version": 1,
+          "hash": "0f1e2d3c4b5a6978",
+          "dialect": "dotnet",
+          "quality": "full",
+          "exceptionType": "Xunit.Sdk.EqualException",
+          "site": "testBody"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "cart-adds-item#case:2,3",
+        "keyKind": "fingerprint",
+        "fingerprint": "cart-adds-item",
+        "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
+        "caseId": "2,3",
+        "caseIdSource": "producer",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry",
+        "retryAttribute": "RetryFact"
+      },
+      "outcome": "passed",
+      "durationMs": 10.5,
+      "startedAt": "2026-11-30T09:15:02.2Z"
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.CheckoutTests.Completes",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
+        "caseId": "Completes(\"EUR\")",
+        "caseIdSource": "displayName",
+        "displayName": "Completes(\"EUR\")",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "timeout",
+      "durationMs": 30000,
+      "startedAt": "2026-11-30T09:15:03Z",
+      "timeoutBudget": {
+        "kind": "declared",
+        "ms": 30000
+      },
+      "failure": {
+        "exceptionType": "System.TimeoutException",
+        "message": "Test exceeded its 30000 ms timeout."
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.CheckoutTests.Completes",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
+        "caseId": "Completes(\"EUR\")",
+        "caseIdSource": "displayName",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "xpingRerun"
+      },
+      "outcome": "passed",
+      "durationMs": 812,
+      "timeoutBudget": {
+        "kind": "infinite"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case1",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case1",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "testSetup"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case2",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case2",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "testTeardown"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case3",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case3",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "fixtureSetup"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case4",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case4",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "fixtureTeardown"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case5",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case5",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "assemblySetup"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Case6",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Case6",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "Database not ready",
+        "site": "assemblyTeardown"
+      }
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Skipped",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Skipped",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Inconclusive",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Inconclusive",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "inconclusive"
+    },
+    {
+      "identity": {
+        "key": "Shop.Tests.OrderTests.Notexecuted",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.OrderTests.Notexecuted",
+        "assembly": "Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "notExecuted"
+    }
+  ]
+}

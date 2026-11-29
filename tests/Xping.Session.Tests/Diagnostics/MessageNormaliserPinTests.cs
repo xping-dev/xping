@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Microsoft.Extensions.DependencyInjection;
-using Xping.Session.Identity;
-using Xping.Session.Identity.Internals;
+using System.Security.Cryptography;
+using System.Text;
+using Xping.Session.Diagnostics;
 
 namespace Xping.Session.Tests.Diagnostics;
 
@@ -61,15 +61,16 @@ public sealed class MessageNormaliserPinTests
     [InlineData("due 1/2/2026 at 10:15:30",
         "f86f316ca1851790d45de5137b6ec445de73ea29eaaa9e69a2f38b2d96cc27d9")]
     public void TheHashOfAFixedMessageNeverMoves(string message, string expected) =>
-        Assert.Equal(expected, BuildGenerator().GenerateErrorMessageHash(message));
+        Assert.Equal(expected, Hash(message));
 
     [Fact]
     public void OnlyTheFirstMaxLengthCharactersAreHashed() =>
         // 4096 × "z"; not a letter from a to f, or the run is <hex>
         Assert.Equal(
             "80f1830e2934a1c06ceb7512d00bb936a9437c80411da172c1a274238b974795",
-            BuildGenerator().GenerateErrorMessageHash(new string('Z', 5000)));
+            Hash(new string('Z', 5000)));
 
-    private static ITestIdentityGenerator BuildGenerator() =>
-        new TestIdentityGenerator();
+    // SHA-256 of the normalised message: what the pins were recorded against.
+    private static string Hash(string message) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(MessageNormaliser.Normalise(message))));
 }
