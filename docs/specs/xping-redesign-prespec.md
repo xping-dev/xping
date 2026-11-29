@@ -50,6 +50,7 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | XP004 | sut-mocked (class under test replaced by mock) | No |
 | XP005 | failure triage: flaky vs real regression (replaces planned `xping triage`) | Yes (or same-PR reruns) |
 | XP0xx | fingerprint-duplicated / fingerprint-changed / test-missing-fingerprint | No |
+| XP009 | expectation-changed (expected value or snapshot changed, same strength); info, for human review | No |
 | opt. | mutation-score drop on changed tests (Stryker `--since`) | No |
 
 Rules are small, independent classes with stable IDs → auditable, individually suppressible, reusable in batch mode for the public-PR dataset study.
@@ -270,7 +271,7 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 
 ### Product
 1. **False positives kill CI checks.** Default `warn`, opt-in `block`; inline suppressions with reason (`// xping-ignore XP001: requirement changed, see #123`); **baseline mode** (report only new findings); measure precision on the public-PR dataset before launch.
-2. **Legitimate test changes.** Moves/renames/splits/merges must not read as "assertions removed" (fingerprints + Roslyn move detection). Treat "test and production changed together" differently from "only the test changed".
+2. **Legitimate test changes.** Moves/renames/splits/merges must not read as "assertions removed" (fingerprints + Roslyn move detection). "Test and production changed together" never lowers a weakening finding (an agent changing code and editing the test to match looks exactly like that); it only adds context. Changed expected values and snapshots get their own info-level rule (XP009) for human review.
 3. **PR authorship.** Detect agent PRs (Co-authored-by trailers, bot accounts, branch prefixes, commit metadata); allow different policy for agent vs human PRs.
 4. **Test identity across renames** — solved by fingerprints (§7).
 

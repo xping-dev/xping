@@ -8,7 +8,7 @@
 
 The redesign is one pipeline (`diff + results + history → facts → rules → findings → policy → reporters`) plus a write path (`record`/`compact`) that keeps history in the customer's repo. Most of the risk sits in three places: **C# static analysis** (precision and speed), **test identity** (joining source, results and history), and **history on a git ref** (concurrency, provider quirks, security).
 
-The breakdown has **81 active specs** (Specs 045, 077 and 079 dropped; 080–084 added later and numbered at the end): 10 foundations, 18 core platform, 21 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
+The breakdown has **82 active specs** (Specs 045, 077 and 079 dropped; 080–085 added later and numbered at the end): 10 foundations, 18 core platform, 22 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
 
 Three choices drive the split:
 
@@ -190,7 +190,7 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 ### Scope
 - In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
 - In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
-- In: rule ID registry rules (never reused), ID allocation for fingerprint rules (XP006–XP008 proposed).
+- In: rule ID registry rules (never reused), ID allocation for fingerprint rules (XP006–XP008 proposed) and XP009 expectation changed (Q17).
 - In: deterministic ordering of findings.
 - Out: engine (Spec 018), policy (Spec 019).
 - Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
@@ -225,7 +225,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs).
+- In: sections: `policy` (default, per rule, agent vs human), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
 - Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
 - Starting point: `samples/.xping.yml` draft.
 
@@ -639,6 +639,7 @@ Central to precision for all diff rules, and fully testable without Roslyn.
 Run all enabled rules over the inputs, safely and deterministically, within the time budget.
 
 ### Scope
+- In: a per-test-change **class-under-test changed** flag (Q17): the class guessed from names and constructions (Spec 016 facts) is in the change set (Spec 011). Computed once, used by XP001–XP004 for message context and by XP009 (Spec 085).
 - In: rule registry (static list, no reflection scanning), input availability check (skip history rules with a diagnostic when no history), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
 - Out: policy (Spec 019), individual rules.
 
@@ -668,7 +669,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 ### Scope
 - In: policy resolution: rule default → config default → per rule → agent/human override; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
-- In: "test and production changed together" as a policy input (proposed: lowers severity, never blocks by default; Q17).
+- In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
 - Out: authorship detection (Spec 050) — consumes its output.
 
 ### Dependencies
@@ -978,7 +979,7 @@ The headline rule: flag tests that check less than before.
 - In: per paired test: assertion count drop, assertion weakened: on the same subject, a drop of one level or more (Spec 003), or a numeric parameter loosened past a ratio (tolerance, precision, call counts), assertion inside swallowed exception, whole-test assertion removal. Message names the removed assertion. History improvement: none required.
 - In: assertions on subjects that can't be paired fall back to counting per test.
 - Out: moves/renames (handled upstream by Spec 017).
-- Out: "expected value changed, same strength" (`Equal(42.50m, fee)` → `Equal(40.00m, fee)`) and updated snapshot files (`.verified.txt`). It is a separate signal, decided with Q17.
+- Out: "expected value changed, same strength" (`Equal(42.50m, fee)` → `Equal(40.00m, fee)`) and updated snapshot files (`.verified.txt`). That is XP009 (Spec 085, Q17).
 
 ### Dependencies
 003, 004, 017. Facts from 013.
@@ -1186,6 +1187,7 @@ The primary output: one comment per PR, updated in place, readable by reviewers.
 
 ### Scope
 - In: content layout for findings (summary line, blocked/warn, per-finding evidence, suppression syntax, feedback link per pre-spec §11.10), provider dialects (existing), body-size budget with truncation, upsert by hidden marker, delete/resolve when clean.
+- In: XP009 findings in their own "Expectations changed" section, grouped by class under test and capped (Q17).
 - In: no token, or a fork PR → skip posting with a note in the summary and log; never an error (Q8).
 - Out: fork-safe posting on GitHub (Spec 051), provider HTTP clients (exist).
 - Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only.
@@ -1580,6 +1582,42 @@ S
 
 ### Why separate
 New command with its own exit code; the detection half of history trust, independent of the write path.
+
+## Spec 085: Rule XP009 — Expectation Changed
+
+### Purpose
+Show reviewers every changed expected value and snapshot, so "the code changed and the test was edited to match" gets a human look (Q17). It is not a weakening: the assertion keeps its strength, only the expected value moves.
+
+### Scope
+- In: per paired test (Spec 017), an assertion on the same subject with the same strength level and a different expected-value fingerprint (Spec 003): `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)`.
+- In: changed snapshot files from the change set (Spec 011), matched by globs: defaults `**/*.verified.*`, `**/__snapshots__/**`, `**/*.snap`; configurable in `analysis.snapshots` (Spec 005). Added snapshots for new tests don't fire.
+- In: two messages, by whether the class under test changed in the same PR:
+  - Only the test changed: "Expectation changed with no change to `FeeCalculator`: was the old value wrong?"
+  - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
+- In: info by default; teams can raise it to warn or block in `.xping.yml`.
+- Out: judging whether the new value is right (no deterministic way).
+
+### Dependencies
+003, 004, 011, 013, 017, 018 (class-under-test flag).
+
+### Architectural decisions
+- Its own rule ID (XP009, Q19), not part of XP001, so teams set its policy separately.
+- Old and new values are shown only when both are literals and short; otherwise the message names the assertion.
+- Reporters put XP009 findings in their own "Expectations changed" section (Spec 035).
+
+### Complexity
+S
+
+### Acceptance Criteria
+- The `FeeCalculator` fixture (production and test changed) gives one info finding with "42.50 → 40.00"; the same test change without the production change gives the "only the test changed" message.
+- A changed `.verified.txt` for an existing test fires; a new snapshot for a new test doesn't.
+- A strength drop (`Equal` → `NotNull`) gives XP001, not XP009.
+
+### Risks
+- Noise in PRs that change many expectations on purpose (a pricing change touching 40 tests). The comment groups them by class under test and caps the list.
+
+### Why separate
+New rule with its own ID and policy, built on facts other rules already produce; small and testable on its own.
 
 ---
 
@@ -2097,7 +2135,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** every later spec can be built against fixtures.
 
 ### M1 — Engine in Batch Mode (weeks 2–5)
-- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 034, 059, 062.
+- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 059, 062.
 - **Deliverables:** `xping analyze` over local clones produces findings JSON for XP001–XP004; precision fixtures; text and JSON reporters.
 - **Exit:** batch mode runs on the demo repo and on 3 real OSS repos.
 
@@ -2187,9 +2225,9 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
 | Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
 | Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count first-attempt failures, flaky runs and final failures. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
-| Q17 | **Test + production changed together** — "treat differently" how: lower severity, different wording, or never block? Also decides the "expected value changed, same strength" signal and updated snapshot files (from Q9): flag them when only the test changed? | 019, 028–031 |
+| Q17 | ~~**Test + production changed together**~~ — **Decided 2026-11-29:** never lowers a weakening finding (XP001–XP004); it only adds context ("`FeeCalculator` also changed"). "Together" means the class under test changed. Changed expected values (same strength) and snapshot files get a new rule XP009 (Spec 085), info by default, with a message per case and its own PR-comment section. | 004, 005, 018, 019, 028, 035, 085 |
 | Q18 | **Agent vs human policy** — config shape, and what happens with "unknown" authorship? Signals are spoofable: can a policy ever be *lower* for humans? | 005, 019, 050 |
-| Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008. | 004, 033 |
+| Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008, and XP009 for expectation changed (Q17). | 004, 033, 085 |
 | Q20 | **XP005 and exit codes** — tests already failed the build. Does XP005 block, warn, or only annotate? | 032, 019 |
 | Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |
 | Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |
