@@ -1,6 +1,6 @@
 # Spec 001: Session Schema v1
 
-> Status: draft · 2026-11-30
+> Status: done · 2026-11-29 · built in #16 (model), #17 (signature), #18 (importer contract)
 > Scope settled in [`work-breakdown.md`](work-breakdown.md#spec-001-session-schema-v1) (PR #14). This file says exactly what to build.
 > Contract: [`schema/session.schema.json`](../../schema/session.schema.json). Projects: `Xping.Session`, `Xping.Evidence` (importer contract), `Xping.Core` (diagnostics).
 
