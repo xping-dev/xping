@@ -140,6 +140,7 @@ Until Spec 002 lands, the builder sets `key = fingerprint ?? fullyQualifiedName`
 |---|---|---|---|
 | `version` | integer | yes | `1`. |
 | `hash` | string | yes | 16 lowercase hex characters. |
+| `dialect` | enum | yes | Stack trace language: `dotnet`, `jvm`, `python`, `javascript`, or `none` (no frames read). |
 | `quality` | enum | yes | `full` (user frames found) or `degraded` (framework frames only, or no frames). |
 | `exceptionType` | string | | Copy of `failure.exceptionType`, trimmed. |
 | `site` | enum | | Copy of `failure.site`. Not part of the hash. |
@@ -152,7 +153,7 @@ Exactly: `failure.message`, `failure.stackTrace`, `environment.runner.name`. A t
 
 ## 4. Failure signature, version 1
 
-The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, moved to `Xping.Session` and written down here so other implementations can match it. Two changes against today's code: the stricter frame rule (step 3.1) and separator removal (step 4). The golden fixtures (§9) are the reference; this prose explains them.
+The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, moved to `Xping.Session` and written down here so other implementations can match it. Changes against today's code: frames read per dialect (step 3; today's rules become `dotnet`, made stricter so other languages' lines aren't read as .NET frames), the dialect in the canonical string, and separator removal (step 4). The golden fixtures (§9) are the reference; this prose explains them.
 
 **Input:** `outcome`, `failure.exceptionType`, `failure.message`, `failure.stackTrace`.
 
@@ -163,20 +164,27 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
    3. Whitespace runs become one space; trim.
    4. Quoted literals (`"…"`, `'…'`) with no digit, URI or path are copied through as they are, case kept. A quoted literal that is only a path becomes `"<path>"` (same quote). Other quoted literals are treated like the text around them.
    5. The text between literals has these replaced, in this order: GUIDs → `<guid>`; URIs → `<uri>`; paths (two or more segments, Windows or Unix) → `<path>`; ISO timestamps, dates, clock times → `<time>`; `0x…` and runs of 16+ hex digits → `<hex>`; numbers not part of an identifier (`Nullable`1`, `SHA256` stay) → `<num>`. Then it is lowercased (invariant).
-3. **Frames** from the stack trace:
-   1. A frame line, after trimming, is: a frame word, an identifier with a dot, a .NET argument list, then nothing or a location ending `:<word> <number>`. Other lines are skipped.
-      - **Frame word:** one of the words .NET uses for "at" in its localized traces (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `위치`). The list is part of version 1; a fixture covers each. This keeps source lines out, such as Python's `return self.session.request(method, url)`.
-      - **.NET argument list:** `()`, or comma-separated `<type> <name>` pairs (`(String s, Int32& n)`). This keeps Java frames out: `(FooTest.java:42)`, `(Native Method)` and `(Unknown Source)` aren't type-name pairs.
-   2. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) are rewritten to the declared method. Generic arity stays.
-   3. A frame is a framework frame if it starts with one of the roots in `FrameworkNamespaces` (assertion and mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_`).
-   4. Keep the first 5 user frames. If there are none, keep the first 5 framework frames and mark the result degraded.
+3. **Frames** from the stack trace. Xping reads JUnit from any language, so frames are read per **dialect**. Each dialect turns its own trace format into language-neutral frame strings without paths to the machine, line numbers or columns. Everything else in the algorithm is shared.
+   1. **Pick the dialect:** the first trace line (after trimming) that matches a dialect's frame pattern decides; only that dialect's lines are then read. Patterns are tried in the order of the table below. A trace no dialect matches gets `dialect: none` and no frames.
+   2. **Read frames** with that dialect's rules:
+
+      | Dialect | Frame line | Frame string | Framework roots (examples; full list in code) |
+      |---|---|---|---|
+      | `dotnet` | A localized "at" word (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `위치`), an identifier with a dot, a .NET argument list (`()` or `<type> <name>` pairs), then nothing or a location ending `:<word> <number>`. | `Namespace.Type.Method(args)`. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) rewritten to the declared method; generic arity kept. | Assertion/mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_` (today's `FrameworkNamespaces`). |
+      | `jvm` (Java, Kotlin, Scala) | `at <qualified.method>(<File>:<line>)`, `(Native Method)` or `(Unknown Source)`; no space before `(`. Reading stops at the first `Caused by:`; `... N more` is skipped. | `pkg.Class.method`. Module prefixes (`java.base/`, `app//`) dropped; lambda ordinals (`lambda$add$0` → `add`) and anonymous-class ordinals (`Foo$1` → `Foo`) rewritten. | `java.`, `javax.`, `jdk.`, `sun.`, `com.sun.`, `kotlin.`, `scala.`, `org.junit.`, `junit.`, `org.opentest4j.`, `org.assertj.`, `org.hamcrest.`, `org.mockito.`, `io.mockk.`, `org.testng.`, `io.kotest.`, `org.spockframework.`, `org.gradle.`, `org.apache.maven.surefire.` |
+      | `python` | Traceback `File "<path>", line <n>, in <function>`, or pytest's `<path>.py:<n>: in <function>`. pytest's closing `<path>.py:<n>: <ExceptionType>` line counts as a frame with no function. | `<path>:<function>`, path normalized (below). | Paths under `site-packages/`, `dist-packages/`, the standard library (`lib/python3.*/`, `<frozen …>`), `_pytest/`, `pluggy/`, `unittest/`. |
+      | `javascript` (Node/V8: jest, mocha, vitest) | `at <function> (<path>:<line>:<col>)`, `at <path>:<line>:<col>`, with optional `async ` / `new `. | `<path>:<function>`, path normalized; `Object.<anonymous>` and missing names become `<anonymous>`. | Paths under `node_modules/`, `node:` and `internal/` built-ins. |
+
+   3. **Path normalization** (`python`, `javascript`): `\` becomes `/`; `file://` is dropped. A path under the repository root (`ImportContext.RepositoryRoot`, §7) is made repo-relative. Otherwise only its last three segments are kept, so checkout locations (`/home/runner/work/r/r/…`, `/builds/g/r/…`, `D:\a\1\s\…`) don't change the hash.
+   4. A frame is a framework frame if it matches one of its dialect's roots.
+   5. Keep the first 5 user frames. If there are none, keep the first 5 framework frames and mark the result degraded.
 4. **Separators:** U+001E and U+001F are removed from the exception type, the normalized message and each frame, so step 6 can't collide.
 5. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`.
-6. **Canonical string:** `("timeout" US, if outcome is timeout)` + exceptionType + US + message + US + frames joined by RS, where US = U+001F and RS = U+001E.
+6. **Canonical string:** dialect + US + `("timeout" US, if outcome is timeout)` + exceptionType + US + message + US + frames joined by RS, where US = U+001F and RS = U+001E.
 7. **Hash:** SHA-256 over UTF-8; the first 8 bytes as lowercase hex.
-8. **Quality:** `full` when user frames were found; otherwise `degraded`. Non-.NET traces (Python, Java) yield no frames under step 3.1 and come out `degraded`, so they match on exception type and message only.
+8. **Quality:** `full` when user frames were found; otherwise `degraded`. A trace in a language with no dialect yet (Go, Ruby, PHP…) gets `dialect: none` and `degraded`, so it matches on exception type and message only. It still works, just more coarsely.
 
-**Versioning.** Signatures are compared only within one `version`. Any change to steps 1–8, the frame words or the framework roots bumps the version. Stored hashes are never rewritten. After a bump, older history stops matching until new runs build up.
+**Versioning.** Signatures are compared only when `version` and `dialect` are both equal. Adding a dialect does **not** bump the version: only that language's traces change, from `none` to the new dialect, and other languages' history keeps matching. Any change to the shared steps or to an existing dialect's rules or roots bumps the version. Stored hashes are never rewritten. After a bump, older history stops matching until new runs build up.
 
 **Removed with this:** the "unsignable" hash that mixed in the test fingerprint, `errorMessageHash`, `stackTraceHash`, and `ITestIdentityGenerator.GenerateErrorMessageHash` / `GenerateStackTraceHash`.
 
@@ -191,7 +199,7 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
 - An unknown value in a **required** enum (from a newer minor):
   - `outcome`, `attempt.origin`, `identity.keyKind` → the execution is skipped with XPD004. Guessing a value could turn a failure into a pass or mix histories.
   - `state` → read as `partial`, the cautious reading.
-  - `run.provider` → `run` is dropped; `environment.keySource` → read as `auto`; `signature.quality` → read as `degraded`.
+  - `run.provider` → `run` is dropped; `environment.keySource` → read as `auto`; `signature.quality` → read as `degraded`; `signature.dialect` → the signature is dropped (it can't be compared).
 - The writer emits `1.0` only.
 
 ## 6. No backward compatibility
@@ -211,13 +219,14 @@ public interface IEvidenceImporter
     Task<ImportResult> ImportAsync(string path, ImportContext context, CancellationToken cancellationToken);
 }
 
-public sealed record ImportContext(RunContext? Run, SessionEnvironment Environment, TimeProvider Clock);
+public sealed record ImportContext(RunContext? Run, SessionEnvironment Environment, string? RepositoryRoot, TimeProvider Clock);
 
 public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
 - **Stamping, field by field:** for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). `Run` is null in local runs, so the file's `run`, if any, is kept. `environment.key` and `keySource` are rebuilt after the merge.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
+- **`RepositoryRoot`** is the checkout root (the git work tree), used only for path normalization in signatures (§4 step 3.3). The SDK passes its own `RepositoryRoot` lookup.
 - **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` is a UUIDv5 (fixed Xping namespace) over the SHA-256 of the file's bytes plus the index of the session within the file. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
 - **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. The command maps an `error` on an input to exit code 2.
@@ -250,9 +259,10 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 | `samples/sessions/v1/partial.json` | `state: partial`. |
 | `samples/sessions/v1/future-minor.json` | `schemaVersion: "1.7"` with unknown properties, an unknown optional enum value and an unknown `outcome`. Not schema-valid by design. |
 | `samples/sessions/v1/future-major.json` | `schemaVersion: "2.0"`. |
-| `samples/signatures/dotnet/*.json` | One file per case (and one trace per localized frame word), `{ input: { outcome, exceptionType, message, stackTrace }, expected: { hash, quality } \| null }`. Real failures from xUnit, NUnit and MSTest: assertion failure, NRE, async trace with `--- End of stack trace ---`, de-DE localized trace, Windows CRLF, framework-only trace, timeout. |
-| `samples/signatures/other/*.json` | A Python traceback (incl. indented source lines that call methods) and a Java trace (incl. `Native Method`), both `degraded`; a message containing U+001F; no type, message or trace (`null`). |
-| `samples/signatures/pairs.json` | Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
+| `samples/signatures/<dialect>/*.json` | One folder per dialect (`dotnet`, `jvm`, `python`, `javascript`). Each file is one case, `{ input: { outcome, exceptionType, message, stackTrace }, expected: { hash, quality } \| null }`. Real failures from xUnit, NUnit and MSTest: assertion failure, NRE, async trace with `--- End of stack trace ---`, de-DE localized trace, Windows CRLF, framework-only trace, timeout. |
+| | Per dialect, real failures from its runners: **dotnet** xUnit, NUnit, MSTest (assertion failure, NRE, async trace with `--- End of stack trace ---`, one trace per localized "at" word, Windows CRLF, framework-only trace, timeout); **jvm** JUnit 5 via Surefire and Gradle, Kotlin with lambdas, a `Caused by:` chain, `Native Method`; **python** pytest default and `--tb=short`, a unittest traceback, indented source lines that call methods; **javascript** jest, mocha, vitest, async frames, `Object.<anonymous>`. |
+| `samples/signatures/none/*.json` | A Go and a Ruby trace (`dialect: none`, `degraded`); a message containing U+001F; no type, message or trace (`null`). |
+| `samples/signatures/pairs.json` | Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine, checkout root) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
 
 Update `samples/README.md`.
 
@@ -274,8 +284,11 @@ Projects mirror `src/`. Names are behaviours.
 - `NoPlaceholderIsWrittenForAnUnknownValue`: a model with no optional values serializes with no optional properties.
 - `EverySignatureFixtureHashesAsExpected`
 - `EquivalentFailuresShareASignature` / `DifferentFailuresGetDifferentSignatures` (from `pairs.json`)
-- `ANonDotnetTraceGivesADegradedSignature` (Python and Java)
+- `EachDialectIsRecognizedFromItsOwnTrace`
+- `NoDialectReadsAnotherLanguagesLines` (Java and JS `at` lines aren't .NET frames, Python source lines aren't frames)
+- `ATraceInAnUnknownLanguageGivesNoneAndDegraded`
 - `EveryLocalizedFrameWordIsRecognized`
+- `TheCheckoutLocationDoesntChangeTheHash` (python, javascript)
 - `SeparatorCharactersInAMessageDontChangeTheCanonicalForm`
 - `AFailureWithNothingToSignHasNoSignature`
 - `SchemaVersionInCodeMatchesTheSchemaFile` (exists; update to the string form)
@@ -298,7 +311,7 @@ Schema validation needs a JSON Schema 2020-12 validator in the test project only
 |---|---|
 | `schema/session.schema.json` | Rewrite to §3; no `TODO(spec)`; `$id` stays `urn:xping:schema:session:v1`. `schema/README.md`: version rule as in §5. |
 | `Xping.Session/Models` | Reshape to §3. Renames: `EnvironmentInfo` → `SessionEnvironment`, `PullRequestContext` → `RunContext` (+ `PullRequestInfo`), `RetryMetadata` → `Attempt`, new `Failure`, `FailureSignature`, `TimeoutBudget`, `RunnerClass`, `JobIdentity`, `RunnerInfo`. Delete `QuickStatistics`, `AssemblyStatistics`, `TestMetadata`, `TestOrchestrationRecord`, `PrecedingTestRecord`, `TimeoutBudgetSource`, `TestSessionState.Initial`. Builders follow. |
-| `Xping.Session/Signatures` (new) | `FailureSignatureBuilder` (public: the SDK and importers call it), moved from `Xping.Core/Signatures`. `SHA256.Create().ComputeHash` for netstandard2.0. `MessageNormaliser`, `StackFrameExtractor`, `StackFrameLookup`, `FrameworkNamespaces` stay in `Diagnostics`; `StackFrameExtractor` gets the frame rule of §4 step 3.1. |
+| `Xping.Session/Signatures` (new) | `FailureSignatureBuilder` (public: the SDK and importers call it), moved from `Xping.Core/Signatures`. `SHA256.Create().ComputeHash` for netstandard2.0. `MessageNormaliser`, `StackFrameExtractor`, `StackFrameLookup`, `FrameworkNamespaces` stay in `Diagnostics`; `StackFrameExtractor` becomes one frame reader per dialect (§4 step 3); `FrameworkNamespaces` becomes the `dotnet` roots. |
 | `Xping.Session/Identity` | Drop the hash methods and the `fingerprint:parameterHash` mixing; add the interim key rule (`TODO(spec 002)`). |
 | `Xping.Session/Serialization` | `SessionDocument` version parsing per §5; delete `LegacySessionImporter` and `tests/…/Serialization/TestData/afbba725-….json`; duration and timestamp converters. |
 | `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. |
