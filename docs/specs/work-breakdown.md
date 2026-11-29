@@ -227,8 +227,9 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
-- Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
+- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17), `overrides` (path-scoped policy, Q25).
+- In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
+- Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
 
 ### Dependencies
@@ -257,10 +258,11 @@ Read by `check`, `record`, `compact`, `init`. Public contract with its own schem
 Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It is a public contract teams will query (pre-spec §5).
 
 ### Scope
-- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: lifetime counters and the rolling window, Q14).
+- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>-<job>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: lifetime counters and the rolling window, Q14).
 - In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. Outcome per run (Q16): `pass`, `fail` (the final attempt failed) or `flaky` (failed, then passed on a re-run); each attempt keeps its origin, duration and failure signature. No raw messages, stack traces, machine names, custom properties or descriptions. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
 - In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
-- In: run file naming, uniqueness (re-runs of the same pipeline), immutability.
+- In: run file naming, uniqueness (re-runs of the same pipeline; several jobs recording the same commit in a monorepo, Q25), immutability.
+- In: one history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix. A run file holds only the tests that ran: a missing test means "not run", never "skipped" or "deleted".
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002, Q2).
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
   - **Lifetime counters**, exact and never pruned: runs, first-attempt failures, flaky runs, final failures, runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
@@ -675,7 +677,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
@@ -1046,7 +1048,7 @@ Independent rule; its history half can ship later than its detection half.
 Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
-- In: skip added, test deleted without a replacement (per Spec 017), commented out; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
+- In: skip added, test deleted without a replacement (per Spec 017), commented out — all from the source diff. A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
 - Out: reading PR descriptions (needs provider API; proposed: skip reason only in v1).
 
 ### Dependencies
@@ -1355,7 +1357,7 @@ Different input selection and UX from CI mode; agent-facing.
 Append a default-branch run to history.
 
 ### Scope
-- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
+- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; one run file per job, so several jobs can record the same commit (Q25); group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
 - Starting point: `RecordCommand` stub.
 
 ### Dependencies
@@ -2261,7 +2263,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q22 | ~~**JSON contract versioning**~~ — **Decided 2026-11-29:** additive-only within a major (`schemaVersion` `major.minor`); readers ignore unknown fields/kinds and accept unknown enum values. Breaking changes are a new major and file, only with a CLI major; the CLI writes only the latest. Generic finding fields always suffice to show a finding; rule data in `evidence[].data`. A CI test checks additions only. Skills declare their major. | 007, 044 |
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
 | Q24 | ~~**30 s budget scope**~~ — **Decided 2026-11-29:** the whole `xping check` process, start to exit, incl. history fetch, import and posting; not the test run, `capture` re-runs or download. Typical PR (provisional): 40 files, 15 test files, 5 000-test repo, a year of history; Spec 065 measures the real p90. Per-stage targets summing to 27 s; over budget prints timings, never fails; CI benchmark fails past 1.5× a stage target. | 006, 011, 038, 065 |
-| Q25 | **Monorepos** — one `.xping.yml` at the root or per project? Per-project history? | 005, 006 |
+| Q25 | ~~**Monorepos**~~ — **Decided 2026-11-29:** one `.xping.yml` at the root with path-scoped `overrides`; nested files are ignored with a diagnostic, so policy can't be escaped per folder. One history branch per repo; run files named per job; a test missing from a run means "not run", never skipped or deleted. | 005, 006, 019, 030, 040 |
 | Q26 | **Paid code in a private repo** — the CLI needs an extension point to load it (plugin assemblies? separate binary?). Not designed. | 075, 076 |
 | Q27 | **Weakening outside test code** — CI filter changes (`--filter`, `continue-on-error`, coverage thresholds) also weaken the safety net. In scope? | future rule spec |
 | Q28 | **PR description claims** — XP003 "verifies flaky claims", but the claim is often in the PR text, not the code. Reading it needs the provider API. In v1? | 030 |
