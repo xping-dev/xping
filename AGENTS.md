@@ -4,7 +4,7 @@ Instructions for coding agents (and people) working in this repo. Keep it short:
 
 ## What this is
 
-`xping` is an open-source (MIT), CI-native CLI. It detects when tests are weakened (assertions removed, timeouts loosened, tests skipped, class under test mocked) and backs findings with execution history stored in the customer's own repo. Source of truth for requirements: `docs/specs/xping-redesign-prespec.md`. Migration status: `docs/specs/migration-plan.md`.
+`xping` is an open-source (MIT), CI-native CLI. It detects when tests are weakened (assertions removed, timeouts loosened, tests skipped, class under test mocked) and backs findings with execution history stored in the customer's own repo. Source of truth for requirements: `docs/specs/xping-redesign-prespec.md`. Migration status: `docs/specs/migration-plan.md`. Specs: index in `docs/specs/work-breakdown.md`; each spec's file is `docs/specs/<section>/NNN-name.md`.
 
 Nothing is released yet. There is no compatibility contract: rename, reshape or delete APIs freely. No `[Obsolete]` shims. **Exception:** `schema/*.json` and the files they describe become a public contract at the first release (additive within a major). Nothing from the pilot is kept readable: no reader for old SDK session files, no migration. Change the SDK instead.
 
@@ -75,4 +75,5 @@ Enforced by `.editorconfig` and `Directory.Build.props` (`AnalysisMode=All`, war
 - Each spec is built on a feature branch off `main` (`feat/spec-001-session-schema`). If the spec has phases, each phase gets its own branch off the feature branch (`phase/spec-001-session-schema/1-model`; git can't nest a branch under another branch's name) and a PR into the feature branch. The feature branch merges into `main` only when the whole spec is done and its acceptance criteria pass.
 - Every phase PR leaves the feature branch building with its tests passing, so the feature branch is green at every merge and `main` is green when it lands.
 - Code that diverges from a spec updates the spec in the same PR.
+- Spec files live in `docs/specs/<section>/`, where `<section>` matches the spec's section in `work-breakdown.md`. Write a spec's file only when work on it starts, and link it from its section there. The number is the ID: moving a file never renumbers it. A spec that needs more than one file becomes a folder `NNN-name/` with a `README.md`.
 - Never commit secrets, `bin/`, `obj/`, `artifacts/` or `.xping/`.
