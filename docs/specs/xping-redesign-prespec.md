@@ -263,7 +263,7 @@ Why not Go/Rust: they're the norm for OSS CI tools and Rust has the best tree-si
 | | Setup/audit as a paid service |
 
 - Paid features unlocked by a **signed license file validated offline** — no phone-home, keeps R2.
-- Now: keep MIT for the core; register the "Xping" trademark and publish a short trademark policy (MIT says nothing about names); add a CLA or clear contribution policy before outside contributions (MIT has no contribution clause); keep paid code in a separate private repo from day one.
+- Now: keep MIT for the core; register the "Xping" trademark and publish a short trademark policy (MIT says nothing about names); add a CLA or clear contribution policy before outside contributions (MIT has no contribution clause); keep paid code in a separate private repo from day one. No runtime plugins: dashboard and audit reports are separate tools over the public history and JSON contracts; paid rule packs ship as a paid build (`xping-pro`) composed from the OSS packages.
 - Middle option for paid source-available parts: Functional Source License, MIT-future variant (FSL-1.1-MIT, converts to MIT after 2 years) — not OSI open source, so never for the core.
 - Build no paid features until ~10 teams run the free CLI.
 

@@ -650,7 +650,7 @@ Run all enabled rules over the inputs, safely and deterministically, within the 
 
 ### Scope
 - In: a per-test-change **class-under-test changed** flag (Q17): the class guessed from names and constructions (Spec 016 facts) is in the change set (Spec 011). Computed once, used by XP001–XP004 for message context and by XP009 (Spec 085).
-- In: rule registry (static list, no reflection scanning), input availability check (skip history rules with a diagnostic when no history), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
+- In: rule registry (static list, no reflection scanning). The engine takes its rule list from the caller; the list is built in one place in `Xping.Cli` (the composition root). That is the only extension point: a paid build adds rules there (Q26). No plugin loading, no `IRule` discovery. input availability check (skip history rules with a diagnostic when no history), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
 - Out: policy (Spec 019), individual rules.
 
 ### Dependencies
@@ -2147,8 +2147,8 @@ Compact format: these are not needed for the kill-criteria milestone.
 | 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID) |
 | 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints |
 | 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`) |
-| 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home | — | M | Paid code lives in a private repo: needs a plugin/extension point in the CLI (Q26) |
-| 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports | 006, 075 | XL | Only after ~10 active teams (pre-spec §10) |
+| 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI | — | M | Paid build composed from the OSS projects (as NuGet packages) plus paid rules, with its own composition root; no runtime plugins (Q26) |
+| 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
 | 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
 | ~~079~~ | ~~Opt-in Anonymous Findings Counts~~ | **Dropped (Q6).** Replaced by `xping stats` (Spec 083), shared by hand | — | — | Number retired |
@@ -2264,7 +2264,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
 | Q24 | ~~**30 s budget scope**~~ — **Decided 2026-11-29:** the whole `xping check` process, start to exit, incl. history fetch, import and posting; not the test run, `capture` re-runs or download. Typical PR (provisional): 40 files, 15 test files, 5 000-test repo, a year of history; Spec 065 measures the real p90. Per-stage targets summing to 27 s; over budget prints timings, never fails; CI benchmark fails past 1.5× a stage target. | 006, 011, 038, 065 |
 | Q25 | ~~**Monorepos**~~ — **Decided 2026-11-29:** one `.xping.yml` at the root with path-scoped `overrides`; nested files are ignored with a diagnostic, so policy can't be escaped per folder. One history branch per repo; run files named per job; a test missing from a run means "not run", never skipped or deleted. | 005, 006, 019, 030, 040 |
-| Q26 | **Paid code in a private repo** — the CLI needs an extension point to load it (plugin assemblies? separate binary?). Not designed. | 075, 076 |
+| Q26 | ~~**Paid code in a private repo**~~ — **Decided 2026-11-29:** no runtime plugins (they would freeze `IRule` and the facts model as public API and load DLLs in CI). Dashboard and audit reports are separate tools over public contracts. Rule packs ship in a paid build `xping-pro`, composed in the private repo from the OSS packages plus paid rules, with the license check. v1 only keeps rule registration in one place in `Xping.Cli`. Built after ~10 teams. | 018, 075, 076 |
 | Q27 | **Weakening outside test code** — CI filter changes (`--filter`, `continue-on-error`, coverage thresholds) also weaken the safety net. In scope? | future rule spec |
 | Q28 | **PR description claims** — XP003 "verifies flaky claims", but the claim is often in the PR text, not the code. Reading it needs the provider API. In v1? | 030 |
 | Q29 | **`capture` exit codes** — it passes through the wrapped command's exit code, so 1 means "tests failed", not Xping's "Blocked". Document it as an exception in `exit-codes.md`, or map test failures to a new code? | 080 |
