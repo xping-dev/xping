@@ -2,7 +2,7 @@
 
 > Status: draft · 2026-11-27 · all open questions (Q1–Q30) decided 2026-11-29
 > Source: [`xping-redesign-prespec.md`](xping-redesign-prespec.md) (the "pre-spec"). Current repo state: [`migration-plan.md`](migration-plan.md).
-> This file splits the pre-spec into implementation specs. It does not specify behaviour in detail. Each `Spec NNN` below becomes its own file under `docs/specs/` before an agent implements it.
+> This file splits the pre-spec into implementation specs. It does not specify behaviour in detail. Each `Spec NNN` below gets its own file when work on it starts, in the folder for its section (`foundations/`, `core/`, `user-facing/`, `integrations/`, `migration/`, `validation/`, `optional/`), and its section here links to it.
 
 ## Executive Summary
 
@@ -67,7 +67,7 @@ Freeze the canonical data model that importers write, history stores and rules r
   execution: identity, target, attempt, outcome, durationMs, startedAt, timeoutBudget, failure
   failure:   exceptionType, message, stackTrace, site, signature
   ```
-- Detailed spec: [`001-session-schema.md`](001-session-schema.md).
+- Detailed spec: [`foundations/001-session-schema.md`](foundations/001-session-schema.md).
 - In: **versioning** as in Q22: `schemaVersion` is `major.minor` (`"1.0"`), additive only within a major. Readers refuse a newer major and read a newer minor, ignoring unknown fields and enum values.
 - In: durations as `…Ms` numbers, not .NET `TimeSpan` strings; camelCase enum values.
 - In: **`state`**: `complete | partial`. Spec 023 uses `partial` to spot a crashed shard.
