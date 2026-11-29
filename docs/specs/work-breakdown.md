@@ -190,7 +190,9 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 ### Scope
 - In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
 - In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
-- In: rule ID registry rules (never reused), ID allocation for fingerprint rules (XP006–XP008 proposed) and XP009 expectation changed (Q17).
+- In: rule IDs (Q19, decided): flat sequential `XPnnn`, never reused or renumbered; the number only says when a rule was added. Grouping comes from a `category` in rule metadata, not from ID ranges. Allocation: XP001–XP004 `weakening`, XP005 `triage`, XP006 `fingerprint-duplicated`, XP007 `fingerprint-changed`, XP008 `fingerprint-missing` (category `fingerprint`), XP009 `expectation-changed` (category `review`, Q17). A later fingerprint rule takes the next free number (e.g. XP016) with category `fingerprint`.
+- In: rule metadata: ID, slug, category, default level. The ID is the only key in config and suppressions; the slug appears only in output and docs.
+- In: diagnostics (tool messages such as "fingerprint must be a string literal" or "unsafe case name") use their own prefix `XPDnnn`: never findings, never blocking, never suppressible, and they don't use up rule IDs.
 - In: deterministic ordering of findings.
 - Out: engine (Spec 018), policy (Spec 019).
 - Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
@@ -225,7 +227,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
+- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17).
 - Out: policy evaluation (Spec 019), monorepo multi-config (Q25).
 - Starting point: `samples/.xping.yml` draft.
 
@@ -667,7 +669,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per rule → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
@@ -1254,7 +1256,7 @@ No HTTP and no tokens; a different output per provider from comments.
 Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 
 ### Scope
-- In: SARIF 2.1.0 with rule metadata from the registry, locations, suppressions as SARIF suppressions.
+- In: SARIF 2.1.0 with rule metadata from the registry (slug as `name`, category in `properties.tags`, Q19), locations, suppressions as SARIF suppressions.
 
 ### Dependencies
 007, 046 (rule metadata).
@@ -1469,7 +1471,7 @@ Revisit only if a full-repo audit command is added later.
 Rule pages (XP001…), `.xping.yml` reference and command reference generated from code, pulled by `xping-dev/docs` (Q6 of migration plan).
 
 ### Scope
-- In: rule metadata (title, rationale, examples, suppression) in code; generator writes `docs/reference/rules/*.md`, `config.md`, `commands.md`; a test fails when generated docs are stale.
+- In: rule metadata (ID, slug, category, title, rationale, examples, suppression) in code; rule pages and the index grouped by category (Q19); diagnostics (`XPDnnn`) listed on their own page; generator writes `docs/reference/rules/*.md`, `config.md`, `commands.md`; a test fails when generated docs are stale.
 
 ### Dependencies
 004, 005, CLI commands.
@@ -2231,7 +2233,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count first-attempt failures, flaky runs and final failures. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
 | Q17 | ~~**Test + production changed together**~~ — **Decided 2026-11-29:** never lowers a weakening finding (XP001–XP004); it only adds context ("`FeeCalculator` also changed"). "Together" means the class under test changed. Changed expected values (same strength) and snapshot files get a new rule XP009 (Spec 085), info by default, with a message per case and its own PR-comment section. | 004, 005, 018, 019, 028, 035, 085 |
 | Q18 | ~~**Agent vs human policy**~~ — **Decided 2026-11-29:** `policy.agents` is an overlay that can only raise levels (a lower entry is exit 2). `human` and `unknown` get the base policy, the trusted minimum. A PR is `agent` if any commit has an agent signal. Output names the policy and signals. `check --local --agent` for skills. | 005, 019, 039, 044, 050 |
-| Q19 | **Rule IDs for fingerprint rules** — "XP0xx" is unassigned. Proposed XP006–XP008, and XP009 for expectation changed (Q17). | 004, 033, 085 |
+| Q19 | ~~**Rule IDs for fingerprint rules**~~ — **Decided 2026-11-29:** flat sequential IDs, never reused: XP006 fingerprint-duplicated, XP007 fingerprint-changed, XP008 fingerprint-missing, XP009 expectation-changed. Grouping by a `category` in rule metadata (docs, SARIF, `policy.categories`), not by ID ranges. The ID is the only key in config and suppressions. Diagnostics use `XPDnnn`. | 004, 005, 019, 033, 037, 046, 085 |
 | Q20 | **XP005 and exit codes** — tests already failed the build. Does XP005 block, warn, or only annotate? | 032, 019 |
 | Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |
 | Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |

@@ -49,7 +49,9 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | XP003 | test-skipped / deleted | No; history verifies "flaky" claims ("0 failures in 380 runs — not flaky") |
 | XP004 | sut-mocked (class under test replaced by mock) | No |
 | XP005 | failure triage: flaky vs real regression (replaces planned `xping triage`) | Yes (or same-PR reruns) |
-| XP0xx | fingerprint-duplicated / fingerprint-changed / test-missing-fingerprint | No |
+| XP006 | fingerprint-duplicated | No |
+| XP007 | fingerprint-changed | No |
+| XP008 | fingerprint-missing | No |
 | XP009 | expectation-changed (expected value or snapshot changed, same strength); info, for human review | No |
 | opt. | mutation-score drop on changed tests (Stryker `--since`) | No |
 
