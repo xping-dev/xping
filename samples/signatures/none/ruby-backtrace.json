@@ -1,0 +1,15 @@
+{
+  "source": "Captured from Ruby 2.6: no dialect yet.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "KeyError",
+    "message": "key not found: :price",
+    "stackTrace": "KeyError: key not found: :price\n\tcart.rb:3:in `fetch'\n\tcart.rb:3:in `block in total'\n\tcart.rb:3:in `each'\n\tcart.rb:3:in `inject'\n\tcart.rb:3:in `total'\n\tcart.rb:6:in `test_total'\n\tcart.rb:9:in `<main>'"
+  },
+  "expected": {
+    "dialect": "none",
+    "hash": "8729be2590e2d7b6",
+    "quality": "degraded",
+    "frames": []
+  }
+}

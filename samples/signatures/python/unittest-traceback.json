@@ -1,0 +1,20 @@
+{
+  "source": "Captured from python3 -m unittest (CPython 3.13); the checkout path rewritten to a GitHub runner's.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "shop.payments.PaymentError",
+    "message": "refund failed for pay_8812",
+    "stackTrace": "Traceback (most recent call last):\n  File \"/home/runner/work/shop/shop/tests/test_orders.py\", line 8, in test_cancel_refunds\n    service.cancel({\"id\": 7, \"payment_id\": \"pay_8812\"})\n    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/shop/shop/shop/orders.py\", line 9, in cancel\n    return self.payments.refund(order[\"payment_id\"])\n           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/shop/shop/shop/payments.py\", line 7, in refund\n    raise PaymentError(f\"refund failed for {payment_id}\")\nshop.payments.PaymentError: refund failed for pay_8812\n",
+    "repositoryRoot": "/home/runner/work/shop/shop"
+  },
+  "expected": {
+    "dialect": "python",
+    "hash": "992f92fbec38feb8",
+    "quality": "full",
+    "frames": [
+      "tests/test_orders.py:test_cancel_refunds",
+      "shop/orders.py:cancel",
+      "shop/payments.py:refund"
+    ]
+  }
+}

@@ -2,13 +2,11 @@
 // Copyright (c) Xping
 
 using System.Globalization;
-using Xping.Core.Signatures;
 using Xping.Core.Statistics;
 using Xping.Core.Triage.Indexes;
 using Xping.Core.Triage.Model;
 using Xping.Session.Models;
 using Xping.Session.Models.Executions;
-using FailureSignature = Xping.Core.Signatures.FailureSignature;
 
 namespace Xping.Core.Triage.Providers;
 
@@ -411,7 +409,7 @@ internal sealed class FailureModeProvider : IFindingProvider
         IReadOnlyList<SignatureGroup> clusters = FindClusters(context);
 
         var clustered = new HashSet<string>(
-            clusters.Select(c => c.Signature.Hash), StringComparer.Ordinal);
+            clusters.Select(c => c.Signature.Key), StringComparer.Ordinal);
 
         foreach (SignatureGroup cluster in clusters)
             candidates.Add(SharedFailure(context, cluster));
@@ -459,9 +457,9 @@ internal sealed class FailureModeProvider : IFindingProvider
     {
         List<SignatureGroup> clusters = [];
 
-        foreach (string hash in context.Signatures.Hashes)
+        foreach (string key in context.Signatures.Keys)
         {
-            SignatureGroup? group = context.Signatures.GroupFor(hash);
+            SignatureGroup? group = context.Signatures.GroupFor(key);
             if (group == null)
                 continue;
 
@@ -484,7 +482,7 @@ internal sealed class FailureModeProvider : IFindingProvider
             int byMembers = right.Fingerprints.Count.CompareTo(left.Fingerprints.Count);
             return byMembers != 0
                 ? byMembers
-                : string.CompareOrdinal(left.Signature.Hash, right.Signature.Hash);
+                : string.CompareOrdinal(left.Signature.Key, right.Signature.Key);
         });
 
         return clusters;
@@ -524,7 +522,7 @@ internal sealed class FailureModeProvider : IFindingProvider
                 reference.FullyQualifiedName,
                 failures,
                 judged.Count(run => run.Failed &&
-                    context.Signatures.Of(run)?.Hash == cluster.Signature.Hash),
+                    context.Signatures.Of(run)?.Key == cluster.Signature.Key),
                 judged.Count));
 
             // The cluster takes its worst member's unreliability rather than their average. One
@@ -734,7 +732,7 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         int sessionsWithFailures = failures.Select(f => f.Session.SessionId).Distinct().Count();
         RerunCounts rerun = Rerun(context, fingerprint, clustered);
-        List<FailureExemplar> exemplars = [.. Spread(failures, SignatureHashOf(context))
+        List<FailureExemplar> exemplars = [.. Spread(failures, SignatureKeyOf(context))
             .Select(e => ToExemplar(context, e))];
 
         ContrastExecution? contrast = Contrast(considered);
@@ -1050,9 +1048,9 @@ internal sealed class FailureModeProvider : IFindingProvider
         if (!reference.Failed)
             return Discount.None;
 
-        FailureSignature? signature = context.Signatures.Of(reference);
+        TriageSignature? signature = context.Signatures.Of(reference);
 
-        return signature != null && clustered.Contains(signature.Hash)
+        return signature != null && clustered.Contains(signature.Key)
             ? Discount.Clustered
             : Discount.None;
     }
@@ -1068,14 +1066,14 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         foreach (ExecutionRef reference in failures)
         {
-            FailureSignature? signature = context.Signatures.Of(reference);
+            TriageSignature? signature = context.Signatures.Of(reference);
             if (signature == null)
                 continue;
 
-            if (!counted.TryGetValue(signature.Hash, out List<ExecutionRef>? carrying))
+            if (!counted.TryGetValue(signature.Key, out List<ExecutionRef>? carrying))
             {
                 carrying = [];
-                counted[signature.Hash] = carrying;
+                counted[signature.Key] = carrying;
             }
 
             carrying.Add(reference);
@@ -1086,7 +1084,7 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         foreach (SignatureOccurrence occurrence in context.Signatures.SignaturesOf(fingerprint))
         {
-            if (!counted.TryGetValue(occurrence.Signature.Hash, out List<ExecutionRef>? carrying))
+            if (!counted.TryGetValue(occurrence.Signature.Key, out List<ExecutionRef>? carrying))
                 continue;
 
             // Whether the mode is new is asked of every failure, discounted or not: a mode whose
@@ -1141,7 +1139,7 @@ internal sealed class FailureModeProvider : IFindingProvider
         cluster.Fingerprints.Max(context.Tests.OldestVerdictSessionOf);
 
     private static SignatureView ToView(
-        FailureSignature signature,
+        TriageSignature signature,
         int occurrences,
         int oldestSessionIndex,
         DateTime? firstSeenAt,
@@ -1171,8 +1169,8 @@ internal sealed class FailureModeProvider : IFindingProvider
             // and saying otherwise would be the report inventing history it does not have.
             appearedSessionIndex < firstRunSessionIndex);
 
-    private static Func<ExecutionRef, string> SignatureHashOf(AnalysisContext context) =>
-        reference => context.Signatures.Of(reference)?.Hash ?? string.Empty;
+    private static Func<ExecutionRef, string> SignatureKeyOf(AnalysisContext context) =>
+        reference => context.Signatures.Of(reference)?.Key ?? string.Empty;
 
     /// <summary>
     /// Picks up to three failures, newest first, covering as many distinct values of a key as
@@ -1288,7 +1286,7 @@ internal sealed class FailureModeProvider : IFindingProvider
 
     private static FailureExemplar ToExemplar(AnalysisContext context, ExecutionRef reference)
     {
-        FailureSignature? signature = context.Signatures.Of(reference);
+        TriageSignature? signature = context.Signatures.Of(reference);
 
         return new FailureExemplar(
             reference.Session.SessionId.ToString("D", CultureInfo.InvariantCulture),

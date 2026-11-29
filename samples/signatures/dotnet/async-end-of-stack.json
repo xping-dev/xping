@@ -1,0 +1,18 @@
+{
+  "source": "An awaited failure: state-machine frames and End-of-stack-trace markers.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.InvalidOperationException",
+    "message": "Sequence contains no elements",
+    "stackTrace": "   at System.Linq.ThrowHelper.ThrowNoElementsException()\n   at System.Linq.Enumerable.First[TSource](IEnumerable`1 source)\n   at Shop.Services.OrderService.<PlaceAsync>d__4.MoveNext() in /src/Shop/Services/OrderService.cs:line 62\n--- End of stack trace from previous location ---\n   at Shop.Tests.OrderTests.<PlacingAnOrderReservesStock>d__2.MoveNext() in /src/tests/Shop.Tests/OrderTests.cs:line 30\n--- End of stack trace from previous location ---\n   at Xunit.Sdk.TestInvoker`1.<>c__DisplayClass47_0.<<InvokeTestMethodAsync>b__1>d.MoveNext() in /_/src/xunit.execution/Sdk/Frameworks/Runners/TestInvoker.cs:line 259"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "21e9caf6c031812a",
+    "quality": "full",
+    "frames": [
+      "Shop.Services.OrderService.PlaceAsync()",
+      "Shop.Tests.OrderTests.PlacingAnOrderReservesStock()"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "jest toBe, as jest-junit writes it.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "Error",
+    "message": "expect(received).toBe(expected) // Object.is equality\n\nExpected: 11\nReceived: 10",
+    "stackTrace": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 11\nReceived: 10\n    at Object.<anonymous> (/home/runner/work/shop/shop/src/cart.test.js:12:26)\n    at Promise.then.completed (/home/runner/work/shop/shop/node_modules/jest-circus/build/utils.js:298:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (/home/runner/work/shop/shop/node_modules/jest-circus/build/utils.js:231:10)\n    at _callCircusTest (/home/runner/work/shop/shop/node_modules/jest-circus/build/run.js:316:40)\n    at processTicksAndRejections (node:internal/process/task_queues:95:5)",
+    "repositoryRoot": "/home/runner/work/shop/shop"
+  },
+  "expected": {
+    "dialect": "javascript",
+    "hash": "e51c73a9bca3aebd",
+    "quality": "full",
+    "frames": [
+      "src/cart.test.js:<anonymous>"
+    ]
+  }
+}

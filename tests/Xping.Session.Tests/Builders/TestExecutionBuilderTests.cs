@@ -3,6 +3,7 @@
 
 using Xping.Session.Models.Builders;
 using Xping.Session.Models.Executions;
+using Xping.Session.Signatures;
 
 namespace Xping.Session.Tests.Builders;
 
@@ -40,8 +41,56 @@ public sealed class TestExecutionBuilderTests
             .Build();
 
         Assert.Equal(
-            new Failure { ExceptionType = "System.Exception", Message = "boom", StackTrace = "   at A.B()", Site = FailureSite.TestSetup },
+            new Failure
+            {
+                ExceptionType = "System.Exception",
+                Message = "boom",
+                StackTrace = "   at A.B()",
+                Site = FailureSite.TestSetup,
+                Signature = FailureSignatureBuilder.Build(outcome, "System.Exception", "boom", "   at A.B()", FailureSite.TestSetup),
+            },
             execution.Failure);
+        Assert.NotNull(execution.Failure!.Signature);
+    }
+
+    [Fact]
+    public void ASignatureSetByTheProducerIsKeptAsItIs()
+    {
+        var stored = new FailureSignature
+        {
+            Version = 1,
+            Hash = "0123456789abcdef",
+            Dialect = SignatureDialect.Jvm,
+            Quality = SignatureQuality.Full,
+        };
+
+        TestExecution execution = new TestExecutionBuilder()
+            .WithIdentity(Identity)
+            .WithOutcome(TestOutcome.Failed)
+            .WithException("System.Exception", "boom")
+            .WithFailureSignature(stored)
+            .Build();
+
+        Assert.Same(stored, execution.Failure!.Signature);
+    }
+
+    [Fact]
+    public void TheRepositoryRootReachesTheSignature()
+    {
+        const string trace = "    at Object.<anonymous> (/home/runner/work/shop/shop/packages/cart/src/total.test.js:5:3)";
+
+        FailureSignature? Signed(string? root) => new TestExecutionBuilder()
+            .WithIdentity(Identity)
+            .WithOutcome(TestOutcome.Failed)
+            .WithException("Error", "boom", trace)
+            .WithRepositoryRoot(root)
+            .Build()
+            .Failure!.Signature;
+
+        Assert.Equal(
+            FailureSignatureBuilder.Build(TestOutcome.Failed, "Error", "boom", trace, repositoryRoot: "/home/runner/work/shop/shop"),
+            Signed("/home/runner/work/shop/shop"));
+        Assert.NotEqual(Signed(null), Signed("/home/runner/work/shop/shop"));
     }
 
     // NUnit records a trace for Assert.Ignore and Assert.Pass; a skipped test is not a failure.

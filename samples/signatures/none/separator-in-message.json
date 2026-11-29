@@ -1,0 +1,14 @@
+{
+  "source": "U+001F and U+001E in a message are removed before hashing.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.Exception",
+    "message": "field\u001Fseparated\u001Erecord"
+  },
+  "expected": {
+    "dialect": "none",
+    "hash": "ba8a4be8f4eeaf16",
+    "quality": "degraded",
+    "frames": []
+  }
+}

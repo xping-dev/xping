@@ -1,0 +1,18 @@
+{
+  "source": "A test that ran out of its declared budget; the outcome is part of the hash.",
+  "input": {
+    "outcome": "timeout",
+    "exceptionType": "System.Threading.Tasks.TaskCanceledException",
+    "message": "A task was canceled.",
+    "stackTrace": "   at Shop.Clients.InventoryClient.ReserveAsync(String sku, Int32 quantity) in /src/Shop/Clients/InventoryClient.cs:line 40\n   at Shop.Tests.InventoryTests.ReservingStockAnswersInTime() in /src/tests/Shop.Tests/InventoryTests.cs:line 22"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "5271ed1090dc1ad0",
+    "quality": "full",
+    "frames": [
+      "Shop.Clients.InventoryClient.ReserveAsync(String sku, Int32 quantity)",
+      "Shop.Tests.InventoryTests.ReservingStockAnswersInTime()"
+    ]
+  }
+}

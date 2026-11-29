@@ -2,11 +2,9 @@
 // Copyright (c) Xping
 
 using System.Globalization;
-using Xping.Core.Signatures;
 using Xping.Core.Triage.Windowing;
 using Xping.Session.Models;
 using Xping.Session.Models.Executions;
-using FailureSignature = Xping.Core.Signatures.FailureSignature;
 
 namespace Xping.Core.Triage.Indexes;
 
@@ -20,7 +18,7 @@ namespace Xping.Core.Triage.Indexes;
 /// <param name="FirstSeenAt">Start of the oldest session it appeared in.</param>
 /// <param name="FirstSeenSha">Commit that session ran at, when one was recorded.</param>
 internal sealed record SignatureOccurrence(
-    FailureSignature Signature,
+    TriageSignature Signature,
     int Occurrences,
     int NewestSessionIndex,
     int OldestSessionIndex,
@@ -47,7 +45,7 @@ internal sealed record SignatureOccurrence(
 /// <param name="FirstSeenAt">Start of the oldest session it appeared in.</param>
 /// <param name="FirstSeenSha">Commit that session ran at, when one was recorded.</param>
 internal sealed record SignatureGroup(
-    FailureSignature Signature,
+    TriageSignature Signature,
     IReadOnlyList<string> Fingerprints,
     IReadOnlyList<ExecutionRef> Failures,
     IReadOnlyDictionary<string, int> FailuresByFingerprint,
@@ -62,10 +60,9 @@ internal sealed record SignatureGroup(
 /// </summary>
 /// <remarks>
 /// <para>
-/// Signatures are computed once here and reused, because computing them is the expensive part of
-/// this analysis — a regular expression pipeline and a SHA-256 over every failed execution — and
-/// because two providers computing them separately could disagree about what "the same failure"
-/// means.
+/// Signatures are read once here, from each failure's stored <c>failure.signature</c>, and reused:
+/// rebuilding their readable parts runs the normalization pipeline over every failed execution, and
+/// two providers reading them separately could disagree about what "the same failure" means.
 /// </para>
 /// <para>
 /// Both directions are needed. Per test answers "does this test fail the same way every time",
@@ -79,24 +76,24 @@ internal sealed record SignatureGroup(
 /// </remarks>
 internal sealed class SignatureIndex
 {
-    private readonly Dictionary<(Guid Session, int Position), FailureSignature> _byExecution;
+    private readonly Dictionary<(Guid Session, int Position), TriageSignature> _byExecution;
     private readonly Dictionary<string, List<SignatureOccurrence>> _byFingerprint;
-    private readonly Dictionary<string, SignatureGroup> _byHash;
+    private readonly Dictionary<string, SignatureGroup> _byKey;
 
     private SignatureIndex(
-        Dictionary<(Guid Session, int Position), FailureSignature> byExecution,
+        Dictionary<(Guid Session, int Position), TriageSignature> byExecution,
         Dictionary<string, List<SignatureOccurrence>> byFingerprint,
-        Dictionary<string, SignatureGroup> byHash,
-        IReadOnlyList<string> hashes)
+        Dictionary<string, SignatureGroup> byKey,
+        IReadOnlyList<string> keys)
     {
         _byExecution = byExecution;
         _byFingerprint = byFingerprint;
-        _byHash = byHash;
-        Hashes = hashes;
+        _byKey = byKey;
+        Keys = keys;
     }
 
-    /// <summary>Gets every signature hash in the window, in ordinal order.</summary>
-    public IReadOnlyList<string> Hashes { get; }
+    /// <summary>Gets every signature key in the window, in ordinal order.</summary>
+    public IReadOnlyList<string> Keys { get; }
 
     /// <summary>
     /// Gets the signature of one failed execution.
@@ -106,13 +103,13 @@ internal sealed class SignatureIndex
     /// <remarks>
     /// Keyed on the session and the execution's position in it: executions carry no id of their own.
     /// </remarks>
-    public FailureSignature? Of(ExecutionRef reference)
+    public TriageSignature? Of(ExecutionRef reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
 
         return _byExecution.TryGetValue(
             (reference.Session.SessionId, reference.Position),
-            out FailureSignature? signature)
+            out TriageSignature? signature)
             ? signature
             : null;
     }
@@ -130,10 +127,10 @@ internal sealed class SignatureIndex
     /// <summary>
     /// Gets everything known about one signature across the window.
     /// </summary>
-    /// <param name="hash">The signature to look up.</param>
+    /// <param name="key">The signature's <see cref="TriageSignature.Key"/>.</param>
     /// <returns>Its group, or <see langword="null"/> when no failure carried it.</returns>
-    public SignatureGroup? GroupFor(string hash) =>
-        _byHash.TryGetValue(hash, out SignatureGroup? group) ? group : null;
+    public SignatureGroup? GroupFor(string key) =>
+        _byKey.TryGetValue(key, out SignatureGroup? group) ? group : null;
 
     /// <summary>
     /// Builds the index for a window.
@@ -144,10 +141,10 @@ internal sealed class SignatureIndex
     {
         ArgumentNullException.ThrowIfNull(window);
 
-        var byExecution = new Dictionary<(Guid Session, int Position), FailureSignature>();
-        var perTest = new Dictionary<(string Fingerprint, string Hash), List<ExecutionRef>>();
+        var byExecution = new Dictionary<(Guid Session, int Position), TriageSignature>();
+        var perTest = new Dictionary<(string Fingerprint, string Key), List<ExecutionRef>>();
         var perSignature = new Dictionary<string, List<ExecutionRef>>(StringComparer.Ordinal);
-        var signatures = new Dictionary<string, FailureSignature>(StringComparer.Ordinal);
+        var signatures = new Dictionary<string, TriageSignature>(StringComparer.Ordinal);
 
         for (int position = 0; position < window.Sessions.Count; position++)
         {
@@ -167,14 +164,15 @@ internal sealed class SignatureIndex
                 if (string.IsNullOrEmpty(fingerprint))
                     continue;
 
-                FailureSignature signature = FailureSignatureFactory.Create(execution, fingerprint);
+                // The stored signature, never one recomputed here (Spec 001 §1).
+                TriageSignature signature = TriageSignature.Of(execution);
                 byExecution[(session.SessionId, index)] = signature;
-                signatures[signature.Hash] = signature;
+                signatures.TryAdd(signature.Key, signature);
 
                 var reference = new ExecutionRef(session, position, index, execution);
 
-                Add(perTest, (fingerprint, signature.Hash), reference);
-                Add(perSignature, signature.Hash, reference);
+                Add(perTest, (fingerprint, signature.Key), reference);
+                Add(perSignature, signature.Key, reference);
             }
         }
 
@@ -199,8 +197,8 @@ internal sealed class SignatureIndex
     }
 
     private static Dictionary<string, List<SignatureOccurrence>> BuildPerTest(
-        Dictionary<(string Fingerprint, string Hash), List<ExecutionRef>> perTest,
-        Dictionary<string, FailureSignature> signatures)
+        Dictionary<(string Fingerprint, string Key), List<ExecutionRef>> perTest,
+        Dictionary<string, TriageSignature> signatures)
     {
         var result = new Dictionary<string, List<SignatureOccurrence>>(StringComparer.Ordinal);
 
@@ -209,7 +207,7 @@ internal sealed class SignatureIndex
             List<ExecutionRef> failures = entry.Value;
 
             var occurrence = new SignatureOccurrence(
-                signatures[entry.Key.Hash],
+                signatures[entry.Key.Key],
                 failures.Count,
                 failures.Min(f => f.SessionIndex),
                 failures.Max(f => f.SessionIndex),
@@ -239,7 +237,7 @@ internal sealed class SignatureIndex
                 int byRecency = left.NewestSessionIndex.CompareTo(right.NewestSessionIndex);
                 return byRecency != 0
                     ? byRecency
-                    : string.CompareOrdinal(left.Signature.Hash, right.Signature.Hash);
+                    : string.CompareOrdinal(left.Signature.Key, right.Signature.Key);
             });
         }
 
@@ -248,7 +246,7 @@ internal sealed class SignatureIndex
 
     private static Dictionary<string, SignatureGroup> BuildPerSignature(
         Dictionary<string, List<ExecutionRef>> perSignature,
-        Dictionary<string, FailureSignature> signatures)
+        Dictionary<string, TriageSignature> signatures)
     {
         var result = new Dictionary<string, SignatureGroup>(StringComparer.Ordinal);
 

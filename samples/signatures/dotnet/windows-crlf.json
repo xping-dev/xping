@@ -1,0 +1,19 @@
+{
+  "source": "The null-reference case as a Windows agent records it: CRLF, backslash paths. Must hash like null-reference.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.NullReferenceException",
+    "message": "Object reference not set to an instance of an object.",
+    "stackTrace": "   at Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount) in C:\\agent\\_work\\1\\s\\Shop\\Services\\PriceCalculator.cs:line 51\r\n   at Shop.Services.CartService.Checkout(Cart cart) in C:\\agent\\_work\\1\\s\\Shop\\Services\\CartService.cs:line 33\r\n   at Shop.Tests.CheckoutTests.CheckoutAppliesDiscount() in C:\\agent\\_work\\1\\s\\tests\\Shop.Tests\\CheckoutTests.cs:line 19"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "0c6e8f7694205b45",
+    "quality": "full",
+    "frames": [
+      "Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount)",
+      "Shop.Services.CartService.Checkout(Cart cart)",
+      "Shop.Tests.CheckoutTests.CheckoutAppliesDiscount()"
+    ]
+  }
+}

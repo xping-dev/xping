@@ -1,0 +1,21 @@
+{
+  "source": "Kotlin: a backticked test name, a lambda class, a lambda method and a JVM-generated lambda class.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "java.lang.IllegalStateException",
+    "message": "cart is empty",
+    "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.kt:41)\n\tat com.acme.shop.CartTest$checkout fails on empty cart$1.invoke(CartTest.kt:22)\n\tat com.acme.shop.CartTest.lambda$withCart$0(CartTest.kt:15)\n\tat com.acme.shop.CartTest$$Lambda/0x00007f8c3c0a1234.accept(Unknown Source)\n\tat com.acme.shop.CartTest.checkout fails on empty cart(CartTest.kt:20)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat kotlin.collections.CollectionsKt___CollectionsKt.forEach(_Collections.kt:1203)\n"
+  },
+  "expected": {
+    "dialect": "jvm",
+    "hash": "36b00c0ee933e32e",
+    "quality": "full",
+    "frames": [
+      "com.acme.shop.Cart.checkout",
+      "com.acme.shop.CartTest$checkout fails on empty cart.invoke",
+      "com.acme.shop.CartTest.withCart",
+      "com.acme.shop.CartTest$$Lambda.accept",
+      "com.acme.shop.CartTest.checkout fails on empty cart"
+    ]
+  }
+}
