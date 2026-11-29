@@ -48,7 +48,7 @@ Our pilot's slow-CI-runner scenario: **every agent without history loosened the 
 | XP002 | timeout-loosened | No for detection; **yes for verdict** ("p99 236 ms over 412 runs → slow runner, re-run") |
 | XP003 | test-skipped / deleted | No; history verifies "flaky" claims ("0 failures in 380 runs — not flaky") |
 | XP004 | sut-mocked (class under test replaced by mock) | No |
-| XP005 | failure triage: flaky vs real regression (replaces planned `xping triage`) | Yes (or same-PR reruns) |
+| XP005 | failure triage: flaky vs real regression (replaces planned `xping triage`); info only, never changes the exit code | Yes (or same-PR reruns) |
 | XP006 | fingerprint-duplicated | No |
 | XP007 | fingerprint-changed | No |
 | XP008 | fingerprint-missing | No |

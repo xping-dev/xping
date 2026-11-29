@@ -191,7 +191,7 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 - In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
 - In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
 - In: rule IDs (Q19, decided): flat sequential `XPnnn`, never reused or renumbered; the number only says when a rule was added. Grouping comes from a `category` in rule metadata, not from ID ranges. Allocation: XP001–XP004 `weakening`, XP005 `triage`, XP006 `fingerprint-duplicated`, XP007 `fingerprint-changed`, XP008 `fingerprint-missing` (category `fingerprint`), XP009 `expectation-changed` (category `review`, Q17). A later fingerprint rule takes the next free number (e.g. XP016) with category `fingerprint`.
-- In: rule metadata: ID, slug, category, default level. The ID is the only key in config and suppressions; the slug appears only in output and docs.
+- In: rule metadata: ID, slug, category, default level, and a `levelLocked` flag for rules whose level config can't change (XP005, Q20). The ID is the only key in config and suppressions; the slug appears only in output and docs.
 - In: diagnostics (tool messages such as "fingerprint must be a string literal" or "unsafe case name") use their own prefix `XPDnnn`: never findings, never blocking, never suppressible, and they don't use up rule IDs.
 - In: deterministic ordering of findings.
 - Out: engine (Spec 018), policy (Spec 019).
@@ -671,6 +671,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 ### Scope
 - In: policy resolution: rule default → config default → per category (Q19) → per rule → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
+- In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
@@ -1108,7 +1109,7 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 004, 025, 060 (repurposed engine), 024, 080; optional 082 and the diff relation from 017.
 
 ### Architectural decisions
-- Does XP005 ever block? Tests already failed the build. Proposed: never blocks; it informs (Q20).
+- XP005 never affects the exit code (Q20, decided). It is fixed at info (`levelLocked`); the test step is already the gate, and a blocking "flaky, re-run" verdict would contradict itself. Verdicts go to a "Failing tests" section of the comment and JSON.
 - Rerun evidence comes from `xping capture` first (Q3, decided).
 - "Passed when re-run alone" is reported as order-dependent, not as flaky and unrelated.
 - The history signal is the first-attempt failure rate on main, plus how often those failures recovered (Q16). A test that is `flaky` on main 6 % of the time → re-run; one with final failures on main → main is broken, not flaky.
@@ -1117,6 +1118,7 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 L
 
 ### Acceptance Criteria
+- A PR with failing tests and no other findings: `xping check` exits 0 and shows the verdicts (Q20).
 - Problem 3 fixture: 6.1 % flaky test unrelated to the diff → re-run; 0/377 test covering a changed file → investigate.
 - History with 94 pass and 6 `flaky` runs gives "flaky, re-run", not "never fails on main".
 - Capture fixtures: fail then pass on the same commit → flaky; three failures with the same signature → real; no attempts and no history → "not enough evidence".
@@ -1191,6 +1193,7 @@ The primary output: one comment per PR, updated in place, readable by reviewers.
 
 ### Scope
 - In: content layout for findings (summary line, blocked/warn, per-finding evidence, suppression syntax, feedback link per pre-spec §11.10), provider dialects (existing), body-size budget with truncation, upsert by hidden marker, delete/resolve when clean.
+- In: XP005 verdicts in their own "Failing tests" section, never counted as blocked or warnings (Q20).
 - In: XP009 findings in their own "Expectations changed" section, grouped by class under test and capped (Q17).
 - In: no token, or a fork PR → skip posting with a note in the summary and log; never an error (Q8).
 - Out: fork-safe posting on GitHub (Spec 051), provider HTTP clients (exist).
@@ -2234,7 +2237,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q17 | ~~**Test + production changed together**~~ — **Decided 2026-11-29:** never lowers a weakening finding (XP001–XP004); it only adds context ("`FeeCalculator` also changed"). "Together" means the class under test changed. Changed expected values (same strength) and snapshot files get a new rule XP009 (Spec 085), info by default, with a message per case and its own PR-comment section. | 004, 005, 018, 019, 028, 035, 085 |
 | Q18 | ~~**Agent vs human policy**~~ — **Decided 2026-11-29:** `policy.agents` is an overlay that can only raise levels (a lower entry is exit 2). `human` and `unknown` get the base policy, the trusted minimum. A PR is `agent` if any commit has an agent signal. Output names the policy and signals. `check --local --agent` for skills. | 005, 019, 039, 044, 050 |
 | Q19 | ~~**Rule IDs for fingerprint rules**~~ — **Decided 2026-11-29:** flat sequential IDs, never reused: XP006 fingerprint-duplicated, XP007 fingerprint-changed, XP008 fingerprint-missing, XP009 expectation-changed. Grouping by a `category` in rule metadata (docs, SARIF, `policy.categories`), not by ID ranges. The ID is the only key in config and suppressions. Diagnostics use `XPDnnn`. | 004, 005, 019, 033, 037, 046, 085 |
-| Q20 | **XP005 and exit codes** — tests already failed the build. Does XP005 block, warn, or only annotate? | 032, 019 |
+| Q20 | ~~**XP005 and exit codes**~~ — **Decided 2026-11-29:** only annotates. Fixed at info (`levelLocked` in rule metadata); configuring it is exit 2. The test step is the gate; Xping's red means "a test was weakened". Mirror of Q30: Xping never turns red builds green or green builds red over test failures. Verdicts in a "Failing tests" section. | 004, 019, 032, 035 |
 | Q21 | **`--local` inputs** — base ref (merge-base with which remote?), include uncommitted changes?, which local sessions are "current" vs history? | 039, 022 |
 | Q22 | **JSON contract versioning** — how do new rules and new evidence fields evolve without a major version? (Additive-only rule like the session schema?) | 007 |
 | Q23 | ~~**Run file content**~~ — **Decided 2026-11-27:** the session (Spec 001) is the full model, with the failure signature as a first-class field and sensitive fields marked. History run files (Spec 006) store a slim projection: identity, outcome, duration, attempts, timeout budget, failure signature, environment key; no raw text. A redacted ~200-character message excerpt is opt-in (`history.failureMessages: excerpt`). | 001, 005, 006, 040, 052 |
