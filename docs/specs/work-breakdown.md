@@ -133,6 +133,7 @@ Define one stable key per test so source, results and history join. History is k
 - In: the fingerprint value (decided, Q2): a new random GUID (v4) per test. `xping fingerprint add` writes the lowercase hyphenated form (`3f2b9c1e-…`). Readers treat the value as an opaque string (ordinal compare after trim), so fingerprints written by hand or by the SDK keep working. An empty value counts as missing.
 - In: history continuity at adoption. Tests keyed by FQN before they get a fingerprint keep their history through an FQN → fingerprint alias. `record` writes the alias from the first run where both appear, and `compact` merges the FQN-keyed history into the fingerprint key. The alias shape goes in the history format (Spec 006).
 - In: fills the session identity fields that Spec 001 leaves opaque: `key`, `keyKind`, `caseId`, `caseIdSource`. Documents the key format in the schema's description text (no shape change). Replaces the old `fingerprint:parameterHash` mixing and the FQN-hash fallback.
+- Detailed spec: [`foundations/002-test-identity.md`](foundations/002-test-identity.md).
 - Out: reading fingerprints from source (Spec 012), DLL fallback (Spec 070), integrity rules (Spec 033), the codemod itself (Spec 042).
 - Starting point: `Xping.Session/Identity/TestIdentityGenerator` (by type today, must move to by name).
 
@@ -158,7 +159,7 @@ L
 - A fixture table (in `samples/identity/`) of source snippets + JUnit + TRX names for xUnit, NUnit and MSTest, covering every edge case in pre-spec §7, maps each to the same key.
 - Key format documented in the session schema.
 - Tests without a fingerprint get an FQN key and a diagnostic.
-- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID.
+- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID for xUnit and NUnit. MSTest can't be read back across cultures (it separates arguments with a bare `,`), so its case IDs are per culture: a culture change splits history; it can mix only for variable-arity methods (spec §13).
 - Truncated names, type-name-only arguments and in-run collisions fall back to the method-level key with a diagnostic; no two distinct cases ever share a case key.
 - Non-GUID fingerprint values (hand-written, SDK) are read and joined like GUIDs.
 - A fixture history keyed by FQN, plus one run that shows both FQN and fingerprint, compacts into one fingerprint-keyed baseline with the full run count.
@@ -498,6 +499,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 ### Scope
 - In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
 - In: emit the identity part of Spec 003 facts.
+- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; must stay inside the command's time budget on a 20 000-test repo.
 - Out: assertion/timeout/skip/mock extraction (Specs 013–016).
 - Starting point: `CSharpTestAnalyzer` stub.
 
@@ -1192,7 +1194,7 @@ Keep fingerprints trustworthy: duplicated, changed, missing (pre-spec §7).
 002, 004, 012, 017.
 
 ### Architectural decisions
-- Lookup, not registry (Q12, decided). Cost grows with the diff, not the repo. A registry in history was rejected: out of date, absent on the first PR and locally, one more format, poisonable (Q7). The only repo-wide scan is `xping fingerprint add --check` (Spec 042).
+- Lookup, not registry (Q12, decided). Cost grows with the diff, not the repo. A registry in history was rejected: out of date, absent on the first PR and locally, one more format, poisonable (Q7). The integrity rules never scan the repo; the only repo-wide integrity scan is `xping fingerprint add --check` (Spec 042). The identity scan that keys TRX/JUnit executions (Spec 012, Q12 amendment) is separate and reports no findings.
 
 ### Complexity
 M
@@ -1443,7 +1445,7 @@ Only writer of `stats/`; distinct concurrency story.
 Deterministic codemod that adds fingerprints to tests without one — not agents (pre-spec §7).
 
 ### Scope
-- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002; `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide fingerprint scan (Q12); generates the 3-line attribute class if absent.
+- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002; `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide integrity scan (Q12); generates the 3-line attribute class if absent.
 - Out: other languages.
 
 ### Dependencies
@@ -2332,7 +2334,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q9 | ~~**"Broader matcher"**~~ — **Decided 2026-11-27:** four levels (Exact, Bounded, Shape, Trivial), compared only on the same subject; a drop of one level or more is a weakening. Numeric parameters compared as ratios. The method → level mapping is a reviewable data table per library; the dataset study measures it per row. "Expected value changed, same strength" is a separate signal (Q17). Details in Specs 003, 013, 028. | 003, 013, 028, 065 |
 | Q10 | ~~**Class under test**~~ — **Decided 2026-11-27:** XP004 relies on two precise signals that need no guess about the class: a real object replaced by a mock of the same type or its interface in a paired test, and an assertion on a mock's own configured return. Both fire at the rule's policy level. A class guessed from names or construction, and partial mocks, give info findings only. Type matching is exact (interface prefix allowed), never by substring. Details in Specs 016, 031. | 003, 016, 031 |
 | Q11 | ~~**"Body mostly unchanged"**~~ — **Decided 2026-11-28:** Dice score of 4-token shingles (no comments or whitespace, locals normalized), comparing only tests deleted and added in the diff, one-to-one. Pair at ≥ 0.8 with a ≥ 0.1 lead over the runner-up, else "ambiguous" (no pair, no XP007). One rule for XP007 and pairing; thresholds are code constants tuned by the dataset study. Same name + new fingerprint is XP007 without any similarity check, unless it fixes a duplicate (info). Details in Specs 003, 017, 033. | 003, 017, 033, 065 |
-| Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. | 012, 033, 042 |
+| Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. **Amended 2026-11-30:** TRX and JUnit carry no fingerprints, so `record` and `check` may also scan the test sources once to build the run name → fingerprint lookup that keys their executions (Spec 002 §6.3, Spec 012). That scan only reads identities; the integrity rules keep the targeted lookup. | 002, 012, 033, 042 |
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
 | Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
 | Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
