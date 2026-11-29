@@ -64,7 +64,7 @@ No job fields: the job is part of the environment.
 
 | Property | Type | Req. | Notes |
 |---|---|---|---|
-| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent; `default` when no part is known. Never empty. |
+| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent or unknown to this version; `default` when no part is known. Never empty. The parts are not escaped (job `a[b]` keys like job `a`, leg `b`); Spec 024 fixes that. |
 | `keySource` | enum | yes | `auto` or `override` (`--env`, `.xping.yml`). |
 | `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key. |
 | `runnerClass.os` | enum | | `linux`, `windows`, `macos`. |
@@ -224,12 +224,12 @@ public sealed record ImportContext(RunContext? Run, SessionEnvironment Environme
 public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
-- **Stamping, field by field:** for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). `Run` is null in local runs, so the file's `run`, if any, is kept. `environment.key` is rebuilt after the merge only when `keySource` is `auto`. An `override` key from the context (`--env`) is kept as it is.
+- **Stamping, field by field** (`SessionStamping`): for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). Nested objects (`pullRequest`, `runnerClass`, `job`, `runner`) merge the same way, but only when both sides describe the same thing: the same PR number, runner OS, job name or runner name, or that field missing on one side. Otherwise the context's object is taken whole, so a merge never builds a key for a job that never ran. `Run` is null in local runs, so the file's `run`, if any, is kept. An `override` key is kept as it is: the context's (`--env`) first, else the file's (an SDK configured with one). A blank override is no override; the key is built. Otherwise `keySource` is `auto` and `environment.key` is rebuilt from the merged parts. The interim key rule (§3.3) is `EnvironmentKey` in `Xping.Session`, so the SDK builds the same key.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
 - **`RepositoryRoot`** is the checkout root (the git work tree), used only for path normalization in signatures (§4 step 3.3). The SDK passes its own `RepositoryRoot` lookup.
-- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` is a UUIDv5 (fixed Xping namespace) over the SHA-256 of the file's bytes, the index of the session within the file, and the context's `run.runId`, `run.runAttempt` and `environment.key`. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
+- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` (`SessionIds.Derive`) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after the key rule (an override as it is), since an `auto` key passed in may not be built yet. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
-- **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. The command maps an `error` on an input to exit code 2.
+- **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. `ImportDiagnostics` holds one wording per code and maps input exceptions (malformed JSON or XML, a missing or unreadable file, a newer major) to their diagnostic; anything else is rethrown. The command maps an `error` on an input to exit code 2 (`ImportResult.HasErrors`).
 - Stryker (Spec 068) is not covered; it gets its own contract.
 
 ## 8. Diagnostics (`Xping.Core`)
