@@ -10,3 +10,15 @@
 ###############################################################################
 *.cs text eol=lf
 *.csx text eol=lf
+
+###############################################################################
+# Session fixtures are compared byte for byte with what the writer emits (LF on
+# every OS), so they must not be converted to CRLF on checkout.
+###############################################################################
+samples/sessions/**/*.json text eol=lf
+
+###############################################################################
+# A fixture that must keep its CRLF line endings: the importer contract tests read it to check a
+# Windows-written file imports like any other.
+###############################################################################
+samples/fake-importer/crlf.lines -text

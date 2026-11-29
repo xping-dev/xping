@@ -91,7 +91,7 @@ Freeze the canonical data model that importers write, history stores and rules r
 - In: the **`IEvidenceImporter`** contract in `Xping.Evidence` (not `Xping.Session`: the SDK never imports, and every Session type is published API). The importer merges `run` and `environment` field by field: the CLI's context wins, the file fills the gaps. It is a pure, deterministic mapping: identity keys and signatures come from the Session builders, and a session id the file lacks is derived from the file content. A bad file gives a diagnostic, not an exception. Stryker (Spec 068) is not covered.
 - In: a minimal **`Diagnostic`** in `Xping.Core`: `{ code (XPDnnn, Q19), severity, message, file?, line? }`. Spec 007 serializes it.
 - In: **no backward compatibility** with the pilot SDK's files. Nobody used the pilot, so `LegacySessionImporter` is deleted and a file without a valid `schemaVersion` is invalid input. `sdk-dotnet` moves to this schema instead (Spec 061).
-- In: delete the old triage providers that lose their inputs (`ParallelSensitiveProvider`, the parts of `RetryProvider` and `FailureModeProvider` that read dropped fields) to keep the build green; record it in Spec 060's inventory.
+- In: delete the old triage providers that lose their inputs (`ParallelSensitiveProvider`, `TimeSensitiveProvider`, the parts of `RetryProvider` and `FailureModeProvider` that read dropped fields) to keep the build green; record it in Spec 060's inventory.
 - Out: SDK writer API (Spec 061), history file layout (Spec 006), importer implementations (020–022), identity and case-ID rules (Spec 002), the environment key algorithm (Spec 024), filling `run` from the provider (Spec 008).
 - Starting point: `src/Xping.Session/Models`, `SessionDocument`, draft schema, `Xping.Core/Signatures`.
 
@@ -2095,7 +2095,7 @@ Pure refactor; must land before adapters 047–049 to avoid merge churn.
 Decide what of `Xping.Core/Triage` (old local flaky engine) feeds XP005, adapt it, delete the rest.
 
 ### Scope
-- In: inventory providers (duration, retry, time-sensitive, parallel-sensitive, vanished, failure-mode); keep what XP005 uses. Spec 001 already deletes `ParallelSensitiveProvider` and the parts of `RetryProvider` and `FailureModeProvider` that read dropped session fields; signatures come from `failure.signature`, not `FailureSignatureFactory`; switch inputs from local sessions to history baselines + current run; remove `CA1812` suppression; restore a determinism test.
+- In: inventory providers (duration, retry, time-sensitive, parallel-sensitive, vanished, failure-mode); keep what XP005 uses. Spec 001 already deletes `ParallelSensitiveProvider`, `TimeSensitiveProvider` (no local clock in the session), `ReproTarget` and the parts of `RetryProvider` (declared limit, reason, delay) and `FailureModeProvider` (site member, message hash) that read dropped session fields; signatures come from `failure.signature`, not `FailureSignatureFactory`; switch inputs from local sessions to history baselines + current run; remove `CA1812` suppression; restore a determinism test.
 - Out: XP005 rule itself (Spec 032).
 
 ### Dependencies

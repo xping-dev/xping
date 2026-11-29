@@ -7,15 +7,14 @@ namespace Xping.Session;
 /// Facts about the canonical session schema (<c>schema/session.schema.json</c>).
 /// </summary>
 /// <remarks>
-/// TODO(spec): the session model, serializer and local store move here from xping-dev/sdk-dotnet
-/// in Phase 3 of docs/specs/migration-plan.md. Files written before v1 carry no
-/// <c>schemaVersion</c>; they are read as version 0 through an importer, never rejected.
+/// Within a major, changes are additive only: readers read any minor of their major and refuse a
+/// newer major. Files without a valid <c>schemaVersion</c> (the pilot SDK's) are not read.
 /// </remarks>
 public static class SessionSchema
 {
-    /// <summary>The schema version this library writes.</summary>
-    public const int CurrentVersion = 1;
+    /// <summary>The schema version this library writes, as <c>major.minor</c>.</summary>
+    public const string Current = "1.0";
 
-    /// <summary>The version assigned to session files that predate <c>schemaVersion</c>.</summary>
-    public const int LegacyVersion = 0;
+    /// <summary>The major version of <see cref="Current"/>: the only major this library reads.</summary>
+    public const int CurrentMajor = 1;
 }

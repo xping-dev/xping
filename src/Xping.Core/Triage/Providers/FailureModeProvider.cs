@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using System.Globalization;
-using Xping.Core.Signatures;
 using Xping.Core.Statistics;
 using Xping.Core.Triage.Indexes;
 using Xping.Core.Triage.Model;
@@ -46,7 +45,6 @@ namespace Xping.Core.Triage.Providers;
 /// window, not a claim that the signature has never occurred before — analysis cannot see past its
 /// own boundary.
 /// </param>
-/// <param name="ErrorMessageHash">The SDK's hash of the message the failures carrying it share most.</param>
 internal sealed record SignatureView(
     string Hash,
     string? ExceptionType,
@@ -56,12 +54,11 @@ internal sealed record SignatureView(
     bool Unavailable,
     bool TimedOut,
     int Occurrences,
-    DateTime FirstSeenAt,
+    DateTime? FirstSeenAt,
     string? FirstSeenSha,
     int FirstSeenSessionsAgo,
     bool FirstSeenInLatestSession,
-    bool FirstSeenAfterFirstRun,
-    string? ErrorMessageHash);
+    bool FirstSeenAfterFirstRun);
 
 /// <summary>
 /// One failure, published raw so a reader can see what the signature was derived from.
@@ -80,19 +77,17 @@ internal sealed record SignatureView(
 /// none. Published on every exemplar rather than only on a cluster, because a lone test whose own
 /// setup is broken never reaches a cluster and would otherwise read as a broken test.
 /// </param>
-/// <param name="SiteMember">The lifecycle member that failed, when the framework named one.</param>
 internal sealed record FailureExemplar(
     string SessionId,
-    DateTime StartedAt,
+    DateTime? StartedAt,
     string? Sha,
     int AttemptNumber,
-    long DurationMs,
+    long? DurationMs,
     string? ExceptionType,
     string? ErrorMessage,
     IReadOnlyList<string> StackTrace,
     string SignatureHash,
-    string? Site,
-    string? SiteMember);
+    string? Site);
 
 /// <summary>
 /// One execution of the same test that did not fail.
@@ -108,10 +103,10 @@ internal sealed record FailureExemplar(
 /// <param name="DurationMs">How long it took.</param>
 internal sealed record ContrastExecution(
     string SessionId,
-    DateTime StartedAt,
+    DateTime? StartedAt,
     string? Sha,
     string Outcome,
-    long DurationMs);
+    long? DurationMs);
 
 /// <summary>
 /// One test inside a shared-failure cluster.
@@ -312,10 +307,6 @@ internal sealed record TimingOutEvidence(
 /// Evidence that one shared lifecycle member is broken, and every test that used it failed.
 /// </summary>
 /// <param name="Site">Where in the lifecycle it failed, as every member of the cluster recorded it.</param>
-/// <param name="Member">
-/// The lifecycle member the failures agree on, or null when the frameworks named none. The whole
-/// point of the finding: the one place to go and fix.
-/// </param>
 /// <param name="Signature">The way they fail.</param>
 /// <param name="TestsBlocked">Distinct tests this member took down.</param>
 /// <param name="Members">Those tests, in ordinal order, with their failure counts.</param>
@@ -328,7 +319,6 @@ internal sealed record TimingOutEvidence(
 /// <param name="Exemplars">Up to three failures, raw, from different tests where possible.</param>
 internal sealed record BrokenFixtureEvidence(
     string Site,
-    string? Member,
     SignatureView Signature,
     int TestsBlocked,
     IReadOnlyList<ClusterMember> Members,
@@ -336,7 +326,7 @@ internal sealed record BrokenFixtureEvidence(
     int SessionsAffected,
     int Sessions,
     int MaxTestsInOneSession,
-    DateTime LastSeenAt,
+    DateTime? LastSeenAt,
     string? LastSeenSha,
     IReadOnlyList<FailureExemplar> Exemplars) : FindingEvidence;
 
@@ -361,7 +351,7 @@ internal sealed record SharedFailureEvidence(
     int SessionsAffected,
     int Sessions,
     int MaxTestsInOneSession,
-    DateTime LastSeenAt,
+    DateTime? LastSeenAt,
     string? LastSeenSha,
     IReadOnlyList<FailureExemplar> Exemplars) : FindingEvidence;
 
@@ -419,7 +409,7 @@ internal sealed class FailureModeProvider : IFindingProvider
         IReadOnlyList<SignatureGroup> clusters = FindClusters(context);
 
         var clustered = new HashSet<string>(
-            clusters.Select(c => c.Signature.Hash), StringComparer.Ordinal);
+            clusters.Select(c => c.Signature.Key), StringComparer.Ordinal);
 
         foreach (SignatureGroup cluster in clusters)
             candidates.Add(SharedFailure(context, cluster));
@@ -467,9 +457,9 @@ internal sealed class FailureModeProvider : IFindingProvider
     {
         List<SignatureGroup> clusters = [];
 
-        foreach (string hash in context.Signatures.Hashes)
+        foreach (string key in context.Signatures.Keys)
         {
-            SignatureGroup? group = context.Signatures.GroupFor(hash);
+            SignatureGroup? group = context.Signatures.GroupFor(key);
             if (group == null)
                 continue;
 
@@ -492,7 +482,7 @@ internal sealed class FailureModeProvider : IFindingProvider
             int byMembers = right.Fingerprints.Count.CompareTo(left.Fingerprints.Count);
             return byMembers != 0
                 ? byMembers
-                : string.CompareOrdinal(left.Signature.Hash, right.Signature.Hash);
+                : string.CompareOrdinal(left.Signature.Key, right.Signature.Key);
         });
 
         return clusters;
@@ -532,7 +522,7 @@ internal sealed class FailureModeProvider : IFindingProvider
                 reference.FullyQualifiedName,
                 failures,
                 judged.Count(run => run.Failed &&
-                    context.Signatures.Of(run)?.Hash == cluster.Signature.Hash),
+                    context.Signatures.Of(run)?.Key == cluster.Signature.Key),
                 judged.Count));
 
             // The cluster takes its worst member's unreliability rather than their average. One
@@ -549,7 +539,9 @@ internal sealed class FailureModeProvider : IFindingProvider
         // because the kind is half of it and BrokenFixture is a different claim from SharedFailure —
         // that is the id doing its job. What must not move is the group id alone, or the same
         // cluster would carry two subjects the first time an adapter learned to name a member.
-        string groupId = string.Create(CultureInfo.InvariantCulture, $"sig_{cluster.Signature.Hash}");
+        // From the key, not the bare hash: the same hash under two signature versions is two
+        // clusters and must be two subjects.
+        string groupId = "sig_" + cluster.Signature.Key.Replace(':', '_');
 
         FailureSite? site = AgreedSite(cluster);
         FindingKind kind = site == null ? FindingKind.SharedFailure : FindingKind.BrokenFixture;
@@ -585,27 +577,23 @@ internal sealed class FailureModeProvider : IFindingProvider
     /// <para>
     /// Agreement has to be total, and deliberately is not a tunable threshold. Every other constant in
     /// <see cref="LocalAnalysisConstants"/> classifies a measurement against a line; this decides
-    /// whether the report may name a specific member as the defect, and a finding that points at a
-    /// line of code should not be emitted on a majority vote. The member is part of the agreement, not
-    /// just the site: two different broken setup methods failing with one signature are two defects,
-    /// and naming either of them would send the reader to the wrong one.
+    /// whether the report may blame shared lifecycle code, and that should not be emitted on a
+    /// majority vote.
     /// </para>
     /// <para>
-    /// A cluster containing an execution recorded before the adapter knew about sites, or by an
-    /// adapter that could not resolve one, has a null or unknown site among its failures and stays a
-    /// shared failure. That is the intended behaviour rather than a gap: the report claims a cause
+    /// A cluster containing an execution whose producer could not resolve a site has an absent site
+    /// among its failures and stays a shared failure. That is the intended behaviour rather than a gap: the report claims a cause
     /// only when every failure it is speaking for supports it.
     /// </para>
     /// </remarks>
     private static FailureSite? AgreedSite(SignatureGroup cluster)
     {
         FailureSite? site = null;
-        string? member = null;
         bool first = true;
 
         foreach (ExecutionRef failure in cluster.Failures)
         {
-            FailureSite? candidate = failure.Execution.Site;
+            FailureSite? candidate = failure.Execution.Failure?.Site;
 
             if (candidate == null || !candidate.Value.IsLifecycle())
                 return null;
@@ -613,16 +601,12 @@ internal sealed class FailureModeProvider : IFindingProvider
             if (first)
             {
                 site = candidate;
-                member = failure.Execution.FailureSiteMember;
                 first = false;
                 continue;
             }
 
-            if (candidate != site ||
-                !string.Equals(member, failure.Execution.FailureSiteMember, StringComparison.Ordinal))
-            {
+            if (candidate != site)
                 return null;
-            }
         }
 
         return site;
@@ -632,11 +616,10 @@ internal sealed class FailureModeProvider : IFindingProvider
         AnalysisContext context, SignatureGroup cluster, List<ClusterMember> members, FailureSite site)
     {
         List<ExecutionRef> exemplars = Spread(
-            cluster.Failures, f => f.Execution.Identity.TestFingerprint);
+            cluster.Failures, f => f.Execution.Identity.Key);
 
         return new BrokenFixtureEvidence(
             site.ToString(),
-            cluster.Failures[0].Execution.FailureSiteMember,
             ToView(cluster.Signature, cluster.Failures.Count,
                 cluster.OldestSessionIndex, cluster.FirstSeenAt, cluster.FirstSeenSha,
                 cluster.OldestSessionIndex, FirstRunOf(context, cluster)),
@@ -657,7 +640,7 @@ internal sealed class FailureModeProvider : IFindingProvider
         // Newest first, and one per member before any member gets a second, so three exemplars
         // describe three tests rather than three runs of the same one.
         List<ExecutionRef> exemplars = Spread(
-            cluster.Failures, f => f.Execution.Identity.TestFingerprint);
+            cluster.Failures, f => f.Execution.Identity.Key);
 
         return new SharedFailureEvidence(
             ToView(cluster.Signature, cluster.Failures.Count,
@@ -751,7 +734,7 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         int sessionsWithFailures = failures.Select(f => f.Session.SessionId).Distinct().Count();
         RerunCounts rerun = Rerun(context, fingerprint, clustered);
-        List<FailureExemplar> exemplars = [.. Spread(failures, SignatureHashOf(context))
+        List<FailureExemplar> exemplars = [.. Spread(failures, SignatureKeyOf(context))
             .Select(e => ToExemplar(context, e))];
 
         ContrastExecution? contrast = Contrast(considered);
@@ -933,16 +916,15 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         List<ExecutionRef> ordered = [.. timeouts
             .OrderBy(t => t.SessionIndex)
-            .ThenBy(t => t.Execution.Retry?.AttemptNumber ?? 1)
-            .ThenBy(t => t.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-                StringComparer.Ordinal)];
+            .ThenBy(t => t.Execution.Attempt.Number)
+            .ThenBy(t => t.Position)];
 
         // Taken from the newest timed-out run rather than from any of them: a test's declared budget
         // can change between sessions, and the current one is what the reader would find in the
         // source today. Absent when the test declares none — the limit it hit then came from a
         // suite-wide or runner-level setting the session record does not carry, and inventing a
         // number for it would be worse than saying nothing.
-        long? declaredBudgetMs = ordered[0].Execution.TimeoutBudget is TimeSpan budget
+        long? declaredBudgetMs = ordered[0].Execution.TimeoutBudget is { Kind: TimeoutBudgetKind.Declared, Budget: { } budget }
             ? (long)budget.TotalMilliseconds
             : null;
 
@@ -962,7 +944,7 @@ internal sealed class FailureModeProvider : IFindingProvider
                 environmental,
                 clusteredOut,
                 declaredBudgetMs,
-                [.. ordered.Select(t => (long)t.Execution.Duration.TotalMilliseconds)],
+                [.. ordered.Select(t => t.DurationMs).OfType<long>()],
                 [.. ordered.Take(MaxExemplars).Select(t => ToExemplar(context, t))],
                 Contrast(considered)),
 
@@ -1068,9 +1050,9 @@ internal sealed class FailureModeProvider : IFindingProvider
         if (!reference.Failed)
             return Discount.None;
 
-        FailureSignature? signature = context.Signatures.Of(reference);
+        TriageSignature? signature = context.Signatures.Of(reference);
 
-        return signature != null && clustered.Contains(signature.Hash)
+        return signature != null && clustered.Contains(signature.Key)
             ? Discount.Clustered
             : Discount.None;
     }
@@ -1086,14 +1068,14 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         foreach (ExecutionRef reference in failures)
         {
-            FailureSignature? signature = context.Signatures.Of(reference);
+            TriageSignature? signature = context.Signatures.Of(reference);
             if (signature == null)
                 continue;
 
-            if (!counted.TryGetValue(signature.Hash, out List<ExecutionRef>? carrying))
+            if (!counted.TryGetValue(signature.Key, out List<ExecutionRef>? carrying))
             {
                 carrying = [];
-                counted[signature.Hash] = carrying;
+                counted[signature.Key] = carrying;
             }
 
             carrying.Add(reference);
@@ -1104,7 +1086,7 @@ internal sealed class FailureModeProvider : IFindingProvider
 
         foreach (SignatureOccurrence occurrence in context.Signatures.SignaturesOf(fingerprint))
         {
-            if (!counted.TryGetValue(occurrence.Signature.Hash, out List<ExecutionRef>? carrying))
+            if (!counted.TryGetValue(occurrence.Signature.Key, out List<ExecutionRef>? carrying))
                 continue;
 
             // Whether the mode is new is asked of every failure, discounted or not: a mode whose
@@ -1159,10 +1141,10 @@ internal sealed class FailureModeProvider : IFindingProvider
         cluster.Fingerprints.Max(context.Tests.OldestVerdictSessionOf);
 
     private static SignatureView ToView(
-        FailureSignature signature,
+        TriageSignature signature,
         int occurrences,
         int oldestSessionIndex,
-        DateTime firstSeenAt,
+        DateTime? firstSeenAt,
         string? firstSeenSha,
         int appearedSessionIndex,
         int firstRunSessionIndex) =>
@@ -1187,11 +1169,10 @@ internal sealed class FailureModeProvider : IFindingProvider
             // window late and failed this way from its first run did not regress when it joined. Not
             // a claim that it has never happened before — analysis cannot see past its own boundary,
             // and saying otherwise would be the report inventing history it does not have.
-            appearedSessionIndex < firstRunSessionIndex,
-            signature.ErrorMessageHash);
+            appearedSessionIndex < firstRunSessionIndex);
 
-    private static Func<ExecutionRef, string> SignatureHashOf(AnalysisContext context) =>
-        reference => context.Signatures.Of(reference)?.Hash ?? string.Empty;
+    private static Func<ExecutionRef, string> SignatureKeyOf(AnalysisContext context) =>
+        reference => context.Signatures.Of(reference)?.Key ?? string.Empty;
 
     /// <summary>
     /// Picks up to three failures, newest first, covering as many distinct values of a key as
@@ -1291,43 +1272,39 @@ internal sealed class FailureModeProvider : IFindingProvider
         if (bySession != 0)
             return bySession;
 
-        int byAttempt = (left.Execution.Retry?.AttemptNumber ?? 1)
-            .CompareTo(right.Execution.Retry?.AttemptNumber ?? 1);
+        int byAttempt = (left.Execution.Attempt.Number)
+            .CompareTo(right.Execution.Attempt.Number);
         if (byAttempt != 0)
             return byAttempt;
 
         int byTest = string.CompareOrdinal(
-            left.Execution.Identity.TestFingerprint, right.Execution.Identity.TestFingerprint);
+            left.Execution.Identity.Key, right.Execution.Identity.Key);
         if (byTest != 0)
             return byTest;
 
-        // Ordinal over the hex form rather than Guid.CompareTo, which orders differently. Reached
-        // only by two attempts of one test in one run, so the formatting is off the hot path.
-        return string.CompareOrdinal(
-            left.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-            right.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture));
+        // Reached only by two attempts of one test in one run: file order decides.
+        return left.Position.CompareTo(right.Position);
     }
 
     private static FailureExemplar ToExemplar(AnalysisContext context, ExecutionRef reference)
     {
-        FailureSignature? signature = context.Signatures.Of(reference);
+        TriageSignature? signature = context.Signatures.Of(reference);
 
         return new FailureExemplar(
             reference.Session.SessionId.ToString("D", CultureInfo.InvariantCulture),
             reference.Session.StartedAt,
             RevisionContext.ReadSha(reference.Session),
-            reference.Execution.Retry?.AttemptNumber ?? 1,
-            (long)reference.Execution.Duration.TotalMilliseconds,
-            reference.Execution.ExceptionType,
-            EvidenceText.Elide(reference.Execution.ErrorMessage),
+            reference.Execution.Attempt.Number,
+            reference.DurationMs,
+            reference.Execution.Failure?.ExceptionType,
+            EvidenceText.Elide(reference.Execution.Failure?.Message),
 
             // The extracted frames, not the raw trace. The rest is runner scaffolding that pushes
             // the one useful line out of view.
             signature?.Frames ?? [],
 
             signature?.Hash ?? string.Empty,
-            reference.Execution.Site?.ToString(),
-            reference.Execution.FailureSiteMember);
+            reference.Execution.Failure?.Site?.ToString());
     }
 
     /// <summary>
@@ -1338,8 +1315,7 @@ internal sealed class FailureModeProvider : IFindingProvider
         ExecutionRef? passing = considered
             .Where(e => e.Execution.Outcome == TestOutcome.Passed)
             .OrderBy(e => e.SessionIndex)
-            .ThenBy(e => e.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-                StringComparer.Ordinal)
+            .ThenBy(e => e.Position)
             .FirstOrDefault();
 
         // Absent rather than null-filled when the test never passed in the window. A finding never
@@ -1352,6 +1328,6 @@ internal sealed class FailureModeProvider : IFindingProvider
                 passing.Session.StartedAt,
                 RevisionContext.ReadSha(passing.Session),
                 passing.Execution.Outcome.ToString(),
-                (long)passing.Execution.Duration.TotalMilliseconds);
+                passing.DurationMs);
     }
 }

@@ -1,0 +1,17 @@
+{
+  "source": "MSTest Assert.AreEqual.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "Microsoft.VisualStudio.TestTools.UnitTesting.AssertFailedException",
+    "message": "Assert.AreEqual failed. Expected:<42>. Actual:<41>. ",
+    "stackTrace": "   at Shop.Tests.CartTests.TotalIncludesTax() in /builds/acme/shop/tests/Shop.Tests/CartTests.cs:line 27\n   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "14d7ac017d74060c",
+    "quality": "full",
+    "frames": [
+      "Shop.Tests.CartTests.TotalIncludesTax()"
+    ]
+  }
+}

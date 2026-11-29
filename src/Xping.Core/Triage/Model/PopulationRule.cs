@@ -146,8 +146,6 @@ internal static class PopulationRules
         FindingKind.SharedFailure => PopulationRule.AllExecutions,
         FindingKind.DurationRegression => PopulationRule.ExcludesEnvironmental,
         FindingKind.DurationUnstable => PopulationRule.ExcludesEnvironmental,
-        FindingKind.ParallelSensitive => PopulationRule.ExcludesEnvironmental,
-        FindingKind.TimeSensitive => PopulationRule.ExcludesEnvironmental,
         FindingKind.Vanished => PopulationRule.ExcludesPartialRuns,
 
         _ => throw new NotSupportedException($"No population rule is recorded for '{kind}'.")

@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using Xping.Session.Models;
-using Xping.Session.Models.Statistics;
 
 namespace Xping.Core.Triage.Indexes;
 
@@ -95,46 +94,19 @@ internal sealed record SessionView(
             rate >= LocalAnalysisConstants.EnvironmentalSessionFailureRate &&
             failures >= LocalAnalysisConstants.EnvironmentalSessionMinFailures;
 
-        return new SessionView(session, index, tests, failures, rate, environmental, ReportedPartialOf(session, tests));
+        return new SessionView(session, index, tests, failures, rate, environmental, ReportedPartialOf(session));
     }
 
     /// <summary>
-    /// Reads whether the session ran less than its test framework discovered.
+    /// Reads whether the producer said the session stopped early.
     /// </summary>
     /// <param name="session">The session.</param>
-    /// <param name="tests">The distinct tests it recorded.</param>
     /// <remarks>
-    /// <para>
-    /// Two ways to run less, and each is a fact. Fewer cases selected than discovered is a filter.
-    /// Fewer tests recorded than cases selected is a run that stopped before it finished — cancelled,
-    /// or killed by a hang timeout — and its silences are no more evidence than a filtered run's.
-    /// A case never runs as fewer than one test: a theory whose rows could not be enumerated at
-    /// discovery is one case that runs as several.
-    /// </para>
-    /// <para>
-    /// More cases selected than discovered is not a run of anything: the two counts came from
-    /// different discoveries, as when a runner runs cases it discovered earlier. Nothing can be
-    /// read from them, so the session falls back to the threshold like one that reported nothing.
-    /// </para>
-    /// <para>
-    /// A window is scoped to one assembly and the store projects each session onto it, so the
-    /// breakdown holds that assembly's entry and no other. More than one entry is a session nobody
-    /// projected, and which of them the question is about is not something to guess at here.
-    /// </para>
+    /// A <see cref="TestSessionState.Partial"/> session's silences are no evidence. A complete one
+    /// says only that the run finished, not that nothing was filtered, so it falls back to the
+    /// threshold like a session that said nothing.
     /// </remarks>
-    private static bool? ReportedPartialOf(TestSession session, int tests)
-    {
-        if (session.StatisticsByAssembly is not { Count: 1 } breakdown)
-            return null;
+    private static bool? ReportedPartialOf(TestSession session) =>
+        session.State == TestSessionState.Partial ? true : null;
 
-        AssemblyStatistics statistics = breakdown.Values.First();
-
-        if (statistics is not { DiscoveredTestCases: int discovered, SelectedTestCases: int selected } ||
-            selected > discovered)
-        {
-            return null;
-        }
-
-        return selected < discovered || tests < selected;
-    }
 }

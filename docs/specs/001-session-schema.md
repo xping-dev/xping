@@ -1,6 +1,12 @@
+---
+spec: "001"
+status: done
+depends_on: []
+---
+
 # Spec 001: Session Schema v1
 
-> Status: draft · 2026-11-30
+> Built in #16 (model), #17 (signature), #18 (importer contract); done 2026-11-29. Follow-ups: `FU-0001`–`FU-0003` in [`followups/backlog.yml`](followups/backlog.yml).
 > Scope settled in [`work-breakdown.md`](work-breakdown.md#spec-001-session-schema-v1) (PR #14). This file says exactly what to build.
 > Contract: [`schema/session.schema.json`](../../schema/session.schema.json). Projects: `Xping.Session`, `Xping.Evidence` (importer contract), `Xping.Core` (diagnostics).
 
@@ -64,7 +70,7 @@ No job fields: the job is part of the environment.
 
 | Property | Type | Req. | Notes |
 |---|---|---|---|
-| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent; `default` when no part is known. Never empty. |
+| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent or unknown to this version; `default` when no part is known. Never empty. The parts are not escaped (job `a[b]` keys like job `a`, leg `b`); Spec 024 fixes that. |
 | `keySource` | enum | yes | `auto` or `override` (`--env`, `.xping.yml`). |
 | `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key. |
 | `runnerClass.os` | enum | | `linux`, `windows`, `macos`. |
@@ -170,16 +176,16 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
 
       | Dialect | Frame line | Frame string | Framework roots (examples; full list in code) |
       |---|---|---|---|
-      | `dotnet` | A localized "at" word (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `위치`), an identifier with a dot, a .NET argument list (`()` or `<type> <name>` pairs; never `(Native Method)` or `(Unknown Source)`, which are JVM), then nothing or a location ending `:<word> <number>`. | `Namespace.Type.Method(args)`. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) rewritten to the declared method; generic arity kept. | Assertion/mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_` (today's `FrameworkNamespaces`). |
-      | `jvm` (Java, Kotlin, Scala) | `at <qualified.method>(<File>:<line>)`, `(Native Method)` or `(Unknown Source)`; no space before `(`. Reading stops at the first `Caused by:`; `... N more` is skipped. | `pkg.Class.method`. Module prefixes (`java.base/`, `app//`) dropped; lambda ordinals (`lambda$add$0` → `add`) and anonymous-class ordinals (`Foo$1` → `Foo`) rewritten. | `java.`, `javax.`, `jdk.`, `sun.`, `com.sun.`, `kotlin.`, `scala.`, `org.junit.`, `junit.`, `org.opentest4j.`, `org.assertj.`, `org.hamcrest.`, `org.mockito.`, `io.mockk.`, `org.testng.`, `io.kotest.`, `org.spockframework.`, `org.gradle.`, `org.apache.maven.surefire.` |
-      | `python` | Traceback `File "<path>", line <n>, in <function>`, or pytest's `<path>.py:<n>: in <function>`. pytest's closing `<path>.py:<n>: <ExceptionType>` line counts as a frame with no function. | `<path>:<function>`, path normalized (below). | Paths under `site-packages/`, `dist-packages/`, the standard library (`lib/python3.*/`, `<frozen …>`), `_pytest/`, `pluggy/`, `unittest/`. |
-      | `javascript` (Node/V8: jest, mocha, vitest) | `at <function> (<path>:<line>:<col>)`, `at <path>:<line>:<col>`, with optional `async ` / `new `. | `<path>:<function>`, path normalized; `Object.<anonymous>` and missing names become `<anonymous>`. | Paths under `node_modules/`, `node:` and `internal/` built-ins. |
+      | `dotnet` | A localized "at" word (`at`, `bei`, `à`, `en`, `em`, `in`, `w`, `v`, `в`, `konum`, `場所`, `在`, `於`, `위치`), optionally followed by `:`, an identifier with a dot, a .NET argument list (`()` or comma-separated `<type>` or `<type> <name>`; a type is a short name with no `.` or `:`, array ranks such as `Int32[,]` allowed; never `(Native Method)` or `(Unknown Source)`, which are JVM), then nothing or a location ending `:<word> <number>` (a space after the `:` allowed, as zh-Hant writes it). | `Namespace.Type.Method(args)`. Compiler-generated names (`<Place>d__5`, `<>c__DisplayClass4_0`) rewritten to the declared method; generic arity kept. | Assertion/mocking libraries, test frameworks, IDE and coverage tools, `System.`, `Microsoft.`, `Internal.`, `InvokeStub_` (today's `FrameworkNamespaces`). |
+      | `jvm` (Java, Kotlin, Scala) | `at <qualified.method>(<File>.<ext>[:<line>])`, `(Native Method)` or `(Unknown Source)`; no space before `(` (spaces inside the name are allowed, for Kotlin's backticked test names). Reading stops at the first `Caused by:`; `... N more` is skipped. | `pkg.Class.method`. Module prefixes (`java.base/`, `app//`) dropped; lambda ordinals (`lambda$add$0` → `add`), JVM lambda classes (`Foo$$Lambda$14/0x…`, Java 8's `Foo$$Lambda$1/1283928880` → `Foo$$Lambda`) and anonymous-class ordinals (`Foo$1` → `Foo`) rewritten. | `java.`, `javax.`, `jdk.`, `sun.`, `com.sun.`, `kotlin.`, `scala.`, `org.junit.`, `junit.`, `org.opentest4j.`, `org.assertj.`, `org.hamcrest.`, `org.mockito.`, `io.mockk.`, `org.testng.`, `io.kotest.`, `org.spockframework.`, `org.gradle.`, `org.apache.maven.surefire.` |
+      | `python` | Traceback `File "<path>", line <n>, in <function>`, or pytest's `<path>.py:<n>: in <function>` (`--tb=short`). pytest's default long format names no function: its `<path>.py:<n>:` location lines and closing `<path>.py:<n>: <ExceptionType>` line count as frames with no function, written `<path>`. | `<path>:<function>`, path normalized (below). | Paths under `site-packages/`, `dist-packages/`, the standard library (`lib/python3.*/`; on Windows `Python3*/Lib/` or `Python/3.*/<arch>/Lib/`; `<frozen …>`), `_pytest/`, `pluggy/`, `unittest/`. |
+      | `javascript` (Node/V8: jest, mocha, vitest) | `at <function> (<path>:<line>:<col>)`, `at <path>:<line>:<col>`, with optional `async ` / `new `; vitest's own `❯ [<function>] <path>:<line>:<col>`. | `<path>:<function>`, path normalized; `Object.<anonymous>` and missing names become `<anonymous>`; a ` [as alias]` suffix is dropped. | Paths under `node_modules/`, `node:` and `internal/` built-ins. |
 
-   3. **Path normalization** (`python`, `javascript`): `\` becomes `/`; `file://` is dropped. A path under the repository root (`ImportContext.RepositoryRoot`, §7) is made repo-relative. Otherwise only its last three segments are kept, so checkout locations (`/home/runner/work/r/r/…`, `/builds/g/r/…`, `D:\a\1\s\…`) don't change the hash.
-   4. A frame is a framework frame if it matches one of its dialect's roots.
+   3. **Path normalization** (`python`, `javascript`): `\` becomes `/`; `file://` is dropped. A path under the repository root (`ImportContext.RepositoryRoot`, §7) is made repo-relative (compared without case when the root has a drive letter). Otherwise only its last three segments are kept, so checkout locations (`/home/runner/work/r/r/…`, `/builds/g/r/…`, `D:\a\1\s\…`) don't change the hash of a file at least three directories deep. A shallower file keeps part of the checkout (`D:\a\1\s\src\x.js` → `s/src/x.js`), which is why producers pass the root when they know it.
+   4. A frame is a framework frame if it matches one of its dialect's roots. Python and JavaScript roots are matched against the whole slashed path, before step 3.3 shortens it.
    5. Keep the first 5 user frames. If there are none, keep the first 5 framework frames and mark the result degraded.
 4. **Separators:** U+001E and U+001F are removed from the exception type, the normalized message and each frame, so step 6 can't collide.
-5. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`. A failure without a signature **never groups** with any other failure (XP005, triage, history): consumers treat it as unique, never as one shared "null" key. `outcome` still tells a timeout from a failure.
+5. **Nothing to sign:** no exception type, an empty normalized message and no frames → no `signature`. A failure without a signature **never groups** with another test's failure and never forms a cluster (XP005, triage, history): consumers never treat it as one shared "null" key. `outcome` still tells a timeout from a failure. Within one test, triage shows its unsigned failures as one "nothing recorded" mode per outcome, so a test that always fails without detail isn't read as failing a new way every run.
 6. **Canonical string:** dialect + US + `("timeout" US, if outcome is timeout)` + exceptionType + US + message + US + frames joined by RS, where US = U+001F and RS = U+001E.
 7. **Hash:** SHA-256 over UTF-8; the first 8 bytes as lowercase hex.
 8. **Quality:** `full` when user frames were found; otherwise `degraded`. A trace in a language with no dialect yet (Go, Ruby, PHP…) gets `dialect: none` and `degraded`, so it matches on exception type and message only. It still works, just more coarsely.
@@ -224,12 +230,12 @@ public sealed record ImportContext(RunContext? Run, SessionEnvironment Environme
 public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
-- **Stamping, field by field:** for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). `Run` is null in local runs, so the file's `run`, if any, is kept. `environment.key` is rebuilt after the merge only when `keySource` is `auto`. An `override` key from the context (`--env`) is kept as it is.
+- **Stamping, field by field** (`SessionStamping`): for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). Nested objects (`pullRequest`, `runnerClass`, `job`, `runner`) merge the same way, but only when both sides describe the same thing: the same PR number, runner OS, job name or runner name, or that field missing on one side. Otherwise the context's object is taken whole, so a merge never builds a key for a job that never ran. `Run` is null in local runs, so the file's `run`, if any, is kept. An `override` key is kept as it is: the context's (`--env`) first, else the file's (an SDK configured with one). A blank override is no override; the key is built. Otherwise `keySource` is `auto` and `environment.key` is rebuilt from the merged parts. The interim key rule (§3.3) is `EnvironmentKey` in `Xping.Session`, so the SDK builds the same key.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
 - **`RepositoryRoot`** is the checkout root (the git work tree), used only for path normalization in signatures (§4 step 3.3). The SDK passes its own `RepositoryRoot` lookup.
-- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` is a UUIDv5 (fixed Xping namespace) over the SHA-256 of the file's bytes, the index of the session within the file, and the context's `run.runId`, `run.runAttempt` and `environment.key`. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
+- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` (`SessionIds.Derive`) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after the key rule (an override as it is), since an `auto` key passed in may not be built yet. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
-- **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. The command maps an `error` on an input to exit code 2.
+- **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. `ImportDiagnostics` holds one wording per code and maps input exceptions (malformed JSON or XML, a missing or unreadable file, a newer major) to their diagnostic; anything else is rethrown. The command maps an `error` on an input to exit code 2 (`ImportResult.HasErrors`).
 - Stryker (Spec 068) is not covered; it gets its own contract.
 
 ## 8. Diagnostics (`Xping.Core`)
@@ -259,10 +265,10 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 | `samples/sessions/v1/partial.json` | `state: partial`. |
 | `samples/sessions/v1/future-minor.json` | `schemaVersion: "1.7"` with unknown properties, an unknown optional enum value and an unknown `outcome`. Not schema-valid by design. |
 | `samples/sessions/v1/future-major.json` | `schemaVersion: "2.0"`. |
-| `samples/signatures/<dialect>/*.json` | One folder per dialect (`dotnet`, `jvm`, `python`, `javascript`). Each file is one case, `{ input: { outcome, exceptionType, message, stackTrace }, expected: { dialect, hash, quality } \| null }`. Cases per dialect below. |
+| `samples/signatures/<dialect>/*.json` | One folder per dialect (`dotnet`, `jvm`, `python`, `javascript`). Each file is one case, `{ source, input: { outcome, exceptionType, message, stackTrace, site?, repositoryRoot? }, expected: { dialect, hash, quality, frames } \| null }`. `source` says where the trace came from; `frames` lets a reviewer check what was read without running the code. Cases per dialect below. |
 | | Per dialect, real failures from its runners: **dotnet** xUnit, NUnit, MSTest (assertion failure, NRE, async trace with `--- End of stack trace ---`, one trace per localized "at" word, Windows CRLF, framework-only trace, timeout); **jvm** JUnit 5 via Surefire and Gradle, Kotlin with lambdas, a `Caused by:` chain, `Native Method`; **python** pytest default and `--tb=short`, a unittest traceback, indented source lines that call methods; **javascript** jest, mocha, vitest, async frames, `Object.<anonymous>`. |
 | `samples/signatures/none/*.json` | A Go and a Ruby trace (`dialect: none`, `degraded`); a message containing U+001F; no type, message or trace (`null`). |
-| `samples/signatures/pairs.json` | Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine, checkout root) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
+| `samples/signatures/pairs.json` | `{ equal: [{ name, a, b }], different: [...] }`, `a` and `b` shaped like `input` above. Pairs that must hash equal (different GUIDs, paths, line numbers, timestamps, machine, checkout root) and pairs that must differ (another exception type, another user frame, timeout vs failure). |
 
 Update `samples/README.md`.
 
@@ -307,7 +313,7 @@ Projects mirror `src/`. Names are behaviours.
 - `DiagnosticCodesMatchTheReferencePage`
 - `DiagnosticCodesAreUnique`
 
-Schema validation needs a JSON Schema 2020-12 validator in the test project only (`JsonSchema.Net`, MIT). The PR states the reason, as `AGENTS.md` asks. No shipped project gets a new dependency.
+Schema validation needs a JSON Schema 2020-12 validator in the test project only (`JsonSchema.Net` 8.0.5, the last MIT release; 9.0 moved to the OSMF EULA). The PR states the reason, as `AGENTS.md` asks. No shipped project gets a new dependency.
 
 ## 11. Code changes
 
@@ -318,11 +324,12 @@ Schema validation needs a JSON Schema 2020-12 validator in the test project only
 | `Xping.Session/Signatures` (new) | `FailureSignatureBuilder` (public: the SDK and importers call it), moved from `Xping.Core/Signatures`. `SHA256.Create().ComputeHash` for netstandard2.0. `MessageNormaliser`, `StackFrameExtractor`, `StackFrameLookup`, `FrameworkNamespaces` stay in `Diagnostics`; `StackFrameExtractor` becomes one frame reader per dialect (§4 step 3); `FrameworkNamespaces` becomes the `dotnet` roots. |
 | `Xping.Session/Identity` | Drop the hash methods and the `fingerprint:parameterHash` mixing; add the interim key rule (`TODO(spec 002)`). |
 | `Xping.Session/Serialization` | `SessionDocument` version parsing per §5; delete `LegacySessionImporter` and `tests/…/Serialization/TestData/afbba725-….json`; duration and timestamp converters. |
-| `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. |
+| `Xping.Session/Store` | No session-level `assemblies` any more: take assemblies from the file-name tags already written, else from `identity.assembly`. Delete `SessionFileHeader` (it read `assemblies` from the file head) and `LocalSessionProperties` (it named `customProperties` keys). An undated session is named by `endedAt`, else by write time, so retention doesn't prune it first. A scoped delete leaves a file it only partly read (newer minor, skipped executions) whole. Reading a file's assemblies now deserializes it; a cheap header or index is left to Spec 006. |
+| `Xping.Providers.Abstractions` | The environment and pull-request detectors produced `EnvironmentInfo` and `PullRequestContext`, which the session no longer has. Those shapes move here, unchanged, as the detectors' own output (`TODO(spec 008)`): Spec 008 replaces them with `ProviderContext` and fills `run` and `environment`. |
 | `Xping.Evidence` | `IEvidenceImporter`, `ImportContext`, `ImportResult`. |
 | `Xping.Core/Diagnostics` (new) | `Diagnostic`, `DiagnosticSeverity`, `DiagnosticCodes`. `docs/reference/diagnostics.md`. |
 | `Xping.Core/Signatures` | Delete; callers use `failure.signature`. |
-| `Xping.Core/Triage` | Delete `ParallelSensitiveProvider`. Adapt `RetryProvider` to `attempt`, and `FailureModeProvider` to `failure` and `failure.signature` (dropping the `FailureSiteMember` and message-hash paths). `SessionView` and `SessionSource` stop using session statistics and `assemblies`. Spec 060 inventories what is left. |
+| `Xping.Core/Triage` | Delete `ParallelSensitiveProvider` and `TimeSensitiveProvider` (it read the dropped `utcOffset`/`timeZoneId`), with their finding kinds and constants, and `ReproTarget` (it read `customProperties`). Adapt `RetryProvider` to `attempt`: the configuration is the `retryAttribute` only (no limit, reason or delay), and a masked pass needs an earlier failed attempt in the same run. Adapt `FailureModeProvider` to `failure` and `failure.signature` (dropping the `FailureSiteMember` and message-hash paths). Executions have no id: ties break on their position in the session. `RevisionContext` reads `run.commitSha` and `run.branch`. `SessionView` reads `state: partial` instead of session statistics; `SessionSource` stops using `assemblies`. Spec 060 inventories what is left. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, Core and the CLI integration tests, and `dotnet format --verify-no-changes` passes.
 
@@ -334,7 +341,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes for Session, Evidence, 
 
 ## 13. Implementation phases
 
-Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off it (`feat/spec-001-session-schema/<n>-<name>`) with a PR into the feature branch; the feature branch merges into `main` after phase 3 (`AGENTS.md`, Workflow). Every phase leaves the build clean and its tests passing.
+Built on `feat/spec-001-session-schema` off `main`. Each phase is a branch off it (`phase/spec-001-session-schema/<n>-<name>`) with a PR into the feature branch; the feature branch merges into `main` after phase 3 (`AGENTS.md`, Workflow). Every phase leaves the build clean and its tests passing.
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|

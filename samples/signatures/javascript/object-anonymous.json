@@ -1,0 +1,18 @@
+{
+  "source": "Captured from Node 24 (node:assert at module level); the checkout path rewritten to a GitHub runner's.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "AssertionError",
+    "message": "Expected values to be strictly equal:\n\n10 !== 11\n",
+    "stackTrace": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n10 !== 11\n\n    at Object.<anonymous> (/home/runner/work/shop/shop/src/cart.test.js:4:10)\n    at Module._compile (node:internal/modules/cjs/loader:1968:14)\n    at Object..js (node:internal/modules/cjs/loader:2108:10)\n    at Module.load (node:internal/modules/cjs/loader:1690:32)\n    at Module._load (node:internal/modules/cjs/loader:1480:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:33:47",
+    "repositoryRoot": "/home/runner/work/shop/shop"
+  },
+  "expected": {
+    "dialect": "javascript",
+    "hash": "5a648b99f3ec942c",
+    "quality": "full",
+    "frames": [
+      "src/cart.test.js:<anonymous>"
+    ]
+  }
+}

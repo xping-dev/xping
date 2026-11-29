@@ -12,23 +12,11 @@ public static class FailureSiteExtensions
     /// Returns whether the failure happened in shared lifecycle code rather than in a test body.
     /// </summary>
     /// <param name="site">The site to classify.</param>
-    /// <returns>
-    /// <see langword="true"/> for every site except <see cref="FailureSite.TestBody"/> and
-    /// <see cref="FailureSite.Unknown"/>.
-    /// </returns>
+    /// <returns><see langword="true"/> for every site except <see cref="FailureSite.TestBody"/>.</returns>
     /// <remarks>
-    /// <para>
-    /// This is the question the report actually asks, and it is deliberately broader than "was it a
-    /// one-time fixture". A <c>[SetUp]</c> that throws for every test in a class produces the same
-    /// symptom a broken <c>[OneTimeSetUp]</c> does — a page of identical failures whose defect lives in
-    /// one shared member — and the fix is the same. Keying on fixture scope alone would answer the
-    /// narrower question and miss most of the cases that occur.
-    /// </para>
-    /// <para>
-    /// <see cref="FailureSite.Unknown"/> is false because it is an admission, not an observation. A
-    /// site the adapter could not resolve must not be counted as evidence that lifecycle code failed.
-    /// </para>
+    /// Deliberately broader than "was it a one-time fixture". A <c>[SetUp]</c> that throws for every
+    /// test in a class produces the same symptom a broken <c>[OneTimeSetUp]</c> does, and the fix is
+    /// the same. An absent site is not lifecycle evidence; callers ask only of a known site.
     /// </remarks>
-    public static bool IsLifecycle(this FailureSite site) =>
-        site != FailureSite.TestBody && site != FailureSite.Unknown;
+    public static bool IsLifecycle(this FailureSite site) => site != FailureSite.TestBody;
 }

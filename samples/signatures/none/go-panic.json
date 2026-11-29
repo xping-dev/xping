@@ -1,0 +1,14 @@
+{
+  "source": "go test panic: no dialect yet, so signed on type and message only.",
+  "input": {
+    "outcome": "failed",
+    "message": "panic: runtime error: invalid memory address or nil pointer dereference [recovered]",
+    "stackTrace": "panic: runtime error: invalid memory address or nil pointer dereference [recovered]\n\tpanic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x10f6b3a]\n\ngoroutine 7 [running]:\ntesting.tRunner.func1.2({0x1118e40, 0x11f7c50})\n\t/usr/local/go/src/testing/testing.go:1545 +0x238\npanic({0x1118e40?, 0x11f7c50?})\n\t/usr/local/go/src/runtime/panic.go:914 +0x21f\nexample.com/shop.(*Cart).Total(...)\n\t/home/runner/work/shop/shop/cart.go:12\nexample.com/shop.TestTotal(0xc000082820?)\n\t/home/runner/work/shop/shop/cart_test.go:9 +0x1d\ncreated by testing.(*T).Run in goroutine 1\n\t/usr/local/go/src/testing/testing.go:1648 +0x3ad"
+  },
+  "expected": {
+    "dialect": "none",
+    "hash": "068233157a100342",
+    "quality": "degraded",
+    "frames": []
+  }
+}

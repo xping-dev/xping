@@ -1,0 +1,19 @@
+{
+  "source": "NullReferenceException thrown in the code under test, two frames below the test.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.NullReferenceException",
+    "message": "Object reference not set to an instance of an object.",
+    "stackTrace": "   at Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount) in /src/Shop/Services/PriceCalculator.cs:line 51\n   at Shop.Services.CartService.Checkout(Cart cart) in /src/Shop/Services/CartService.cs:line 33\n   at Shop.Tests.CheckoutTests.CheckoutAppliesDiscount() in /src/tests/Shop.Tests/CheckoutTests.cs:line 19"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "0c6e8f7694205b45",
+    "quality": "full",
+    "frames": [
+      "Shop.Services.PriceCalculator.Apply(Cart cart, Discount discount)",
+      "Shop.Services.CartService.Checkout(Cart cart)",
+      "Shop.Tests.CheckoutTests.CheckoutAppliesDiscount()"
+    ]
+  }
+}

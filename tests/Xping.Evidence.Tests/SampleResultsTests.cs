@@ -6,7 +6,7 @@ using Xping.Testing;
 
 namespace Xping.Evidence.Tests;
 
-// TODO(spec): replace with importer tests once the JUnit and TRX importers exist.
+// TODO(spec 020-021): replace with importer tests once the JUnit and TRX importers exist.
 public sealed class SampleResultsTests
 {
     [Theory]

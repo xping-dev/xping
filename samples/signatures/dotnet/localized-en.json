@@ -1,0 +1,17 @@
+{
+  "source": ".NET Framework with the Spanish language pack. Every localized-* case hashes alike.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "System.InvalidOperationException",
+    "message": "Order has no lines.",
+    "stackTrace": "   en Shop.Cart.Total(Order order) en C:\\src\\Shop\\Cart.cs:línea 12"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "9bed9e1d1c22c90d",
+    "quality": "full",
+    "frames": [
+      "Shop.Cart.Total(Order order)"
+    ]
+  }
+}

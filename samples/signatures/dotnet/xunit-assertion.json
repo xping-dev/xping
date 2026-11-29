@@ -1,0 +1,17 @@
+{
+  "source": "xUnit v2 Assert.Equal, as written to TRX.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "Xunit.Sdk.EqualException",
+    "message": "Assert.Equal() Failure: Values differ\nExpected: 42\nActual:   41",
+    "stackTrace": "   at Shop.Tests.CartTests.TotalIncludesTax() in /home/runner/work/shop/shop/tests/Shop.Tests/CartTests.cs:line 27\n   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "51328874905186ad",
+    "quality": "full",
+    "frames": [
+      "Shop.Tests.CartTests.TotalIncludesTax()"
+    ]
+  }
+}

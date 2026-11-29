@@ -124,7 +124,7 @@ public sealed class FindingCoordinatorTests
         var coordinator = new FindingCoordinator(
         [
             new StubProvider(
-                "stub", FindingKind.TimeSensitive, "Test0", pValue: 0.04, hypothesesTested: tested)
+                "stub", FindingKind.Vanished, "Test0", pValue: 0.04, hypothesesTested: tested)
         ]);
 
         using var warnings = new StringWriter();
@@ -148,7 +148,7 @@ public sealed class FindingCoordinatorTests
         var coordinator = new FindingCoordinator(
         [
             new StubProvider(
-                "stub", FindingKind.TimeSensitive, "Test0", pValue: 0.04, hypothesesTested: 300)
+                "stub", FindingKind.Vanished, "Test0", pValue: 0.04, hypothesesTested: 300)
         ]);
 
         using var warnings = new StringWriter();
@@ -173,8 +173,8 @@ public sealed class FindingCoordinatorTests
     {
         StubProvider[] Providers() =>
         [
-            new("time", FindingKind.TimeSensitive, "Test0", pValue: 0.001, hypothesesTested: 50),
-            new("concurrency", FindingKind.ParallelSensitive, "Test0",
+            new("time", FindingKind.Vanished, "Test0", pValue: 0.001, hypothesesTested: 50),
+            new("concurrency", FindingKind.RetryMasked, "Test0",
                 pValue: 0.0001, hypothesesTested: 50)
         ];
 
@@ -183,10 +183,10 @@ public sealed class FindingCoordinatorTests
         AnalysisResult everything = new FindingCoordinator(Providers()).Run(Context(), null, warnings);
 
         AnalysisResult narrowed = new FindingCoordinator(Providers()).Run(
-            Context(), new HashSet<FindingKind> { FindingKind.TimeSensitive }, warnings);
+            Context(), new HashSet<FindingKind> { FindingKind.Vanished }, warnings);
 
-        Assert.Contains(everything.Findings, f => f.Kind == FindingKind.TimeSensitive);
-        Assert.Contains(narrowed.Findings, f => f.Kind == FindingKind.TimeSensitive);
+        Assert.Contains(everything.Findings, f => f.Kind == FindingKind.Vanished);
+        Assert.Contains(narrowed.Findings, f => f.Kind == FindingKind.Vanished);
         Assert.Equal(0, narrowed.ExcludedNotSignificant);
     }
 
@@ -205,8 +205,8 @@ public sealed class FindingCoordinatorTests
     {
         StubProvider[] Providers() =>
         [
-            new("time", FindingKind.TimeSensitive, "Test0", awaitingRuns: 11, unreadable: 4),
-            new("concurrency", FindingKind.ParallelSensitive, "Test0", unreadable: 97)
+            new("time", FindingKind.Vanished, "Test0", awaitingRuns: 11, unreadable: 4),
+            new("concurrency", FindingKind.RetryMasked, "Test0", unreadable: 97)
         ];
 
         using var warnings = new StringWriter();
@@ -214,20 +214,20 @@ public sealed class FindingCoordinatorTests
         AnalysisResult everything = new FindingCoordinator(Providers()).Run(Context(), null, warnings);
 
         AnalysisResult narrowed = new FindingCoordinator(Providers()).Run(
-            Context(), new HashSet<FindingKind> { FindingKind.TimeSensitive }, warnings);
+            Context(), new HashSet<FindingKind> { FindingKind.Vanished }, warnings);
 
         Assert.Equal(
             new NotMeasuredCount(11, 4),
-            everything.NotMeasured[FindingKind.TimeSensitive]);
+            everything.NotMeasured[FindingKind.Vanished]);
 
         Assert.Equal(
             new NotMeasuredCount(11, 4),
-            narrowed.NotMeasured[FindingKind.TimeSensitive]);
+            narrowed.NotMeasured[FindingKind.Vanished]);
 
         // And the kind that was filtered out contributes nothing rather than a zero, so a reader
         // cannot mistake "not asked about" for "asked, and every test was readable".
-        Assert.True(everything.NotMeasured.ContainsKey(FindingKind.ParallelSensitive));
-        Assert.False(narrowed.NotMeasured.ContainsKey(FindingKind.ParallelSensitive));
+        Assert.True(everything.NotMeasured.ContainsKey(FindingKind.RetryMasked));
+        Assert.False(narrowed.NotMeasured.ContainsKey(FindingKind.RetryMasked));
     }
 
     /// <summary>
@@ -243,13 +243,13 @@ public sealed class FindingCoordinatorTests
     public void ACandidateDroppedAtTheFloorIsNotAlsoCountedAsUnmeasured()
     {
         var coordinator = new FindingCoordinator(
-            [new StubProvider("stub", FindingKind.TimeSensitive, "Test0")]);
+            [new StubProvider("stub", FindingKind.Vanished, "Test0")]);
 
         using var warnings = new StringWriter();
         AnalysisResult result = coordinator.Run(Context(sessionCount: 4), null, warnings);
 
         Assert.Equal(1, result.ExcludedLowEvidence);
-        Assert.True(result.NotMeasured[FindingKind.TimeSensitive].IsEmpty);
+        Assert.True(result.NotMeasured[FindingKind.Vanished].IsEmpty);
     }
 
     /// <summary>
@@ -266,13 +266,13 @@ public sealed class FindingCoordinatorTests
         var coordinator = new FindingCoordinator(
         [
             new ThrowingProvider(),
-            new StubProvider("stub", FindingKind.TimeSensitive, "Test0", unreadable: 5)
+            new StubProvider("stub", FindingKind.Vanished, "Test0", unreadable: 5)
         ]);
 
         using var warnings = new StringWriter();
         AnalysisResult result = coordinator.Run(Context(), null, warnings);
 
-        Assert.Equal(5, result.NotMeasured[FindingKind.TimeSensitive].Unreadable);
+        Assert.Equal(5, result.NotMeasured[FindingKind.Vanished].Unreadable);
         Assert.False(result.NotMeasured.ContainsKey(FindingKind.DurationRegression));
     }
 
@@ -343,7 +343,7 @@ public sealed class FindingCoordinatorTests
     {
         var coordinator = new FindingCoordinator(
         [
-            new StubProvider("stub", FindingKind.TimeSensitive, "Test0", pValue: 0.4)
+            new StubProvider("stub", FindingKind.Vanished, "Test0", pValue: 0.4)
         ]);
 
         using var warnings = new StringWriter();
@@ -534,7 +534,7 @@ public sealed class FindingCoordinatorTests
         IFindingProvider[] providers =
         [
             new StubProvider("a", FindingKind.Flaky, "Test1"),
-            new StubProvider("b", FindingKind.TimeSensitive, "Test1", pValue: 0.001, hypothesesTested: 2),
+            new StubProvider("b", FindingKind.Vanished, "Test1", pValue: 0.001, hypothesesTested: 2),
             new SupersedingProvider(
                 FindingKind.DurationRegression, FindingKind.DurationUnstable, pValue, hypothesesTested: 300)
         ];
@@ -763,7 +763,7 @@ public sealed class FindingCoordinatorTests
     {
         public string Name => "lazy-broken";
 
-        public IReadOnlyList<FindingKind> Kinds => [FindingKind.ParallelSensitive];
+        public IReadOnlyList<FindingKind> Kinds => [FindingKind.RetryMasked];
 
         public ProviderReport Analyze(AnalysisContext context) =>
             ProviderReport.Observations(

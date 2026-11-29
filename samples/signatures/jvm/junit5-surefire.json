@@ -1,0 +1,17 @@
+{
+  "source": "JUnit 5 assertEquals as Maven Surefire writes it.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "org.opentest4j.AssertionFailedError",
+    "message": "expected: <42> but was: <41>",
+    "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CartTest.totalIncludesTax(CartTest.java:27)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n"
+  },
+  "expected": {
+    "dialect": "jvm",
+    "hash": "9e5ef4c28e678580",
+    "quality": "full",
+    "frames": [
+      "com.acme.shop.CartTest.totalIncludesTax"
+    ]
+  }
+}

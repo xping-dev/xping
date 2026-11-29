@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Microsoft.Extensions.DependencyInjection;
-using Xping.Session.Identity;
-using Xping.Session.Identity.Internals;
+using System.Security.Cryptography;
+using System.Text;
+using Xping.Session.Diagnostics;
 
 namespace Xping.Session.Tests.Diagnostics;
 
 /// <summary>
-/// Pins <c>errorMessageHash</c> for fixed messages. The hash is the failure signature Xping Cloud and
-/// the CLI match on (cloud-data-in-cli contract §5.1), and the normaliser behind it is frozen by
-/// contract §5.2: a change makes every stored hash in Cloud and in local session files stop matching
-/// new ones. If one of these fails, the change is a contract amendment first, not a test update.
+/// Pins the normalized form of fixed messages, by hash. The normalizer is step 2 of the failure
+/// signature (Spec 001 §4): a change makes every stored signature stop matching new ones. If one of
+/// these fails, the change is a signature version bump first, not a test update.
 /// </summary>
 /// <remarks>
 /// The expected values were computed outside .NET (<c>printf %s '…' | shasum -a 256</c>) from the
@@ -61,15 +60,16 @@ public sealed class MessageNormaliserPinTests
     [InlineData("due 1/2/2026 at 10:15:30",
         "f86f316ca1851790d45de5137b6ec445de73ea29eaaa9e69a2f38b2d96cc27d9")]
     public void TheHashOfAFixedMessageNeverMoves(string message, string expected) =>
-        Assert.Equal(expected, BuildGenerator().GenerateErrorMessageHash(message));
+        Assert.Equal(expected, Hash(message));
 
     [Fact]
     public void OnlyTheFirstMaxLengthCharactersAreHashed() =>
         // 4096 × "z"; not a letter from a to f, or the run is <hex>
         Assert.Equal(
             "80f1830e2934a1c06ceb7512d00bb936a9437c80411da172c1a274238b974795",
-            BuildGenerator().GenerateErrorMessageHash(new string('Z', 5000)));
+            Hash(new string('Z', 5000)));
 
-    private static ITestIdentityGenerator BuildGenerator() =>
-        new TestIdentityGenerator();
+    // SHA-256 of the normalised message: what the pins were recorded against.
+    private static string Hash(string message) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(MessageNormaliser.Normalise(message))));
 }

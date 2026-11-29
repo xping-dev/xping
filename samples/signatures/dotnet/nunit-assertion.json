@@ -1,0 +1,16 @@
+{
+  "source": "NUnit 4 Assert.That; the adapter records no exception type for an assertion.",
+  "input": {
+    "outcome": "failed",
+    "message": "  Expected: 42\n  But was:  41\n",
+    "stackTrace": "   at Shop.Tests.CartTests.TotalIncludesTax() in D:\\a\\1\\s\\tests\\Shop.Tests\\CartTests.cs:line 27\n   at NUnit.Framework.Internal.Reflect.InvokeMethod(MethodInfo method, Object fixture, Object[] args)\n   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(TestExecutionContext context)"
+  },
+  "expected": {
+    "dialect": "dotnet",
+    "hash": "cd32098901d364bb",
+    "quality": "full",
+    "frames": [
+      "Shop.Tests.CartTests.TotalIncludesTax()"
+    ]
+  }
+}

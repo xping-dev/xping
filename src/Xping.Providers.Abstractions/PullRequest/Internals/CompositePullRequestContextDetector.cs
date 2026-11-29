@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.Logging;
-using Xping.Session.Models.PullRequests;
 
 namespace Xping.Providers.PullRequest.Internals;
 

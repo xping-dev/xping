@@ -1,0 +1,17 @@
+{
+  "source": "Source lines that call methods (self.service.total(order)) must not read as frames of any dialect.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "AssertionError",
+    "message": "assert Decimal('10.00') == Decimal('11.00')",
+    "stackTrace": "Traceback (most recent call last):\n  File \"/usr/lib/python3.12/unittest/case.py\", line 58, in testPartExecutor\n    yield\n  File \"/home/runner/work/shop/shop/tests/test_totals.py\", line 14, in test_total_includes_tax\n    self.assertEqual(self.service.total(order), Decimal(\"11.00\"))\n  File \"/usr/lib/python3.12/unittest/case.py\", line 885, in assertEqual\n    assertion_func(first, second, msg=msg)\n  File \"/usr/lib/python3.12/unittest/case.py\", line 878, in _baseAssertEqual\n    raise self.failureException(msg)\nAssertionError: Decimal('10.00') != Decimal('11.00')\n"
+  },
+  "expected": {
+    "dialect": "python",
+    "hash": "6939b866d82c4c3e",
+    "quality": "full",
+    "frames": [
+      "shop/tests/test_totals.py:test_total_includes_tax"
+    ]
+  }
+}

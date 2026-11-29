@@ -13,8 +13,12 @@ namespace Xping.Core.Triage.Indexes;
 /// </summary>
 /// <param name="Session">The session the execution ran in.</param>
 /// <param name="SessionIndex">Position of that session in the window; 0 is the newest.</param>
+/// <param name="Position">
+/// The execution's index in its session. Executions carry no id, so this, with the session id, is
+/// what tells two of them apart and breaks ordering ties.
+/// </param>
 /// <param name="Execution">The execution itself.</param>
-internal sealed record ExecutionRef(TestSession Session, int SessionIndex, TestExecution Execution)
+internal sealed record ExecutionRef(TestSession Session, int SessionIndex, int Position, TestExecution Execution)
 {
     /// <summary>Gets a value indicating whether this execution failed.</summary>
     public bool Failed => Execution.Outcome.IsFailure();
@@ -29,6 +33,9 @@ internal sealed record ExecutionRef(TestSession Session, int SessionIndex, TestE
     /// reads as one that passed nineteen times.
     /// </remarks>
     public bool HasVerdict => Execution.Outcome is TestOutcome.Passed or TestOutcome.Failed or TestOutcome.Timeout;
+
+    /// <summary>Gets how long the execution took in whole milliseconds, or <see langword="null"/> when it recorded no duration.</summary>
+    public long? DurationMs => Execution.Duration is { } duration ? (long)duration.TotalMilliseconds : null;
 }
 
 /// <summary>
@@ -205,7 +212,7 @@ internal sealed class TestIndex
     /// <returns>The distinct fingerprints it executed.</returns>
     public static IReadOnlyList<string> FingerprintsIn(TestSession session) =>
         session.Executions
-            .Select(e => e.Identity.TestFingerprint)
+            .Select(e => e.Identity.Key)
             .Where(f => f is { Length: > 0 })
             .Distinct(StringComparer.Ordinal)
             .OrderBy(f => f, StringComparer.Ordinal)
@@ -375,18 +382,19 @@ internal sealed class TestIndex
     /// </para>
     /// </remarks>
     public static double Recency(
-        DateTime lastOccurrenceAt,
-        DateTime windowEnd,
+        DateTime? lastOccurrenceAt,
+        DateTime? windowEnd,
         int sessionsSinceLastOccurrence)
     {
+        // An undated session falls through to the position-based measure below.
         // Nothing this report can read predates Unix time, so a stamp below it was never written
         // rather than being very old. Compared on ticks, like the subtraction below: consulting the
         // machine's zone here would make the score depend on where the report ran, which is the
         // same class of mistake as reading a clock.
-        if (lastOccurrenceAt >= DateTime.UnixEpoch && lastOccurrenceAt <= windowEnd)
+        if (lastOccurrenceAt is { } at && windowEnd is { } end && at >= DateTime.UnixEpoch && at <= end)
             return Math.Pow(
                 0.5,
-                (windowEnd - lastOccurrenceAt).TotalDays / LocalAnalysisConstants.RecencyHalfLifeDays);
+                (end - at).TotalDays / LocalAnalysisConstants.RecencyHalfLifeDays);
 
         // A session the index never saw answers -1, and an occurrence that can be placed neither in
         // time nor in the window is one nothing here can date. The answer is the least recency and
@@ -419,9 +427,10 @@ internal sealed class TestIndex
             TestSession session = window.Sessions[position];
             sessionPositions[session.SessionId] = position;
 
-            foreach (TestExecution execution in session.Executions)
+            for (int index = 0; index < session.Executions.Count; index++)
             {
-                string fingerprint = execution.Identity.TestFingerprint;
+                TestExecution execution = session.Executions[index];
+                string fingerprint = execution.Identity.Key;
                 if (string.IsNullOrEmpty(fingerprint))
                     continue;
 
@@ -437,7 +446,7 @@ internal sealed class TestIndex
                     runsByFingerprint[fingerprint] = runs;
                 }
 
-                var reference = new ExecutionRef(session, position, execution);
+                var reference = new ExecutionRef(session, position, index, execution);
 
                 // Sessions are walked one at a time, so a fingerprint's executions arrive grouped by
                 // session: the session count only advances when the last one recorded came from a
@@ -492,18 +501,18 @@ internal sealed class TestIndex
     /// The same reading <see cref="SessionOutcomes"/> takes. An adapter that never retried records no
     /// retry block at all, and that run is its own deciding attempt.
     /// </remarks>
-    internal static int AttemptOf(TestExecution execution) => execution.Retry?.AttemptNumber ?? 1;
+    internal static int AttemptOf(TestExecution execution) => execution.Attempt.Number;
 
     private static TestReference ToReference(TestExecution execution)
     {
         TestIdentity identity = execution.Identity;
 
         return new TestReference(
-            identity.TestFingerprint,
+            identity.Key,
             identity.FullyQualifiedName,
-            string.IsNullOrEmpty(identity.DisplayName) ? execution.TestName : identity.DisplayName,
-            identity.SourceFile,
-            identity.SourceLineNumber,
-            identity.Assembly);
+            identity.DisplayName ?? identity.FullyQualifiedName,
+            identity.Source?.File,
+            identity.Source?.Line,
+            identity.Assembly ?? string.Empty);
     }
 }

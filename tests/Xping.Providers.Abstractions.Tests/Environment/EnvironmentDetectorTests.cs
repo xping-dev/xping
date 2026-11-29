@@ -7,7 +7,6 @@ using Moq;
 using Xping.Providers.Abstractions.Tests.Helpers;
 using Xping.Providers.Environment;
 using Xping.Providers.Environment.Internals;
-using Xping.Session.Models.Environments;
 using Xping.Session.Serialization;
 using Xping.Session.Serialization.Internals;
 

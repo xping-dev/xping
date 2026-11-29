@@ -1,0 +1,17 @@
+{
+  "source": "The junit5-surefire failure as Gradle writes it: class-loader and module prefixes. Hashes like junit5-surefire.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "org.opentest4j.AssertionFailedError",
+    "message": "expected: <42> but was: <41>",
+    "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat app//com.acme.shop.CartTest.totalIncludesTax(CartTest.java:27)\n\tat java.base@21.0.2/java.lang.reflect.Method.invoke(Method.java:580)\n\tat app//org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:728)\n\tat org.gradle.api.internal.tasks.testing.junitplatform.JUnitPlatformTestClassProcessor$CollectAllTestClassesExecutor.processAllTestClasses(JUnitPlatformTestClassProcessor.java:124)\n\tat worker.org.gradle.process.internal.worker.GradleWorkerMain.main(GradleWorkerMain.java:74)\n"
+  },
+  "expected": {
+    "dialect": "jvm",
+    "hash": "9e5ef4c28e678580",
+    "quality": "full",
+    "frames": [
+      "com.acme.shop.CartTest.totalIncludesTax"
+    ]
+  }
+}

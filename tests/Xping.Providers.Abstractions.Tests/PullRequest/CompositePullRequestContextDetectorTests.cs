@@ -2,8 +2,8 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.Logging.Abstractions;
+using Xping.Providers.PullRequest;
 using Xping.Providers.PullRequest.Internals;
-using Xping.Session.Models.PullRequests;
 
 namespace Xping.Providers.Abstractions.Tests.PullRequest;
 

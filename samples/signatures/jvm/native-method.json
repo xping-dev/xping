@@ -1,0 +1,18 @@
+{
+  "source": "JUnit 4 on Java 17: a Native Method frame, which must not read as .NET.",
+  "input": {
+    "outcome": "failed",
+    "exceptionType": "java.lang.NullPointerException",
+    "message": "Cannot invoke \"java.lang.Integer.intValue()\" because \"this.price\" is null",
+    "stackTrace": "java.lang.NullPointerException: Cannot invoke \"java.lang.Integer.intValue()\" because \"this.price\" is null\n\tat com.acme.shop.Cart.total(Cart.java:19)\n\tat com.acme.shop.CartTest.totalOfNullPrice(CartTest.java:44)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)\n"
+  },
+  "expected": {
+    "dialect": "jvm",
+    "hash": "75f8bf3d05a5d090",
+    "quality": "full",
+    "frames": [
+      "com.acme.shop.Cart.total",
+      "com.acme.shop.CartTest.totalOfNullPrice"
+    ]
+  }
+}

@@ -298,7 +298,7 @@ internal static class LocalAnalysisConstants
     /// <remarks>
     /// One exhausted run is an incident. The claim this kind makes is that retries are not rescuing
     /// the test, and that has to have happened twice before it is a pattern rather than a bad
-    /// afternoon — the guard <see cref="TimeSensitiveMinArmDays"/> supplies for a temporal split.
+    /// afternoon.
     /// Deliberately stricter than <c>RetryMasked</c>, which reports a single
     /// occurrence: a masked failure is invisible without the report, whereas an exhausted run
     /// already went red in the runner's own output.
@@ -345,89 +345,6 @@ internal static class LocalAnalysisConstants
     /// </para>
     /// </remarks>
     public const double RetryExhaustedShareMin = 0.50;
-
-    /// <summary>
-    /// Rank correlation between a test's concurrency and its failures that indicates sensitivity
-    /// (0.30).
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Practical significance, applied beside a test of statistical significance rather than in place
-    /// of one. The quantity is Kendall's τ_b between the concurrency level an execution ran at and
-    /// whether it failed — see <see cref="Xping.Core.Statistics.KendallTau"/> — and not a difference between two
-    /// rates, which needed a split point the commonest .NET configuration cannot supply.
-    /// </para>
-    /// <para>
-    /// Both are required and neither implies the other. A statistically solid τ_b of 0.05 is what two
-    /// hundred runs of a barely-there drift produce, and nobody wants it reported; a τ_b of 0.9 over
-    /// two levels seen five times each is a finding that is not true.
-    /// </para>
-    /// <para>
-    /// The same figure as the rate difference it replaces, and deliberately not for the same reason:
-    /// this is a rank correlation on a different scale, and the coincidence is not a justification.
-    /// It was chosen by measurement. Against a true correlation of 0.45 or more it costs nothing at
-    /// all; at 0.30 it removes about a third of the emissions, which is the band it exists to
-    /// arbitrate; at 0.35 it starts costing real findings — a genuine trend on a jittering suite over
-    /// forty runs drops from 0.34 to 0.23. On the other side it is what silences a long window with a
-    /// trivial drift in it: two hundred executions rising from a tenth to a sixth across levels 1 to
-    /// 14 clears every statistical bar and reads τ_b 0.05.
-    /// </para>
-    /// <para>
-    /// Not comparable between suites, and the finding says so. τ_b's tie correction discounts by how
-    /// tied the exposure is, so a pinned suite reads about 1.15 times its underlying association and
-    /// an evenly spread one about 0.72 times the same association. This is a threshold on an
-    /// association discounted by how much room the exposure had, which is a defensible thing to
-    /// threshold on and is not the same thing as the association.
-    /// </para>
-    /// </remarks>
-    public const double ParallelSensitivityTau = 0.30;
-
-    /// <summary>
-    /// Difference in failure rate across a test's temporal split that indicates sensitivity (0.30).
-    /// </summary>
-    /// <remarks>
-    /// Two arms, an absolute comparison, either direction qualifying. It once carried the same figure
-    /// as the concurrency provider's practical-significance bar so that the two axes were judged
-    /// alike; that bar is now a rank correlation rather than a rate difference, because concurrency
-    /// has no split point a pinned suite can supply, and the two numbers are no longer on one scale.
-    /// A temporal split still divides a test's runs in two, so this one stays as it was.
-    /// </remarks>
-    public const double TimeSensitivityDelta = 0.30;
-
-    /// <summary>
-    /// Sessions each side of a temporal split needs before the two are compared (5).
-    /// </summary>
-    /// <remarks>
-    /// Below five a side, one unlucky session clears <see cref="TimeSensitivityDelta"/> on its own.
-    /// The concurrency provider once carried the same gate for the same reason and no longer needs
-    /// one: its statistic reads the runs behind a trend directly, where a difference of two rates
-    /// cannot.
-    /// <para>
-    /// Sessions here are the arms themselves, not merely the gate. A session is read on one clock, so
-    /// every attempt of a test within it lands in the same arm at the same local hour — an
-    /// execution-denominated arm of five could be two sessions with retries, and its failure rate
-    /// carried far less information than its denominator claimed.
-    /// </para>
-    /// </remarks>
-    public const int TimeSensitiveMinArmSessions = 5;
-
-    /// <summary>
-    /// Distinct local dates the failing side of a temporal split must span (3).
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The guard the other thresholds cannot supply. Five failures inside one afternoon clear both
-    /// the arm size and the delta, and reporting that as "fails between 12:00 and 18:00" describes a
-    /// single bad session in the language of a recurring pattern.
-    /// </para>
-    /// <para>
-    /// Three dates is what makes the claim a pattern rather than an incident: the behaviour has to
-    /// have come back, on days that are not each other. It is also why this finding stays quiet on
-    /// most windows, which is the correct outcome — a fortnight of runs rarely contains three
-    /// separate days that agree.
-    /// </para>
-    /// </remarks>
-    public const int TimeSensitiveMinArmDays = 3;
 
     /// <summary>
     /// Session failure rate at which the session itself is suspected, not the tests (0.30).
@@ -517,7 +434,7 @@ internal static class LocalAnalysisConstants
     /// The fallback for a session whose recorded start is not a time at all, and nothing else.
     /// <see cref="RecencyHalfLifeDays"/> is the term; this applies only where the stamp was never
     /// written, or postdates the newest session in its own window — see
-    /// <see cref="Xping.Core.Triage.Indexes.TestIndex.Recency(DateTime, DateTime, int)"/>.
+    /// <see cref="Xping.Core.Triage.Indexes.TestIndex.Recency(DateTime?, DateTime?, int)"/>.
     /// </remarks>
     public const double RecencyHalfLifeSessions = 5.0;
 

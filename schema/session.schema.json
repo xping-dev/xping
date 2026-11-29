@@ -2,22 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:session:v1",
   "title": "Xping session",
-  "description": "One test session: the executions of one test run, with identity, outcome, timing and environment. Canonical data model of Xping: JUnit/TRX importers convert into it, history stores it, rules read it. DRAFT v1: may change until the first release that writes it. Readers must ignore unknown properties. Files without schemaVersion are invalid: pilot SDK files are not read (Spec 001).",
+  "description": "One producer's record of one test run: one input file, one SDK run, or one `xping capture` attempt (Spec 001). Absent means the producer didn't know; writers never write null or placeholders. Readers ignore unknown properties and read an unknown optional enum value as absent. Properties marked x-xping-sensitive are dropped by any writer whose output leaves the machine.",
   "type": "object",
   "required": [
     "schemaVersion",
     "producer",
     "sessionId",
-    "startedAt",
+    "state",
     "executions"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1,
-      "description": "Version of this schema. Readers reject versions newer than they know."
+      "type": "string",
+      "const": "1.0",
+      "description": "\"major.minor\". Readers read any minor of their major and refuse a newer major. Written first."
     },
     "producer": {
       "type": "object",
+      "description": "What wrote the session.",
       "required": [
         "name",
         "version"
@@ -25,444 +27,251 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "What wrote the session, e.g. xping-sdk-dotnet, xping-import-junit, xping-import-trx."
+          "description": "e.g. xping-sdk-dotnet, xping-import-junit, xping-import-trx, xping-session."
         },
         "version": {
           "type": "string"
         }
       },
-      "description": "What wrote the session."
-    },
-    "assemblies": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Test assemblies or projects in the session. Written first so the store can read it from the file head."
+      "additionalProperties": false
     },
     "sessionId": {
       "type": "string",
+      "description": "Derived deterministically when the input has none; never random at import.",
       "format": "uuid"
     },
     "startedAt": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "#/$defs/timestamp",
+      "description": "Absent when the input doesn't say. Never the import time."
     },
     "endedAt": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "#/$defs/timestamp"
     },
-    "sessionState": {
+    "state": {
       "type": "string",
       "enum": [
-        "initial",
-        "partial",
-        "finalized"
-      ]
+        "complete",
+        "partial"
+      ],
+      "description": "partial: the run stopped early (crash, cancel, killed shard)."
     },
-    "environmentInfo": {
-      "$ref": "#/$defs/environmentInfo"
+    "run": {
+      "$ref": "#/$defs/run"
     },
-    "pullRequestContext": {
-      "$ref": "#/$defs/pullRequestContext"
+    "environment": {
+      "$ref": "#/$defs/environment"
     },
     "executions": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/testExecution"
-      }
-    },
-    "quickStatistics": {
-      "type": "object",
-      "properties": {
-        "total": {
-          "type": "integer"
-        },
-        "passed": {
-          "type": "integer"
-        },
-        "failed": {
-          "type": "integer"
-        },
-        "skipped": {
-          "type": "integer"
-        },
-        "inconclusive": {
-          "type": "integer"
-        },
-        "notExecuted": {
-          "type": "integer"
-        },
-        "timeout": {
-          "type": "integer"
-        },
-        "distinctTests": {
-          "type": "integer"
-        },
-        "finalPassed": {
-          "type": "integer"
-        },
-        "finalFailed": {
-          "type": "integer"
-        },
-        "finalSkipped": {
-          "type": "integer"
-        },
-        "finalInconclusive": {
-          "type": "integer"
-        },
-        "finalNotExecuted": {
-          "type": "integer"
-        },
-        "finalTimeout": {
-          "type": "integer"
-        },
-        "totalDurationMs": {
-          "type": "integer"
-        },
-        "slowestTestDurationMs": {
-          "type": "integer"
-        },
-        "slowestTestName": {
-          "type": "string"
-        },
-        "successRate": {
-          "type": "number"
-        },
-        "finalSuccessRate": {
-          "type": "number"
-        },
-        "wallClockDurationMs": {
-          "type": "integer"
-        },
-        "averageDurationMs": {
-          "type": "integer"
-        }
-      }
-    },
-    "statisticsByAssembly": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer"
-          },
-          "passed": {
-            "type": "integer"
-          },
-          "failed": {
-            "type": "integer"
-          },
-          "skipped": {
-            "type": "integer"
-          },
-          "inconclusive": {
-            "type": "integer"
-          },
-          "notExecuted": {
-            "type": "integer"
-          },
-          "timeout": {
-            "type": "integer"
-          },
-          "distinctTests": {
-            "type": "integer"
-          },
-          "finalPassed": {
-            "type": "integer"
-          },
-          "finalFailed": {
-            "type": "integer"
-          },
-          "finalSkipped": {
-            "type": "integer"
-          },
-          "finalInconclusive": {
-            "type": "integer"
-          },
-          "finalNotExecuted": {
-            "type": "integer"
-          },
-          "finalTimeout": {
-            "type": "integer"
-          },
-          "totalDurationMs": {
-            "type": "integer"
-          },
-          "slowestTestDurationMs": {
-            "type": "integer"
-          },
-          "slowestTestName": {
-            "type": "string"
-          },
-          "discoveredTestCases": {
-            "type": "integer"
-          },
-          "selectedTestCases": {
-            "type": "integer"
-          },
-          "successRate": {
-            "type": "number"
-          },
-          "finalSuccessRate": {
-            "type": "number"
-          },
-          "averageDurationMs": {
-            "type": "integer"
-          }
-        }
-      }
+        "$ref": "#/$defs/execution"
+      },
+      "description": "One per attempt of each test. May be empty."
     }
   },
+  "additionalProperties": false,
   "$defs": {
-    "environmentInfo": {
-      "type": "object",
-      "properties": {
-        "machineName": {
-          "type": "string"
-        },
-        "operatingSystem": {
-          "type": "string"
-        },
-        "runtimeVersion": {
-          "type": "string"
-        },
-        "framework": {
-          "type": "string"
-        },
-        "environmentName": {
-          "type": "string"
-        },
-        "isCIEnvironment": {
-          "type": "boolean"
-        },
-        "utcOffset": {
-          "type": "string",
-          "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-          "description": "Duration in .NET TimeSpan constant format: [d.]hh:mm:ss[.fffffff]."
-        },
-        "timeZoneId": {
-          "type": "string"
-        },
-        "customProperties": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
-      },
-      "description": "TODO(spec): runner type, CPU count, runner name and matrix key as first-class fields (needed for per-environment baselines)."
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "ISO 8601, UTC, Z suffix."
     },
-    "pullRequestContext": {
+    "run": {
       "type": "object",
+      "description": "Where the session came from in CI. Absent for local runs.",
+      "required": [
+        "provider"
+      ],
       "properties": {
-        "platform": {
+        "provider": {
           "type": "string",
           "enum": [
-            "unknown",
             "gitHub",
             "gitLab",
             "azureDevOps"
           ]
         },
-        "serverUrl": {
-          "type": "string"
+        "repository": {
+          "type": "string",
+          "description": "As the provider names it: owner/name, group/sub/project, org/project/repo."
         },
-        "repositoryOwner": {
-          "type": "string"
+        "runId": {
+          "type": "string",
+          "description": "The provider's pipeline or workflow run id."
         },
-        "repositoryName": {
-          "type": "string"
-        },
-        "pullRequestNumber": {
-          "type": "integer"
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "CI-level re-run number."
         },
         "commitSha": {
-          "type": "string"
-        },
-        "baseBranch": {
-          "type": "string"
-        },
-        "headBranch": {
-          "type": "string"
-        },
-        "author": {
-          "type": "string"
-        }
-      }
-    },
-    "testIdentity": {
-      "type": "object",
-      "required": [
-        "fullyQualifiedName"
-      ],
-      "properties": {
-        "testFingerprint": {
           "type": "string",
-          "description": "Stable identity from [TestFingerprint(\"...\")] when present. History is keyed by fingerprint, falling back to fullyQualifiedName."
+          "description": "The commit actually checked out and tested. On GitHub pull requests, the merge commit."
         },
-        "fullyQualifiedName": {
-          "type": "string"
-        },
-        "assembly": {
-          "type": "string"
-        },
-        "namespace": {
-          "type": "string"
-        },
-        "className": {
-          "type": "string"
-        },
-        "methodName": {
-          "type": "string"
-        },
-        "displayName": {
-          "type": "string"
-        },
-        "parameterHash": {
+        "branch": {
           "type": "string",
-          "description": "Identifies one case of a parameterized test."
+          "description": "The branch the run belongs to; for pull requests the head branch."
         },
-        "sourceFile": {
-          "type": "string"
-        },
-        "sourceLineNumber": {
-          "type": "integer"
+        "pullRequest": {
+          "type": "object",
+          "required": [
+            "number"
+          ],
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "baseBranch": {
+              "type": "string"
+            },
+            "headBranch": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
-      "description": "TODO(spec): final test identity (fingerprint + concrete class + case ID, prespec section 7)."
+      "additionalProperties": false
     },
-    "testMetadata": {
-      "type": "object",
-      "properties": {
-        "categories": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "customAttributes": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "description": {
-          "type": "string"
-        }
-      }
-    },
-    "testOrchestrationRecord": {
-      "type": "object",
-      "properties": {
-        "positionInSuite": {
-          "type": "integer"
-        },
-        "globalPosition": {
-          "type": "integer"
-        },
-        "previousTestId": {
-          "type": "string"
-        },
-        "previousTestName": {
-          "type": "string"
-        },
-        "previousTestOutcome": {
-          "type": "string",
-          "enum": [
-            "passed",
-            "failed",
-            "skipped",
-            "inconclusive",
-            "notExecuted",
-            "timeout"
-          ]
-        },
-        "wasParallelized": {
-          "type": "boolean"
-        },
-        "concurrentTestCount": {
-          "type": "integer"
-        },
-        "threadId": {
-          "type": "string"
-        },
-        "workerId": {
-          "type": "string"
-        },
-        "suiteElapsedTime": {
-          "type": "string",
-          "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-          "description": "Duration in .NET TimeSpan constant format: [d.]hh:mm:ss[.fffffff]."
-        },
-        "collectionName": {
-          "type": "string"
-        }
-      }
-    },
-    "retryMetadata": {
-      "type": "object",
-      "properties": {
-        "attemptNumber": {
-          "type": "integer"
-        },
-        "maxRetries": {
-          "type": "integer"
-        },
-        "passedOnRetry": {
-          "type": "boolean"
-        },
-        "delayBetweenRetries": {
-          "type": "string",
-          "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-          "description": "Duration in .NET TimeSpan constant format: [d.]hh:mm:ss[.fffffff]."
-        },
-        "retryReason": {
-          "type": "string"
-        },
-        "retryAttributeName": {
-          "type": "string"
-        },
-        "additionalMetadata": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
-      }
-    },
-    "testExecution": {
+    "environment": {
       "type": "object",
       "required": [
+        "key",
+        "keySource"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Opaque, stored, never recomputed when read. Never empty.",
+          "minLength": 1
+        },
+        "keySource": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "override"
+          ]
+        },
+        "runnerClass": {
+          "type": "object",
+          "description": "Part of the environment key.",
+          "properties": {
+            "os": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos"
+              ]
+            },
+            "arch": {
+              "type": "string",
+              "enum": [
+                "x64",
+                "x86",
+                "arm64",
+                "arm"
+              ]
+            },
+            "image": {
+              "type": "string",
+              "description": "Hosted image, e.g. ubuntu24."
+            },
+            "pool": {
+              "type": "string",
+              "description": "Azure DevOps agent pool."
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "GitLab runner tags, sorted ordinal."
+            }
+          },
+          "additionalProperties": false
+        },
+        "job": {
+          "type": "object",
+          "description": "Part of the environment key.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "matrixLeg": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "runner": {
+          "type": "object",
+          "description": "Information only, not part of the environment key.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "x-xping-sensitive": true
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "hosted",
+                "selfHosted"
+              ]
+            },
+            "cpuCount": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "description": "One run of one test.",
+      "required": [
         "identity",
+        "attempt",
         "outcome"
       ],
       "properties": {
-        "executionId": {
-          "type": "string",
-          "format": "uuid"
-        },
         "identity": {
-          "$ref": "#/$defs/testIdentity"
+          "$ref": "#/$defs/identity"
         },
-        "metadata": {
-          "$ref": "#/$defs/testMetadata"
+        "target": {
+          "type": "string",
+          "description": "Build target of the test binary when one job runs a project for several targets (net8.0)."
         },
-        "testOrchestrationRecord": {
-          "$ref": "#/$defs/testOrchestrationRecord"
-        },
-        "retry": {
-          "$ref": "#/$defs/retryMetadata"
-        },
-        "testName": {
-          "type": "string"
+        "attempt": {
+          "type": "object",
+          "required": [
+            "number",
+            "origin"
+          ],
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "This test's runs in this job, counting from 1."
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "initial",
+                "frameworkRetry",
+                "xpingRerun"
+              ]
+            },
+            "retryAttribute": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "outcome": {
           "type": "string",
@@ -475,53 +284,149 @@
             "timeout"
           ]
         },
-        "duration": {
-          "type": "string",
-          "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-          "description": "Duration in .NET TimeSpan constant format: [d.]hh:mm:ss[.fffffff]."
+        "durationMs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Milliseconds, up to 4 decimals (tick precision)."
         },
-        "startTimeUtc": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "endTimeUtc": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "exceptionType": {
-          "type": "string"
-        },
-        "errorMessage": {
-          "type": "string"
-        },
-        "stackTrace": {
-          "type": "string"
-        },
-        "errorMessageHash": {
-          "type": "string"
-        },
-        "stackTraceHash": {
-          "type": "string"
-        },
-        "stackTraceOmitted": {
-          "type": "boolean"
+        "startedAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "End time is startedAt + durationMs."
         },
         "timeoutBudget": {
-          "type": "string",
-          "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
-          "description": "Duration in .NET TimeSpan constant format: [d.]hh:mm:ss[.fffffff]."
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "ms"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "declared"
+                },
+                "ms": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Milliseconds, up to 4 decimals (tick precision)."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "infinite"
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Absent: unknown."
         },
-        "timeoutBudgetSource": {
+        "failure": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "key",
+        "keyKind",
+        "fullyQualifiedName"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The join key for history. Stored.",
+          "minLength": 1
+        },
+        "keyKind": {
           "type": "string",
           "enum": [
-            "declared",
-            "infinite"
+            "fingerprint",
+            "fqn"
           ]
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "[TestFingerprint] value, as written."
+        },
+        "fullyQualifiedName": {
+          "type": "string",
+          "description": "Namespace.Class.Method, as written by the producer.",
+          "minLength": 1
+        },
+        "concreteClass": {
+          "type": "string",
+          "description": "The class the test ran on, when it differs from the declaring class."
+        },
+        "caseId": {
+          "type": "string",
+          "description": "One case of a parameterized test."
+        },
+        "caseIdSource": {
+          "type": "string",
+          "enum": [
+            "producer",
+            "displayName"
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Raw, as the producer gave it."
+        },
+        "assembly": {
+          "type": "string",
+          "description": "Test assembly or project name."
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Repo-relative, / separators."
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "failure": {
+      "type": "object",
+      "description": "Only on failed and timeout; may be absent there too.",
+      "properties": {
+        "exceptionType": {
+          "type": "string",
+          "description": "Full type name as reported."
+        },
+        "message": {
+          "type": "string",
+          "description": "Raw.",
+          "x-xping-sensitive": true
+        },
+        "stackTrace": {
+          "type": "string",
+          "description": "Raw.",
+          "x-xping-sensitive": true
         },
         "site": {
           "type": "string",
           "enum": [
-            "unknown",
             "testBody",
             "testSetup",
             "testTeardown",
@@ -529,12 +434,66 @@
             "fixtureTeardown",
             "assemblySetup",
             "assemblyTeardown"
-          ]
+          ],
+          "description": "Where in the test lifecycle the failure happened. Absent: unknown."
         },
-        "failureSiteMember": {
-          "type": "string"
+        "signature": {
+          "type": "object",
+          "description": "Spec 001 §4. Absent when there is nothing to sign.",
+          "required": [
+            "version",
+            "hash",
+            "dialect",
+            "quality"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "dialect": {
+              "type": "string",
+              "enum": [
+                "dotnet",
+                "jvm",
+                "python",
+                "javascript",
+                "none"
+              ]
+            },
+            "quality": {
+              "type": "string",
+              "enum": [
+                "full",
+                "degraded"
+              ]
+            },
+            "exceptionType": {
+              "type": "string",
+              "description": "Copy of failure.exceptionType, trimmed."
+            },
+            "site": {
+              "type": "string",
+              "enum": [
+                "testBody",
+                "testSetup",
+                "testTeardown",
+                "fixtureSetup",
+                "fixtureTeardown",
+                "assemblySetup",
+                "assemblyTeardown"
+              ],
+              "description": "Copy of failure.site. Not part of the hash."
+            }
+          },
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     }
   }
 }

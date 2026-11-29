@@ -39,8 +39,7 @@ internal static class EvidenceSamples
             FirstSeenSha: "a3f9c2e",
             FirstSeenSessionsAgo: 18,
             FirstSeenInLatestSession: false,
-            FirstSeenAfterFirstRun: true,
-            ErrorMessageHash: null);
+            FirstSeenAfterFirstRun: true);
 
         FailureExemplar exemplar = new(
             "11111111-1111-1111-1111-111111111111",
@@ -52,10 +51,9 @@ internal static class EvidenceSamples
             "boom",
             ["MyApp.Tests.CheckoutTests.Completes()"],
             "abc123",
-            Site: nameof(FailureSite.TestBody),
-            SiteMember: null);
+            Site: nameof(FailureSite.TestBody));
 
-        RetryConfiguration configuration = new("RetryAttribute", 2, "NetworkError", 250);
+        RetryConfiguration configuration = new("RetryAttribute");
 
         RetryAttemptExemplar attemptExemplar = new(
             "11111111-1111-1111-1111-111111111111",
@@ -70,7 +68,7 @@ internal static class EvidenceSamples
         {
             FindingKind.RetryMasked =>
                 new RetryMaskedEvidence(
-                    4, 20, 20, 3, 0.2, 3, configuration, 12_400, 750, 2,
+                    4, 20, 20, 3, 0.2, 3, configuration, 12_400, 2,
                     new DateTime(2026, 8, 10, 9, 0, 0, DateTimeKind.Utc), "a3f9c2e", []),
 
             FindingKind.RetryDeepening =>
@@ -80,7 +78,6 @@ internal static class EvidenceSamples
                     new RetryDepthDelta(2, 200),
                     configuration,
                     2_400,
-                    500,
                     0,
                     "a3f9c2e",
                     [attemptExemplar],
@@ -88,7 +85,7 @@ internal static class EvidenceSamples
 
             FindingKind.RetryExhausted =>
                 new RetryExhaustedEvidence(
-                    7, 8, 1, 20, 20, 0.875, 0.529, 3, 12, configuration, 41_000, 3_000, 0,
+                    7, 8, 1, 20, 20, 0.875, 0.529, 3, 12, configuration, 41_000, 0,
                     new DateTime(2026, 8, 10, 9, 0, 0, DateTimeKind.Utc), "a3f9c2e",
                     [attemptExemplar], attemptExemplar),
 
@@ -129,7 +126,6 @@ internal static class EvidenceSamples
             FindingKind.BrokenFixture =>
                 new BrokenFixtureEvidence(
                     nameof(FailureSite.TestSetup),
-                    "CheckoutFixture.Setup",
                     signature,
                     12,
                     [new ClusterMember("fp", "MyApp.Tests.A", 4, 3, 20)],
@@ -153,35 +149,6 @@ internal static class EvidenceSamples
 
             FindingKind.DurationUnstable =>
                 new DurationUnstableEvidence(18, 20, 0, 820, 3100, 210, 4100, 18, 900, 0.71, []),
-
-            FindingKind.ParallelSensitive =>
-                new ParallelSensitiveEvidence(
-                    new ConcurrencyTrend(
-                        2.874, 0.00405, 0.612, 18, nameof(ConcurrencyDirection.WithConcurrency)),
-                    new ConcurrencyRange(1, 14, 4),
-                    [
-                        new ConcurrencyLevel(1, 6, 6, 0, 0),
-                        new ConcurrencyLevel(4, 5, 5, 1, 0.2),
-                        new ConcurrencyLevel(9, 5, 5, 3, 0.6),
-                        new ConcurrencyLevel(14, 4, 4, 3, 0.75)
-                    ],
-                    [],
-                    null,
-                    0,
-                    0),
-
-            FindingKind.TimeSensitive =>
-                new TimeSensitiveEvidence(
-                    "LocalTimeOfDay",
-                    new TimeArm(9, 10, 0.9, 7, "18:00-24:00 local"),
-                    new TimeArm(0, 6, 0, 0, "the rest of the day"),
-                    new TimeDelta(0.9, 90),
-                    new TimeSignificance(0.001748, 2),
-                    "Europe/Berlin",
-                    [],
-                    null,
-                    0,
-                    0),
 
             FindingKind.Vanished =>
                 new VanishedEvidence(

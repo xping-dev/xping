@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "2.0",
+  "producer": {
+    "name": "xping-sdk-dotnet",
+    "version": "3.0.0"
+  },
+  "sessionId": "0a1b2c3d-4e5f-4a6b-9c8d-7e6f5a4b3c2d",
+  "state": "complete",
+  "runs": []
+}

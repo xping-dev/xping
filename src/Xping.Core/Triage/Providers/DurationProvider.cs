@@ -25,7 +25,7 @@ namespace Xping.Core.Triage.Providers;
 /// <param name="DurationMs">How long it took.</param>
 internal sealed record DurationExemplar(
     string SessionId,
-    DateTime StartedAt,
+    DateTime? StartedAt,
     string? Sha,
     string Outcome,
     long DurationMs);
@@ -429,7 +429,9 @@ internal sealed class DurationProvider : IFindingProvider
             if (test == null)
                 continue;
 
-            IReadOnlyList<ExecutionRef> everything = context.Tests.ExecutionsOf(fingerprint);
+            // An execution that recorded no duration says nothing about timing.
+            IEnumerable<ExecutionRef> everything = context.Tests.ExecutionsOf(fingerprint)
+                .Where(e => e.Execution.Duration.HasValue);
 
             List<ExecutionRef> all = [];
             List<ExecutionRef> current = [];
@@ -857,12 +859,12 @@ internal sealed class DurationProvider : IFindingProvider
             Nearest(all, e => Milliseconds(e))
         ];
 
-        var ids = new HashSet<Guid>();
+        var ids = new HashSet<(Guid Session, int Position)>();
         List<ExecutionRef> spread = [];
 
         foreach (ExecutionRef? reference in chosen)
         {
-            if (reference != null && ids.Add(reference.Execution.ExecutionId))
+            if (reference != null && ids.Add((reference.Session.SessionId, reference.Position)))
                 spread.Add(reference);
         }
 
@@ -879,8 +881,7 @@ internal sealed class DurationProvider : IFindingProvider
         executions
             .OrderBy(key)
             .ThenBy(e => e.SessionIndex)
-            .ThenBy(e => e.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-                StringComparer.Ordinal)
+            .ThenBy(e => e.Position)
             .FirstOrDefault();
 
     /// <summary>
@@ -904,9 +905,8 @@ internal sealed class DurationProvider : IFindingProvider
     private static IOrderedEnumerable<ExecutionRef> Ordered(IReadOnlyList<ExecutionRef> executions) =>
         executions
             .OrderBy(e => e.SessionIndex)
-            .ThenBy(e => e.Execution.Retry?.AttemptNumber ?? 1)
-            .ThenBy(e => e.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-                StringComparer.Ordinal);
+            .ThenBy(e => e.Execution.Attempt.Number)
+            .ThenBy(e => e.Position);
 
     private static DurationExemplar ToExemplar(ExecutionRef reference) =>
         new(
@@ -916,8 +916,9 @@ internal sealed class DurationProvider : IFindingProvider
             reference.Execution.Outcome.ToString(),
             RoundMs(Milliseconds(reference)));
 
+    // Only reached for executions that recorded a duration (see the sample collection).
     private static double Milliseconds(ExecutionRef reference) =>
-        reference.Execution.Duration.TotalMilliseconds;
+        reference.Execution.Duration.GetValueOrDefault().TotalMilliseconds;
 
     /// <summary>
     /// Computes the median duration of every run in the window.
@@ -935,7 +936,10 @@ internal sealed class DurationProvider : IFindingProvider
         {
             var durations = new List<double>(session.Executions.Count);
             foreach (var execution in session.Executions)
-                durations.Add(execution.Duration.TotalMilliseconds);
+            {
+                if (execution.Duration is { } duration)
+                    durations.Add(duration.TotalMilliseconds);
+            }
 
             durations.Sort();
 

@@ -60,18 +60,16 @@ public sealed class LocalStorePerformanceTests : IDisposable
     private static TestSession BuildSession(int count, DateTime startedAt, string? assembly = null)
     {
         var executions = Enumerable.Range(0, count).Select(i => new TestExecutionBuilder()
-            .WithExecutionId(Guid.NewGuid())
             .WithIdentity(new TestIdentityBuilder()
 
                 // Real fingerprints are SHA256 hashes. Using a repeated character here would
                 // compress to almost nothing and make the on-disk figures meaningless, so generate
                 // high-entropy hex that behaves like the real thing under gzip.
-                .WithTestFingerprint(PseudoRandomHex(i))
-                .WithAssembly("MyCompany.Product.Tests")
+                .WithFingerprint(PseudoRandomHex(i))
+                .WithAssembly(assembly ?? "MyCompany.Product.Tests")
                 .WithFullyQualifiedName($"MyCompany.Product.Tests.SomeFixture.Test_Method_Name_{i}")
                 .WithDisplayName($"Test_Method_Name_{i}")
                 .Build())
-            .WithTestName($"MyCompany.Product.Tests.SomeFixture.Test_Method_Name_{i}")
             .WithOutcome(i % 20 == 0 ? TestOutcome.Failed : TestOutcome.Passed)
             .WithDuration(TimeSpan.FromMilliseconds(10 + (i % 500)))
             .Build())
@@ -81,13 +79,7 @@ public sealed class LocalStorePerformanceTests : IDisposable
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(startedAt)
             .WithEndedAt(startedAt.AddSeconds(38))
-            .WithEnvironmentInfo(new EnvironmentInfoBuilder()
-                .WithMachineName("dev-box")
-                .WithEnvironmentName("Local")
-                .Build())
             .AddExecutions(executions)
-            .WithAssemblies(assembly == null ? null : [assembly])
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
     }
 
@@ -118,7 +110,7 @@ public sealed class LocalStorePerformanceTests : IDisposable
         // Arrange
         var executions = Enumerable.Range(0, SuiteSize)
             .Select(i => new TestExecutionBuilder()
-                .WithTestName($"Namespace.Class.Test_{i}")
+                .WithIdentity(new TestIdentityBuilder().WithFullyQualifiedName($"Namespace.Class.Test_{i}").Build())
                 .WithOutcome(TestOutcome.Passed)
                 .WithDuration(TimeSpan.FromMilliseconds(10))
                 .Build())
@@ -130,7 +122,6 @@ public sealed class LocalStorePerformanceTests : IDisposable
             .WithSessionId(Guid.NewGuid())
             .WithStartedAt(DateTime.UtcNow)
             .AddExecutions(executions)
-            .WithSessionState(TestSessionState.Finalized)
             .Build();
         sw.Stop();
 

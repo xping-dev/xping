@@ -22,27 +22,7 @@ namespace Xping.Core.Triage.Providers;
 /// normalised to <see langword="null"/> on the way in, so a reader has one absent value to check
 /// rather than two.
 /// </param>
-/// <param name="MaxRetriesAsDeclared">
-/// The limit the retry attribute declared, verbatim — named so the ambiguity cannot be read away.
-/// Adapters record it exactly as the attribute spells it and the attributes disagree about what it
-/// counts: NUnit writes NUnit's <c>TryCount</c>, which is total attempts, while an xUnit retry
-/// library writes whatever its own library calls its limit. Published as context so a reader can set
-/// it beside the attempts actually observed; never compared against them by this report.
-/// </param>
-/// <param name="Reason">
-/// The reason the attribute declared for retrying, verbatim, or <see langword="null"/> when it
-/// declared none. Empty is absent: the MSTest adapter writes an empty string where xUnit and NUnit
-/// leave null, and a blank reason is not a reason.
-/// </param>
-/// <param name="ConfiguredDelayMs">
-/// The delay the attribute declared between attempts. Published so that configured waiting is never
-/// read as time the test spent running. Not recorded at all by the NUnit adapter.
-/// </param>
-internal sealed record RetryConfiguration(
-    string? AttributeName,
-    int MaxRetriesAsDeclared,
-    string? Reason,
-    long ConfiguredDelayMs);
+internal sealed record RetryConfiguration(string? AttributeName);
 
 /// <summary>
 /// One run, reduced to what its attempts cost and how it ended.
@@ -64,7 +44,7 @@ internal sealed record RetryConfiguration(
 /// </param>
 internal sealed record RetryAttemptExemplar(
     string SessionId,
-    DateTime StartedAt,
+    DateTime? StartedAt,
     string? Sha,
     int Attempts,
     string Outcome,
@@ -87,11 +67,11 @@ internal sealed record RetryAttemptExemplar(
 /// <param name="ErrorMessage">What the last preceding failure said, elided to the budget.</param>
 internal sealed record RetryMaskedExemplar(
     string SessionId,
-    DateTime StartedAt,
+    DateTime? StartedAt,
     string? Sha,
     int AttemptNumber,
     int FailedAttempts,
-    long DurationMs,
+    long? DurationMs,
     string? ErrorMessage);
 
 /// <summary>
@@ -115,11 +95,6 @@ internal sealed record RetryMaskedExemplar(
 /// <param name="MaxAttemptObserved">The highest attempt number a masked pass arrived on.</param>
 /// <param name="Configuration">The retry configuration, as the attribute declared it.</param>
 /// <param name="RetryWallClockMs">Measured wall-clock spent on attempts after the first.</param>
-/// <param name="ConfiguredDelayTotalMs">
-/// Declared waiting across the same attempts: the configured delay multiplied by the attempts after
-/// the first. A declared figure scaled by an observed count, not a measurement — the report cannot
-/// see whether the framework actually waited, and adding it to the wall clock would claim it could.
-/// </param>
 /// <param name="DiscountedEnvironmental">
 /// Executions set aside because their run looked like a broken machine rather than a broken test.
 /// </param>
@@ -135,9 +110,8 @@ internal sealed record RetryMaskedEvidence(
     int MaxAttemptObserved,
     RetryConfiguration Configuration,
     long RetryWallClockMs,
-    long ConfiguredDelayTotalMs,
     int DiscountedEnvironmental,
-    DateTime LastMaskedAt,
+    DateTime? LastMaskedAt,
     string? LastMaskedSha,
     IReadOnlyList<RetryMaskedExemplar> Exemplars) : FindingEvidence;
 
@@ -182,7 +156,6 @@ internal sealed record RetryDepthDelta(int Attempts, double AttemptsPct);
 /// <param name="RetryWallClockMs">
 /// Measured time the recent passing runs spent on attempts after the first.
 /// </param>
-/// <param name="ConfiguredDelayTotalMs">Declared waiting across the same attempts.</param>
 /// <param name="DiscountedEnvironmentalRuns">Runs left out of both arms because the environment looked broken.</param>
 /// <param name="FirstSeenAt">
 /// The commit of the oldest recent run this test passed in — where the change crosses from the
@@ -196,7 +169,6 @@ internal sealed record RetryDeepeningEvidence(
     RetryDepthDelta Delta,
     RetryConfiguration Configuration,
     long RetryWallClockMs,
-    long ConfiguredDelayTotalMs,
     int DiscountedEnvironmentalRuns,
     string? FirstSeenAt,
     IReadOnlyList<RetryAttemptExemplar> Exemplars,
@@ -242,9 +214,7 @@ internal sealed record RetryDeepeningEvidence(
 /// unreliable the test is rather than whether its retries work.
 /// </param>
 /// <param name="MaxAttemptObserved">
-/// The deepest attempt an exhausted run reached before giving up. Set beside
-/// <see cref="RetryConfiguration.MaxRetriesAsDeclared"/> deliberately: the pair is the reading, and
-/// the report publishes both rather than deriving either from the other.
+/// The deepest attempt an exhausted run reached before giving up.
 /// </param>
 /// <param name="RetryAttemptsSpent">
 /// Attempts after the first, across the exhausted runs — the work the retry budget bought and did
@@ -254,7 +224,6 @@ internal sealed record RetryDeepeningEvidence(
 /// <param name="RetryWallClockMs">
 /// Measured time the exhausted runs spent on attempts after the first.
 /// </param>
-/// <param name="ConfiguredDelayTotalMs">Declared waiting across the same attempts.</param>
 /// <param name="DiscountedEnvironmentalRuns">Runs left out because the environment looked broken.</param>
 /// <param name="LastExhaustedAt">When the retries last ran out.</param>
 /// <param name="LastExhaustedSha">The commit that last happened at, when known.</param>
@@ -276,9 +245,8 @@ internal sealed record RetryExhaustedEvidence(
     int RetryAttemptsSpent,
     RetryConfiguration Configuration,
     long RetryWallClockMs,
-    long ConfiguredDelayTotalMs,
     int DiscountedEnvironmentalRuns,
-    DateTime LastExhaustedAt,
+    DateTime? LastExhaustedAt,
     string? LastExhaustedSha,
     IReadOnlyList<RetryAttemptExemplar> Exemplars,
     RetryAttemptExemplar? Contrast) : FindingEvidence;
@@ -303,12 +271,9 @@ internal sealed record RetryExhaustedEvidence(
 /// <para>
 /// <b>Exhaustion is observed, never inferred from the configured limit.</b> A run is exhausted for a
 /// test when the highest-numbered attempt it recorded for that test failed and at least one earlier
-/// attempt exists in the same run. <c>MaxRetries</c> is recorded verbatim by every adapter and the
-/// attributes disagree about what it counts — NUnit writes NUnit's <c>TryCount</c>, which is total
-/// attempts, while an xUnit library writes whatever its own limit is called — so comparing an
-/// attempt number against it would report one framework's test as out of retries and another's,
-/// behaving identically, as fine. It is published as context under a name that says whose number it
-/// is, and nothing here is decided by it.
+/// attempt exists in the same run. The session records no retry limit: frameworks disagree about
+/// what such a limit counts, so comparing an attempt number against one would call one framework's
+/// test out of retries and another's, behaving identically, fine.
 /// </para>
 /// <para>
 /// Every kind here needs an adapter that records one execution per attempt, and all three now do,
@@ -467,8 +432,7 @@ internal sealed class RetryProvider : IFindingProvider
         /// Gets whether the run spent its retries and still went red.
         /// </summary>
         /// <remarks>
-        /// Observational, and deliberately says nothing about <c>MaxRetries</c>. See the class
-        /// remarks for why that field cannot be part of this condition.
+        /// Observational: the session records no retry limit to compare against.
         /// </remarks>
         public bool Exhausted => FailedFinally && EarlierAttempts > 0;
     }
@@ -542,7 +506,7 @@ internal sealed class RetryProvider : IFindingProvider
             if (attempt > 1)
             {
                 retried++;
-                retryWallClockMs += (long)reference.Execution.Duration.TotalMilliseconds;
+                retryWallClockMs += reference.DurationMs ?? 0;
             }
         }
 
@@ -633,7 +597,6 @@ internal sealed class RetryProvider : IFindingProvider
                 attemptsSpent,
                 configuration,
                 retryWallClockMs,
-                configuration.ConfiguredDelayMs * attemptsSpent,
                 discounted,
                 newest.Final.Session.StartedAt,
                 RevisionContext.ReadSha(newest.Final.Session),
@@ -766,7 +729,6 @@ internal sealed class RetryProvider : IFindingProvider
                     increase, FindingOrder.RoundPercent(relative * 100)),
                 configuration,
                 retryWallClockMs,
-                configuration.ConfiguredDelayMs * attemptsSpent,
                 discounted,
                 FirstSeenAt(currentGreen),
                 [.. currentGreen.Take(MaxExemplars).Select(ToExemplar)],
@@ -974,8 +936,31 @@ internal sealed class RetryProvider : IFindingProvider
             EvidenceSessions: runs.Count - discountedSessions.Count);
     }
 
-    private static bool IsMasked(ExecutionRef reference) =>
-        reference.Execution.Retry is { AttemptNumber: > 1, PassedOnRetry: true };
+    /// <summary>
+    /// Returns whether a passing attempt followed a failed attempt of the same test in the same run.
+    /// </summary>
+    /// <remarks>
+    /// A later attempt alone is not enough: whatever produced the repeat, a failure was hidden only
+    /// if an earlier attempt actually failed.
+    /// </remarks>
+    private static bool IsMasked(ExecutionRef reference)
+    {
+        TestExecution execution = reference.Execution;
+        if (execution.Attempt.Number <= 1 || execution.Outcome != TestOutcome.Passed)
+            return false;
+
+        foreach (TestExecution other in reference.Session.Executions)
+        {
+            if (other.Attempt.Number < execution.Attempt.Number
+                && other.Outcome.IsFailure()
+                && string.Equals(other.Identity.Key, execution.Identity.Key, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static RetryMaskedEvidence MaskedEvidence(
         AnalysisContext context,
@@ -994,7 +979,7 @@ internal sealed class RetryProvider : IFindingProvider
         {
             if (AttemptOf(reference) > 1 && maskedSessions.Contains(reference.Session.SessionId))
             {
-                retryWallClockMs += (long)reference.Execution.Duration.TotalMilliseconds;
+                retryWallClockMs += reference.DurationMs ?? 0;
                 attemptsSpent++;
             }
         }
@@ -1010,7 +995,6 @@ internal sealed class RetryProvider : IFindingProvider
             masked.Max(AttemptOf),
             configuration,
             retryWallClockMs,
-            configuration.ConfiguredDelayMs * attemptsSpent,
             discountedEnvironmental,
             newest.Session.StartedAt,
             RevisionContext.ReadSha(newest.Session),
@@ -1027,8 +1011,7 @@ internal sealed class RetryProvider : IFindingProvider
         IEnumerable<ExecutionRef> ordered = masked
             .OrderBy(m => m.SessionIndex)
             .ThenBy(AttemptOf)
-            .ThenBy(m => m.Execution.ExecutionId.ToString("N", CultureInfo.InvariantCulture),
-                StringComparer.Ordinal)
+            .ThenBy(m => m.Position)
             .Take(MaxExemplars);
 
         var exemplars = new List<RetryMaskedExemplar>(MaxExemplars);
@@ -1045,7 +1028,7 @@ internal sealed class RetryProvider : IFindingProvider
             // attempt whose message the developer never saw.
             string? errorMessage = preceding
                 .LastOrDefault(e => e.Execution.Outcome.IsFailure())?
-                .Execution.ErrorMessage;
+                .Execution.Failure?.Message;
 
             exemplars.Add(new RetryMaskedExemplar(
                 reference.Session.SessionId.ToString("D", CultureInfo.InvariantCulture),
@@ -1053,7 +1036,7 @@ internal sealed class RetryProvider : IFindingProvider
                 RevisionContext.ReadSha(reference.Session),
                 attempt,
                 preceding.Count,
-                (long)reference.Execution.Duration.TotalMilliseconds,
+                reference.DurationMs,
                 EvidenceText.Elide(errorMessage)));
         }
 
@@ -1065,7 +1048,7 @@ internal sealed class RetryProvider : IFindingProvider
     // -------------------------------------------------------------------------------------------
 
     private static int AttemptOf(ExecutionRef reference) =>
-        reference.Execution.Retry?.AttemptNumber ?? 1;
+        reference.Execution.Attempt.Number;
 
     /// <summary>
     /// Transcribes the retry configuration off the run that decided the finding.
@@ -1078,25 +1061,8 @@ internal sealed class RetryProvider : IFindingProvider
     private static RetryConfiguration ConfigurationOf(RunAttempts run) =>
         ConfigurationOf(run.Final);
 
-    private static RetryConfiguration ConfigurationOf(ExecutionRef reference)
-    {
-        RetryMetadata? retry = reference.Execution.Retry;
-
-        if (retry == null)
-            return new RetryConfiguration(null, 0, null, 0);
-
-        return new RetryConfiguration(
-            // Reported as the SDK recorded it, never inferred. An empty name is what an adapter
-            // writes when it could not identify the mechanism, and publishing that verbatim would
-            // put a blank where a reader expects a name; absent says the same thing honestly.
-            string.IsNullOrEmpty(retry.RetryAttributeName) ? null : retry.RetryAttributeName,
-            retry.MaxRetries,
-
-            // Empty is absent. The MSTest adapter writes an empty string where the other two leave
-            // null, and a blank reason is not a reason.
-            string.IsNullOrEmpty(retry.RetryReason) ? null : retry.RetryReason,
-            (long)retry.DelayBetweenRetries.TotalMilliseconds);
-    }
+    private static RetryConfiguration ConfigurationOf(ExecutionRef reference) =>
+        new(reference.Execution.Attempt.RetryAttribute);
 
     private static RetryAttemptExemplar ToExemplar(RunAttempts run) =>
         new(
@@ -1106,5 +1072,5 @@ internal sealed class RetryProvider : IFindingProvider
             run.Attempts,
             run.Final.Execution.Outcome.ToString(),
             run.RetryWallClockMs,
-            EvidenceText.Elide(run.LastBefore?.Execution.ErrorMessage));
+            EvidenceText.Elide(run.LastBefore?.Execution.Failure?.Message));
 }
