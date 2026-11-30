@@ -219,8 +219,9 @@ It is the seam that lets five analyzer specs and four rule specs run in parallel
 Define what a rule is, what it receives and what it returns, so rules stay small, independent and auditable (pre-spec §3).
 
 ### Scope
-- In: `Finding` (rule ID, title, severity hint, location(s), subject test identity, evidence items, confidence, stable finding ID for suppression/baseline); `Verdict` text vs evidence data split.
-- In: `IRule` contract: ID, default policy, required inputs (facts, results, baselines) and declared "needs history"; a rule context giving read-only access to inputs.
+- In: `Finding` (rule ID, subject (test or file), location(s) with base/head side, message, evidence items (`data` for agents, `text` for people, a `source`), detection confidence, history confidence, an optional level ceiling, stable finding ID); the rule title lives in rule metadata.
+- In: `IRule` contract: descriptor, inputs each marked required or optional (replaces "needs history"); a rule context giving read-only access to inputs. Inputs owned by unwritten specs (017 test changes, 011 changed files, 023 run, 006/025 baselines, 008 PR text, 033 fingerprint search) get a minimal shape here; the owning spec refines it.
+- Detailed spec: [`foundations/004-findings-and-rule-contract.md`](foundations/004-findings-and-rule-contract.md).
 - In: rule IDs (Q19, decided): flat sequential `XPnnn`, never reused or renumbered; the number only says when a rule was added. Grouping comes from a `category` in rule metadata, not from ID ranges. Allocation: XP001–XP004 `weakening`, XP005 `triage`, XP006 `fingerprint-duplicated`, XP007 `fingerprint-changed`, XP008 `fingerprint-missing` (category `fingerprint`), XP009 `expectation-changed` (category `review`, Q17), XP010 `pipeline-weakened` (category `pipeline`, Q27). A later fingerprint rule takes the next free number (e.g. XP016) with category `fingerprint`.
 - In: rule metadata: ID, slug, category, default level, and a `levelLocked` flag for rules whose level config can't change (XP005, Q20). The ID is the only key in config and suppressions; the slug appears only in output and docs.
 - In: diagnostics (tool messages such as "fingerprint must be a string literal" or "unsafe case name") use their own prefix `XPDnnn`: never findings, never blocking, never suppressible, and they don't use up rule IDs.
@@ -229,12 +230,12 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 - Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
 
 ### Dependencies
-001, 003. Baseline shape from 006 (interface only).
+001, 002, 003. Baseline shape from 006 (interface only). Placeholder input shapes for 008, 011, 017, 023, 025, 033.
 
 ### Architectural decisions
-- Is XP005 a finding (rule output) or a separate per-failure verdict? Proposed: a finding with a verdict field, so one pipeline.
-- Stable finding ID scheme (rule + test identity + kind) — must survive line moves for suppressions.
-- Confidence representation (enum levels from `EvidenceLevelResolver` vs number).
+- XP005 is a finding (decided in the spec file): its verdict is the message plus a `triageVerdict` evidence item, so one pipeline.
+- Stable finding ID (decided): rule + subject key + an optional rule discriminator, no positions. Used by Code Quality, SARIF and the PR comment; not by suppressions (they key on rule ID + test or path) and not by a baseline mode (there is none).
+- Confidence (decided): two fields, detection confidence (`high | medium`) and history confidence (level + runs, thresholds from Spec 025).
 - **History never lowers a finding (Q7, decided).** A rule decides whether it fires, and at what level, from the diff and the current results only. History adds evidence items, verdict text and confidence, nothing else. Poisoned history can then change wording at most.
 
 ### Complexity
@@ -246,7 +247,7 @@ M
 - History-invariance test, run for every rule: the same diff and results with no history, normal history and adversarial history (fixtures) give the same findings at the same levels; only evidence differs.
 
 ### Risks
-- Getting the finding ID wrong breaks suppressions later. Test it against renames and moves.
+- Getting the finding ID wrong breaks Code Quality and SARIF matching across runs (suppressions don't use it). Test it against renames, moves and keys shared by two tests.
 
 ### Why separate
 All rules, policy and reporters depend on it; it is pure model with no IO.
@@ -684,7 +685,7 @@ Run all enabled rules over the inputs, safely and deterministically, within the 
 
 ### Scope
 - In: a per-test-change **class-under-test changed** flag (Q17): the class guessed from names and constructions (Spec 016 facts) is in the change set (Spec 011). Computed once, used by XP001–XP004 for message context and by XP009 (Spec 085).
-- In: rule registry (static list, no reflection scanning). The engine takes its rule list from the caller; the list is built in one place in `Xping.Cli` (the composition root). That is the only extension point: a paid build adds rules there (Q26). No plugin loading, no `IRule` discovery. input availability check (skip history rules with a diagnostic when no history), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
+- In: rule registry (static list, no reflection scanning). The engine takes its rule list from the caller; the list is built in one place in `Xping.Cli` (the composition root). That is the only extension point: a paid build adds rules there (Q26). No plugin loading, no `IRule` discovery. input availability check (skip a rule with a diagnostic when one of its *required* inputs is missing; optional inputs such as history are passed as absent), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
 - Out: policy (Spec 019), individual rules.
 
 ### Dependencies
@@ -697,7 +698,7 @@ Run all enabled rules over the inputs, safely and deterministically, within the 
 S
 
 ### Acceptance Criteria
-- A throwing rule yields a diagnostic and exit code is unaffected; rules needing history are skipped with a "diff-only" note.
+- A throwing rule yields a diagnostic and exit code is unaffected; a rule whose required input is missing is skipped with a diagnostic; a rule with history as an optional input runs diff-only.
 
 ### Risks
 - Low.
@@ -714,7 +715,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
-- In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
+- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
@@ -724,7 +725,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 004, 005, 007.
 
 ### Architectural decisions
-- Suppression scope (line, test, file) and how it survives line moves (finding ID from Spec 004).
+- Suppression scope (test, file, path): keyed on rule ID plus test or path (Q19), never on the finding ID, so line moves don't matter. Inline suppressions apply to the whole test (Spec 003 §7).
 
 ### Complexity
 M
@@ -1096,7 +1097,7 @@ Flag tests that stop running and check "flaky" claims against history.
 004, 015, 017; verification: 025.
 
 ### Architectural decisions
-- Deleting a test together with the production code it covers — legit (lower severity).
+- Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the deleted class.
 
 ### Complexity
 S
@@ -1129,7 +1130,7 @@ Flag tests that stop testing the real class: it was replaced by a mock, or the t
 004, 016, 017.
 
 ### Architectural decisions
-- Confidence levels map to policy: high → the rule's configured level; medium → info unless `.xping.yml` raises it.
+- Confidence levels map to policy: high → the rule's configured level; medium → a ceiling of info (Spec 004 §4.5). No config raises it yet.
 
 ### Complexity
 S
