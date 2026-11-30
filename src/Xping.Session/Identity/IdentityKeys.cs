@@ -72,6 +72,28 @@ public static class IdentityKeys
             : concreteClass + "." + MethodOf(fullyQualifiedName);
     }
 
+    /// <summary>
+    /// The method key: <paramref name="key"/> without its case part, so every case of one method
+    /// gives the same method key (Spec 002 §7). Cut at the first unescaped <c>#</c>.
+    /// </summary>
+    /// <param name="key">An identity key.</param>
+    /// <returns>The key up to its case separator, or the whole key when it has no case.</returns>
+    public static string MethodKey(string key)
+    {
+        if (key is null)
+            throw new ArgumentNullException(nameof(key));
+
+        for (int i = 0; i < key.Length; i++)
+        {
+            if (key[i] == Escape)
+                i++;
+            else if (key[i] == CaseSeparator)
+                return key.Substring(0, i);
+        }
+
+        return key;
+    }
+
     /// <summary>The method name: the fully qualified name after its last <c>.</c>.</summary>
     /// <param name="fullyQualifiedName"><c>Namespace.Class.Method</c>.</param>
     /// <returns>The method name.</returns>

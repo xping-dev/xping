@@ -403,6 +403,11 @@
             }
           },
           "additionalProperties": false
+        },
+        "indistinct": {
+          "type": "boolean",
+          "description": "True when two different tests in the session share this key and the run-level case resolution couldn't split them (cases with only custom names). History keeps no record of such executions. Absent otherwise; never false.",
+          "const": true
         }
       },
       "additionalProperties": false

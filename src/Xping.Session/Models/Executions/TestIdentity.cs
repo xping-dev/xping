@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Text.Json.Serialization;
+using Xping.Session.Identity;
+
 namespace Xping.Session.Models.Executions;
 
 /// <summary>
@@ -44,6 +47,20 @@ public sealed record TestIdentity
 
     /// <summary>Where the test is declared.</summary>
     public SourceLocation? Source { get; init; }
+
+    /// <summary>
+    /// <see langword="true"/> when two different tests in the session share <see cref="Key"/> and
+    /// the run-level pass couldn't split them (Spec 002 §7); absent otherwise. History keeps no
+    /// record of such executions.
+    /// </summary>
+    public bool? Indistinct { get; init; }
+
+    /// <summary>
+    /// Why the case ID can't be trusted (Spec 002 §5.4). Set by <c>TestIdentityBuilder</c> and read
+    /// and cleared by <c>TestSessionBuilder.Build()</c>, so a built session never carries it.
+    /// </summary>
+    [JsonIgnore]
+    internal CaseIdUnsafeReason? CaseIdUnsafe { get; init; }
 }
 
 /// <summary>What an identity key was built from.</summary>

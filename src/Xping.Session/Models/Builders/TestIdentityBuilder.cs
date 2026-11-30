@@ -17,6 +17,8 @@ public sealed class TestIdentityBuilder
     private string? _concreteClass;
     private string? _producerCaseId;
     private string? _displayNameCaseId;
+    private CaseIdUnsafeReason? _producerUnsafe;
+    private CaseIdUnsafeReason? _displayNameUnsafe;
     private string? _displayName;
     private string? _assembly;
     private SourceLocation? _source;
@@ -65,30 +67,38 @@ public sealed class TestIdentityBuilder
     {
         string? value = string.IsNullOrEmpty(caseId) ? null : caseId;
         if (source == CaseIdSource.Producer)
-            _producerCaseId = value;
+            (_producerCaseId, _producerUnsafe) = (value, null);
         else
-            _displayNameCaseId = value;
+            (_displayNameCaseId, _displayNameUnsafe) = (value, null);
         return this;
     }
 
-    /// <summary>Sets the case from the test's real arguments (Spec 002 §5.2). It wins over a display-name case.</summary>
+    /// <summary>
+    /// Sets the case from the test's real arguments (Spec 002 §5.2). It wins over a display-name
+    /// case. An argument that prints only its type's name marks the case unsafe, so the session
+    /// builder demotes the method (§7).
+    /// </summary>
     /// <param name="arguments">The arguments, in order.</param>
     /// <returns>This builder.</returns>
     public TestIdentityBuilder WithCaseArguments(IReadOnlyList<object?>? arguments)
     {
-        // TODO(spec 002 phase 3): carry CaseIdResult.Unsafe to TestIdentity.CaseIdUnsafe (§5.4).
-        _producerCaseId = CaseIds.FromArguments(arguments).CaseId;
+        CaseIdResult result = CaseIds.FromArguments(arguments);
+        (_producerCaseId, _producerUnsafe) = (result.CaseId, result.Unsafe);
         return this;
     }
 
-    /// <summary>Sets the case parsed from the display name (Spec 002 §5.1). A producer case wins over it.</summary>
+    /// <summary>
+    /// Sets the case parsed from the display name (Spec 002 §5.1). A producer case wins over it. A
+    /// truncated, type-name-only or unparsable argument list marks the case unsafe (§5.3), so the
+    /// session builder demotes the method (§7).
+    /// </summary>
     /// <param name="displayName">The raw display name.</param>
     /// <param name="escaping">The writer's escaping.</param>
     /// <returns>This builder.</returns>
     public TestIdentityBuilder WithDisplayNameCase(string? displayName, DisplayNameEscaping escaping = DisplayNameEscaping.None)
     {
-        // TODO(spec 002 phase 3): carry CaseIdResult.Unsafe to TestIdentity.CaseIdUnsafe (§5.4).
-        _displayNameCaseId = CaseIds.FromDisplayName(displayName, escaping).CaseId;
+        CaseIdResult result = CaseIds.FromDisplayName(displayName, escaping);
+        (_displayNameCaseId, _displayNameUnsafe) = (result.CaseId, result.Unsafe);
         return this;
     }
 
@@ -141,6 +151,10 @@ public sealed class TestIdentityBuilder
             : _displayNameCaseId is not null ? CaseIdSource.DisplayName
             : null;
 
+        // The unsafe reason goes with the case that won. An unparsable display name has no case
+        // ID but keeps its reason, so the run-level pass still demotes its method (§7).
+        CaseIdUnsafeReason? caseIdUnsafe = _producerCaseId is not null ? _producerUnsafe : _displayNameUnsafe;
+
         string key = _fingerprint is null
             ? IdentityKeys.ForRunName(IdentityKeys.RunName(fullyQualifiedName, concreteClass), caseId)
             : IdentityKeys.ForFingerprint(_fingerprint, concreteClass, caseId);
@@ -157,6 +171,7 @@ public sealed class TestIdentityBuilder
             DisplayName = _displayName,
             Assembly = _assembly,
             Source = _source,
+            CaseIdUnsafe = caseIdUnsafe,
         };
     }
 

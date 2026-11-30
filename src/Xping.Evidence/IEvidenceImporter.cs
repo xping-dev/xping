@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
+using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Runs;
@@ -49,7 +50,16 @@ public interface IEvidenceImporter
 /// <param name="Environment">The environment. Its values win over the file's.</param>
 /// <param name="RepositoryRoot">The git work tree root, for signature path normalization only.</param>
 /// <param name="Clock">The clock. Never used for a session's own times.</param>
-public sealed record ImportContext(RunContext? Run, SessionEnvironment Environment, string? RepositoryRoot, TimeProvider Clock);
+/// <param name="Fingerprints">
+/// The fingerprints the test sources declare, for formats that carry none (Spec 002 §6.3);
+/// <see langword="null"/> when none are known, and every test gets a name key.
+/// </param>
+public sealed record ImportContext(
+    RunContext? Run,
+    SessionEnvironment Environment,
+    string? RepositoryRoot,
+    TimeProvider Clock,
+    IFingerprintLookup? Fingerprints = null);
 
 /// <summary>What one import produced.</summary>
 /// <param name="Sessions">The sessions; empty when the file was unusable.</param>

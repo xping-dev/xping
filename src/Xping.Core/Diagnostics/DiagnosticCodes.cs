@@ -21,6 +21,20 @@ public static class DiagnosticCodes
     /// <summary>One execution is unusable; the rest of the file is read.</summary>
     public const string ExecutionSkipped = "XPD004";
 
+    /// <summary>
+    /// Once per imported file: tests without a fingerprint, keyed by name (Spec 002 §9).
+    /// </summary>
+    public const string TestsWithoutFingerprint = "XPD005";
+
+    /// <summary>
+    /// A method whose cases can't be told apart was demoted to one key, or marked indistinct
+    /// (Spec 002 §7, §9).
+    /// </summary>
+    public const string CaseIdUnsafe = "XPD006";
+
+    /// <summary>A test's fingerprint markers disagree (Spec 002 §6.2, §9).</summary>
+    public const string FingerprintConflict = "XPD007";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -28,7 +42,8 @@ public static class DiagnosticCodes
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported => DiagnosticSeverity.Error,
-        ExecutionSkipped => DiagnosticSeverity.Warning,
+        ExecutionSkipped or CaseIdUnsafe or FingerprintConflict => DiagnosticSeverity.Warning,
+        TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 
