@@ -18,7 +18,7 @@ This spec fixes:
 - the model of one test version, one file pair and one change set (§3);
 - the analyzer contract (§4);
 - the JSON form and its version (§5);
-- three language-neutral helpers every analyzer and rule shares: body hash and similarity, numeric parameter direction, number normalization (§6);
+- the language-neutral helpers every analyzer and rule shares: body hash and similarity, numeric parameter direction, number and string normalization (§6);
 - the inline suppression comment (§7);
 - hand-written fixtures that prove rules can be built from facts alone (§9).
 
@@ -32,10 +32,11 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Unknown vs absent | Absent means the analyzer didn't produce it (not supported for this language, or not applicable). An explicit `unknown` exists only where "looked and couldn't tell" differs from "didn't look" (`valueOrigin.kind`). Never `""`, `0` or `null` as placeholders. |
 | `null` | Writers never write it; readers treat it as absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
-| Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. Tree-sitter analyzers convert from bytes. |
+| Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space, cut at 200 UTF-16 code units with a trailing `…`. For messages only; no rule compares it. |
-| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items by `span`. The same input gives byte-identical JSON. |
-| Unknown properties | Readers ignore them. An unknown enum value is read as absent. |
+| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
+| Unknown properties | Readers ignore them. |
+| Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
 
 ## 3. Model
 
@@ -60,7 +61,7 @@ One entry per test **declaration** in one version of one file.
 | Field | Holds |
 |---|---|
 | `name` | The canonical name of the method where it is declared: Spec 002 §4 for .NET (`Namespace.Class.Method`, open generics in arity form), Spec 002 §4.5 for other languages (the run name as that language's JUnit reporters print it). The analyzer builds it with `TestNames.Build` or its language's equivalent; nothing here is language-specific. |
-| `concreteClasses` | For a test in an abstract or base class: the run names of the classes it runs on, as far as the analyzer could resolve them (Spec 012 owns the rule). Absent for a test that runs only on its declaring class. |
+| `concreteClasses` | For a test in an abstract or base class: the run names of the classes it runs on that are **declared in the same file** (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
 | `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, or not a literal (Spec 012). |
 | `parameterized` | `true` when the test takes cases (theory, `TestCase`, `DataRow`, `parametrize`, `it.each`). Absent otherwise. |
 | `framework` | `xunit | nunit | mstest | junit4 | junit5 | pytest | unittest | jest | vitest | mocha`. Open set. |
@@ -68,6 +69,7 @@ One entry per test **declaration** in one version of one file.
 | `disabled` | §3.8. Absent for a live test. |
 | `skip` | §3.7. Absent when the test isn't skipped. |
 | `assertions` | §3.3, in source order. |
+| `helperCalls` | §3.3: calls that may assert but whose target isn't in this file. |
 | `timeouts` | §3.6. |
 | `mocks`, `constructions` | §3.4, §3.5. |
 | `classUnderTest` | §3.5. |
@@ -91,11 +93,11 @@ site:      swallowed?, inLoop?, viaHelper?
 - **`subject`**: what the assertion checks, so two versions can be compared.
   - `root` is the checked expression, normalized: whitespace and comments removed, `this.`/`self.` dropped, local names **kept** (two versions that rename a local are not comparable; unclear means not comparable).
   - `aspect`: `value | count | throws | calls`. **A count is an aspect of its collection, not a subject of its own**: `Assert.Equal(3, items.Count)`, `items.Length`, `items.Count()`, `Assert.Single(items)`, `Assert.NotEmpty(items)` and `expect(items).toHaveLength(3)` all have root `items`, aspect `count`. So Q9's "count → not empty" compares on one subject.
-  - For boolean asserts the root is the compared operand (`Assert.True(fee > 0)` → `fee`). For `throws` it is the throwing call (`sut.Pay()`). For `calls` (mock verification) it is `<mock variable>.<member>` (`gateway.Send`).
+  - For boolean asserts the root is the compared operand (`Assert.True(fee > 0)` → `fee`), and a numeric literal on the other side becomes a bound parameter: `>`/`>=` a `lowerBound`, `<`/`<=` an `upperBound` (the operand order is normalized, so `0 < fee` is the same). A `>` ↔ `>=` change alone is not recorded. For `throws` it is the throwing call (`sut.Pay()`). For `calls` (mock verification) it is `<mock variable>.<member>` (`gateway.Send`).
   - Rules compare `root` only, ordinal. `aspect` is for messages ("count check on `items`").
   - Absent when the analyzer can't tell; such an assertion still counts.
-- **`parameters`**: numeric parameters as JSON numbers, with a `role` that says which way is looser (§6.2): `tolerance` (`BeApproximately(x, 0.5)`, `Assert.Equal(a, b, tolerance: 0.001)`), `precision` (decimal places), `exactCount` (`Times.Exactly(2)`, `Times.Once` = 1), `minCount` (`Times.AtLeast(n)`, `AtLeastOnce` = 1), `maxCount`.
-- **`expected`**: the expected value, for XP009 (Q17). `fingerprint` is the normalized expression: numeric literals through §6.3, strings and chars verbatim with their quotes, any other expression as its body tokens (§6.1) joined with one space. `literal` is `true` when the expression is a single literal (XP009 shows old and new values only then). The raw text for messages is the assertion's `text`. Absent when the matcher has no expected argument.
+- **`parameters`**: numeric parameters as JSON numbers, with a `role` that says which way is looser (§6.2): `tolerance` (`BeApproximately(x, 0.5)`, `Assert.Equal(a, b, tolerance: 0.001)`), `precision` (decimal places), `exactCount` (`Times.Exactly(2)`, `Times.Once` = 1), `minCount` (`Times.AtLeast(n)`, `AtLeastOnce` = 1), `maxCount`, `lowerBound`, `upperBound` (`Assert.InRange(x, 1, 10)`, `toBeGreaterThan(0)`, the boolean comparisons above).
+- **`expected`**: the expected value, for XP009 (Q17). `fingerprint` is the normalized expression: numeric literals through §6.3; string and char literals by their **decoded value** in one canonical form (§6.4), so `'abc'`, `"abc"` and `@"abc"` agree; any other expression as its tokens, comments and whitespace dropped, **local names kept** (as in `subject.root`), joined with one space. Not the body's `$` placeholders: an unrelated local added elsewhere in the test must not change it. `literal` is `true` when the expression is a single literal (XP009 shows old and new values only then). The raw text for messages is the assertion's `text`. Absent when the matcher has no expected argument.
 - **`valueOrigin`** (Q10), where the subject's value comes from, inside the test method only (Spec 016):
   - `{ kind: mockReturn, mock }`: a configured return of the mock held in variable `mock`;
   - `{ kind: realCall }`: a call on a real object;
@@ -106,6 +108,7 @@ site:      swallowed?, inLoop?, viaHelper?
   - `swallowed: true` when a `catch` around it catches the assertion's exception (or everything) and doesn't rethrow. A weakening in itself (XP001).
   - `inLoop: true` inside a loop. Counted once.
   - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count.
+- **`helperCalls[] { name, span }`**: calls from the test to a method **not declared in this file** whose name marks it as a possible assertion helper (Spec 013 owns the list per language, e.g. a name starting with `Assert`, `Verify`, `Expect`, `Check` or `Ensure`). The analyzer can't see into them (§4). A new helper call on the new side tells XP001 that missing assertions may have moved there: the rule treats the count as unknown and doesn't report "assertions removed" (Spec 028).
 
 ### 3.4 Mocks
 
@@ -184,7 +187,7 @@ public sealed record SourceFilePair(
 
 - **One file pair per call**, so the caller can run files in parallel, apply the file cap (Q24) and time each one. The caller assembles `ChangeSetFacts` and orders it (§2).
 - `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these.
-- An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules).
+- An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops.
 - Analyzers receive test files only (Spec 011 classifies). Production files are never analyzed.
 
 ## 5. JSON form and version
@@ -197,7 +200,7 @@ public sealed record SourceFilePair(
 
 ### 6.1 Body tokens, hash and similarity (Q11)
 
-**Tokens** (the analyzer produces them): the test's body only, from its opening to its closing delimiter (`{ … }`, an expression body, a Python block). Signature, attributes, decorators and marker comments are not in it, so adding a fingerprint or renaming the test doesn't change it. Comments and whitespace dropped. Type names, member names, keywords, punctuation and literals kept as written. **Locals and the test's parameters** become `$1`, `$2`, … in order of first appearance, so renaming a local doesn't change the body. A disabled test (§3.8) gets the tokens of its commented or compiled-out body.
+**Tokens** (the analyzer produces them): the test's body only, from its opening to its closing delimiter (`{ … }`, an expression body, a Python block). Signature, attributes, decorators and marker comments are not in it, so adding a fingerprint or renaming the test doesn't change it. Comments and whitespace dropped. Type names, member names, keywords, punctuation and literals kept as written. **Every local and every parameter of the test** becomes the one token `$`, so renaming a local doesn't change the body, and adding one doesn't shift the tokens around it (numbering by first appearance would change every later shingle). A disabled test (§3.8) gets the tokens of its commented or compiled-out body.
 
 **`BodyHash.Of(tokens)`**: SHA-256 over the UTF-8 of the tokens, each written `<length in UTF-16 code units>:<token>` so no token runs into the next; first 16 lowercase hex characters (as Spec 001's signature). Equal hash means equal body.
 
@@ -205,20 +208,31 @@ public sealed record SourceFilePair(
 
 ### 6.2 Numeric parameter direction
 
-`NumericParameters.Looseness(role, oldValue, newValue)` returns how many times looser the new value is (`> 1` looser, `< 1` tighter, `1` equal), so XP001 compares ratios the same way XP002 does:
+`NumericParameters.Compare(role, oldValue, newValue)` returns a `direction` (`same | looser | tighter | changed`) and, where it is meaningful, a `ratio`: how many times looser the new value is. XP001 compares ratios the same way XP002 does.
 
-| Role | Looser when | Looseness |
+1. Equal values are `same`, ratio 1, checked first (`0` → `0` is `same`).
+2. Otherwise, by role:
+
+| Role | Looser when | Ratio |
 |---|---|---|
 | `tolerance`, `maxCount` | larger | `new / old` |
 | `minCount` | smaller | `old / new` |
 | `precision` (decimal places) | smaller | `10^(old − new)` |
-| `exactCount` | — | `1` if equal, else absent: a different exact count is a changed expectation (XP009), not a looser one |
+| `lowerBound` | smaller | none |
+| `upperBound` | larger | none |
+| `exactCount` | — | none; direction `changed`: a different exact count is a changed expectation (XP009), not a looser one |
 
-A zero denominator (tolerance `0` → anything) is infinitely looser: `double.PositiveInfinity`. Example: tolerance 0.001 → 0.5 is 500× looser.
+- Bounds have no ratio: they can be zero or negative, and `fee > 100` → `fee > 0` isn't "N times" anything. The rule reports the direction and both values.
+- A ratio whose denominator is zero (tolerance `0` → `0.5`, `minCount` `1` → `0`) is absent; the direction is still `looser`. The rule says "was exact" instead of a number.
+- Example: tolerance 0.001 → 0.5 is `looser`, ratio 500.
 
 ### 6.3 Number normalization
 
 `ExpectedValues.Number(string digits)` canonicalizes a numeric literal **after** the analyzer drops its language suffix (`m`, `d`, `f`, `L`, `n`, `u`): digit separators (`_`) removed, a leading `+` dropped, hex/binary converted to decimal, trailing fractional zeros and a trailing `.` removed, exponent folded when the result is exact (`1e3` → `1000`), `-0` → `0`. `42.50m` and `42.5` both become `42.5`. Text that isn't a number is returned unchanged.
+
+### 6.4 String normalization
+
+`ExpectedValues.String(string decoded)` and `ExpectedValues.Char(string decoded)` write a literal's **decoded** value (the analyzer undoes its language's quoting, verbatim and raw strings, escapes and implicit concatenation of adjacent literals) in one form: `"…"` for strings, `'…'` for chars, with `\` and the quote escaped and control characters as `\n`, `\r`, `\t`, `\uXXXX` (Spec 002 §5.2's quoting). Python and JavaScript have no char type: their one-character strings are strings. A literal the analyzer can't decode (an interpolated string with holes) is not a literal: it falls back to tokens (§3.3).
 
 ## 7. Inline suppressions
 
@@ -245,7 +259,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 
 ## 9. Fixtures (`samples/facts/`)
 
-Each fixture is a folder with the source it describes (`old.<ext>`, `new.<ext>`) and `facts.json`, one `changeSetFacts` with one file. Written by hand now; Specs 012–016 and 074 use them as golden outputs and correct them where the hand-written facts were wrong (code that diverges updates the fixture and this spec, AGENTS.md).
+Each fixture is a folder with the source it describes and `facts.json`, one `changeSetFacts`. A one-file fixture has `old.<ext>` and/or `new.<ext>` (only one for an added or deleted file); a several-file fixture has a subfolder per file. A side that is `notAnalyzed` for a reason other than `parseError` needs no source. Written by hand now; Specs 012–016 and 074 use them as golden outputs and correct them where the hand-written facts were wrong (code that diverges updates the fixture and this spec, AGENTS.md).
 
 | Folder | Shows | Read by |
 |---|---|---|
@@ -255,13 +269,17 @@ Each fixture is a folder with the source it describes (`old.<ext>`, `new.<ext>`)
 | `q9-count-to-not-empty` | `Assert.Equal(3, items.Count)` → `Assert.NotEmpty(items)`: root `items`, aspect `count`, `exact` → `shape`. | 028 |
 | `q9-throws-to-throwsany` | `Assert.Throws<InvalidOperationException>(…)` → `Assert.ThrowsAny<Exception>(…)`: aspect `throws`, `exact` → `shape`. | 028 |
 | `q9-tolerance` | `BeApproximately(x, 0.001)` → `0.5`: `tolerance` 500× looser. | 028 |
+| `bound-loosened` | `Assert.True(fee > 100)` → `Assert.True(fee > 0)`; `Assert.InRange(x, 1, 10)` → `InRange(x, 0, 1000)`: same root and level, `lowerBound`/`upperBound` looser. | 028 |
+| `helper-moved` | Three assertions moved from the test into `AssertionHelpers.AssertRefund(…)` in another file: no assertions left, one `helperCalls` entry. | 028 |
 | `q17-expected-changed` | `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)`: same level, `expected.fingerprint` `42.5` → `40`, both literal. | 085 |
+| `expectation-unchanged` | Must not fire XP009: a string expectation whose quoting changed (`"a\\b"` → `@"a\b"`), and `Assert.Equal(want, fee)` with an unrelated local added earlier in the test. Same `expected.fingerprint` on both sides. | 085 |
 | `equal-strength-rewrite` | `Assert.Equal(42.50m, fee)` → `fee.Should().Be(42.50m)`: same root, level and expected fingerprint. Must not fire. | 028 |
 | `q10-dependency-mocked` | `FeeCalculatorTests` mocking `IFeeCalculatorRepository`; a partial mock of `FeeCalculator`. | 031 |
-| `renamed-reformatted` | A test renamed and reformatted, a local renamed, same body hash. | 017 |
+| `renamed-reformatted` | A test renamed and reformatted, a local renamed, same body hash. A second test renamed with one local added at its top: different hash, only the shingles around the new line change. | 017 |
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted, renamed and copied files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; a `go` file kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.
@@ -270,16 +288,20 @@ Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from re
 
 - `FactsRoundTripLosslessly` / `EveryFixtureReadsAndWritesBackByteForByte` (canonical form, §5)
 - `AnotherFactsVersionIsRefused`
-- `NullsAndPlaceholdersAreNeverWritten` / `UnknownEnumValuesReadAsAbsent`
+- `NullsAndPlaceholdersAreNeverWritten`
+- `ListsWithoutASpanHaveAFixedOrder` (parameters, diagnostics, string lists written in shuffled order come out the same)
 - `ANotAnalyzedSideHasNoTests`
-- `TheFixturesUseEveryField`: every property and every enum value of the model appears in at least one fixture, so a field added without a fixture fails the build
+- `TheFixturesUseEveryField`: every property and every **closed** enum value of the model appears in at least one fixture, so a field added without a fixture fails the build. Open-set values (§2) are not enumerated.
+- `AnOpenSetValueSurvivesARoundTrip` (`language: go`) / `AnUnknownClosedEnumValueReadsAsAbsent`
+- `CancellationStopsTheRunInsteadOfFailingAFile`
 - `EveryFixtureMatchesItsSource`: each fixture's spans fall inside its source files and each `text` is the source at that span (§2)
 - `IdenticalBodiesHashAlike` / `TokenBoundariesChangeTheHash` (`["ab","c"]` vs `["a","bc"]`)
 - `IdenticalTokensScoreOne` / `ShinglesAreRunsOfFour` / `AShortBodyIsOneShingle` / `AnEmptyBodyScoresZero` / `TheScoreIsSymmetric` / `RepeatedShinglesCountOnce`
-- `LoosenessFollowsTheRole` (all four rows of §6.2; tolerance 0.001 → 0.5 is 500) / `AZeroToleranceLoosenedIsInfinitelyLooser` / `AChangedExactCountHasNoLooseness`
+- `DirectionFollowsTheRole` (every row of §6.2; tolerance 0.001 → 0.5 is looser, ratio 500) / `AnUnchangedValueIsSameEvenAtZero` (tolerance and `minCount` 0 → 0) / `ALoosenedZeroToleranceHasNoRatio` / `BoundsHaveADirectionButNoRatio` / `AChangedExactCountIsChangedNotLooser`
+- `StringsNormalizeByValue` (`"a\\b"` = `@"a\b"`, `'abc'` = `"abc"` for Python and JS, adjacent literals joined; an escaped quote and a control character) / `ACharIsNotAString` (C# `'a'` ≠ `"a"`)
 - `NumbersNormalize` (`42.50` = `42.5`, `1_000` = `1000`, `0x10` = `16`, `+1` = `1`, `-0` = `0`, `1e3` = `1000`, `abc` unchanged)
 - `ASuppressionCommentIsReadInEveryCommentStyle` / `ASuppressionCanNameSeveralRules` / `ASuppressionWithoutAReasonIsReadWithoutOne` / `XpingDashIgnoreIsNotASuppression` / `ABlockCommentIsNotASuppression`
-- Per fixture, that it encodes what its reader needs (a check on the JSON, no rule involved): `TheQ9FixturesShowALevelDropOnOneRoot`, `TheToleranceFixtureIs500TimesLooser`, `TheExpectationFixtureKeepsTheLevelAndChangesTheFingerprint`, `TheEqualStrengthRewriteKeepsRootLevelAndExpectation`, `TheProblem2FixtureHasAllThreeSignals`, `TheRenamedFixtureKeepsItsBodyHash`, `TheJestFixtureNeedsNoNewConcepts` (it reads with the model as is)
+- Per fixture, that it encodes what its reader needs (a check on the JSON, no rule involved): `TheQ9FixturesShowALevelDropOnOneRoot`, `TheToleranceFixtureIs500TimesLooser`, `TheExpectationFixtureKeepsTheLevelAndChangesTheFingerprint`, `TheEqualStrengthRewriteKeepsRootLevelAndExpectation`, `TheUnchangedExpectationsKeepTheirFingerprint`, `TheBoundFixtureIsLooserOnTheSameRoot`, `TheHelperFixtureRecordsTheHelperCall`, `TheProblem2FixtureHasAllThreeSignals`, `TheRenamedFixtureKeepsItsBodyHash`, `TheJestFixtureNeedsNoNewConcepts` (it reads with the model as is)
 - The existing diagnostics sync tests cover XPD008.
 
 ## 11. Code changes
@@ -304,6 +326,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures; a correction that changes a field's meaning bumps `factsVersion`.
 - **Subject roots keep local names**, so a refactor that renames the asserted local makes the old and new assertions not comparable; XP001 falls back to counting (Spec 028). Chosen over normalizing locals in roots, which would compare `a` in one test with `b` in another.
+- **Helper calls are found by name** (§3.3). A cross-file helper with another name (`AssertRefund` vs `RefundLooksRight`) still reads as "assertions removed". The analyzer sees one file pair, so following calls into other files would mean a repo-wide index; Spec 013 can widen the name list instead.
 - **The count aspect is a fixed list** (`Count`, `Length`, `Count()`, `LongCount()`, `length`, `len(x)`, `size()`): a custom collection property isn't folded and stays its own root. Spec 013 owns the list per language.
 - **Type names without namespaces** (§3.4): two `FeeCalculator` types in different namespaces look alike. Accepted until Spec 071 (semantic types).
 - **One non-C# fixture (Jest) is the whole review** against tree-sitter languages. Pytest fixtures (dependency injection by parameter name) and Java's AssertJ chains aren't covered; Specs 072 and 073 may add optional fields.
@@ -314,7 +337,7 @@ Built on `feat/spec-003-static-test-facts` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Model and helpers | `1-model` | §2–§8: the model, `IStaticAnalyzer`, `SourceFilePair`, `FactsJson`, the four helpers, `InlineSuppressions`, XPD008; the analyzer stubs. | Round-trip (on in-test documents), version, nulls, not-analyzed, hash, similarity, looseness, numbers, suppressions, diagnostics sync. | — |
+| 1. Model and helpers | `1-model` | §2–§8: the model, `IStaticAnalyzer`, `SourceFilePair`, `FactsJson`, the §6 helpers, `InlineSuppressions`, XPD008; the analyzer stubs. | Round-trip (on in-test documents), version, nulls, order, open sets, cancellation, not-analyzed, hash, similarity, direction, numbers, strings, suppressions, diagnostics sync. | — |
 | 2. Fixtures | `2-fixtures` | §9: every folder in `samples/facts/` with sources and facts. | `EveryFixtureReadsAndWritesBackByteForByte`, `TheFixturesUseEveryField`, `EveryFixtureMatchesItsSource`, the per-fixture checks. | 1 |
 
 Phase 2 carries the most risk: the fixtures are the contract the rule specs build against, so review them as closely as the model.
