@@ -330,6 +330,22 @@ public sealed class FactsJsonTests
     public void AMissingRequiredPropertyIsRefused() =>
         Assert.ThrowsAny<JsonException>(() => FactsJson.Read("""{ "factsVersion": 1, "files": [ { "path": "a.cs", "status": "added" } ] }"""));
 
+    [Theory]
+    [InlineData("""{ "message": "x" }""")]
+    [InlineData("""{ "code": "XPD008", "message": "x" }""")]
+    [InlineData("""{ "code": "XPD008", "severity": "warning" }""")]
+    [InlineData("""{ "code": null, "severity": "warning", "message": "x" }""")]
+    public void ADiagnosticMissingARequiredPropertyIsRefused(string diagnostic) =>
+        Assert.ThrowsAny<JsonException>(() => FactsJson.Read($$"""{ "factsVersion": 1, "diagnostics": [ {{diagnostic}} ] }"""));
+
+    [Fact]
+    public void ADiagnosticWithoutFileOrLineIsRead()
+    {
+        ChangeSetFacts facts = FactsJson.Read("""{ "factsVersion": 1, "diagnostics": [ { "code": "XPD008", "severity": "warning", "message": "x" } ] }""");
+
+        Assert.Equal(new Diagnostic("XPD008", DiagnosticSeverity.Warning, "x"), Assert.Single(facts.Diagnostics));
+    }
+
     [Fact]
     public void CancellationStopsTheRunInsteadOfFailingAFile()
     {

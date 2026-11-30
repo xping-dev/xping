@@ -94,6 +94,10 @@ public static class FactsJson
             // Characters outside the BMP (emoji) are still escaped as surrogate pairs; §5 accepts that.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmpty } },
+
+            // Diagnostic is a positional record: without this a missing code, severity or message
+            // would bind to a default instead of being refused like a missing required property.
+            RespectRequiredConstructorParameters = true,
         };
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.MakeReadOnly();
