@@ -263,7 +263,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
-- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, suppressions/results from head. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, results and narrow suppressions (one test, or a path without `*`) from head, wide suppressions only once merged. `analysis.tests` adds to the built-in classification, never removes. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -521,7 +521,7 @@ M
 - Fixture suite with one file per framework and per edge case in pre-spec §7; FQNs match the JUnit/TRX names from Spec 002 fixtures.
 
 ### Risks
-- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Allow extra names in config.
+- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Extra names in config are not in config v1 (Spec 005 §6.7); add the key when a team asks.
 
 ### Why separate
 It is the identity half of the analyzer; extraction specs build on its test list.
@@ -535,7 +535,7 @@ List the assertions in each test with their matcher strength, so XP001 can see r
 - In: xUnit `Assert.*`, NUnit classic + constraint model, MSTest `Assert`/`CollectionAssert`/`StringAssert`, FluentAssertions/AwesomeAssertions chains, Shouldly; assertions in local helper methods (same file, one level); `Assert.Throws` variants.
 - In: the method → level mapping as a **reviewable data table per library** (embedded data file, not code): xUnit, NUnit, MSTest, FluentAssertions/AwesomeAssertions, Shouldly. Each row: method or chain, level, which argument is the subject, which are numeric parameters, which is the expected value.
 - In: subject extraction: the actual-value argument; for boolean asserts (`Assert.True(fee > 0)`) the operand of the comparison; for fluent chains the receiver of `.Should()`.
-- Out: custom assertion libraries beyond a config list; cross-file helper resolution.
+- Out: custom assertion libraries (no config list in v1, Spec 005 §6.7); cross-file helper resolution.
 
 ### Dependencies
 003, 012.
@@ -1710,7 +1710,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
   - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
-  - Xping's own step, when Xping still runs: `--history-ref` added, `.xping.yml` policy lowered (there are no `--config` or `--policy` options, Spec 005 §3, §6.7). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
+  - Xping's own step, when Xping still runs: `.xping.yml` policy lowered (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 
@@ -1817,7 +1817,7 @@ As 047.
 Know whether a PR came from a coding agent, so policy can differ (pre-spec §11.3).
 
 ### Scope
-- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched; configurable extra patterns.
+- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched. Extra patterns from config are not in config v1 (Spec 005 §6.7).
 - In: a PR is `agent` if any commit in it carries an agent signal (Q18), including a human finishing an agent's branch.
 - Out: provider API calls beyond what the PR context already has (keep to git metadata where possible).
 
