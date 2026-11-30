@@ -1,6 +1,6 @@
 ---
 spec: "004"
-status: ready
+status: in-progress
 depends_on: ["001", "002", "003"]
 ---
 
@@ -120,7 +120,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 
 `locations[]`, the first one primary. Reporters anchor on the primary location and list the rest.
 
-- `path`: repo-relative, `/` separators, not empty, no leading `/`, no `\`, no `.` or `..` segments. The path on that side: a base location in a renamed file uses the old path (`TestVersion.Path`, §7.1). `FindingLocation` refuses anything else at construction.
+- `path`: repo-relative, `/` separators, not empty, no leading `/`, no `\`, no drive letter (`C:/…`), no empty, `.` or `..` segments (so no `a//b` or trailing `/`). The path on that side: a base location in a renamed file uses the old path (`TestVersion.Path`, §7.1). `FindingLocation` refuses anything else at construction.
 - `headPath`: set only on a base location in a file that still exists on head under another name (a renamed file). Policy overrides and path suppressions (Spec 005 §6.1, §6.2) match the primary location's **policy path**, `headPath ?? path`: the file's current place decides who owns it, so a deleted test in `tests/Legacy/A.cs` renamed to `tests/Core/A.cs` is under the `tests/Core/**` policy.
 - `side`: `head | base`. A deleted test or a removed pipeline line exists only on `base`. Reporters that need a head line (PR comment anchors, Code Quality) fall back to the file, or to the test's declaration on head when there is one (Spec 036).
 - `span`: the Spec 003 span. Absent when only the file is known. A position from a session (`source { file, line }`) becomes `{ line, column: 1, endLine: line + 1, endColumn: 1 }`, the whole line, on `head` (results come from the tested commit). `FindingLocation.FromSession(SourceLocation?)` does it and never throws: no `line` gives a location without a span, and a `file` that isn't a valid repo-relative path (a PDB path the producer couldn't relativize) gives no location (null). A bad path in one session must not fail the whole rule.
@@ -132,9 +132,9 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 
 `FindingText` builds every `message` and `text`:
 
-- `FindingText.Name(string)` makes a name a code span. A name over 80 UTF-16 code units is cut in the middle (`` `Shop.Tests.Cart…AddsItem` ``), so both ends stay readable.
+- `FindingText.Name(string)` makes a name a code span. Control characters become spaces, so a span stays on one line. A name over 80 UTF-16 code units is cut in the middle (`` `Shop.Tests.Cart…AddsItem` ``), so both ends stay readable.
 - `FindingText.Quote(string)` makes untrusted text (PR text, a source line) a code span: whitespace and control characters collapsed to one space, trimmed, cut at 80 code units with `…`.
-- **Code spans** follow CommonMark: the fence is one backtick more than the longest backtick run inside, and a space pads both ends when the content starts or ends with a backtick. .NET names contain backticks (`` Box`1.Holds ``, Spec 002 §4), so a plain pair of backticks isn't enough. Text outside code spans comes from the rule, never from input.
+- **Code spans** follow CommonMark: the fence is one backtick more than the longest backtick run inside, and a space pads both ends when the content starts or ends with a backtick, or starts and ends with a space (CommonMark would strip one). Empty content becomes `` ` ` ``. .NET names contain backticks (`` Box`1.Holds ``, Spec 002 §4), so a plain pair of backticks isn't enough. Text outside code spans comes from the rule, never from input.
 - `FindingText.Sentence(string)` cuts a sentence at 200 code units with a trailing `…`. It never cuts inside a code span or a surrogate pair: a span that crosses the limit is dropped whole and the `…` goes before it.
 - No cut is needed for normal names: two 80-unit names and the rule's wording fit. The cuts guard the limit, they aren't a layout tool.
 
@@ -192,7 +192,7 @@ anchor = subject.test.key | "file:" + subject.path
   - `FindingIds.ForTest(ruleId, TestVersion version, IReadOnlyList<TestChange> changes, string? ruleDiscriminator)`: facts findings. It looks through the distinct subject versions of `changes`, on either side, for another one with the same declaration key (§4.1).
   - `FindingIds.ForExecution(ruleId, string executionKey, string? ruleDiscriminator)`: results findings (XP005). No shared-key part: an execution key is already per case and concrete class.
   - `FindingIds.ForFile(ruleId, path, ruleDiscriminator)`: file findings.
-- Each returns a `FindingId(Value, Discriminator)`, which `Finding` takes as is.
+- Each returns a `FindingId(Value, Discriminator)`, which `Finding` takes as is. Its constructor is internal, so only the builders make one. An empty discriminator is stored as absent.
 - **Granularity: one finding per rule per subject**, by default. XP001 on a test with three removed assertions is one finding with three evidence items. That matches suppressions, which apply to a whole test (Spec 003 §7) or a path (Spec 005), and keeps PR comments short. A rule that needs more must say so in its spec and set a discriminator.
 - A rule must not return two findings with the same ID. The harness checks it (§8).
 
@@ -501,5 +501,5 @@ Spec 005 needs only phase 1 (`PolicyLevel`, `RuleCategory`, `RuleCatalog`), so p
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Findings and catalog | `1-findings` | §2–§5: levels, categories, descriptors, `RuleCatalog`, `RuleIds` XP006–XP010, the finding model with its construction checks, `FindingLocation.FromSession`, `FindingIds.ForFile` and `ForExecution` and the ID hash, `FindingOrder`, `FindingText`, `PolicyLevels.ApplyCeiling`. | Catalog, ID, order, location, span, evidence, text and ceiling tests; `AResultsFindingUsesTheExecutionKey`; `XP005FindingsDifferByEnvironmentAndTarget`. | — |
-| 2. Rule contract and harness | `2-contract` | §6–§8: `IRule`, inputs, `RuleInputs`, `RuleContext`, the `Inputs` records, `TestSubject.From(TestChange)`, `FindingIds.ForTest`, `DeclarationKeys`, `IdentityKeys.DeclarationKey`, `RuleHarness` with the adversarial sources. | Declaration-key, subject and shared-key tests, `ATestVersionRefusesAMissingSide`, undeclared-input tests, harness self-tests, `ARuleRunsFromFactsFixturesAlone`. | 1 |
+| 1. Findings and catalog | `1-findings` | §2–§5: levels, categories, descriptors (with `RuleInput` and `RuleInputRequirement` from §6.2, which they list), `TestSubject.From(TestExecution)`, `RuleCatalog`, `RuleIds` XP006–XP010, the finding model with its construction checks, `FindingLocation.FromSession`, `FindingIds.ForFile` and `ForExecution` and the ID hash, `FindingOrder`, `FindingText`, `PolicyLevels.ApplyCeiling`. | Catalog, ID, order, location, span, evidence, text and ceiling tests; `AResultsFindingUsesTheExecutionKey`; `XP005FindingsDifferByEnvironmentAndTarget`. | — |
+| 2. Rule contract and harness | `2-contract` | §6–§8: `IRule`, `RuleInputs`, `RuleContext`, the `Inputs` records, `TestSubject.From(TestChange)`, `FindingIds.ForTest`, `DeclarationKeys`, `IdentityKeys.DeclarationKey`, `RuleHarness` with the adversarial sources. | Declaration-key, subject and shared-key tests, `ATestVersionRefusesAMissingSide`, undeclared-input tests, harness self-tests, `ARuleRunsFromFactsFixturesAlone`. | 1 |
