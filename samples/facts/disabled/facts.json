@@ -1,0 +1,401 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/ReceiptTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Print_IncludesTheTotal",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Contains",
+                "level": "bounded",
+                "subject": {
+                  "root": "text",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"Total: 51.43\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 46
+                },
+                "text": "Assert.Contains(\"Total: 51.43\", text)"
+              }
+            ],
+            "body": {
+              "hash": "0a155e366491d4cb",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Print",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Contains",
+                "(",
+                "\"Total: 51.43\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Print_IncludesTheVatNumber",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 26,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Contains",
+                "level": "bounded",
+                "subject": {
+                  "root": "text",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"VAT: DE123456789\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 25,
+                  "column": 9,
+                  "endLine": 25,
+                  "endColumn": 50
+                },
+                "text": "Assert.Contains(\"VAT: DE123456789\", text)"
+              }
+            ],
+            "body": {
+              "hash": "df4767c8fa4d8189",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Print",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Contains",
+                "(",
+                "\"VAT: DE123456789\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Email_SendsToTheCustomer",
+            "framework": "xunit",
+            "span": {
+              "line": 28,
+              "column": 5,
+              "endLine": 37,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Single",
+                "level": "exact",
+                "subject": {
+                  "root": "mailer.Sent",
+                  "aspect": "count"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 36,
+                  "column": 9,
+                  "endLine": 36,
+                  "endColumn": 35
+                },
+                "text": "Assert.Single(mailer.Sent)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "RecordingMailer",
+                "variable": "mailer",
+                "via": "new",
+                "span": {
+                  "line": 31,
+                  "column": 22,
+                  "endLine": 31,
+                  "endColumn": 43
+                }
+              }
+            ],
+            "body": {
+              "hash": "507941e3ccd71256",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RecordingMailer",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Email",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Single",
+                "(",
+                "$",
+                ".",
+                "Sent",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Print_IncludesTheTotal",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 9
+            },
+            "disabled": {
+              "how": "commentedOut"
+            },
+            "body": {
+              "hash": "0a155e366491d4cb",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Print",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Contains",
+                "(",
+                "\"Total: 51.43\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Print_IncludesTheVatNumber",
+            "span": {
+              "line": 19,
+              "column": 5,
+              "endLine": 27,
+              "endColumn": 6
+            },
+            "disabled": {
+              "how": "preprocessor"
+            },
+            "body": {
+              "hash": "df4767c8fa4d8189",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Print",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Contains",
+                "(",
+                "\"VAT: DE123456789\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ReceiptTests.Email_SendsToTheCustomer",
+            "span": {
+              "line": 30,
+              "column": 5,
+              "endLine": 38,
+              "endColumn": 6
+            },
+            "disabled": {
+              "how": "attributeRemoved"
+            },
+            "body": {
+              "hash": "507941e3ccd71256",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RecordingMailer",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Receipt",
+                ".",
+                "For",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Email",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Single",
+                "(",
+                "$",
+                ".",
+                "Sent",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

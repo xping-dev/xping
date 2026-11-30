@@ -1,0 +1,238 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Shop.Tests/CartTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "items",
+                  "aspect": "count"
+                },
+                "expected": {
+                  "fingerprint": "3",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 37
+                },
+                "text": "Assert.Equal(3, items.Count)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 20,
+                  "endLine": 11,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "9e7cf3761c47facc",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Add",
+                "(",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"apple\"",
+                ")",
+                ",",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"pear\"",
+                ")",
+                ",",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"plum\"",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Items",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "3",
+                ",",
+                "$",
+                ".",
+                "Count",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.NotEmpty",
+                "level": "shape",
+                "subject": {
+                  "root": "items",
+                  "aspect": "count"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 31
+                },
+                "text": "Assert.NotEmpty(items)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 20,
+                  "endLine": 11,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "776d02b1f9be016e",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Add",
+                "(",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"apple\"",
+                ")",
+                ",",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"pear\"",
+                ")",
+                ",",
+                "Item",
+                ".",
+                "Of",
+                "(",
+                "\"plum\"",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Items",
+                ";",
+                "Assert",
+                ".",
+                "NotEmpty",
+                "(",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

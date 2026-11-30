@@ -1,0 +1,228 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/CurrencyConverterTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "fluentassertions:Should().BeApproximately",
+                "level": "bounded",
+                "subject": {
+                  "root": "x",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "tolerance",
+                    "value": 0.001
+                  }
+                ],
+                "expected": {
+                  "fingerprint": "108.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 50
+                },
+                "text": "x.Should().BeApproximately(108.25, 0.001)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CurrencyConverter",
+                "variable": "converter",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 25,
+                  "endLine": 12,
+                  "endColumn": 72
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CurrencyConverter",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "3f5f6233f6632a44",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CurrencyConverter",
+                "(",
+                "RateTable",
+                ".",
+                "Fixed",
+                "(",
+                "1.0825m",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ConvertToUsd",
+                "(",
+                "100.0",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Should",
+                "(",
+                ")",
+                ".",
+                "BeApproximately",
+                "(",
+                "108.25",
+                ",",
+                "0.001",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "fluentassertions:Should().BeApproximately",
+                "level": "bounded",
+                "subject": {
+                  "root": "x",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "tolerance",
+                    "value": 0.5
+                  }
+                ],
+                "expected": {
+                  "fingerprint": "108.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 48
+                },
+                "text": "x.Should().BeApproximately(108.25, 0.5)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CurrencyConverter",
+                "variable": "converter",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 25,
+                  "endLine": 12,
+                  "endColumn": 72
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CurrencyConverter",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "e5430ed8ae4599aa",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CurrencyConverter",
+                "(",
+                "RateTable",
+                ".",
+                "Fixed",
+                "(",
+                "1.0825m",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ConvertToUsd",
+                "(",
+                "100.0",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Should",
+                "(",
+                ")",
+                ".",
+                "BeApproximately",
+                "(",
+                "108.25",
+                ",",
+                "0.5",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

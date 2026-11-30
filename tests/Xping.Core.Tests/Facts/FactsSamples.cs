@@ -6,7 +6,7 @@ using Xping.Core.Facts;
 
 namespace Xping.Core.Tests.Facts;
 
-/// <summary>In-test documents for the JSON form; the fixtures in <c>samples/facts/</c> come in phase 2.</summary>
+/// <summary>In-test documents for the JSON form; the hand-written fixtures are in <c>samples/facts/</c> (<see cref="FactsFixtures"/>).</summary>
 internal static class FactsSamples
 {
     public static Span At(int line, int column = 5, int endLine = 0, int endColumn = 40) =>

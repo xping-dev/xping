@@ -1,0 +1,226 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/PaymentServiceTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 15,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Throws",
+                "level": "exact",
+                "subject": {
+                  "root": "sut.Pay(invoice)",
+                  "aspect": "throws"
+                },
+                "span": {
+                  "line": 14,
+                  "column": 9,
+                  "endLine": 14,
+                  "endColumn": 73
+                },
+                "text": "Assert.Throws<InvalidOperationException>(() => sut.Pay(invoice))"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "PaymentService",
+                "variable": "sut",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 19,
+                  "endLine": 11,
+                  "endColumn": 59
+                }
+              },
+              {
+                "type": "InMemoryLedger",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 38,
+                  "endLine": 11,
+                  "endColumn": 58
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "PaymentService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "5dd97c097811d215",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "PaymentService",
+                "(",
+                "new",
+                "InMemoryLedger",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Invoice",
+                ".",
+                "Closed",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Throws",
+                "<",
+                "InvalidOperationException",
+                ">",
+                "(",
+                "(",
+                ")",
+                "=>",
+                "$",
+                ".",
+                "Pay",
+                "(",
+                "$",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 15,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.ThrowsAny",
+                "level": "shape",
+                "subject": {
+                  "root": "sut.Pay(invoice)",
+                  "aspect": "throws"
+                },
+                "span": {
+                  "line": 14,
+                  "column": 9,
+                  "endLine": 14,
+                  "endColumn": 60
+                },
+                "text": "Assert.ThrowsAny<Exception>(() => sut.Pay(invoice))"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "PaymentService",
+                "variable": "sut",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 19,
+                  "endLine": 11,
+                  "endColumn": 59
+                }
+              },
+              {
+                "type": "InMemoryLedger",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 38,
+                  "endLine": 11,
+                  "endColumn": 58
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "PaymentService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "6994fa08a66d8866",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "PaymentService",
+                "(",
+                "new",
+                "InMemoryLedger",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Invoice",
+                ".",
+                "Closed",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "ThrowsAny",
+                "<",
+                "Exception",
+                ">",
+                "(",
+                "(",
+                ")",
+                "=>",
+                "$",
+                ".",
+                "Pay",
+                "(",
+                "$",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

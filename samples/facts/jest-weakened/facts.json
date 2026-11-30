@@ -1,0 +1,742 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/cart/cart.test.js",
+      "status": "modified",
+      "language": "javascript",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Cart totals sums the item prices",
+            "fingerprint": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+            "framework": "jest",
+            "span": {
+              "line": 5,
+              "column": 5,
+              "endLine": 14,
+              "endColumn": 8
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toBe",
+                "level": "exact",
+                "subject": {
+                  "root": "total",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "42",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 13,
+                  "column": 7,
+                  "endLine": 13,
+                  "endColumn": 29
+                },
+                "text": "expect(total).toBe(42)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 7,
+                  "column": 20,
+                  "endLine": 7,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "c883f0ad17ed7bdb",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'pear'",
+                ",",
+                "price",
+                ":",
+                "2",
+                "}",
+                ")",
+                ";",
+                "const",
+                "$",
+                "=",
+                "$",
+                ".",
+                "$",
+                "(",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ")",
+                ".",
+                "toBe",
+                "(",
+                "42",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Cart totals lists every item",
+            "framework": "jest",
+            "span": {
+              "line": 16,
+              "column": 5,
+              "endLine": 25,
+              "endColumn": 8
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toHaveLength",
+                "level": "exact",
+                "subject": {
+                  "root": "items",
+                  "aspect": "count"
+                },
+                "expected": {
+                  "fingerprint": "3",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 24,
+                  "column": 7,
+                  "endLine": 24,
+                  "endColumn": 36
+                },
+                "text": "expect(items).toHaveLength(3)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 17,
+                  "column": 20,
+                  "endLine": 17,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "9cb2d0a450537af7",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'pear'",
+                ",",
+                "price",
+                ":",
+                "2",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'plum'",
+                ",",
+                "price",
+                ":",
+                "1",
+                "}",
+                ")",
+                ";",
+                "const",
+                "$",
+                "=",
+                "$",
+                ".",
+                "$",
+                "(",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ")",
+                ".",
+                "toHaveLength",
+                "(",
+                "3",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Cart totals applies the voucher",
+            "framework": "jest",
+            "span": {
+              "line": 27,
+              "column": 5,
+              "endLine": 34,
+              "endColumn": 8
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toBe",
+                "level": "exact",
+                "subject": {
+                  "root": "cart.total()",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "36",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 33,
+                  "column": 7,
+                  "endLine": 33,
+                  "endColumn": 36
+                },
+                "text": "expect(cart.total()).toBe(36)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 28,
+                  "column": 20,
+                  "endLine": 28,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "d04cdab8982ea618",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "redeem",
+                "(",
+                "'SAVE10'",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ".",
+                "total",
+                "(",
+                ")",
+                ")",
+                ".",
+                "toBe",
+                "(",
+                "36",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Cart totals sums the item prices",
+            "fingerprint": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+            "framework": "jest",
+            "span": {
+              "line": 5,
+              "column": 5,
+              "endLine": 14,
+              "endColumn": 8
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toBeDefined",
+                "level": "shape",
+                "subject": {
+                  "root": "total",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 13,
+                  "column": 7,
+                  "endLine": 13,
+                  "endColumn": 34
+                },
+                "text": "expect(total).toBeDefined()"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 7,
+                  "column": 20,
+                  "endLine": 7,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "0538453637673ad5",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'pear'",
+                ",",
+                "price",
+                ":",
+                "2",
+                "}",
+                ")",
+                ";",
+                "const",
+                "$",
+                "=",
+                "$",
+                ".",
+                "$",
+                "(",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ")",
+                ".",
+                "toBeDefined",
+                "(",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Cart totals lists every item",
+            "framework": "jest",
+            "span": {
+              "line": 16,
+              "column": 5,
+              "endLine": 25,
+              "endColumn": 8
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toBeGreaterThan",
+                "level": "bounded",
+                "subject": {
+                  "root": "items",
+                  "aspect": "count"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 0
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 24,
+                  "column": 7,
+                  "endLine": 24,
+                  "endColumn": 46
+                },
+                "text": "expect(items.length).toBeGreaterThan(0)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 17,
+                  "column": 20,
+                  "endLine": 17,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "594dcc594a964a74",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'pear'",
+                ",",
+                "price",
+                ":",
+                "2",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'plum'",
+                ",",
+                "price",
+                ":",
+                "1",
+                "}",
+                ")",
+                ";",
+                "const",
+                "$",
+                "=",
+                "$",
+                ".",
+                "$",
+                "(",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ".",
+                "length",
+                ")",
+                ".",
+                "toBeGreaterThan",
+                "(",
+                "0",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Cart totals applies the voucher",
+            "framework": "jest",
+            "span": {
+              "line": 27,
+              "column": 5,
+              "endLine": 34,
+              "endColumn": 8
+            },
+            "skip": {
+              "how": "attribute",
+              "span": {
+                "line": 27,
+                "column": 5,
+                "endLine": 27,
+                "endColumn": 12
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "jest:toBe",
+                "level": "exact",
+                "subject": {
+                  "root": "cart.total()",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "36",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 33,
+                  "column": 7,
+                  "endLine": 33,
+                  "endColumn": 36
+                },
+                "text": "expect(cart.total()).toBe(36)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Cart",
+                "variable": "cart",
+                "via": "new",
+                "span": {
+                  "line": 28,
+                  "column": 20,
+                  "endLine": 28,
+                  "endColumn": 30
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Cart",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "d04cdab8982ea618",
+              "tokens": [
+                "const",
+                "$",
+                "=",
+                "new",
+                "Cart",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "add",
+                "(",
+                "{",
+                "sku",
+                ":",
+                "'apple'",
+                ",",
+                "price",
+                ":",
+                "40",
+                "}",
+                ")",
+                ";",
+                "$",
+                ".",
+                "redeem",
+                "(",
+                "'SAVE10'",
+                ")",
+                ";",
+                "expect",
+                "(",
+                "$",
+                ".",
+                "total",
+                "(",
+                ")",
+                ")",
+                ".",
+                "toBe",
+                "(",
+                "36",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
