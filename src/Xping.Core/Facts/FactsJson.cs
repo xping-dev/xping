@@ -91,6 +91,7 @@ public static class FactsJson
             NewLine = "\n",
 
             // Facts quote source code; escaping <, > and quotes as \uXXXX would make the files unreadable.
+            // Characters outside the BMP (emoji) are still escaped as surrogate pairs; §5 accepts that.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitEmpty } },
         };

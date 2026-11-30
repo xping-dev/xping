@@ -38,7 +38,7 @@ public static partial class ExpectedValues
         }
 
         BigInteger coefficient;
-        int exponent = 0;
+        long exponent = 0;
         if (text.Length > 2 && text[0] == '0' && text[1] is 'x' or 'X')
         {
             if (!BigInteger.TryParse("0" + text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out coefficient))
@@ -91,7 +91,7 @@ public static partial class ExpectedValues
         return true;
     }
 
-    private static bool TryParseDecimal(string text, out BigInteger coefficient, out int exponent)
+    private static bool TryParseDecimal(string text, out BigInteger coefficient, out long exponent)
     {
         coefficient = BigInteger.Zero;
         exponent = 0;
@@ -113,7 +113,8 @@ public static partial class ExpectedValues
         }
 
         coefficient = BigInteger.Parse(whole + fraction, NumberStyles.None, CultureInfo.InvariantCulture);
-        exponent = written - fraction.Length;
+        // In long: an exponent near int.MinValue would wrap around to a large positive one.
+        exponent = (long)written - fraction.Length;
         return true;
     }
 

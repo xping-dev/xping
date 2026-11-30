@@ -144,6 +144,26 @@ public sealed class FactsJsonTests
     }
 
     [Fact]
+    public void QuotedSourceIsWrittenRawExceptOutsideTheBmp()
+    {
+        const string text = "Assert.Equal(\"<é>\", \"🎉\");";
+        TestFacts test = new()
+        {
+            Name = "A.B.C",
+            Span = FactsSamples.At(1),
+            Assertions = [new AssertionFact { Span = FactsSamples.At(2), Text = text }],
+        };
+
+        string written = FactsJson.Write(FactsSamples.OneTest(test));
+
+        // Built from parts: the expected JSON holds a backslash-u escape, which a C# literal would decode.
+        const string bs = "\\";
+        string emoji = bs + "uD83C" + bs + "uDF89";
+        Assert.Contains("Assert.Equal(" + bs + "\"<é>" + bs + "\", " + bs + "\"" + emoji + bs + "\");", written, StringComparison.Ordinal);
+        Assert.Equal(text, FactsJson.Read(written).Files[0].New!.Tests[0].Assertions[0].Text);
+    }
+
+    [Fact]
     public void ANullReadsAsAbsent()
     {
         const string json = """

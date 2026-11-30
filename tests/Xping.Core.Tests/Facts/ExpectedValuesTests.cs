@@ -27,6 +27,8 @@ public sealed class ExpectedValuesTests
     [InlineData("2.5e+1", "25")]
     [InlineData("1e300", "1e300")]
     [InlineData("1e-300", "1e-300")]
+    [InlineData("0.5e-2147483648", "5e-2147483649")]
+    [InlineData("10e2147483647", "1e2147483648")]
     [InlineData("0.001", "0.001")]
     [InlineData("007", "7")]
     [InlineData("abc", "abc")]
