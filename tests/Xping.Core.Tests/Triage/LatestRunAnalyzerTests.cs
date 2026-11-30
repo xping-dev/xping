@@ -58,7 +58,7 @@ public sealed class LatestRunAnalyzerTests
             0.5);
 
     private static TestReference Reference(string name) =>
-        new($"fp-{name}", $"MyApp.Tests.SampleTests.{name}", name, "SampleTests.cs", 10, "MyApp.Tests");
+        new($"fp:{name}", $"MyApp.Tests.SampleTests.{name}", name, "SampleTests.cs", 10, "MyApp.Tests");
 
     private static LatestRunAnalysis Analyze(AnalysisContext context, bool showAll = false) =>
         LatestRunAnalyzer.Analyze(context, NoFindings, showAll)!;
@@ -83,7 +83,7 @@ public sealed class LatestRunAnalyzerTests
         Assert.Equal(LatestRunStatus.New, row.Status);
         Assert.Equal(3, row.PriorSessions);
         Assert.Equal(0, row.PriorFailures);
-        Assert.Equal("fp-Alpha", row.Test.TestFingerprint);
+        Assert.Equal("fp:Alpha", row.Test.TestFingerprint);
         Assert.True(row.Execution.Outcome.IsFailure());
     }
 
@@ -150,7 +150,7 @@ public sealed class LatestRunAnalyzerTests
             [Pass("Alpha"), Pass("Beta")],
             [Skip("Alpha"), Fail("Beta")]));
 
-        Assert.Equal("fp-Beta", Single(analysis).Test.TestFingerprint);
+        Assert.Equal("fp:Beta", Single(analysis).Test.TestFingerprint);
         Assert.Equal(1, analysis.TestsExecuted);
         Assert.Equal(1, analysis.TestsFailed);
     }
@@ -265,7 +265,7 @@ public sealed class LatestRunAnalyzerTests
         LatestRunAnalysis analysis = LatestRunAnalyzer.Analyze(
             context, [FindingOn("f-1", "Alpha")])!;
 
-        Assert.Equal("fp-Beta", Single(analysis).Test.TestFingerprint);
+        Assert.Equal("fp:Beta", Single(analysis).Test.TestFingerprint);
         Assert.Equal(1, analysis.ExplainedByFindings);
         Assert.Equal(["f-1"], analysis.ExplainingFindings.Select(f => f.Id));
         Assert.Equal(1, analysis.FailuresTotal);
@@ -282,7 +282,7 @@ public sealed class LatestRunAnalyzerTests
         LatestRunAnalysis analysis = LatestRunAnalyzer.Analyze(
             context, [FindingOn("g-1", "Alpha", "Beta")])!;
 
-        Assert.Equal("fp-Gamma", Single(analysis).Test.TestFingerprint);
+        Assert.Equal("fp:Gamma", Single(analysis).Test.TestFingerprint);
         Assert.Equal(2, analysis.ExplainedByFindings);
         Assert.Equal(["g-1"], analysis.ExplainingFindings.Select(f => f.Id));
     }
@@ -315,7 +315,7 @@ public sealed class LatestRunAnalyzerTests
         LatestRunAnalysis analysis = LatestRunAnalyzer.Analyze(
             context, [FindingOn("f-1", "Alpha")])!;
 
-        Assert.Equal("fp-Beta", Single(analysis).Test.TestFingerprint);
+        Assert.Equal("fp:Beta", Single(analysis).Test.TestFingerprint);
         Assert.Equal(0, analysis.ExplainedByFindings);
         Assert.Empty(analysis.ExplainingFindings);
     }
@@ -528,7 +528,7 @@ public sealed class LatestRunAnalyzerTests
             [LatestRunStatus.New, LatestRunStatus.NewTest, LatestRunStatus.SeenBefore],
             analysis.Failures.Select(f => f.Status));
         Assert.Equal(
-            ["fp-Regressed", "fp-Fresh", "fp-Known"],
+            ["fp:Regressed", "fp:Fresh", "fp:Known"],
             analysis.Failures.Select(f => f.Test.TestFingerprint));
     }
 
@@ -543,7 +543,7 @@ public sealed class LatestRunAnalyzerTests
             [Fail("Short"), Fail("Long"), Fail("Mid")]);
 
         Assert.Equal(
-            ["fp-Long", "fp-Mid", "fp-Short"],
+            ["fp:Long", "fp:Mid", "fp:Short"],
             Analyze(context).Failures.Select(f => f.Test.TestFingerprint));
     }
 
@@ -555,7 +555,7 @@ public sealed class LatestRunAnalyzerTests
             [Pass("Stable"), Fail("Zulu"), Fail("Alpha"), Fail("Mike")]);
 
         Assert.Equal(
-            ["fp-Alpha", "fp-Mike", "fp-Zulu"],
+            ["fp:Alpha", "fp:Mike", "fp:Zulu"],
             Analyze(context).Failures.Select(f => f.Test.TestFingerprint));
     }
 
@@ -570,7 +570,7 @@ public sealed class LatestRunAnalyzerTests
             [Fail("Sometimes"), Fail("Often")]);
 
         Assert.Equal(
-            ["fp-Often", "fp-Sometimes"],
+            ["fp:Often", "fp:Sometimes"],
             Analyze(context).Failures.Select(f => f.Test.TestFingerprint));
     }
 
@@ -583,7 +583,7 @@ public sealed class LatestRunAnalyzerTests
             [Fail("Charlie"), Fail("Alpha"), Fail("Bravo")]);
 
         Assert.Equal(
-            ["fp-Alpha", "fp-Bravo", "fp-Charlie"],
+            ["fp:Alpha", "fp:Bravo", "fp:Charlie"],
             Analyze(context).Failures.Select(f => f.Test.TestFingerprint));
     }
 

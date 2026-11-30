@@ -22,7 +22,7 @@
   "executions": [
     {
       "identity": {
-        "key": "Shop.Tests.CartTests.AddsItem",
+        "key": "fqn:Shop.Tests.CartTests.AddsItem",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem"
       },
@@ -35,7 +35,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.CartTests.RemovesItem",
+        "key": "fqn:Shop.Tests.CartTests.RemovesItem",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CartTests.RemovesItem"
       },
@@ -47,7 +47,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.CartTests.Empties",
+        "key": "fqn:Shop.Tests.CartTests.Empties",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CartTests.Empties"
       },

@@ -7,7 +7,7 @@
 namespace Xping.Core.Triage;
 
 /// <summary>Short, human-readable test names.</summary>
-internal static class TestNames
+internal static class ShortNames
 {
     private const string Unnamed = "(unnamed)";
 

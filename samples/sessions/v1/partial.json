@@ -14,7 +14,7 @@
   "executions": [
     {
       "identity": {
-        "key": "billing.test_invoice.test_totals",
+        "key": "fqn:billing.test_invoice.test_totals",
         "keyKind": "fqn",
         "fullyQualifiedName": "billing.test_invoice.test_totals",
         "assembly": "billing"

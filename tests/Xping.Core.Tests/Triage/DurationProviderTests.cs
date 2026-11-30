@@ -826,7 +826,7 @@ public sealed class DurationProviderTests
         FindingCandidate candidate = Single(Analyze(context));
         var evidence = Assert.IsType<DurationRegressionEvidence>(candidate.Evidence);
 
-        Assert.Equal(11, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(11, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(
             evidence.Baseline.ComparedSessions + evidence.Current.ComparedSessions,
             candidate.EvidenceSessions);
@@ -847,7 +847,7 @@ public sealed class DurationProviderTests
         FindingCandidate candidate = Assert.Single(Unstables(context));
         var evidence = Assert.IsType<DurationUnstableEvidence>(candidate.Evidence);
 
-        Assert.Equal(12, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(12, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(10, candidate.EvidenceSessions);
 
         // One reading per run here, so the two agree — what they do not agree with is the twelve.

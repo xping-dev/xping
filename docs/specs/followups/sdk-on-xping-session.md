@@ -4,15 +4,15 @@
 
 ## What Xping.Session already provides (2.0.0-alpha.1, netstandard2.0)
 
-- **Public:** the model (`TestSession`, `TestExecution`, `TestIdentity`, `EnvironmentInfo`, statistics, PR context), the builders, `SessionSchema`, `SessionProducer`, `SessionDocument` (reads v0 and v1), `XpingSerializerOptions`, `IXpingSerializer`, `ITestIdentityGenerator`.
-- **Internal (exposed to this repository only through `InternalsVisibleTo`):** the store (`ILocalSessionStore`, `LocalSessionStore`, `JsonSessionStore`, retention, path resolution), `TestIdentityGenerator`, `XpingJsonSerializer`, `MessageNormaliser`, stack-frame helpers.
+- **Public:** the model (`TestSession`, `TestExecution`, `TestIdentity`, `EnvironmentInfo`, statistics, PR context), the builders, `SessionSchema`, `SessionProducer`, `SessionDocument` (reads v0 and v1), `XpingSerializerOptions`, `IXpingSerializer`, the identity helpers (`IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, `IdentityAliases`; Spec 002). The SDK builds identities with `TestIdentityBuilder` directly.
+- **Internal (exposed to this repository only through `InternalsVisibleTo`):** the store (`ILocalSessionStore`, `LocalSessionStore`, `JsonSessionStore`, retention, path resolution), `XpingJsonSerializer`, `MessageNormaliser`, stack-frame helpers.
 
 `InternalsVisibleTo` across repositories is not an option: the SDK needs a public surface.
 
 ## Steps
 
 ### In xping-dev/xping
-1. **Decide the public writer API.** Recommendation: a small `SessionStore` facade (`Create(options, logger)`, `Write(TestSession)`, `ReadRecent(n)`), a public `TestIdentityGenerator`, and `XpingJsonSerializer` behind `IXpingSerializer` with a public factory. Store internals (file names, header scan, retention) stay internal.
+1. **Decide the public writer API.** Recommendation: a small `SessionStore` facade (`Create(options, logger)`, `Write(TestSession)`, `ReadRecent(n)`), the public `TestIdentityBuilder`, and `XpingJsonSerializer` behind `IXpingSerializer` with a public factory. Store internals (file names, header scan, retention) stay internal.
 2. **Make it a contract:**
    - add API compatibility checks (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or package validation against the previous version) to `Xping.Session` only;
    - add a test that a session written through the facade validates against `schema/session.schema.json`.

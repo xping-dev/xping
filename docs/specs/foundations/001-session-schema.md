@@ -116,7 +116,7 @@ All values are opaque strings here. Spec 002 defines how `key`, `keyKind`, `case
 | `assembly` | string | | Test assembly or project name. |
 | `source` | object | | `{ file, line }`. `file` is repo-relative with `/` separators. |
 
-Until Spec 002 lands, the builder sets `key = fingerprint ?? fullyQualifiedName`, plus `#case:<caseId>` when there is a case ID. That interim rule is marked `TODO(spec 002)` in the code.
+`TestIdentityBuilder` builds `key` and `keyKind` as Spec 002 §3 defines (`fp:…` or `fqn:…`, plus `#<caseId>`). It replaced the interim rule this spec shipped with (`fingerprint ?? fullyQualifiedName` plus `#case:<caseId>`).
 
 ### 3.6 `attempt`
 

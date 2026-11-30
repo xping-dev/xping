@@ -405,7 +405,7 @@ public sealed class FindingCoordinatorTests
         using var warnings = new StringWriter();
         Finding finding = coordinator.Run(Context(sessionCount: 20), null, warnings).Findings[0];
 
-        Assert.Equal(20, Context(sessionCount: 20).Tests.SessionsRunIn("fp-Test0"));
+        Assert.Equal(20, Context(sessionCount: 20).Tests.SessionsRunIn("fp:Test0"));
         Assert.Equal(EvidenceLevel.Adequate, finding.EvidenceLevel);
 
         // Published beside the band, so a reader can see which of the two numbers it came from.
@@ -682,7 +682,7 @@ public sealed class FindingCoordinatorTests
                 [kind] = new NotMeasuredCount(awaitingRuns, unreadable)
             };
 
-            TestReference? reference = context.Tests.ReferenceFor($"fp-{test}");
+            TestReference? reference = context.Tests.ReferenceFor($"fp:{test}");
             if (reference == null)
                 return new ProviderReport([], family, notMeasured);
 
@@ -695,7 +695,7 @@ public sealed class FindingCoordinatorTests
                         unreliability,
                         LastOccurrenceIn: context.Window.Sessions[0],
                         EvidenceSessions:
-                            evidenceSessions ?? context.Tests.SessionsRunIn($"fp-{test}"),
+                            evidenceSessions ?? context.Tests.SessionsRunIn($"fp:{test}"),
                         PValue: pValue)
                 ],
                 family,
@@ -718,7 +718,7 @@ public sealed class FindingCoordinatorTests
         {
             var family = new Dictionary<FindingKind, int> { [kind] = hypothesesTested };
 
-            TestReference? reference = context.Tests.ReferenceFor("fp-Test0");
+            TestReference? reference = context.Tests.ReferenceFor("fp:Test0");
             if (reference == null)
                 return new ProviderReport([], family);
 
@@ -732,7 +732,7 @@ public sealed class FindingCoordinatorTests
                         new StubEvidence(1),
                         0.5,
                         LastOccurrenceIn: context.Window.Sessions[0],
-                        EvidenceSessions: context.Tests.SessionsRunIn("fp-Test0"),
+                        EvidenceSessions: context.Tests.SessionsRunIn("fp:Test0"),
                         PValue: pValue,
                         Instead: new FindingCandidate(
                             alternative,
@@ -743,7 +743,7 @@ public sealed class FindingCoordinatorTests
 
                             // Half the runs the claim it replaces was measured over, so the
                             // handover can be seen to band on its own denominator.
-                            EvidenceSessions: context.Tests.SessionsRunIn("fp-Test0") / 2))
+                            EvidenceSessions: context.Tests.SessionsRunIn("fp:Test0") / 2))
                 ],
                 family);
         }

@@ -25,9 +25,9 @@ public sealed class SiblingAdjacencyTests
     {
         IReadOnlyList<Finding> ordered = FindingOrder.WithSiblingsAdjacent(
         [
-            Group("f_1", "fp-Alpha"),
-            Test("f_2", "fp-Beta"),
-            Group("f_3", "fp-Gamma")
+            Group("f_1", "fp:Alpha"),
+            Test("f_2", "fp:Beta"),
+            Group("f_3", "fp:Gamma")
         ]);
 
         Assert.Equal(["f_1", "f_2", "f_3"], ordered.Select(f => f.Id));
