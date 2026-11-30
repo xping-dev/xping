@@ -465,10 +465,10 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 Built on `feat/spec-005-config` off `main`, one branch per phase (`phase/spec-005-config/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow).
 
-Every phase needs Spec 004 phase 1 (`PolicyLevel`, `RuleCategory`, `RuleCatalog`) merged into `main`, so the model uses Spec 004's types from the start. That phase is small and depends on nothing. Phase 1 checks rule IDs by pattern only; phase 2 checks them against the catalog.
+Every phase uses Spec 004's `PolicyLevel`, `RuleCategory` and `RuleCatalog`, so the model uses its types from the start. `depends_on: ["004"]` makes the runner start this spec only once Spec 004 is in `main`; the "Depends on" column below lists phases of this spec only. Phase 1 checks rule IDs by pattern only; phase 2 checks them against the catalog.
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Loader and schema | `1-loader` | §3 resolution (pure), §4, §5, §6 structure, §7, §8 pass 1 and messages, §11 model and `Parse`/`Read`, §12 schema, samples, XPD009–XPD011. | All `Xping.Core.Tests/Config` tests not marked phase 2; `ConfigLocation` tests. | Spec 004 phase 1 |
-| 2. Catalog checks and sides | `2-semantics` | §8 pass 2 (rule IDs, locked rules, overlay check), §9 `ConfigPrecedence`, §10 `ConfigSides`, XPD012. | Phase 2 tests. | 1, Spec 004 phase 1 |
+| 1. Loader and schema | `1-loader` | §3 resolution (pure), §4, §5, §6 structure, §7, §8 pass 1 and messages, §11 model and `Parse`/`Read`, §12 schema, samples, XPD009–XPD011. | All `Xping.Core.Tests/Config` tests not marked phase 2; `ConfigLocation` tests. | — |
+| 2. Catalog checks and sides | `2-semantics` | §8 pass 2 (rule IDs, locked rules, overlay check), §9 `ConfigPrecedence`, §10 `ConfigSides`, XPD012. | Phase 2 tests. | 1 |
 | 3. CLI wiring | `3-cli` | §3 in the CLI (repo root, `git ls-files`), removing `--config` and `check --history-ref`, `--history-ref` default, loading before each command, exit 2. | `Xping.Cli.IntegrationTests` tests. | 2 |
