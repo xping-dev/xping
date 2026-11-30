@@ -34,7 +34,7 @@ Enforced by `tests/Xping.Cli.IntegrationTests/ModuleBoundaryTests.cs`.
 
 | Project | May reference |
 |---|---|
-| `Xping.Session` (netstandard2.0 + net10.0, published) | nothing |
+| `Xping.Session` (netstandard2.0, published) | nothing |
 | `Xping.Core` | Session |
 | `Xping.Evidence`, `Xping.History`, `Xping.Analyzers.*`, `Xping.Reporters`, `Xping.Providers.Abstractions` | Core, Session |
 | `Xping.Providers.GitHub` / `GitLab` / `AzureDevOps` | Providers.Abstractions |
