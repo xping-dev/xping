@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): the run of xunit-junit.xml in de-DE (LANG=de_DE.UTF-8).
+     Only the culture-sensitive cases: numbers, dates and GUIDs. -->
+<testsuites>
+  <testsuite name="/home/runner/work/acme/acme/tests/XunitV3Vstest/bin/Debug/net10.0/XunitV3Vstest.dll">
+    <testcase name="Acme.Shop.Tests.ParamTests.Ints(value: 1)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Ints(value: -3)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 10,5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 0,10000000000000001)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 1E+20)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: -0)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: NaN)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Decimals(value: 10,5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.DecimalFromString(value: 105)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Dates(value: 2024-01-15T10:30:00.0000000)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Guids(value: 3f2504e0-4f89-11d3-9a0c-0305e82c3301)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Multi(a: 1, b: \&quot;two\&quot;, c: 3,5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.GenericMethod&lt;Int32&gt;(value: 1)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.GenericMethod&lt;Double&gt;(value: 1,5)" classname="Acme.Shop.Tests.ParamTests" />
+  </testsuite>
+</testsuites>

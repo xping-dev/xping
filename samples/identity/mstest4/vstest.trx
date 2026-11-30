@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): MSTest 4.5.3 through VSTest, the TRX logger, en-US.
+     Each UnitTestResult keeps its testName and carries the TestMethod of the UnitTest it points to. -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testName="Adds"><TestMethod className="Acme.Shop.Tests.PlainTests" name="Adds" /></UnitTestResult>
+    <UnitTestResult testName="Method_With_Underscores"><TestMethod className="Acme.Shop.Tests.PlainTests" name="Method_With_Underscores" /></UnitTestResult>
+    <UnitTestResult testName="Overloaded"><TestMethod className="Acme.Shop.Tests.PlainTests" name="Overloaded" /></UnitTestResult>
+    <UnitTestResult testName="Overloaded (1)"><TestMethod className="Acme.Shop.Tests.PlainTests" name="Overloaded" /></UnitTestResult>
+    <UnitTestResult testName="InnerTest"><TestMethod className="Acme.Shop.Tests.Outer+Inner" name="InnerTest" /></UnitTestResult>
+    <UnitTestResult testName="DeeperTest"><TestMethod className="Acme.Shop.Tests.Outer+Inner+Deeper" name="DeeperTest" /></UnitTestResult>
+    <UnitTestResult testName="GenericBaseTest"><TestMethod className="Acme.Shop.Tests.IntTests" name="GenericBaseTest" /></UnitTestResult>
+    <UnitTestResult testName="InheritedTest"><TestMethod className="Acme.Shop.Tests.DerivedA" name="InheritedTest" /></UnitTestResult>
+    <UnitTestResult testName="InheritedTest"><TestMethod className="Acme.Shop.Tests.DerivedB" name="InheritedTest" /></UnitTestResult>
+    <UnitTestResult testName="ConcreteBaseTest"><TestMethod className="Acme.Shop.Tests.ConcreteBase" name="ConcreteBaseTest" /></UnitTestResult>
+    <UnitTestResult testName="ConcreteBaseTest"><TestMethod className="Acme.Shop.Tests.ConcreteDerived" name="ConcreteBaseTest" /></UnitTestResult>
+    <UnitTestResult testName="CheckoutWorks"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="CheckoutWorks" /></UnitTestResult>
+    <UnitTestResult testName="Checkout via property"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="CheckoutViaProperty" /></UnitTestResult>
+    <UnitTestResult testName="PricedItem (1,&quot;a&quot;)"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="PricedItem" /></UnitTestResult>
+    <UnitTestResult testName="Row display name"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="PricedItem" /></UnitTestResult>
+    <UnitTestResult testName="Priced named (1,&quot;a&quot;)"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="PricedItemNamed" /></UnitTestResult>
+    <UnitTestResult testName="Row display name 2"><TestMethod className="Acme.Shop.Tests.DisplayNameTests" name="PricedItemNamed" /></UnitTestResult>
+    <UnitTestResult testName="TestInPartA"><TestMethod className="Acme.Shop.Tests.PartialTests" name="TestInPartA" /></UnitTestResult>
+    <UnitTestResult testName="TestInPartB"><TestMethod className="Acme.Shop.Tests.PartialTests" name="TestInPartB" /></UnitTestResult>
+    <UnitTestResult testName="Works"><TestMethod className="Acme.Shop.Tests.FileScoped.FileScopedTests" name="Works" /></UnitTestResult>
+    <UnitTestResult testName="Ints (1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Ints" /></UnitTestResult>
+    <UnitTestResult testName="Ints (-3)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Ints" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (10.5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (0.1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (1E+20)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (-0)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (NaN)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Decimals (10.5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Decimals" /></UnitTestResult>
+    <UnitTestResult testName="Bools (True)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Bools" /></UnitTestResult>
+    <UnitTestResult testName="Bools (False)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Bools" /></UnitTestResult>
+    <UnitTestResult testName="Nulls (null)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Nulls" /></UnitTestResult>
+    <UnitTestResult testName="Chars ('a')"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Chars" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;hello world&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;say \&quot;hi\&quot;&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;a,b&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;x)y&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="Strings (&quot;line1\nline2&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Strings" /></UnitTestResult>
+    <UnitTestResult testName="LongTails (&quot;pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp_tailX&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="LongTails" /></UnitTestResult>
+    <UnitTestResult testName="LongTails (&quot;pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp_tailY&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="LongTails" /></UnitTestResult>
+    <UnitTestResult testName="Enums (Red)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Enums" /></UnitTestResult>
+    <UnitTestResult testName="Arrays ([1,2,3])"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Arrays" /></UnitTestResult>
+    <UnitTestResult testName="Arrays ([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30])"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Arrays" /></UnitTestResult>
+    <UnitTestResult testName="ArraysInline ([1,2,3])"><TestMethod className="Acme.Shop.Tests.ParamTests" name="ArraysInline" /></UnitTestResult>
+    <UnitTestResult testName="Dates (1/15/2024 10:30:00 AM)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Dates" /></UnitTestResult>
+    <UnitTestResult testName="Guids (3f2504e0-4f89-11d3-9a0c-0305e82c3301)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Guids" /></UnitTestResult>
+    <UnitTestResult testName="Customers (Acme.Shop.Tests.Customer)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Customers" /></UnitTestResult>
+    <UnitTestResult testName="Customers (Customer(7, Ann))"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Customers" /></UnitTestResult>
+    <UnitTestResult testName="Multi (1,&quot;two&quot;,3.5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Multi" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (&quot;s&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (1.5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+  </Results>
+</TestRun>

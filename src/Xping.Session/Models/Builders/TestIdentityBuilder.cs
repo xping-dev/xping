@@ -15,8 +15,8 @@ public sealed class TestIdentityBuilder
     private string? _fullyQualifiedName;
     private string? _fingerprint;
     private string? _concreteClass;
-    private string? _caseId;
-    private CaseIdSource? _caseIdSource;
+    private string? _producerCaseId;
+    private string? _displayNameCaseId;
     private string? _displayName;
     private string? _assembly;
     private SourceLocation? _source;
@@ -54,14 +54,41 @@ public sealed class TestIdentityBuilder
         return this;
     }
 
-    /// <summary>Sets the case of a parameterized test.</summary>
+    /// <summary>
+    /// Sets the case of a parameterized test, already canonical. A producer case ID always wins
+    /// over one from the display name, whatever the order of the calls (Spec 002 §5.2).
+    /// </summary>
     /// <param name="caseId">The case ID.</param>
     /// <param name="source">Where the case ID came from.</param>
     /// <returns>This builder.</returns>
     public TestIdentityBuilder WithCaseId(string? caseId, CaseIdSource source)
     {
-        _caseId = string.IsNullOrEmpty(caseId) ? null : caseId;
-        _caseIdSource = _caseId is null ? null : source;
+        string? value = string.IsNullOrEmpty(caseId) ? null : caseId;
+        if (source == CaseIdSource.Producer)
+            _producerCaseId = value;
+        else
+            _displayNameCaseId = value;
+        return this;
+    }
+
+    /// <summary>Sets the case from the test's real arguments (Spec 002 §5.2). It wins over a display-name case.</summary>
+    /// <param name="arguments">The arguments, in order.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithCaseArguments(IReadOnlyList<object?>? arguments)
+    {
+        // TODO(spec 002 phase 3): carry CaseIdResult.Unsafe to TestIdentity.CaseIdUnsafe (§5.4).
+        _producerCaseId = CaseIds.FromArguments(arguments).CaseId;
+        return this;
+    }
+
+    /// <summary>Sets the case parsed from the display name (Spec 002 §5.1). A producer case wins over it.</summary>
+    /// <param name="displayName">The raw display name.</param>
+    /// <param name="escaping">The writer's escaping.</param>
+    /// <returns>This builder.</returns>
+    public TestIdentityBuilder WithDisplayNameCase(string? displayName, DisplayNameEscaping escaping = DisplayNameEscaping.None)
+    {
+        // TODO(spec 002 phase 3): carry CaseIdResult.Unsafe to TestIdentity.CaseIdUnsafe (§5.4).
+        _displayNameCaseId = CaseIds.FromDisplayName(displayName, escaping).CaseId;
         return this;
     }
 
@@ -109,9 +136,14 @@ public sealed class TestIdentityBuilder
             ? null
             : _concreteClass;
 
+        string? caseId = _producerCaseId ?? _displayNameCaseId;
+        CaseIdSource? caseIdSource = _producerCaseId is not null ? CaseIdSource.Producer
+            : _displayNameCaseId is not null ? CaseIdSource.DisplayName
+            : null;
+
         string key = _fingerprint is null
-            ? IdentityKeys.ForRunName(IdentityKeys.RunName(fullyQualifiedName, concreteClass), _caseId)
-            : IdentityKeys.ForFingerprint(_fingerprint, concreteClass, _caseId);
+            ? IdentityKeys.ForRunName(IdentityKeys.RunName(fullyQualifiedName, concreteClass), caseId)
+            : IdentityKeys.ForFingerprint(_fingerprint, concreteClass, caseId);
 
         return new TestIdentity
         {
@@ -120,8 +152,8 @@ public sealed class TestIdentityBuilder
             Fingerprint = _fingerprint,
             FullyQualifiedName = fullyQualifiedName,
             ConcreteClass = concreteClass,
-            CaseId = _caseId,
-            CaseIdSource = _caseIdSource,
+            CaseId = caseId,
+            CaseIdSource = caseIdSource,
             DisplayName = _displayName,
             Assembly = _assembly,
             Source = _source,
