@@ -7,13 +7,18 @@ using System.Text.Json;
 using System.Xml;
 using Xping.Core.Diagnostics;
 using Xping.Session;
+using Xping.Session.Identity;
+using Xping.Session.Models;
+using Xping.Session.Models.Builders;
 using Xping.Session.Serialization;
 
 namespace Xping.Evidence;
 
-/// <summary>The diagnostics importers report (Spec 001 §7, §8), with one wording each.</summary>
+/// <summary>The diagnostics importers report (Spec 001 §7, §8; Spec 002 §9), with one wording each.</summary>
 public static class ImportDiagnostics
 {
+    private const int NamedTests = 5;
+
     /// <summary>XPD001: no importer reads the file.</summary>
     /// <param name="path">The file.</param>
     /// <returns>The diagnostic.</returns>
@@ -62,6 +67,82 @@ public static class ImportDiagnostics
         ArgumentNullException.ThrowIfNull(result);
 
         return [.. result.Skipped.OrderBy(s => s.Index).Select(s => ExecutionSkipped(path, s.Index, s.Reason))];
+    }
+
+    /// <summary>
+    /// XPD005: the tests in one file that have no fingerprint and are keyed by name (Spec 002 §9).
+    /// One per file, not per test: a suite without fingerprints would otherwise print thousands of
+    /// lines.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="sessions">The sessions imported from it.</param>
+    /// <returns>The diagnostic, or <see langword="null"/> when every test has a fingerprint.</returns>
+    public static Diagnostic? TestsWithoutFingerprint(string path, IEnumerable<TestSession> sessions)
+    {
+        ArgumentNullException.ThrowIfNull(sessions);
+
+        // Tests, not executions: retries and cases of one method count once.
+        string[] runNames =
+        [
+            .. sessions
+                .SelectMany(s => s.Executions)
+                .Where(e => e.Identity.Fingerprint is null)
+                .Select(e => IdentityKeys.RunName(e.Identity.FullyQualifiedName, e.Identity.ConcreteClass))
+                .Distinct(StringComparer.Ordinal),
+        ];
+
+        if (runNames.Length == 0)
+            return null;
+
+        string named = string.Join(", ", runNames.Take(NamedTests));
+        string more = runNames.Length > NamedTests
+            ? string.Create(CultureInfo.InvariantCulture, $" and {runNames.Length - NamedTests} more")
+            : string.Empty;
+
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.TestsWithoutFingerprint,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{runNames.Length} {(runNames.Length == 1 ? "test has" : "tests have")} no fingerprint and {(runNames.Length == 1 ? "is" : "are")} keyed by name, so a rename starts a new history: {named}{more}."),
+            path);
+    }
+
+    /// <summary>XPD006 for one method the session builder demoted or marked indistinct (Spec 002 §7, §9).</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="note">The builder's note (<see cref="TestSessionBuilder.IdentityNotes"/>).</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic CaseIdUnsafe(string path, IdentityNote note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+
+        string why = note.Reason switch
+        {
+            IdentityNoteReason.Truncated => "a case's display name is cut short",
+            IdentityNoteReason.TypeNameOnly => "a case's argument shows only its type name",
+            IdentityNoteReason.Unparsable => "a case's argument list doesn't balance",
+            IdentityNoteReason.Collision => "two cases print alike",
+            _ => "two tests print alike and have no case to tell them apart",
+        };
+        string outcome = note.Reason == IdentityNoteReason.Indistinct
+            ? "Their results are kept out of history."
+            : "All its cases share one history.";
+        string example = note.ExampleDisplayName is { } displayName ? $" Example: {displayName}" : string.Empty;
+
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.CaseIdUnsafe,
+            $"{note.RunName}: {why} ({JsonNamingPolicy.CamelCase.ConvertName(note.Reason.ToString())}). {outcome}{example}",
+            path);
+    }
+
+    /// <summary>XPD006 for each note, in order.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="notes">The builder's notes.</param>
+    /// <returns>One diagnostic per note.</returns>
+    public static IReadOnlyList<Diagnostic> CaseIdUnsafe(string path, IEnumerable<IdentityNote> notes)
+    {
+        ArgumentNullException.ThrowIfNull(notes);
+
+        return [.. notes.Select(n => CaseIdUnsafe(path, n))];
     }
 
     /// <summary>

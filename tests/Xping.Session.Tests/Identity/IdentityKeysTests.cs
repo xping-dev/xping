@@ -56,6 +56,23 @@ public sealed class IdentityKeysTests
     }
 
     [Fact]
+    public void AnInheritedTestKeysTheSameWithOrWithoutTheLookup()
+    {
+        // With the declaring class (from the lookup or the SDK) the FQN is the base's and the
+        // concrete class is set; without it the FQN is the run name. The run name, and so the key,
+        // is the same.
+        Assert.Equal(
+            Identity("Shop.Tests.SqlCartTests.AddsItem").Key,
+            Identity("Shop.Tests.CartTestsBase.AddsItem", concreteClass: "Shop.Tests.SqlCartTests").Key);
+        Assert.Equal(
+            Identity("Shop.Tests.SqlCartTests.AddsItem", caseId: "1").Key,
+            Identity("Shop.Tests.CartTestsBase.AddsItem", concreteClass: "Shop.Tests.SqlCartTests", caseId: "1").Key);
+        Assert.Equal(
+            Identity("Acme.Shop.Tests.GenericFixture<Int32>.Test").Key,
+            Identity("Acme.Shop.Tests.GenericFixture`1.Test", concreteClass: "Acme.Shop.Tests.GenericFixture<Int32>").Key);
+    }
+
+    [Fact]
     public void KeyPartsAreEscapedSoNoTwoIdentitiesShareAKey()
     {
         TestIdentity[] identities =

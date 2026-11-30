@@ -3,6 +3,8 @@
 
 using System.Text.Json;
 using Xping.Session.Identity;
+using Xping.Session.Models;
+using Xping.Session.Models.Builders;
 
 namespace Xping.Session.Tests.Identity;
 
@@ -79,6 +81,57 @@ public sealed class IdentityFixtureTests
         });
 
         Assert.Contains(claimed, c => german.Contains(c.Record.File) && c.Record.DisplayName.Contains("c: 3,5", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NoTwoDistinctFixtureCasesShareAKey()
+    {
+        var claimed = IdentitySamples.Claim().Claimed;
+        List<(IdentityCase Case, string File, string Key)> keyed = [];
+        List<IdentityNote> notes = [];
+
+        // One session per report file, built as an importer without a fingerprint lookup would.
+        foreach (var file in claimed.GroupBy(c => c.Record.File))
+        {
+            TestSessionBuilder builder = new();
+            foreach (var (_, record) in file)
+            {
+                ResultName name = TestNames.FromResult(record.ClassName, record.MethodName, record.Escaping);
+                builder.AddExecution(new TestExecutionBuilder()
+                    .WithIdentity(new TestIdentityBuilder()
+                        .WithFullyQualifiedName(name.RunName)
+                        .WithDisplayName(record.DisplayName)
+                        .WithDisplayNameCase(record.DisplayName, record.Escaping)
+                        .Build())
+                    .Build());
+            }
+
+            TestSession session = builder.Build();
+            notes.AddRange(builder.IdentityNotes);
+            var pairs = file.Zip(session.Executions, (pair, execution) => (pair.Case, File: file.Key, execution.Identity.Key)).ToList();
+            keyed.AddRange(pairs);
+
+            // Within one run, cases share a key only where §7 said so: a demoted or indistinct
+            // method, which has a note and no case part left.
+            Assert.All(pairs.GroupBy(p => p.Key).Where(k => k.Select(p => p.Case).Distinct().Skip(1).Any()), shared =>
+            {
+                Assert.True(
+                    IdentityKeys.MethodKey(shared.Key) == shared.Key && builder.IdentityNotes.Any(n => n.MethodKey == shared.Key),
+                    $"{file.Key}: {shared.Key} is shared by {string.Join(", ", shared.Select(p => p.Case).Distinct())} without a note");
+            });
+        }
+
+        // Across runs of one framework, a case key always means the same case.
+        Assert.All(
+            keyed.Where(k => IdentityKeys.MethodKey(k.Key) != k.Key).GroupBy(k => (Framework: k.File[..k.File.IndexOf('/', StringComparison.Ordinal)], k.Key)),
+            shared => Assert.True(
+                shared.Select(p => p.Case).Distinct().Count() == 1,
+                $"{shared.Key.Key} is {string.Join(", ", shared.Select(p => p.Case).Distinct())}"));
+
+        // The fixtures hold truncated and type-name-only cases, so §7 has work to do.
+        Assert.Contains(keyed, k => IdentityKeys.MethodKey(k.Key) != k.Key);
+        Assert.Contains(notes, n => n.Reason == IdentityNoteReason.Truncated);
+        Assert.Contains(notes, n => n.Reason == IdentityNoteReason.TypeNameOnly);
     }
 
     [Fact]

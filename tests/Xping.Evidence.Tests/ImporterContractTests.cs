@@ -2,8 +2,10 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
+using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Environments;
+using Xping.Session.Models.Executions;
 using Xping.Session.Models.Runs;
 using Xping.Testing;
 
@@ -60,7 +62,90 @@ public sealed class ImporterContractTests : IDisposable
         Assert.Equal("linux-x64/test", session.Environment!.Key);
         Assert.Equal(EnvironmentKeySource.Auto, session.Environment.KeySource);
         Assert.Null(session.StartedAt);
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal([DiagnosticCodes.TestsWithoutFingerprint], result.Diagnostics.Select(d => d.Code));
+    }
+
+    [Fact]
+    public async Task AnImporterKeysATestFromTheFingerprintLookup()
+    {
+        FingerprintLookup lookup = FingerprintLookup.From(
+        [
+            ("Shop.Tests.CartTests.AddsItem", new FingerprintEntry("pin-add", "Shop.Tests.CartTests.AddsItem", false)),
+            ("Shop.Tests.SqlCartTests.Removes", new FingerprintEntry("pin-remove", "Shop.Tests.CartTestsBase.Removes", false)),
+            ("Shop.Tests.CartTests.Prices", new FingerprintEntry("pin-price", "Shop.Tests.CartTests.Prices", true)),
+        ]);
+
+        ImportResult with = await Import(new FakeLineImporter(), Lines("fingerprints.lines"), Context() with { Fingerprints = lookup });
+        ImportResult without = await Import(new FakeLineImporter(), Lines("fingerprints.lines"), Context());
+
+        IReadOnlyList<TestIdentity> identities = [.. with.Sessions[0].Executions.Select(e => e.Identity)];
+        Assert.Equal(
+            ["fp:pin-add", "fp:pin-remove@Shop.Tests.SqlCartTests", "fp:pin-price#1", "fp:pin-price#2", "fqn:Shop.Tests.CartTests.Unknown"],
+            identities.Select(i => i.Key));
+
+        // The inherited test: declared on the base, ran on the concrete class.
+        Assert.Equal("Shop.Tests.CartTestsBase.Removes", identities[1].FullyQualifiedName);
+        Assert.Equal("Shop.Tests.SqlCartTests", identities[1].ConcreteClass);
+
+        // Without the lookup every test is keyed by its run name, the inherited one included.
+        Assert.Equal(
+            ["fqn:Shop.Tests.CartTests.AddsItem", "fqn:Shop.Tests.SqlCartTests.Removes", "fqn:Shop.Tests.CartTests.Prices#1", "fqn:Shop.Tests.CartTests.Prices#2", "fqn:Shop.Tests.CartTests.Unknown"],
+            without.Sessions[0].Executions.Select(e => e.Identity.Key));
+        Assert.All(without.Sessions[0].Executions, e => Assert.Null(e.Identity.ConcreteClass));
+
+        Diagnostic unfingerprinted = Assert.Single(with.Diagnostics);
+        Assert.Equal(DiagnosticCodes.TestsWithoutFingerprint, unfingerprinted.Code);
+        Assert.Contains("1 test has no fingerprint", unfingerprinted.Message, StringComparison.Ordinal);
+        Assert.Contains("Shop.Tests.CartTests.Unknown", unfingerprinted.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TestsWithoutAFingerprintGiveOneXPD005PerFile()
+    {
+        string many = Lines("many.lines");
+        string copy = CopyOf(many, "copy.lines");
+
+        Diagnostic[] diagnostics =
+        [
+            .. (await Import(new FakeLineImporter(), many, Context())).Diagnostics,
+            .. (await Import(new FakeLineImporter(), copy, Context())).Diagnostics,
+        ];
+
+        Assert.Equal([many, copy], diagnostics.Select(d => d.File));
+        Assert.All(diagnostics, d =>
+        {
+            Assert.Equal(DiagnosticCodes.TestsWithoutFingerprint, d.Code);
+            Assert.Equal(DiagnosticSeverity.Info, d.Severity);
+
+            // Seven tests (two cases of one method count once); the first five are named.
+            Assert.StartsWith("7 tests have no fingerprint", d.Message, StringComparison.Ordinal);
+            Assert.Contains("Shop.Tests.A, Shop.Tests.B, Shop.Tests.C, Shop.Tests.D, Shop.Tests.E and 2 more.", d.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("Shop.Tests.F", d.Message, StringComparison.Ordinal);
+        });
+
+        // Every test fingerprinted: nothing to say.
+        FingerprintLookup all = FingerprintLookup.From(
+            [.. "ABDEFG".Select(c => ("Shop.Tests." + c, new FingerprintEntry("pin-" + c, "Shop.Tests." + c, false))),
+             ("Shop.Tests.C", new FingerprintEntry("pin-C", "Shop.Tests.C", true))]);
+        Assert.Empty((await Import(new FakeLineImporter(), many, Context() with { Fingerprints = all })).Diagnostics);
+    }
+
+    [Fact]
+    public async Task ADemotedMethodGivesXPD006()
+    {
+        ImportResult result = await Import(new FakeLineImporter(), Lines("demoted.lines"), Context());
+
+        Assert.Equal(
+            ["fqn:Shop.Tests.CartTests.Customers", "fqn:Shop.Tests.CartTests.Customers", "fqn:Shop.Tests.CartTests.Prices#1", "fqn:Shop.Tests.CartTests.Prices#2"],
+            result.Sessions[0].Executions.Select(e => e.Identity.Key));
+
+        Diagnostic diagnostic = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.CaseIdUnsafe);
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(Lines("demoted.lines"), diagnostic.File);
+        Assert.Contains("Shop.Tests.CartTests.Customers", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("typeNameOnly", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("Shop.Tests.CartTests.Customers(Shop.Tests.Customer)", diagnostic.Message, StringComparison.Ordinal);
+        Assert.False(result.HasErrors);
     }
 
     [Fact]
@@ -221,9 +306,10 @@ public sealed class ImporterContractTests : IDisposable
         // CRLF, a line with no name and an outcome that isn't one.
         ImportResult result = await Import(new FakeLineImporter(), Lines("crlf.lines"), Context());
 
+        Diagnostic[] skipped = [.. result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning)];
         Assert.Equal(["Shop.Tests.A", "Shop.Tests.C"], result.Sessions[0].Executions.Select(e => e.Identity.FullyQualifiedName));
-        Assert.Equal([1, 2], result.Diagnostics.Select(d => d.Line - 1));
-        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticCodes.ExecutionSkipped, d.Code));
+        Assert.Equal([1, 2], skipped.Select(d => d.Line - 1));
+        Assert.All(skipped, d => Assert.Equal(DiagnosticCodes.ExecutionSkipped, d.Code));
     }
 
     [Theory]

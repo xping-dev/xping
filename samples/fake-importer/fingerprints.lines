@@ -1,0 +1,5 @@
+Shop.Tests.CartTests.AddsItem passed
+Shop.Tests.SqlCartTests.Removes passed
+Shop.Tests.CartTests.Prices(1) passed
+Shop.Tests.CartTests.Prices(2) failed
+Shop.Tests.CartTests.Unknown passed

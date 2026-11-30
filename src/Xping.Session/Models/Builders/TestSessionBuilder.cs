@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Session.Identity;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Executions;
 using Xping.Session.Models.Runs;
@@ -108,17 +109,33 @@ public sealed class TestSessionBuilder
         return this;
     }
 
-    /// <summary>Builds the session.</summary>
-    /// <returns>A new session holding a copy of the executions added so far.</returns>
-    public TestSession Build() => new()
+    /// <summary>
+    /// Gets what the last <see cref="Build"/> demoted or marked indistinct (Spec 002 §7), one note
+    /// per method. Empty before the first build.
+    /// </summary>
+    public IReadOnlyList<IdentityNote> IdentityNotes { get; private set; } = [];
+
+    /// <summary>
+    /// Builds the session. Runs the run-level case resolution (Spec 002 §7) over the executions
+    /// first: a method with an unsafe or colliding case loses its case IDs, and executions sharing a
+    /// key nothing can split are marked indistinct. <see cref="IdentityNotes"/> says which.
+    /// </summary>
+    /// <returns>A new session holding a resolved copy of the executions added so far.</returns>
+    public TestSession Build()
     {
-        Producer = _producer,
-        SessionId = _sessionId,
-        StartedAt = _startedAt,
-        EndedAt = _endedAt,
-        State = _state,
-        Run = _run,
-        Environment = _environment,
-        Executions = _executions.ToArray(),
-    };
+        (TestExecution[] executions, IReadOnlyList<IdentityNote> notes) = CaseResolution.Resolve(_executions);
+        IdentityNotes = notes;
+
+        return new()
+        {
+            Producer = _producer,
+            SessionId = _sessionId,
+            StartedAt = _startedAt,
+            EndedAt = _endedAt,
+            State = _state,
+            Run = _run,
+            Environment = _environment,
+            Executions = executions,
+        };
+    }
 }

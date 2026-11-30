@@ -14,14 +14,14 @@ public static class IdentityAliases
 {
     /// <summary>The alias one execution implies: the FQN key it would have had without its fingerprint → its key.</summary>
     /// <param name="identity">The identity.</param>
-    /// <returns>The alias, or null when the identity is not fingerprinted.</returns>
+    /// <returns>The alias, or null when the identity is not fingerprinted or is indistinct.</returns>
     public static (string From, string To)? Of(TestIdentity identity)
     {
         if (identity is null)
             throw new ArgumentNullException(nameof(identity));
 
-        // TODO(spec 002 phase 3): an execution marked `indistinct` implies no alias; the field comes with §7.
-        if (identity.KeyKind != IdentityKeyKind.Fingerprint)
+        // An indistinct key is shared by two tests, so neither may claim the old history.
+        if (identity.KeyKind != IdentityKeyKind.Fingerprint || identity.Indistinct == true)
             return null;
 
         string runName = IdentityKeys.RunName(identity.FullyQualifiedName, identity.ConcreteClass);
