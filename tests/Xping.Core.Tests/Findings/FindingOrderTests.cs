@@ -26,6 +26,18 @@ public sealed class FindingOrderTests
     }
 
     [Fact]
+    public void FindingsOnOneLineOrderByColumn()
+    {
+        // Same rule, path and discriminator give the same ID, so only the column can order them.
+        Finding column9 = FileFinding(RuleIds.PipelineWeakened, "a.yml", new FindingLocation("a.yml", LocationSide.Head, At(4, 9)));
+        Finding column2 = FileFinding(RuleIds.PipelineWeakened, "a.yml", new FindingLocation("a.yml", LocationSide.Head, At(4, 2)));
+
+        Assert.True(FindingOrder.Compare(column2, column9) < 0);
+        Assert.True(FindingOrder.Compare(column9, column2) > 0);
+        Assert.Equal([column2, column9], Sorted([column9, column2]));
+    }
+
+    [Fact]
     public void TheIdBreaksATie()
     {
         FindingLocation same = new("a.yml", LocationSide.Head, At(4, 2));

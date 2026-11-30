@@ -37,6 +37,10 @@ public sealed class FindingTextTests
     }
 
     [Fact]
+    public void ANameThatStartsAndEndsWithASpaceIsPadded() =>
+        Assert.Equal("`  a  `", FindingText.Name(" a "));
+
+    [Fact]
     public void AQuoteCollapsesWhitespaceAndControlCharacters()
     {
         Assert.Equal("`skip ci please`", FindingText.Quote("  skip\t\tci\r\n\u0007please \n"));
