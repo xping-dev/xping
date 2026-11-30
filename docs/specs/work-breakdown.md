@@ -259,10 +259,11 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17), `overrides` (path-scoped policy, Q25).
+- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17), `overrides` (path-scoped policy, Q25).
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, results and narrow suppressions (one test, or a path without `*`) from head, wide suppressions only once merged. `analysis.tests` adds to the built-in classification, never removes. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -279,10 +280,10 @@ M
 - Reference page generated (feeds Spec 046).
 
 ### Risks
-- Config shape for agent policy depends on authorship detection (Spec 050) design.
+- Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.
 
 ### Why separate
-Read by `check`, `record`, `compact`, `init`. Public contract with its own schema.
+Read by `check`, `record`, `compact`, `backfill`; `init` writes it. Public contract with its own schema.
 
 ## Spec 006: History Format v1 & Store Contract
 
@@ -520,7 +521,7 @@ M
 - Fixture suite with one file per framework and per edge case in pre-spec §7; FQNs match the JUnit/TRX names from Spec 002 fixtures.
 
 ### Risks
-- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Allow extra names in config.
+- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Extra names in config are not in config v1 (Spec 005 §6.7); add the key when a team asks.
 
 ### Why separate
 It is the identity half of the analyzer; extraction specs build on its test list.
@@ -534,7 +535,7 @@ List the assertions in each test with their matcher strength, so XP001 can see r
 - In: xUnit `Assert.*`, NUnit classic + constraint model, MSTest `Assert`/`CollectionAssert`/`StringAssert`, FluentAssertions/AwesomeAssertions chains, Shouldly; assertions in local helper methods (same file, one level); `Assert.Throws` variants.
 - In: the method → level mapping as a **reviewable data table per library** (embedded data file, not code): xUnit, NUnit, MSTest, FluentAssertions/AwesomeAssertions, Shouldly. Each row: method or chain, level, which argument is the subject, which are numeric parameters, which is the expected value.
 - In: subject extraction: the actual-value argument; for boolean asserts (`Assert.True(fee > 0)`) the operand of the comparison; for fluent chains the receiver of `.Should()`.
-- Out: custom assertion libraries beyond a config list; cross-file helper resolution.
+- Out: custom assertion libraries (no config list in v1, Spec 005 §6.7); cross-file helper resolution.
 
 ### Dependencies
 003, 012.
@@ -712,11 +713,11 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by finding location; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
-- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
-- In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
+- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Rejected when `.xping.yml` is loaded (Spec 005 §8); Spec 019 never sees such a file. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
+- In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored; checked at load by Spec 005 (§6.1, §8), and applied as `max(base, overlay)` here. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
 - Out: authorship detection (Spec 050) — consumes its output.
@@ -862,7 +863,7 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
 - In: the environment key (Q4, decided) = **runner class + job identity**. Language-neutral: no runtime versions, nothing Xping must understand about the stack.
   - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
   - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
-  - An explicit `--env` (or `.xping.yml`) always wins over the automatic key.
+  - An explicit `--env` always wins over the automatic key. There is no config key for it (Spec 005 §6.7): one key in the root file would merge every job.
 - In: stored with every run but **not** part of the key: runner name, runner type (hosted/self-hosted), CPU count. The runner name lets a later rule or report spot one bad self-hosted machine.
 - In: the key's string format, written once into the session's `environment.key` with `keySource` (Spec 001). Unknown parts are left out of the key, never filled with placeholders. A change to the algorithm never rewrites stored keys.
 - In: multi-targeting. When an execution has a `target` (e.g. `net8.0`), baselines are keyed on environment key + target. Optional: JUnit and non-.NET stacks don't have one, and a Python matrix varies the interpreter per job leg instead.
@@ -911,7 +912,7 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 ### Architectural decisions
 - Quantiles exact, computed from the window (Q14). No sketches: they are approximate, hard to explain in a verdict, and keep old data that is the wrong baseline.
 - Verdicts say which part they use: "0 failures in 450 runs" (lifetime) vs "p99 236 ms over the last 100 runs" (window).
-- Confidence thresholds — documented, configurable or fixed.
+- Confidence thresholds: fixed in code and documented, not configurable (Spec 005 §6.7).
 
 ### Complexity
 M
@@ -932,7 +933,7 @@ The default, durable store: read history from and write to a ref in the customer
 
 ### Scope
 - In: read: fetch `--depth=1` of the history ref into a temp location without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
-- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch.
+- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).
@@ -1709,7 +1710,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
   - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
-  - Xping's own step, when Xping still runs: `--policy` lowered, rules disabled, `.xping.yml` policy lowered.
+  - Xping's own step, when Xping still runs: `.xping.yml` policy lowered (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 
@@ -1816,7 +1817,7 @@ As 047.
 Know whether a PR came from a coding agent, so policy can differ (pre-spec §11.3).
 
 ### Scope
-- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched; configurable extra patterns.
+- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched. Extra patterns from config are not in config v1 (Spec 005 §6.7).
 - In: a PR is `agent` if any commit in it carries an agent signal (Q18), including a human finishing an agent's branch.
 - Out: provider API calls beyond what the PR context already has (keep to git metadata where possible).
 
