@@ -16,7 +16,7 @@ namespace Xping.Core.Tests.Triage;
 /// display name differently and one of them puts the argument list in the qualified name. A rule
 /// tested against one of them is a rule that silently loses the other two.
 /// </remarks>
-public sealed class SubjectNamesTests
+public sealed class ShortNamesTests
 {
     /// <summary>
     /// The namespace goes and the class stays. A method name alone is ambiguous across a suite.
@@ -25,7 +25,7 @@ public sealed class SubjectNamesTests
     public void AQualifiedNameKeepsItsClassAndDropsItsNamespace() =>
         Assert.Equal(
             "SampleTests.Add",
-            TestNames.ShortName("SampleApp.XUnit.SampleTests.Add", "Add"));
+            ShortNames.ShortName("SampleApp.XUnit.SampleTests.Add", "Add"));
 
     /// <summary>
     /// A nested class arrives already encoded, and the encoding is what a filter accepts.
@@ -34,14 +34,14 @@ public sealed class SubjectNamesTests
     public void ANestedClassKeepsTheEncodingItsQualifiedNameCarries() =>
         Assert.Equal(
             "Outer+Inner.Add",
-            TestNames.ShortName("SampleApp.XUnit.Outer+Inner.Add", "Add"));
+            ShortNames.ShortName("SampleApp.XUnit.Outer+Inner.Add", "Add"));
 
     /// <summary>
     /// A qualified name shorter than two segments is kept whole rather than padded.
     /// </summary>
     [Fact]
     public void AQualifiedNameWithNoNamespaceIsKeptWhole() =>
-        Assert.Equal("Add", TestNames.ShortName("Add", "Add"));
+        Assert.Equal("Add", ShortNames.ShortName("Add", "Add"));
 
     /// <summary>
     /// NUnit records <c>test.FullName</c>, which carries the arguments already.
@@ -55,7 +55,7 @@ public sealed class SubjectNamesTests
     public void AQualifiedNameCarryingItsOwnArgumentsIsSplitAtTheParenFirst() =>
         Assert.Equal(
             "SampleTests.Add(1.5, 2)",
-            TestNames.ShortName("SampleApp.NUnit.SampleTests.Add(1.5, 2)", "Add(1.5,2)"));
+            ShortNames.ShortName("SampleApp.NUnit.SampleTests.Add(1.5, 2)", "Add(1.5,2)"));
 
     /// <summary>
     /// xUnit prefixes a parameterised display name with the whole qualified name.
@@ -64,7 +64,7 @@ public sealed class SubjectNamesTests
     public void AnArgumentListPrefixedWithTheWholeQualifiedNameIsAppended() =>
         Assert.Equal(
             "SampleTests.Add(a: 1, b: 2)",
-            TestNames.ShortName(
+            ShortNames.ShortName(
                 "SampleApp.XUnit.SampleTests.Add", "SampleApp.XUnit.SampleTests.Add(a: 1, b: 2)"));
 
     /// <summary>
@@ -74,7 +74,7 @@ public sealed class SubjectNamesTests
     public void AnArgumentListPrefixedWithTheMethodSegmentIsAppended() =>
         Assert.Equal(
             "SampleTests.Add(1,2)",
-            TestNames.ShortName("SampleApp.NUnit.SampleTests.Add", "Add(1,2)"));
+            ShortNames.ShortName("SampleApp.NUnit.SampleTests.Add", "Add(1,2)"));
 
     /// <summary>
     /// MSTest writes a space in front of the parenthesis.
@@ -88,7 +88,7 @@ public sealed class SubjectNamesTests
     public void ASpaceBeforeTheArgumentListDoesNotStopItBeingRecognised() =>
         Assert.Equal(
             "SampleTests.Add(1,2)",
-            TestNames.ShortName("SampleApp.MSTest.SampleTests.Add", "Add (1,2)"));
+            ShortNames.ShortName("SampleApp.MSTest.SampleTests.Add", "Add (1,2)"));
 
     /// <summary>
     /// Arguments are appended as the adapter wrote them, never normalised into one spelling.
@@ -101,7 +101,7 @@ public sealed class SubjectNamesTests
     public void AnArgumentListIsAppendedExactlyAsTheAdapterWroteIt() =>
         Assert.Equal(
             "SampleTests.Add(a: \"x, y\", b: null)",
-            TestNames.ShortName(
+            ShortNames.ShortName(
                 "SampleApp.XUnit.SampleTests.Add", "Add(a: \"x, y\", b: null)"));
 
     /// <summary>
@@ -111,7 +111,7 @@ public sealed class SubjectNamesTests
     public void ProseCarryingAnArgumentListContributesNothing() =>
         Assert.Equal(
             "SampleTests.Add",
-            TestNames.ShortName(
+            ShortNames.ShortName(
                 "SampleApp.XUnit.SampleTests.Add", "adds two numbers(a: 1, b: 2)"));
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class SubjectNamesTests
     public void ProseAloneDoesNotReachTheName() =>
         Assert.Equal(
             "SampleTests.Add",
-            TestNames.ShortName("SampleApp.XUnit.SampleTests.Add", "adds two numbers"));
+            ShortNames.ShortName("SampleApp.XUnit.SampleTests.Add", "adds two numbers"));
 
     /// <summary>
     /// With no qualified name the display name is all there is, and it is better than nothing.
@@ -130,14 +130,14 @@ public sealed class SubjectNamesTests
     [InlineData(null)]
     [InlineData("")]
     public void WithoutAQualifiedNameTheDisplayNameStands(string? qualified) =>
-        Assert.Equal("adds two numbers", TestNames.ShortName(qualified, "adds two numbers"));
+        Assert.Equal("adds two numbers", ShortNames.ShortName(qualified, "adds two numbers"));
 
     /// <summary>
     /// An unnamed test says so rather than rendering an empty line where a name belongs.
     /// </summary>
     [Fact]
     public void WithNeitherNameTheSubjectSaysItIsUnnamed() =>
-        Assert.Equal("(unnamed)", TestNames.ShortName(null, null));
+        Assert.Equal("(unnamed)", ShortNames.ShortName(null, null));
 
     private static SharedFailureEvidence Shared(string? exceptionType) =>
         new(

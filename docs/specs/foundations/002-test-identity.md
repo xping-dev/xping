@@ -1,6 +1,6 @@
 ---
 spec: "002"
-status: ready
+status: in-progress
 depends_on: ["001"]
 ---
 
@@ -199,10 +199,10 @@ it('adds an item to the cart', () => { … });
 
 - **Syntax:** a line comment in the language's own style (`//`, `#`, `--`) whose text, trimmed, is `xping:fp` followed by whitespace and the value. Ordinal, lowercase `xping:fp`. The value follows §6.1 (trimmed, opaque; empty means missing). Block comments don't count.
 - **Placement:** directly above the test declaration. Only other comments, attributes, annotations or decorators may stand between the marker and the test. A blank line or any other code breaks the link, so a comment a formatter or refactor separated from its test reads as "no fingerprint", never as another test's.
-- **Readers:** `FingerprintMarkers.ParseComment(string commentText)` is the one parser for the comment text. Which syntax node is "the test" (`it(…)`, `test(…)`, `def test_…`, `func Test…`, a C# method) is each analyzer's job (Specs 012, 072–074).
+- **Readers:** `FingerprintMarkers.ParseComment(string commentText)` is the one parser for the comment text. It takes the whole comment, delimiter included (`// xping:fp …`), and returns the normalized value or null. Which syntax node is "the test" (`it(…)`, `test(…)`, `def test_…`, `func Test…`, a C# method) is each analyzer's job (Specs 012, 072–074).
 - **Runtime:** the SDK can't see comments. In .NET prefer the attribute; a comment-only .NET test is still keyed by fingerprint through the source scan (§6.3).
 
-**Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(native, comments)` implements this, so every analyzer applies it alike.
+**Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(native, comments)` implements this, so every analyzer applies it alike. It returns `FingerprintResolution(string? Fingerprint, bool Conflict)`.
 
 **Writers.** `xping fingerprint add` (Spec 042) writes the native marker where the language has one and the project has the attribute class, and the comment marker otherwise.
 
@@ -250,7 +250,7 @@ A method demoted in one run and not in the next has two histories (per case and 
 
 When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its earlier history carries over through an **alias**:
 
-- Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it (a `(From, To)` pair).
+- Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it (a `(From, To)` pair; null for an FQN-keyed execution).
 - `IdentityAliases.Collect(IReadOnlyList<TestSession> sessionsInRecordOrder)` returns `IdentityAlias(string From, string To, int FirstSeen)`: `FirstSeen` is the index of the first session that implies it. `IdentityAlias.Covers(int position)` is true for positions before `FirstSeen`. Executions marked `indistinct` imply no alias.
 - `record` writes each alias with the run where it was first seen (Spec 006 maps `FirstSeen` to that run); `compact` re-keys only FQN-keyed runs **recorded before** that run, using `Covers` (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
 - An alias is **ambiguous** and not applied when its FQN key maps to two fingerprint keys (two tests renamed into each other's names) or two FQN keys map to one fingerprint key (a copied fingerprint, XP006). The old histories stay under their FQN keys. They never mix.
@@ -327,7 +327,7 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 | `schema/session.schema.json` | `identity.key` description: the §3 format. `fingerprint` description: trimmed, opaque (§6.1), not "as written". `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. New optional `identity.indistinct` (boolean, `true` only; not sensitive). |
 | `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseIdUnsafeReason` (§5.4), `CaseResolution` (§7), `IdentityAliases` + `IdentityAlias` (§8), `FingerprintAttributes`, `FingerprintMarkers` (§6.2), `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry` + `FingerprintLookup` (§6.3). Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
 | `Xping.Session/Models/Executions` | `TestIdentity`: internal `CaseIdUnsafe`, `[JsonIgnore]` (§5.4); `Indistinct`. |
-| `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key, `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), both setting `CaseIdUnsafe`; drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7, clears `CaseIdUnsafe` and exposes its notes (`IdentityNotes`). |
+| `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key (a concrete class equal to the declaring class is dropped, §2), `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), both setting `CaseIdUnsafe`; drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7, clears `CaseIdUnsafe` and exposes its notes (`IdentityNotes`). |
 | `Xping.Core/Triage` | Rename the internal `TestNames` (short display names for findings) to `ShortNames`, so it isn't confused with `Xping.Session.Identity.TestNames`. |
 | `Xping.Session` fixtures | `samples/sessions/v1/*.json` keys rewritten to §3 (the files are examples, not history). |
 | `Xping.Evidence` | `ImportContext.Fingerprints`; notes → XPD006; the XPD005 summary. |

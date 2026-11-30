@@ -58,7 +58,7 @@ internal static class TestSessionFactory
     /// Where in the lifecycle the failure happened, or <see langword="null"/> when the producer
     /// resolved no site.
     /// </param>
-    /// <param name="fingerprint">The identity key, when it must not derive from the name.</param>
+    /// <param name="fingerprint">The fingerprint, when it must not be the name; the key is <c>fp:</c> plus it.</param>
     /// <param name="fullyQualifiedName">The FQN, when it must not derive from the name.</param>
     /// <param name="startOffsetMs">How long after the shared epoch the attempt started.</param>
     /// <returns>The execution.</returns>
@@ -79,7 +79,7 @@ internal static class TestSessionFactory
         int startOffsetMs = 0)
     {
         TestIdentity identity = new TestIdentityBuilder()
-            .WithFingerprint(fingerprint ?? $"fp-{name}")
+            .WithFingerprint(fingerprint ?? name)
             .WithFullyQualifiedName(fullyQualifiedName ?? $"MyApp.Tests.SampleTests.{name}")
             .WithAssembly(assembly)
             .WithDisplayName(name)

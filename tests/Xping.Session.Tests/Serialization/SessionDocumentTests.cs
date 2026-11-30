@@ -47,7 +47,7 @@ public sealed class SessionDocumentTests
         Assert.Equal("linux-arm64/test", session.Environment!.Key);
         Assert.Null(session.Environment.RunnerClass!.Os);
         Assert.Equal(RunnerArch.Arm64, session.Environment.RunnerClass.Arch);
-        Assert.Equal(["Shop.Tests.CartTests.AddsItem", "Shop.Tests.CartTests.Empties"], session.Executions.Select(e => e.Identity.Key));
+        Assert.Equal(["fqn:Shop.Tests.CartTests.AddsItem", "fqn:Shop.Tests.CartTests.Empties"], session.Executions.Select(e => e.Identity.Key));
         Assert.Equal("boom", session.Executions[1].Failure!.Message);
         Assert.Null(session.Executions[1].Failure!.Site);
     }

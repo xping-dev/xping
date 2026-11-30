@@ -47,7 +47,7 @@
   "executions": [
     {
       "identity": {
-        "key": "cart-adds-item#case:2,3",
+        "key": "fp:cart-adds-item@Shop.Tests.DiscountCartTests#2,3",
         "keyKind": "fingerprint",
         "fingerprint": "cart-adds-item",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
@@ -90,10 +90,11 @@
     },
     {
       "identity": {
-        "key": "cart-adds-item#case:2,3",
+        "key": "fp:cart-adds-item@Shop.Tests.DiscountCartTests#2,3",
         "keyKind": "fingerprint",
         "fingerprint": "cart-adds-item",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
+        "concreteClass": "Shop.Tests.DiscountCartTests",
         "caseId": "2,3",
         "caseIdSource": "producer",
         "assembly": "Shop.Tests"
@@ -110,10 +111,10 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.CheckoutTests.Completes",
+        "key": "fqn:Shop.Tests.CheckoutTests.Completes#\"EUR\"",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
-        "caseId": "Completes(\"EUR\")",
+        "caseId": "\"EUR\"",
         "caseIdSource": "displayName",
         "displayName": "Completes(\"EUR\")",
         "assembly": "Shop.Tests"
@@ -136,10 +137,10 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.CheckoutTests.Completes",
+        "key": "fqn:Shop.Tests.CheckoutTests.Completes#\"EUR\"",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
-        "caseId": "Completes(\"EUR\")",
+        "caseId": "\"EUR\"",
         "caseIdSource": "displayName",
         "assembly": "Shop.Tests"
       },
@@ -155,7 +156,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case1",
+        "key": "fqn:Shop.Tests.OrderTests.Case1",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case1",
         "assembly": "Shop.Tests"
@@ -174,7 +175,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case2",
+        "key": "fqn:Shop.Tests.OrderTests.Case2",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case2",
         "assembly": "Shop.Tests"
@@ -193,7 +194,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case3",
+        "key": "fqn:Shop.Tests.OrderTests.Case3",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case3",
         "assembly": "Shop.Tests"
@@ -212,7 +213,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case4",
+        "key": "fqn:Shop.Tests.OrderTests.Case4",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case4",
         "assembly": "Shop.Tests"
@@ -231,7 +232,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case5",
+        "key": "fqn:Shop.Tests.OrderTests.Case5",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case5",
         "assembly": "Shop.Tests"
@@ -250,7 +251,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Case6",
+        "key": "fqn:Shop.Tests.OrderTests.Case6",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Case6",
         "assembly": "Shop.Tests"
@@ -269,7 +270,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Skipped",
+        "key": "fqn:Shop.Tests.OrderTests.Skipped",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Skipped",
         "assembly": "Shop.Tests"
@@ -282,7 +283,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Inconclusive",
+        "key": "fqn:Shop.Tests.OrderTests.Inconclusive",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Inconclusive",
         "assembly": "Shop.Tests"
@@ -295,7 +296,7 @@
     },
     {
       "identity": {
-        "key": "Shop.Tests.OrderTests.Notexecuted",
+        "key": "fqn:Shop.Tests.OrderTests.Notexecuted",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.OrderTests.Notexecuted",
         "assembly": "Shop.Tests"

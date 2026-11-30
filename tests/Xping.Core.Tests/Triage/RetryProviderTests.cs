@@ -108,7 +108,7 @@ public sealed class RetryProviderTests
         Assert.Equal(FindingKind.RetryMasked, candidate.Kind);
 
         var subject = Assert.IsType<FindingSubject.SingleTest>(candidate.Subject);
-        Assert.Equal($"fp-{Subject}", subject.Test.TestFingerprint);
+        Assert.Equal($"fp:{Subject}", subject.Test.TestFingerprint);
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class RetryProviderTests
         FindingCandidate candidate = Assert.Single(
             Analyze(context),
             c => c.Subject is FindingSubject.SingleTest test &&
-                 test.Test.TestFingerprint == $"fp-{Subject}");
+                 test.Test.TestFingerprint == $"fp:{Subject}");
 
         RetryMaskedEvidence evidence = Assert.IsType<RetryMaskedEvidence>(candidate.Evidence);
 
@@ -343,7 +343,7 @@ public sealed class RetryProviderTests
         // #182. The subject ran in all seven runs; six are occasions its own retry behaviour was
         // observed on. Counted in runs rather than in the nine executions the rate is over, because
         // attempts within one run are the very correlation this kind is measuring.
-        Assert.Equal(7, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(7, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(6, candidate.EvidenceSessions);
     }
 
@@ -554,7 +554,7 @@ public sealed class RetryProviderTests
         AnalysisContext context = Context(sessions: 8, maskedSessions, padding);
 
         Assert.Equal(expectedExecutions, EvidenceFrom(context).ExecutionsConsidered);
-        Assert.Equal(expectedSessions, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(expectedSessions, context.Tests.SessionsRunIn($"fp:{Subject}"));
 
         AnalysisResult result = Run(context);
 
@@ -578,7 +578,7 @@ public sealed class RetryProviderTests
         // where they part.
         AnalysisContext context = Context(sessions: 24, maskedSessions, padding);
 
-        Assert.Equal(expectedSessions, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(expectedSessions, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(expected, Assert.Single(Run(context).Findings).EvidenceLevel.ToString());
     }
 
@@ -687,7 +687,7 @@ public sealed class RetryProviderTests
         Assert.Equal(FindingKind.RetryExhausted, candidate.Kind);
 
         var subject = Assert.IsType<FindingSubject.SingleTest>(candidate.Subject);
-        Assert.Equal($"fp-{Subject}", subject.Test.TestFingerprint);
+        Assert.Equal($"fp:{Subject}", subject.Test.TestFingerprint);
     }
 
     [Fact]
@@ -1025,7 +1025,7 @@ public sealed class RetryProviderTests
         // the four retried ones, because a run that needed no retry is still an occasion the retry
         // behaviour was observed on, and it is the observation that says the behaviour is not
         // universal.
-        Assert.Equal(9, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(9, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(evidence.RunsConsidered, candidate.EvidenceSessions);
     }
 
@@ -1281,7 +1281,7 @@ public sealed class RetryProviderTests
 
         // #182. Both arms of the comparison and nothing else: the outage is in neither, and a
         // difference between two medians rests on the runs those medians were taken over.
-        Assert.Equal(12, context.Tests.SessionsRunIn($"fp-{Subject}"));
+        Assert.Equal(12, context.Tests.SessionsRunIn($"fp:{Subject}"));
         Assert.Equal(
             evidence.Baseline.RunsSettledGreen + evidence.Current.RunsSettledGreen,
             candidate.EvidenceSessions);
@@ -1306,7 +1306,7 @@ public sealed class RetryProviderTests
     {
         AnalysisContext context = Depths(sessions: 12, baselineAttempts: 1, currentAttempts: 3);
 
-        IReadOnlyList<ExecutionRef> executions = context.Tests.ExecutionsOf($"fp-{Subject}");
+        IReadOnlyList<ExecutionRef> executions = context.Tests.ExecutionsOf($"fp:{Subject}");
 
         // The window genuinely satisfies masking as well: it holds passes on an attempt above the
         // first, and no run of the subject ended red. Without the suppression both kinds would fire,

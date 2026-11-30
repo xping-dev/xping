@@ -9,7 +9,7 @@
   "executions": [
     {
       "identity": {
-        "key": "Shop.Tests.CartTests.AddsItem",
+        "key": "fqn:Shop.Tests.CartTests.AddsItem",
         "keyKind": "fqn",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem"
       },

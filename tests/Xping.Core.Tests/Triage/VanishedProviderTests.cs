@@ -143,7 +143,7 @@ public sealed class VanishedProviderTests
         Assert.Equal(FindingKind.Vanished, candidate.Kind);
 
         var subject = Assert.IsType<FindingSubject.SingleTest>(candidate.Subject);
-        Assert.Equal("fp-Removed", subject.Test.TestFingerprint);
+        Assert.Equal("fp:Removed", subject.Test.TestFingerprint);
     }
 
     [Fact]
@@ -483,7 +483,7 @@ public sealed class VanishedProviderTests
         FindingCandidate candidate = Assert.Single(
             Analyze(TestSessionFactory.Context([.. sessions])));
 
-        Assert.Equal("fp-F", Assert.IsType<FindingSubject.SingleTest>(candidate.Subject).Test.TestFingerprint);
+        Assert.Equal("fp:F", Assert.IsType<FindingSubject.SingleTest>(candidate.Subject).Test.TestFingerprint);
 
         var evidence = Assert.IsType<VanishedEvidence>(candidate.Evidence);
 
@@ -514,7 +514,7 @@ public sealed class VanishedProviderTests
 
         var evidence = Assert.IsType<VanishedEvidence>(candidate.Evidence);
 
-        Assert.Equal(20, context.Tests.SessionsRunIn("fp-D"));
+        Assert.Equal(20, context.Tests.SessionsRunIn("fp:D"));
         Assert.Equal(3, evidence.PartialSessionsSetAside);
         Assert.Equal(17, candidate.EvidenceSessions);
         Assert.Equal(evidence.BaselineSessions, candidate.EvidenceSessions);

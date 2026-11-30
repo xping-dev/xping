@@ -13,7 +13,7 @@ public sealed class FindingOrderTests
         Severity severity = Severity.Medium,
         double impact = 0.5,
         FindingKind kind = FindingKind.Flaky,
-        string fingerprint = "fp-Alpha") =>
+        string fingerprint = "fp:Alpha") =>
         new(
             id,
             kind,
@@ -83,9 +83,9 @@ public sealed class FindingOrderTests
     public void FingerprintBreaksAKindTie()
     {
         List<Finding> sorted = Sorted(
-            Build("f_2", fingerprint: "fp-Charlie"),
-            Build("f_1", fingerprint: "fp-Alpha"),
-            Build("f_3", fingerprint: "fp-Bravo"));
+            Build("f_2", fingerprint: "fp:Charlie"),
+            Build("f_1", fingerprint: "fp:Alpha"),
+            Build("f_3", fingerprint: "fp:Bravo"));
 
         Assert.Equal(["f_1", "f_3", "f_2"], sorted.Select(f => f.Id));
     }
@@ -105,11 +105,11 @@ public sealed class FindingOrderTests
     {
         Finding[] findings =
         [
-            Build("f_1", Severity.High, 0.9, FindingKind.Flaky, "fp-A"),
-            Build("f_2", Severity.High, 0.9, FindingKind.Flaky, "fp-B"),
-            Build("f_3", Severity.Medium, 0.4, FindingKind.Vanished, "fp-C"),
-            Build("f_4", Severity.Low, 0.1, FindingKind.Vanished, "fp-D"),
-            Build("f_5", Severity.Medium, 0.4, FindingKind.Flaky, "fp-E")
+            Build("f_1", Severity.High, 0.9, FindingKind.Flaky, "fp:A"),
+            Build("f_2", Severity.High, 0.9, FindingKind.Flaky, "fp:B"),
+            Build("f_3", Severity.Medium, 0.4, FindingKind.Vanished, "fp:C"),
+            Build("f_4", Severity.Low, 0.1, FindingKind.Vanished, "fp:D"),
+            Build("f_5", Severity.Medium, 0.4, FindingKind.Flaky, "fp:E")
         ];
 
         List<string> expected = [.. Sorted(findings).Select(f => f.Id)];
