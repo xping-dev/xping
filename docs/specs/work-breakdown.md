@@ -230,7 +230,7 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 - Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
 
 ### Dependencies
-001, 002, 003. Baseline shape from 006 (interface only). Placeholder input shapes for 008, 011, 017, 023, 025, 033.
+001, 002, 003. (It also defines placeholder input shapes that later specs own and refine; see Scope.)
 
 ### Architectural decisions
 - XP005 is a finding (decided in the spec file): its verdict is the message plus a `triageVerdict` evidence item, so one pipeline.
@@ -341,7 +341,7 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 - In: versioning (Q22, decided). `schemaVersion` is `major.minor`.
   - Within a major: additions only (optional fields, rule IDs, evidence kinds, enum values, diagnostics); the minor goes up. Readers ignore unknown fields and evidence kinds and accept unknown enum values.
   - Removing, renaming or retyping a field, or changing what a field means, is a new major and a new schema file, shipped only with a CLI major version. The CLI writes only the latest major.
-  - Every finding carries generic fields that are enough to show it: `ruleId`, `slug`, `category`, `level`, `message`, `location`. Rule-specific numbers go in `evidence[].data` keyed by `kind`, so an old reader can show a rule it doesn't know.
+  - Every finding carries generic fields that are enough to show it: `ruleId`, `slug`, `category`, `level`, `message`, `locations` (may be empty: XP005 on a test with no source file, Spec 004 §4.2). Rule-specific numbers go in `evidence[].data` keyed by `kind`, so an old reader can show a rule it doesn't know.
 - In: the `IReporter` contract.
 - In: `CheckResult` JSON is self-contained, so `xping comment --from` (Spec 051) can render the comment from the file alone. Readers treat a file from another job as untrusted.
 - Out: the reporters themselves (Specs 034–037).
@@ -713,7 +713,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by finding location; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by the finding's policy path, Spec 004 §4.2; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Rejected when `.xping.yml` is loaded (Spec 005 §8); Spec 019 never sees such a file. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
