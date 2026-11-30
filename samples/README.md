@@ -16,5 +16,10 @@ Fixtures for tests and documentation. Keep them small and realistic.
 | `fake-importer/*.lines` | Input for the test-only importer that checks the importer contract (`<fqn> <outcome>` per line). `crlf.lines` keeps CRLF endings (`.gitattributes`) |
 | `signatures/<dialect>/*.json` | Golden failure-signature cases (Spec 001 §4, §9), one folder per stack-trace dialect plus `none`. Each is `{ source, input, expected }`; `expected` pins the dialect, hash, quality and the frames read, or is `null` when there is nothing to sign. Python, Node and Ruby traces marked "Captured" came from real runs; the others follow the runners' documented output |
 | `signatures/pairs.json` | Failures that must share a signature (`equal`) and failures that must not (`different`) |
+| `identity/<sources>/src/*.cs`, `identity/Common.cs` | The test source the identity reports came from (Spec 002 §10): `xunit` (shared by xUnit v2 and v3, `#if XUNITV3` marks the v3-only test), `nunit4`, `mstest4` |
+| `identity/<framework>/<writer>[-de].{trx,xml}` | Excerpts of real reports: every result's identity attributes, verbatim (TRX: `UnitTestResult testName` with the `TestMethod className`/`name` of its definition; JUnit: `testcase classname`/`name`). Results are in source order; other elements and attributes are dropped. `-de` files keep only the culture-sensitive cases of the same run in de-DE |
+| `identity/cases.json` | The identity fixture table: every report file with its writer, escaping and culture, and one entry per test case with the run name and case ID every one of its records must give |
+
+Identity reports were captured with xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, MSTest 4.5.3, Microsoft.NET.Test.Sdk 18.12.0, JunitXml.TestLogger 8.1.0, Microsoft.Testing.Extensions.TrxReport 2.5.3 and .NET SDK 10.0.403, on macOS (en-US, and de-DE through `LANG=de_DE.UTF-8`).
 
 Changing a signature fixture's `expected` changes stored history. Do it only with a signature version bump (Spec 001 §4, Versioning).
