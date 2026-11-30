@@ -341,10 +341,10 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 Built on `feat/spec-002-test-identity` off `main`, one branch per phase (`phase/spec-002-test-identity/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow).
 
-| Phase | Branch suffix | Covers | Depends on |
-|---|---|---|---|
-| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | — |
-| 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | 1 |
-| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `identity.indistinct`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | 2 |
+| Phase | Branch suffix | Covers | Tests from §11 | Depends on |
+|---|---|---|---|---|
+| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | §11, `Xping.Session.Tests`: keys (`AFingerprintKeysTheTest` … `KeyPartsAreEscapedSoNoTwoIdentitiesShareAKey`, except the lookup test), fingerprints and markers (`AHandWrittenFingerprintNeverKeysLikeAName` … `TheSameValueTwiceIsNotAConflict`), aliases (`AFingerprintedRunAliasesItsFqnKey` … `ACopiedFingerprintMakesTheAliasAmbiguous`). | — |
+| 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | §11, `Xping.Session.Tests`: names and case IDs (`TheNameBuilderWritesNestedGenericAndFileScopedNames` … `AnyUnsafeCaseDemotesTheWholeMethod`), `ACommaInsideAStringIsNotADecimalComma`, `AProducerCaseIdWins`. | 1 |
+| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `identity.indistinct`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | §11, `Xping.Session.Tests`: `AnInheritedTestKeysTheSameWithOrWithoutTheLookup`, collisions and ambiguity (`TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` … `ADisplayNameCaseNeverJoinsAMethodWithoutParameters`), `NoTwoDistinctFixtureCasesShareAKey`, `ASessionReadFromDiskIsNotResolvedAgain`, `TheFixtureHistoryYieldsOneAliasForItsFqnRuns`; all `Xping.Evidence.Tests`; the `Xping.Core.Tests` diagnostics sync. | 2 |
 
 Phase 2 carries the most risk: the display-name grammar has to hold for every captured report.
