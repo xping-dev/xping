@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Xping.Core.Facts;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
 
@@ -60,19 +61,17 @@ public static class FindingIds
         ArgumentNullException.ThrowIfNull(changes);
 
         string key = DeclarationKeys.Subject(version.Test);
-        string self = DeclarationPart(version);
         bool shared = changes.Any(change =>
         {
             TestVersion other = change.Subject;
-            return string.Equals(DeclarationKeys.Subject(other.Test), key, StringComparison.Ordinal)
-                && !string.Equals(DeclarationPart(other), self, StringComparison.Ordinal);
+            return SameDeclarationKey(version.Test, other.Test) && !SameDeclaration(version, other);
         });
 
         string? discriminator = (shared, string.IsNullOrEmpty(ruleDiscriminator)) switch
         {
             (false, _) => ruleDiscriminator,
-            (true, true) => self,
-            (true, false) => self + "\n" + ruleDiscriminator,
+            (true, true) => DeclarationPart(version),
+            (true, false) => DeclarationPart(version) + "\n" + ruleDiscriminator,
         };
         return Build(ruleId, key, discriminator);
     }
@@ -126,6 +125,25 @@ public static class FindingIds
             version.Path,
             version.Test.Name,
             version.Ordinal.ToString(CultureInfo.InvariantCulture));
+
+    // Equal to comparing DeclarationKeys.Subject of both, without building a key per change: ForTest
+    // scans every test change in the context, unchanged ones included (§7.1).
+    private static bool SameDeclarationKey(TestFacts left, TestFacts right)
+    {
+        bool leftHasFingerprint = !string.IsNullOrEmpty(left.Fingerprint);
+        if (leftHasFingerprint != !string.IsNullOrEmpty(right.Fingerprint))
+            return false;
+        return leftHasFingerprint
+            ? string.Equals(left.Fingerprint, right.Fingerprint, StringComparison.Ordinal)
+            : string.Equals(left.Name, right.Name, StringComparison.Ordinal);
+    }
+
+    // Equal to comparing DeclarationPart of both, without joining strings.
+    private static bool SameDeclaration(TestVersion left, TestVersion right) =>
+        left.Side == right.Side
+        && left.Ordinal == right.Ordinal
+        && string.Equals(left.Path, right.Path, StringComparison.Ordinal)
+        && string.Equals(left.Test.Name, right.Test.Name, StringComparison.Ordinal);
 
     private static FindingId Build(string ruleId, string anchor, string? discriminator)
     {

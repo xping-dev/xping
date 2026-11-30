@@ -169,6 +169,21 @@ public sealed class FactsFindingTests
     }
 
     [Fact]
+    public void BothChangesOfAMergeGiveOneSubjectWithoutAPreviousName()
+    {
+        TestFacts left = Test("Shop.Tests.CartTests.AddsOne", "cart-adds", line: 10);
+        TestFacts right = Test("Shop.Tests.CartTests.AddsTwo", "cart-adds", line: 30);
+        TestFacts merged = Test("Shop.Tests.CartTests.Adds", "cart-adds", line: 10);
+        FileFacts file = File("tests/CartTests.cs", old: [left, right], @new: [merged]);
+
+        TestSubject first = TestSubject.From(Paired(TestChangeKind.Merged, file, left, merged));
+        TestSubject second = TestSubject.From(Paired(TestChangeKind.Merged, file, right, merged));
+
+        Assert.Equal(first, second);
+        Assert.Null(first.PreviousName);
+    }
+
+    [Fact]
     public void ADeletedAndAnAddedTestWithOneFingerprintAreShared()
     {
         TestFacts gone = Test("Shop.Tests.OldCartTests.Adds", "cart-adds");

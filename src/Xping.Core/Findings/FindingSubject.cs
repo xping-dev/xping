@@ -68,7 +68,7 @@ public sealed record TestSubject : FindingSubject
     /// <summary>The case ID, when known.</summary>
     public string? CaseId { get; }
 
-    /// <summary>The old name when the test was renamed or moved.</summary>
+    /// <summary>The old name when the test was renamed or moved; never set for a merge.</summary>
     public string? PreviousName { get; }
 
     /// <inheritdoc />
@@ -77,7 +77,8 @@ public sealed record TestSubject : FindingSubject
     /// <summary>
     /// The subject of a facts finding: the declaration key of the change's subject version (the new
     /// one, or the old one for a deleted test) and its declaring name. Sets the previous name when the
-    /// paired old version had another name.
+    /// paired old version had another name, except for a merge: it has no single old name, and every
+    /// change of one merge must give the same subject (§4.1, fold).
     /// </summary>
     /// <param name="change">The test change.</param>
     /// <returns>The subject.</returns>
@@ -85,7 +86,7 @@ public sealed record TestSubject : FindingSubject
     {
         ArgumentNullException.ThrowIfNull(change);
         TestFacts test = change.Subject.Test;
-        string? previousName = change is { Old: { } old, New: not null }
+        string? previousName = change is { Kind: not TestChangeKind.Merged, Old: { } old, New: not null }
             && !string.Equals(old.Test.Name, test.Name, StringComparison.Ordinal)
             ? old.Test.Name
             : null;
