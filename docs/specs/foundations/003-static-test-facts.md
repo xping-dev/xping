@@ -1,6 +1,6 @@
 ---
 spec: "003"
-status: ready
+status: in-progress
 depends_on: ["002"]
 ---
 
@@ -31,10 +31,11 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Names | camelCase properties, camelCase enum values (as Spec 001). |
 | Unknown vs absent | Absent means the analyzer didn't produce it (not supported for this language, or not applicable). An explicit `unknown` exists only where "looked and couldn't tell" differs from "didn't look" (`valueOrigin.kind`). Never `""`, `0` or `null` as placeholders. |
 | `null` | Writers never write it; readers treat it as absent. |
+| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `literal`) is `true` or absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space, cut at 200 UTF-16 code units with a trailing `…`. For messages only; no rule compares it. |
-| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
+| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
 | Unknown properties | Readers ignore them. |
 | Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
 
@@ -82,10 +83,10 @@ No `attributes` list: no rule reads raw attributes, and the facts each one feeds
 ### 3.3 Assertion
 
 ```
-assertion: matcher?, level?, subject?, parameters[], expected?, valueOrigin?, site, span, text
-subject:   root, aspect
+assertion: matcher?, level?, subject?, parameters[], expected?, valueOrigin?, site?, span, text
+subject:   root, aspect?
 parameter: role, value
-expected:  fingerprint, literal
+expected:  fingerprint, literal?
 site:      swallowed?, inLoop?, viaHelper?
 ```
 
@@ -105,7 +106,7 @@ site:      swallowed?, inLoop?, viaHelper?
   - `{ kind: literal }`;
   - `{ kind: unknown }`: looked, couldn't tell.
   - Absent: not computed (an analyzer without Spec 016's data flow).
-- **`site`**:
+- **`site`** (absent when none of these apply):
   - `swallowed: true` when a `catch` around it catches the assertion's exception (or everything) and doesn't rethrow. A weakening in itself (XP001).
   - `inLoop: true` inside a loop. Counted once.
   - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count.
@@ -149,8 +150,10 @@ value:   { kind: declared, ms } | { kind: infinite } | { kind: unresolved }
 ### 3.7 Skip
 
 ```
-skip: how, conditional?, reason?, span
+skip: how?, conditional?, reason?, span
 ```
+
+`how` is optional only so that a value this version doesn't know reads as absent (§5) while the test stays skipped; writers always write it. The same holds for `disabled.how` (§3.8) and `subject.aspect` (§3.3).
 
 - `how`: `attribute` (`[Fact(Skip = …)]`, `[Ignore]`, `@Disabled`, `pytest.mark.skip`, `it.skip`), `explicit` (NUnit `[Explicit]`), `runtime` (`Assert.Skip`, `pytest.skip()`), `inconclusive` (`Assert.Inconclusive`).
 - `conditional: true` when it depends on a condition (`SkipWhen`, `skipif`, `Assume`).
@@ -158,7 +161,7 @@ skip: how, conditional?, reason?, span
 
 ### 3.8 Disabled tests
 
-A test that stopped being a test but is still in the file. It has `disabled { how }` and whatever facts the analyzer could still read (usually `name` and `body`, so the matcher can pair it).
+A test that stopped being a test but is still in the file. It has `disabled { how? }` and whatever facts the analyzer could still read (usually `name` and `body`, so the matcher can pair it).
 
 | `how` | When |
 |---|---|
@@ -188,13 +191,14 @@ public sealed record SourceFilePair(
 
 - **One file pair per call**, so the caller can run files in parallel, apply the file cap (Q24) and time each one. The caller assembles `ChangeSetFacts` and orders it (§2).
 - `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these.
-- An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops.
+- An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops. `StaticAnalysis.Run(analyzer, file, token)` does exactly this, so every caller isolates files the same way; `StaticAnalysis.NotAnalyzed(file, reason)` builds a file whose sides weren't analyzed (no old side for an added file, no new side for a deleted one), with one XPD008 per side.
 - Analyzers receive test files only (Spec 011 classifies). Production files are never analyzed.
 
 ## 5. JSON form and version
 
 - `factsVersion` is an integer, `1`. **Internal**: no file in `schema/`, no compatibility promise. Any change that renames, removes or changes the meaning of a field bumps it and regenerates every fixture in the same PR. Adding an optional field doesn't.
-- `FactsJson` (System.Text.Json) reads and writes the form of §2, in canonical form: fixed property order, no nulls, the §2 ordering. A file whose `factsVersion` isn't the current one is refused with a clear error (tooling, not users, reads these files).
+- `FactsJson` (System.Text.Json) reads and writes the form of §2, in canonical form: fixed property order (the order this spec lists them), no nulls, no empty lists or `false`, the §2 ordering, two-space indent, `\n` line ends and a trailing newline, and no `\uXXXX` escaping of printable characters in the Basic Multilingual Plane (facts quote source). A character outside it (an emoji) is written as an escaped surrogate pair (`\uD83C\uDF89` for 🎉, uppercase hex), as System.Text.Json's encoders do; that is still deterministic. A file whose `factsVersion` isn't the current one is refused with a `NotSupportedException` naming both versions (tooling, not users, reads these files). The writer refuses a `notAnalyzed` side with tests; the reader drops them.
+- **An unknown closed enum value** (§2) is dropped from where it is optional (`level`, `notAnalyzedReason`, `subject.aspect`, `skip.how`, `disabled.how`, an item of `classUnderTest.from`). Where the value is required, what happens to its owner is chosen so no rule fires on a guess: an unknown `analysis` reads as `notAnalyzed` (its tests are dropped); an unknown timeout value `kind` reads as `unresolved` (dropping the timeout would read as "timeout removed"); a file with an unknown `status`, a parameter with an unknown `role`, a construction with an unknown `via`, a diagnostic with an unknown `severity` are dropped; a `valueOrigin` with an unknown `kind` and a `classUnderTest` with an unknown `confidence` are absent.
 - Facts **never leave the machine** on their own: history doesn't store them (Spec 006), batch mode writes them locally (Spec 027). Reporters may quote `text` and `reason` in PR comments; that is the repo's own source, posted on its own PR, escaped by the reporter (Spec 030).
 
 ## 6. Shared helpers (`Xping.Core/Facts`)
@@ -226,10 +230,11 @@ public sealed record SourceFilePair(
 - Bounds have no ratio: they can be zero or negative, and `fee > 100` → `fee > 0` isn't "N times" anything. The rule reports the direction and both values.
 - A ratio whose denominator is zero (tolerance `0` → `0.5`, `minCount` `1` → `0`) is absent; the direction is still `looser`. The rule says "was exact" instead of a number.
 - Example: tolerance 0.001 → 0.5 is `looser`, ratio 500.
+- A `tighter` value gets the same ratio formula, so it is below 1 (tolerance 0.5 → 0.25: ratio 0.5).
 
 ### 6.3 Number normalization
 
-`ExpectedValues.Number(string digits)` canonicalizes a numeric literal **after** the analyzer drops its language suffix (`m`, `d`, `f`, `L`, `n`, `u`): digit separators (`_`) removed, a leading `+` dropped, hex/binary converted to decimal, trailing fractional zeros and a trailing `.` removed, exponent folded when the result is exact (`1e3` → `1000`), `-0` → `0`. `42.50m` and `42.5` both become `42.5`. Text that isn't a number is returned unchanged.
+`ExpectedValues.Number(string digits)` canonicalizes a numeric literal **after** the analyzer drops its language suffix (`m`, `d`, `f`, `L`, `n`, `u`): digit separators (`_`) removed, a leading `+` dropped, hex/binary converted to decimal, trailing fractional zeros and a trailing `.` removed, exponent folded (`1e3` → `1000`, `1.5e-2` → `0.015`), `-0` → `0`, leading integer zeros dropped. The arithmetic is exact (big integers, no floating point). A folded form longer than 40 characters stays as `<integer>e<exponent>` with trailing zeros moved into the exponent (`1e300`). `42.50m` and `42.5` both become `42.5`. Text that isn't a number is returned unchanged.
 
 ### 6.4 String normalization
 
@@ -247,7 +252,7 @@ public void Refunds() { … }
 - **Syntax**: a line comment in the language's style whose text, trimmed, is `xping:ignore`, whitespace, one or more rule IDs (`XPnnn`) separated by `,` and optional whitespace, then `:` and the reason. Lowercase `xping:ignore`, like `xping:fp` (Spec 002 §6.2); the pre-spec's `xping-ignore` is renamed. Block comments don't count.
 - **Placement**: directly above the test declaration (only comments, attributes, annotations or decorators between, as for `xping:fp`), or anywhere inside the test's body. Either way it applies to the **whole test**. Placed elsewhere, it is not a suppression.
 - **Fact**: `suppressions[] { rules[], reason?, span }`. `reason` is absent when the comment has none; Spec 019 then rejects the suppression with a diagnostic (the reason is mandatory, pre-spec §11), but the fact is still recorded so the rejection can point at it.
-- `InlineSuppressions.Parse(string commentText)` is the one parser. Like `FingerprintMarkers.ParseComment` (Spec 002 §6.2) it takes the whole comment, delimiter included (`// xping:ignore …`), and accepts the same line comment starts (`//`, `#`, `--`). It returns the rules and reason, or null when the comment isn't a suppression. Which comments sit above or inside a test is each analyzer's job.
+- `InlineSuppressions.Parse(string commentText)` is the one parser. Like `FingerprintMarkers.ParseComment` (Spec 002 §6.2) it takes the whole comment, delimiter included (`// xping:ignore …`), and accepts the same line comment starts (`//`, `#`, `--`). It returns an `InlineSuppression(Rules, Reason)` (rules as written, reason trimmed, null when empty), or null when the comment isn't a suppression; a malformed rule ID (`XP1`, `all`) makes the comment not a suppression. Which comments sit above or inside a test is each analyzer's job.
 - A deleted test has no new version to carry a comment: suppressing XP003 for a deletion goes in `.xping.yml` (Spec 005). Findings not tied to a test (XP010) likewise.
 
 ## 8. Diagnostics
@@ -309,7 +314,7 @@ Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from re
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Facts` | New: the model of §3 (`ChangeSetFacts`, `FileFacts`, `FactsSide`, `TestFacts`, `AssertionFact`, …), `Span` (§2; Spec 004's locations and `FingerprintUse` use it), `IStaticAnalyzer`, `SourceFilePair`, `FileChangeStatus`, `FactsJson`, `BodyHash`, `BodySimilarity`, `NumericParameters`, `ExpectedValues`, `InlineSuppressions`. |
+| `Xping.Core/Facts` | New: the model of §3 (`ChangeSetFacts`, `FileFacts`, `FactsSide`, `TestFacts`, `AssertionFact`, …), `Span` (§2; Spec 004's locations and `FingerprintUse` use it), `IStaticAnalyzer`, `SourceFilePair`, `FileChangeStatus`, `StaticAnalysis` (§4), `FactsJson`, `BodyHash`, `BodySimilarity`, `NumericParameters`, `ExpectedValues`, `InlineSuppressions`. |
 | `Xping.Core/Diagnostics` | XPD008; `docs/reference/diagnostics.md`. |
 | `Xping.Session/Identity` | `QuotedText`, taken out of `CaseIds` (§6.4). No behaviour change; the `CaseIds` tests cover it. |
 | `Xping.Analyzers.CSharp`, `.TreeSitter` | The static stub classes become sealed classes implementing `IStaticAnalyzer`, `Languages` `["csharp"]` and `[]`, returning `notAnalyzed`/`unsupportedLanguage` until Specs 012 and 072–074 land. `FileExtensions` is deleted: mapping extensions to languages is Spec 011's. Their tests change to match. |
