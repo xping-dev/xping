@@ -1,0 +1,474 @@
+---
+spec: "006"
+status: draft
+depends_on: ["001", "002", "004"]
+---
+
+# Spec 006: History Format v1 & Store Contract
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-006-history-format-v1--store-contract) (Q2, Q4, Q7, Q14, Q15, Q16, Q23, Q24, Q25). This file says exactly what to build.
+> Contract: `schema/history.schema.json` (public, `urn:xping:schema:history:v1`) and the C# model in `Xping.History`. Project: `Xping.History` (references Core and Session).
+
+## 1. Summary
+
+History is a tree of files on the history branch (default `xping-history`, Q15) in the customer's repo. This spec fixes:
+
+- the files on the branch and what each holds (§3), and versioning (§4);
+- the run file: a slim projection of one job's sessions, written by `record` (§5);
+- the stats files: per test, environment and target, lifetime counters and a rolling window, written only by `compact` (§6);
+- the fold that turns runs into stats, the same code for `compact`, readers and `history verify` (§7);
+- FQN → fingerprint aliases (§8);
+- how readers combine stats with runs not folded yet, and the `IBaselineSource` built from them (§9);
+- retention (§10);
+- the `IHistoryStore` contract and what each method guarantees under concurrency (§11);
+- the size estimate (§12).
+
+Rules of thumb behind every choice: **history holds no text a test or a machine produced**, only keys, numbers and signatures (Q23). **One deterministic fold** produces every number, so `compact`, `check` and `verify` can't disagree. And **`record` only adds files; only `compact` writes `stats/`**, so concurrent jobs never conflict on a file.
+
+## 2. Conventions
+
+| Topic | Rule |
+|---|---|
+| Names | camelCase properties, as the other contracts. |
+| Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
+| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`/`tests`, and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases`; no other whitespace. The same input gives the same bytes. |
+| Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
+| Durations | Milliseconds, rounded half away from zero to 0.01 ms. |
+| Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
+| Order | Lists are sorted ordinal unless a section says otherwise. |
+
+## 3. Files on the history branch
+
+```
+meta.json                                   written once, by the first append
+runs/<YYYY>/<MM>/<name>.json                one immutable file per job (§5)
+stats/state.json                            compaction state (§6.1)
+stats/tests/<xx>.json                       stats shards, xx = 00…ff (§6.2)
+```
+
+- `meta.json`: `{ schemaVersion, kind: "meta", createdAt, producer: { name, version } }`. Marks the branch as Xping history. No settings: retention and window come from `.xping.yml` (Spec 005 §6.4) and the values used are recorded in `stats/state.json`.
+- Nothing else is read. Other files on the branch (a README a team adds) are ignored, never deleted.
+- No `stats/` yet (nothing compacted) is valid: readers fold every run (§9).
+
+One history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix.
+
+## 4. Versioning
+
+- Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`).
+- Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3).
+- A file of a newer major: readers treat the **whole history** as unavailable and report `XPD003 SchemaVersionUnsupported` once. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
+- Writers emit the current version only.
+
+## 5. Run file
+
+One file per `record` call: one job on the default branch (Q25). It holds only tests that ran. A missing test means "not run", never "skipped" or "deleted".
+
+### 5.1 Content
+
+```json
+{
+  "schemaVersion": "1.0",
+  "kind": "run",
+  "producer": { "name": "xping", "version": "0.3.0" },
+  "run": { "provider": "gitHub", "repository": "acme/shop", "runId": "12345", "runAttempt": 1,
+           "commitSha": "3f2b…", "branch": "main", "startedAt": "2026-11-30T10:00:00.000Z",
+           "recordedAt": "2026-11-30T10:07:12.000Z" },
+  "environment": { "key": "linux-x64/test", "keySource": "auto",
+                   "runnerClass": { "os": "linux", "arch": "x64", "image": "ubuntu24" },
+                   "job": { "name": "test" }, "runner": { "type": "hosted", "cpuCount": 4 } },
+  "aliases": [
+    { "from": "fqn:Acme.Shop.Tests.CartTests.AddsItem", "to": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93" }
+  ],
+  "tests": [
+    { "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "outcome": "pass", "durationMs": 12.5 },
+    { "key": "fqn:Acme.Shop.Tests.CartTests.RemovesItem", "target": "net8.0", "outcome": "flaky", "durationMs": 40.1,
+      "timeoutBudget": { "kind": "declared", "ms": 5000 },
+      "attempts": [
+        { "number": 1, "origin": "initial", "outcome": "fail", "durationMs": 5001,
+          "signature": { "version": 1, "hash": "9c1e8d4a4f6b9a0c", "dialect": "dotnet", "quality": "full",
+                         "exceptionType": "System.TimeoutException", "site": "testBody" } },
+        { "number": 2, "origin": "frameworkRetry", "outcome": "pass", "durationMs": 40.1 }
+      ] }
+  ]
+}
+```
+
+| Property | Req. | Source and rule |
+|---|---|---|
+| `producer` | yes | The Xping CLI that wrote the file. Not the session producers. |
+| `run.provider`, `repository`, `runAttempt`, `commitSha`, `branch` | `provider`, `commitSha` yes | From the session `run` block (Spec 001 §3.2), stamped by Spec 008. |
+| `run.runId` | yes | Provider run id. `record` without one refuses (Spec 040); backfill always has one. |
+| `run.startedAt` | yes | The earliest session `startedAt` in the job; when no session has one, the time `record` started. The **order key** of the run (§7.1). |
+| `run.recordedAt` | yes | When `record` wrote the file. Information only. |
+| `backfilled` | | `true` when written by `xping backfill` (Spec 052). Absent otherwise. |
+| `environment` | yes | The session `environment` block (Spec 001 §3.3) **without** `runner.name`, which is sensitive. All sessions in a job share one environment key; if they don't, `record` writes one file per key. |
+| `aliases` | | §8.1. |
+| `tests` | yes | §5.2, sorted by `key`, then `target` (absent first). May be empty. |
+
+Never written: failure message, stack trace, display name, source file and line, assembly, runner name, custom properties, session IDs. A test checks the projection against the sensitive list of Spec 001 §3.9 (§14).
+
+### 5.2 Tests and outcomes
+
+The projection takes the job's sessions (after Spec 023's assembly) and:
+
+1. Drops executions marked `identity.indistinct` (Spec 002 §7).
+2. Groups executions by `(identity.key, target)`.
+3. Keeps **counted attempts** only: outcome `passed` → `pass`; `failed` → `fail`; `timeout` → `timeout`. `skipped`, `notExecuted` and `inconclusive` aren't counted. A group with no counted attempt isn't written.
+4. Orders attempts by `origin` (`initial`, `frameworkRetry`, `xpingRerun`), then `number`. Duplicates (same `number` and `origin`) are Spec 023's to remove; any left keep the first in input order.
+5. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
+6. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
+7. Copies `timeoutBudget` from the last attempt.
+8. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3).
+
+### 5.3 Failure message excerpt
+
+Off by default. With `history.failureMessages: excerpt` (Spec 005 §6.4), each attempt with outcome `fail` or `timeout` and a non-empty raw message gets `excerpt`:
+
+1. **Redact** the raw message with the built-in patterns below, each match replaced by `<secret>` (for `key=value` forms only the value).
+2. **Normalize** it with Spec 001 §4 step 2 (paths, URIs, GUIDs, numbers, hex, times replaced; lowercased).
+3. **Cut** to 200 UTF-16 code units, never splitting a surrogate pair; a cut text ends with `…`.
+
+Patterns, case-insensitive where it says so, applied in this order:
+
+| Pattern | Catches |
+|---|---|
+| `-----BEGIN [A-Z ]*PRIVATE KEY-----` up to the matching `END` line or end of text | PEM keys |
+| `://[^/\s:@]+:[^/\s@]+@` → `://<secret>@` | Credentials in URLs |
+| `(?i)\b(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings |
+| `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers |
+| `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
+| `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
+| `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |
+| `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*` | JWTs |
+| `\bxox[abprs]-[A-Za-z0-9-]{10,}` | Slack tokens |
+| `[A-Za-z0-9+/_-]{40,}={0,2}` | Long base64-like runs (Azure keys, SAS signatures) |
+
+Redaction is best effort: it can't know the CI's own masked values. That is why the excerpt is opt-in. The list is fixed in code and documented in `docs/reference/history.md`; adding a pattern is a minor change.
+
+### 5.4 Name
+
+`runs/<YYYY>/<MM>/<commitSha>-<runId>-<runAttempt>-<hash>.json`
+
+- `YYYY/MM` from `run.startedAt` (UTC). Backfilled runs land in the month they ran.
+- `runId` with every character outside `[A-Za-z0-9._-]` replaced by `_`, cut to 64 characters.
+- `runAttempt`: `1` when unknown.
+- `hash`: the first 8 lowercase hex characters of SHA-256 over the UTF-8 text `<environment key>\n<sessionId>\n<sessionId>…` (session IDs sorted ordinal).
+
+So a CI re-run (new `runAttempt`) and two jobs of one run get different names. Two matrix legs that share one environment key (GitHub without `--env`, Spec 024) still get different names, because their session IDs differ. Running `record` twice on the same sessions gives the same name, so the second append is `AlreadyExists` (§11), and backfill is idempotent (session IDs are derived deterministically, Spec 001).
+
+A run file is never edited. Its path, once written, holds the same bytes until retention deletes it.
+
+## 6. Stats
+
+Written only by `compact` (§7.6). `record` never touches `stats/`.
+
+### 6.1 `stats/state.json`
+
+```json
+{
+  "schemaVersion": "1.0",
+  "kind": "state",
+  "producer": { "name": "xping", "version": "0.3.0" },
+  "compactedAt": "2026-12-01T03:00:00.000Z",
+  "window": 100,
+  "retainDays": 90,
+  "folded": [
+    { "path": "runs/2026/11/3f2b…-12345-1-a1b2c3d4.json", "startedAt": "2026-11-30T10:00:00.000Z" }
+  ],
+  "aliases": [
+    { "from": "fqn:Acme.Shop.Tests.CartTests.AddsItem", "to": "fp:3f2b…",
+      "firstSeen": "runs/2026/11/…json", "status": "applied" }
+  ]
+}
+```
+
+- `window`, `retainDays`: the values this compaction used. `history verify` (Spec 084) replays with them.
+- `folded`: every run file folded into the stats and still on the branch, sorted by path. It is the **compaction cursor**: a run file not listed is pending (§9). Retention removes entries with their files (§10).
+- `aliases`: every alias seen so far (§8), sorted by `from`, then `to`. `status`: `applied` or `ambiguous`.
+
+### 6.2 Shards
+
+`stats/tests/<xx>.json`, where `xx` is the first two lowercase hex characters of SHA-256 over the UTF-8 **declaration key** of the entry's test key (`IdentityKeys.DeclarationKey`, Spec 004 §7.4). Every case, environment and target of one declaration is in one shard, so `ForDeclaration` reads one file per key. An empty shard isn't written; a shard that becomes empty is deleted.
+
+```json
+{ "schemaVersion": "1.0", "kind": "shard", "entries": [ … ] }
+```
+
+`entries` sorted by `key`, then `environmentKey`, then `target` (absent first).
+
+### 6.3 Entry
+
+One per `(key, environmentKey, target)`. The fields are Spec 004's `TestBaseline` (§7.4 there).
+
+| Property | Req. | Meaning |
+|---|---|---|
+| `key`, `environmentKey` | yes | |
+| `target` | | Absent when the executions had none. |
+| `runs` | yes | Lifetime run count. |
+| `firstAttemptFailures` | yes | Runs whose first counted attempt failed (`flaky` and most `fail`). |
+| `flakyRuns` | yes | Runs with outcome `flaky`. |
+| `finalFailures` | yes | Runs with outcome `fail`. |
+| `runsSinceLastFailure` | yes | Runs after the last `fail` or `flaky` run, or all runs when there was none (§7.3). |
+| `firstSeen` | yes | `startedAt` of the earliest run. |
+| `lastFailure` | | `startedAt` of the latest `fail` or `flaky` run. |
+| `window` | yes | The last `window` samples, oldest first. Never empty. |
+
+A window sample is an array, so 1.5 M of them stay small:
+
+```
+[<startedAt as Unix ms>, "<pass|fail|flaky>", <durationMs or null>, <counted attempts>]
+[<startedAt as Unix ms>, "<fail|flaky>", <durationMs or null>, <counted attempts>, <signature>]
+```
+
+The fifth element is the **first failing attempt's** signature (Spec 001 §3.8 object), present only when the run failed and that attempt had one. `durationMs` is `null` for `fail` (§5.2 step 6). The `null` here is the one exception to "no `null`" (§2): it keeps the array positional.
+
+## 7. The fold
+
+Pure functions in `Xping.History/Fold`, no IO, no clock (the caller passes `now`). `compact`, the reader (§9) and `history verify` all use them.
+
+### 7.1 Order
+
+- A **run** is ordered by `run.startedAt`, then path.
+- A **sample** is ordered by `t`, then outcome (`pass` < `flaky` < `fail`), then duration (`null` first), then attempts, then signature hash (absent first). This is a total order on sample content, so the result doesn't depend on which file was read first.
+
+### 7.2 Folding one sample into an entry
+
+A new entry starts from zero counters with `firstSeen = t`. Then, for a sample `s`:
+
+- `runs += 1`; `firstAttemptFailures`, `flakyRuns`, `finalFailures` by the sample's outcome and first attempt; `firstSeen = min`.
+- **Window**: insert `s` at its place by sample order and keep the `window` newest.
+- **Last failure**, below.
+
+### 7.3 Last failure, in order and late
+
+A sample is **in order** when it's newer than the entry's newest window sample, **late** otherwise.
+
+| Sample | In order | Late |
+|---|---|---|
+| `pass` | `runsSinceLastFailure += 1` | `+= 1` only if `t` is after `lastFailure` (or there is none) |
+| `fail`/`flaky` | `lastFailure = t`, `runsSinceLastFailure = 0` | if `t` is after `lastFailure` (or there is none): `lastFailure = t`, `runsSinceLastFailure` = window samples newer than `s`; otherwise unchanged |
+
+For in-order samples every field is exact, and `fold(fold(S, A), B) = fold(S, A ∪ B)` when every run in B is newer than every run in A. A late failure older than the whole window gives `runsSinceLastFailure = window`, a lower bound. Late runs come only from backfill into a compacted history or from runs that land after `compact` passed them, which §7.6's settle time makes rare. `history verify` stays exact because it replays the same code.
+
+### 7.4 Merging two entries
+
+Used by aliases (§8). Counters add; `firstSeen = min`; `lastFailure = max`; windows merge by sample order, keeping the `window` newest. `runsSinceLastFailure`: the entry holding the later `lastFailure` keeps its value, plus every run of the other entry newer than that failure. When all of the other entry's runs are older (the alias case: FQN runs come before the fingerprinted run), this is exact. Otherwise the other entry's window samples newer than the failure are counted (a lower bound).
+
+### 7.5 Window size change
+
+`history.window` changed between compactions:
+
+- **Smaller**: every entry's window is cut to the new size at the start of the compaction.
+- **Larger**: windows grow from new runs only. Old samples are gone.
+
+Readers use the stored windows as they are; `state.window` says what the last compaction used.
+
+### 7.6 Compaction
+
+`HistoryCompaction.Plan(state?, shards, runs, options, now)` → a `CompactionPlan`: files to write, files to delete, the new state. Spec 041 runs `history verify` first, then calls this, then `IHistoryStore.CommitCompactionAsync`.
+
+1. **Pending** = run files under `runs/` not in `state.folded`.
+2. **Eligible** = pending runs with `startedAt ≤ now − 24 h` (the **settle time**, fixed in code). A CI job doesn't run longer, so a run started before an eligible one has normally landed. Pending runs that aren't eligible stay pending; readers still see them (§9).
+3. Invalid run files (§9.3) are left as they are and reported; they are never folded or deleted. `history verify` reports them too.
+4. Cut windows if `options.Window` is smaller (§7.5).
+5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
+6. Retention (§10).
+7. Write the changed shards, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `folded`, `aliases`).
+
+Nothing eligible and nothing to prune → an empty plan; `compact` makes no commit.
+
+## 8. Aliases
+
+When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`; its history carries over (Spec 002 §8).
+
+### 8.1 Written by `record`
+
+A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprinted execution it records, **except** pairs already in `state.aliases`. When `record` couldn't read the history, it lists them all. Repeats are harmless: only the first run, in run order, counts.
+
+### 8.2 Applied by the fold
+
+- **First seen**: for each pair, the earliest run in run order that lists it.
+- **Ambiguous**: a pair whose `from` appears with another `to`, or whose `to` appears with another `from`, among `state.aliases` plus the pairs in this compaction's eligible runs. Ambiguous pairs are stored with `status: ambiguous` and never applied. When all runs fold in one compaction, this matches `IdentityAliases.Collect` exactly.
+- **Applied**: when the walk (§7.6 step 5) reaches the first-seen run, every entry with key `from` merges (§7.4) into the entry with key `to` for the same environment and target, and the `from` entries are removed. At that moment they hold only runs folded earlier in run order, which are exactly the runs `IdentityAlias.Covers` names. Later runs under the `from` key are a new test that took the name and start a fresh entry.
+- **Once applied, always applied.** A later pair that conflicts with an applied one is stored as `ambiguous`; the applied merge isn't undone (the old entries no longer exist). This differs from a batch `Collect` over the whole history only when the conflict arrives in a later compaction.
+
+## 9. Reading history
+
+### 9.1 The view
+
+`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). So `check` sees a run as soon as `record` pushed it.
+
+`HistoryReadOptions.DeclarationKeys`: when set, only those keys' shards are loaded, plus the shard of each `from` key of an alias whose `to` is requested (a pending alias merges it in). Null loads all shards. Spec 038 passes the declaration keys of the diff's tests and of the failing executions, so it reads a few shards, not all of them.
+
+### 9.2 `HistoryBaselines : IBaselineSource`
+
+Built from a `HistoryView` and the branch name (given by the caller from the provider context, Spec 008). It answers `Find` and `ForDeclaration` (Spec 004 §7.4) from the view's entries; window samples become `BaselineSample`s. A key not loaded is reported as "no history", never as an error.
+
+### 9.3 Untrusted input
+
+Anyone with the writer credential can write history (Q7), so readers treat it as untrusted data:
+
+- Size limits: a run file over 16 MiB, a shard over 64 MiB or `state.json` over 16 MiB is invalid.
+- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `firstAttemptFailures ≤ runs`; window length ≤ `min(runs, window)`; timestamps parse).
+- An invalid run file is skipped. An invalid shard drops that shard only. An invalid `state.json` or `meta.json` means no history. Each is one `XPD013 HistoryFileInvalid` warning naming the path; `check` goes on without that history.
+- History never lowers a finding (Spec 004 §8), so a forged file can change wording, not outcomes.
+
+## 10. Retention
+
+During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Pending files are never deleted, whatever their age. Its numbers live on in the counters; the file stays in git history (Spec 084 replays it).
+
+## 11. `IHistoryStore`
+
+The store moves bytes; `HistoryJson` (de)serializes. Implementations: an in-memory store (this spec, for tests), git (Spec 026), CI artifacts and local directory (Spec 069).
+
+```csharp
+public interface IHistoryStore
+{
+    // A consistent read-only view at one point in time. Null when there is no history.
+    Task<IHistorySnapshot?> OpenAsync(CancellationToken cancellationToken);
+
+    // Adds one run file. Path must be under runs/. Creates meta.json if the history doesn't exist.
+    Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+
+    // Writes stats/ files (null content = delete) and deletes runs/ files, as one change.
+    Task<CompactResult> CommitCompactionAsync(
+        IHistorySnapshot basedOn, IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,
+        CancellationToken cancellationToken);
+}
+
+public interface IHistorySnapshot
+{
+    string Version { get; }   // opaque; a commit SHA for git
+    IReadOnlyList<string> List(string prefix);
+    Task<ReadOnlyMemory<byte>?> ReadAsync(string path, CancellationToken cancellationToken);
+}
+
+public enum AppendResult { Added, AlreadyExists }
+public enum CompactResult { Committed, Conflict }
+```
+
+Guarantees each implementation must meet, checked by a shared contract test suite (`HistoryStoreContract`, §14) that Spec 026 also runs against the git store:
+
+- **Snapshot**: every read sees one state; changes after `OpenAsync` aren't visible.
+- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` is an `ArgumentException`.
+- **Compaction commit**: atomic. Only `stats/` writes and `runs/` deletions are allowed; anything else is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
+- **No method edits a run file.** Spec 084 relies on it.
+- Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
+
+Writing only from the default branch, the writer credential and the ref checks are Spec 026's.
+
+## 12. Size estimate
+
+Back-of-envelope for 5 000 tests × 3 environments, one target, 10 default-branch runs per weekday per environment, window 100, 90-day retention:
+
+| Item | Size |
+|---|---|
+| Window sample | ~35 bytes (`[1764500000000,"pass",123.45,1]`) |
+| Entry | ~3.7 KB (100 samples + ~200 bytes of counters) |
+| All shards (15 000 entries) | ~55 MB plain, ~8 MB as git compresses it |
+| Run file | ~350 KB (5 000 lines of ~70 bytes) |
+| Runs per year | ~7 800 files, ~2.7 GB plain |
+
+Fetch with `--depth=1` downloads the current tree only (~8 MB of shards, plus ~90 days of runs). Parsing 55 MB with `System.Text.Json` should take well under 1 s, inside the 5 s history-stage target (Q24); `check` usually loads a few shards anyway (§9.1). The clone-size growth from a year of git history is the open number. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
+
+Phase 4 measures, rather than trusts, these numbers. A generator builds that history in a local bare repo (one commit per run, daily compaction) and records: fetch `--depth=1` size, time to load all shards, time to load 20 declarations, and the `.git` size after `git gc` for one year. Results go in `docs/specs/decisions/006-history-size.md`. If loading exceeds 2 s or a year adds more than 1 GB to a full clone, the fallbacks to choose from are: a per-shard run table instead of a timestamp per sample, coarser duration rounding, or a smaller default window. Spec 010 measures the same thing on real providers.
+
+## 13. Decisions
+
+| Question (breakdown or review) | Decision |
+|---|---|
+| Gzip JSON, JSONL or SQLite | Plain JSON. Git already compresses every object with zlib and delta-packs similar ones. Gzip would block those deltas and make diffs unreadable. One format for every store. |
+| Version format | `"1.0"` string, as every other schema (the old draft's integer `1` is dropped). |
+| Who writes `stats/` | Only `compact`. `record` only adds run files. |
+| One stats file or shards | 256 shards by declaration-key hash (§6.2), so `check` reads only what it needs. Measured in §12. |
+| Run file content | The slim projection (Q23, §5); the old draft's embedded sessions are dropped. |
+| Run file name | §5.4: commit, run id, attempt, hash of environment key and session IDs. |
+| Compaction cursor | The `folded` list in `state.json` (§6.1), not a time or a commit. Readers need no git history to find pending runs. |
+| Order | By run start time, not record time (§7.1), so backfill and slow jobs land in place. |
+| Late runs | Folded with a defined rule (§7.3); a 24 h settle time keeps them rare. |
+| Outcomes not counted | `skipped`, `notExecuted`, `inconclusive` aren't recorded; `timeout` is a failure (§5.2). |
+| Duration of a failed run | None (`null` in the window); `BaselineSample.DurationMs` becomes `double?` (Spec 004 §7.4). |
+| Multi-targeting | `target` is part of the entry key (Spec 024), as Spec 004 §7.4 already has it. |
+| Retention setting | `.xping.yml` `history.retainDays` only; `meta.json` has no settings (the old draft's `retention` is dropped). |
+| Window size change | §7.5. |
+| Runner name | Never in history: Spec 001 marks it sensitive. The breakdown's Spec 024 line saying it is stored is corrected. |
+| Excerpt redaction | Fixed pattern list (§5.3), then Spec 001 normalization, then a 200-character cut. |
+| Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence, slowdown); Spec 041 keeps the command and IO. |
+| `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds its own. |
+| Per-rule finding counts (Spec 083) | Not in v1.0. Spec 083 adds them to the run file as a minor addition. |
+
+## 14. Tests
+
+`Xping.History.Tests`:
+
+- Schema and JSON (phase 1):
+  - `TheSampleHistoryValidates` (`samples/history/`) / `EveryFileKindHasSchemaVersionAndKind`
+  - `WritingIsCanonical` (same model → same bytes; round-trip equal) / `NoNullIsWrittenOutsideWindowSamples`
+  - `ANewerMajorMakesHistoryUnavailable` (`XPD003`) / `ANewerMinorWithUnknownPropertiesReads`
+  - `OversizedFilesAreInvalid` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
+- Projection (phase 2):
+  - `PlantedSecretsPathsAndMachineNamesNeverReachTheRunFile` (a session full of them: messages, stack traces, runner name, display names, source paths; the run file contains none)
+  - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory) / `TheExcerptCutKeepsSurrogatePairs`
+  - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
+  - `ASinglePassingAttemptHasNoAttemptsList` / `AFailedTestHasNoDuration`
+  - `TheNameIsStableForTheSameSessions` / `TwoLegsWithOneEnvironmentKeyGetTwoNames` / `ACiReRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced`
+- Fold (phase 3):
+  - `FoldingInOrderIsAssociative` (`fold(fold(S, A), B) = fold(S, A ∪ B)`, counters and window, property-style over generated runs)
+  - `CountersMatchTheRuns` / `TheWindowKeepsTheNewestN` / `SampleOrderDoesNotDependOnReadOrder`
+  - `ALatePassAfterTheLastFailureCounts` / `ALateFailureMovesLastFailure` / `ALateFailureOlderThanTheWindowGivesALowerBound`
+  - `AShrunkWindowIsCut` / `AGrownWindowFillsFromNewRuns`
+  - `RetentionKeepsTheCounters` (450 runs, `retainDays: 30` → after pruning, "0 failures in 450 runs": `runs = 450`, `runsSinceLastFailure = 450`, the old files deleted and out of `folded`)
+  - `PendingRunsAreNeverPruned` / `RunsInsideTheSettleTimeStayPending` / `ASecondCompactionIsEmpty` / `InvalidRunFilesAreNeitherFoldedNorDeleted`
+  - `TheIdentityFixtureCompactsIntoOneBaseline` (`samples/identity/history/`: five FQN runs, then one fingerprinted run → one `fp:` entry with `runs = 6`; the second test stays FQN-keyed)
+  - `AnAmbiguousAliasIsNotApplied` / `AnAliasCoversOnlyEarlierRuns` / `AnAppliedAliasStaysApplied` / `OneCompactionMatchesCollect`
+  - `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
+  - `HistoryBaselinesAnswersFindAndForDeclaration` / `AnUnloadedKeyHasNoHistory`
+- Store (phase 4):
+  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `ACompactionAfterAnotherConflicts`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `DeletingAMissingRunIsFine`
+  - `TheSizeEstimateRuns` (the generator at a small scale; the full-scale run is a manual step whose result is the decision record)
+
+## 15. Code changes
+
+| Where | Change |
+|---|---|
+| `schema/history.schema.json`, `schema/README.md` | Rewritten for §3–§6 (`meta`, `run`, `state`, `shard`), `schemaVersion` `"1.0"`; README status "v1.0 (Spec 006), unreleased". |
+| `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `StatsState`, `FoldedRun`, `AliasRecord`, `StatsShard`, `StatsEntry`, `WindowSample`, `TestOutcome`, `AttemptOutcome`. |
+| `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits); the schema as an embedded resource linked from `schema/`. |
+| `Xping.History/Projection` | `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)` → `RunFile`s; `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
+| `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan`, `AliasResolution`, `HistoryOptions` (window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
+| `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
+| `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
+| `Xping.History/HistoryStoreKind.cs` | Deleted. |
+| `Xping.Core/Rules/Inputs` | `BaselineSample.DurationMs` → `double?` (Spec 004 §7.4). |
+| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | `XPD013 HistoryFileInvalid` (warning). |
+| `docs/reference/history.md` | New: the layout, the projection, the redaction list, how to query history (for teams, pre-spec §5). |
+| `samples/history/` | A small valid tree: `meta.json`, three run files (one with retries and a signature, one backfilled), `state.json`, two shards; an `invalid/` folder for the reader tests. |
+| `tests/Xping.History.Tests` | §14; the existing `HistorySchemaTests` rewritten. |
+| `docs/specs/work-breakdown.md`, `docs/specs/foundations/004-findings-and-rule-contract.md`, `docs/specs/foundations/005-config.md` | Done with this spec: Spec 006 link; fold moved from 025 to 006; 041 uses `HistoryCompaction`; 024 no runner name in history; 052 `backfilled`; 004 nullable duration; 005's window-change risk points here. |
+
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
+
+### Out of scope
+
+- The git store, the writer credential, ref checks (Spec 026); other stores (Spec 069).
+- The `record`, `compact`, `history verify` and `stats` commands (Specs 040, 041, 084, 083).
+- Derived statistics and confidence (Spec 025); the environment key algorithm and slowdown factor (Spec 024); run assembly (Spec 023).
+
+## 16. Open questions and risks
+
+- **Size** (§12): the clone-size growth is the number most likely to be wrong. Phase 4 measures it before the feature branch merges.
+- **Settle time** of 24 h means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job that runs longer than 24 h folds late, with §7.3's lower bound.
+- **Backfill into compacted history** gives late runs (§7.3). Spec 052 should backfill before the first `compact` where it can.
+- **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
+- **Case IDs in keys** can contain test argument values. They are in the customer's own source, in the customer's own repo; accepted.
+
+## 17. Implementation phases
+
+Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase/spec-006-history-format/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow).
+
+| Phase | Branch suffix | Covers | Tests from §14 | Depends on |
+|---|---|---|---|---|
+| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
+| 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
+| 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable. | Fold tests. | 1, 2, Spec 004 phase 2 (`IBaselineSource`, `IdentityKeys.DeclarationKey`) |
+| 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite, size generator and decision record. | Store tests. | 1 (3 for the generator) |

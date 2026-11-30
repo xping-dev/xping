@@ -458,7 +458,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Unknown rule IDs are errors.** A file naming XP011 fails on a CLI that doesn't know XP011. Accepted for the same reason; it catches typos like `XP011` for `XP001` that the pattern can't.
 - **First PR with a custom `history.ref`** reads the default ref until merged (§10). Harmless: there is no history yet.
 - **Overlay check by scope** (§6.1) is a judgement call between Q18's "lower is an error" and usable broad entries. Revisit if teams find it confusing.
-- **Changing `history.window`** (say 100 → 50) between compactions: how stats already folded with the old N are trimmed or regrown isn't defined here. Owned by Spec 006 (format) and Spec 041 (compact).
+- **Changing `history.window`** (say 100 → 50) between compactions: defined in Spec 006 §7.5 (a smaller window cuts, a larger one grows from new runs).
 - **JsonSchema.Net error shapes** change between majors; the message builder depends on keyword names only, and the invalid-sample theory pins every message.
 
 ## 17. Implementation phases
