@@ -80,6 +80,24 @@ public sealed class TestNamesTests
     }
 
     [Theory]
+    [InlineData("Strings(1, \"a)", "Acme.Shop.Tests.ParamTests.Strings")]
+    [InlineData("Multi (1,\"a)", "Acme.Shop.Tests.ParamTests.Multi")]
+    [InlineData("Arrays(1, 2])", "Acme.Shop.Tests.ParamTests.Arrays")]
+    [InlineData("GenericMethod<Int32>(1, [2)", "Acme.Shop.Tests.ParamTests.GenericMethod")]
+    [InlineData("Acme.Shop.Tests.ParamTests.Strings(value: \"a)", "Acme.Shop.Tests.ParamTests.Strings")]
+    public void AnUnbalancedArgumentListStillYieldsItsMethod(string methodText, string runName)
+    {
+        Assert.Equal(new ResultName(runName, MethodRecovered: true), TestNames.FromResult("Acme.Shop.Tests.ParamTests", methodText));
+        Assert.Equal(CaseIdUnsafeReason.Unparsable, CaseIds.FromDisplayName(methodText).Unsafe);
+    }
+
+    [Fact]
+    public void AnUnbalancedCustomNameStaysWhole() =>
+        Assert.Equal(
+            new ResultName("Acme.Shop.Tests.DisplayNameTests.Smile :)", MethodRecovered: false),
+            TestNames.FromResult("Acme.Shop.Tests.DisplayNameTests", "Smile :)"));
+
+    [Theory]
     [InlineData("Acme.Shop.Tests.GenericFixture<Int32>.GenericFixtureTest", "Acme.Shop.Tests.GenericFixture`1.GenericFixtureTest")]
     [InlineData("N.Pair<Int32, String>.T", "N.Pair`2.T")]
     [InlineData("N.Box<Dictionary<String, Int32>>.T", "N.Box`1.T")]

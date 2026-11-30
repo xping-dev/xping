@@ -61,9 +61,11 @@ public static class TestNames
         if (type.Length > 0 && method.StartsWith(type + ".", StringComparison.Ordinal))
             method = method.Substring(type.Length + 1);
 
-        string head = DisplayNameText.TryFindArgumentList(method, out int start) && start >= 0
-            ? method.Substring(0, start)
-            : method;
+        string head = method;
+        if (!DisplayNameText.TryFindArgumentList(method, out int start))
+            start = UnreadableListStart(method);
+        if (start >= 0)
+            head = method.Substring(0, start);
 
         // JunitXml splits NUnit's "GenericFixture<Int32>.GenericFixtureTest" after the namespace.
         if (SplitShortClass(head) is { } split)
@@ -130,6 +132,21 @@ public static class TestNames
     {
         string trimmed = name.Trim();
         return trimmed.Replace("@", string.Empty);
+    }
+
+    // An unbalanced list (§5.1 "unparsable") is still an argument list, so the method in front of
+    // it is recovered like its siblings' and §7 can demote the method. Cut only when the text
+    // before the first '(' reads as a method name, so a custom name such as "Smile :)" stays whole.
+    private static int UnreadableListStart(string method)
+    {
+        int open = method.IndexOf('(');
+        if (open <= 0)
+            return -1;
+
+        string head = method.Substring(0, open).TrimEnd();
+        return DisplayNameText.IsIdentifier(head) || WithoutTypeArguments(head) is not null || SplitShortClass(head) is not null
+            ? open
+            : -1;
     }
 
     // "Type{+Type}.Identifier", each Type an identifier with an optional <…>, the '.' outside <…>.
