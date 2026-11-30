@@ -152,7 +152,9 @@ Case IDs are compared within one framework only. They don't try to agree across 
 
 ### 5.2 From the producer (`CaseIds.FromArguments`)
 
-The SDK sees the real arguments and writes an exact case ID (`caseIdSource: producer`), which always wins (Q13). Format, invariant culture: `null`; `true`/`false`; numbers round-trip (`R` for `float`/`double`); strings and chars quoted like §5.1 (`"…"`, `'…'`, `\` and `"` escaped, control characters as `\n`, `\r`, `\t`, `\uXXXX`); `DateTime`/`DateTimeOffset` ISO 8601 round-trip; `Guid` `D`; enums by name; collections `[a,b]`; anything else `ToString()`. An argument whose `ToString()` is its type's full name (not overridden) is unsafe, `typeNameOnly`. This format needn't match any runner's display name: moving from JUnit to the SDK may split per-case history once (§13).
+The SDK sees the real arguments and writes an exact case ID (`caseIdSource: producer`), which always wins (Q13). Format, invariant culture: `null`; `true`/`false`; integers and `decimal` as written; `double` `G17` and `float` `G9`; strings and chars quoted like §5.1 (`"…"`, `'…'`, `\` and `"` escaped, control characters as `\n`, `\r`, `\t`, `\uXXXX`); `DateTime`/`DateTimeOffset` ISO 8601 round-trip (`O`); `Guid` `D`; enums by name; collections `[a,b]`; anything else `ToString()`, with the invariant culture when it is `IFormattable`. An argument whose `ToString()` is its type's full name (not overridden) is unsafe, `typeNameOnly`. This format needn't match any runner's display name: moving from JUnit to the SDK may split per-case history once (§13).
+
+`G17`/`G9`, not `R`: `Xping.Session` is netstandard2.0, so the SDK may run it on .NET Framework, where `R` doesn't always round-trip and prints other digits than .NET Core 3.0+. `G17`/`G9` round-trip and print the same digits on both, so one test project targeting `net48` and `net8.0` gets the same case IDs.
 
 ### 5.3 Unsafe display names
 
@@ -165,6 +167,10 @@ Checked outside literals, at any depth:
 | `unparsable` | Unbalanced quotes or brackets in the argument list | — |
 
 A bare undotted name (`Red`, `True`) is an enum or a bool, not a type name. A type in the global namespace without a `ToString()` override can't be told apart; that is accepted.
+
+### 5.4 Carrying the unsafe reason to §7
+
+The schema has no field for it, and §7 runs on built `TestExecution` records. So `TestIdentity` gets an **internal** `CaseIdUnsafe` property (`CaseIdUnsafeReason?`: `Truncated`, `TypeNameOnly`, `Unparsable`), never serialized (`[JsonIgnore]`). `TestIdentityBuilder` sets it from §5.1 or §5.2, keeping whatever case ID it parsed (none for `unparsable`). `TestSessionBuilder.Build()` reads it in §7 and every identity it returns has it cleared, so a built session never carries it and a session read from disk can't have it. Only the two builders touch it, both in `Xping.Session`.
 
 ## 6. Fingerprints
 
@@ -208,15 +214,17 @@ TRX and JUnit carry no fingerprints. Importers get them from an optional **finge
 public interface IFingerprintLookup
 {
     // runName: the canonical FQN the result reported (§4); implementations compare its open form
-    // (TestNames.Open). Null when the test has no fingerprint or isn't known.
-    FingerprintEntry? Find(string runName);
+    // (TestNames.Open). hasCaseId: whether the result gave a case ID (§5).
+    // Null when the test has no fingerprint, isn't known, or the join is unsafe.
+    FingerprintEntry? Find(string runName, bool hasCaseId);
 }
 
 public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
 ```
 
 - **An ambiguous run name gets no fingerprint.** The scan covers the whole repo and the key has no assembly, so one run name can have several entries: two test projects with the same FQN, or NUnit overloads. `Find` then returns null and the test is FQN-keyed (which those tests share anyway, §3). A wrong fingerprint would mix two histories; no fingerprint only loses the rename-proofing.
-- `IsParameterized` guards the join (§4.3 step 5): a mismatch returns null.
+- `hasCaseId` guards the join (§4.3 step 5): an entry whose `IsParameterized` differs from it gives null.
+- **`FingerprintLookup`** is the one implementation: an immutable in-memory map built from `(runName, FingerprintEntry)` pairs (`FingerprintLookup.From(...)`). It keys by the open form, keeps every entry per run name, and applies both rules above. Spec 012 (source scan) and Spec 070 (DLL metadata) only produce the pairs, so the ambiguity and parameter rules exist once.
 
 - `ImportContext` gains `IFingerprintLookup? Fingerprints` (null: none known; every test gets an FQN key).
 - `DeclaringFullyQualifiedName` differs from the run name for inherited tests; the importer then sets `fullyQualifiedName` to it and `concreteClass` to the run name's class (§2).
@@ -230,8 +238,8 @@ Some problems only show across a whole session, so `TestSessionBuilder.Build()` 
 
 1. Group executions by method: the key **without** its `#` part.
 2. A case is **unsafe** when:
-   - its `caseIdSource` is `displayName` and §5.3 marked it unsafe (cut short, or an argument shown only as a type name); or
-   - **collision:** two executions share the full key and the same `attempt` (`number` and `origin`). A producer numbers attempts per test, so two first attempts of one key are two different cases that printed the same way. (A JUnit file that repeats one testcase is read as retries by Spec 020; such a collision can't be seen and is a known risk, §13.)
+   - its `CaseIdUnsafe` (§5.4) is set: a display name that §5.3 marked unsafe (cut short, an argument shown only as a type name, unbalanced), or a producer argument that §5.2 marked `typeNameOnly`; or
+   - **collision:** two executions share the full key, the same `target`, the same `assembly` and the same `attempt` (`number` and `origin`); an absent `target` or `assembly` counts as one more value. A producer numbers attempts per test, so two first attempts of one key are two different cases that printed the same way. `target` and `assembly` are part of it because one session can hold the same test twice legitimately: one job running a project for `net8.0` and `net10.0`, or one TRX holding two test projects with the same FQN (which share FQN-keyed history, §3, but are not each other's cases). (A JUnit file that repeats one testcase is read as retries by Spec 020; such a collision can't be seen and is a known risk, §13.)
 3. If any case of a method is unsafe, **every** execution of that method loses its `caseId` and `caseIdSource`, and its key is rebuilt without `#`. All cases then share one method-level history. A key that holds only some of the cases would mean something different in every run.
 4. **A collision on a key with no `#` part** can't be fixed by demotion: there is nothing to drop. It happens when cases have only custom names (MSTest `DataRow(…, DisplayName = …)` read through TRX, where the method is the bare `TestMethod name`). Every execution with that key gets `identity.indistinct: true` (a new optional schema field). Rules and reports still see their outcomes; history keeps no record of them (Spec 006), so two tests' runs are never counted as one test's attempts.
 5. Each demoted or indistinct method yields one note: the method key, the reason (`truncated`, `typeNameOnly`, `unparsable`, `collision`, `indistinct`) and an example display name. `Xping.Evidence` turns notes into XPD006 (§9).
@@ -242,8 +250,9 @@ A method demoted in one run and not in the next has two histories (per case and 
 
 When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its earlier history carries over through an **alias**:
 
-- Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it; `IdentityAliases.Collect(sessions)` collects them.
-- `record` writes each alias with the run where it was first seen; `compact` re-keys only FQN-keyed runs **recorded before** that run (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
+- Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it (a `(From, To)` pair).
+- `IdentityAliases.Collect(IReadOnlyList<TestSession> sessionsInRecordOrder)` returns `IdentityAlias(string From, string To, int FirstSeen)`: `FirstSeen` is the index of the first session that implies it. `IdentityAlias.Covers(int position)` is true for positions before `FirstSeen`. Executions marked `indistinct` imply no alias.
+- `record` writes each alias with the run where it was first seen (Spec 006 maps `FirstSeen` to that run); `compact` re-keys only FQN-keyed runs **recorded before** that run, using `Covers` (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
 - An alias is **ambiguous** and not applied when its FQN key maps to two fingerprint keys (two tests renamed into each other's names) or two FQN keys map to one fingerprint key (a copied fingerprint, XP006). The old histories stay under their FQN keys. They never mix.
 - A test renamed in the same change that gives it a fingerprint aliases its new name only; the history under the old name stays there.
 - No reverse alias. Removing a fingerprint starts a fresh FQN history (and XP007 reports it).
@@ -291,11 +300,14 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `ClosedGenericFixturesAreTwoTestsButOneDeclaration`
 - `TruncatedNamesAreUnsafe` / `TypeNameOnlyArgumentsAreUnsafe` / `UnbalancedArgumentListsAreUnsafe`
 - `AnyUnsafeCaseDemotesTheWholeMethod`
+- `AProducerTypeNameOnlyArgumentDemotesTheMethod`
+- `ABuiltSessionCarriesNoUnsafeReason` (and the serialized session has no trace of it)
 - `TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` / `RetriesOfOneCaseAreNotACollision` / `CustomNamedCasesSharingAKeyAreIndistinct`
-- `AnAmbiguousRunNameGetsNoFingerprint` / `ADisplayNameCaseNeverJoinsAMethodWithoutParameters`
+- `OneTestRunForTwoTargetsIsNotACollision` / `TwoProjectsWithTheSameNameInOneFileAreNotACollision`
+- `AnAmbiguousRunNameGetsNoFingerprint` / `ADisplayNameCaseNeverJoinsAMethodWithoutParameters` / `ACaseWithoutAnIdNeverJoinsAParameterizedMethod` / `TheLookupMatchesClosedGenericRunNamesToTheirOpenForm` (all on `FingerprintLookup`)
 - `ACommaInsideAStringIsNotADecimalComma`
 - `NoTwoDistinctFixtureCasesShareAKey` (all frameworks, all reports, after §7)
-- `AProducerCaseIdWins`
+- `AProducerCaseIdWins` / `ProducerCaseIdsAreInvariant` (`G17`/`G9` digits, de-DE current culture, an `IFormattable` argument)
 - `ASessionReadFromDiskIsNotResolvedAgain`
 - `AFingerprintedRunAliasesItsFqnKey` / `AnAmbiguousAliasIsNotApplied`
 - `AnAliasCoversOnlyRunsRecordedBeforeIt` / `ACopiedFingerprintMakesTheAliasAmbiguous`
@@ -312,9 +324,11 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 
 | Where | Change |
 |---|---|
-| `schema/session.schema.json` | `identity.key` description: the §3 format. `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. New optional `identity.indistinct` (boolean, `true` only; not sensitive). |
-| `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseResolution` (§7), `IdentityAliases` (§8), `FingerprintAttributes`, `FingerprintMarkers` (§6.2), `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry`. Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
-| `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key, `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7 and exposes its notes (`IdentityNotes`). |
+| `schema/session.schema.json` | `identity.key` description: the §3 format. `fingerprint` description: trimmed, opaque (§6.1), not "as written". `fullyQualifiedName`, `concreteClass`, `caseId` descriptions per §2. New optional `identity.indistinct` (boolean, `true` only; not sensitive). |
+| `Xping.Session/Identity` | New: `IdentityKeys` (§3), `TestNames` (§4), `CaseIds` (§5), `CaseIdUnsafeReason` (§5.4), `CaseResolution` (§7), `IdentityAliases` + `IdentityAlias` (§8), `FingerprintAttributes`, `FingerprintMarkers` (§6.2), `Fingerprints` (trim), `IFingerprintGenerator` + `RandomFingerprintGenerator`, `IFingerprintLookup` + `FingerprintEntry` + `FingerprintLookup` (§6.3). Delete `ITestIdentityGenerator` and `TestIdentityGenerator`: the builder takes arguments directly. |
+| `Xping.Session/Models/Executions` | `TestIdentity`: internal `CaseIdUnsafe`, `[JsonIgnore]` (§5.4); `Indistinct`. |
+| `Xping.Session/Models/Builders` | `TestIdentityBuilder`: §3 key, `WithCaseArguments(object?[])` (§5.2), `WithDisplayNameCase(string, DisplayNameEscaping)` (§5.1), both setting `CaseIdUnsafe`; drops the interim rule and `CaseSeparator`. `TestSessionBuilder.Build()` runs §7, clears `CaseIdUnsafe` and exposes its notes (`IdentityNotes`). |
+| `Xping.Core/Triage` | Rename the internal `TestNames` (short display names for findings) to `ShortNames`, so it isn't confused with `Xping.Session.Identity.TestNames`. |
 | `Xping.Session` fixtures | `samples/sessions/v1/*.json` keys rewritten to §3 (the files are examples, not history). |
 | `Xping.Evidence` | `ImportContext.Fingerprints`; notes → XPD006; the XPD005 summary. |
 | `Xping.Core/Diagnostics` | XPD005, XPD006, XPD007; `docs/reference/diagnostics.md`. |
@@ -330,6 +344,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ## 13. Open questions and risks
 
 - **Decided 2026-11-30:** TRX and JUnit runs get fingerprints from a source scan in `record`/`check` (§6.3, Q12 amendment).
+- **The §4 and §5 grammar is not yet proven in this repo.** The examples come from reports captured while writing this spec; `samples/identity/` doesn't exist yet. Phase 2 commits the captures and `cases.json`. Where a capture contradicts §4 or §5, the rule changes in the same PR (AGENTS.md), with the coarse choice when in doubt (§1). The toolchain in §10 is available (all package versions are on nuget.org).
+- **The fingerprint lookup trusts Spec 012** to resolve inherited tests syntax-only (one entry per concrete class, base classes found by name across files). Two base classes with the same name in different namespaces must give no entry rather than a guessed one; Spec 012 owns that rule.
 - The lookup joins on the run name, so a test whose results show only a custom display name (no recoverable method name) can't be joined and stays FQN-keyed by whatever §4 recovers.
 - A JUnit file that repeats one testcase for two distinct cases reads as retries; §7 can't see that collision.
 - **MSTest outside the invariant culture.** MSTest formats numbers and dates with the current culture and separates arguments with a bare `,`, so a de-DE run (`Doubles (10,5)`) can't be read back to the en-US case (`Doubles (10.5)`). Its case IDs are per culture: a culture change splits per-case history once. Worse, within one non-invariant culture two cases can print alike: de-DE `(1.5, 2)` and `(1, 5.2)` are both `(1,5,2)`. In one run that is a collision (§7, demoted); if one case is removed and the other added between runs, their histories mix. Accepted: it needs adjacent numeric arguments, a non-invariant culture and that exact swap; teams can avoid it by running MSTest under the invariant culture or with the SDK. The coarse alternative (demote every MSTest method with digits on both sides of a `,`) would cost per-case history for most MSTest data rows, en-US included. xUnit (named arguments) and NUnit (always invariant) are not affected.
@@ -343,8 +359,8 @@ Built on `feat/spec-002-test-identity` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; schema descriptions; session samples re-keyed. | §11, `Xping.Session.Tests`: keys (`AFingerprintKeysTheTest` … `KeyPartsAreEscapedSoNoTwoIdentitiesShareAKey`, except the lookup test), fingerprints and markers (`AHandWrittenFingerprintNeverKeysLikeAName` … `TheSameValueTwiceIsNotAConflict`), aliases (`AFingerprintedRunAliasesItsFqnKey` … `ACopiedFingerprintMakesTheAliasAmbiguous`). | — |
-| 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | §11, `Xping.Session.Tests`: names and case IDs (`TheNameBuilderWritesNestedGenericAndFileScopedNames` … `AnyUnsafeCaseDemotesTheWholeMethod`), `ACommaInsideAStringIsNotADecimalComma`, `AProducerCaseIdWins`. | 1 |
-| 3. Run-level resolution and diagnostics | `3-resolution` | §6.3, §7, §9: `CaseResolution` in `TestSessionBuilder`, `identity.indistinct`, `IFingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | §11, `Xping.Session.Tests`: `AnInheritedTestKeysTheSameWithOrWithoutTheLookup`, collisions and ambiguity (`TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` … `ADisplayNameCaseNeverJoinsAMethodWithoutParameters`), `NoTwoDistinctFixtureCasesShareAKey`, `ASessionReadFromDiskIsNotResolvedAgain`, `TheFixtureHistoryYieldsOneAliasForItsFqnRuns`; all `Xping.Evidence.Tests`; the `Xping.Core.Tests` diagnostics sync. | 2 |
+| 1. Keys and fingerprints | `1-keys` | §2, §3, §6.1, §6.2, §8: `IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, the generator, `IdentityAliases`; the builder's new key; delete `ITestIdentityGenerator`; rename `Xping.Core.Triage.TestNames` to `ShortNames`; schema descriptions; session samples re-keyed. | §11, `Xping.Session.Tests`: keys (`AFingerprintKeysTheTest` … `KeyPartsAreEscapedSoNoTwoIdentitiesShareAKey`, except the lookup test), fingerprints and markers (`AHandWrittenFingerprintNeverKeysLikeAName` … `TheSameValueTwiceIsNotAConflict`), aliases (`AFingerprintedRunAliasesItsFqnKey` … `ACopiedFingerprintMakesTheAliasAmbiguous`). | — |
+| 2. Names and case IDs | `2-names` | §4, §5: `TestNames`, `CaseIds`; the `samples/identity/` reports, sources and `cases.json`. | §11, `Xping.Session.Tests`: names and case IDs (`TheNameBuilderWritesNestedGenericAndFileScopedNames` … `UnbalancedArgumentListsAreUnsafe`), `ACommaInsideAStringIsNotADecimalComma`, `AProducerCaseIdWins` / `ProducerCaseIdsAreInvariant`. | 1 |
+| 3. Run-level resolution and diagnostics | `3-resolution` | §5.4, §6.3, §7, §9: `CaseIdUnsafe`, `CaseResolution` in `TestSessionBuilder`, `identity.indistinct`, `IFingerprintLookup` + `FingerprintLookup`, `ImportContext.Fingerprints`, XPD005, XPD006, XPD007; the alias history fixture. | §11, `Xping.Session.Tests`: `AnInheritedTestKeysTheSameWithOrWithoutTheLookup`, demotion, collisions and the lookup (`AnyUnsafeCaseDemotesTheWholeMethod` … `TheLookupMatchesClosedGenericRunNamesToTheirOpenForm`), `NoTwoDistinctFixtureCasesShareAKey`, `ASessionReadFromDiskIsNotResolvedAgain`, `TheFixtureHistoryYieldsOneAliasForItsFqnRuns`; all `Xping.Evidence.Tests`; the `Xping.Core.Tests` diagnostics sync. | 2 |
 
-Phase 2 carries the most risk: the display-name grammar has to hold for every captured report.
+Phase 2 carries the most risk: the display-name grammar has to hold for every captured report. Capture the reports first and fix §4/§5 against them before writing the parsers (§13).
