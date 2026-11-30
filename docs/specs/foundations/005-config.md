@@ -134,7 +134,7 @@ Every mapping is closed: an unknown key is an error (§5). The root keys are `sc
 | `policy.agents` | `{ default?, categories?, rules? }` | absent | Overlay for agent PRs (Q18). Same shape as the base, without `agents`. |
 | `overrides` | list of `{ paths, policy }` | `[]` | Path-scoped policy (Q25). `paths`: a non-empty glob list (§7). `policy`: `{ default?, categories?, rules? }`, at least one key; no `agents`. |
 
-**What the keys mean.** Spec 019 implements resolution; this is the contract it implements. For a finding of non-locked rule `r`, category `c`, primary location path `p` (Spec 004 §4.2):
+**What the keys mean.** Spec 019 implements resolution; this is the contract it implements. For a finding of non-locked rule `r`, category `c`, policy path `p` (the primary location's `headPath ?? path`, Spec 004 §4.2):
 
 ```
 L = catalog default of r
@@ -172,7 +172,7 @@ L = max(L, A)                 if the PR is agent-authored (Spec 050) and A is se
 |---|---|---|
 | `rules` | non-empty list of rule IDs | Rules suppressed. Each must be in the catalog. |
 | `test` | string | A test: `fp:<value>` for a fingerprint (ordinal compare after trim, Spec 002), otherwise the method's fully qualified name as Spec 002's name builder writes it (no parameters, no case ID, declaring class). Exact match. |
-| `path` | glob (§7) | A file or files, matched against the finding's primary location path. |
+| `path` | glob (§7) | A file or files, matched against the finding's policy path (Spec 004 §4.2). |
 | `reason` | string | Required. Non-empty after trim, at most 500 characters. |
 
 - Exactly one of `test` and `path` (G7). A suppression with neither would equal `off` for the whole repo; that is what `policy` is for.

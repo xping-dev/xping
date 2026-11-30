@@ -31,7 +31,7 @@ As Spec 003 §2: camelCase names, absent instead of placeholders, paths repo-rel
 | Purity | Rules don't do IO and don't read the clock, the environment or `.xping.yml`. Anything config-driven reaches a rule already applied (e.g. snapshot globs become a file role, §7.3). |
 | Culture | Every number in text is formatted with the invariant culture. |
 | Text | `message` and evidence `text` are plain text, one sentence, at most 200 UTF-16 code units. Names and quoted text go in code spans built by `FindingText` (§4.3); everything else is the rule's own wording and numbers. Reporters render code spans as code and escape everything else, so quoted PR text or source can't inject markup. |
-| Terms | The **execution key** is the stored `identity.key` of an execution (Spec 002 §3), with any `@` and `#` parts. Spec 002's **method key** (`IdentityKeys.MethodKey`) drops only the `#` part. The **declaration key** (§7.4) drops both: it names one test declaration, whatever class it ran on and whatever case. |
+| Terms | The **execution key** is the stored `identity.key` of an execution (Spec 002 §3), with any `@` and `#` parts. Spec 002's **method key** (`IdentityKeys.MethodKey`) drops only the `#` part. The **declaration key** (§7.4) drops both. An `fp:` declaration key names one declaration whatever class it ran on and whatever case. An `fqn:` key of an inherited test keeps the concrete class (its run name is `Concrete.Method`), so one declaration has one `fqn:` declaration key per concrete class; `DeclarationKeys.Of` (§7.4) lists them. |
 
 ## 3. Rule catalog
 
@@ -89,8 +89,8 @@ Pre-spec §11.1 sets the defaults: weakening findings warn, and teams opt in to 
 ```
 finding:  id, ruleId, subject, discriminator?, locations[], message, evidence[], confidence, ceiling?, historyConfidence?
 subject:  { kind: test, test } | { kind: file, path }
-test:     key, name, fingerprint?, caseId?, previousName?
-location: path, side, span?
+test:     key, origin, name, fingerprint?, caseId?, previousName?
+location: path, side, span?, headPath?
 evidence: kind, source, data, text
 historyConfidence: level, runs
 ```
@@ -107,13 +107,13 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
     - A finding from results (XP005) uses the execution key, with its case and concrete class.
   - `name`: for a facts finding, the facts `name`, which is the **declaring** name (Spec 003 §3.2). For a results finding, the run name (`IdentityKeys.RunName(fullyQualifiedName, concreteClass)`). `fingerprint` and `caseId` are copied when known.
   - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`".
-  - `TestSubject.From(TestChange)` and `TestSubject.From(TestExecution)` build it, so every rule fills it the same way.
+  - `origin`: `facts | results`, which kind of key it is. `TestSubject.From(TestChange)` sets `facts` and `TestSubject.From(TestExecution)` sets `results`; these are the only constructors, so every rule fills a subject the same way.
 - **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
 
 **A declaration key can name more than one test.** A copied test keeps its fingerprint. NUnit overloads share an FQN. A merge gives two `TestChange`s with the same `New`. Three rules cover it:
 
 - **Fold.** A rule returns at most one finding per subject and discriminator. Changes that lead to the same test version (a merge) become one finding, with evidence from each.
-- **Shared key.** When a declaration key belongs to more than one test version on the subject's side (`TestVersion.Side`, §7.1) among the `TestChange`s of the context, `FindingIds.ForTest` (§5) adds `path|name|n` to the discriminator. `path` is the version's path on that side, and `n` is the 1-based position among declarations with that path and name, in source order. Only tests in the change set are seen: a fingerprint shared with an unchanged file doesn't count, and doesn't need to, because only two findings in one result can collide. The ID of the original test's finding changes when a copy appears or goes away; accepted.
+- **Shared key.** Each `TestChange` has one subject version (§4.1: `New`, or `Old` for a deleted test). When a declaration key belongs to more than one distinct subject version among the context's `TestChange`s, `FindingIds.ForTest` (§5) adds `side|path|name|n` to the discriminator. `side` and `path` are the version's (`TestVersion.Side`, `TestVersion.Path`, §7.1), and `n` is the 1-based position among declarations on that side with that path and name, in source order. A modified test isn't shared with its own old version (one subject version), a merge isn't either (one `New`), but a deleted test and an unpaired added test with one fingerprint are, so a rule that reports both gets two IDs. Only tests in the change set are seen: a fingerprint shared with an unchanged file doesn't count, and doesn't need to, because only two findings in one result can collide. The ID of the original test's finding changes when a copy appears or goes away; accepted.
 - **Environment (XP005).** One finding per execution key **per environment key and target**. A test that fails on linux and on windows, or on `net8.0` and `net10.0`, gets one finding each, each with its own verdict, because baselines are kept per environment key and target (Spec 024). Spec 032 may group them in output. Executions marked `indistinct` (Spec 002 §7) share a key though they are different tests: XP005 folds them into one finding, with evidence from each.
 
 ### 4.2 Locations
@@ -121,8 +121,9 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 `locations[]`, the first one primary. Reporters anchor on the primary location and list the rest.
 
 - `path`: repo-relative, `/` separators, not empty, no leading `/`, no `\`, no `.` or `..` segments. The path on that side: a base location in a renamed file uses the old path (`TestVersion.Path`, §7.1). `FindingLocation` refuses anything else at construction.
+- `headPath`: set only on a base location in a file that still exists on head under another name (a renamed file). Policy overrides and path suppressions (Spec 005 §6.1, §6.2) match the primary location's **policy path**, `headPath ?? path`: the file's current place decides who owns it, so a deleted test in `tests/Legacy/A.cs` renamed to `tests/Core/A.cs` is under the `tests/Core/**` policy.
 - `side`: `head | base`. A deleted test or a removed pipeline line exists only on `base`. Reporters that need a head line (PR comment anchors, Code Quality) fall back to the file, or to the test's declaration on head when there is one (Spec 036).
-- `span`: the Spec 003 span. Absent when only the file is known. A position from a session (`source { file, line }`) becomes `{ line, column: 1, endLine: line + 1, endColumn: 1 }`, the whole line, on `head` (results come from the tested commit). `FindingLocation.FromSession(SourceLocation)` does it.
+- `span`: the Spec 003 span. Absent when only the file is known. A position from a session (`source { file, line }`) becomes `{ line, column: 1, endLine: line + 1, endColumn: 1 }`, the whole line, on `head` (results come from the tested commit). `FindingLocation.FromSession(SourceLocation?)` does it and never throws: no `line` gives a location without a span, and a `file` that isn't a valid repo-relative path (a PDB path the producer couldn't relativize) gives no location (null). A bad path in one session must not fail the whole rule.
 - Empty only when nothing is known. Example: XP005 on a JUnit test with no source file. Reporters then show the subject's name. Spec 007 makes `locations` an array that may be empty, not one required `location`.
 
 ### 4.3 Message
@@ -297,7 +298,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`.
 - The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 and XP008 look at tests whose body didn't change).
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
-- A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change while any test file has a `notAnalyzed` head side, and no `added` change while any has a `notAnalyzed` base side. A rare missed finding on a capped PR beats a false "test deleted" (XPD008 already says what wasn't analyzed).
+- A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change for a test while a test file **of the same language** has a `notAnalyzed` head side, and no `added` change while one has a `notAnalyzed` base side. A test can't move across languages, so an unparsable Python file or an unsupported `go` file doesn't hide a C# deletion. A missed finding beats a false "test deleted" (XPD008 already says what wasn't analyzed).
 - An ambiguous pairing gives one `deleted` and one `added` (Spec 017).
 - Until Spec 017 ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
 
@@ -325,6 +326,7 @@ public enum FileRole { Test, Production, Snapshot, Pipeline, TestConfig, Build, 
 public interface IBaselineSource
 {
     // The branch the history was recorded on (the default branch), for messages ("flaky on main").
+    // Input like any other: rules put it in text with FindingText.Name.
     string Branch { get; }
 
     // Null when the test has no history there. testKey is an execution key; target is the
@@ -403,7 +405,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
 - `AssertWellFormed(rule, inputs)` evaluates the rule and checks:
   - unique IDs;
   - each ID equals the hash of its `ruleId`, anchor and stored `discriminator` (§5);
-  - each subject key starts with `fp:` or `fqn:`; a test subject from facts has no `@` or `#` part (its key equals its declaration key);
+  - each subject key starts with `fp:` or `fqn:`; a test subject with `origin: facts` has no `@` or `#` part (its key equals its declaration key);
   - at least one evidence item whose `source` is neither `history` nor `verdict`, and at most one `verdict` item (§4.4);
   - every `message` and evidence `text` is non-empty and at most 200 UTF-16 code units;
   - `ceiling` only `info` or `warn`, and none when `rule.Descriptor.LevelLocked`;
@@ -436,18 +438,19 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 - `ADeletedTestIsTheSubjectOnBaseAtItsOldPath` (a test deleted from a renamed file: location `base`, `OldPath`) / `ARenamedTestSetsPreviousName`
 - `ARenamedUnfingerprintedTestGetsANewId` (documents §5)
 - `FindingsOrderByRulePathSideLineThenId` / `FindingsWithoutALocationComeLastInTheirRule` (`FindingOrder`, §5.1)
-- `ASessionLineBecomesAWholeLineSpanOnHead`
+- `ASessionLineBecomesAWholeLineSpanOnHead` / `ASessionWithoutALineGivesNoSpan` / `AnAbsoluteSessionPathGivesNoLocation`
+- `ABaseLocationInARenamedFileHasItsHeadPath` (policy path = head path)
 - `ALocationPathMustBeRepoRelative` (`/a`, `a\b`, `./a`, `a/../b`, empty: refused)
 - `EvidenceDataIsFlat` (nested data is refused at construction) / `EvidenceKeysAreWrittenInOrdinalOrder` / `EvidenceRefusesNaNAndInfinity` / `EvidenceKeysAreCamelCase`
 - `ACeilingOnlyLowers` (`PolicyLevels.ApplyCeiling`, every level × `info`, `warn`, none)
-- `ASharedKeyGetsADeclarationDiscriminator` (two tests with one fingerprint; two NUnit overloads) / `AnUnsharedKeyHasNoDeclarationPart` / `AKeySharedAcrossSidesIsNotShared` (deleted and added test with one fingerprint)
+- `ASharedKeyGetsADeclarationDiscriminator` (two tests with one fingerprint; two NUnit overloads) / `AnUnsharedKeyHasNoDeclarationPart` / `AModifiedTestIsNotSharedWithItsOldVersion` / `ADeletedAndAnAddedTestWithOneFingerprintAreShared`
 - `XP005FindingsDifferByEnvironmentAndTarget` (`FindingIds.ForExecution` with two environment keys, and with two targets, gives two IDs each)
 - `AnUndeclaredInputThrows` / `ADeclaredMissingInputIsNull`
 - `ATestVersionRefusesAMissingSide` (base of an added file, head of a deleted one)
 - `DeclarationKeyDropsClassAndCase` (in `Xping.Session.Tests`; escaped `\@` and `\#` kept; `fqn:` keys cut only at `#`)
 - `DeclarationKeysOfAnUnfingerprintedInheritedTestIncludeEachConcreteClass` / `DeclarationKeysOfAFingerprintedTestAreJustTheFingerprint`
 - `NamesAreCutInTheMiddle` / `SentencesAreCutAt200CodeUnits` / `ACutNeverSplitsASurrogatePair` / `ACutNeverSplitsACodeSpan`
-- `ANameWithABacktickGetsALongerFence` (`` Box`1.Holds `` → ``` `` Box`1.Holds `` ```) / `AQuoteCollapsesWhitespaceAndControlCharacters`
+- `ANameWithABacktickGetsALongerFence` (`Box`, a backtick, `1.Holds` gets a two-backtick fence and no padding; a name starting with a backtick gets padding) / `AQuoteCollapsesWhitespaceAndControlCharacters`
 - Harness self-tests, using test-only rules outside the catalog:
   - `EchoRule` (one finding per added test) passes all three checks.
   - `HistoryLoweringRule` (drops a finding when a baseline says it never fails) fails `AssertHistoryInvariant` with a message naming the finding.
@@ -457,6 +460,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
   - `DuplicateIdRule` fails `AssertWellFormed`.
   - `LongMessageRule` fails `AssertWellFormed` on its `message`.
   - `HistoryOnlyEvidenceRule` (a finding whose only evidence is `history`) and `UngatedMediumRule` (`medium` without a ceiling) fail `AssertWellFormed`.
+  - `CaseKeyFactsRule` (a facts subject with a `#` key) fails `AssertWellFormed`; `EchoResultsRule` (one finding per failing execution, `#` keys) passes.
 - `ARuleRunsFromFactsFixturesAlone`: `EchoRule` over a `TestChange` list built from `samples/facts/problem2-hollowed` (Spec 003).
 
 ## 11. Code changes
@@ -487,7 +491,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Placeholder inputs drift.** §7 shapes are guesses at specs not yet written. The owning spec edits them in its own PR, updating this file; rule specs built earlier pick up the change at compile time.
 - **One finding per test may hide detail** a reviewer wants inline (three removed assertions, three lines). Evidence items carry each span, and Spec 035 can show them. Split only if the dataset study (Spec 065) shows a need.
 - **Renaming an unfingerprinted test changes its finding IDs.** Accepted (§5). XP008 nudges teams to add fingerprints.
-- **No `deleted` or `added` change while a test file side wasn't analyzed** (§7.1). On a PR over the file cap, a real deletion goes unreported. Accepted for precision; XPD008 says which files were skipped.
+- **No `deleted` or `added` change while a test file of the same language wasn't analyzed** (§7.1). On a PR over the file cap, or with a same-language file that doesn't parse, a real deletion goes unreported. An author could add such a file on purpose; it shows as XPD008 in the result, and a file that doesn't parse usually doesn't build. Accepted for precision.
 
 ## 13. Implementation phases
 
