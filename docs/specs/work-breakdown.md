@@ -263,7 +263,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
-- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, suppressions/results from head. It drops the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, suppressions/results from head. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -716,8 +716,8 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by finding location; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
-- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
-- In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
+- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Rejected when `.xping.yml` is loaded (Spec 005 §8); Spec 019 never sees such a file. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
+- In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored; checked at load by Spec 005 (§6.1, §8), and applied as `max(base, overlay)` here. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
 - Out: authorship detection (Spec 050) — consumes its output.
@@ -1710,7 +1710,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
   - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
-  - Xping's own step, when Xping still runs: `--config` or `--history-ref` added, `.xping.yml` policy lowered (there is no `--policy` option, Spec 005 §6.7). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
+  - Xping's own step, when Xping still runs: `--history-ref` added, `.xping.yml` policy lowered (there are no `--config` or `--policy` options, Spec 005 §3, §6.7). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 

@@ -39,10 +39,10 @@ Rules of thumb behind every choice: **a typo must never silently disable blockin
 ## 3. File location
 
 - **The file** is `<repo root>/.xping.yml`. The repo root is `git rev-parse --show-toplevel`; outside a git repo, the current directory.
-- **`--config <path>`** replaces it. Relative to the current directory. Kept for tests and unusual layouts; the pipeline file that passes it is itself under CODEOWNERS and watched by XP010 (Spec 086).
-- **Missing file**: the default path missing means all defaults, no diagnostic. An explicit `--config` that doesn't exist is an error (exit 2).
+- **No `--config` option.** The path can't be changed (Q25). With an option, a PR could edit its own workflow to pass `--config weak.yml`; the base side would then be read from `base:weak.yml`, which doesn't exist, and the repo's real policy would fall back to the defaults (§10). The existing `--config` option is removed from every command.
+- **Missing file**: all defaults, no diagnostic.
 - **Ignored files** (Q25): every other tracked `.xping.yml` or `.xping.yaml` in the repo, and a root `.xping.yaml`. Each gets `XPD010` (warning) naming the file: "ignored: Xping reads only the root `.xping.yml`; move per-folder policy into `overrides`". Ignored files are never parsed, so their content can't matter. The list of tracked files comes from `git ls-files`; outside a git repo there is no check.
-- **Size**: a file over 256 KiB is an error.
+- **Size**: text over 256 KiB is an error. `Parse` checks it (§11), so it holds for base text from git as well as files.
 
 ## 4. YAML subset
 
@@ -237,8 +237,8 @@ One dialect for every path list: `overrides[].paths`, `suppressions[].path`, `re
 
 Two passes. Every error is a `Diagnostic` with `File` and `Line`; the command reports all of them (at most 20, then "and N more") and exits 2 (`InputError`).
 
-1. **Structure**: the JSON tree from §4 against `schema/config.schema.json` (JsonSchema.Net), embedded in `Xping.Core` from the `schema/` file so the two can't drift. Covers keys, types, enums, ranges, patterns, required keys, `test`/`path` exclusivity, empty lists.
-2. **Meaning**: needs the rule catalog (Spec 004): rule IDs exist; no entry names a locked rule or its category; the overlay check (§6.1); globs (§7); the history ref (§6.4).
+1. **Structure**: the JSON tree from §4 against `schema/config.schema.json` (JsonSchema.Net), embedded in `Xping.Core` from the `schema/` file so the two can't drift. Covers keys, types, enums, ranges, patterns, required keys, `test`/`path` exclusivity, empty lists. Then the checks the schema can't express and that need no catalog: globs (§7) and the history ref (§6.4).
+2. **Catalog**: needs the rule catalog (Spec 004): rule IDs exist; no entry names a locked rule or its category; the overlay check (§6.1). Spec 019 never sees a file that fails these; it doesn't repeat them.
 
 Messages are built by Xping from the failing keyword and location, never JsonSchema.Net's text:
 
@@ -257,7 +257,7 @@ New diagnostic codes, added to `DiagnosticCodes` and `docs/reference/diagnostics
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD008 | `ConfigInvalid` | error | Any error in this section, §3, §4 or §5 (except a newer major). One diagnostic per error. |
+| XPD008 | `ConfigInvalid` | error | Any error in this section, §3 (size), §4 or §5 (except a newer major). One diagnostic per error. |
 | XPD009 | `ConfigKeyIgnored` | warning | A key unknown to this Xping in a file of a newer minor (§5). |
 | XPD010 | `ConfigFileIgnored` | warning | A nested or misnamed config file (§3). |
 | XPD011 | `BaseConfigUnusable` | warning | The base side's file is invalid; defaults are used for that side (§10). |
@@ -273,7 +273,6 @@ Command-line option > file > default, per setting:
 | History branch | `--history-ref` | `history.ref` |
 | Retention | `--retain-days` (`compact`) | `history.retainDays` |
 | Result files | `--results` (any, non-empty, replaces the list) | `results` |
-| Config file | `--config` | — (§3) |
 
 `--history-ref` loses its hard-coded default in `CommonOptions`; the default lives in `XpingConfig.Default` only. Everything else has no command-line option. `ConfigPrecedence` holds these merges, so commands don't each reinvent them.
 
@@ -333,12 +332,12 @@ public sealed record ConfigLoadResult(XpingConfig? Config, IReadOnlyList<Diagnos
 public static class ConfigLoader
 {
     public static ConfigLoadResult Parse(string text, string path);   // pure: no IO, no clock, no env
-    public static ConfigLoadResult Read(string path, bool isExplicit); // file IO, size limit, then Parse
+    public static ConfigLoadResult Read(string path);                  // file IO; a missing file gives the defaults; then Parse
 }
 
 public static class ConfigLocation
 {
-    public static string Resolve(string? explicitPath, string? repoRoot, string currentDirectory);
+    public static string Resolve(string? repoRoot, string currentDirectory);
     public static IReadOnlyList<Diagnostic> IgnoredFiles(IEnumerable<string> trackedPaths);  // XPD010
 }
 
@@ -364,7 +363,7 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 
 - `schema/config.schema.json`: JSON Schema 2020-12, `$id` `urn:xping:schema:config:v1`, `additionalProperties: false` on every object, a `description` on every property, `default` where §6 has one. Listed in `schema/README.md`. Becomes a public contract at the first release, like the other schemas.
 - The schema is the source for the generated `docs/reference/config.md` (Spec 046) (G12). This spec makes the schema complete enough for that; Spec 046 writes the generator.
-- `samples/.xping.yml` is rewritten as a complete, commented file that validates (`init`, Spec 043, can start from it).
+- `samples/.xping.yml` moves to `samples/config/full.xping.yml`, rewritten as a complete, commented file that validates (`init`, Spec 043, can start from it). Named so it doesn't trigger `XPD010` when Xping checks this repo (§3).
 
 ## 13. Decisions
 
@@ -379,7 +378,7 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 | Override choice | Last match wins (C4). |
 | Suppression without reason | Config: exit 2. Inline: diagnostic (C5). |
 | PR sides | §10 (G1, G2). |
-| File location | Repo root, nested files ignored with `XPD010` (G3). |
+| File location | Repo root only, no `--config`, nested files ignored with `XPD010` (G3; review of the spec). |
 | Override vs root order | Flat (§6.1) (G4). |
 | Overlay | Floor at run time; static check against root by scope (§6.1) (G5). |
 | Suppression target | `fp:<value>` or method FQN, exact (G7). |
@@ -391,8 +390,8 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 
 `Xping.Core.Tests/Config`:
 
-- `AMissingDefaultFileGivesTheDefaults` / `AMissingExplicitFileIsAnError` / `AFileOver256KiBIsRefused`
-- `TheSampleConfigIsValid` (`samples/.xping.yml`) / `EveryValidSampleLoads` (`samples/config/valid/`)
+- `AMissingFileGivesTheDefaults` / `TextOver256KiBIsRefused` (through `Parse`, not only `Read`)
+- `TheFullSampleIsValid` (`samples/config/full.xping.yml`) / `EveryValidSampleLoads` (`samples/config/valid/`)
 - `EveryInvalidSampleFailsWhereItSays` (theory over `samples/config/invalid/`; each file's first line is `# expect: <line>:<column> <message substring>`)
 - `AFileWithoutSchemaVersionIsInvalid` / `ANewerMajorIsRefused` / `AnUnknownKeyIsAnErrorWithASuggestion` / `AnUnknownKeyInANewerMinorIsIgnoredWithAWarning` / `AnUnknownLevelIsAnErrorEvenInANewerMinor`
 - `OffNoAndYesStayStrings` / `AQuotedNumberIsNotAnInteger` / `AnEmptyValueIsAnError`
@@ -418,7 +417,7 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 
 - `AnInvalidConfigExitsWithInputError` (`check`, `record`, `compact`, `backfill`)
 - `TheRootConfigIsReadFromASubdirectory`
-- `AMissingExplicitConfigExitsWithInputError`
+- `ThereIsNoConfigOption` (`--config` is a usage error, exit 64)
 - `ANestedConfigIsReportedAndIgnored`
 
 ## 15. Code changes
@@ -430,11 +429,11 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 | `Xping.Core/Xping.Core.csproj` | YamlDotNet, JsonSchema.Net, Microsoft.Extensions.FileSystemGlobbing; the schema as an embedded resource linked from `schema/`. |
 | `Directory.Packages.props` | YamlDotNet, Microsoft.Extensions.FileSystemGlobbing (JsonSchema.Net is already there). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD008–XPD011. |
-| `Xping.Cli/Commands/CommonOptions.cs` | `--config` without a default (§3); `--history-ref` without a default (§9). |
-| `Xping.Cli` | Config resolution and loading before each command that takes `--config` runs (today `check`, `record`, `compact`, `backfill`): diagnostics to stderr, exit 2 on error, `XPD010` from `git ls-files`. A small git helper (`rev-parse --show-toplevel`, `ls-files`); Spec 011 may absorb it. |
+| `Xping.Cli/Commands/CommonOptions.cs`, commands | Remove `--config` (§3); `--history-ref` without a default (§9). |
+| `Xping.Cli` | Config resolution and loading before each command that reads config runs (today `check`, `record`, `compact`, `backfill`): diagnostics to stderr, exit 2 on error, `XPD010` from `git ls-files`. A small git helper (`rev-parse --show-toplevel`, `ls-files`); Spec 011 may absorb it. |
 | `Xping.Session/Models/Environments/SessionEnvironment.cs`, `Xping.Providers.Abstractions/Environment/EnvironmentDetectorOptions.cs` | Comments: the override comes from `--env` only (§6.7). |
-| `samples/.xping.yml`, `samples/config/` | Rewritten sample; valid and invalid fixtures. |
-| `docs/specs/work-breakdown.md`, `docs/specs/foundations/001-session-schema.md` | Done with this spec: Spec 005 link; Spec 019 "last matching override wins"; Spec 024 and Spec 001 `--env` only; Spec 025 fixed thresholds; Spec 086 no `--policy`. |
+| `samples/.xping.yml` → `samples/config/full.xping.yml`, `samples/config/` | Moved and rewritten sample; valid and invalid fixtures. |
+| `docs/specs/work-breakdown.md`, `docs/specs/foundations/001-session-schema.md`, `docs/specs/foundations/004-findings-and-rule-contract.md` | Done with this spec: Spec 005 link; Spec 019 "last matching override wins" and config errors owned by Spec 005; Spec 004 §3.2 likewise; Spec 024 and Spec 001 `--env` only; Spec 025 fixed thresholds; Spec 086 no `--policy`. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 
@@ -452,16 +451,17 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Unknown rule IDs are errors.** A file naming XP011 fails on a CLI that doesn't know XP011. Accepted for the same reason; it catches typos like `XP011` for `XP001` that the pattern can't.
 - **First PR with a custom `history.ref`** reads the default ref until merged (§10). Harmless: there is no history yet.
 - **Overlay check by scope** (§6.1) is a judgement call between Q18's "lower is an error" and usable broad entries. Revisit if teams find it confusing.
+- **Changing `history.window`** (say 100 → 50) between compactions: how stats already folded with the old N are trimmed or regrown isn't defined here. Owned by Spec 006 (format) and Spec 041 (compact).
 - **JsonSchema.Net error shapes** change between majors; the message builder depends on keyword names only, and the invalid-sample theory pins every message.
 
 ## 17. Implementation phases
 
 Built on `feat/spec-005-config` off `main`, one branch per phase (`phase/spec-005-config/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow).
 
-Phase 2 needs Spec 004 phase 1 (`PolicyLevel`, `RuleCategory`, `RuleCatalog`) merged into `main`. Phase 1 represents levels and categories as validated strings in a private shape and switches to Spec 004's types in phase 2; rule IDs are checked by pattern only.
+Every phase needs Spec 004 phase 1 (`PolicyLevel`, `RuleCategory`, `RuleCatalog`) merged into `main`, so the model uses Spec 004's types from the start. That phase is small and depends on nothing. Phase 1 checks rule IDs by pattern only; phase 2 checks them against the catalog.
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Loader and schema | `1-loader` | §3 resolution (pure), §4, §5, §6 structure, §7, §8 structure pass and messages, §11 model and `Parse`/`Read`, §12 schema, samples, XPD008–XPD010. | All `Xping.Core.Tests/Config` tests not marked phase 2; `ConfigLocation` tests. | — |
-| 2. Catalog checks and sides | `2-semantics` | §8 meaning pass (rule IDs, locked rules, overlay check), §9 `ConfigPrecedence`, §10 `ConfigSides`, XPD011. | Phase 2 tests. | 1, Spec 004 phase 1 |
-| 3. CLI wiring | `3-cli` | §3 in the CLI (repo root, `git ls-files`), `CommonOptions` changes, loading before each command, exit 2. | `Xping.Cli.IntegrationTests` tests. | 1 |
+| 1. Loader and schema | `1-loader` | §3 resolution (pure), §4, §5, §6 structure, §7, §8 pass 1 and messages, §11 model and `Parse`/`Read`, §12 schema, samples, XPD008–XPD010. | All `Xping.Core.Tests/Config` tests not marked phase 2; `ConfigLocation` tests. | Spec 004 phase 1 |
+| 2. Catalog checks and sides | `2-semantics` | §8 pass 2 (rule IDs, locked rules, overlay check), §9 `ConfigPrecedence`, §10 `ConfigSides`, XPD011. | Phase 2 tests. | 1, Spec 004 phase 1 |
+| 3. CLI wiring | `3-cli` | §3 in the CLI (repo root, `git ls-files`), removing `--config`, `--history-ref` default, loading before each command, exit 2. | `Xping.Cli.IntegrationTests` tests. | 1 |
