@@ -100,10 +100,11 @@ public sealed partial class FactsFixtureTests
             }
         }
 
+        // Dot-files are OS metadata (.DS_Store) that git ignores, so they never reach a commit.
         string[] stray =
         [
             .. Directory.GetFiles(Path.Combine(FactsFixtures.Directory, fixture), "*", SearchOption.AllDirectories)
-                .Where(f => Path.GetFileName(f) != "facts.json")
+                .Where(f => Path.GetFileName(f) != "facts.json" && !Path.GetFileName(f).StartsWith('.'))
                 .Select(Path.GetFullPath)
                 .Where(f => !used.Contains(f)),
         ];
