@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Core.Facts;
+using Xping.Core.Rules;
+using Xping.Core.Rules.Inputs;
 using Xping.Session.Identity;
 using Xping.Session.Models.Executions;
 
@@ -31,10 +34,10 @@ public enum SubjectOrigin
 /// A finding about one test (Spec 004 §4.1). Built only by its <c>From</c> methods, so every rule
 /// fills it the same way.
 /// </summary>
-/// <remarks>TODO(spec): <c>From(TestChange)</c> for facts findings (Spec 004 phase 2).</remarks>
 public sealed record TestSubject : FindingSubject
 {
-    private TestSubject(
+    // Internal, not private, only so the rule harness's self-tests can build a malformed subject.
+    internal TestSubject(
         string key,
         SubjectOrigin origin,
         string name,
@@ -70,6 +73,30 @@ public sealed record TestSubject : FindingSubject
 
     /// <inheritdoc />
     internal override string Anchor => Key;
+
+    /// <summary>
+    /// The subject of a facts finding: the declaration key of the change's subject version (the new
+    /// one, or the old one for a deleted test) and its declaring name. Sets the previous name when the
+    /// paired old version had another name.
+    /// </summary>
+    /// <param name="change">The test change.</param>
+    /// <returns>The subject.</returns>
+    public static TestSubject From(TestChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        TestFacts test = change.Subject.Test;
+        string? previousName = change is { Old: { } old, New: not null }
+            && !string.Equals(old.Test.Name, test.Name, StringComparison.Ordinal)
+            ? old.Test.Name
+            : null;
+        return new TestSubject(
+            DeclarationKeys.Subject(test),
+            SubjectOrigin.Facts,
+            test.Name,
+            test.Fingerprint,
+            caseId: null,
+            previousName);
+    }
 
     /// <summary>The subject of a results finding: the stored execution key and the run name.</summary>
     /// <param name="execution">The execution.</param>

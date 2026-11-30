@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Xping.Core.Rules;
+using Xping.Core.Rules.Inputs;
 
 namespace Xping.Core.Findings;
 
@@ -29,7 +32,6 @@ public sealed record FindingId
 }
 
 /// <summary>Builds finding IDs (Spec 004 §5).</summary>
-/// <remarks>TODO(spec): <c>ForTest</c> with the shared-key part (Spec 004 phase 2).</remarks>
 public static class FindingIds
 {
     /// <summary>The prefix of every finding ID.</summary>
@@ -37,6 +39,43 @@ public static class FindingIds
 
     private const string FilePrefix = "file:";
     private const int HexLength = 16;
+
+    /// <summary>
+    /// The ID of a facts finding, anchored on <paramref name="version"/>'s declaration key. When
+    /// another distinct subject version among <paramref name="changes"/> has the same declaration
+    /// key, the discriminator starts with <c>side|path|name|n</c> (§4.1, shared key).
+    /// </summary>
+    /// <param name="ruleId">The rule ID.</param>
+    /// <param name="version">The subject version (<see cref="TestChange.Subject"/>).</param>
+    /// <param name="changes">The context's test changes.</param>
+    /// <param name="ruleDiscriminator">The rule's own part; null or empty for none.</param>
+    /// <returns>The ID.</returns>
+    public static FindingId ForTest(
+        string ruleId,
+        TestVersion version,
+        IReadOnlyList<TestChange> changes,
+        string? ruleDiscriminator)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(changes);
+
+        string key = DeclarationKeys.Subject(version.Test);
+        string self = DeclarationPart(version);
+        bool shared = changes.Any(change =>
+        {
+            TestVersion other = change.Subject;
+            return string.Equals(DeclarationKeys.Subject(other.Test), key, StringComparison.Ordinal)
+                && !string.Equals(DeclarationPart(other), self, StringComparison.Ordinal);
+        });
+
+        string? discriminator = (shared, string.IsNullOrEmpty(ruleDiscriminator)) switch
+        {
+            (false, _) => ruleDiscriminator,
+            (true, true) => self,
+            (true, false) => self + "\n" + ruleDiscriminator,
+        };
+        return Build(ruleId, key, discriminator);
+    }
 
     /// <summary>The ID of a results finding (XP005), keyed by the execution key.</summary>
     /// <param name="ruleId">The rule ID.</param>
@@ -77,6 +116,16 @@ public static class FindingIds
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(ruleId + "\n" + anchor + "\n" + discriminator));
         return Prefix + Convert.ToHexStringLower(hash, 0, HexLength / 2);
     }
+
+    // One string per distinct subject version: the side, the path on that side, the name and the
+    // position among same-named declarations there. No line numbers, so the ID survives line moves.
+    private static string DeclarationPart(TestVersion version) =>
+        string.Join(
+            '|',
+            version.Side == LocationSide.Head ? "head" : "base",
+            version.Path,
+            version.Test.Name,
+            version.Ordinal.ToString(CultureInfo.InvariantCulture));
 
     private static FindingId Build(string ruleId, string anchor, string? discriminator)
     {

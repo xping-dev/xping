@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Core.Facts;
+using Xping.Core.Rules.Inputs;
 using Xping.Session.Models.Executions;
 
 namespace Xping.Core.Findings;
@@ -84,6 +85,23 @@ public sealed record FindingLocation
             ? new Span { Line = line, Column = 1, EndLine = line + 1, EndColumn = 1 }
             : null;
         return new FindingLocation(source.File, LocationSide.Head, span);
+    }
+
+    /// <summary>
+    /// The location of a test declaration: its span on its side, at the path on that side. A base
+    /// location in a renamed file carries the file's head path.
+    /// </summary>
+    /// <param name="version">The test version.</param>
+    /// <returns>The location.</returns>
+    public static FindingLocation From(TestVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        string? headPath = version.Side == LocationSide.Base
+            && version.File.Status == FileChangeStatus.Renamed
+            && !string.Equals(version.Path, version.File.Path, StringComparison.Ordinal)
+            ? version.File.Path
+            : null;
+        return new FindingLocation(version.Path, version.Side, version.Test.Span, headPath);
     }
 
     private static void RequireSpan(Span span, string parameterName)
