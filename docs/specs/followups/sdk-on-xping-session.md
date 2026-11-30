@@ -4,7 +4,7 @@
 
 ## What Xping.Session already provides (2.0.0-alpha.1, netstandard2.0)
 
-- **Public:** the model (`TestSession`, `TestExecution`, `TestIdentity`, `EnvironmentInfo`, statistics, PR context), the builders, `SessionSchema`, `SessionProducer`, `SessionDocument` (reads v0 and v1), `XpingSerializerOptions`, `IXpingSerializer`, the identity helpers (`IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, `IdentityAliases`; Spec 002). The SDK builds identities with `TestIdentityBuilder` directly.
+- **Public:** the model (`TestSession`, `TestExecution`, `TestIdentity`, `EnvironmentInfo`, statistics, PR context), the builders, `SessionSchema`, `SessionProducer`, `SessionDocument` (reads schema major 1 only; pilot SDK files are not read), `XpingSerializerOptions`, `IXpingSerializer`, the identity helpers (`IdentityKeys`, `Fingerprints`, `FingerprintAttributes`, `FingerprintMarkers`, `IdentityAliases`; Spec 002). The SDK builds identities with `TestIdentityBuilder` directly.
 - **Internal (exposed to this repository only through `InternalsVisibleTo`):** the store (`ILocalSessionStore`, `LocalSessionStore`, `JsonSessionStore`, retention, path resolution), `XpingJsonSerializer`, `MessageNormaliser`, stack-frame helpers.
 
 `InternalsVisibleTo` across repositories is not an option: the SDK needs a public surface.
