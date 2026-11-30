@@ -1,6 +1,6 @@
 ---
 spec: "003"
-status: draft
+status: ready
 depends_on: ["002"]
 ---
 
@@ -52,7 +52,8 @@ side:           analysis, notAnalyzedReason?, tests[]
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
-- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, the non-literal fingerprint diagnostic from Spec 012).
+- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, the non-literal fingerprint diagnostic from Spec 012, XPD008 for a side that wasn't analyzed).
+- **Diagnostic JSON**: `Xping.Core/Diagnostics/Diagnostic` written as `{ code, severity, message, file?, line? }`, severity `info | warning | error`. In `fileFacts.diagnostics`, `file` is never written: it is the file's `path`. `changeSetFacts.diagnostics` holds diagnostics not tied to one file, and writes `file` when there is one.
 
 ### 3.2 Test facts
 
@@ -61,7 +62,7 @@ One entry per test **declaration** in one version of one file.
 | Field | Holds |
 |---|---|
 | `name` | The canonical name of the method where it is declared: Spec 002 §4 for .NET (`Namespace.Class.Method`, open generics in arity form), Spec 002 §4.5 for other languages (the run name as that language's JUnit reporters print it). The analyzer builds it with `TestNames.Build` or its language's equivalent; nothing here is language-specific. |
-| `concreteClasses` | For a test in an abstract or base class: the run names of the classes it runs on that are **declared in the same file** (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
+| `concreteClasses` | For a test in an abstract or base class: the classes it runs on that are **declared in the same file**, each as the class part of a run name (`Acme.Tests.DerivedA`, closed generics as runners print them, `IntTests`; Spec 002 §4.3–§4.4), without the method. Spec 004's `MethodKeys` appends `.<method>` (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
 | `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, or not a literal (Spec 012). |
 | `parameterized` | `true` when the test takes cases (theory, `TestCase`, `DataRow`, `parametrize`, `it.each`). Absent otherwise. |
 | `framework` | `xunit | nunit | mstest | junit4 | junit5 | pytest | unittest | jest | vitest | mocha`. Open set. |
@@ -232,7 +233,7 @@ public sealed record SourceFilePair(
 
 ### 6.4 String normalization
 
-`ExpectedValues.String(string decoded)` and `ExpectedValues.Char(string decoded)` write a literal's **decoded** value (the analyzer undoes its language's quoting, verbatim and raw strings, escapes and implicit concatenation of adjacent literals) in one form: `"…"` for strings, `'…'` for chars, with `\` and the quote escaped and control characters as `\n`, `\r`, `\t`, `\uXXXX` (Spec 002 §5.2's quoting). Python and JavaScript have no char type: their one-character strings are strings. A literal the analyzer can't decode (an interpolated string with holes) is not a literal: it falls back to tokens (§3.3).
+`ExpectedValues.String(string decoded)` and `ExpectedValues.Char(string decoded)` write a literal's **decoded** value (the analyzer undoes its language's quoting, verbatim and raw strings, escapes and implicit concatenation of adjacent literals) in one form: `"…"` for strings, `'…'` for chars, with `\` and the quote escaped and control characters as `\n`, `\r`, `\t`, `\uxxxx` in lowercase hex (Spec 002 §5.2's quoting). One implementation: `CaseIds`' private quoting moves to a public `QuotedText.Append(StringBuilder, string, char quote)` in `Xping.Session/Identity`, and both `CaseIds` and `ExpectedValues` call it, so the two forms can't drift. Python and JavaScript have no char type: their one-character strings are strings. A literal the analyzer can't decode (an interpolated string with holes) is not a literal: it falls back to tokens (§3.3).
 
 ## 7. Inline suppressions
 
@@ -246,7 +247,7 @@ public void Refunds() { … }
 - **Syntax**: a line comment in the language's style whose text, trimmed, is `xping:ignore`, whitespace, one or more rule IDs (`XPnnn`) separated by `,` and optional whitespace, then `:` and the reason. Lowercase `xping:ignore`, like `xping:fp` (Spec 002 §6.2); the pre-spec's `xping-ignore` is renamed. Block comments don't count.
 - **Placement**: directly above the test declaration (only comments, attributes, annotations or decorators between, as for `xping:fp`), or anywhere inside the test's body. Either way it applies to the **whole test**. Placed elsewhere, it is not a suppression.
 - **Fact**: `suppressions[] { rules[], reason?, span }`. `reason` is absent when the comment has none; Spec 019 then rejects the suppression with a diagnostic (the reason is mandatory, pre-spec §11), but the fact is still recorded so the rejection can point at it.
-- `InlineSuppressions.Parse(string commentText)` is the one parser; which comments sit above or inside a test is each analyzer's job.
+- `InlineSuppressions.Parse(string commentText)` is the one parser. Like `FingerprintMarkers.ParseComment` (Spec 002 §6.2) it takes the whole comment, delimiter included (`// xping:ignore …`), and accepts the same line comment starts (`//`, `#`, `--`). It returns the rules and reason, or null when the comment isn't a suppression. Which comments sit above or inside a test is each analyzer's job.
 - A deleted test has no new version to carry a comment: suppressing XP003 for a deletion goes in `.xping.yml` (Spec 005). Findings not tied to a test (XP010) likewise.
 
 ## 8. Diagnostics
@@ -294,7 +295,7 @@ Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from re
 - `TheFixturesUseEveryField`: every property and every **closed** enum value of the model appears in at least one fixture, so a field added without a fixture fails the build. Open-set values (§2) are not enumerated.
 - `AnOpenSetValueSurvivesARoundTrip` (`language: go`) / `AnUnknownClosedEnumValueReadsAsAbsent`
 - `CancellationStopsTheRunInsteadOfFailingAFile`
-- `EveryFixtureMatchesItsSource`: each fixture's spans fall inside its source files and each `text` is the source at that span (§2)
+- `EveryFixtureMatchesItsSource`: each fixture's spans fall inside its source files and each `text` is the source at that span after §2's collapsing and cut
 - `IdenticalBodiesHashAlike` / `TokenBoundariesChangeTheHash` (`["ab","c"]` vs `["a","bc"]`)
 - `IdenticalTokensScoreOne` / `ShinglesAreRunsOfFour` / `AShortBodyIsOneShingle` / `AnEmptyBodyScoresZero` / `TheScoreIsSymmetric` / `RepeatedShinglesCountOnce`
 - `DirectionFollowsTheRole` (every row of §6.2; tolerance 0.001 → 0.5 is looser, ratio 500) / `AnUnchangedValueIsSameEvenAtZero` (tolerance and `minCount` 0 → 0) / `ALoosenedZeroToleranceHasNoRatio` / `BoundsHaveADirectionButNoRatio` / `AChangedExactCountIsChangedNotLooser`
@@ -308,9 +309,10 @@ Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from re
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Facts` | New: the model of §3 (`ChangeSetFacts`, `FileFacts`, `FactsSide`, `TestFacts`, `AssertionFact`, …), `IStaticAnalyzer`, `SourceFilePair`, `FileChangeStatus`, `FactsJson`, `BodyHash`, `BodySimilarity`, `NumericParameters`, `ExpectedValues`, `InlineSuppressions`. |
+| `Xping.Core/Facts` | New: the model of §3 (`ChangeSetFacts`, `FileFacts`, `FactsSide`, `TestFacts`, `AssertionFact`, …), `Span` (§2; Spec 004's locations and `FingerprintUse` use it), `IStaticAnalyzer`, `SourceFilePair`, `FileChangeStatus`, `FactsJson`, `BodyHash`, `BodySimilarity`, `NumericParameters`, `ExpectedValues`, `InlineSuppressions`. |
 | `Xping.Core/Diagnostics` | XPD008; `docs/reference/diagnostics.md`. |
-| `Xping.Analyzers.CSharp`, `.TreeSitter` | The static stubs implement `IStaticAnalyzer`, returning `notAnalyzed`/`unsupportedLanguage` until Specs 012 and 072–074 land. |
+| `Xping.Session/Identity` | `QuotedText`, taken out of `CaseIds` (§6.4). No behaviour change; the `CaseIds` tests cover it. |
+| `Xping.Analyzers.CSharp`, `.TreeSitter` | The static stub classes become sealed classes implementing `IStaticAnalyzer`, `Languages` `["csharp"]` and `[]`, returning `notAnalyzed`/`unsupportedLanguage` until Specs 012 and 072–074 land. `FileExtensions` is deleted: mapping extensions to languages is Spec 011's. Their tests change to match. |
 | `samples/facts/` | §9; `samples/README.md` lists them. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
