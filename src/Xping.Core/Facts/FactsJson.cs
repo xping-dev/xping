@@ -112,7 +112,16 @@ public static class FactsJson
             if (property.PropertyType == typeof(bool))
                 property.ShouldSerialize = static (_, value) => value is true;
             else if (property.PropertyType != typeof(string) && typeof(IEnumerable).IsAssignableFrom(property.PropertyType))
-                property.ShouldSerialize = static (_, value) => value is ICollection { Count: > 0 };
+                property.ShouldSerialize = static (_, value) => HasItems(value);
         }
     }
+
+    // Any IEnumerable, not only ICollection: a list the caller passed as it was (BodyFacts.Tokens
+    // isn't rebuilt by the canonical form) may be, say, an ArraySegment, and must still be written.
+    private static bool HasItems(object? value) => value switch
+    {
+        ICollection collection => collection.Count > 0,
+        IEnumerable items => items.Cast<object?>().Any(),
+        _ => false,
+    };
 }

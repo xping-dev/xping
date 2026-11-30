@@ -144,6 +144,23 @@ public sealed class FactsJsonTests
     }
 
     [Fact]
+    public void BodyTokensOfAnyListTypeAreWritten()
+    {
+        string[] tokens = ["x", "Assert", ".", "True", "(", "$", ")", ";"];
+        IReadOnlyList<string> segment = new ArraySegment<string>(tokens, 1, tokens.Length - 1);
+        TestFacts test = new()
+        {
+            Name = "A.B.C",
+            Span = FactsSamples.At(1),
+            Body = new BodyFacts { Hash = BodyHash.Of(segment), Tokens = segment },
+        };
+
+        TestFacts read = FactsJson.Read(FactsJson.Write(FactsSamples.OneTest(test))).Files[0].New!.Tests[0];
+
+        Assert.Equal(segment, read.Body!.Tokens);
+    }
+
+    [Fact]
     public void QuotedSourceIsWrittenRawExceptOutsideTheBmp()
     {
         const string text = "Assert.Equal(\"<é>\", \"🎉\");";
