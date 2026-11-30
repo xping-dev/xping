@@ -230,7 +230,7 @@ Define what a rule is, what it receives and what it returns, so rules stay small
 - Starting point: `Xping.Core/Rules/RuleIds.cs`; `Triage/Model/Finding` (old flaky finding, different shape).
 
 ### Dependencies
-001, 002, 003. Baseline shape from 006 (interface only). Placeholder input shapes for 008, 011, 017, 023, 025, 033.
+001, 002, 003. (It also defines placeholder input shapes that later specs own and refine; see Scope.)
 
 ### Architectural decisions
 - XP005 is a finding (decided in the spec file): its verdict is the message plus a `triageVerdict` evidence item, so one pipeline.
@@ -341,7 +341,7 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 - In: versioning (Q22, decided). `schemaVersion` is `major.minor`.
   - Within a major: additions only (optional fields, rule IDs, evidence kinds, enum values, diagnostics); the minor goes up. Readers ignore unknown fields and evidence kinds and accept unknown enum values.
   - Removing, renaming or retyping a field, or changing what a field means, is a new major and a new schema file, shipped only with a CLI major version. The CLI writes only the latest major.
-  - Every finding carries generic fields that are enough to show it: `ruleId`, `slug`, `category`, `level`, `message`, `location`. Rule-specific numbers go in `evidence[].data` keyed by `kind`, so an old reader can show a rule it doesn't know.
+  - Every finding carries generic fields that are enough to show it: `ruleId`, `slug`, `category`, `level`, `message`, `locations` (may be empty: XP005 on a test with no source file, Spec 004 §4.2). Rule-specific numbers go in `evidence[].data` keyed by `kind`, so an old reader can show a rule it doesn't know.
 - In: the `IReporter` contract.
 - In: `CheckResult` JSON is self-contained, so `xping comment --from` (Spec 051) can render the comment from the file alone. Readers treat a file from another job as untrusted.
 - Out: the reporters themselves (Specs 034–037).
