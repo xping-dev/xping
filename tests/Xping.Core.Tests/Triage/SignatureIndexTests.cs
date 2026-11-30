@@ -34,7 +34,7 @@ public sealed class SignatureIndexTests
             Failing("Beta", "disk full", Stored("00000000000000aa")));
 
         string key = Assert.Single(index.Keys);
-        Assert.Equal(["fp-Alpha", "fp-Beta"], index.GroupFor(key)!.Fingerprints);
+        Assert.Equal(["fp:Alpha", "fp:Beta"], index.GroupFor(key)!.Fingerprints);
         Assert.Equal("00000000000000aa", index.GroupFor(key)!.Signature.Hash);
     }
 

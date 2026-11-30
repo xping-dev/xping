@@ -344,11 +344,12 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "The join key for history. Stored.",
+          "description": "The join key for history. Stored, never recomputed. 'fp:' esc(fingerprint) ['@' esc(concreteClass)] ['#' caseId] when fingerprinted, else 'fqn:' esc(runName) ['#' caseId], where esc escapes '\\', '@' and '#' with '\\' and the run name is concreteClass + '.' + method when concreteClass is set, else fullyQualifiedName. Compared ordinal.",
           "minLength": 1
         },
         "keyKind": {
           "type": "string",
+          "description": "'fingerprint' for 'fp:' keys, 'fqn' for 'fqn:' keys.",
           "enum": [
             "fingerprint",
             "fqn"
@@ -356,20 +357,20 @@
         },
         "fingerprint": {
           "type": "string",
-          "description": "[TestFingerprint] value, as written."
+          "description": "The test's fingerprint marker value, trimmed. An opaque string compared ordinal, never case-folded. Absent when missing or blank."
         },
         "fullyQualifiedName": {
           "type": "string",
-          "description": "Namespace.Class.Method, as written by the producer.",
+          "description": "Canonical Namespace.Class.Method, no arguments, of the method where it is declared (the base class for an inherited test). The class it ran on when the producer can't tell.",
           "minLength": 1
         },
         "concreteClass": {
           "type": "string",
-          "description": "The class the test ran on, when it differs from the declaring class."
+          "description": "Canonical name of the class the test ran on, set only when it differs from the declaring class (inherited tests)."
         },
         "caseId": {
           "type": "string",
-          "description": "One case of a parameterized test."
+          "description": "Canonical case ID of one case of a parameterized test. Absent for tests without parameters and for cases demoted to the method key."
         },
         "caseIdSource": {
           "type": "string",
@@ -402,6 +403,11 @@
             }
           },
           "additionalProperties": false
+        },
+        "indistinct": {
+          "type": "boolean",
+          "description": "True when two different tests in the session share this key and the run-level case resolution couldn't split them (cases with only custom names). History keeps no record of such executions. Absent otherwise; never false.",
+          "const": true
         }
       },
       "additionalProperties": false

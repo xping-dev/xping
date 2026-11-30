@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): NUnit 4.6.1 with NUnit3TestAdapter 6.3.1 through VSTest, JunitXml.TestLogger 8.1.0, en-US. -->
+<testsuites>
+  <testsuite name="NUnit4.dll">
+    <testcase classname="Acme.Shop.Tests.PlainTests" name="Adds" />
+    <testcase classname="Acme.Shop.Tests.PlainTests" name="Method_With_Underscores" />
+    <testcase classname="Acme.Shop.Tests.PlainTests" name="Overloaded" />
+    <testcase classname="Acme.Shop.Tests.PlainTests" name="Overloaded(1)" />
+    <testcase classname="Acme.Shop.Tests.Outer+Inner" name="InnerTest" />
+    <testcase classname="Acme.Shop.Tests.Outer+Inner+Deeper" name="DeeperTest" />
+    <testcase classname="Acme.Shop.Tests" name="GenericFixture&lt;Int32&gt;.GenericFixtureTest" />
+    <testcase classname="Acme.Shop.Tests" name="GenericFixture&lt;String&gt;.GenericFixtureTest" />
+    <testcase classname="Acme.Shop.Tests.IntTests" name="GenericBaseTest" />
+    <testcase classname="Acme.Shop.Tests.DerivedA" name="InheritedTest" />
+    <testcase classname="Acme.Shop.Tests.DerivedB" name="InheritedTest" />
+    <testcase classname="Acme.Shop.Tests.ConcreteBase" name="ConcreteBaseTest" />
+    <testcase classname="Acme.Shop.Tests.ConcreteDerived" name="ConcreteBaseTest" />
+    <testcase classname="Acme.Shop.Tests.DisplayNameTests" name="CheckoutWorks" />
+    <testcase classname="Acme.Shop.Tests.DisplayNameTests" name="Custom name" />
+    <testcase classname="Acme.Shop.Tests.DisplayNameTests" name="PricedItem_qty(2,&quot;b&quot;)" />
+    <testcase classname="Acme.Shop.Tests.DisplayNameTests" name="PricedItem(3,&quot;c&quot;)" />
+    <testcase classname="Acme.Shop.Tests.PartialTests" name="TestInPartA" />
+    <testcase classname="Acme.Shop.Tests.PartialTests" name="TestInPartB" />
+    <testcase classname="Acme.Shop.Tests.FileScoped.FileScopedTests" name="Works" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Ints(1)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Ints(-3)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(10.5d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(0.1d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(1E+20.0d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(-0.0d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(double.NaN)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Decimals(10.5m)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="DecimalFromString(&quot;10.5&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Bools(True)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Bools(False)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Nulls(null)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Chars('a')" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;hello world&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;say \&quot;hi\&quot;&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;a,b&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;x)y&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Strings(&quot;line1\nline2&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="LongTails(&quot;pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp_tailX&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="LongTails(&quot;pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp_tailY&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Enums(Red)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Arrays([1, 2, 3])" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Arrays([1, 2, 3, 4, 5, ...])" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="ArraysInline([1, 2, 3])" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Dates(01/15/2024 10:30:00)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="DatesFromString(&quot;2024-01-15T10:30:00&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Customers([Acme.Shop.Tests.Customer])" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Customers([Customer(7, Ann)])" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Multi(1,&quot;two&quot;,3.5d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Int32&gt;(1)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;String&gt;(&quot;s&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Double&gt;(1.5d)" />
+  </testsuite>
+</testsuites>

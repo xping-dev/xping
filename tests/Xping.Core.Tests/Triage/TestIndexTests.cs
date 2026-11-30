@@ -12,7 +12,7 @@ namespace Xping.Core.Tests.Triage;
 public sealed class TestIndexTests
 {
     private const string Subject = "Alpha";
-    private const string SubjectFingerprint = "fp-Alpha";
+    private const string SubjectFingerprint = "fp:Alpha";
 
     /// <summary>
     /// Builds a window in which <see cref="Subject"/> ran in the newest <paramref name="presentIn"/>
@@ -90,7 +90,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestSessionFactory.Context(TestSessionFactory.Session(0, "Stable")).Tests;
 
-        Assert.Empty(index.VerdictRunsOf("fp-Nobody"));
+        Assert.Empty(index.VerdictRunsOf("fp:Nobody"));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class TestIndexTests
         TestIndex index = TestIndex.Build(Window(total: 20, presentIn: 5, attempts: 4));
 
         Assert.Equal(0.25, index.RunFrequencyOf(SubjectFingerprint));
-        Assert.Equal(1.0, index.RunFrequencyOf("fp-Stable"));
+        Assert.Equal(1.0, index.RunFrequencyOf("fp:Stable"));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestIndex.Build(Window(total: 20, presentIn: 10, attempts: 1));
 
-        Assert.Equal(0, index.RunFrequencyOf("fp-NeverRan"));
+        Assert.Equal(0, index.RunFrequencyOf("fp:NeverRan"));
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestIndex.Build(Window(total: 20, presentIn: 10, attempts: 1));
 
-        Assert.Equal(-1, index.OldestVerdictSessionOf("fp-NeverRan"));
+        Assert.Equal(-1, index.OldestVerdictSessionOf("fp:NeverRan"));
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestIndex.Build(Window(total: 20, presentIn: 10, attempts: 1));
 
-        Assert.Equal(0, index.SessionsRunIn("fp-NeverRan"));
+        Assert.Equal(0, index.SessionsRunIn("fp:NeverRan"));
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestIndex.Build(Window(total: 20, presentIn: 10, attempts: 1));
 
-        Assert.Empty(index.RunsOf("fp-NeverRan"));
+        Assert.Empty(index.RunsOf("fp:NeverRan"));
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class TestIndexTests
     {
         TestIndex index = TestIndex.Build(Window(total: 6, presentIn: 6, attempts: 2));
 
-        Assert.Equal(0, index.BlockingRateOf("fp-NeverRan"));
+        Assert.Equal(0, index.BlockingRateOf("fp:NeverRan"));
     }
 
     // ---------------------------------------------------------------------------------------

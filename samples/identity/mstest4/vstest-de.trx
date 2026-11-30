@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): the run of vstest.trx in de-DE (LANG=de_DE.UTF-8).
+     Only the cases whose arguments are numbers or dates. -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testName="Doubles (10,5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (0,1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (1E+20)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (-0)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Doubles (NaN)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles" /></UnitTestResult>
+    <UnitTestResult testName="Decimals (10,5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Decimals" /></UnitTestResult>
+    <UnitTestResult testName="Dates (15.01.2024 10:30:00)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Dates" /></UnitTestResult>
+    <UnitTestResult testName="Multi (1,&quot;two&quot;,3,5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Multi" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (&quot;s&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod (1,5)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod" /></UnitTestResult>
+  </Results>
+</TestRun>

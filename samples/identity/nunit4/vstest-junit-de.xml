@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): the run of vstest-junit.xml in de-DE (LANG=de_DE.UTF-8).
+     Only the culture-sensitive cases: numbers, dates and GUIDs. NUnit formats them invariantly, so they match the en-US run. -->
+<testsuites>
+  <testsuite name="NUnit4.dll">
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Ints(1)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Ints(-3)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(10.5d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(0.1d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(1E+20.0d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(-0.0d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Doubles(double.NaN)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Decimals(10.5m)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="DecimalFromString(&quot;10.5&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Dates(01/15/2024 10:30:00)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="DatesFromString(&quot;2024-01-15T10:30:00&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="Multi(1,&quot;two&quot;,3.5d)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Int32&gt;(1)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;String&gt;(&quot;s&quot;)" />
+    <testcase classname="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Double&gt;(1.5d)" />
+  </testsuite>
+</testsuites>

@@ -189,7 +189,7 @@ public sealed class FailureModeProviderTests
         Assert.Single(
             candidates,
             c => c.Subject is FindingSubject.SingleTest test &&
-                 test.Test.TestFingerprint == $"fp-{name}");
+                 test.Test.TestFingerprint == $"fp:{name}");
 
     /// <summary>
     /// Builds sessions in which one test fails in the newest <paramref name="failing"/> of them.
@@ -630,7 +630,7 @@ public sealed class FailureModeProviderTests
         Assert.Equal(3, evidence.MemberCount);
         Assert.Equal(3, evidence.MaxTestsInOneSession);
         Assert.Equal(
-            ["fp-Alpha", "fp-Beta", "fp-Gamma"],
+            ["fp:Alpha", "fp:Beta", "fp:Gamma"],
             evidence.Members.Select(m => m.Fingerprint));
     }
 
@@ -654,7 +654,7 @@ public sealed class FailureModeProviderTests
             Single(Analyze(sessions), FindingKind.SharedFailure).Evidence);
 
         Assert.Equal(
-            ["fp-Alpha", "fp-Beta", "fp-Gamma"],
+            ["fp:Alpha", "fp:Beta", "fp:Gamma"],
             evidence.Members.Select(m => m.Fingerprint));
         Assert.Equal([3, 2, 1], evidence.Members.Select(m => m.Failures));
         Assert.Equal(6, evidence.Failures);
@@ -786,7 +786,7 @@ public sealed class FailureModeProviderTests
         Assert.Equal(nameof(FailureSite.TestSetup), evidence.Site);
         Assert.Equal(3, evidence.TestsBlocked);
         Assert.Equal(
-            ["fp-Alpha", "fp-Beta", "fp-Gamma"],
+            ["fp:Alpha", "fp:Beta", "fp:Gamma"],
             evidence.Members.Select(m => m.Fingerprint));
     }
 
@@ -1121,7 +1121,7 @@ public sealed class FailureModeProviderTests
         // was observed on, so the finding rests on five. The cluster is not deducted — it removed a
         // failure, not a run: Alpha still ran there and still did not fail on its own account.
         FindingCandidate flaky = For(candidates, "Alpha");
-        Assert.Equal(6, context.Tests.SessionsRunIn("fp-Alpha"));
+        Assert.Equal(6, context.Tests.SessionsRunIn("fp:Alpha"));
         Assert.Equal(5, flaky.EvidenceSessions);
 
         // Amendment 4A: the repro's counts discount the same way. The outage is no run of Alpha's,

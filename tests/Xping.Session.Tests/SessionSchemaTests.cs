@@ -34,6 +34,7 @@ public sealed class SessionSchemaTests
         "executions[].identity.fullyQualifiedName", "executions[].identity.concreteClass",
         "executions[].identity.caseId", "executions[].identity.caseIdSource", "executions[].identity.displayName",
         "executions[].identity.assembly", "executions[].identity.source.file", "executions[].identity.source.line",
+        "executions[].identity.indistinct",
         "executions[].target", "executions[].attempt.number", "executions[].attempt.origin",
         "executions[].attempt.retryAttribute", "executions[].outcome", "executions[].durationMs",
         "executions[].startedAt", "executions[].timeoutBudget.kind", "executions[].timeoutBudget.ms",

@@ -56,7 +56,7 @@ public sealed class EvidenceLevelResolverTests
         // first number would call one retried week better evidenced than a clean fortnight.
         TestIndex index = Index(subjectSessions: 5, attempts: 4, otherSessions: 20);
 
-        Assert.Equal(20, index.ExecutionsOf($"fp-{Subject}").Count);
+        Assert.Equal(20, index.ExecutionsOf($"fp:{Subject}").Count);
         Assert.Equal(5, EvidenceLevelResolver.CountSessions(Single(Subject), index));
     }
 
@@ -77,7 +77,7 @@ public sealed class EvidenceLevelResolverTests
         TestIndex index = Index(subjectSessions: 5, attempts: 1, otherSessions: 20);
 
         var absent = new FindingSubject.SingleTest(
-            new TestReference("fp-Ghost", "MyApp.Tests.Ghost", "Ghost", null, null, "MyApp.Tests"));
+            new TestReference("fp:Ghost", "MyApp.Tests.Ghost", "Ghost", null, null, "MyApp.Tests"));
 
         Assert.Equal(0, EvidenceLevelResolver.CountSessions(absent, index));
     }
@@ -102,10 +102,10 @@ public sealed class EvidenceLevelResolverTests
 
     private static FindingSubject.SingleTest Single(string name) =>
         new(new TestReference(
-            $"fp-{name}", $"MyApp.Tests.SampleTests.{name}", name, "SampleTests.cs", 10, "MyApp.Tests"));
+            $"fp:{name}", $"MyApp.Tests.SampleTests.{name}", name, "SampleTests.cs", 10, "MyApp.Tests"));
 
     private static TestReference Reference(TestIndex index, string name) =>
-        index.ReferenceFor($"fp-{name}")!;
+        index.ReferenceFor($"fp:{name}")!;
 
     /// <summary>
     /// Builds a window in which the subject retries its way to a large execution count over few

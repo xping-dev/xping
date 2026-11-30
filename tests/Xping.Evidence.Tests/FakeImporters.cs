@@ -3,6 +3,7 @@
 
 using System.Text;
 using Xping.Core.Diagnostics;
+using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Builders;
 using Xping.Session.Models.Executions;
@@ -11,9 +12,9 @@ using Xping.Session.Serialization;
 namespace Xping.Evidence.Tests;
 
 /// <summary>
-/// A results format with no session id or timestamps, like most JUnit files: one
-/// <c>&lt;fqn&gt; &lt;outcome&gt;</c> per line. A line with no name is a bad execution; a line that
-/// is not two words makes the file unreadable.
+/// A results format with no session id, timestamps or fingerprints, like most JUnit files: one
+/// <c>&lt;fqn&gt;[(&lt;arguments&gt;)] &lt;outcome&gt;</c> per line. A line with no name is a bad
+/// execution; a line that is not two words makes the file unreadable.
 /// </summary>
 internal sealed class FakeLineImporter : IEvidenceImporter
 {
@@ -52,18 +53,31 @@ internal sealed class FakeLineImporter : IEvidenceImporter
                 }
 
                 session.AddExecution(new TestExecutionBuilder()
-                    .WithIdentity(new TestIdentityBuilder().WithFullyQualifiedName(parts[0]).Build())
+                    .WithIdentity(ResultIdentities.Builder(Name(parts[0]), parts[0], DisplayNameEscaping.None, context.Fingerprints).Build())
                     .WithOutcome(outcome)
                     .WithRepositoryRoot(context.RepositoryRoot)
                     .Build());
             }
 
-            return new ImportResult([SessionStamping.Stamp(session.Build(), context)], diagnostics);
+            TestSession built = SessionStamping.Stamp(session.Build(), context);
+            diagnostics.AddRange(ImportDiagnostics.CaseIdUnsafe(path, session.IdentityNotes));
+            if (ImportDiagnostics.TestsWithoutFingerprint(path, [built]) is { } unfingerprinted)
+                diagnostics.Add(unfingerprinted);
+
+            return new ImportResult([built], diagnostics);
         }
         catch (Exception e) when (ImportDiagnostics.FromException(path, e) is { } diagnostic)
         {
             return ImportResult.Failed(diagnostic);
         }
+    }
+
+    // "Ns.Class.Method(args)" → class "Ns.Class", method "Method(args)", as a TRX gives them.
+    private static ResultName Name(string text)
+    {
+        int open = text.IndexOf('(', StringComparison.Ordinal);
+        int dot = text.LastIndexOf('.', open < 0 ? text.Length - 1 : open);
+        return dot < 0 ? TestNames.FromResult(null, text) : TestNames.FromResult(text[..dot], text[(dot + 1)..]);
     }
 }
 

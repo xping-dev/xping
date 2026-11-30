@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): xunit 2.9.3, the xunit.runner.console JUnit report (junit), en-US.
+     xUnit escapes the display name once more with backslashes. -->
+<testsuites>
+  <testsuite name="/home/runner/work/acme/acme/tests/XunitV2/bin/Debug/net10.0/XunitV2.dll">
+    <testcase name="Acme.Shop.Tests.PlainTests.Adds" classname="Acme.Shop.Tests.PlainTests" />
+    <testcase name="Acme.Shop.Tests.PlainTests.Method_With_Underscores" classname="Acme.Shop.Tests.PlainTests" />
+    <testcase name="Acme.Shop.Tests.PlainTests.Overloaded" classname="Acme.Shop.Tests.PlainTests" />
+    <testcase name="Acme.Shop.Tests.PlainTests.Overloaded(x: 1)" classname="Acme.Shop.Tests.PlainTests" />
+    <testcase name="Acme.Shop.Tests.Outer+Inner.InnerTest" classname="Acme.Shop.Tests.Outer+Inner" />
+    <testcase name="Acme.Shop.Tests.Outer+Inner+Deeper.DeeperTest" classname="Acme.Shop.Tests.Outer+Inner+Deeper" />
+    <testcase name="Acme.Shop.Tests.IntTests.GenericBaseTest" classname="Acme.Shop.Tests.IntTests" />
+    <testcase name="Acme.Shop.Tests.DerivedA.InheritedTest" classname="Acme.Shop.Tests.DerivedA" />
+    <testcase name="Acme.Shop.Tests.DerivedB.InheritedTest" classname="Acme.Shop.Tests.DerivedB" />
+    <testcase name="Acme.Shop.Tests.ConcreteBase.ConcreteBaseTest" classname="Acme.Shop.Tests.ConcreteBase" />
+    <testcase name="Acme.Shop.Tests.ConcreteDerived.ConcreteBaseTest" classname="Acme.Shop.Tests.ConcreteDerived" />
+    <testcase name="Checkout works" classname="Acme.Shop.Tests.DisplayNameTests" />
+    <testcase name="Priced item(qty: 1, sku: \&quot;a\&quot;)" classname="Acme.Shop.Tests.DisplayNameTests" />
+    <testcase name="Priced item(qty: 2, sku: \&quot;b\&quot;)" classname="Acme.Shop.Tests.DisplayNameTests" />
+    <testcase name="Acme.Shop.Tests.PartialTests.TestInPartA" classname="Acme.Shop.Tests.PartialTests" />
+    <testcase name="Acme.Shop.Tests.PartialTests.TestInPartB" classname="Acme.Shop.Tests.PartialTests" />
+    <testcase name="Acme.Shop.Tests.FileScoped.FileScopedTests.Works" classname="Acme.Shop.Tests.FileScoped.FileScopedTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Ints(value: 1)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Ints(value: -3)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 10.5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 0.10000000000000001)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: 1E+20)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: -0)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Doubles(value: NaN)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Decimals(value: 10.5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Bools(value: True)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Bools(value: False)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Nulls(value: null)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Chars(value: 'a')" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;hello world\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;say \\\&quot;hi\\\&quot;\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;a,b\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;x)y\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;01234567890123456789012345678901234567890123456789\&quot;···)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Strings(value: \&quot;line1\\nline2\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.LongTails(value: \&quot;pppppppppppppppppppppppppppppppppppppppppppppppppp\&quot;···)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.LongTails(value: \&quot;pppppppppppppppppppppppppppppppppppppppppppppppppp\&quot;···)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Enums(value: Red)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Arrays(value: [1, 2, 3])" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Arrays(value: [1, 2, 3, 4, 5, ···])" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.ArraysInline(value: [1, 2, 3])" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Dates(value: 2024-01-15T10:30:00.0000000)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Guids(value: 3f2504e0-4f89-11d3-9a0c-0305e82c3301)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Customers(value: Customer { Id = 7, Name = \&quot;Ann\&quot; })" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Customers(value: Customer(7, Ann))" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.Multi(a: 1, b: \&quot;two\&quot;, c: 3.5)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.GenericMethod&lt;Int32&gt;(value: 1)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.GenericMethod&lt;String&gt;(value: \&quot;s\&quot;)" classname="Acme.Shop.Tests.ParamTests" />
+    <testcase name="Acme.Shop.Tests.ParamTests.GenericMethod&lt;Double&gt;(value: 1.5)" classname="Acme.Shop.Tests.ParamTests" />
+  </testsuite>
+</testsuites>

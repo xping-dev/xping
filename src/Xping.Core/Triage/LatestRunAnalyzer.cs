@@ -197,7 +197,7 @@ internal static class LatestRunAnalyzer
     /// for display, through the same function, so the two cannot disagree.
     /// </summary>
     private static string ShortName(TestReference test) =>
-        TestNames.ShortName(test.FullyQualifiedName, test.DisplayName);
+        ShortNames.ShortName(test.FullyQualifiedName, test.DisplayName);
 
     /// <summary>
     /// Finds every finding whose subject includes a test, in the order the findings were given.
