@@ -247,7 +247,7 @@ M
 - History-invariance test, run for every rule: the same diff and results with no history, normal history and adversarial history (fixtures) give the same findings at the same levels; only evidence differs.
 
 ### Risks
-- Getting the finding ID wrong breaks suppressions later. Test it against renames and moves.
+- Getting the finding ID wrong breaks Code Quality and SARIF matching across runs (suppressions don't use it). Test it against renames, moves and keys shared by two tests.
 
 ### Why separate
 All rules, policy and reporters depend on it; it is pure model with no IO.
@@ -715,7 +715,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
-- In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
+- In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
@@ -725,7 +725,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 004, 005, 007.
 
 ### Architectural decisions
-- Suppression scope (line, test, file) and how it survives line moves (finding ID from Spec 004).
+- Suppression scope (test, file, path): keyed on rule ID plus test or path (Q19), never on the finding ID, so line moves don't matter. Inline suppressions apply to the whole test (Spec 003 §7).
 
 ### Complexity
 M

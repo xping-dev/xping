@@ -30,7 +30,7 @@ As Spec 003 §2: camelCase names, absent instead of placeholders, paths repo-rel
 |---|---|
 | Purity | Rules don't do IO and don't read the clock, the environment or `.xping.yml`. Anything config-driven reaches a rule already applied (e.g. snapshot globs become a file role, §7.3). |
 | Culture | Every number in text is formatted with the invariant culture. |
-| Text | `message` and evidence `text` are plain text, one sentence, at most 200 UTF-16 code units. Code and names go in backticks. Reporters escape everything else, so quoted PR text or source can't inject markup. |
+| Text | `message` and evidence `text` are plain text, one sentence, at most 200 UTF-16 code units. Code and names go in backticks. Reporters escape everything else, so quoted PR text or source can't inject markup. Rules build text with `FindingText` (§4.3), which keeps it inside the limit. |
 
 ## 3. Rule catalog
 
@@ -59,7 +59,7 @@ public sealed record RuleDescriptor(
 
 - `Id` matches `^XP\d{3}$`. It is the only key in config and suppressions (Q19). Never reused or renumbered. A dropped rule leaves a gap.
 - `Slug` is lowercase kebab-case. It shows up in output and docs only, never as a key.
-- `LevelLocked` means config can't set the level. Spec 019 turns any policy, category or agent entry for the rule into exit 2 (Q20).
+- `LevelLocked` means config can't set the level. Spec 019 turns any entry that names the rule or its category into exit 2: per rule, per category, agent overlay and path overrides (Q20, Q25). Entries that don't name it (`policy.default`, an override's `default`) don't apply to it either: a locked rule always resolves to its `DefaultLevel`.
 - Docs fields (rationale, examples) are added by Spec 046.
 
 ### 3.3 The catalog
@@ -84,7 +84,7 @@ Pre-spec §11.1 sets the defaults: weakening findings warn, and teams opt in to 
 ## 4. Finding
 
 ```
-finding:  id, ruleId, subject, locations[], message, evidence[], confidence, ceiling?, historyConfidence?
+finding:  id, ruleId, subject, discriminator?, locations[], message, evidence[], confidence, ceiling?, historyConfidence?
 subject:  { kind: test, test } | { kind: file, path }
 test:     key, name, fingerprint?, caseId?, previousName?
 location: path, side, span?
@@ -100,11 +100,17 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 
 - **`test`**: one test.
   - `key` is a Spec 002 key, built with `IdentityKeys`:
-    - A finding from facts (diff rules) uses the **method key**: `ForFingerprint(fingerprint, null, null)` when the test version has a fingerprint, else `ForRunName(name, null)`. Facts carry no case ID, and a diff finding is about the declaration. One finding for an inherited test covers every concrete class, so no `@` part.
+    - A finding from facts (diff rules) uses the **method key**: `IdentityKeys.ForFingerprint(fingerprint, null, null)` when the test version has a fingerprint, else `IdentityKeys.ForRunName(name, null)`. Facts carry no case ID, and a diff finding is about the declaration. One finding for an inherited test covers every concrete class, so no `@` part. To find its history, use `MethodKeys` (§7.4): history is stored under the execution keys.
     - A finding from results (XP005) uses the execution's stored `identity.key`, with its case and concrete class.
-  - `name` is the run name (facts `name`, or the session's run name). `fingerprint` and `caseId` are copied when known.
+  - `name`: for a facts finding, the facts `name`, which is the **declaring** name (Spec 003 §3.2). For a results finding, the run name. `fingerprint` and `caseId` are copied when known.
   - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`".
 - **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
+
+**A method key can name more than one test.** A copied test keeps its fingerprint. NUnit overloads share an FQN. A merge gives two `TestChange`s with the same `New`. Three rules cover it:
+
+- **Fold.** A rule returns at most one finding per subject and discriminator. Changes that lead to the same test version (a merge) become one finding, with evidence from each.
+- **Shared key.** When a key belongs to more than one test version on the same side of the change set, `FindingIds.ForTest` (§5) adds `path|name|n` to the discriminator. `n` is the 1-based position among declarations with that path and name, in source order. It changes only when same-named overloads are reordered.
+- **Environment (XP005).** One finding per execution key **per environment key**. The environment key is the discriminator. A test that fails on linux and on windows gets two findings, each with its own verdict. Spec 032 may group them in output.
 
 ### 4.2 Locations
 
@@ -117,6 +123,12 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 ### 4.3 Message
 
 `message` is the headline: what happened, in one sentence, derived from the evidence data ("Timeout raised 8× on `OrderService_ProcessesBatch_Under250ms`"). The rule title comes from the descriptor, not the finding. For XP005 the message is the verdict ("Flaky on main (6.1 %), unrelated to this change: re-run"). There is no separate `verdict` field: one pipeline, one shape (§9).
+
+`FindingText` builds every `message` and `text`:
+
+- `FindingText.Name(string)` quotes a name in backticks. A name over 80 UTF-16 code units is cut in the middle (`` `Shop.Tests.Cart…AddsItem` ``), so both ends stay readable.
+- `FindingText.Quote(string)` quotes untrusted text (PR text, a source line): whitespace collapsed, cut at 80 code units with `…`.
+- `FindingText.Sentence(string)` cuts a sentence at 200 code units with a trailing `…`, without splitting a surrogate pair.
 
 ### 4.4 Evidence
 
@@ -161,7 +173,10 @@ anchor = subject.test.key | "file:" + subject.path
 
 `hex16` is the first 16 lowercase hex characters, as in Spec 001's signature.
 
-- **`discriminator`**: chosen by the rule, empty by default. It tells two findings of one rule on one subject apart. It must not contain line numbers, columns or anything else that moves when unrelated lines change. Examples: XP010 uses the pattern ID plus the changed line's text with whitespace collapsed; XP009 on a snapshot file uses nothing.
+- **`discriminator`**: empty by default. It tells two findings of one rule on one anchor apart, and it is stored on the finding so the ID can be checked. It must not contain line numbers, columns or anything else that moves when unrelated lines change. It has two parts, joined with `\n`:
+  - The shared-key part from §4.1 (`path|name|n`), added by `FindingIds.ForTest` only when the key is shared.
+  - The rule's own part. XP005 uses the environment key. XP010 uses the pattern ID plus the changed line's text with whitespace collapsed. Identical lines in one file are **one** finding with one evidence item per occurrence. XP009 on a snapshot file uses nothing.
+- `FindingIds.ForTest(ruleId, TestVersion version, IReadOnlyList<TestChange> changes, string? ruleDiscriminator)` (it looks through `changes` for other versions on the same side with the same method key) and `FindingIds.ForFile(ruleId, path, ruleDiscriminator)` build both the discriminator and the ID. Rules don't hash by hand.
 - **Granularity: one finding per rule per subject**, by default. XP001 on a test with three removed assertions is one finding with three evidence items. That matches suppressions, which apply to a whole test (Spec 003 §7) or a path (Spec 005), and keeps PR comments short. A rule that needs more must say so in its spec and set a discriminator.
 - A rule must not return two findings with the same ID. The harness checks it (§8).
 
@@ -201,18 +216,33 @@ This replaces the yes/no "needs history" flag. No rule needs history to run, but
 
 - **Required** input missing → the engine skips the rule with a diagnostic (Spec 018).
 - **Optional** input missing → the rule runs and sees `null`.
-- A rule reads only inputs it declares. The harness gives undeclared inputs a value that throws on access.
+- A rule reads only inputs it declares. `RuleContext` (§7) enforces it: reading an undeclared input throws `UndeclaredRuleInputException`, in production and in tests. Spec 018 reports it like any rule exception.
 
 ## 7. Rule context (`Xping.Core/Rules`)
 
 ```csharp
-public sealed record RuleContext(
+// Everything available in this run. Built once by the CLI.
+public sealed record RuleInputs(
     IReadOnlyList<TestChange>? TestChanges,
     IReadOnlyList<ChangedFile>? ChangedFiles,
     TestRun? Results,
     IBaselineSource? Baselines,
     PullRequestText? PullRequestText,
     IFingerprintSearch? FingerprintSearch);
+
+// What one rule sees. Built per rule by the engine (Spec 018) or the harness.
+public sealed class RuleContext
+{
+    public RuleContext(RuleDescriptor rule, RuleInputs inputs);
+
+    // Each getter throws UndeclaredRuleInputException when the rule doesn't declare that input.
+    public IReadOnlyList<TestChange>? TestChanges { get; }
+    public IReadOnlyList<ChangedFile>? ChangedFiles { get; }
+    public TestRun? Results { get; }
+    public IBaselineSource? Baselines { get; }
+    public PullRequestText? PullRequestText { get; }
+    public IFingerprintSearch? FingerprintSearch { get; }
+}
 ```
 
 `null` means not available in this run (no results given, no history fetched, `--local` without PR text). Types live in `Xping.Core`, so `Xping.Core` stays free of providers and history (module boundaries). The CLI fills them from Specs 008, 011, 017, 023, 026.
@@ -258,9 +288,12 @@ public enum FileRole { Test, Production, Snapshot, Pipeline, TestConfig, Build, 
 ```csharp
 public interface IBaselineSource
 {
-    // Null when the test has no history in that environment.
+    // Null when the test has no history in that environment. testKey is an execution key.
     TestBaseline? Find(string testKey, string environmentKey);
-    IReadOnlyList<TestBaseline> ForTest(string testKey);   // every environment
+
+    // Every baseline, in every environment, whose key's method key (IdentityKeys.MethodKeyOf)
+    // is one of methodKeys. Ordered by key, then environment key.
+    IReadOnlyList<TestBaseline> ForMethod(IReadOnlyList<string> methodKeys);
 }
 
 public sealed record TestBaseline(
@@ -272,6 +305,13 @@ public sealed record TestBaseline(
 public sealed record BaselineSample(RunOutcome Outcome, double DurationMs, int Attempts);
 public enum RunOutcome { Pass, Fail, Flaky }
 ```
+
+Diff findings are keyed by method, but history is stored under execution keys (`fp:X@Concrete`, `fp:X#case`, `fqn:Concrete.M#case`). Two helpers bridge them:
+
+- `IdentityKeys.MethodKeyOf(string key)`, added to Spec 002's `Xping.Session/Identity`: drops the `@` and `#` parts at the first unescaped delimiter (`fp:X@C#1` → `fp:X`, `fqn:A.B.M#1` → `fqn:A.B.M`).
+- `MethodKeys.Of(TestFacts test)` in `Xping.Core/Rules`. With a fingerprint it returns `[fp:<fingerprint>]`. Without one it returns `fqn:<name>` plus `fqn:<concrete>.<method>` for each of the facts' `concreteClasses`, because an unfingerprinted inherited test's execution key uses the concrete class's run name. A concrete class in another file isn't in the facts (Spec 003 §3.2), so its history isn't found: the rule just gets less evidence.
+
+XP002 on a parameterized test calls `ForMethod(MethodKeys.Of(test))` and gets one baseline per case and environment. Spec 025 says how to combine them.
 
 The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles, runner slowdown) are Spec 025's pure functions over a `TestBaseline`, not fields here.
 
@@ -308,21 +348,21 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
 
 `RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`):
 
-- `AssertHistoryInvariant(rule, context)` runs the rule with `Baselines = null` and with each of the adversarial sources below, for every test key in the context and a few unrelated keys:
+- `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below, for every test key in the context and a few unrelated keys:
   - `Empty`: no baseline for any key.
   - `NeverFails`: 100 000 runs, 0 failures, durations 1 ms.
   - `AlwaysFails`: every run a final failure.
   - `HalfFlaky`: every other run `flaky`.
   - `Extreme`: durations of `double.MaxValue`, counters at `int.MaxValue`, a window longer than `Runs`, `LastFailure` before `FirstSeen`.
   - `Random(seed)`: three fixed seeds.
-- `AssertDeterministic(rule, context)` evaluates twice, including on a context whose input lists are shuffled before the canonical order is restored. It asserts the same findings in the same order.
-- `AssertWellFormed(findings)` checks:
+- `AssertDeterministic(rule, inputs)` evaluates twice, including on a context whose input lists are shuffled before the canonical order is restored. It asserts the same findings in the same order.
+- `AssertWellFormed(rule, inputs)` evaluates the rule and checks:
   - unique IDs;
-  - ID matches its inputs (§5);
+  - each ID equals the hash of its `ruleId`, anchor and stored `discriminator` (§5);
   - every location path is repo-relative;
-  - every `text` is at most 200 characters;
-  - no `ceiling` on a finding from a `levelLocked` rule;
-  - only declared inputs were read (§6.2).
+  - every `message` and evidence `text` is at most 200 UTF-16 code units;
+  - no `ceiling` when `rule.Descriptor.LevelLocked`.
+- All three take `RuleInputs` and build each `RuleContext` from the rule's own descriptor, so a read of an undeclared input throws and fails the test (§6.2). Test-only rules outside the catalog work the same way.
 
 Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's the breakdown's "history-invariance test, run for every rule". The adversarial histories are in-memory `TestBaseline`s, so this spec doesn't wait for Spec 006's file format.
 
@@ -348,19 +388,26 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 - `ASessionLineBecomesAWholeLineSpan`
 - `EvidenceDataIsFlat` (nested data is refused at construction) / `EvidenceKeysAreWrittenInOrdinalOrder`
 - `ACeilingOnlyLowers` (the helper Spec 019 will call: `min(level, ceiling)`)
+- `ASharedKeyGetsADeclarationDiscriminator` (two tests with one fingerprint; two NUnit overloads) / `AnUnsharedKeyHasNoDeclarationPart`
+- `XP005FindingsDifferByEnvironment` (`FindingIds` with two environment keys gives two IDs)
+- `AnUndeclaredInputThrows` / `ADeclaredMissingInputIsNull`
+- `MethodKeyOfDropsClassAndCase` (escaped `\@` and `\#` kept) / `MethodKeysOfAnUnfingerprintedInheritedTestIncludeEachConcreteClass`
+- `NamesAreCutInTheMiddle` / `SentencesAreCutAt200CodeUnits` / `ACutNeverSplitsASurrogatePair`
 - Harness self-tests, using two test-only rules outside the catalog:
   - `EchoRule` (one finding per added test) passes all three checks.
   - `HistoryLoweringRule` (drops a finding when a baseline says it never fails) fails `AssertHistoryInvariant` with a message naming the finding.
-  - `UndeclaredInputRule` fails on reading an undeclared input.
+  - `UndeclaredInputRule` fails every assertion with `UndeclaredRuleInputException`.
   - `DuplicateIdRule` fails `AssertWellFormed`.
+  - `LongMessageRule` fails `AssertWellFormed` on its `message`.
 - `ARuleRunsFromFactsFixturesAlone`: `EchoRule` over a `TestChange` list built from `samples/facts/problem2-hollowed` (Spec 003).
 
 ## 11. Code changes
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Findings` | New: `Finding`, `FindingSubject`, `TestSubject`, `FindingLocation`, `LocationSide`, `Evidence`, `EvidenceSource`, `EvidenceValue`, `DetectionConfidence`, `HistoryConfidence`, `FindingIds`, `FindingOrder`. |
-| `Xping.Core/Rules` | `RuleIds` gains XP006–XP010. New: `PolicyLevel`, `RuleCategory`, `RuleDescriptor`, `RuleCatalog`, `RuleInput`, `RuleInputRequirement`, `IRule`, `RuleContext`. Remove the `TODO(spec)` remark. |
+| `Xping.Core/Findings` | New: `Finding`, `FindingSubject`, `TestSubject`, `FindingLocation`, `LocationSide`, `Evidence`, `EvidenceSource`, `EvidenceValue`, `DetectionConfidence`, `HistoryConfidence`, `FindingIds`, `FindingOrder`, `FindingText`. |
+| `Xping.Core/Rules` | `RuleIds` gains XP006–XP010. New: `PolicyLevel`, `RuleCategory`, `RuleDescriptor`, `RuleCatalog`, `RuleInput`, `RuleInputRequirement`, `IRule`, `RuleInputs`, `RuleContext`, `UndeclaredRuleInputException`, `MethodKeys`. The `TODO(spec)` remark on `RuleIds` narrows to what is still missing: the rule classes (Specs 028–033, 085, 086), the engine (018) and policy (019). |
+| `Xping.Session/Identity` | `IdentityKeys.MethodKeyOf` (§7.4), with tests in `Xping.Session.Tests`. |
 | `Xping.Core/Rules/Inputs` | New: `TestChange`, `TestChangeKind`, `TestVersion`, `TestRun`, `ChangedFile`, `FileRole`, `IBaselineSource`, `TestBaseline`, `BaselineSample`, `RunOutcome`, `PullRequestText`, `IFingerprintSearch`, `FingerprintUse`. |
 | `tests/Xping.Core.Tests/Rules` | `RuleHarness` and the adversarial baseline sources (§8). |
 | `Xping.Core/Triage` | Untouched. Its internal `Finding` is a different type; Spec 060 deletes or adapts it. |
@@ -394,5 +441,5 @@ Phase 2 uses Spec 003's `FileFacts`, `TestFacts`, `SourceFilePair` and fixtures,
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Findings and catalog | `1-findings` | §3–§5: levels, categories, descriptors, `RuleCatalog`, `RuleIds` XP006–XP010, the finding model, `FindingIds`, `FindingOrder`, the ceiling helper. | Catalog, ID, order, span, evidence and ceiling tests. | — |
-| 2. Rule contract and harness | `2-contract` | §6–§8: `IRule`, inputs, `RuleContext`, the `Inputs` records, `RuleHarness` with the adversarial sources. | Method/execution key tests, harness self-tests, `ARuleRunsFromFactsFixturesAlone`. | 1; Specs 002, 003 on `main` |
+| 1. Findings and catalog | `1-findings` | §3–§5: levels, categories, descriptors, `RuleCatalog`, `RuleIds` XP006–XP010, the finding model, `FindingIds.ForFile` and the ID hash, `FindingOrder`, `FindingText`, the ceiling helper. | Catalog, ID, order, span, evidence, text and ceiling tests; `XP005FindingsDifferByEnvironment`. | — |
+| 2. Rule contract and harness | `2-contract` | §6–§8: `IRule`, inputs, `RuleInputs`, `RuleContext`, the `Inputs` records, `FindingIds.ForTest`, `MethodKeys`, `IdentityKeys.MethodKeyOf`, `RuleHarness` with the adversarial sources. | Method/execution key tests, shared-key and method-key tests, undeclared-input tests, harness self-tests, `ARuleRunsFromFactsFixturesAlone`. | 1; Specs 002, 003 on `main` |
