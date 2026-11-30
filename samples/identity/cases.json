@@ -10,6 +10,8 @@
     "xunit-v3/xunit-junit-de.xml": { "writer": "xUnit in-process runner, JUnit", "escaping": "backslash", "culture": "de-DE" },
     "nunit4/vstest.trx": { "writer": "VSTest, TRX logger", "escaping": "none", "culture": "en-US" },
     "nunit4/vstest-junit.xml": { "writer": "VSTest, JunitXml.TestLogger", "escaping": "none", "culture": "en-US" },
+    "nunit4/vstest-de.trx": { "writer": "VSTest, TRX logger", "escaping": "none", "culture": "de-DE" },
+    "nunit4/vstest-junit-de.xml": { "writer": "VSTest, JunitXml.TestLogger", "escaping": "none", "culture": "de-DE" },
     "nunit4/mtp.trx": { "writer": "Microsoft.Testing.Platform, TrxReport", "escaping": "none", "culture": "en-US" },
     "mstest4/vstest.trx": { "writer": "VSTest, TRX logger", "escaping": "none", "culture": "en-US" },
     "mstest4/vstest-junit.xml": { "writer": "VSTest, JunitXml.TestLogger", "escaping": "none", "culture": "en-US" },
@@ -675,55 +677,55 @@
       "name": "Ints(1)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 14 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Ints", "runName": "Acme.Shop.Tests.ParamTests.Ints", "caseId": "1", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Ints(1)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Ints(1)" }]
     },
     {
       "name": "Ints(-3)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 14 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Ints", "runName": "Acme.Shop.Tests.ParamTests.Ints", "caseId": "-3", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Ints(-3)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Ints(-3)" }]
     },
     {
       "name": "Doubles(10.5)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 21 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Doubles", "runName": "Acme.Shop.Tests.ParamTests.Doubles", "caseId": "10.5d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(10.5d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(10.5d)" }]
     },
     {
       "name": "Doubles(0.1)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 21 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Doubles", "runName": "Acme.Shop.Tests.ParamTests.Doubles", "caseId": "0.1d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(0.1d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(0.1d)" }]
     },
     {
       "name": "Doubles(1e20)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 21 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Doubles", "runName": "Acme.Shop.Tests.ParamTests.Doubles", "caseId": "1E+20.0d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(1E+20.0d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(1E+20.0d)" }]
     },
     {
       "name": "Doubles(-0.0)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 21 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Doubles", "runName": "Acme.Shop.Tests.ParamTests.Doubles", "caseId": "-0.0d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(-0.0d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(-0.0d)" }]
     },
     {
       "name": "Doubles(NaN): a qualified constant, not a type name", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 21 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Doubles", "runName": "Acme.Shop.Tests.ParamTests.Doubles", "caseId": "double.NaN", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(double.NaN)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Doubles(double.NaN)" }]
     },
     {
       "name": "Decimals(10.5m)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 26 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Decimals", "runName": "Acme.Shop.Tests.ParamTests.Decimals", "caseId": "10.5m", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Decimals(10.5m)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Decimals(10.5m)" }]
     },
     {
       "name": "DecimalFromString(\"10.5\")", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 29 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.DecimalFromString", "runName": "Acme.Shop.Tests.ParamTests.DecimalFromString", "caseId": "\"10.5\"", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "DecimalFromString(\"10.5\")" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "DecimalFromString(\"10.5\")" }]
     },
     {
       "name": "Bools(true)", "framework": "nunit4", "edge": "parameterized",
@@ -831,19 +833,19 @@
       "name": "Dates", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 68 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Dates", "runName": "Acme.Shop.Tests.ParamTests.Dates", "caseId": "01/15/2024 10:30:00", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Dates(01/15/2024 10:30:00)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Dates(01/15/2024 10:30:00)" }]
     },
     {
       "name": "DatesFromString", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 71 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.DatesFromString", "runName": "Acme.Shop.Tests.ParamTests.DatesFromString", "caseId": "\"2024-01-15T10:30:00\"", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "DatesFromString(\"2024-01-15T10:30:00\")" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "DatesFromString(\"2024-01-15T10:30:00\")" }]
     },
     {
       "name": "Guids", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 76 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Guids", "runName": "Acme.Shop.Tests.ParamTests.Guids", "caseId": "3f2504e0-4f89-11d3-9a0c-0305e82c3301", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)" }]
     },
     {
       "name": "Customers(object without ToString): only the type name", "framework": "nunit4", "edge": "parameterized",
@@ -861,25 +863,25 @@
       "name": "Multi(1, \"two\", 3.5)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 88 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.Multi", "runName": "Acme.Shop.Tests.ParamTests.Multi", "caseId": "1,\"two\",3.5d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Multi(1,\"two\",3.5d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "Multi(1,\"two\",3.5d)" }]
     },
     {
       "name": "GenericMethod<int>(1)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 93 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.GenericMethod", "runName": "Acme.Shop.Tests.ParamTests.GenericMethod", "caseId": "1", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<Int32>(1)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<Int32>(1)" }]
     },
     {
       "name": "GenericMethod<string>(\"s\")", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 93 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.GenericMethod", "runName": "Acme.Shop.Tests.ParamTests.GenericMethod", "caseId": "\"s\"", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<String>(\"s\")" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<String>(\"s\")" }]
     },
     {
       "name": "GenericMethod<double>(1.5)", "framework": "nunit4", "edge": "parameterized",
       "source": { "file": "nunit4/src/Params.cs", "line": 93 },
       "expected": { "fullyQualifiedName": "Acme.Shop.Tests.ParamTests.GenericMethod", "runName": "Acme.Shop.Tests.ParamTests.GenericMethod", "caseId": "1.5d", "unsafe": null },
-      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<Double>(1.5d)" }]
+      "reports": [{ "files": ["nunit4/vstest.trx", "nunit4/vstest-junit.xml", "nunit4/vstest-de.trx", "nunit4/vstest-junit-de.xml", "nunit4/mtp.trx"], "className": "Acme.Shop.Tests.ParamTests", "displayName": "GenericMethod<Double>(1.5d)" }]
     },
     {
       "name": "Adds", "framework": "mstest4", "edge": null,

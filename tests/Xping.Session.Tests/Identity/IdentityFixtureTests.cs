@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Builders;
@@ -35,6 +36,60 @@ public sealed class IdentityFixtureTests
     }
 
     [Fact]
+    public void TheNameBuilderGivesEveryFixtureCaseItsNameFromSource()
+    {
+        Assert.All(IdentitySamples.Cases, identityCase =>
+        {
+            var (namespaces, types, method) = DeclarationAt(
+                File.ReadAllLines(Path.Combine(IdentitySamples.Directory, identityCase.Source.File)), identityCase.Source.Line);
+
+            Assert.True(
+                identityCase.Expected.FullyQualifiedName == TestNames.Build(namespaces, types, method),
+                $"{identityCase}: source gives {TestNames.Build(namespaces, types, method)}, expected {identityCase.Expected.FullyQualifiedName}");
+        });
+    }
+
+    // The fixture sources are plain enough to read by line: declarations, braces and one-line
+    // string literals. That keeps this test independent of the Roslyn reader (Spec 012).
+    private static (List<string> Namespaces, List<ContainingType> Types, string Method) DeclarationAt(string[] lines, int line)
+    {
+        List<(string? Namespace, ContainingType? Type)> scopes = [];
+        (string? Namespace, ContainingType? Type) pending = default;
+        string? fileScoped = null;
+        for (int i = 0; i < line - 1; i++)
+        {
+            string code = Regex.Replace(lines[i].Split("//")[0], @"""(?:[^""\\]|\\.)*""", "\"\"");
+            Match ns = Regex.Match(code, @"^\s*namespace\s+([\w.]+)\s*(;)?");
+            Match type = Regex.Match(code, @"\b(?:class|struct|record|interface)\s+(\w+)(?:<([^>]*)>)?");
+            if (ns.Success && ns.Groups[2].Success)
+                fileScoped = ns.Groups[1].Value;
+            else if (ns.Success)
+                pending = (ns.Groups[1].Value, null);
+            else if (type.Success)
+                pending = (null, new ContainingType(type.Groups[1].Value, type.Groups[2].Success ? type.Groups[2].Value.Split(',').Length : 0));
+
+            foreach (char c in code)
+            {
+                if (c == '{')
+                {
+                    scopes.Add(pending);
+                    pending = default;
+                }
+                else if (c == '}')
+                {
+                    scopes.RemoveAt(scopes.Count - 1);
+                }
+            }
+        }
+
+        List<string> namespaces = [.. scopes.Select(s => s.Namespace).OfType<string>()];
+        if (fileScoped is not null)
+            namespaces.Insert(0, fileScoped);
+        string method = Regex.Match(lines[line - 1], @"\bvoid\s+(\w+)").Groups[1].Value;
+        return (namespaces, [.. scopes.Select(s => s.Type).OfType<ContainingType>()], method);
+    }
+
+    [Fact]
     public void EveryReportOfOneTestGivesTheSameRunName()
     {
         Assert.All(IdentitySamples.Claim().Claimed, pair =>
@@ -63,10 +118,13 @@ public sealed class IdentityFixtureTests
     }
 
     [Fact]
-    public void AGermanXunitRunGivesTheSameCaseIdsAsAnEnglishOne()
+    public void AGermanXunitOrNunitRunGivesTheSameCaseIdsAsAnEnglishOne()
     {
-        string[] german = [.. IdentitySamples.Files.Where(f => f.Key.StartsWith("xunit-", StringComparison.Ordinal) && f.Value.Culture == "de-DE").Select(f => f.Key)];
-        Assert.NotEmpty(german);
+        // MSTest is left out: its case IDs are per culture (§5.1, §13).
+        string[] german = [.. IdentitySamples.Files.Where(f => !f.Key.StartsWith("mstest", StringComparison.Ordinal) && f.Value.Culture == "de-DE").Select(f => f.Key)];
+        Assert.Contains(german, f => f.StartsWith("xunit-", StringComparison.Ordinal));
+        Assert.Contains(german, f => f.StartsWith("nunit4/", StringComparison.Ordinal) && f.EndsWith(".trx", StringComparison.Ordinal));
+        Assert.Contains(german, f => f.StartsWith("nunit4/", StringComparison.Ordinal) && f.EndsWith(".xml", StringComparison.Ordinal));
 
         // Every German record lands in a case that the same writer's English report also gives,
         // except an argument the culture itself changed ("10.5" parsed as a de-DE decimal is 105).
@@ -81,6 +139,7 @@ public sealed class IdentityFixtureTests
         });
 
         Assert.Contains(claimed, c => german.Contains(c.Record.File) && c.Record.DisplayName.Contains("c: 3,5", StringComparison.Ordinal));
+        Assert.Contains(claimed, c => german.Contains(c.Record.File) && c.Record.DisplayName == "Doubles(10.5d)");
     }
 
     [Fact]

@@ -22,10 +22,6 @@ public static class CaseIds
 
     private static readonly Regex NamedNext = new(@"\G\s*" + ArgumentName + ": ", RegexOptions.CultureInvariant);
 
-    private static readonly Regex TypeName = new(
-        @"^(?=[^.]*\.)[\p{L}_][\p{L}\p{Nd}_]*(?:[.+][\p{L}_][\p{L}\p{Nd}_]*)+(?:`\d+)?(?:\[\])?$",
-        RegexOptions.CultureInvariant);
-
     // NUnit prints these constants qualified (double.NaN); they are values, not type names.
     private static readonly string[] NumericConstantPrefixes = ["double.", "float.", "decimal."];
 
@@ -119,7 +115,7 @@ public static class CaseIds
                 if (HasTypeNameOnly(element.Substring(1, element.Length - 2)))
                     return true;
             }
-            else if (TypeName.IsMatch(element)
+            else if (IsTypeName(element)
                 && !Array.Exists(NumericConstantPrefixes, p => element.StartsWith(p, StringComparison.Ordinal)))
             {
                 return true;
@@ -127,6 +123,84 @@ public static class CaseIds
         }
 
         return false;
+    }
+
+    // What Type.ToString() prints: dotted segments with an optional arity on any of them
+    // (Ns.Box`1+Item), generic arguments after the last (List`1[System.Int32]), then array
+    // suffixes ([], [][], [,]). The outer name must be dotted or carry an arity (§5.3); a generic
+    // argument needn't.
+    private static bool IsTypeName(string text)
+    {
+        int index = 0;
+        return TryReadTypeName(text, ref index, dotted: true) && index == text.Length;
+    }
+
+    private static bool TryReadTypeName(string text, ref int index, bool dotted)
+    {
+        int segments = 0;
+        bool generic = false;
+        while (true)
+        {
+            int length = DisplayNameText.IdentifierLength(text, index);
+            if (length == 0)
+                return false;
+            index += length;
+            segments++;
+
+            if (index < text.Length && text[index] == '`')
+            {
+                int digits = ++index;
+                while (index < text.Length && IsAsciiDigit(text[index]))
+                    index++;
+                if (index == digits)
+                    return false;
+                generic = true;
+            }
+
+            if (index < text.Length && text[index] is '.' or '+')
+            {
+                index++;
+                continue;
+            }
+
+            break;
+        }
+
+        if (dotted && segments < 2 && !generic)
+            return false;
+
+        if (generic && index + 1 < text.Length && text[index] == '[' && DisplayNameText.IsIdentifierStart(text[index + 1]))
+        {
+            index++;
+            while (true)
+            {
+                if (!TryReadTypeName(text, ref index, dotted: false))
+                    return false;
+                if (index < text.Length && text[index] == ',')
+                {
+                    index++;
+                    continue;
+                }
+
+                break;
+            }
+
+            if (index >= text.Length || text[index] != ']')
+                return false;
+            index++;
+        }
+
+        while (index < text.Length && text[index] == '[')
+        {
+            index++;
+            while (index < text.Length && text[index] == ',')
+                index++;
+            if (index >= text.Length || text[index] != ']')
+                return false;
+            index++;
+        }
+
+        return true;
     }
 
     // xUnit separates named arguments with ", ", never ",", so outside literals a comma directly

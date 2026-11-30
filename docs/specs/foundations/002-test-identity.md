@@ -131,7 +131,7 @@ Input: the raw display name and its escaping. Output: a case ID, nothing (not pa
 **Canonical text.**
 
 1. **Named arguments** (xUnit: the list starts with `<identifier>: `). Split at depth-0 `, <identifier>: ` and drop each name. xUnit v2 under VSTest writes `???` for an overload's parameter it can't name (`Overloaded(???: 1)`, where its console writes `Overloaded(x: 1)`), so `???` counts as a name. Outside literals, a `,` directly between two digits is a decimal comma (xUnit separates with `, `, never `,`), so it becomes `.`: de-DE `c: 3,5` → `3.5`. Inside a literal it stays: `"3,5"` and `"3.5"` are two cases.
-2. **Unnamed arguments** (NUnit, MSTest). Taken as written. NUnit formats invariantly. MSTest formats with the current culture **and** separates with a bare `,`, so `Multi (1,"two",3,5)` can't be split back: its case IDs are per culture (§13).
+2. **Unnamed arguments** (NUnit, MSTest). Taken as written. NUnit formats invariantly (its de-DE fixtures print the same names as en-US). MSTest formats with the current culture **and** separates with a bare `,`, so `Multi (1,"two",3,5)` can't be split back: its case IDs are per culture (§13).
 3. Outside literals, whitespace runs are removed, except that one space stays between two identifier or digit characters. Inside literals, nothing changes: all three frameworks write `"say \"hi\""` and `"line1\nline2"` the same way.
 4. Arguments are joined with `,`.
 
@@ -163,7 +163,7 @@ Checked outside literals, at any depth:
 | Reason | When | Seen in |
 |---|---|---|
 | `truncated` | `···` (U+00B7 ×3), `…` or `...` | xUnit cuts strings after 50 characters (`"pppp…"···`) and arrays after 5 items (`[1, 2, 3, 4, 5, ···]`); NUnit arrays (`[1, 2, 3, 4, 5, ...]`) |
-| `typeNameOnly` | An argument or element that is only a dotted identifier (optionally with arity or `[]`), except `double.`/`float.`/`decimal.` constants (NUnit `double.NaN`) | MSTest `Customers (Acme.Shop.Tests.Customer)`, NUnit `Customers([Acme.Shop.Tests.Customer])` |
+| `typeNameOnly` | An argument or element that reads as `Type.ToString()`: dotted identifiers (`.` or `+`), an arity on any segment (`` Ns.Box`1+Item ``), generic arguments after the last (`` List`1[System.Int32] ``, nested), then array suffixes (`[]`, `[][]`, `[,]`). The outer name is dotted or carries an arity. Except `double.`/`float.`/`decimal.` constants (NUnit `double.NaN`) | MSTest `Customers (Acme.Shop.Tests.Customer)`, NUnit `Customers([Acme.Shop.Tests.Customer])` |
 | `unparsable` | Unbalanced quotes or brackets in the argument list | — |
 
 A bare undotted name (`Red`, `True`) is an enum or a bool, not a type name. A type in the global namespace without a `ToString()` override can't be told apart; that is accepted.
@@ -273,7 +273,7 @@ Three codes in `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/d
 | Path | Content |
 |---|---|
 | `samples/identity/<sources>/src/*.cs`, `samples/identity/Common.cs` | The test source the reports came from, one folder per source set (`xunit`, shared by xUnit v2 and v3 as in the capture, `#if XUNITV3` marking the v3-only test; `nunit4`; `mstest4`), plus the helpers all three linked: block and file-scoped namespaces, nested and doubly nested classes, partial classes, generic fixtures and bases, abstract and concrete base classes, display names, parameterized cases (numbers, strings with quotes, commas, `)`, newlines, empty and long strings, null, char, enum, arrays of 3 and 30, dates, GUIDs, objects with and without `ToString`, long strings differing only in the tail), generic methods. |
-| `samples/identity/<framework>/<writer>[-de].{trx,xml}` | Excerpts of real reports (`xunit-v2`, `xunit-v3`, `nunit4`, `mstest4`): VSTest TRX (`vstest.trx`) and JunitXml.TestLogger (`vstest-junit.xml`) for every framework; MTP TRX (`mtp.trx`) for xUnit v3 and NUnit; xUnit's own JUnit (`xunit-junit.xml`: v3 in-process, v2 console). An excerpt keeps every result's identity attributes verbatim, nothing else: TRX `UnitTestResult testName` with the `TestMethod className`/`name` of the `UnitTest` it points to, JUnit `testcase classname`/`name`; results in source order. `-de` (xUnit v3 in-process, MSTest VSTest TRX): the culture-sensitive cases of the same run in de-DE. Paths are replaced with `/home/runner/work/acme/acme/…`. |
+| `samples/identity/<framework>/<writer>[-de].{trx,xml}` | Excerpts of real reports (`xunit-v2`, `xunit-v3`, `nunit4`, `mstest4`): VSTest TRX (`vstest.trx`) and JunitXml.TestLogger (`vstest-junit.xml`) for every framework; MTP TRX (`mtp.trx`) for xUnit v3 and NUnit; xUnit's own JUnit (`xunit-junit.xml`: v3 in-process, v2 console). An excerpt keeps every result's identity attributes verbatim, nothing else: TRX `UnitTestResult testName` with the `TestMethod className`/`name` of the `UnitTest` it points to, JUnit `testcase classname`/`name`; results in source order. `-de` (xUnit v3 in-process, NUnit VSTest TRX and JunitXml, MSTest VSTest TRX): the culture-sensitive cases of the same run in de-DE. NUnit's de-DE names are identical to its en-US ones. Paths are replaced with `/home/runner/work/acme/acme/…`. |
 | `samples/identity/cases.json` | The fixture table. `reports` lists every report file with its `writer`, `escaping` and `culture`. `cases` has one entry per test case and way of reporting it, `{ name, framework, edge, source: { file, line }, expected: { fullyQualifiedName, runName, caseId \| null, unsafe \| null }, reports: [{ files, className, displayName }] }`; a report group names the records (TRX `testName`, JUnit `name`) that print alike in several files, and the method name comes from the record. Every record of one entry must give the same run name and case ID, and every record in every file belongs to exactly one entry. A case some writers report by method and others only by its custom display name is two entries, since the run names differ (§4.3 step 4). `edge` names the pre-spec §7 case it covers (`displayName`, `inherited`, `parameterized`, `partialOrNested`), `cultureConvertedArgument` for an argument the culture itself changed, or null. |
 | `samples/identity/history/` | Sessions for the alias test (§8), `run-1.json` … `run-6.json` in record order: five FQN-keyed runs of one test, then one run where it has a fingerprint. A second test stays FQN-keyed throughout and implies no alias. |
 
@@ -296,7 +296,8 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `TheNameBuilderWritesNestedGenericAndFileScopedNames`
 - `EveryReportOfOneTestGivesTheSameRunName` / `EveryReportOfOneCaseGivesTheSameCaseId` (from `cases.json`)
 - `EveryFixtureReportAppearsInItsFile` (keeps `cases.json` honest)
-- `AGermanXunitRunGivesTheSameCaseIdsAsAnEnglishOne`
+- `AGermanXunitOrNunitRunGivesTheSameCaseIdsAsAnEnglishOne`
+- `TheNameBuilderGivesEveryFixtureCaseItsNameFromSource` (each `cases.json` entry's `fullyQualifiedName` from the namespace and types around its source line)
 - `ACustomDisplayNameIsNotRecoveredAsAMethod`
 - `ClosedGenericFixturesAreTwoTestsButOneDeclaration`
 - `TruncatedNamesAreUnsafe` / `TypeNameOnlyArgumentsAreUnsafe` / `UnbalancedArgumentListsAreUnsafe`

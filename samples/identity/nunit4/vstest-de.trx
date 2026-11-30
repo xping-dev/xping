@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Excerpt of a real report (samples/identity/README.md): the run of vstest.trx in de-DE (LANG=de_DE.UTF-8).
+     Only the culture-sensitive cases: numbers, dates and GUIDs. NUnit formats them invariantly, so they match the en-US run. -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testName="Ints(1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Ints(1)" /></UnitTestResult>
+    <UnitTestResult testName="Ints(-3)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Ints(-3)" /></UnitTestResult>
+    <UnitTestResult testName="Doubles(10.5d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles(10.5d)" /></UnitTestResult>
+    <UnitTestResult testName="Doubles(0.1d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles(0.1d)" /></UnitTestResult>
+    <UnitTestResult testName="Doubles(1E+20.0d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles(1E+20.0d)" /></UnitTestResult>
+    <UnitTestResult testName="Doubles(-0.0d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles(-0.0d)" /></UnitTestResult>
+    <UnitTestResult testName="Doubles(double.NaN)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Doubles(double.NaN)" /></UnitTestResult>
+    <UnitTestResult testName="Decimals(10.5m)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Decimals(10.5m)" /></UnitTestResult>
+    <UnitTestResult testName="DecimalFromString(&quot;10.5&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="DecimalFromString(&quot;10.5&quot;)" /></UnitTestResult>
+    <UnitTestResult testName="Dates(01/15/2024 10:30:00)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Dates(01/15/2024 10:30:00)" /></UnitTestResult>
+    <UnitTestResult testName="DatesFromString(&quot;2024-01-15T10:30:00&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="DatesFromString(&quot;2024-01-15T10:30:00&quot;)" /></UnitTestResult>
+    <UnitTestResult testName="Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Guids(3f2504e0-4f89-11d3-9a0c-0305e82c3301)" /></UnitTestResult>
+    <UnitTestResult testName="Multi(1,&quot;two&quot;,3.5d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="Multi(1,&quot;two&quot;,3.5d)" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod&lt;Int32&gt;(1)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Int32&gt;(1)" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod&lt;String&gt;(&quot;s&quot;)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;String&gt;(&quot;s&quot;)" /></UnitTestResult>
+    <UnitTestResult testName="GenericMethod&lt;Double&gt;(1.5d)"><TestMethod className="Acme.Shop.Tests.ParamTests" name="GenericMethod&lt;Double&gt;(1.5d)" /></UnitTestResult>
+  </Results>
+</TestRun>

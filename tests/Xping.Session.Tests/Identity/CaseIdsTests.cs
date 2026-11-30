@@ -75,6 +75,16 @@ public sealed class CaseIdsTests
     [InlineData("Boxes(value: Acme.Shop.Box`1)", "Acme.Shop.Box`1")]
     [InlineData("Items(1, Acme.Shop.Item[])", "1,Acme.Shop.Item[]")]
     [InlineData("Nested(Acme.Shop.Outer+Inner)", "Acme.Shop.Outer+Inner")]
+    [InlineData("Lists(System.Collections.Generic.List`1[System.Int32])", "System.Collections.Generic.List`1[System.Int32]")]
+    [InlineData("Maps(System.Collections.Generic.Dictionary`2[System.String,System.Int32])", "System.Collections.Generic.Dictionary`2[System.String,System.Int32]")]
+    [InlineData("Maps(System.Collections.Generic.Dictionary`2[System.String,System.Collections.Generic.List`1[System.Int32]])", "System.Collections.Generic.Dictionary`2[System.String,System.Collections.Generic.List`1[System.Int32]]")]
+    [InlineData("Boxes(Acme.Shop.Box`1[Customer])", "Acme.Shop.Box`1[Customer]")]
+    [InlineData("Boxes(Box`1[System.Int32])", "Box`1[System.Int32]")]
+    [InlineData("Jagged(Acme.Shop.Item[][])", "Acme.Shop.Item[][]")]
+    [InlineData("Grid(System.Int32[,])", "System.Int32[,]")]
+    [InlineData("Lists(System.Collections.Generic.List`1[System.Int32][])", "System.Collections.Generic.List`1[System.Int32][]")]
+    [InlineData("Nested(Acme.Shop.Box`1+Item[System.Int32])", "Acme.Shop.Box`1+Item[System.Int32]")]
+    [InlineData("Named(value: System.Collections.Generic.List`1[System.Int32])", "System.Collections.Generic.List`1[System.Int32]")]
     public void TypeNameOnlyArgumentsAreUnsafe(string displayName, string caseId) =>
         Assert.Equal(new CaseIdResult(caseId, CaseIdUnsafeReason.TypeNameOnly), CaseIds.FromDisplayName(displayName));
 
@@ -85,6 +95,7 @@ public sealed class CaseIdsTests
     [InlineData("Bools(True)")]
     [InlineData("Strings(\"Acme.Shop.Tests.Customer\")")]
     [InlineData("Doubles(1.5)")]
+    [InlineData("Items(Acme.Shop.Items[0])")]
     public void ValuesThatLookDottedAreNotTypeNames(string displayName) =>
         Assert.Null(CaseIds.FromDisplayName(displayName).Unsafe);
 

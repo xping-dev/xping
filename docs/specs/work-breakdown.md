@@ -156,10 +156,10 @@ Define one stable key per test so source, results and history join. History is k
 L
 
 ### Acceptance Criteria
-- A fixture table (in `samples/identity/`) of source snippets + JUnit + TRX names for xUnit, NUnit and MSTest, covering every edge case in pre-spec §7, maps each to the same key.
+- A fixture table (in `samples/identity/`) of source snippets + JUnit + TRX names for xUnit, NUnit and MSTest, covering every edge case in pre-spec §7, maps each to the same key, and each source declaration builds the table's fully qualified name. Two documented exceptions get a different key per writer (spec §4.3 step 4, §13): a test a writer reports only by its custom display name, and an argument a writer converts before printing it (xUnit v3 `decimal` from `"10.5"`).
 - Key format documented in the session schema.
 - Tests without a fingerprint get an FQN key and a diagnostic.
-- The same theory case from TRX, two JUnit loggers and a de-DE runner (`10.5` vs `10,5`) gets one case ID for xUnit and NUnit. MSTest can't be read back across cultures (it separates arguments with a bare `,`), so its case IDs are per culture; within a non-invariant culture two numeric cases can print alike and mix across runs (accepted, spec §13).
+- The same theory case from TRX, every JUnit logger the framework has (JunitXml.TestLogger; xUnit's own too) and a de-DE runner (`10.5` vs `10,5`) gets one case ID for xUnit and NUnit, except an argument the culture or writer converts (spec §13). MSTest can't be read back across cultures (it separates arguments with a bare `,`), so its case IDs are per culture; within a non-invariant culture two numeric cases can print alike and mix across runs (accepted, spec §13).
 - Truncated names, type-name-only arguments and in-run collisions fall back to the method-level key with a diagnostic; no two distinct cases ever share a case key.
 - Non-GUID fingerprint values (hand-written, SDK) are read and joined like GUIDs.
 - A fixture history keyed by FQN, plus one run that shows both FQN and fingerprint, yields one alias covering the FQN runs (the compaction into one baseline with the full run count is tested in Spec 006 on the same fixture).
