@@ -375,7 +375,7 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, run start time (history order, Spec 006 §5.1), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
 - In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
