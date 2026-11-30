@@ -304,7 +304,7 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `AnyUnsafeCaseDemotesTheWholeMethod`
 - `AProducerTypeNameOnlyArgumentDemotesTheMethod`
 - `ABuiltSessionCarriesNoUnsafeReason` (and the serialized session has no trace of it)
-- `TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` / `RetriesOfOneCaseAreNotACollision` / `CustomNamedCasesSharingAKeyAreIndistinct`
+- `TwoCasesThatPrintAlikeCollideAndDemoteTheMethod` / `RetriesOfOneCaseAreNotACollision` / `CustomNamedCasesSharingAKeyAreIndistinct` / `AnUnsafeCaseDoesNotHideABareCollision`
 - `OneTestRunForTwoTargetsIsNotACollision` / `TwoProjectsWithTheSameNameInOneFileAreNotACollision`
 - `AnAmbiguousRunNameGetsNoFingerprint` / `ADisplayNameCaseNeverJoinsAMethodWithoutParameters` / `ACaseWithoutAnIdNeverJoinsAParameterizedMethod` / `TheLookupMatchesClosedGenericRunNamesToTheirOpenForm` (all on `FingerprintLookup`)
 - `ACommaInsideAStringIsNotADecimalComma`

@@ -77,9 +77,14 @@ internal static class CaseResolution
         ];
 
         // A collision on a key with no case part can't be fixed by demotion: there is nothing to
-        // drop. Cases marked unsafe had an argument list, so demoting them is enough.
-        if (collisions.Find(g => g.All(identity => identity.CaseId is null && identity.CaseIdUnsafe is null)) is { } bare)
-            return (IdentityNoteReason.Indistinct, bare.First());
+        // drop. Cases marked unsafe had an argument list, so demoting them is enough; they don't
+        // count, but they don't hide a collision between two bare, safe cases on the same key either.
+        foreach (IGrouping<CollisionKey, TestIdentity> collision in collisions)
+        {
+            TestIdentity[] bare = [.. collision.Where(identity => identity.CaseId is null && identity.CaseIdUnsafe is null)];
+            if (bare.Length > 1)
+                return (IdentityNoteReason.Indistinct, bare[0]);
+        }
 
         if (Array.Find(identities, identity => identity.CaseIdUnsafe is not null) is { } unsafeCase)
             return (Reason(unsafeCase.CaseIdUnsafe!.Value), unsafeCase);

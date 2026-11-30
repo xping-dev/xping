@@ -146,6 +146,25 @@ public sealed class CaseResolutionTests
     }
 
     [Fact]
+    public void AnUnsafeCaseDoesNotHideABareCollision()
+    {
+        // "Smile :)" ends in an unbalanced list, so it is unparsable and keys bare like the others.
+        TestExecution smile = Case("Prices", "Smile :)");
+        Assert.Equal(CaseIdUnsafeReason.Unparsable, smile.Identity.CaseIdUnsafe);
+        Assert.Equal("fqn:" + Class + ".Prices", smile.Identity.Key);
+
+        TestSessionBuilder builder = Session(
+            Case("Prices", "Cheap item"),
+            Case("Prices", "Dear item"),
+            smile);
+
+        TestSession session = builder.Build();
+
+        Assert.All(session.Executions, e => Assert.True(e.Identity.Indistinct));
+        Assert.Equal(new IdentityNote("fqn:" + Class + ".Prices", Class + ".Prices", IdentityNoteReason.Indistinct, "Cheap item"), Assert.Single(builder.IdentityNotes));
+    }
+
+    [Fact]
     public void OneTestRunForTwoTargetsIsNotACollision()
     {
         TestSessionBuilder builder = Session(
