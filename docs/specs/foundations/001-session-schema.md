@@ -71,7 +71,7 @@ No job fields: the job is part of the environment.
 | Property | Type | Req. | Notes |
 |---|---|---|---|
 | `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent or unknown to this version; `default` when no part is known. Never empty. The parts are not escaped (job `a[b]` keys like job `a`, leg `b`); Spec 024 fixes that. |
-| `keySource` | enum | yes | `auto` or `override` (`--env`, `.xping.yml`). |
+| `keySource` | enum | yes | `auto` or `override` (`--env`; no config key, Spec 005 §6.7). |
 | `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key. |
 | `runnerClass.os` | enum | | `linux`, `windows`, `macos`. |
 | `runnerClass.arch` | enum | | `x64`, `x86`, `arm64`, `arm`. |

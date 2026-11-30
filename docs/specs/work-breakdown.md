@@ -259,10 +259,11 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 
 ### Scope
 - In: JSON schema for `.xping.yml` (`schema/config.schema.json`), loader, validation errors with line numbers, defaults when the file is absent, precedence (CLI option > file > default).
-- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), environment key overrides, `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17), `overrides` (path-scoped policy, Q25).
+- In: sections: `policy` (default, per category (`policy.categories.fingerprint: warn`, Q19), per rule, and an `agents` overlay that can only raise levels, Q18), `suppressions` (path/test/rule with mandatory reason), `results` globs, `history` (ref, retention, `window` (default 100, Q14), `failureMessages: none | excerpt`), `analysis` (test project globs, production path globs, snapshot globs for XP009, Q17), `overrides` (path-scoped policy, Q25).
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, suppressions/results from head. It drops the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -279,7 +280,7 @@ M
 - Reference page generated (feeds Spec 046).
 
 ### Risks
-- Config shape for agent policy depends on authorship detection (Spec 050) design.
+- Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.
 
 ### Why separate
 Read by `check`, `record`, `compact`, `init`. Public contract with its own schema.
@@ -712,7 +713,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by finding location; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
@@ -862,7 +863,7 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
 - In: the environment key (Q4, decided) = **runner class + job identity**. Language-neutral: no runtime versions, nothing Xping must understand about the stack.
   - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
   - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
-  - An explicit `--env` (or `.xping.yml`) always wins over the automatic key.
+  - An explicit `--env` always wins over the automatic key. There is no config key for it (Spec 005 §6.7): one key in the root file would merge every job.
 - In: stored with every run but **not** part of the key: runner name, runner type (hosted/self-hosted), CPU count. The runner name lets a later rule or report spot one bad self-hosted machine.
 - In: the key's string format, written once into the session's `environment.key` with `keySource` (Spec 001). Unknown parts are left out of the key, never filled with placeholders. A change to the algorithm never rewrites stored keys.
 - In: multi-targeting. When an execution has a `target` (e.g. `net8.0`), baselines are keyed on environment key + target. Optional: JUnit and non-.NET stacks don't have one, and a Python matrix varies the interpreter per job leg instead.
@@ -911,7 +912,7 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 ### Architectural decisions
 - Quantiles exact, computed from the window (Q14). No sketches: they are approximate, hard to explain in a verdict, and keep old data that is the wrong baseline.
 - Verdicts say which part they use: "0 failures in 450 runs" (lifetime) vs "p99 236 ms over the last 100 runs" (window).
-- Confidence thresholds — documented, configurable or fixed.
+- Confidence thresholds: fixed in code and documented, not configurable (Spec 005 §6.7).
 
 ### Complexity
 M
@@ -1709,7 +1710,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
   - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
-  - Xping's own step, when Xping still runs: `--policy` lowered, rules disabled, `.xping.yml` policy lowered.
+  - Xping's own step, when Xping still runs: `--config` or `--history-ref` added, `.xping.yml` policy lowered (there is no `--policy` option, Spec 005 §6.7). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 
