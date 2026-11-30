@@ -180,7 +180,8 @@ The language-neutral model analyzers emit and rules consume. It decouples rules 
 - In: model for one test version: identity inputs (FQN parts, fingerprint), location, framework, attributes; assertions (kind, normalized subject, strength level, numeric parameters, expected-value fingerprint); timeouts (source, value); skip state (how, reason); mocks (library, mocked type, variable, partial flag, configured returns); real constructions (type, variable); value origin of each assertion subject (mock return, real call, literal, unknown); a class-under-test guess with confidence (Q10); inline suppression comments; a body hash (exact equality) and the body's **token shingles** for similarity (Q11): tokens without comments or whitespace, local variable names normalized, type and member names and literals kept, in overlapping runs of 4. The analyzer produces the tokens; comparing them is language-neutral.
 - In: model for a file pair (old/new) and a change set result: per file, the tests on each side.
 - In: JSON serialization, so facts can be stored as fixtures and dumped by batch mode.
-- In: an `IStaticAnalyzer` contract (change set → facts).
+- In: an `IStaticAnalyzer` contract (one file pair → facts, so analyzers don't wait for Spec 011).
+- Detailed spec: [`foundations/003-static-test-facts.md`](foundations/003-static-test-facts.md). It drops the raw `attributes` list (no rule reads it) and settles subjects (root + aspect, so a count check compares with its collection), numeric parameter direction, unrecognized assertions, disabled tests and files that couldn't be analyzed.
 - Out: pairing old and new tests (Spec 017), any extraction logic.
 
 ### Dependencies
@@ -195,7 +196,7 @@ The language-neutral model analyzers emit and rules consume. It decouples rules 
 - Each assertion carries its **subject**: the normalized expression it checks (`fee`, `items`, the throwing call). Levels are only compared between assertions on the same subject.
 - **Numeric parameters** (tolerance, precision, `Times.Exactly(n)`) are kept as numbers so rules compare them as ratios, like timeouts.
 - An **expected-value fingerprint** (normalized literal or expression) lets a rule see "same strength, different expected value" (Q17).
-- How much raw syntax to keep (only normalized facts vs also text spans for messages).
+- Raw syntax (decided in the spec file): normalized facts plus a span and a short source text per fact, for messages only.
 - Internal contract (not public): may change freely, but JSON shape is versioned for fixtures.
 
 ### Complexity
@@ -538,7 +539,7 @@ List the assertions in each test with their matcher strength, so XP001 can see r
 003, 012.
 
 ### Architectural decisions
-- How to count assertions inside loops and helpers (count once vs per call site).
+- How to count assertions inside loops and helpers: decided in Spec 003 §3.3 (once per loop, once per helper call site).
 - Treatment of `try/catch` swallowing assertion exceptions (a weakening in itself).
 - Subject normalization: when two spellings count as the same subject (`items.Count` vs `items.Count()`, `result.Fee` vs a local copied from it). Start strict: unclear means not comparable.
 
@@ -570,7 +571,7 @@ Find every way a test limits time, with values, so XP002 can compare.
 003, 012.
 
 ### Architectural decisions
-- How to represent "unbounded" (timeout removed) vs "unknown".
+- "Unbounded" vs "unknown": decided in Spec 003 §3.6 (`infinite`, `unresolved`; no timeout is an empty list).
 
 ### Complexity
 M
@@ -710,7 +711,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping-ignore XP001: reason`) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the most specific matching glob wins, by finding location) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry or agent overlay entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates.
