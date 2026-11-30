@@ -148,6 +148,6 @@ public static partial class ExpectedValues
         return negative ? "-" + number : number;
     }
 
-    [GeneratedRegex(@"^(?<int>[0-9]*)(?:\.(?<frac>[0-9]*))?(?:[eE](?<exp>[+-]?[0-9]+))?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<int>[0-9]*)(?:\.(?<frac>[0-9]*))?(?:[eE](?<exp>[+-]?[0-9]+))?\z", RegexOptions.CultureInvariant)]
     private static partial Regex DecimalPattern();
 }

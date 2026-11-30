@@ -37,6 +37,8 @@ public sealed class ExpectedValuesTests
     [InlineData("1e", "1e")]
     [InlineData("0xZZ", "0xZZ")]
     [InlineData("1.2.3", "1.2.3")]
+    [InlineData("12\n", "12\n")]
+    [InlineData("0x10\n", "0x10\n")]
     public void NumbersNormalize(string literal, string canonical) =>
         Assert.Equal(canonical, ExpectedValues.Number(literal));
 
