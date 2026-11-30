@@ -405,7 +405,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
 
 `RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`):
 
-- `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
+- `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` (the empty string for a session without an environment, §5) plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
   - `Empty`: no baseline for any query.
   - `NeverFails`: 100 000 runs, 0 failures, durations 1 ms.
   - `AlwaysFails`: every run a final failure, with a signature equal to the first failure signature in `inputs.Results`, when there is one.

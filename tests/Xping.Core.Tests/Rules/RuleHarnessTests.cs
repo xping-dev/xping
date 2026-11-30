@@ -117,6 +117,25 @@ public sealed class RuleHarnessTests
     }
 
     [Fact]
+    public void AdversarialSourcesAnswerTheEmptyEnvironmentOfASessionWithoutOne()
+    {
+        RuleInputs inputs = new(Results: new TestRun(
+        [
+            NewSession(null, FindingSamples.Execution(IdentityKeys.ForRunName("Shop.Tests.CartTests.Adds", null), "Shop.Tests.CartTests.Adds")),
+            NewSession("linux-x64"),
+        ]));
+
+        foreach (IBaselineSource source in AdversarialBaselines.All(inputs).Where(s => s.ToString() != "Empty"))
+        {
+            IReadOnlyList<TestBaseline> found = source.ForDeclaration(["fqn:Shop.Tests.CartTests.Adds"]);
+
+            Assert.Equal(
+                ["", "linux-x64", AdversarialBaselines.UnrelatedEnvironment],
+                found.Select(b => b.EnvironmentKey).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        }
+    }
+
+    [Fact]
     public void ARuleWithoutBaselinesPassesTheHistoryCheckTrivially() =>
         RuleHarness.AssertHistoryInvariant(new OrderDependentRule(), Inputs());
 

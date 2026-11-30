@@ -103,8 +103,8 @@ internal static class AdversarialBaselines
     private static IReadOnlyList<string> Environments(TestRun? results) =>
     [
         .. (results?.Sessions ?? [])
-            .Select(session => session.Environment?.Key)
-            .OfType<string>()
+            // §5: an execution without an environment uses the empty string as its environment key.
+            .Select(session => session.Environment?.Key ?? string.Empty)
             .Append(UnrelatedEnvironment)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
