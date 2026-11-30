@@ -34,7 +34,7 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `literal`) is `true` or absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
-| Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space, cut at 200 UTF-16 code units with a trailing `…`. For messages only; no rule compares it. |
+| Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
 | Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
 | Unknown properties | Readers ignore them. |
 | Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
@@ -265,7 +265,9 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 
 ## 9. Fixtures (`samples/facts/`)
 
-Each fixture is a folder with the source it describes and `facts.json`, one `changeSetFacts`. A one-file fixture has `old.<ext>` and/or `new.<ext>` (only one for an added or deleted file); a several-file fixture has a subfolder per file. A side that is `notAnalyzed` for a reason other than `parseError` needs no source. Written by hand now; Specs 012–016 and 074 use them as golden outputs and correct them where the hand-written facts were wrong (code that diverges updates the fixture and this spec, AGENTS.md).
+Each fixture is a folder with the source it describes and `facts.json`, one `changeSetFacts`. A one-file fixture has `old.<ext>` and/or `new.<ext>` (only one for an added or deleted file); a several-file fixture has a subfolder per file, named after the file's name without its extension (`helper-moved/AssertionHelpers/new.cs`). A side that is `notAnalyzed` for a reason other than `parseError` needs no source; no other file may sit in a fixture.
+
+What the hand-written spans cover, for Specs 012–016 to keep or correct: a test, from its first attribute or marker comment to its closing `}` (a call-based test such as Jest's `it(…)`, to its `;`); an assertion, a helper call, a timeout, a mock, a setup and a construction, the expression alone, without a statement's `;`; a skip, the attribute (without `[]`), the skip call or `it.skip`; a suppression, the comment. Body tokens are those between the body's delimiters, the delimiters excluded. A Jest test's `name` is jest-junit's default, the `describe` titles and the test's title joined by spaces (`Cart totals sums the item prices`); Spec 074 confirms it against real reports. Written by hand now; Specs 012–016 and 074 use them as golden outputs and correct them where the hand-written facts were wrong (code that diverges updates the fixture and this spec, AGENTS.md).
 
 | Folder | Shows | Read by |
 |---|---|---|
@@ -297,17 +299,18 @@ Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from re
 - `NullsAndPlaceholdersAreNeverWritten`
 - `ListsWithoutASpanHaveAFixedOrder` (parameters, diagnostics, string lists written in shuffled order come out the same)
 - `ANotAnalyzedSideHasNoTests`
-- `TheFixturesUseEveryField`: every property and every **closed** enum value of the model appears in at least one fixture, so a field added without a fixture fails the build. Open-set values (§2) are not enumerated.
+- `TheFixturesUseEveryField`: every property and every **closed** enum value of the model appears in at least one fixture, so a field added without a fixture fails the build. Open-set values (§2) are not enumerated. Two exceptions, both covered by the in-test documents: `changeSetFacts.diagnostics` (no diagnostic is tied to the change set rather than one file yet) and the diagnostic `severity` values (analyzers report warnings only).
+- `EveryFixtureTheSpecListsExists`: the folders of `samples/facts/` are exactly §9's.
 - `AnOpenSetValueSurvivesARoundTrip` (`language: go`) / `AnUnknownClosedEnumValueReadsAsAbsent`
 - `CancellationStopsTheRunInsteadOfFailingAFile`
-- `EveryFixtureMatchesItsSource`: each fixture's spans fall inside its source files and each `text` is the source at that span after §2's collapsing and cut
+- `EveryFixtureMatchesItsSource`: each fixture's spans fall inside its source files and each `text` is the source at that span after §2's collapsing and cut; each suppression's span parses to its `rules` and `reason`; each `body.hash` is `BodyHash.Of` its tokens; every source file in the folder is one a side reads
 - `IdenticalBodiesHashAlike` / `TokenBoundariesChangeTheHash` (`["ab","c"]` vs `["a","bc"]`)
 - `IdenticalTokensScoreOne` / `ShinglesAreRunsOfFour` / `AShortBodyIsOneShingle` / `AnEmptyBodyScoresZero` / `TheScoreIsSymmetric` / `RepeatedShinglesCountOnce`
 - `DirectionFollowsTheRole` (every row of §6.2; tolerance 0.001 → 0.5 is looser, ratio 500) / `AnUnchangedValueIsSameEvenAtZero` (tolerance and `minCount` 0 → 0) / `ALoosenedZeroToleranceHasNoRatio` / `BoundsHaveADirectionButNoRatio` / `AChangedExactCountIsChangedNotLooser`
 - `StringsNormalizeByValue` (`"a\\b"` = `@"a\b"`, `'abc'` = `"abc"` for Python and JS, adjacent literals joined; an escaped quote and a control character) / `ACharIsNotAString` (C# `'a'` ≠ `"a"`)
 - `NumbersNormalize` (`42.50` = `42.5`, `1_000` = `1000`, `0x10` = `16`, `+1` = `1`, `-0` = `0`, `1e3` = `1000`, `abc` unchanged)
 - `ASuppressionCommentIsReadInEveryCommentStyle` / `ASuppressionCanNameSeveralRules` / `ASuppressionWithoutAReasonIsReadWithoutOne` / `XpingDashIgnoreIsNotASuppression` / `ABlockCommentIsNotASuppression`
-- Per fixture, that it encodes what its reader needs (a check on the JSON, no rule involved): `TheQ9FixturesShowALevelDropOnOneRoot`, `TheToleranceFixtureIs500TimesLooser`, `TheExpectationFixtureKeepsTheLevelAndChangesTheFingerprint`, `TheEqualStrengthRewriteKeepsRootLevelAndExpectation`, `TheUnchangedExpectationsKeepTheirFingerprint`, `TheBoundFixtureIsLooserOnTheSameRoot`, `TheHelperFixtureRecordsTheHelperCall`, `TheProblem2FixtureHasAllThreeSignals`, `TheRenamedFixtureKeepsItsBodyHash`, `TheJestFixtureNeedsNoNewConcepts` (it reads with the model as is)
+- Per fixture, that it encodes what its reader needs (a check on the JSON, no rule involved): `TheQ9FixturesShowALevelDropOnOneRoot`, `TheToleranceFixtureIs500TimesLooser`, `TheExpectationFixtureKeepsTheLevelAndChangesTheFingerprint`, `TheEqualStrengthRewriteKeepsRootLevelAndExpectation`, `TheUnchangedExpectationsKeepTheirFingerprint`, `TheBoundFixtureIsLooserOnTheSameRoot`, `TheHelperFixtureRecordsTheHelperCall`, `TheProblem2FixtureHasAllThreeSignals`, `TheRenamedFixtureKeepsItsBodyHash`, `TheJestFixtureNeedsNoNewConcepts` (it reads with the model as is), `TheProblem1FixtureLoosensTheTimeoutEightTimes`, `TheQ10FixtureMocksADependencyAndPartlyMocksTheClass`, `TheDisabledFixtureHasEveryWayToDisableATest`, `TheSuppressedFixtureHasASuppressionAboveInsideAndWithoutAReason`, `TheNotAnalyzedFixtureHasNoTestsOnItsNewSide`
 - The existing diagnostics sync tests cover XPD008.
 
 ## 11. Code changes

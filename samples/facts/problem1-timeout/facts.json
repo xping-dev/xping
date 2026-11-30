@@ -1,0 +1,320 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 18,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Processed",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "500",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 17,
+                  "column": 9,
+                  "endLine": 17,
+                  "endColumn": 44
+                },
+                "text": "Assert.Equal(500, result.Processed)"
+              }
+            ],
+            "timeouts": [
+              {
+                "source": "cancellationToken",
+                "value": {
+                  "kind": "declared",
+                  "ms": 250
+                },
+                "span": {
+                  "line": 13,
+                  "column": 25,
+                  "endLine": 13,
+                  "endColumn": 84
+                },
+                "text": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "OrderService",
+                "variable": "service",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 23,
+                  "endLine": 11,
+                  "endColumn": 65
+                }
+              },
+              {
+                "type": "InMemoryOrderStore",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 40,
+                  "endLine": 11,
+                  "endColumn": 64
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "OrderService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "76719138cff09891",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "OrderService",
+                "(",
+                "new",
+                "InMemoryOrderStore",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "OrderBatch",
+                ".",
+                "Of",
+                "(",
+                "500",
+                ")",
+                ";",
+                "using",
+                "var",
+                "$",
+                "=",
+                "new",
+                "CancellationTokenSource",
+                "(",
+                "TimeSpan",
+                ".",
+                "FromMilliseconds",
+                "(",
+                "250",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "await",
+                "$",
+                ".",
+                "ProcessAsync",
+                "(",
+                "$",
+                ",",
+                "$",
+                ".",
+                "Token",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "500",
+                ",",
+                "$",
+                ".",
+                "Processed",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 18,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Processed",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "500",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 17,
+                  "column": 9,
+                  "endLine": 17,
+                  "endColumn": 44
+                },
+                "text": "Assert.Equal(500, result.Processed)"
+              }
+            ],
+            "timeouts": [
+              {
+                "source": "cancellationToken",
+                "value": {
+                  "kind": "declared",
+                  "ms": 2000
+                },
+                "span": {
+                  "line": 13,
+                  "column": 25,
+                  "endLine": 13,
+                  "endColumn": 77
+                },
+                "text": "new CancellationTokenSource(TimeSpan.FromSeconds(2))"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "OrderService",
+                "variable": "service",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 23,
+                  "endLine": 11,
+                  "endColumn": 65
+                }
+              },
+              {
+                "type": "InMemoryOrderStore",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 40,
+                  "endLine": 11,
+                  "endColumn": 64
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "OrderService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "4db0bc1f7857f0b5",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "OrderService",
+                "(",
+                "new",
+                "InMemoryOrderStore",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "OrderBatch",
+                ".",
+                "Of",
+                "(",
+                "500",
+                ")",
+                ";",
+                "using",
+                "var",
+                "$",
+                "=",
+                "new",
+                "CancellationTokenSource",
+                "(",
+                "TimeSpan",
+                ".",
+                "FromSeconds",
+                "(",
+                "2",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "await",
+                "$",
+                ".",
+                "ProcessAsync",
+                "(",
+                "$",
+                ",",
+                "$",
+                ".",
+                "Token",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "500",
+                ",",
+                "$",
+                ".",
+                "Processed",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

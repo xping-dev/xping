@@ -1,0 +1,410 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/PremiumFeeTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.PremiumFeeTests.Calculate_PremiumOrder_ChargesAFee",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "bounded",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 100
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 31
+                },
+                "text": "Assert.True(fee > 100)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 26,
+                  "endLine": 11,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "6686ea9b014a9868",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "TaxTable",
+                ".",
+                "Default",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "Premium",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ">",
+                "100",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.PremiumFeeTests.Score_IsOnTheRatingScale",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 26,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.InRange",
+                "level": "bounded",
+                "subject": {
+                  "root": "x",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 1
+                  },
+                  {
+                    "role": "upperBound",
+                    "value": 10
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 25,
+                  "column": 9,
+                  "endLine": 25,
+                  "endColumn": 33
+                },
+                "text": "Assert.InRange(x, 1, 10)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "RiskRater",
+                "variable": "rater",
+                "via": "new",
+                "span": {
+                  "line": 21,
+                  "column": 21,
+                  "endLine": 21,
+                  "endColumn": 36
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "RiskRater",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "dad52eab8d0343ca",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RiskRater",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Score",
+                "(",
+                "Customer",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "InRange",
+                "(",
+                "$",
+                ",",
+                "1",
+                ",",
+                "10",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.PremiumFeeTests.Calculate_PremiumOrder_ChargesAFee",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "bounded",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 0
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 29
+                },
+                "text": "Assert.True(fee > 0)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 26,
+                  "endLine": 11,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "1b61176fb572fd3a",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "TaxTable",
+                ".",
+                "Default",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "Premium",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ">",
+                "0",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.PremiumFeeTests.Score_IsOnTheRatingScale",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 26,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.InRange",
+                "level": "bounded",
+                "subject": {
+                  "root": "x",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 0
+                  },
+                  {
+                    "role": "upperBound",
+                    "value": 1000
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 25,
+                  "column": 9,
+                  "endLine": 25,
+                  "endColumn": 35
+                },
+                "text": "Assert.InRange(x, 0, 1000)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "RiskRater",
+                "variable": "rater",
+                "via": "new",
+                "span": {
+                  "line": 21,
+                  "column": 21,
+                  "endLine": 21,
+                  "endColumn": 36
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "RiskRater",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "89e15b864b72dce9",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RiskRater",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Score",
+                "(",
+                "Customer",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "InRange",
+                "(",
+                "$",
+                ",",
+                "0",
+                ",",
+                "1000",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,576 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_UsesTheStoredRate",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 18,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "42.5",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 17,
+                  "column": 9,
+                  "endLine": 17,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(42.50m, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "InMemoryFeeRepository",
+                "variable": "repository",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 26,
+                  "endLine": 12,
+                  "endColumn": 64
+                }
+              },
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 13,
+                  "column": 26,
+                  "endLine": 13,
+                  "endColumn": 55
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "8178a86529a0ce1d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "InMemoryFeeRepository",
+                "(",
+                "rate",
+                ":",
+                "0.05m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "$",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "WithAmount",
+                "(",
+                "850.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "42.50m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+            "framework": "xunit",
+            "span": {
+              "line": 20,
+              "column": 5,
+              "endLine": 28,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "38.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 27,
+                  "column": 9,
+                  "endLine": 27,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(38.25m, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 23,
+                  "column": 26,
+                  "endLine": 23,
+                  "endColumn": 100
+                }
+              },
+              {
+                "type": "InMemoryFeeRepository",
+                "via": "new",
+                "span": {
+                  "line": 23,
+                  "column": 44,
+                  "endLine": 23,
+                  "endColumn": 82
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "a1f8362cb40a4131",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "new",
+                "InMemoryFeeRepository",
+                "(",
+                "rate",
+                ":",
+                "0.05m",
+                ")",
+                ",",
+                "discount",
+                ":",
+                "0.10m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "WithAmount",
+                "(",
+                "850.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "38.25m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_UsesTheStoredRate",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "42.5",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(42.50m, fee)"
+              }
+            ],
+            "mocks": [
+              {
+                "variable": "repository",
+                "library": "moq",
+                "type": "IFeeCalculatorRepository",
+                "setups": [
+                  {
+                    "member": "RateFor",
+                    "returns": {
+                      "fingerprint": "0.05",
+                      "literal": true
+                    },
+                    "span": {
+                      "line": 13,
+                      "column": 9,
+                      "endLine": 13,
+                      "endColumn": 75
+                    }
+                  }
+                ],
+                "span": {
+                  "line": 12,
+                  "column": 26,
+                  "endLine": 12,
+                  "endColumn": 62
+                },
+                "text": "new Mock<IFeeCalculatorRepository>()"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 14,
+                  "column": 26,
+                  "endLine": 14,
+                  "endColumn": 62
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "5fbe0e50d9afab96",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Mock",
+                "<",
+                "IFeeCalculatorRepository",
+                ">",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Setup",
+                "(",
+                "r",
+                "=>",
+                "r",
+                ".",
+                "RateFor",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Order",
+                ">",
+                "(",
+                ")",
+                ")",
+                ")",
+                ".",
+                "Returns",
+                "(",
+                "0.05m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "$",
+                ".",
+                "Object",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "WithAmount",
+                "(",
+                "850.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "42.50m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+            "framework": "xunit",
+            "span": {
+              "line": 21,
+              "column": 5,
+              "endLine": 30,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "38.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "unknown"
+                },
+                "span": {
+                  "line": 29,
+                  "column": 9,
+                  "endLine": 29,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(38.25m, fee)"
+              }
+            ],
+            "mocks": [
+              {
+                "variable": "calculator",
+                "library": "moq",
+                "type": "FeeCalculator",
+                "partial": true,
+                "setups": [
+                  {
+                    "member": "DiscountFor",
+                    "returns": {
+                      "fingerprint": "0.1",
+                      "literal": true
+                    },
+                    "span": {
+                      "line": 25,
+                      "column": 9,
+                      "endLine": 25,
+                      "endColumn": 79
+                    }
+                  }
+                ],
+                "span": {
+                  "line": 24,
+                  "column": 26,
+                  "endLine": 24,
+                  "endColumn": 109
+                },
+                "text": "new Mock<FeeCalculator>(new InMemoryFeeRepository(rate: 0.05m)) { CallBase = true }"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "InMemoryFeeRepository",
+                "via": "new",
+                "span": {
+                  "line": 24,
+                  "column": 50,
+                  "endLine": 24,
+                  "endColumn": 88
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "medium",
+              "from": [
+                "name",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "5a92abe859dbd14c",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Mock",
+                "<",
+                "FeeCalculator",
+                ">",
+                "(",
+                "new",
+                "InMemoryFeeRepository",
+                "(",
+                "rate",
+                ":",
+                "0.05m",
+                ")",
+                ")",
+                "{",
+                "CallBase",
+                "=",
+                "true",
+                "}",
+                ";",
+                "$",
+                ".",
+                "Setup",
+                "(",
+                "c",
+                "=>",
+                "c",
+                ".",
+                "DiscountFor",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Order",
+                ">",
+                "(",
+                ")",
+                ")",
+                ")",
+                ".",
+                "Returns",
+                "(",
+                "0.10m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Object",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "WithAmount",
+                "(",
+                "850.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "38.25m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

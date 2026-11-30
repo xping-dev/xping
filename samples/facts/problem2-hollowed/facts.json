@@ -1,0 +1,572 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 22,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "42.5",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(42.50m, fee)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "breakdown.Tax",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "8.93",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 19,
+                  "column": 9,
+                  "endLine": 19,
+                  "endColumn": 43
+                },
+                "text": "Assert.Equal(8.93m, breakdown.Tax)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "breakdown.Total",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "51.43",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 20,
+                  "column": 9,
+                  "endLine": 20,
+                  "endColumn": 46
+                },
+                "text": "Assert.Equal(51.43m, breakdown.Total)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "breakdown.Currency",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"EUR\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 21,
+                  "column": 9,
+                  "endLine": 21,
+                  "endColumn": 48
+                },
+                "text": "Assert.Equal(\"EUR\", breakdown.Currency)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 26,
+                  "endLine": 12,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "b476c46d4a6d8d23",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "TaxTable",
+                ".",
+                "Default",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "$",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Breakdown",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "42.50m",
+                ",",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "8.93m",
+                ",",
+                "$",
+                ".",
+                "Tax",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "51.43m",
+                ",",
+                "$",
+                ".",
+                "Total",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "\"EUR\"",
+                ",",
+                "$",
+                ".",
+                "Currency",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+            "framework": "xunit",
+            "span": {
+              "line": 24,
+              "column": 5,
+              "endLine": 32,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "47.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 31,
+                  "column": 9,
+                  "endLine": 31,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(47.25m, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 27,
+                  "column": 26,
+                  "endLine": 27,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "6cb05ee9575dbf2e",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "TaxTable",
+                ".",
+                "Default",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "CrossBorder",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "47.25m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "42.5",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "mockReturn",
+                  "mock": "calculator"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(42.50m, fee)"
+              }
+            ],
+            "mocks": [
+              {
+                "variable": "calculator",
+                "library": "moq",
+                "type": "IFeeCalculator",
+                "setups": [
+                  {
+                    "member": "Calculate",
+                    "returns": {
+                      "fingerprint": "42.5",
+                      "literal": true
+                    },
+                    "span": {
+                      "line": 13,
+                      "column": 9,
+                      "endLine": 13,
+                      "endColumn": 78
+                    }
+                  }
+                ],
+                "span": {
+                  "line": 12,
+                  "column": 26,
+                  "endLine": 12,
+                  "endColumn": 52
+                },
+                "text": "new Mock<IFeeCalculator>()"
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
+            "body": {
+              "hash": "ebc99f0dcba94ca2",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Mock",
+                "<",
+                "IFeeCalculator",
+                ">",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Setup",
+                "(",
+                "c",
+                "=>",
+                "c",
+                ".",
+                "Calculate",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Order",
+                ">",
+                "(",
+                ")",
+                ")",
+                ")",
+                ".",
+                "Returns",
+                "(",
+                "42.50m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Object",
+                ".",
+                "Calculate",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "42.50m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+            "framework": "xunit",
+            "span": {
+              "line": 21,
+              "column": 5,
+              "endLine": 29,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "attribute",
+              "reason": "flaky",
+              "span": {
+                "line": 21,
+                "column": 6,
+                "endLine": 21,
+                "endColumn": 26
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "47.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 28,
+                  "column": 9,
+                  "endLine": 28,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(47.25m, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "FeeCalculator",
+                "variable": "calculator",
+                "via": "new",
+                "span": {
+                  "line": 24,
+                  "column": 26,
+                  "endLine": 24,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "FeeCalculator",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "6cb05ee9575dbf2e",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "FeeCalculator",
+                "(",
+                "TaxTable",
+                ".",
+                "Default",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Calculate",
+                "(",
+                "Order",
+                ".",
+                "CrossBorder",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "47.25m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/TaxTableTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.TaxTableTests.Lookup_Germany_IsNineteenPercent",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "rate",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "0.19",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 34
+                },
+                "text": "Assert.Equal(0.19m, rate)"
+              }
+            ],
+            "body": {
+              "hash": "e6445c74bd98652d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "TaxTable",
+                ".",
+                "Default",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Lookup",
+                "(",
+                "\"DE\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "0.19m",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "parseError"
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The new version of tests/Acme.Billing.Tests/TaxTableTests.cs was not analyzed (parseError); its tests get no findings."
+        }
+      ]
+    }
+  ]
+}

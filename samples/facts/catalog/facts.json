@@ -1,0 +1,1776 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Catalog.Tests/BrokenTests.cs",
+      "status": "added",
+      "language": "csharp",
+      "new": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "parseError"
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The new version of tests/Acme.Catalog.Tests/BrokenTests.cs was not analyzed (parseError); its tests get no findings."
+        }
+      ]
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/CopiedTests.cs",
+      "oldPath": "tests/Acme.Catalog.Tests/Templates/PriceTemplateTests.cs",
+      "status": "copied",
+      "language": "csharp",
+      "old": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "fileCap"
+      },
+      "new": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "fileCap"
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The new version of tests/Acme.Catalog.Tests/CopiedTests.cs was not analyzed (fileCap); its tests get no findings."
+        },
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The old version of tests/Acme.Catalog.Tests/CopiedTests.cs was not analyzed (fileCap); its tests get no findings."
+        }
+      ]
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/LegacyTests.cs",
+      "status": "deleted",
+      "language": "csharp",
+      "old": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "analyzerFailed"
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The old version of tests/Acme.Catalog.Tests/LegacyTests.cs was not analyzed (analyzerFailed); its tests get no findings."
+        }
+      ]
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/ParameterTests.cs",
+      "oldPath": "tests/Acme.Catalog.Tests/Checks/ParameterTests.cs",
+      "status": "renamed",
+      "language": "csharp",
+      "old": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "tooLarge"
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Catalog.Tests.ParameterTests.Convert_IsCloseToTheRate",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal(tolerance)",
+                "level": "bounded",
+                "subject": {
+                  "root": "usd",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "tolerance",
+                    "value": 0.001
+                  }
+                ],
+                "expected": {
+                  "fingerprint": "108.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 17,
+                  "column": 9,
+                  "endLine": 17,
+                  "endColumn": 52
+                },
+                "text": "Assert.Equal(108.25, usd, tolerance: 0.001)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal(precision)",
+                "level": "bounded",
+                "subject": {
+                  "root": "rounded",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "precision",
+                    "value": 2
+                  }
+                ],
+                "expected": {
+                  "fingerprint": "108.25",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 41
+                },
+                "text": "Assert.Equal(108.25, rounded, 2)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CurrencyConverter",
+                "variable": "converter",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 25,
+                  "endLine": 12,
+                  "endColumn": 72
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CurrencyConverter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "18342532a54d2902",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CurrencyConverter",
+                "(",
+                "RateTable",
+                ".",
+                "Fixed",
+                "(",
+                "1.0825m",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ConvertToUsd",
+                "(",
+                "100.0",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Round",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "108.25",
+                ",",
+                "$",
+                ",",
+                "tolerance",
+                ":",
+                "0.001",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "108.25",
+                ",",
+                "$",
+                ",",
+                "2",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.ParameterTests.Publish_SendsEveryPrice",
+            "framework": "xunit",
+            "span": {
+              "line": 21,
+              "column": 5,
+              "endLine": 33,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "moq:Verify",
+                "level": "exact",
+                "subject": {
+                  "root": "gateway.Send",
+                  "aspect": "calls"
+                },
+                "parameters": [
+                  {
+                    "role": "exactCount",
+                    "value": 2
+                  }
+                ],
+                "span": {
+                  "line": 30,
+                  "column": 9,
+                  "endLine": 30,
+                  "endColumn": 73
+                },
+                "text": "gateway.Verify(g => g.Send(It.IsAny<Price>()), Times.Exactly(2))"
+              },
+              {
+                "matcher": "moq:Verify",
+                "level": "shape",
+                "subject": {
+                  "root": "gateway.Connect",
+                  "aspect": "calls"
+                },
+                "parameters": [
+                  {
+                    "role": "minCount",
+                    "value": 1
+                  }
+                ],
+                "span": {
+                  "line": 31,
+                  "column": 9,
+                  "endLine": 31,
+                  "endColumn": 62
+                },
+                "text": "gateway.Verify(g => g.Connect(), Times.AtLeastOnce())"
+              },
+              {
+                "matcher": "moq:Verify",
+                "level": "bounded",
+                "subject": {
+                  "root": "gateway.Retry",
+                  "aspect": "calls"
+                },
+                "parameters": [
+                  {
+                    "role": "maxCount",
+                    "value": 3
+                  }
+                ],
+                "span": {
+                  "line": 32,
+                  "column": 9,
+                  "endLine": 32,
+                  "endColumn": 73
+                },
+                "text": "gateway.Verify(g => g.Retry(It.IsAny<Price>()), Times.AtMost(3))"
+              }
+            ],
+            "mocks": [
+              {
+                "variable": "gateway",
+                "library": "moq",
+                "type": "IPriceGateway",
+                "setups": [
+                  {
+                    "member": "Send",
+                    "span": {
+                      "line": 25,
+                      "column": 9,
+                      "endLine": 25,
+                      "endColumn": 54
+                    }
+                  }
+                ],
+                "span": {
+                  "line": 24,
+                  "column": 23,
+                  "endLine": 24,
+                  "endColumn": 48
+                },
+                "text": "new Mock<IPriceGateway>()"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "PricePublisher",
+                "variable": "publisher",
+                "via": "new",
+                "span": {
+                  "line": 26,
+                  "column": 25,
+                  "endLine": 26,
+                  "endColumn": 59
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "PricePublisher",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "ab5a42d9f4b5db6f",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Mock",
+                "<",
+                "IPriceGateway",
+                ">",
+                "(",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Setup",
+                "(",
+                "g",
+                "=>",
+                "g",
+                ".",
+                "Send",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Price",
+                ">",
+                "(",
+                ")",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "PricePublisher",
+                "(",
+                "$",
+                ".",
+                "Object",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Publish",
+                "(",
+                "Price",
+                ".",
+                "Of",
+                "(",
+                "\"apple\"",
+                ",",
+                "10.00m",
+                ")",
+                ",",
+                "Price",
+                ".",
+                "Of",
+                "(",
+                "\"pear\"",
+                ",",
+                "2.50m",
+                ")",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Verify",
+                "(",
+                "g",
+                "=>",
+                "g",
+                ".",
+                "Send",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Price",
+                ">",
+                "(",
+                ")",
+                ")",
+                ",",
+                "Times",
+                ".",
+                "Exactly",
+                "(",
+                "2",
+                ")",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Verify",
+                "(",
+                "g",
+                "=>",
+                "g",
+                ".",
+                "Connect",
+                "(",
+                ")",
+                ",",
+                "Times",
+                ".",
+                "AtLeastOnce",
+                "(",
+                ")",
+                ")",
+                ";",
+                "$",
+                ".",
+                "Verify",
+                "(",
+                "g",
+                "=>",
+                "g",
+                ".",
+                "Retry",
+                "(",
+                "It",
+                ".",
+                "IsAny",
+                "<",
+                "Price",
+                ">",
+                "(",
+                ")",
+                ")",
+                ",",
+                "Times",
+                ".",
+                "AtMost",
+                "(",
+                "3",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.ParameterTests.Discount_IsOnTheScale",
+            "framework": "xunit",
+            "span": {
+              "line": 35,
+              "column": 5,
+              "endLine": 45,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.InRange",
+                "level": "bounded",
+                "subject": {
+                  "root": "discount",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 1
+                  },
+                  {
+                    "role": "upperBound",
+                    "value": 10
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 43,
+                  "column": 9,
+                  "endLine": 43,
+                  "endColumn": 40
+                },
+                "text": "Assert.InRange(discount, 1, 10)"
+              },
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "trivial",
+                "subject": {
+                  "root": "limit",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 0
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "literal"
+                },
+                "span": {
+                  "line": 44,
+                  "column": 9,
+                  "endLine": 44,
+                  "endColumn": 31
+                },
+                "text": "Assert.True(limit > 0)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "DiscountRater",
+                "variable": "rater",
+                "via": "new",
+                "span": {
+                  "line": 39,
+                  "column": 21,
+                  "endLine": 39,
+                  "endColumn": 40
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "DiscountRater",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "b382ff744cc4cf03",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "10",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "DiscountRater",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Rate",
+                "(",
+                "Customer",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "InRange",
+                "(",
+                "$",
+                ",",
+                "1",
+                ",",
+                "10",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ">",
+                "0",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The old version of tests/Acme.Catalog.Tests/ParameterTests.cs was not analyzed (tooLarge); its tests get no findings."
+        }
+      ]
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/PriceRuleTests.cs",
+      "status": "added",
+      "language": "csharp",
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Catalog.Tests.PriceRuleTests`1.Apply_ReducesThePrice",
+            "concreteClasses": [
+              "Acme.Catalog.Tests.DiscountRuleTests",
+              "Acme.Catalog.Tests.VoucherRuleTests"
+            ],
+            "fingerprint": "3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93",
+            "parameterized": true,
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 22,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "result",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "expected"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 21,
+                  "column": 9,
+                  "endLine": 21,
+                  "endColumn": 39
+                },
+                "text": "Assert.Equal(expected, result)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Fixture",
+                "variable": "fixture",
+                "via": "new",
+                "span": {
+                  "line": 16,
+                  "column": 23,
+                  "endLine": 16,
+                  "endColumn": 36
+                }
+              },
+              {
+                "type": "TRule",
+                "variable": "rule",
+                "via": "factory",
+                "span": {
+                  "line": 17,
+                  "column": 20,
+                  "endLine": 17,
+                  "endColumn": 43
+                }
+              }
+            ],
+            "body": {
+              "hash": "11ddc3d2c26cda4d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Fixture",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Create",
+                "<",
+                "TRule",
+                ">",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Apply",
+                "(",
+                "$",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "$",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.VoucherRuleTests.Apply_ExpiredVoucher_KeepsThePrice",
+            "framework": "xunit",
+            "span": {
+              "line": 31,
+              "column": 5,
+              "endLine": 39,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "result",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "10",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 38,
+                  "column": 9,
+                  "endLine": 38,
+                  "endColumn": 36
+                },
+                "text": "Assert.Equal(10.00, result)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "VoucherRule",
+                "variable": "rule",
+                "via": "new",
+                "span": {
+                  "line": 34,
+                  "column": 20,
+                  "endLine": 34,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "VoucherRule",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "e648b6ff0534b16a",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "VoucherRule",
+                "(",
+                "expires",
+                ":",
+                "Dates",
+                ".",
+                "Yesterday",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Apply",
+                "(",
+                "10.00",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "10.00",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.PriceRuleRegistryTests.Find_KnownName_ReturnsTheRule",
+            "framework": "xunit",
+            "span": {
+              "line": 44,
+              "column": 5,
+              "endLine": 52,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.IsType",
+                "level": "shape",
+                "subject": {
+                  "root": "rule",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 51,
+                  "column": 9,
+                  "endLine": 51,
+                  "endColumn": 41
+                },
+                "text": "Assert.IsType<VoucherRule>(rule)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Fixture",
+                "via": "new",
+                "span": {
+                  "line": 47,
+                  "column": 24,
+                  "endLine": 47,
+                  "endColumn": 37
+                }
+              },
+              {
+                "type": "PriceRuleRegistry",
+                "variable": "registry",
+                "via": "factory",
+                "span": {
+                  "line": 47,
+                  "column": 24,
+                  "endLine": 47,
+                  "endColumn": 65
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "PriceRuleRegistry",
+              "confidence": "medium",
+              "from": [
+                "name",
+                "construction"
+              ]
+            },
+            "body": {
+              "hash": "5d5332fb99dd8f3d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Fixture",
+                "(",
+                ")",
+                ".",
+                "Create",
+                "<",
+                "PriceRuleRegistry",
+                ">",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Find",
+                "(",
+                "\"voucher\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "IsType",
+                "<",
+                "VoucherRule",
+                ">",
+                "(",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.PriceRuleRegistryTests.Default_HasRules",
+            "framework": "xunit",
+            "span": {
+              "line": 54,
+              "column": 5,
+              "endLine": 58,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.NotEmpty",
+                "level": "shape",
+                "subject": {
+                  "root": "PriceRuleRegistry.Default.Rules",
+                  "aspect": "count"
+                },
+                "span": {
+                  "line": 57,
+                  "column": 9,
+                  "endLine": 57,
+                  "endColumn": 57
+                },
+                "text": "Assert.NotEmpty(PriceRuleRegistry.Default.Rules)"
+              }
+            ],
+            "classUnderTest": {
+              "type": "PriceRuleRegistry",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
+            "body": {
+              "hash": "65e2e99d2835a9ca",
+              "tokens": [
+                "Assert",
+                ".",
+                "NotEmpty",
+                "(",
+                "PriceRuleRegistry",
+                ".",
+                "Default",
+                ".",
+                "Rules",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "diagnostics": [
+        {
+          "code": "XPD007",
+          "severity": "warning",
+          "message": "The fingerprint markers of Acme.Catalog.Tests.PriceRuleTests`1.Apply_ReducesThePrice disagree; the [TestFingerprint] value 3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93 is kept.",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/SiteTests.cs",
+      "status": "added",
+      "language": "csharp",
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Import_LargeFile_Completes",
+            "framework": "xunit",
+            "span": {
+              "line": 9,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "count",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "10000",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 36
+                },
+                "text": "Assert.Equal(10_000, count)"
+              }
+            ],
+            "timeouts": [
+              {
+                "source": "frameworkAttribute",
+                "value": {
+                  "kind": "infinite"
+                },
+                "span": {
+                  "line": 9,
+                  "column": 11,
+                  "endLine": 9,
+                  "endColumn": 37
+                },
+                "text": "Timeout = Timeout.Infinite"
+              },
+              {
+                "source": "waitAsync",
+                "value": {
+                  "kind": "unresolved"
+                },
+                "span": {
+                  "line": 14,
+                  "column": 61,
+                  "endLine": 14,
+                  "endColumn": 94
+                },
+                "text": "WaitAsync(Settings.ImportTimeout)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "PriceImporter",
+                "variable": "importer",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 24,
+                  "endLine": 12,
+                  "endColumn": 43
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "PriceImporter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "9c2f726d91c7cf18",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "PriceImporter",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "await",
+                "$",
+                ".",
+                "ImportAsync",
+                "(",
+                "Files",
+                ".",
+                "Large",
+                ")",
+                ".",
+                "WaitAsync",
+                "(",
+                "Settings",
+                ".",
+                "ImportTimeout",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "10_000",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Prices_AreAllPositive",
+            "framework": "xunit",
+            "span": {
+              "line": 19,
+              "column": 5,
+              "endLine": 28,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "bounded",
+                "subject": {
+                  "root": "price.Amount",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "lowerBound",
+                    "value": 0
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "site": {
+                  "inLoop": true
+                },
+                "span": {
+                  "line": 26,
+                  "column": 13,
+                  "endLine": 26,
+                  "endColumn": 42
+                },
+                "text": "Assert.True(price.Amount > 0)"
+              }
+            ],
+            "body": {
+              "hash": "c1d459d935df5f9a",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Catalog",
+                ".",
+                "Load",
+                "(",
+                ")",
+                ";",
+                "foreach",
+                "(",
+                "var",
+                "$",
+                "in",
+                "$",
+                ".",
+                "Prices",
+                ")",
+                "{",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "Amount",
+                ">",
+                "0",
+                ")",
+                ";",
+                "}"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Load_File_ReadsEveryPrice",
+            "framework": "xunit",
+            "span": {
+              "line": 30,
+              "column": 5,
+              "endLine": 44,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "catalog.Prices",
+                  "aspect": "count"
+                },
+                "expected": {
+                  "fingerprint": "3",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "site": {
+                  "swallowed": true
+                },
+                "span": {
+                  "line": 38,
+                  "column": 13,
+                  "endLine": 38,
+                  "endColumn": 50
+                },
+                "text": "Assert.Equal(3, catalog.Prices.Count)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CatalogLoader",
+                "variable": "loader",
+                "via": "new",
+                "span": {
+                  "line": 33,
+                  "column": 22,
+                  "endLine": 33,
+                  "endColumn": 41
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CatalogLoader",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "bb0866577ed9b599",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CatalogLoader",
+                "(",
+                ")",
+                ";",
+                "try",
+                "{",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Load",
+                "(",
+                "\"prices.json\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "3",
+                ",",
+                "$",
+                ".",
+                "Prices",
+                ".",
+                "Count",
+                ")",
+                ";",
+                "}",
+                "catch",
+                "(",
+                "Exception",
+                ")",
+                "{",
+                "}"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Load_DefaultFile_HasTheBasePrice",
+            "framework": "xunit",
+            "span": {
+              "line": 46,
+              "column": 5,
+              "endLine": 52,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "catalog.BasePrice",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "10",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "site": {
+                  "viaHelper": "AssertHasBasePrice"
+                },
+                "span": {
+                  "line": 76,
+                  "column": 9,
+                  "endLine": 76,
+                  "endColumn": 48
+                },
+                "text": "Assert.Equal(10.00m, catalog.BasePrice)"
+              }
+            ],
+            "body": {
+              "hash": "6ee83924115ea79f",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Catalog",
+                ".",
+                "Load",
+                "(",
+                ")",
+                ";",
+                "AssertHasBasePrice",
+                "(",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Export_MatchesTheSnapshot",
+            "framework": "xunit",
+            "span": {
+              "line": 54,
+              "column": 5,
+              "endLine": 60,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "span": {
+                  "line": 59,
+                  "column": 9,
+                  "endLine": 59,
+                  "endColumn": 41
+                },
+                "text": "Snapshot.Match(catalog.ToJson())"
+              }
+            ],
+            "body": {
+              "hash": "d46796d517c4d884",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Catalog",
+                ".",
+                "Load",
+                "(",
+                ")",
+                ";",
+                "Snapshot",
+                ".",
+                "Match",
+                "(",
+                "$",
+                ".",
+                "ToJson",
+                "(",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Export_WritesTheWholeDocument",
+            "framework": "xunit",
+            "span": {
+              "line": 62,
+              "column": 5,
+              "endLine": 72,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "json",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"{\\\"currency\\\":\\\"EUR\\\",\\\"prices\\\":[{\\\"sku\\\":\\\"apple\\\",\\\"amount\\\":10.00},{\\\"sku\\\":\\\"pear\\\",\\\"amount\\\":2.50},{\\\"sku\\\":\\\"plum\\\",\\\"amount\\\":1.25}],\\\"updated\\\":\\\"2026-11-30T00:00:00Z\\\"}\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 69,
+                  "column": 9,
+                  "endLine": 71,
+                  "endColumn": 18
+                },
+                "text": "Assert.Equal( \"{\\\"currency\\\":\\\"EUR\\\",\\\"prices\\\":[{\\\"sku\\\":\\\"apple\\\",\\\"amount\\\":10.00},{\\\"sku\\\":\\\"pear\\\",\\\"amount\\\":2.50},{\\\"sku\\\":\\\"plum\\\",\\\"amount\\\":1.25}],\\\"updated\\\":\\\"2026-11-30T00:00:00Z\\\"}\", jso…"
+              }
+            ],
+            "body": {
+              "hash": "668d0d9eb597ed04",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Catalog",
+                ".",
+                "Load",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ToJson",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "\"{\\\"currency\\\":\\\"EUR\\\",\\\"prices\\\":[{\\\"sku\\\":\\\"apple\\\",\\\"amount\\\":10.00},{\\\"sku\\\":\\\"pear\\\",\\\"amount\\\":2.50},{\\\"sku\\\":\\\"plum\\\",\\\"amount\\\":1.25}],\\\"updated\\\":\\\"2026-11-30T00:00:00Z\\\"}\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "tests/Acme.Catalog.Tests/SkipTests.cs",
+      "status": "added",
+      "language": "csharp",
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Catalog.Tests.SkipTests.Tax_IsAddedToTheBasePrice",
+            "framework": "nunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 15,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "attribute",
+              "reason": "waiting for the tax service sandbox",
+              "span": {
+                "line": 9,
+                "column": 6,
+                "endLine": 9,
+                "endColumn": 51
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "nunit:Assert.That(Is.EqualTo)",
+                "level": "exact",
+                "subject": {
+                  "root": "price",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "11.9",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 14,
+                  "column": 9,
+                  "endLine": 14,
+                  "endColumn": 47
+                },
+                "text": "Assert.That(price, Is.EqualTo(11.90m))"
+              }
+            ],
+            "body": {
+              "hash": "82908b77d819fdbd",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Prices",
+                ".",
+                "Base",
+                ".",
+                "WithTax",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "That",
+                "(",
+                "$",
+                ",",
+                "Is",
+                ".",
+                "EqualTo",
+                "(",
+                "11.90m",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SkipTests.Sandbox_PublishesThePrices",
+            "framework": "nunit",
+            "span": {
+              "line": 17,
+              "column": 5,
+              "endLine": 23,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "explicit",
+              "reason": "runs against the live sandbox",
+              "span": {
+                "line": 17,
+                "column": 12,
+                "endLine": 17,
+                "endColumn": 53
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "nunit:Assert.That(Is.True)",
+                "level": "exact",
+                "subject": {
+                  "root": "sandbox.Publish(Prices.All)",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 22,
+                  "column": 9,
+                  "endLine": 22,
+                  "endColumn": 58
+                },
+                "text": "Assert.That(sandbox.Publish(Prices.All), Is.True)"
+              }
+            ],
+            "body": {
+              "hash": "5f83b71942718a6f",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Sandbox",
+                ".",
+                "Connect",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "That",
+                "(",
+                "$",
+                ".",
+                "Publish",
+                "(",
+                "Prices",
+                ".",
+                "All",
+                ")",
+                ",",
+                "Is",
+                ".",
+                "True",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SkipTests.Rates_AreFresh",
+            "framework": "nunit",
+            "span": {
+              "line": 25,
+              "column": 5,
+              "endLine": 32,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "runtime",
+              "conditional": true,
+              "reason": "sandbox down",
+              "span": {
+                "line": 29,
+                "column": 13,
+                "endLine": 29,
+                "endColumn": 42
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "nunit:Assert.That(Is.LessThan)",
+                "level": "bounded",
+                "subject": {
+                  "root": "Sandbox.RatesAge",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "unknown"
+                },
+                "span": {
+                  "line": 31,
+                  "column": 9,
+                  "endLine": 31,
+                  "endColumn": 73
+                },
+                "text": "Assert.That(Sandbox.RatesAge, Is.LessThan(TimeSpan.FromDays(1)))"
+              }
+            ],
+            "body": {
+              "hash": "23eee4fe21216041",
+              "tokens": [
+                "if",
+                "(",
+                "!",
+                "Sandbox",
+                ".",
+                "IsUp",
+                ")",
+                "Assert",
+                ".",
+                "Ignore",
+                "(",
+                "\"sandbox down\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "That",
+                "(",
+                "Sandbox",
+                ".",
+                "RatesAge",
+                ",",
+                "Is",
+                ".",
+                "LessThan",
+                "(",
+                "TimeSpan",
+                ".",
+                "FromDays",
+                "(",
+                "1",
+                ")",
+                ")",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SkipTests.Rates_ArePublished",
+            "framework": "nunit",
+            "span": {
+              "line": 34,
+              "column": 5,
+              "endLine": 38,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "inconclusive",
+              "reason": "no rates published yet",
+              "span": {
+                "line": 37,
+                "column": 9,
+                "endLine": 37,
+                "endColumn": 54
+              }
+            },
+            "body": {
+              "hash": "6c92848841f9b970",
+              "tokens": [
+                "Assert",
+                ".",
+                "Inconclusive",
+                "(",
+                "\"no rates published yet\"",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "tests/catalog/prices_test.go",
+      "status": "added",
+      "language": "go",
+      "new": {
+        "analysis": "notAnalyzed",
+        "notAnalyzedReason": "unsupportedLanguage"
+      },
+      "diagnostics": [
+        {
+          "code": "XPD008",
+          "severity": "warning",
+          "message": "The new version of tests/catalog/prices_test.go was not analyzed (unsupportedLanguage); its tests get no findings."
+        }
+      ]
+    }
+  ]
+}

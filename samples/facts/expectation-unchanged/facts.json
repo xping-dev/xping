@@ -1,0 +1,411 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/ExportTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.ExportTests.ExportPath_JoinsWithABackslash",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "path",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"a\\\\b\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 35
+                },
+                "text": "Assert.Equal(\"a\\\\b\", path)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CsvExporter",
+                "variable": "exporter",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 24,
+                  "endLine": 11,
+                  "endColumn": 41
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CsvExporter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "fbc07eb27c763fad",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CsvExporter",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ExportPath",
+                "(",
+                "\"a\"",
+                ",",
+                "\"b\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "\"a\\\\b\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ExportTests.Export_StandardOrder_WritesTheQuotedFee",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 27,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "want"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 26,
+                  "column": 9,
+                  "endLine": 26,
+                  "endColumn": 32
+                },
+                "text": "Assert.Equal(want, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CsvExporter",
+                "variable": "exporter",
+                "via": "new",
+                "span": {
+                  "line": 21,
+                  "column": 24,
+                  "endLine": 21,
+                  "endColumn": 41
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CsvExporter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "8ce534840333272e",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CsvExporter",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Quotes",
+                ".",
+                "Standard",
+                "(",
+                ")",
+                ".",
+                "Fee",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Export",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ".",
+                "Fee",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "$",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.ExportTests.ExportPath_JoinsWithABackslash",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "path",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "\"a\\\\b\"",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 35
+                },
+                "text": "Assert.Equal(@\"a\\b\", path)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CsvExporter",
+                "variable": "exporter",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 24,
+                  "endLine": 11,
+                  "endColumn": 41
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CsvExporter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "1a1238110da3a7fc",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "CsvExporter",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "ExportPath",
+                "(",
+                "\"a\"",
+                ",",
+                "\"b\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "@\"a\\b\"",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.ExportTests.Export_StandardOrder_WritesTheQuotedFee",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 28,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "want"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 27,
+                  "column": 9,
+                  "endLine": 27,
+                  "endColumn": 32
+                },
+                "text": "Assert.Equal(want, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CsvExporter",
+                "variable": "exporter",
+                "via": "new",
+                "span": {
+                  "line": 22,
+                  "column": 24,
+                  "endLine": 22,
+                  "endColumn": 41
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CsvExporter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "2477cf86dc5a5475",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "Region",
+                ".",
+                "Default",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "CsvExporter",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Quotes",
+                ".",
+                "Standard",
+                "(",
+                ")",
+                ".",
+                "Fee",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Export",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ".",
+                "Fee",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "$",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
