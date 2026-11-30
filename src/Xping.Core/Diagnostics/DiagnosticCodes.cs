@@ -35,6 +35,11 @@ public static class DiagnosticCodes
     /// <summary>A test's fingerprint markers disagree (Spec 002 §6.2, §9).</summary>
     public const string FingerprintConflict = "XPD007";
 
+    /// <summary>
+    /// One side of a test file wasn't analyzed; its tests get no findings (Spec 003 §3.1, §8).
+    /// </summary>
+    public const string FileNotAnalyzed = "XPD008";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -42,7 +47,7 @@ public static class DiagnosticCodes
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported => DiagnosticSeverity.Error,
-        ExecutionSkipped or CaseIdUnsafe or FingerprintConflict => DiagnosticSeverity.Warning,
+        ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

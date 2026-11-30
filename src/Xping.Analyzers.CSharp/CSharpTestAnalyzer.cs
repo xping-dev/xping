@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Core.Facts;
+
 namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source.</summary>
 /// <remarks>
-/// TODO(spec): Roslyn syntax-tree analysis of changed test files (assertions, timeouts, skips,
-/// mocks, <c>[TestFingerprint]</c> matched by attribute name). No MSBuild workspace load.
+/// TODO(spec): Roslyn syntax-tree analysis of changed test files (Specs 012–016). Until then every
+/// side is not analyzed, <see cref="NotAnalyzedReason.UnsupportedLanguage"/>.
 /// </remarks>
-public static class CSharpTestAnalyzer
+public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
-    /// <summary>File extensions this analyzer reads.</summary>
-    public static IReadOnlyList<string> FileExtensions { get; } = [".cs"];
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Languages { get; } = ["csharp"];
+
+    /// <inheritdoc/>
+    public FileFacts Analyze(SourceFilePair file, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return StaticAnalysis.NotAnalyzed(file, NotAnalyzedReason.UnsupportedLanguage);
+    }
 }
