@@ -43,6 +43,16 @@ public sealed class IdentityAliasesTests
         ]);
 
         Assert.Equal([new IdentityAlias("fqn:Shop.T.Z", "fp:three", 2)], aliases);
+
+        // Only the name repeats: a fingerprinted test is deleted and a new one takes its name.
+        // Each fingerprint key comes from one FQN key, so only the name check catches this.
+        aliases = IdentityAliases.Collect(
+        [
+            Session(Identity("Shop.T.X", "one")),
+            Session(Identity("Shop.T.X", "two"), Identity("Shop.T.Z", "three")),
+        ]);
+
+        Assert.Equal([new IdentityAlias("fqn:Shop.T.Z", "fp:three", 1)], aliases);
     }
 
     [Fact]
