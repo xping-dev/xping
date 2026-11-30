@@ -1,0 +1,592 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/LedgerTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Post_BalancedEntry_Succeeds",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 16,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 15,
+                  "column": 9,
+                  "endLine": 15,
+                  "endColumn": 38
+                },
+                "text": "Assert.True(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 22,
+                  "endLine": 11,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "f033c5d4a215cf4d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Post",
+                "(",
+                "Entry",
+                ".",
+                "Balanced",
+                "(",
+                "100.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Post_UnbalancedEntry_IsRejected",
+            "framework": "xunit",
+            "span": {
+              "line": 18,
+              "column": 5,
+              "endLine": 26,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.False",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 25,
+                  "column": 9,
+                  "endLine": 25,
+                  "endColumn": 39
+                },
+                "text": "Assert.False(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 21,
+                  "column": 22,
+                  "endLine": 21,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "090474dd8f20aa09",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Post",
+                "(",
+                "Entry",
+                ".",
+                "Unbalanced",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "False",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Close_EmptyPeriod_Succeeds",
+            "framework": "xunit",
+            "span": {
+              "line": 28,
+              "column": 5,
+              "endLine": 36,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 35,
+                  "column": 9,
+                  "endLine": 35,
+                  "endColumn": 38
+                },
+                "text": "Assert.True(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 31,
+                  "column": 22,
+                  "endLine": 31,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "4158f9274c984bb4",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Close",
+                "(",
+                "Period",
+                ".",
+                "Empty",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Post_BalancedEntry_Succeeds",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 38
+                },
+                "text": "Assert.True(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 12,
+                  "column": 22,
+                  "endLine": 12,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "suppressions": [
+              {
+                "rules": [
+                  "XP001"
+                ],
+                "reason": "requirement changed, see #123",
+                "span": {
+                  "line": 8,
+                  "column": 5,
+                  "endLine": 8,
+                  "endColumn": 57
+                }
+              }
+            ],
+            "body": {
+              "hash": "f033c5d4a215cf4d",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Post",
+                "(",
+                "Entry",
+                ".",
+                "Balanced",
+                "(",
+                "100.00m",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Post_UnbalancedEntry_IsRejected",
+            "framework": "xunit",
+            "span": {
+              "line": 19,
+              "column": 5,
+              "endLine": 28,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.False",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 27,
+                  "column": 9,
+                  "endLine": 27,
+                  "endColumn": 39
+                },
+                "text": "Assert.False(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 23,
+                  "column": 22,
+                  "endLine": 23,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "suppressions": [
+              {
+                "rules": [
+                  "XP001",
+                  "XP002"
+                ],
+                "reason": "moved to the integration suite",
+                "span": {
+                  "line": 22,
+                  "column": 9,
+                  "endLine": 22,
+                  "endColumn": 69
+                }
+              }
+            ],
+            "body": {
+              "hash": "090474dd8f20aa09",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Post",
+                "(",
+                "Entry",
+                ".",
+                "Unbalanced",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "False",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.LedgerTests.Close_EmptyPeriod_Succeeds",
+            "framework": "xunit",
+            "span": {
+              "line": 30,
+              "column": 5,
+              "endLine": 39,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "exact",
+                "subject": {
+                  "root": "result.Succeeded",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 38,
+                  "column": 9,
+                  "endLine": 38,
+                  "endColumn": 38
+                },
+                "text": "Assert.True(result.Succeeded)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Ledger",
+                "variable": "ledger",
+                "via": "new",
+                "span": {
+                  "line": 34,
+                  "column": 22,
+                  "endLine": 34,
+                  "endColumn": 34
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Ledger",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "suppressions": [
+              {
+                "rules": [
+                  "XP003"
+                ],
+                "span": {
+                  "line": 30,
+                  "column": 5,
+                  "endLine": 30,
+                  "endColumn": 26
+                }
+              }
+            ],
+            "body": {
+              "hash": "4158f9274c984bb4",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Ledger",
+                "(",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Close",
+                "(",
+                "Period",
+                ".",
+                "Empty",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "Succeeded",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

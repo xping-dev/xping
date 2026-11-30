@@ -273,10 +273,10 @@ public static class CaseIds
                 caseId.Append("null");
                 break;
             case string text:
-                AppendQuoted(caseId, text, '"');
+                QuotedText.Append(caseId, text, '"');
                 break;
             case char character:
-                AppendQuoted(caseId, new string(character, 1), '\'');
+                QuotedText.Append(caseId, new string(character, 1), '\'');
                 break;
             case bool flag:
                 caseId.Append(flag ? "true" : "false");
@@ -348,39 +348,6 @@ public static class CaseIds
         : float.IsPositiveInfinity(number) ? "Infinity"
         : float.IsNegativeInfinity(number) ? "-Infinity"
         : number.ToString("G9", CultureInfo.InvariantCulture);
-
-    private static void AppendQuoted(StringBuilder caseId, string text, char quote)
-    {
-        caseId.Append(quote);
-        foreach (char c in text)
-        {
-            switch (c)
-            {
-                case '\\':
-                    caseId.Append(@"\\");
-                    break;
-                case '\n':
-                    caseId.Append(@"\n");
-                    break;
-                case '\r':
-                    caseId.Append(@"\r");
-                    break;
-                case '\t':
-                    caseId.Append(@"\t");
-                    break;
-                default:
-                    if (c == quote)
-                        caseId.Append('\\').Append(c);
-                    else if (char.IsControl(c))
-                        caseId.Append(@"\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                    else
-                        caseId.Append(c);
-                    break;
-            }
-        }
-
-        caseId.Append(quote);
-    }
 }
 
 /// <summary>Why a case ID can't be trusted to tell cases apart (Spec 002 §5.3).</summary>

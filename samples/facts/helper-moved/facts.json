@@ -1,0 +1,316 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/AssertionHelpers.cs",
+      "status": "added",
+      "language": "csharp",
+      "new": {
+        "analysis": "analyzed"
+      }
+    },
+    {
+      "path": "tests/Acme.Billing.Tests/RefundServiceTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.RefundServiceTests.Refund_PartialAmount_UpdatesTheInvoice",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "refund.Amount",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "40",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 44
+                },
+                "text": "Assert.Equal(40.00m, refund.Amount)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "invoice.Balance",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "60",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 17,
+                  "column": 9,
+                  "endLine": 17,
+                  "endColumn": 46
+                },
+                "text": "Assert.Equal(60.00m, invoice.Balance)"
+              },
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "refund.State",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "RefundState . Settled"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 56
+                },
+                "text": "Assert.Equal(RefundState.Settled, refund.State)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "RefundService",
+                "variable": "service",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 23,
+                  "endLine": 11,
+                  "endColumn": 62
+                }
+              },
+              {
+                "type": "InMemoryLedger",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 41,
+                  "endLine": 11,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "RefundService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "7df882c42f5c94b9",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RefundService",
+                "(",
+                "new",
+                "InMemoryLedger",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Invoice",
+                ".",
+                "Paid",
+                "(",
+                "100.00m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Refund",
+                "(",
+                "$",
+                ",",
+                "40.00m",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "40.00m",
+                ",",
+                "$",
+                ".",
+                "Amount",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "60.00m",
+                ",",
+                "$",
+                ".",
+                "Balance",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "RefundState",
+                ".",
+                "Settled",
+                ",",
+                "$",
+                ".",
+                "State",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.RefundServiceTests.Refund_PartialAmount_UpdatesTheInvoice",
+            "framework": "xunit",
+            "span": {
+              "line": 8,
+              "column": 5,
+              "endLine": 17,
+              "endColumn": 6
+            },
+            "helperCalls": [
+              {
+                "name": "AssertRefund",
+                "span": {
+                  "line": 16,
+                  "column": 9,
+                  "endLine": 16,
+                  "endColumn": 71
+                }
+              }
+            ],
+            "constructions": [
+              {
+                "type": "RefundService",
+                "variable": "service",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 23,
+                  "endLine": 11,
+                  "endColumn": 62
+                }
+              },
+              {
+                "type": "InMemoryLedger",
+                "via": "new",
+                "span": {
+                  "line": 11,
+                  "column": 41,
+                  "endLine": 11,
+                  "endColumn": 61
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "RefundService",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "b71ea724f84dc0a7",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "RefundService",
+                "(",
+                "new",
+                "InMemoryLedger",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "Invoice",
+                ".",
+                "Paid",
+                "(",
+                "100.00m",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Refund",
+                "(",
+                "$",
+                ",",
+                "40.00m",
+                ")",
+                ";",
+                "AssertionHelpers",
+                ".",
+                "AssertRefund",
+                "(",
+                "$",
+                ",",
+                "$",
+                ",",
+                "40.00m",
+                ",",
+                "60.00m",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
