@@ -185,11 +185,11 @@ anchor = subject.test.key | "file:" + subject.path
 `hex16` is the first 16 lowercase hex characters, as in Spec 001's signature.
 
 - **`discriminator`**: empty by default. It tells two findings of one rule on one anchor apart, and it is stored on the finding so the ID can be checked. It must not contain line numbers, columns or anything else that moves when unrelated lines change. It has two parts, joined with `\n`:
-  - The shared-key part from §4.1 (`path|name|n`), added by `FindingIds.ForTest` only when the key is shared.
+  - The shared-key part from §4.1 (`side|path|name|n`), added by `FindingIds.ForTest` only when the key is shared.
   - The rule's own part. XP005 uses the environment key, plus `\n` and the target when the execution has one (an execution without an `environment` uses the empty string). XP010 uses the pattern ID plus the changed line's text with whitespace collapsed. Identical lines in one file are **one** finding with one evidence item per occurrence. XP009 on a snapshot file uses nothing.
   - Either part may be empty. With both present, the shared-key part comes first.
 - Three builders make both the discriminator and the ID. Rules don't hash by hand:
-  - `FindingIds.ForTest(ruleId, TestVersion version, IReadOnlyList<TestChange> changes, string? ruleDiscriminator)`: facts findings. It looks through `changes` for other versions on the same side with the same declaration key.
+  - `FindingIds.ForTest(ruleId, TestVersion version, IReadOnlyList<TestChange> changes, string? ruleDiscriminator)`: facts findings. It looks through the distinct subject versions of `changes`, on either side, for another one with the same declaration key (§4.1).
   - `FindingIds.ForExecution(ruleId, string executionKey, string? ruleDiscriminator)`: results findings (XP005). No shared-key part: an execution key is already per case and concrete class.
   - `FindingIds.ForFile(ruleId, path, ruleDiscriminator)`: file findings.
 - Each returns a `FindingId(Value, Discriminator)`, which `Finding` takes as is.

@@ -713,7 +713,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by finding location; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by the finding's policy path, Spec 004 §4.2; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Rejected when `.xping.yml` is loaded (Spec 005 §8); Spec 019 never sees such a file. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
