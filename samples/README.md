@@ -21,6 +21,6 @@ Fixtures for tests and documentation. Keep them small and realistic.
 | `identity/history/run-*.json` | Six sessions in record order for the alias test (Spec 002 §8): five runs of `CartTests.AddsItem` under its FQN key, then one under a fingerprint key |
 | `identity/cases.json` | The identity fixture table: every report file with its writer, escaping and culture, and one entry per test case with the run name and case ID every one of its records must give |
 
-Identity reports were captured with xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, MSTest 4.5.3, Microsoft.NET.Test.Sdk 18.12.0, JunitXml.TestLogger 8.1.0, Microsoft.Testing.Extensions.TrxReport 2.5.3 and .NET SDK 10.0.403, on macOS (en-US, and de-DE through `LANG=de_DE.UTF-8`).
+Identity reports were captured with xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, MSTest 4.5.3, Microsoft.NET.Test.Sdk 18.12.0, JunitXml.TestLogger 8.1.0, Microsoft.Testing.Extensions.TrxReport 2.5.3 and the .NET 10 SDK, on macOS (en-US, and de-DE through `LANG=de_DE.UTF-8`).
 
 Changing a signature fixture's `expected` changes stored history. Do it only with a signature version bump (Spec 001 §4, Versioning).
