@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Session.Identity;
 using Xping.Session.Models.Builders;
 using Xping.Session.Models.Executions;
 
@@ -102,6 +103,33 @@ public sealed class IdentityKeysTests
         Assert.Equal("fp:x@y", identities[1].Key);
         Assert.Equal(@"fp:x\\\#y", identities[6].Key);
         Assert.Equal(@"fqn:A.M\#1", identities[12].Key);
+    }
+
+    [Theory]
+    [InlineData("fp:X", "fp:X")]
+    [InlineData("fp:X@C", "fp:X")]
+    [InlineData("fp:X#1", "fp:X")]
+    [InlineData("fp:X@C#1", "fp:X")]
+    [InlineData("fp:X#a@b", "fp:X")]
+    [InlineData(@"fp:x\@y@C", @"fp:x\@y")]
+    [InlineData(@"fp:x\#y#1", @"fp:x\#y")]
+    [InlineData(@"fp:x\\@C", @"fp:x\\")]
+    [InlineData("fqn:A.B.M", "fqn:A.B.M")]
+    [InlineData("fqn:A.B.M#1", "fqn:A.B.M")]
+    [InlineData(@"fqn:C\@D.M#1", @"fqn:C\@D.M")]
+    [InlineData(@"fqn:A.M\#1", @"fqn:A.M\#1")]
+    public void DeclarationKeyDropsClassAndCase(string key, string expected) =>
+        Assert.Equal(expected, IdentityKeys.DeclarationKey(key));
+
+    [Fact]
+    public void DeclarationKeyMatchesTheKeyBuiltWithoutClassOrCase()
+    {
+        Assert.Equal(
+            IdentityKeys.ForFingerprint("x@y", null, null),
+            IdentityKeys.DeclarationKey(IdentityKeys.ForFingerprint("x@y", "C@D", "1#2")));
+        Assert.Equal(
+            IdentityKeys.ForRunName("C@D.M", null),
+            IdentityKeys.DeclarationKey(IdentityKeys.ForRunName("C@D.M", "a@b")));
     }
 
     private static TestIdentity Identity(string fullyQualifiedName, string? fingerprint = null, string? concreteClass = null, string? caseId = null) =>

@@ -106,7 +106,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
     - A finding from facts (diff rules) uses the **declaration key** (§2): `IdentityKeys.ForFingerprint(fingerprint, null, null)` when the test version has a fingerprint, else `IdentityKeys.ForRunName(name, null)`. Facts carry no case ID, and a diff finding is about the declaration. One finding for an inherited test covers every concrete class, so no `@` part. To find its history, use `DeclarationKeys` (§7.4): history is stored under execution keys.
     - A finding from results (XP005) uses the execution key, with its case and concrete class.
   - `name`: for a facts finding, the facts `name`, which is the **declaring** name (Spec 003 §3.2). For a results finding, the run name (`IdentityKeys.RunName(fullyQualifiedName, concreteClass)`). `fingerprint` and `caseId` are copied when known.
-  - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`".
+  - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`". A merge has no single old name, so it never sets `previousName`: every change of one merge gives the same subject, whichever one a rule folds from.
   - `origin`: `facts | results`, which kind of key it is. `TestSubject.From(TestChange)` sets `facts` and `TestSubject.From(TestExecution)` sets `results`; these are the only constructors, so every rule fills a subject the same way.
 - **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
 
@@ -285,16 +285,26 @@ public sealed record TestChange(
     TestVersion? Old,             // absent for added
     TestVersion? New,             // absent for deleted
     double? Similarity,           // when paired by body similarity
-    bool? ClassUnderTestChanged); // Spec 018's flag (Q17); absent when unknown
+    bool? ClassUnderTestChanged)  // Spec 018's flag (Q17); absent when unknown
+{
+    // The subject version (§4.1): New, or Old for a deleted test.
+    public TestVersion Subject { get; }
+}
 
 public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Test)
 {
     // The file's path on this side: File.OldPath ?? File.Path on base, File.Path on head.
     public string Path { get; }
+
+    // 1-based position among declarations on this side of this file with this name, in source
+    // order: the n of the shared-key part (§4.1).
+    public int Ordinal { get; }
 }
 ```
 
-- `Side` says which version of the file the test is in, so a location and the shared-key check (§4.1) use the right path. `TestVersion` refuses a side the file doesn't have (base of an added file, head of a deleted one).
+- `Side` says which version of the file the test is in, so a location and the shared-key check (§4.1) use the right path. `TestVersion` refuses a side the file doesn't have (base of an added file, head of a deleted one) and a test that isn't among that side's `Tests`.
+- `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head.
+- `FindingLocation.From(TestVersion)` builds a test's location: the test's span at `Path` on its side, with `headPath` set on a base location in a renamed file (§4.2).
 - Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`.
 - The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 and XP008 look at tests whose body didn't change).
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
@@ -355,6 +365,7 @@ public enum RunOutcome { Pass, Fail, Flaky }
 Diff findings are keyed by declaration, but history is stored under execution keys (`fp:X@Concrete`, `fp:X#case`, `fqn:Concrete.M#case`). Two helpers bridge them:
 
 - `IdentityKeys.DeclarationKey(string key)`, added to Spec 002's `Xping.Session/Identity` next to `MethodKey`: cuts the key at its first unescaped `@` or `#` (`fp:X@C#1` → `fp:X`, `fqn:A.B.M#1` → `fqn:A.B.M`). In an `fqn:` key an `@` is always escaped, so only `#` cuts it.
+- `DeclarationKeys.Subject(TestFacts test)` in `Xping.Core/Rules`: the one declaration key a facts subject uses (§4.1), `fp:<fingerprint>` or else `fqn:<name>`. `TestSubject.From(TestChange)` and `FindingIds.ForTest` both call it.
 - `DeclarationKeys.Of(TestFacts test)` in `Xping.Core/Rules`. With a fingerprint it returns `[fp:<fingerprint>]`. Without one it returns `fqn:<name>` plus `fqn:<concrete>.<method>` for each of the facts' `concreteClasses`, ordinal and without duplicates, because an unfingerprinted inherited test's execution key uses the concrete class's run name. Every value is built with `IdentityKeys`, so escaping matches. A concrete class in another file isn't in the facts (Spec 003 §3.2), so its history isn't found: the rule just gets less evidence.
 
 XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 says how to combine them.
@@ -394,7 +405,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
 
 `RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`):
 
-- `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
+- `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` (the empty string for a session without an environment, §5) plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
   - `Empty`: no baseline for any query.
   - `NeverFails`: 100 000 runs, 0 failures, durations 1 ms.
   - `AlwaysFails`: every run a final failure, with a signature equal to the first failure signature in `inputs.Results`, when there is one.
@@ -404,6 +415,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
 - `AssertDeterministic(rule, inputs)` evaluates the rule on `inputs` and on three copies whose `TestChanges`, `ChangedFiles` and `Results.Sessions` lists are shuffled (seeds 1, 2, 3). After sorting with `FindingOrder`, every result must equal the first, evidence order included.
 - `AssertWellFormed(rule, inputs)` evaluates the rule and checks:
   - unique IDs;
+  - each `ruleId` equals `rule.Descriptor.Id`;
   - each ID equals the hash of its `ruleId`, anchor and stored `discriminator` (§5);
   - each subject key starts with `fp:` or `fqn:`; a test subject with `origin: facts` has no `@` or `#` part (its key equals its declaration key);
   - at least one evidence item whose `source` is neither `history` nor `verdict`, and at most one `verdict` item (§4.4);
@@ -452,7 +464,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 - `NamesAreCutInTheMiddle` / `SentencesAreCutAt200CodeUnits` / `ACutNeverSplitsASurrogatePair` / `ACutNeverSplitsACodeSpan`
 - `ANameWithABacktickGetsALongerFence` (`Box`, a backtick, `1.Holds` gets a two-backtick fence and no padding; a name starting with a backtick gets padding) / `AQuoteCollapsesWhitespaceAndControlCharacters`
 - Harness self-tests, using test-only rules outside the catalog:
-  - `EchoRule` (one finding per added test) passes all three checks.
+  - `EchoRule` (one finding per changed test, i.e. not `unchanged`; adds a `history` item and `historyConfidence` when baselines are there) passes all three checks.
   - `HistoryLoweringRule` (drops a finding when a baseline says it never fails) fails `AssertHistoryInvariant` with a message naming the finding.
   - `HistoryVerdictRule` (changes only a `verdict` item and its message with history) passes `AssertHistoryInvariant`.
   - `OrderDependentRule` (keeps only the first `TestChange` it sees) fails `AssertDeterministic`.
@@ -461,7 +473,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
   - `LongMessageRule` fails `AssertWellFormed` on its `message`.
   - `HistoryOnlyEvidenceRule` (a finding whose only evidence is `history`) and `UngatedMediumRule` (`medium` without a ceiling) fail `AssertWellFormed`.
   - `CaseKeyFactsRule` (a facts subject with a `#` key) fails `AssertWellFormed`; `EchoResultsRule` (one finding per failing execution, `#` keys) passes.
-- `ARuleRunsFromFactsFixturesAlone`: `EchoRule` over a `TestChange` list built from `samples/facts/problem2-hollowed` (Spec 003).
+- `ARuleRunsFromFactsFixturesAlone`: `EchoRule` over a `TestChange` list built from `samples/facts/problem2-hollowed` (Spec 003), paired by name as a stand-in for Spec 017. Both tests count as changed: one lost assertions, the other gained a skip.
 
 ## 11. Code changes
 
@@ -471,7 +483,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | `Xping.Core/Rules` | `RuleIds` gains XP006–XP010. New: `PolicyLevel`, `PolicyLevels` (`ApplyCeiling`), `RuleCategory`, `RuleDescriptor`, `RuleCatalog`, `RuleInput`, `RuleInputRequirement`, `IRule`, `RuleInputs`, `RuleContext`, `UndeclaredRuleInputException`, `DeclarationKeys`. The `TODO(spec)` remark on `RuleIds` narrows to what is still missing: the rule classes (Specs 028–033, 085, 086), the engine (018) and policy (019). |
 | `Xping.Session/Identity` | `IdentityKeys.DeclarationKey` (§7.4), with tests in `Xping.Session.Tests`. `MethodKey` stays as Spec 002 defines it. |
 | `Xping.Core/Rules/Inputs` | New: `TestChange`, `TestChangeKind`, `TestVersion`, `TestRun`, `ChangedFile`, `FileRole`, `IBaselineSource`, `TestBaseline`, `BaselineSample`, `RunOutcome`, `PullRequestText`, `IFingerprintSearch`, `FingerprintUse`. |
-| `tests/Xping.Core.Tests/Rules` | `RuleHarness`, the adversarial baseline sources and the test-only rules (§8, §10). |
+| `tests/Xping.Core.Tests/Rules` | `RuleHarness`, the adversarial baseline sources and the test-only rules (§8, §10). `TestSubject`'s constructor is `internal` (not private) only so `CaseKeyFactsRule` can build a malformed subject. |
 | `Xping.Core/Triage` | Untouched. Its internal `Finding`, `FindingSubject` and `FindingOrder` are different types in another namespace; no file imports both. Spec 060 deletes or adapts them. |
 
 No new diagnostic codes, no exit codes, no `schema/` change.
