@@ -42,7 +42,7 @@ Rules of thumb behind every choice: **a typo must never silently disable blockin
 - **No `--config` option.** The path can't be changed (Q25). With an option, a PR could edit its own workflow to pass `--config weak.yml`; the base side would then be read from `base:weak.yml`, which doesn't exist, and the repo's real policy would fall back to the defaults (§10). The existing `--config` option is removed from every command.
 - **Missing file**: all defaults, no diagnostic.
 - **Ignored files** (Q25): every other tracked `.xping.yml` or `.xping.yaml` in the repo, and a root `.xping.yaml`. Each gets `XPD011` (warning) naming the file: "ignored: Xping reads only the root `.xping.yml`; move per-folder policy into `overrides`". Ignored files are never parsed, so their content can't matter. The list of tracked files comes from `git ls-files`; outside a git repo there is no check.
-- **Size**: text over 256 KiB is an error. `Parse` checks it (§11), so it holds for base text from git as well as files.
+- **Size**: text whose UTF-8 encoding is over 262,144 bytes (256 KiB) is an error. `Parse` checks it (§11), so it holds for base text from git as well as files.
 
 ## 4. YAML subset
 
@@ -54,7 +54,7 @@ Parsed with YamlDotNet's representation model (node tree with positions), not a 
 - **Duplicate keys** in one mapping are an error at the second key.
 - **Keys** are plain or quoted scalars, compared ordinally (case-sensitive).
 - **Scalar typing** (G8 in the review: YAML 1.1 reads `off` as `false`):
-  - A **plain** scalar matching `^-?[0-9]+$` is an integer. One outside the 32-bit signed range is a range error at its position, never an exception.
+  - A **plain** scalar matching `^-?[0-9]+$` is an integer **only where the schema expects an integer** (in v1, `history.retainDays` and `history.window`). One outside the 32-bit signed range is a range error at its position, never an exception. Anywhere else it is a string with the text as written: `reason: 412` is the string `412`, and `ref: 0100` keeps its leading zero. The converter looks up the expected type at each path in the schema.
   - Every other scalar, plain or quoted, is a **string**. `off`, `no`, `yes`, `on`, `true`, `false` stay strings.
   - A plain empty scalar, `~` or `null` is null, which is never valid (§2).
   - A quoted number (`window: "100"`) is a string, so an integer key rejects it.
@@ -116,7 +116,7 @@ history:
 analysis:
   tests: ["tests/**"]
   production: ["src/**"]
-  snapshots: ["**/*.verified.*", "**/__snapshots__/**"]
+  snapshots: ["**/*.verified.*", "**/__snapshots__/**", "**/*.snap"]
 
 capture:
   rerunCommand: "npm test -- -t {name}"
@@ -180,6 +180,7 @@ L = max(L, A)                 if the PR is agent-authored (Spec 050) and A is se
 - A `test` value works for deleted tests (Spec 003 §7: the only way to suppress XP003 for a deletion).
 - Suppressing a locked rule is allowed: suppression isn't a level, and suppressed findings stay in the result (Spec 019).
 - Each suppression keeps its line, so Spec 019 can report where it came from and spot suppressions added in the PR (§10).
+- **Suppression key**: the set of rule IDs (order and duplicates ignored) plus the target (`test` value, or `path` pattern, compared ordinally). The reason is not part of it, so editing a reason changes nothing. Every comparison between sides uses this key: matching a wide suppression in both sides and reporting suppressions new in head (§10).
 - A suppression is **narrow** when it has a `test`, or a `path` without `*`; otherwise it is **wide**. On a PR, a narrow suppression applies from head, while a wide one applies only once merged (§10). A narrow suppression reaches no further than an inline `xping:ignore`, which a PR can always add; a wide one such as `path: "**"` would switch rules off for the PR that adds it.
 
 ### 6.3 `results`
@@ -190,7 +191,7 @@ A list of globs (§7) for test result files, used when the command line gives no
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `ref` | string | `xping-history` | The history branch (Q15). A short branch name, no `refs/` prefix, valid under `git check-ref-format --branch`, which means all of: no component starts with `.` or ends with `.lock`; no `..`; no control characters (below U+0020, U+007F), space, `~ ^ : ? * [ \`; doesn't start or end with `/`, no `//`; doesn't end with `.`; no `@{`; not `@`; doesn't start with `-`. |
+| `ref` | string | `xping-history` | The history branch (Q15). A short branch name, no `refs/` prefix, valid under `git check-ref-format --branch`, which means all of: no component starts with `.` or ends with `.lock`; no `..`; no control characters (below U+0020, U+007F), space, `~ ^ : ? * [ \`; doesn't start or end with `/`, no `//`; doesn't end with `.`; no `@{`; not `@`; doesn't start with `-`. Also refused, though git allows them: names matching `^[A-Z_]*HEAD$` (`HEAD`, `FETCH_HEAD`, `ORIG_HEAD`), which git resolves as pseudo-refs. The default or current branch can't be known while parsing; Spec 026 refuses a ref equal to either at run time. |
 | `retainDays` | integer 1–3650 | 90 | Raw run files older than this are deleted by `compact` (Spec 041) (C3). |
 | `window` | integer 10–10000 | 100 | Rolling window per test per environment (Q14, Spec 006). |
 | `failureMessages` | `none \| excerpt` | `none` | Opt-in failure message excerpt in run files (Spec 006). |
@@ -200,7 +201,7 @@ A list of globs (§7) for test result files, used when the command line gives no
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `tests` | non-empty glob list | absent: Spec 011's built-in classification only | Extra test files, **added** to Spec 011's built-in classification. Also widens the identity scan (Spec 012). |
-| `production` | non-empty glob list | absent: every file that isn't a test, pipeline or test-config file | Production files among those that aren't tests (Spec 011). It never reclassifies a test. |
+| `production` | non-empty glob list | absent: every file that isn't a test, pipeline, test-config, build or snapshot file | Production files among those that aren't tests (Spec 011). It never reclassifies a test. The roles are Spec 004 §7.3's `FileRole`. |
 | `snapshots` | non-empty glob list | `**/*.verified.*`, `**/__snapshots__/**`, `**/*.snap` | Snapshot files for XP009 (Spec 085, Q17). |
 
 No key can make a file stop being a test: a test file is one the built-in classification **or** `tests` says is a test. Otherwise a glob, merged once, would let any later PR move a test outside it and weaken it unseen. `snapshots`, when present, replaces its default. An empty list is an error: it is either meaningless (`tests`, `production`) or switches XP009 off by accident (`snapshots`).
@@ -247,7 +248,7 @@ Messages are built by Xping from the failing keyword and location, never JsonSch
 .xping.yml:3:3: unknown key 'polcy' at the root; did you mean 'policy'?
 .xping.yml:6:12: 'warm' is not a level; use off, info, warn or block
 .xping.yml:9:7: XP005 can't be configured: its level is fixed at info (failure triage never gates)
-.xping.yml:12:5: agents.default 'info' is lower than the base level of XP001 ('warn'); the agent policy can only raise levels
+.xping.yml:12:5: agents.default 'info' is lower than XP001's root default ('warn', its catalog default); the agent policy can only raise levels
 .xping.yml:20:7: suppression has no reason
 ```
 
@@ -284,7 +285,7 @@ On a PR (and in `--local` mode, where the base is the merge base, Spec 039) two 
 | Section | Side | Why |
 |---|---|---|
 | `policy`, `overrides` | **both**: Spec 019 resolves the level under each and takes the stricter | A PR can't lower the policy that checks it; lowering takes effect once merged. Raising takes effect at once. |
-| `suppressions` | narrow: head. Wide: only those in **both** sides (same rules, target and reason) | A reasoned suppression for one test or file has to be addable in the PR it is for, as an inline one is. A wide one added in the PR would switch rules off for that PR, so it takes effect once merged; one removed in the PR stops applying at once. Spec 019 reports suppressions new in head (compare with base by rules + target). |
+| `suppressions` | narrow: head. Wide: only those whose key (§6.2) is in **both** sides | A reasoned suppression for one test or file has to be addable in the PR it is for, as an inline one is. A wide one added in the PR would switch rules off for that PR, so it takes effect once merged; one removed in the PR stops applying at once. Spec 019 reports suppressions whose key is new in head. |
 | `results` | head | The paths of this pipeline's own artifacts. |
 | `history` | base | A PR must not point the check at a branch it controls. For the same reason `check` has no `--history-ref` (§9). |
 | `analysis` | base | A PR must not reclassify files to escape rules. Since `tests` only adds (§6.5), a test moved anywhere is still a test. |
@@ -293,7 +294,7 @@ On a PR (and in `--local` mode, where the base is the merge base, Spec 039) two 
 - A **missing** base file means the defaults for the base side. The first PR that adds Xping is checked at least at the default policy.
 - An **invalid** base file means the defaults for the base side and `XPD012`. The PR that fixes it isn't blocked by it.
 - An **invalid** head file is exit 2: the PR broke it.
-- On default-branch runs (`record`, `compact`) and outside a PR, both sides are the same file.
+- On default-branch runs (`record`, `compact`, `backfill`) and outside a PR, both sides are the same file. The commands that read config are `check`, `record`, `compact` and `backfill` (§15).
 - `max` over sides commutes with the ceiling, so Spec 019 may apply them in either order.
 
 ## 11. C# API (`Xping.Core/Config`)
@@ -324,7 +325,7 @@ public sealed record Suppression(IReadOnlyList<string> Rules, SuppressionTarget 
 public sealed record HistoryConfig(string Ref, int RetainDays, int Window, FailureMessages FailureMessages);
 public sealed record AnalysisConfig(
     IReadOnlyList<GlobPattern>? Tests,          // added to Spec 011's classification; null: nothing added
-    IReadOnlyList<GlobPattern>? Production,     // among non-tests; null: not test, pipeline or test-config
+    IReadOnlyList<GlobPattern>? Production,     // among non-tests; null: not test, pipeline, test-config, build or snapshot
     IReadOnlyList<GlobPattern> Snapshots);
 public sealed record CaptureConfig(string? RerunCommand);
 
@@ -345,15 +346,16 @@ public static class ConfigLocation
 public sealed record ConfigSides(XpingConfig Base, XpingConfig Head)      // §10
 {
     public static ConfigSides Single(XpingConfig config);
-    public static (ConfigSides Sides, IReadOnlyList<Diagnostic> Diagnostics) ForPullRequest(
-        string? baseText, string baseLabel, string? headText, XpingConfig head);
-        // baseLabel names the base file in diagnostics (`<base-sha>:.xping.yml`) and is passed to Parse as its path
+    public static (ConfigSides? Sides, IReadOnlyList<Diagnostic> Diagnostics) ForPullRequest(
+        string? baseText, string baseLabel, string? headText, string headPath);
+        // Parses both sides itself. null text: no file (defaults). baseLabel names the base file in
+        // diagnostics (`<base-sha>:.xping.yml`). Sides is null when head is invalid (exit 2).
     public IReadOnlyList<Suppression> Suppressions { get; }   // narrow from head; wide only if in both (§6.2, §10)
     public IReadOnlyList<GlobPattern> Results { get; }        // head
     public HistoryConfig History { get; }                     // base
     public AnalysisConfig Analysis { get; }                   // base
     public CaptureConfig Capture { get; }                     // base
-    public IReadOnlyList<XpingConfig> PolicySides { get; }    // [base, head]; one when built by Single or when baseText equals headText (ordinal, both null included)
+    public IReadOnlyList<XpingConfig> PolicySides { get; }    // [base, head]; one when built by Single or when the two texts are equal (ordinal, both null included)
 }
 
 public static class ConfigPrecedence { /* §9 merges */ }
@@ -393,15 +395,15 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
 
 `Xping.Core.Tests/Config`:
 
-- `AMissingFileGivesTheDefaults` / `TextOver256KiBIsRefused` (through `Parse`, not only `Read`)
+- `AMissingFileGivesTheDefaults` / `TextOver256KiBOfUtf8IsRefused` (through `Parse`, not only `Read`; counted in UTF-8 bytes, so non-ASCII text hits it sooner)
 - `TheFullSampleIsValid` (`samples/config/full.xping.yml`) / `EveryValidSampleLoads` (`samples/config/valid/`)
 - `EveryInvalidSampleFailsWhereItSays` (theory over `samples/config/invalid/`; each file's first line is `# expect: <line>:<column> <message substring>`)
 - `AFileWithoutSchemaVersionIsInvalid` / `ANewerMajorIsRefused` / `AnOlderMajorIsRefused` / `AnUnknownKeyIsAnErrorWithASuggestion` / `AnUnknownKeyInANewerMinorIsIgnoredWithAWarning` / `AnUnknownLevelIsAnErrorEvenInANewerMinor`
-- `OffNoAndYesStayStrings` / `AQuotedNumberIsNotAnInteger` / `AnEmptyValueIsAnError` / `AnOverflowingIntegerIsARangeError`
+- `OffNoAndYesStayStrings` / `AQuotedNumberIsNotAnInteger` / `APlainNumberIsAStringWhereAStringIsExpected` (`reason: 412`, `ref: 0100`) / `AnEmptyValueIsAnError` / `AnOverflowingIntegerIsARangeError`
 - `DuplicateKeysAreAnError` / `AnchorsAliasesAndTagsAreRefused` / `ASecondDocumentIsRefused`
 - `ASuppressionWithoutAReasonIsAnError` / `ASuppressionNeedsExactlyOneOfTestOrPath`
 - `AnEmptyAnalysisListIsAnError` / `TestGlobsAddToTheBuiltInClassification` / `ProductionGlobsNeverReclassifyATest` / `APresentSnapshotsListReplacesTheDefault`
-- `AHistoryRefMustBeAShortBranchName` (theory, each refused: `refs/xping/history`, `a..b`, `x.lock`, `a/.b`, `a//b`, `a@{b`, `@`, `-x`, `a.`, `/a`, `a b`, a tab)
+- `AHistoryRefMustBeAShortBranchName` (theory, each refused: `HEAD`, `FETCH_HEAD`, `refs/xping/history`, `a..b`, `x.lock`, `a/.b`, `a//b`, `a@{b`, `@`, `-x`, `a.`, `/a`, `a b`, a tab)
 - `UnsupportedGlobSyntaxIsAnError` (theory: `/abs`, `C:/x`, `a\b`, `../x`, `dir/`, `a?`, `{a,b}`, `!x`) / `GlobsAreAnchoredAtTheRoot` / `DoubleStarMatchesAnyDepthIncludingNone` / `GlobsAreCaseSensitive`
 - `AllErrorsAreReportedInLineOrder` / `ErrorsStopAtTwentyWithACount`
 - `TheSchemaDefaultsMatchTheDefaultConfig` / `EverySchemaPropertyHasADescription` / `TheEmbeddedSchemaIsTheSchemaFile`
@@ -412,8 +414,8 @@ public sealed class GlobPattern { public string Pattern { get; } public bool IsM
   - `ABroadOverlayEntryIsNotHeldAgainstANarrowRootEntry` (`agents.default: warn`, root `XP001: block`: valid)
   - `OverridesAreNotPartOfTheOverlayCheck`
   - `ConfigSidesTakeHistoryAnalysisAndCaptureFromBase` / `ConfigSidesTakeSuppressionsAndResultsFromHead` / `PolicyComesFromBothSides`
-  - `AMissingBaseFileMeansDefaults` / `AnInvalidBaseFileMeansDefaultsWithAWarning` (its diagnostics name the base label) / `IdenticalTextGivesOnePolicySide`
-  - `ANarrowHeadSuppressionApplies` / `AWideHeadSuppressionWaitsForMerge` / `AWideSuppressionRemovedInHeadStopsApplying`
+  - `AnInvalidHeadGivesNoSides` / `AMissingBaseFileMeansDefaults` / `AnInvalidBaseFileMeansDefaultsWithAWarning` (its diagnostics name the base label) / `IdenticalTextGivesOnePolicySide`
+  - `EditingAReasonKeepsAWideSuppression` / `RuleOrderDoesNotChangeTheKey` / `ANarrowHeadSuppressionApplies` / `AWideHeadSuppressionWaitsForMerge` / `AWideSuppressionRemovedInHeadStopsApplying`
   - `TheCommandLineWinsOverTheFile` (history ref, retain days, results) / `TheFileWinsOverTheDefault`
 - `ConfigLocation`: `TheDefaultFileIsAtTheRepoRoot` / `OutsideARepoTheCurrentDirectoryIsUsed` / `NestedAndMisnamedFilesAreReported`.
 
@@ -469,4 +471,4 @@ Every phase needs Spec 004 phase 1 (`PolicyLevel`, `RuleCategory`, `RuleCatalog`
 |---|---|---|---|---|
 | 1. Loader and schema | `1-loader` | §3 resolution (pure), §4, §5, §6 structure, §7, §8 pass 1 and messages, §11 model and `Parse`/`Read`, §12 schema, samples, XPD009–XPD011. | All `Xping.Core.Tests/Config` tests not marked phase 2; `ConfigLocation` tests. | Spec 004 phase 1 |
 | 2. Catalog checks and sides | `2-semantics` | §8 pass 2 (rule IDs, locked rules, overlay check), §9 `ConfigPrecedence`, §10 `ConfigSides`, XPD012. | Phase 2 tests. | 1, Spec 004 phase 1 |
-| 3. CLI wiring | `3-cli` | §3 in the CLI (repo root, `git ls-files`), removing `--config` and `check --history-ref`, `--history-ref` default, loading before each command, exit 2. | `Xping.Cli.IntegrationTests` tests. | 1 |
+| 3. CLI wiring | `3-cli` | §3 in the CLI (repo root, `git ls-files`), removing `--config` and `check --history-ref`, `--history-ref` default, loading before each command, exit 2. | `Xping.Cli.IntegrationTests` tests. | 2 |

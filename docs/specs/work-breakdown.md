@@ -283,7 +283,7 @@ M
 - Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.
 
 ### Why separate
-Read by `check`, `record`, `compact`, `init`. Public contract with its own schema.
+Read by `check`, `record`, `compact`, `backfill`; `init` writes it. Public contract with its own schema.
 
 ## Spec 006: History Format v1 & Store Contract
 
@@ -933,7 +933,7 @@ The default, durable store: read history from and write to a ref in the customer
 
 ### Scope
 - In: read: fetch `--depth=1` of the history ref into a temp location without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
-- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch.
+- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).
