@@ -143,10 +143,11 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 | `member` | What the call looks like, as the matcher writes it: `Assert.Equal`, `Should().BeApproximately`, `ShouldBe`, `Verify`, `Received`, `MustHaveHappened`, `ExpectedException`. |
 | `qualifier` | Tells apart rows that share a `member`: one base row may have none, every other row has one. Part of the matcher (§5.4). |
 | `typeArgs` | `none` (default: no type argument written, or any the call infers), `any`, or `expected` (the type argument is the expected value: `Throws<T>`, `IsType<T>`). |
-| `params` | The parameters in declaration order: `name` (the library's parameter name, for named arguments), `role` (below), `accepts` (argument classes, §5.3; default all), `optional` (may be left out; only for `ignored` roles), `params` (`true` for a `params` array: takes the rest). |
+| `params` | The parameters in declaration order: `name` (the library's parameter name, for named arguments), `role` (below), `accepts` (argument classes, §5.3; default all), `optional` (may be left out; only for `ignored` roles), `params` (`true` for a `params` array: takes the rest), `strict` (on a `lowerBound` or `upperBound`: `true` for `>`/`<`, absent for `>=`/`<=`; §7.2 rule 3 reads it). |
 | `aspect` | `value` (default), `count`, `throws`, `calls` (Spec 003 §3.3). |
-| `level` | `exact`, `bounded`, `shape`. No row is `trivial`: that comes from the subject (§7.3). |
+| `level` | `exact`, `bounded`, `shape`. No row is `trivial`: that comes from the subject (§7.3). Absent on a row whose level comes from a `condition`, `constraint` or `times` parameter. |
 | `expected` | A constant expected value the call implies (`Single` → `1`, `Empty` → `0`, `Null` → `null`), written as source text and normalized like any other (§10.2). |
+| `lambdaCalls` | On a row with a `lambda` parameter: the row matches only when that lambda's body calls one of these members (`["Excluding", "Including", "ExcludingMissingMembers"]`). A row of the same member without it matches only when the body calls none of them. |
 | `kind` | `assertion` (default), `container` (§11.2), `notAnAssertion` (skips, `Assert.Pass`, `Assume`: Spec 015 reads those). |
 | `perElement` | On a container: its body runs once per element, so assertions in it are `inLoop` (§11.1). |
 
@@ -162,8 +163,8 @@ Overloads that differ only by a parameter's type (xUnit's `Equal` with `int prec
 
 | Class | Argument |
 |---|---|
-| `int` | An integer literal, with an optional `-` |
-| `real` | A real literal (a `.`, an exponent, or an `f`, `d` or `m` suffix), with an optional `-` |
+| `int` | An integer literal (decimal, hex or binary, any `u`/`l` suffix), with an optional `-` |
+| `real` | A real literal, with an optional `-`: by the token's kind, as Roslyn parses it (its value is `float`, `double` or `decimal`), never by looking for letters, so `0x1F` and `0xFD` are `int` |
 | `string` | A string literal, verbatim, raw or interpolated |
 | `true`, `false` | The keyword |
 | `lambda` | A lambda or anonymous method |
@@ -171,7 +172,7 @@ Overloads that differ only by a parameter's type (xUnit's `Equal` with `int prec
 | `creation` | Any other `new` expression |
 | `other` | Anything else: a name, a member access, a call. Its type is unknown. |
 
-A row's `accepts` lists the classes it takes; `other` is listed wherever the parameter's type could hold a value of unknown type. **When more than one row matches a call, it is unrecognized.** So `Assert.Equal(a, b, 2)` is `precision`, `Assert.Equal(a, b, 0.5)` is `tolerance`, `Assert.Equal(a, b, new OrdinalComparer())` is the comparer row, and `Assert.Equal(a, b, digits)` matches all three and is unrecognized. A named argument (`precision: digits`) settles it. Unrecognized is the safe answer: it counts, and is never compared.
+A row's `accepts` lists the classes it takes; `other` is listed wherever the parameter's type could hold a value of unknown type. A **delegate-typed** parameter (a filter, an inspector, an action) accepts only `lambda`: a predicate passed as a variable is rare, and letting it accept `other` would make the common `Assert.Contains(item, items)` ambiguous with `Contains(items, filter)`. **When more than one row matches a call, it is unrecognized.** So `Assert.Equal(a, b, 2)` is `precision`, `Assert.Equal(a, b, 0.5)` is `tolerance`, `Assert.Equal(a, b, new OrdinalComparer())` is the comparer row, and `Assert.Equal(a, b, digits)` matches all three and is unrecognized. A named argument (`precision: digits`) settles it. Unrecognized is the safe answer: it counts, and is never compared.
 
 ### 5.4 Matcher IDs
 
@@ -179,7 +180,7 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level`, or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
 
 ## 6. Libraries
 
@@ -208,7 +209,7 @@ The tables below are the content the data files must cover, grouped. Each file l
 
 ### 6.2 NUnit classic (`nunit`, v3 and v4)
 
-`Assert.*` (v3) and `ClassicAssert.*` (v4) share rows; the matcher writes the type as called (`nunit:ClassicAssert.AreEqual`, `nunit:Assert.AreEqual`).
+`Assert.*` (v3) and `ClassicAssert.*` (v4) each have their own rows, with the same levels (`nunit:Assert.AreEqual`, `nunit:ClassicAssert.AreEqual`), so every ID is one row.
 
 | Members | Level | Notes |
 |---|---|---|
@@ -234,13 +235,13 @@ The tables below are the content the data files must cover, grouped. Each file l
 
 `Assert.That(actual, constraint)` and `Assert.That(actual, constraint, message)`; `Assert.That(condition)` and `Assert.That(condition, message)` are condition rows (§9). `actual` may be a lambda: with a `Throws` constraint it is the `throws` subject (§8.3), otherwise its body is the subject.
 
-The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contains`, through the `constraints` sub-table keyed by its path without `Not` (`Is.EqualTo`, `Has.Count.EqualTo`, `Does.StartWith`, `Throws.TypeOf`). Then:
+The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contains`, through the `constraints` sub-table keyed by its path without `Not` (`Is.EqualTo`, `Has.Count.EqualTo`, `Does.StartWith`, `Throws.TypeOf`). Then the modifiers below. The matcher ID is the base path with the level-changing parts as written (`nunit:Assert.That(Is.Not.EqualTo)`, `nunit:Assert.That(Is.EqualTo.Within)`, `nunit:Assert.That(Is.EqualTo.IgnoreCase)`), so one ID has one level; `MatcherIdsAreUniqueAcrossTables` checks the base rows, and the coverage test counts a base row used when any of its forms is.
 
 - `Not` anywhere in the path makes it negative: `shape` (§7.2). `Is.Not.Null` is shape, as `NotNull`.
 - `.Within(n)` makes it `bounded` with `tolerance` n, qualifier `.Within` (`nunit:Assert.That(Is.EqualTo.Within)`). With `.Percent`, `.Ulps` or a time unit (`.Seconds`) after it, the tolerance is in another unit: no parameter.
 - `.IgnoreCase`, `.IgnoreWhiteSpace`: `bounded`.
 - `.Using(…)`, `.AsCollection`, `.After(…)` (a polling delay; Spec 014 owns time) don't change the level.
-- `.And` or `&`: one assertion per part, same subject (§13 for spans).
+- `.And` or `&`: one fact, as `&&` in §9: the parts share `actual`, so they merge (the strongest level, all their parameters). `Is.GreaterThanOrEqualTo(1).And.LessThanOrEqualTo(10)` then reads like `InRange`.
 - `.Or` or `|`: one assertion with the weakest part's level, at most `bounded`, no parameters, no expected.
 - `.With.Message…`, `.With.Property(…)…`, `Has.Property(…).…`: an extra assertion with that level and no subject.
 - A constraint held in a variable, `new …Constraint(…)`, or a path the sub-table doesn't have: unrecognized.
@@ -397,10 +398,12 @@ These hold for every library and every language (Spec 003 §3.3 points here). Th
 
 1. **Negative checks are `shape`**: not equal, not same, does not contain, does not match, not in range, not of a type, does not throw. Excluding one value pins almost nothing. Exception: a call count of 0 (`Times.Never`, `DidNotReceive`, `MustNotHaveHappened`) is an exact count.
 2. **A throw of `Exception`** (`System.Exception`, `global::System.Exception`) or of no type (`Throws.Exception`, `Should().Throw()`) is `shape`. A specific type is `exact`, whether or not derived types pass (`ThrowsAny<ArgumentException>`, `Throw<T>`). So `Assert.Throws<T>` → `Should().Throw<T>()` keeps the level, and Q9's `Throws<T>` → `ThrowsAny<Exception>` drops it.
-3. **Not empty is one check** on the count aspect: a lower bound that only says "not empty" (`> 0`, `>= 1`, `!= 0`, `.Any()`, `HaveCountGreaterThan(0)`) is `shape` with **no parameter**, like `NotEmpty`. Without this, `NotEmpty` ↔ `Count > 0` would read as a level change, and `Count >= 1` → `Count > 0` as a loosened bound (Spec 003 doesn't record `>` vs `>=`).
+3. **Not empty is one check** on the count aspect: a lower bound that only says "not empty" (strict 0 or non-strict 1: `> 0`, `>= 1`, `!= 0`, `.Any()`, `HaveCountGreaterThan(0)`, `HaveCountGreaterThanOrEqualTo(1)`) is `shape` with **no parameter**, like `NotEmpty`. Without this, `NotEmpty` ↔ `Count > 0` would read as a level change, and `Count >= 1` → `Count > 0` as a loosened bound (Spec 003 doesn't record `>` vs `>=`). A strict lower bound of 1 (`HaveCountGreaterThan(1)`) is a real bound and stays. A count lower bound that can't fail (non-strict 0: `Count >= 0`, `Is.AtLeast(0)`) is `trivial`, as is a call `minCount` 0.
 4. **At least once is one check** on the calls aspect: `minCount` 1 is `shape` and keeps the parameter (`Times.AtLeast(1)` = `Times.AtLeastOnce`).
 
 ### 7.3 Constants and trivial
+
+The swap (last bullet) runs first, then the trivial checks.
 
 An expression is **constant** when it is: a literal (numeric, string, char, `true`, `false`, `null`, `default`); `nameof(…)`, `typeof(…)`, `sizeof(…)`; a unary, binary, conditional, parenthesized or cast expression whose operands are all constant; or a local of the test (or helper) whose declaration has a constant initializer (`const` or not) and that is never written again: no assignment, `++`/`--`, `ref`/`out` argument or deconstruction target.
 
@@ -459,14 +462,14 @@ A `condition` argument (`Assert.True(c)`, `IsTrue`, `Assert.That(c)`, `Is.True`,
 | `a.Any()` (no predicate) | shape, count | `a` | none |
 | `!a.Any()` | exact, count | `a` | expected `0` |
 | `a.Any(p)`, `a.All(p)` | bounded | `a` | none |
-| `x && y` | each part read on its own: one assertion per part | | |
+| `x && y` | each part read on its own; parts with the same root merge into one fact (the strongest level, all their parameters), parts on different roots stay separate facts | | |
 | `x \|\| y` | the weakest part's level, at most bounded | the parts' root if they all share one, else none | none |
 | any other expression `c` | exact | `c` | expected `true` |
 | `!c` for any other `c` | exact | `c` | expected `false` |
 
 So `Assert.True(result.Succeeded)` and `Assert.False(result.Succeeded)` share the root `result.Succeeded` and differ in their expected value: a flip is XP009's "expectation changed", not a match. A logical `!` never stays in a root.
 
-Count folding (§8.2) applies to roots, so `Assert.True(items.Count > 0)` is `items`, count, `shape` (§7.2 rule 3). An elapsed-time comparison (`sw.ElapsedMilliseconds < 250`) is an assertion here and a timeout for Spec 014.
+`>` and `<` give strict bounds, `>=` and `<=` non-strict, for §7.2 rule 3 only: strictness is not written to the facts (Spec 003 §3.3). Count folding (§8.2) applies to roots, so `Assert.True(items.Count > 0)` is `items`, count, `shape` (§7.2 rule 3). An elapsed-time comparison (`sw.ElapsedMilliseconds < 250`) is an assertion here and a timeout for Spec 014.
 
 ## 10. Parameters and expected values
 
@@ -478,7 +481,7 @@ A numeric role's argument becomes a JSON number when it is a numeric constant (�
 
 The `expected` argument (or a row's constant `expected`, or the type argument for `typeArgs: expected`) becomes `expected { fingerprint, literal? }` exactly as Spec 003 §3.3 says, with C#'s quoting:
 
-- numeric literals: suffix (`m`, `d`, `f`, `u`, `l`, `ul`, any case) dropped, a leading `-` kept, then `ExpectedValues.Number`;
+- numeric literals: the suffix dropped as C#'s grammar defines it (`u`, `l`, `ul`, `lu` on any integer literal; `f`, `d`, `m` only on a real literal, so the `D` of `0xFD` is a digit), a leading `-` kept, then `ExpectedValues.Number`;
 - string literals (regular, verbatim, raw, interpolated without holes) by decoded value through `ExpectedValues.String`; char literals through `ExpectedValues.Char`; a UTF-8 literal (`"a"u8`) and an interpolated string with holes are not literals;
 - `true`, `false`, `null`, `default`: the keyword, `literal: true`;
 - anything else: tokens joined with one space, locals kept, **not** resolved through constant locals (`Assert.Equal(want, fee)` has expected `want`; Spec 003's `expectation-unchanged` fixture). Only numeric parameters resolve constants: a rule compares them as numbers.
@@ -545,9 +548,9 @@ A `helperCalls { name, span }` entry (Spec 003 §3.3) is recorded for:
 
 ## 13. Spans and order
 
-- An assertion's span is the invocation (`Assert.Equal(…)`, `gateway.Verify(…)`, `A.CallTo(…).MustHaveHappened()`), without `await` and `;`. A fluent link's span runs from the receiver's start to the end of that link's argument list (`x.Should().NotBeNull()`, then `x.Should().NotBeNull().And.Be(3)`). NUnit `And` parts and `&&` parts share the call's span. `[ExpectedException]`: the attribute, without `[]`. A helper's assertions keep their spans in the helper.
+- An assertion's span is the invocation (`Assert.Equal(…)`, `gateway.Verify(…)`, `A.CallTo(…).MustHaveHappened()`), without `await` and `;`. A fluent link's span runs from the receiver's start to the end of that link's argument list (`x.Should().NotBeNull()`, then `x.Should().NotBeNull().And.Be(3)`). Facts from `&&` parts on different roots share the call's span. `[ExpectedException]`: the attribute, without `[]`. A helper's assertions keep their spans in the helper.
 - `text` is the source at the span (Spec 003 §2).
-- Order: by span (Spec 003 §2). Facts with the same span (parts of one call, two call sites of one helper) keep source order: `FactsCanonicalForm` sorts stably.
+- Order: by span (Spec 003 §2). Facts with the same span (`&&` parts, two call sites of one helper) keep source order: `FactsCanonicalForm` sorts stably.
 
 ## 14. Fixtures
 
@@ -558,10 +561,10 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | Folder | Shows |
 |---|---|
 | `xunit`, `nunit-classic`, `nunit-constraints`, `mstest`, `fluentassertions`, `shouldly`, `moq`, `nsubstitute`, `fakeiteasy` | Every row of the library: each exact form weakened to a bounded and a shape form on the same subject where the library has them; tolerance, precision, bound and count parameters loosened; overloads told apart by argument class; an ambiguous overload (unrecognized); an unknown member (unrecognized). |
-| `conditions` | Every row of §9, both operand orders, `Assert.False` and `!` push-through, `&&` split, `\|\|` with one and two roots, count folding inside a condition. |
+| `conditions` | Every row of §9, both operand orders, `Assert.False` and `!` push-through, `&&` split, `\|\|` with one and two roots, `x >= 1 && x <= 10` merged like `InRange`, count folding inside a condition. |
 | `levels` | §7.2: negative checks, `Exception` vs a specific type, not-empty spellings (`NotEmpty`, `Count > 0`, `Count >= 1`, `Any()`, `HaveCountGreaterThan(0)`) all `shape` without parameters, `AtLeast(1)` = `AtLeastOnce`. |
 | `trivial` | Constant subjects (literal, constant local, local written again: not constant), same text on both sides, `Assert.True(false)` as `Fail`, swapped arguments. |
-| `subjects` | `this.`, parentheses, `!`; `?.` kept; count folding for each member, `Count(predicate)` not folded; a copied local not folded into its source; FA `Which` and nested `Should()` without subject; NSubstitute and FakeItEasy call roots. |
+| `subjects` | `this.`, parentheses, `!`; `?.` kept; count folding for each member, `Count(predicate)` not folded; a copied local not folded into its source. |
 | `throws` | Expression and block lambdas, `await` dropped, a local `Action act`, `Invoking`/`Awaiting`, a multi-statement lambda (no subject), the manual `try`/`Assert.Fail`/`catch` pattern. |
 | `helpers` | A same-file helper with substitution (the `helper-moved` case in one file), a default parameter, an extension-method helper, a `params` helper (subject absent), two call sites, a nested same-file helper (helper call), overloads (helper call), a helper with no assertions, cross-file helper names (`AssertRefund`, `VerifyAsync`, `ShouldBeValid` yes; `Checkout`, `Validate` no). |
 | `site` | Loops of each kind, `Assert.All`, `ForEach`, a helper called in a loop; swallowed by a typeless, `Exception` and library-exception catch; not swallowed with a filter, a rethrow, an assertion in the catch, a specific catch, `finally`, `AssertionScope`. |
@@ -570,7 +573,7 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | `unrowed` | §6.10's libraries, `Verify(…)` with and without `using VerifyXunit`. |
 | `preprocessor` | An assertion under `#if` inside a test body, read from the tree Spec 012 §3.2 picks. |
 
-The cross-library folders use xUnit only. A case that needs another library (`HaveCountGreaterThan(0)` and `AtLeast(1)` for `levels`, `Invoking` for `throws`, `AssertionScope` for `site`, NSubstitute and FakeItEasy roots for `subjects`) goes in that library's folder, written by its phase (§20).
+The cross-library folders use xUnit only. A case that needs another library (`HaveCountGreaterThan(0)` and `AtLeast(1)` for `levels`, `Invoking` for `throws`, `AssertionScope` for `site`, FA `Which` and nested `Should()` without subject, NSubstitute and FakeItEasy roots for `subjects`) goes in that library's folder, written by its phase (§20).
 
 ### 14.2 Spec 003's facts (`samples/facts/`)
 
