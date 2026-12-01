@@ -443,12 +443,12 @@ Verify the default history branch `xping-history` (decided, Q15) on all three pr
 
 ### Scope
 - In: on throwaway test repos on GitHub.com, GitLab (gitlab.com Free + the oldest supported self-managed CE) and Azure DevOps Services: two writer-credential candidates per provider (GitHub App token or deploy key; project access token or deploy key; service-user PAT or Entra service principal), each checked against PR jobs, non-default-branch pipelines, forks and default-branch-context runs (`pull_request_target`, other protected branches, classic pipelines). The choice picks token or deploy key per provider (Spec 008 §7).
-- In: does a history push trigger CI; does `[skip ci]` stop it.
+- In: does a history push trigger CI (incl. GitLab external CI config paths and Azure DevOps classic pipelines); does `[skip ci]` stop it.
 - In: read path: `--depth=1`, a blobless fetch (`--filter=blob:none`), one batched fetch of named blobs (Spec 006 §12); five parallel writers; whether default CI checkouts download the branch; the credential a PR job has to read the ref, incl. GitLab fork pipelines (which run in the fork); git versions on hosted runners.
 - In: size, on a year of generated history (Spec 006 §12's scenario, throwaway generator): fresh clone growth, the negative refspec (`^refs/heads/xping-history`, git ≥ 2.29) at clone time and in existing clones, `check`'s blobless read, the full fetch `history verify` needs (Spec 084).
 - In: the minimal permissions per job and provider (feeds Spec 043 and docs).
 - Out: store implementation (Spec 026); GitHub Enterprise Server and Azure DevOps Server.
-- Detailed spec: [`foundations/010-history-ref-spike.md`](foundations/010-history-ref-spike.md). The record is §11 of that file. Spec 026 reads history from Spec 008's `Repository`, not the checkout's `origin`.
+- Detailed spec: [`foundations/010-history-ref-spike.md`](foundations/010-history-ref-spike.md). The record is §11 of that file. Spec 026 reads history from the repository Spec 008 names, not the checkout's `origin`.
 
 ### Dependencies
 None.
@@ -949,7 +949,7 @@ The default, durable store: read history from and write to a ref in the customer
 - In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp location, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12; provisional until Spec 010 and Spec 006 phase 4 confirm it; fallback `--depth=1`) without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
 - In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
-- In: read from the repository Spec 008 names (`Repository` on `ServerUrl`), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
+- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
 - In: every history commit message carries `[skip ci]` (provisional until Spec 010 confirms it).
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).

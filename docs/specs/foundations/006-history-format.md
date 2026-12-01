@@ -511,4 +511,4 @@ Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase
 | 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
 | 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
 | 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. | Fold tests. | 1, 2 |
-| 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite; then the size generator and decision record, which need phase 3's fold and are built after it merges. | Store tests. | 1 |
+| 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite; then the size generator and the measured results in §12, which need phase 3's fold and are built after it merges. | Store tests. | 1 |

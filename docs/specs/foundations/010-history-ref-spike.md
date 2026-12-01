@@ -57,14 +57,14 @@ The credential is read by the `record`, `compact` and `backfill` jobs, all on th
 |---|---|---|
 | GitHub | **G1** GitHub App installation token, minted in the job (`actions/create-github-app-token`) from the app ID and key in an environment secret; the environment allows only the default branch | Ruleset on `xping-history`: restrict creations, updates and deletions, block force pushes; bypass list = the app only |
 | GitHub | **G2** Deploy key with write access, private key in the same kind of environment secret | Same ruleset; bypass list = deploy keys |
-| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike confirms and records it. |
+| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike confirms that on self-managed CE, and tests the Premium setup on a gitlab.com Premium trial if one is available; if not, §11 marks L1 on Premium untested and Spec 043 says so. |
 | GitLab | **L2** Deploy key with write access, private key in a protected, masked variable | Protected branch: allowed to push = no one plus the deploy key, force push off |
-| Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Contribute for the service user. A group Deny beats a user Allow, so the service user is in no denied group (not Contributors); that counts as a setup step |
-| Azure DevOps | **A2** Entra service principal through a workload-identity service connection with the same branch-control check; the job gets a token with `az account get-access-token` | Same ref permissions, allow for the service principal, which is in no denied group |
+| Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Read, Create branch and Contribute for the service user (T1 creates the branch). A group Deny beats a user Allow, so the service user is in no denied group (not Contributors). Each grant counts as a setup step |
+| Azure DevOps | **A2** Entra service principal through a workload-identity service connection with the same branch-control check; the job gets a token with `az account get-access-token` | Same ref permissions: allow Read, Create branch and Contribute for the service principal, which is in no denied group |
 
 Fine-grained or classic PATs of a person are not candidates on GitHub or GitLab: they leave with the person and act with all of the person's rights.
 
-**Choice rule, per provider:** the candidate that passes every *must* check in §6 with the fewest setup steps. On a tie, a token over HTTPS wins: one transport, one variable (`XPING_HISTORY_TOKEN`, Spec 008 §7), no SSH host keys or port 22. If a deploy key wins anywhere, Spec 008 §7 gets its variable (`XPING_HISTORY_SSH_KEY`) and Spec 026 an SSH push path. If no candidate passes, §11 says the provider is unprotected and Spec 043 warns about it at `init`.
+**Choice rule, per provider:** among the candidates that pass every *must* check in §6, the one that passes the most *should* checks (T2 keeps Spec 084's replay intact), then the one with the fewest setup steps. On a tie, a token over HTTPS wins: one transport, one variable (`XPING_HISTORY_TOKEN`, Spec 008 §7), no SSH host keys or port 22. If a deploy key wins anywhere, Spec 008 §7 gets its variable (`XPING_HISTORY_SSH_KEY`) and Spec 026 an SSH push path. If no candidate passes, §11 says the provider is unprotected and Spec 043 warns about it at `init`.
 
 ## 6. Trust checks
 
@@ -79,7 +79,7 @@ Run for each candidate in §5. A *must* failing rules the candidate out.
 | T5 | A pipeline on a pushed non-default branch can't read the credential or push the ref | must |
 | T6 | A fork PR job can't read the credential or push the ref | must |
 | T7 | A developer with the ordinary write role can't push the ref from a laptop with their own credentials | should |
-| T8 | Runs that execute in the default branch's context though someone else triggered them: GitHub `pull_request_target` and `workflow_run`; GitLab pipelines on other protected branches (protected variables reach every protected branch); Azure DevOps classic pipelines (checks don't apply to them) and other YAML pipelines in the project. Record which can read the credential | record; goes into the docs |
+| T8 | Runs that execute in the default branch's context though someone else triggered them: GitHub `pull_request_target` and `workflow_run`; GitLab pipelines on other protected branches and protected tags (protected variables reach both; record who may create them); Azure DevOps classic pipelines (checks don't apply to them) and other YAML pipelines in the project. Record which can read the credential | record; goes into the docs |
 | T9 | GitLab: can `CI_JOB_TOKEN` post an MR note (Spec 008 §5, Spec 049)? | record |
 
 For each candidate §11 also records the setup steps (count and text), the plan or tier each step needs, and the credential's lifetime and rotation (PAT expiry, app key, deploy key).
@@ -92,7 +92,7 @@ The test repo's default-branch pipeline is set to trigger on every push: GitHub 
 |---|---|
 | R1 | A writer push to `xping-history` with a plain commit message: does any pipeline start? The orphan branch holds no pipeline file, so YAML-defined pipelines are expected not to. |
 | R2 | The same with `[skip ci]` in the commit message, and on GitLab with `git push -o ci.skip`. |
-| R3 | Pipelines not defined by a file in the branch: the Azure DevOps classic pipeline; on self-managed GitLab, an instance-level required pipeline configuration if available in CE. Record whether they start and how to stop them. |
+| R3 | Pipelines not defined by a file in the branch: the Azure DevOps classic pipeline; on GitLab, a project whose CI/CD configuration path points to a file in another project (`.gitlab-ci.yml@group/ci-project`), which applies to every branch, the orphan one included. Record whether they start and how to stop them. |
 
 Proposed for Spec 026, confirmed or dropped here: every history commit message carries `[skip ci]`, which all three providers honour.
 
@@ -105,7 +105,7 @@ Each check names the job it runs in. F1–F5 run against the history from §9.1 
 | F1 | Same-repo PR job: `git fetch --depth=1 <url> xping-history` into a temp bare repo works |
 | F2 | Same-repo PR job: the server honours `--filter=blob:none` with `--depth=1`: the pack holds no blobs (count them), not a silent full fetch |
 | F3 | Same-repo PR job: one batched fetch of named blobs works: list the tree (local, since a blobless pack holds the trees), then fetch the needed blob IDs in one `git fetch` (IDs on stdin). Also measure lazy fetch through `git cat-file --batch`, which makes one request per blob. Record round trips per method. Any other one-request method found counts. |
-| F4 | Default-branch pipeline, five parallel jobs with the writer credential: each appends a distinct run file with Spec 026's write loop (fetch the tip, build the commit on it with plumbing, push, on rejection fetch and rebuild, at most 5 tries; Spec 026 proposes plumbing over a worktree `pull --rebase`, which is the same loop): all land; record rejections, retries and any rate limit |
+| F4 | Default-branch pipeline, five parallel jobs with the writer credential: each appends a distinct run file with the spike's own write loop (fetch the tip, build the commit on it with plumbing, push, on rejection fetch and rebuild, at most 5 tries). Spec 026 still picks worktree `pull --rebase` or plumbing and its retry bound; both are the same fetch-rebuild-push loop, so F4 measures the provider side of it: all land; record rejections, retries and any rate limit |
 | F5 | Any pipeline: the provider's default CI checkout (GitHub `actions/checkout`, GitLab runner `fetch`, Azure DevOps `checkout: self`, with and without shallow fetch) downloads the history branch or not |
 | F6 | Any pipeline: the `git` version on each hosted runner |
 | P1 | Same-repo PR job: which credential it already has that can fetch the ref, and where it lives: GitHub the header `actions/checkout` persists; GitLab `CI_JOB_TOKEN` in the remote URL; Azure DevOps only with `persistCredentials: true` or a mapped `System.AccessToken` |
@@ -118,7 +118,7 @@ Each check names the job it runs in. F1–F5 run against the history from §9.1 
 
 Spec 006 §12's scenario: 5 000 tests × 3 environments, one target, 10 default-branch runs per weekday per environment, window 100, 90-day retention, daily compaction, one year (260 weekdays, ~7 800 run files). One commit per run file, one per compaction, which deletes run files past retention.
 
-A throwaway generator (`spikes/010-history-ref/generator/`, a net10.0 console app) writes files in Spec 006's shapes and canonical form (§2, §5, §6), close enough that git compresses and delta-packs them as it would real ones: the same test keys in the same order in every run, durations drawn per test around a stable median and rounded to 0.01 ms, about 1 % failures and 0.5 % flaky, shard windows shifted by each day's runs. Counters are approximate; this is not Spec 006's fold. It builds a local bare repo, which is pushed to each provider in chunks under the push limit (GitHub: 2 GB per push).
+A throwaway generator (`spikes/010-history-ref/generator/`, a net10.0 console app) writes files in Spec 006's shapes and canonical form (§2, §5, §6), close enough that git compresses and delta-packs them as it would real ones: the same test keys in the same order in every run, durations drawn per test around a stable median and rounded to 0.01 ms, about 1 % failures and 0.5 % flaky, shard windows shifted by each day's runs. Counters are approximate; this is not Spec 006's fold. It inherits the repo's `Directory.Build.props` (warnings as errors, `AnalysisMode=All`, SPDX headers), is not in `Xping.slnx`, and has no tests. It builds a local bare repo, which is pushed to each provider in chunks under the push limit (GitHub: 2 GB per push).
 
 Spec 006 phase 4 repeats the size measurement locally with the real fold and compares its numbers with §11 in its own record.
 
@@ -131,7 +131,7 @@ Each timed at least 10 times from the provider's hosted runner (p50, p95), bytes
 | M1 | Fresh `git clone` of the test repo: size and time with the history branch, and without it (growth = the difference) |
 | M2 | The negative refspec `^refs/heads/xping-history` (git ≥ 2.29): at clone time (`git clone -c remote.origin.fetch=...`, checking that the default refspec still applies), in an existing clone (`git config --add remote.origin.fetch ...`), and how to drop objects already downloaded (delete the remote-tracking ref, expire the reflog, `git gc --prune=now`) |
 | M3 | `--depth=1` fetch of the ref: bytes and time, shards and run files separately |
-| M4 | `check`'s real read sequence (Spec 006 §9.1): blobless depth-1 fetch, list the tree, fetch `stats/state.json`, then one batch of the shards of 20 declarations and the last day's pending runs. Bytes, time and round trips for the whole sequence |
+| M4 | `check`'s real read sequence (Spec 006 §9.1): blobless depth-1 fetch, list the tree, fetch `stats/state.json`, then one batch of the shards of 20 declarations and the pending runs at their worst point, just before the daily compaction: up to ~2 days of run files (~60), since compaction folds only runs past the 24 h settle time (Spec 006 §7.6). The generator models the settle time. Bytes, time and round trips for the whole sequence |
 | M5 | Full fetch of the ref, as `history verify` needs it (Spec 084): bytes and time |
 
 ### 9.3 Pass bar
@@ -151,6 +151,7 @@ For each provider, the least each job needs, with the setting's exact name:
 - **PR check job:** read the repo and the history ref (P1), comment (Spec 035; GitHub `pull-requests: write`, GitLab a project access token per Q5, Azure DevOps `System.AccessToken` contribute to PRs), the API lookups of Spec 008 §6.
 - **`record` job:** read the repo, the writer credential, the job-time lookup (GitHub `actions: read`, Spec 008 §6).
 - **Scheduled `history verify` + `compact` job:** read the full ref (M5), the writer credential.
+- **`backfill` job:** the writer credential, and the provider API reads of past runs (Spec 052, Spec 008 §10).
 - **The writer itself:** the narrowest scope the provider allows (GitHub App: `contents: write` only; GitLab: `write_repository`; Azure DevOps: Code read & write).
 
 ## 11. Decision record
@@ -174,7 +175,7 @@ To be filled in by the spike. Required contents:
 | Threat model | PR authors with write rights, forks, non-default-branch pushers. Not repo admins (§3). |
 | History content for the size test | A throwaway generator in Spec 006's shapes (§9.1). Spec 006's real generator needs its fold (phase 3); the spike doesn't wait for it. |
 | Providers and versions | GitHub.com, GitLab.com Free, the oldest supported self-managed GitLab CE, Azure DevOps Services. No GHES, no Azure DevOps Server (§4). |
-| Where history is read from | The repository Spec 008 names (`Repository` on `ServerUrl`), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
+| Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
 | Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). |
@@ -193,7 +194,7 @@ To be filled in by the spike. Required contents:
 - **Spec 008 §7 left token vs deploy key to this spec**, but the breakdown's scope didn't say how to choose. §5 adds candidates and a choice rule.
 - **Spec 008 §5 and Spec 049 cite this spec** for the GitLab job token not posting MR notes. Added as T9.
 - **The read credential was missing.** Spec 026 fetches into a temp location, which doesn't inherit the checkout's credentials. Added as P1; Spec 026 updated.
-- **GitLab fork pipelines run in the fork**, whose `origin` holds a history branch the fork controls. Added as P2; Spec 026 now reads from Spec 008's `Repository`.
+- **GitLab fork pipelines run in the fork**, whose `origin` holds a history branch the fork controls. Added as P2; Spec 026 now reads from the repository Spec 008 names.
 - **Spec 084 needs the full ref**, which the breakdown didn't measure. Added as M5.
 - **CI checkouts may download the history branch** (Azure DevOps non-shallow checkouts fetch every branch). Added as F5.
 - **The size test needs history files**, but Spec 006's generator needs the fold, and this spike has no dependency. §9.1 uses a throwaway generator.
