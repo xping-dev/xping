@@ -1,0 +1,11 @@
+# Codecov status checks. See https://docs.codecov.com/docs/commit-status
+coverage:
+  status:
+    patch:
+      default:
+        target: 80%     # lines changed in a PR must be at least 80% covered
+        threshold: 0%
+    project:
+      default:
+        target: auto    # compare against the base commit
+        threshold: 1%   # overall coverage may drop by at most 1%
