@@ -116,7 +116,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
-| `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is a merge, else the merge base with `origin/<target>`. |
+| `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
 | `Job.Name` | `GITHUB_JOB` (the job's id in the workflow) | `CI_JOB_NAME` | `SYSTEM_JOBNAME` † |
 | `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024) | — (in `CI_JOB_NAME`; Spec 024 parses it) | — (in `SYSTEM_JOBNAME`; Spec 024) |
 | `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
@@ -129,7 +129,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 
 Notes:
 
-- **GitHub `DiffBase` is the base branch tip when the event fired**, not the merge base. Spec 011 diffs with `--merge-base`, so a later tip doesn't widen the diff.
+- **GitHub `DiffBase` is the base branch tip when the event fired**, not the merge base. Spec 011 diffs from the merge base, so a later tip doesn't widen the diff; on a PR's merge checkout it uses the merge commit's first parent (Spec 011 §4.2).
 - **Azure DevOps pipelines that build a GitHub or Bitbucket repo** (`BUILD_REPOSITORY_PROVIDER` other than `TfsGit`) get `Repository` and the PR number, but no PR text, comments or default branch from the Azure DevOps API. Their capabilities say `UnsupportedRepository` (§5).
 - **`Runner.Name` is sensitive** (Spec 001). It goes into the session only, never into history or the check result.
 

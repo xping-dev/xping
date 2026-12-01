@@ -189,8 +189,8 @@ public sealed record SourceFilePair(
     string? OldText, string? NewText);
 ```
 
-- **One file pair per call**, so the caller can run files in parallel, apply the file cap (Q24) and time each one. The caller assembles `ChangeSetFacts` and orders it (§2).
-- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these.
+- **One file pair per call**, so the caller can run files in parallel and time each one. The change set applies the file cap (Q24, Spec 011 §7.3) through `Omitted`. The caller assembles `ChangeSetFacts` and orders it (§2).
+- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these. Spec 011 §7.2 adds `ContentOmitted? Omitted` (`notNeeded | binary | tooLarge | fileCap`): when set, both texts are `null` and `Status` says which sides exist. `StaticAnalysis.Run` returns `StaticAnalysis.NotAnalyzed` for such a pair without calling the analyzer (`tooLarge` → `tooLarge`, `fileCap` → `fileCap`, `binary` → `parseError`).
 - An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops. `StaticAnalysis.Run(analyzer, file, token)` does exactly this, so every caller isolates files the same way; `StaticAnalysis.NotAnalyzed(file, reason)` builds a file whose sides weren't analyzed (no old side for an added file, no new side for a deleted one), with one XPD008 per side.
 - Analyzers receive test files only (Spec 011 classifies). Production files are never analyzed.
 
