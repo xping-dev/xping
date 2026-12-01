@@ -1,6 +1,6 @@
 ---
 spec: "007"
-status: draft
+status: ready
 depends_on: ["004", "005", "006"]
 ---
 
