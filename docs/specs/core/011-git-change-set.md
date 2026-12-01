@@ -199,7 +199,7 @@ Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`Not
 ### 7.4 Reading and decoding
 
 - Blobs are read in one `git cat-file --batch` process, by blob id from the raw diff (never by path, so a file name can't be read as an option or a revision). `WorkingTree` reads changed files from disk under the repo root.
-- Decoding: a UTF-8 BOM, or a UTF-16 LE or BE BOM, picks the encoding and is dropped. Without a BOM, a NUL byte in the first 8 000 bytes (git's rule) makes the file `Binary` on both sides. Otherwise UTF-8, invalid bytes replaced with U+FFFD.
+- Decoding: a UTF-8 BOM, or a UTF-16 LE or BE BOM, picks the encoding and is dropped. Without a BOM, a NUL byte in the first 8 000 bytes (git's rule) makes that side `Binary`. One reason per file: when the sides differ, `Binary` wins over `TooLarge` and `OmittedSides` is `Both`. Otherwise UTF-8, invalid bytes replaced with U+FFFD.
 - Line ends: CRLF becomes LF on both sides. Line numbers and columns of every character stay the same, and a checkout with `core.autocrlf` doesn't make every line of a working-tree file differ from its blob. A lone CR is kept.
 
 `ChangedFile.File` holds the text up front (Spec 004 §9). Loading is the git stage's cost; making it lazy stays possible without changing the rule-facing shape.
