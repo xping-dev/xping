@@ -377,7 +377,7 @@ One contract for everything Xping needs from the CI environment, so `check`, `re
 ### Scope
 - In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
-- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
+- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win for `run`; for `environment` a file's own wins whole (it was written in the job that ran the tests), and `--env` wins over both.
 - In: `ICiProviderAdapter`: context detection, secrets, API lookups; the minimal `IBackfillSource`. Later specs add their own members.
 - In (folded from Spec 059): env and event-file readers for all three providers, each in its own provider project; the old detectors (`IEnvironmentDetector`, `IPullRequestContextDetector`, `EnvironmentInfo`, `PullRequestContext`) deleted.
 - Out: the provider API calls (job start time, Azure DevOps default branch and PR text; Specs 047, 048), comment client, summary writer and push credentials (Specs 035, 036, 026), commit messages (Spec 011).

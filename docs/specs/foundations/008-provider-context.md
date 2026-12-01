@@ -97,7 +97,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 |---|---|---|---|
 | active when | `GITHUB_ACTIONS=true` | `GITLAB_CI=true` | `TF_BUILD=True` |
 | `ServerUrl` / `ApiUrl` | `GITHUB_SERVER_URL` / `GITHUB_API_URL` | `CI_SERVER_URL` / `CI_API_V4_URL` | `SYSTEM_COLLECTIONURI` / same |
-| `Repository` | `GITHUB_REPOSITORY` | `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME` |
+| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME` |
 | `RunId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
 | `RunAttempt` | `GITHUB_RUN_ATTEMPT` | — | — |
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
@@ -105,7 +105,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `JobStartedAt` | API | `CI_JOB_STARTED_AT` | API |
 | `CommitSha` | `GITHUB_SHA` (`null` on `pull_request_target`, `workflow_run`) | `CI_COMMIT_SHA` | `BUILD_SOURCEVERSION` |
 | `Branch` | `GITHUB_HEAD_REF` on PRs, else `GITHUB_REF_NAME` when `GITHUB_REF_TYPE=branch` | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` on MRs, else `CI_COMMIT_BRANCH` | `SYSTEM_PULLREQUEST_SOURCEBRANCH` on PRs, else `BUILD_SOURCEBRANCH` (stripped; a `refs/tags/` value gives `null`) |
-| `DefaultBranch` | event `repository.default_branch` when the payload has it; else API (the `schedule` payload may lack `repository` †) | `CI_DEFAULT_BRANCH` | API |
+| `DefaultBranch` | event `repository.default_branch` when the payload has it; else API (the `schedule` payload may lack `repository` †) | `CI_DEFAULT_BRANCH`, except `null` when `CI_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` (a pipeline in the fork, where it is the fork's) | API |
 | `PullRequest.Number` | event `pull_request.number`; on `workflow_run`, `workflow_run.pull_requests[0].number` when the array has one entry, else API | `CI_MERGE_REQUEST_IID` | `SYSTEM_PULLREQUEST_PULLREQUESTID` |
 | `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
 | `PullRequest.HeadSha` | event `pull_request.head.sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
@@ -185,7 +185,7 @@ GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the 
 
 - **Env only.** No command-line option takes a token. No config key does either (Spec 005).
 - The names are in §4's table. `GITHUB_TOKEN` and `SYSTEM_ACCESSTOKEN` are not exported by default; the workflow maps them (`env: GITHUB_TOKEN: ${{ github.token }}`, `env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)`). `init` (Spec 043) writes that mapping.
-- `XPING_HISTORY_TOKEN` is provisional: Spec 010 decides whether the writer credential is a token or a deploy key, and Spec 026 how it is passed to git. Spec 010 may rename it here.
+- The names are decided, incl. `XPING_HISTORY_TOKEN` and `XPING_GITLAB_TOKEN` (2026-12-01). Spec 010 still decides whether the writer credential is a token or a deploy key, and Spec 026 how it is passed to git; a deploy key, if chosen, gets its own variable.
 - `ICiProviderAdapter.ReadSecrets` returns `ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter)`. `ProviderContext` holds only `TokenPresence`. The CLI registers every secret with `Redaction.AddSecret` the moment it reads them, before anything is logged.
 - `Redaction` learns the token shapes it lacks (its `TODO(spec)`): `ghp_`, `gho_`, `ghs_`, `ghu_`, `ghr_`, `github_pat_`, `glpat-`, `glcbt-`. Azure DevOps tokens have no prefix and are scrubbed by value only.
 
@@ -229,7 +229,10 @@ public sealed record HostFacts(RunnerOs? Os, RunnerArch? Arch, int? CpuCount);  
 
 - `Run` maps §3 onto Spec 001 §3.2: `provider`, `repository`, `runId`, `runAttempt`, `commitSha`, `branch`, `pullRequest { number, baseBranch, headBranch }`. Nothing else goes into the session.
 - `Environment` builds Spec 001 §3.3 from `Job`, `Runner` and `HostFacts`, then the key with `EnvironmentKey.Build` (Spec 024 replaces its algorithm in place). `envOverride` is `--env`: `keySource: override`. With no context (local) only `HostFacts` and the override are used.
-- The CLI passes both into Spec 001's `ImportContext`; `SessionStamping` already makes the CLI's values win over the file's.
+- The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
+  - `run`: the context wins, field by field, as today.
+  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` still wins over both: it is explicit.
+  - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.
 
 The check result's `inputs` (Spec 007 §3.2) is filled by Spec 038 from the same context, including `inputs.event` with the §3.2 values (added to Spec 007 with this spec).
@@ -283,6 +286,8 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD019–XPD021. |
 | `Xping.Cli/Hosting` | Register the three adapters; `ProviderContextSource` runs detection once per command, registers secrets with `Redaction`, and exposes the context and `IProviderApi`. `Redaction` gains §7's token shapes. |
+| `tests/Shared/CiVariables.cs`, `tests/Xping.Cli.Tests`, `tests/Xping.Cli.IntegrationTests/XpingProcess.cs` | Empty fake environment by default; strip provider variables from child processes (§13). |
+| `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` wins over both. Spec 001's stamping tests updated. |
 | `Xping.Cli/Commands/CommonOptions.cs` + the commands in §8 | `--provider`. The commands stay `NotImplemented`; they parse the option. |
 | `samples/providers/<provider>/` | Env fixtures (`*.env`, `KEY=value` lines) and GitHub event files for every row of §13. |
 
@@ -293,7 +298,7 @@ No new package. No new exit code.
 Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over `samples/providers/<provider>/`, with a fake `IEnvironmentVariableProvider` (no real CI variables, AGENTS.md):
 
 - GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / `AScheduleIsScheduled` (fixture: the payload GitHub really sends, confirmed by Spec 047) / `AWorkflowRunTakesThePrFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
-- GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AMergeTrainIsAMergeQueue` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
+- GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AForkPipelineNamesTheTargetProject` (pipeline in the fork: `Repository` is the target, `DefaultBranch` `null`) / `AMergeTrainIsAMergeQueue` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
 - Azure DevOps: `APullRequestBuildHasARefOnlyDiffBase` / `AForkBuild` / `AnIndividualCiBuild` / `ATagBuildIsOtherWithNoBranch` / `AGitHubRepoBuildIsUnsupportedForComments` / `TheDefaultBranchIsUnknownWithoutTheApi`.
 
 `Xping.Providers.Abstractions.Tests`:
@@ -306,6 +311,8 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 
 `Xping.Cli.Tests` / `Xping.Cli.IntegrationTests`:
 
+- **The real environment never reaches a test.** Xping's own CI is GitHub Actions, so a test that reads process variables would detect GitHub there and nothing on a laptop. In-process tests: `XpingApp.Run` callers get an empty fake `IEnvironmentVariableProvider` from a shared helper unless the test passes one. Process tests: `XpingProcess` removes every inherited variable whose name starts with one of the prefixes in `tests/Shared/CiVariables.cs` (`GITHUB_`, `RUNNER_`, `GITLAB_`, `CI_`, `TF_BUILD`, `SYSTEM_`, `BUILD_`, `AGENT_`, `XPING_`, plus `ImageOS`); a test then sets only what it needs. The list is in tests, not in `Xping.Providers.Abstractions`, which holds no provider variable names. `TheTestHostSeesNoCiEnvironment` / `XpingProcessStripsProviderVariables` (`GITHUB_ACTIONS=true` in the parent; the child's `--verbose` log says no CI provider was detected, which `ProviderContextSource` writes).
+
 - `ProviderAcceptsItsFiveValues` / `AnUnknownProviderIsAUsageError` (exit 64)
 - `SecretsAreRedactedFromVerboseLogs` / `RedactionKnowsCiTokenShapes`
 - `TheFakeAdapterIsWhatCommandsSee`: `FakeProviderAdapter` (in `tests/Shared`) drives `ProviderContextSource` through the real host. Spec 038 uses it for `check` tests.
@@ -317,7 +324,8 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 | Question (breakdown) | Decision |
 |---|---|
 | Adapter selection | Auto-detect from env; `--provider` forces one or `none`. Several active is an error, never a silent pick (§8). |
-| How tokens are passed | Env only, fixed names per provider, never in the context, registered with `Redaction` on read (§7). |
+| How tokens are passed | Env only, fixed names per provider (`XPING_HISTORY_TOKEN`, `XPING_GITLAB_TOKEN` decided 2026-12-01), never in the context, registered with `Redaction` on read (§7). |
+| Environment on stamping | The file's wins whole when it has one; the context's only for formats without one; `--env` over both (§9). |
 | Event kinds | Seven values incl. merge queue and `workflow_run`; local is "no context" (§3.2). |
 | Fields only the API knows | Separate, opt-in per command, failures are warnings (§6). Reading the context stays pure and testable. |
 | Missing `ServerUrl` | Still a CI context, with XPD020; never local (§8). |
@@ -334,7 +342,8 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 - **No default branch on Azure DevOps without the API.** `record` refuses there until Spec 048 lands and the token is mapped. Accepted: refusing is the safe failure.
 - **The GitHub `schedule` payload may not name the default branch.** Then a nightly `record` needs the API lookup (Spec 047), else it refuses. Spec 047 confirms with a recorded payload.
 - **The GitHub job-start lookup needs `actions: read`.** Without it, `record` falls back to the run start or the earliest session (Spec 006 §5.1), which can misorder a retried job. `init` grants the permission.
-- **A containerized test step may lack the variables.** Then `capture` sees no context and writes a session without `run`; `record` and `check` run on the host and stamp it, since the CLI's values win.
+- **A containerized test step may lack the variables.** Then `capture` sees no context and writes a session without `run` and with only host facts in `environment`; `record` and `check` on the host stamp `run`, but the session's environment stays (§9). Its key then lacks the job name. Spec 080 passes the job variables into the container or takes `--env`.
+- **JUnit or TRX recorded in a different job** gets that job's environment key (§9). Only `init`'s step layout prevents it.
 
 ## 16. Conflicts found while writing this spec
 
@@ -348,8 +357,8 @@ Built on `feat/spec-008-provider-context` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Contract | `1-contract` | §3, §5, §6 contract, §8 interface and detection, §9, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. Old code untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
+| 1. Contract | `1-contract` | §3, §5, §6 contract, §8 interface and detection, §9 incl. the stamping change, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. Old code untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
 | 2. Readers (former Spec 059) | `2-readers` | §4 readers in each provider project, `GitHubEventPayload` moved, `ProviderEnvironment`, samples; §12.1 deletions. | Per-provider lists; `NoProviderSpecificCodeInAbstractions`. | 1 |
-| 3. CLI | `3-cli` | §7 secrets and `Redaction`, `ProviderContextSource`, `--provider`, XPD rows in the reference page. | `Xping.Cli.*` list. | 1 |
+| 3. CLI | `3-cli` | §7 secrets and `Redaction`, `ProviderContextSource`, `--provider`, test environment isolation, XPD rows in the reference page. | `Xping.Cli.*` list. | 1 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and every field in §4 has a fixture that fills it or a mark saying why not.
