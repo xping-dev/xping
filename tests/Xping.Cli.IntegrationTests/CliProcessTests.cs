@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.Diagnostics;
 using Xping.Core;
 
 namespace Xping.Cli.IntegrationTests;
@@ -11,22 +10,9 @@ public sealed class CliProcessTests
 {
     private static async Task<(int ExitCode, string Output, string Error)> RunAsync(params string[] args)
     {
-        var start = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "xping.dll"));
-        foreach (string arg in args)
-            start.ArgumentList.Add(arg);
-
-        using var process = Process.Start(start)!;
-        var cancellation = TestContext.Current.CancellationToken;
-        Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation);
-        Task<string> error = process.StandardError.ReadToEndAsync(cancellation);
-        await process.WaitForExitAsync(cancellation);
-        return (process.ExitCode, await output, await error);
+        // Outside any repo, so the result doesn't depend on a config file where the tests run.
+        using var directory = new TempDirectory();
+        return await XpingProcess.RunAsync(directory.Path, args);
     }
 
     [Fact]

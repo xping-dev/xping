@@ -1,18 +1,62 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Hosting;
+using Xping.Cli.Tests.Hosting;
 using Xping.Core;
 
 namespace Xping.Cli.Tests;
 
 public sealed class XpingAppTests
 {
-    private static (int ExitCode, string Output, string Error) Run(params string[] args)
+    private static (int ExitCode, string Output, string Error) Run(params string[] args) =>
+        RunIn(new FakeWorkspace(Path.Combine(Path.GetTempPath(), "xping-no-such-dir-" + Guid.NewGuid().ToString("N"))), args);
+
+    private static (int ExitCode, string Output, string Error) RunIn(IWorkspace workspace, params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exitCode = XpingApp.Run(args, output, error);
+        int exitCode = XpingApp.Run(
+            args, output, error, configureServices: services => services.AddSingleton(workspace));
         return (exitCode, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public void ConfigDiagnosticsAreNamedFromTheRepoRoot()
+    {
+        string root = Directory.CreateTempSubdirectory("xping-cli-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
+            var workspace = new FakeWorkspace(Path.Combine(root, "src"), root, ".xping.yml", "legacy/.xping.yml");
+
+            var (exitCode, _, error) = RunIn(workspace, "check");
+
+            Assert.Equal(ExitCodes.InputError, exitCode);
+            Assert.Equal(
+                [
+                    "legacy/.xping.yml: ignored: Xping reads only the root `.xping.yml`; move per-folder policy into `overrides`",
+                    ".xping.yml:2:1: unknown key 'polcy' at the root; did you mean 'policy'?",
+                ],
+                error.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("compact", "--retain-days", "0")]
+    [InlineData("compact", "--history-ref", "HEAD")]
+    [InlineData("record", "--config", ".xping.yml")]
+    [InlineData("check", "--history-ref", "xping-history")]
+    public void ConfigOptionsThatAreGoneOrBadAreUsageErrors(params string[] args)
+    {
+        var (exitCode, _, _) = Run(args);
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
     }
 
     [Theory]

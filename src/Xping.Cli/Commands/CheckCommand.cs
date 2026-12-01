@@ -12,8 +12,6 @@ internal static class CheckCommand
     public static Command Create(CliContext context)
     {
         var results = CommonOptions.Results();
-        var config = CommonOptions.Config();
-        var historyRef = CommonOptions.HistoryRef();
         var baseRef = new Option<string>("--base")
         {
             Description = "Commit or ref to diff against. Default: detected from the CI provider.",
@@ -35,9 +33,12 @@ internal static class CheckCommand
 
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
         {
-            results, baseRef, local, format, output, config, historyRef,
+            results, baseRef, local, format, output,
         };
-        command.SetAction(_ => NotImplemented.Report(context, "check"));
+
+        // No --history-ref: a PR controls its own workflow and must not point its check at a branch it
+        // controls (Spec 005 §9). TODO(spec): on a PR, read the base side too (Spec 038, ConfigSides).
+        command.SetAction(parseResult => RepoConfig.TryLoad(context, out _) ?? NotImplemented.Report(context, "check"));
         return command;
     }
 }

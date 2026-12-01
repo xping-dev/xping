@@ -84,7 +84,7 @@ internal static class XpingApp
         {
             using ServiceProvider services = BuildServices(
                 output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), configureServices);
-            var context = new CliContext(output, error);
+            var context = new CliContext(output, error, services.GetRequiredService<IWorkspace>());
             var verbose = new Option<bool>("--verbose")
             {
                 Description = "Write diagnostics to standard error.",
