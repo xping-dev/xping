@@ -57,6 +57,21 @@ public sealed class FailureExcerptTests
         Assert.Equal("signature=fine", SecretRedaction.Redact("signature=fine"));
     }
 
+    // A key prefix loop in front of the keyword backtracks quadratically over a long word run:
+    // minutes for this one.
+    [Fact(Timeout = 10_000)]
+    public async Task ALongWordRunIsRedactedInLinearTime()
+    {
+        string message = "payload " + new string('a', 500_000) + " then db_connection_PASSWORD=hunter2 end";
+
+        string redacted = await Task.Run(() => SecretRedaction.Redact(message), TestContext.Current.CancellationToken);
+        string? excerpt = await Task.Run(() => FailureExcerpt.Of(message), TestContext.Current.CancellationToken);
+
+        // The long run is a base64-like secret.
+        Assert.Equal("payload <secret> then db_connection_PASSWORD=<secret> end", redacted);
+        Assert.Equal("payload <secret> then db_connection_password=<secret> end", excerpt);
+    }
+
     [Fact]
     public void TheExcerptIsNormalized()
     {

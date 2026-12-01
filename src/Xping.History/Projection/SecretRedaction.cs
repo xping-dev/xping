@@ -47,9 +47,11 @@ public static partial class SecretRedaction
     [GeneratedRegex(@"\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex AuthorizationScheme();
 
-    // The prefix catches DB_PASSWORD, access_token and camelCase names such as dbPassword.
+    // Unanchored, so DB_PASSWORD, access_token and camelCase names such as dbPassword match at the
+    // keyword and keep their prefix. No prefix loop in the pattern: one backtracks quadratically
+    // over a long word run (a base64 payload in a message) and changes nothing that is masked.
     [GeneratedRegex(
-        @"(?<name>[A-Za-z0-9_]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|accountkey|client[_-]?secret|sig|sharedaccesskey)\s*[=:]\s*)(?:""[^""]*""|'[^']*'|[^\s;,&]+)",
+        @"(?<name>(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|accountkey|client[_-]?secret|sig|sharedaccesskey)\s*[=:]\s*)(?:""[^""]*""|'[^']*'|[^\s;,&]+)",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex KeyValue();
 

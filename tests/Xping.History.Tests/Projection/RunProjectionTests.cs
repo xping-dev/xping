@@ -407,4 +407,16 @@ public sealed class RunProjectionTests
         Assert.Equal(RunProjectionRefusal.NoRunId, RunProjection.Project([noRun], Jobs.Options()).Refusal);
         Assert.Equal(RunProjectionRefusal.NoRunId, RunProjection.Project([noRunId], Jobs.Options()).Refusal);
     }
+
+    [Fact]
+    public void TheRunBlockIsTheFirstWithARunId()
+    {
+        TestSession noRunId = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = Jobs.Run(" ", sha: null) };
+        TestSession withRunId = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = Jobs.Run("67890") };
+
+        RunFile run = Jobs.ProjectOne([noRunId, withRunId]);
+
+        Assert.Equal("67890", run.Run.RunId);
+        Assert.Equal(Jobs.Sha, run.Run.CommitSha);
+    }
 }

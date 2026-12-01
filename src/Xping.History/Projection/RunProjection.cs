@@ -30,9 +30,9 @@ public static class RunProjection
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(options);
 
-        // The first session with a run block speaks for the job: Spec 008 stamps the same one on each.
-        RunContext? context = sessions.Select(s => s.Run).FirstOrDefault(r => r is not null);
-        if (context is null || string.IsNullOrWhiteSpace(context.RunId))
+        // The first session with a run id speaks for the job: Spec 008 stamps the same run block on each.
+        RunContext? context = sessions.Select(s => s.Run).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r?.RunId));
+        if (context is null)
             return RunProjectionResult.Refused(RunProjectionRefusal.NoRunId);
 
         if (!RunFileNames.IsValidCommitSha(context.CommitSha))
@@ -52,7 +52,7 @@ public static class RunProjection
         {
             Provider = context.Provider,
             Repository = context.Repository,
-            RunId = context.RunId,
+            RunId = context.RunId!,
             RunAttempt = context.RunAttempt,
             JobAttempt = options.Job.JobAttempt,
             CommitSha = context.CommitSha!,
