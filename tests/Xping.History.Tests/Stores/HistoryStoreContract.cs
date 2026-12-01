@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using System.Text;
+using Xping.History.Serialization;
+using Xping.History.Stores;
+
+namespace Xping.History.Tests.Stores;
+
+/// <summary>
+/// What every <see cref="IHistoryStore"/> guarantees (Spec 006 §11). A store's tests derive from it
+/// and create an empty store; Spec 026 runs it against the git store.
+/// </summary>
+public abstract class HistoryStoreContract
+{
+    private const string RunA = "runs/a.json";
+    private const string RunB = "runs/b.json";
+    private const string ShardA = "stats/tests/0a.json";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>An empty store: no history.</summary>
+    protected abstract Task<IHistoryStore> CreateAsync();
+
+    [Fact]
+    public async Task AnEmptyStoreHasNoHistory()
+    {
+        IHistoryStore store = await CreateAsync();
+
+        Assert.Null(await store.OpenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task TheFirstAppendCreatesMeta()
+    {
+        IHistoryStore store = await CreateAsync();
+
+        Assert.Equal(AppendResult.Added, await store.AppendRunAsync(RunA, Bytes("a"), Ct));
+
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        ReadOnlyMemory<byte>? meta = await snapshot.ReadAsync(HistoryPaths.Meta, Ct);
+        Assert.NotNull(meta);
+        Assert.True(HistoryJson.ReadMeta(meta.Value, HistoryPaths.Meta).IsValid);
+        Assert.Equal([HistoryPaths.Meta, RunA], [.. snapshot.List("")]);
+    }
+
+    [Fact]
+    public async Task TheSecondAppendKeepsMeta()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        ReadOnlyMemory<byte> before = (await (await OpenAsync(store)).ReadAsync(HistoryPaths.Meta, Ct))!.Value;
+
+        await store.AppendRunAsync(RunB, Bytes("b"), Ct);
+
+        ReadOnlyMemory<byte> after = (await (await OpenAsync(store)).ReadAsync(HistoryPaths.Meta, Ct))!.Value;
+        Assert.Equal(before.ToArray(), after.ToArray());
+    }
+
+    [Fact]
+    public async Task AppendNeverOverwrites()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("first"), Ct);
+
+        Assert.Equal(AppendResult.AlreadyExists, await store.AppendRunAsync(RunA, Bytes("second"), Ct));
+        Assert.Equal(AppendResult.AlreadyExists, await store.AppendRunAsync(RunA, Bytes("first"), Ct));
+
+        Assert.Equal("first", await TextAsync(await OpenAsync(store), RunA));
+    }
+
+    [Theory]
+    [InlineData("meta.json")]
+    [InlineData("stats/state.json")]
+    [InlineData("stats/tests/0a.json")]
+    [InlineData("runs/")]
+    [InlineData("runs")]
+    [InlineData("README.md")]
+    [InlineData("runs/../meta.json")]
+    [InlineData("runs/./a.json")]
+    [InlineData("runs//a.json")]
+    [InlineData("runs\\a.json")]
+    [InlineData("/runs/a.json")]
+    [InlineData("")]
+    public async Task AppendOutsideRunsIsRefused(string path)
+    {
+        IHistoryStore store = await CreateAsync();
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunAsync(path, Bytes("x"), Ct));
+
+        Assert.Null(await store.OpenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ConcurrentAppendsAllLand()
+    {
+        IHistoryStore store = await CreateAsync();
+        string[] paths = [.. Enumerable.Range(0, 32).Select(i => $"runs/{i:D2}.json")];
+
+        AppendResult[] results = await Task.WhenAll(paths.Select(p => Task.Run(() => store.AppendRunAsync(p, Bytes(p), Ct), Ct)));
+
+        Assert.All(results, r => Assert.Equal(AppendResult.Added, r));
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal(paths, snapshot.List(HistoryPaths.Runs));
+        foreach (string path in paths)
+            Assert.Equal(path, await TextAsync(snapshot, path));
+    }
+
+    [Fact]
+    public async Task ASnapshotDoesNotSeeLaterChanges()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        IHistorySnapshot before = await OpenAsync(store);
+
+        await store.AppendRunAsync(RunB, Bytes("b"), Ct);
+        IHistorySnapshot middle = await OpenAsync(store);
+        Assert.Equal(CompactResult.Committed, await store.CommitCompactionAsync(middle, Changes((ShardA, "shard"), (RunA, null)), Ct));
+
+        Assert.Equal([RunA], before.List(HistoryPaths.Runs));
+        Assert.Empty(before.List("stats/"));
+        Assert.Equal("a", await TextAsync(before, RunA));
+        Assert.Null(await before.ReadAsync(RunB, Ct));
+        Assert.Null(await before.ReadAsync(ShardA, Ct));
+        Assert.Equal([RunA], [.. (await before.ReadManyAsync([RunA, RunB, ShardA], Ct)).Keys]);
+
+        IHistorySnapshot after = await OpenAsync(store);
+        Assert.Equal([RunB], after.List(HistoryPaths.Runs));
+        Assert.Equal("shard", await TextAsync(after, ShardA));
+        Assert.NotEqual(before.Version, after.Version);
+    }
+
+    [Fact]
+    public async Task ReadManyMatchesReadAsync()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        await store.AppendRunAsync(RunB, Bytes("bb"), Ct);
+        await store.CommitCompactionAsync(await OpenAsync(store), Changes((ShardA, "shard"), (HistoryPaths.State, "state")), Ct);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        string[] paths = [HistoryPaths.Meta, RunA, RunB, ShardA, HistoryPaths.State, "runs/missing.json"];
+
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> many = await snapshot.ReadManyAsync(paths, Ct);
+
+        Assert.Equal(paths.SkipLast(1).Order(StringComparer.Ordinal), many.Keys.Order(StringComparer.Ordinal));
+        foreach (string path in paths)
+        {
+            ReadOnlyMemory<byte>? one = await snapshot.ReadAsync(path, Ct);
+            Assert.Equal(one.HasValue, many.ContainsKey(path));
+            if (one is { } content)
+                Assert.Equal(content.ToArray(), many[path].ToArray());
+        }
+    }
+
+    [Fact]
+    public async Task ACompactionWritesAndDeletesStatsAndDeletesRuns()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        await store.CommitCompactionAsync(await OpenAsync(store), Changes((ShardA, "shard"), (HistoryPaths.State, "1")), Ct);
+
+        CompactResult result = await store.CommitCompactionAsync(
+            await OpenAsync(store), Changes((ShardA, null), (HistoryPaths.State, "2"), (RunA, null)), Ct);
+
+        Assert.Equal(CompactResult.Committed, result);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([HistoryPaths.State], snapshot.List("stats/"));
+        Assert.Equal("2", await TextAsync(snapshot, HistoryPaths.State));
+        Assert.Empty(snapshot.List(HistoryPaths.Runs));
+        Assert.NotNull(await snapshot.ReadAsync(HistoryPaths.Meta, Ct));
+    }
+
+    [Fact]
+    public async Task ACompactionAfterAnotherConflicts()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        await store.AppendRunAsync(RunB, Bytes("b"), Ct);
+        IHistorySnapshot first = await OpenAsync(store);
+        IHistorySnapshot second = await OpenAsync(store);
+
+        Assert.Equal(CompactResult.Committed, await store.CommitCompactionAsync(first, Changes((HistoryPaths.State, "first"), (RunA, null)), Ct));
+        CompactResult result = await store.CommitCompactionAsync(
+            second, Changes((HistoryPaths.State, "second"), (ShardA, "second"), (RunB, null)), Ct);
+
+        Assert.Equal(CompactResult.Conflict, result);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal("first", await TextAsync(snapshot, HistoryPaths.State));
+        Assert.Null(await snapshot.ReadAsync(ShardA, Ct));
+        Assert.Equal([RunB], snapshot.List(HistoryPaths.Runs));
+    }
+
+    [Fact]
+    public async Task ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        await store.CommitCompactionAsync(await OpenAsync(store), Changes((ShardA, "shard"), (HistoryPaths.State, "1")), Ct);
+        IHistorySnapshot stale = await OpenAsync(store);
+        await store.CommitCompactionAsync(await OpenAsync(store), Changes((ShardA, null)), Ct);
+
+        Assert.Equal(CompactResult.Conflict, await store.CommitCompactionAsync(stale, Changes((HistoryPaths.State, "2")), Ct));
+        Assert.Equal("1", await TextAsync(await OpenAsync(store), HistoryPaths.State));
+    }
+
+    [Fact]
+    public async Task ACompactionKeepsRunsAppendedMeanwhile()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        IHistorySnapshot basedOn = await OpenAsync(store);
+        await store.AppendRunAsync(RunB, Bytes("b"), Ct);
+
+        CompactResult result = await store.CommitCompactionAsync(basedOn, Changes((HistoryPaths.State, "s"), (RunA, null)), Ct);
+
+        Assert.Equal(CompactResult.Committed, result);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([RunB], snapshot.List(HistoryPaths.Runs));
+        Assert.Equal("b", await TextAsync(snapshot, RunB));
+    }
+
+    [Theory]
+    [InlineData("runs/a.json", "edited")]
+    [InlineData("runs/new.json", "new")]
+    [InlineData("meta.json", null)]
+    [InlineData("meta.json", "meta")]
+    [InlineData("README.md", "readme")]
+    [InlineData("stats", "x")]
+    [InlineData("stats/../meta.json", "x")]
+    [InlineData("stats/../runs/a.json", null)]
+    public async Task ACompactionCannotWriteRuns(string path, string? content)
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        IHistorySnapshot basedOn = await OpenAsync(store);
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(
+            () => store.CommitCompactionAsync(basedOn, Changes((HistoryPaths.State, "s"), (path, content)), Ct));
+
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal("a", await TextAsync(snapshot, RunA));
+        Assert.Empty(snapshot.List("stats/"));
+    }
+
+    [Fact]
+    public async Task DeletingAMissingRunIsFine()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+
+        CompactResult result = await store.CommitCompactionAsync(
+            await OpenAsync(store), Changes((HistoryPaths.State, "s"), ("runs/missing.json", null), (ShardA, null)), Ct);
+
+        Assert.Equal(CompactResult.Committed, result);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([RunA], snapshot.List(HistoryPaths.Runs));
+        Assert.Equal("s", await TextAsync(snapshot, HistoryPaths.State));
+    }
+
+    private static async Task<IHistorySnapshot> OpenAsync(IHistoryStore store) =>
+        await store.OpenAsync(Ct) ?? throw new InvalidOperationException("The store has no history.");
+
+    private static async Task<string?> TextAsync(IHistorySnapshot snapshot, string path) =>
+        await snapshot.ReadAsync(path, Ct) is { } content ? Encoding.UTF8.GetString(content.Span) : null;
+
+    private static ReadOnlyMemory<byte> Bytes(string text) => Encoding.UTF8.GetBytes(text);
+
+    private static Dictionary<string, ReadOnlyMemory<byte>?> Changes(params (string Path, string? Content)[] changes) =>
+        changes.ToDictionary(c => c.Path, c => c.Content is null ? null : (ReadOnlyMemory<byte>?)Bytes(c.Content), StringComparer.Ordinal);
+}
