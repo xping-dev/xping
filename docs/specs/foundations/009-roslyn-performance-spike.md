@@ -70,7 +70,7 @@ The harness may reference `Xping.Session` (for `FingerprintAttributes` and the n
 
 ### 5.2 Environment
 
-- **CI hardware:** a manual (`workflow_dispatch`) workflow, `.github/workflows/spike-009-roslyn-perf.yml`, on `ubuntu-latest`. This repo is public, so that runner has 4 vCPUs; customers' private repos get 2 vCPUs and 7 GB. Every run is pinned to 2 CPUs (`taskset -c 0,1` and `DOTNET_PROCESSOR_COUNT=2`).
+- **CI hardware:** a workflow, `.github/workflows/spike-009-roslyn-perf.yml`, on `ubuntu-latest`. It runs on `push` to `feat/spec-009-roslyn-spike` and `phase/spec-009-roslyn-spike/**`, filtered to `spikes/009-roslyn-perf/**` and the workflow file, and on `workflow_dispatch`. GitHub only offers manual runs for a workflow on the default branch, so a manual-only workflow couldn't run before the spec merges. This repo is public, so that runner has 4 vCPUs; customers' private repos get 2 vCPUs and 7 GB. Every run is pinned to 2 CPUs (`taskset -c 0,1` and `DOTNET_PROCESSOR_COUNT=2`).
 - **Cold process:** `xping check` runs once per job, so JIT and startup count. Each measured run is a new process. Warm in-process numbers are reported too, only to show the JIT share.
 - **Publish like the CLI:** the harness copies the runtime-identifier `PropertyGroup` of `src/Xping.Cli/Xping.Cli.csproj` (self-contained, single file, `EnableCompressionInSingleFile`, no ReadyToRun) and is published with `-c Release -r linux-x64`, as `release.yml` does. Compression slows cold start, so it stays on. ReadyToRun is measured separately, only as a possible fix (§6).
 - **Sequential and parallel:** each measurement runs once single-threaded and once with `Parallel.ForEach` over files (max 2), so Spec 012 knows what parallelism buys.
@@ -124,9 +124,10 @@ Report the time, the peak memory, and what the step needs from the customer (bui
 
 ## 10. Harness
 
-- `spikes/009-roslyn-perf/RoslynPerf.csproj`: a net10.0 console app. It inherits the repo's `Directory.Build.props` (warnings as errors, SPDX headers). Not in `Xping.slnx`, so `dotnet build`, `dotnet test`, `dotnet format` and `ci.yml` don't see it.
+- `spikes/009-roslyn-perf/RoslynPerf.csproj`: a net10.0 console app with `IsPackable=false`. It inherits the repo's `Directory.Build.props` (warnings as errors, SPDX headers). Not in `Xping.slnx`, so `dotnet build`, `dotnet test`, `dotnet format` and `ci.yml` don't see it.
 - `spikes/009-roslyn-perf/README.md`: how to run it locally and in the workflow, the pinned repo SHAs, and what each output file means.
-- The workflow clones the pinned SHAs (`--filter=blob:none`, then checkout), runs the census, the PR replays and the synthetic runs, and uploads raw results as a workflow artifact.
+- The workflow clones the pinned SHAs under `$RUNNER_TEMP`, never inside the checkout (`--filter=blob:none`, then checkout), runs the census, the PR replays and the synthetic runs, and uploads raw results as a workflow artifact.
+- For §9 it also installs the .NET SDK the product-shaped repo pins in its `global.json`, if that differs from ours, before `dotnet build`.
 - A summary JSON per repo (`spikes/009-roslyn-perf/results/<repo>.json`, a few KB) is committed, because workflow artifacts expire. §11 is written from those files.
 - No tests for the harness. It is deleted when Spec 012 has its own benchmark (Spec 038), or kept as long as Spec 071 is open; §11 says which.
 
