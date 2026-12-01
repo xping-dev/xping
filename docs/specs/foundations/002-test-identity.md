@@ -252,9 +252,11 @@ A method demoted in one run and not in the next has two histories (per case and 
 When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its earlier history carries over through an **alias**:
 
 - Every fingerprinted execution implies one alias: the FQN key it would have had without a fingerprint (`fqn:` + run name + the same `#` part) → its key. `IdentityAliases.Of(TestIdentity)` computes it (a `(From, To)` pair; null for an FQN-keyed execution).
-- `IdentityAliases.Collect(IReadOnlyList<TestSession> sessionsInRecordOrder)` returns `IdentityAlias(string From, string To, int FirstSeen)`: `FirstSeen` is the index of the first session that implies it. `IdentityAlias.Covers(int position)` is true for positions before `FirstSeen`. Executions marked `indistinct` imply no alias.
-- `record` writes each alias with the run where it was first seen (Spec 006 maps `FirstSeen` to that run); `compact` re-keys only FQN-keyed runs **recorded before** that run, using `Covers` (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
-- An alias is **ambiguous** and not applied when its FQN key maps to two fingerprint keys (two tests renamed into each other's names) or two FQN keys map to one fingerprint key (a copied fingerprint, XP006). The old histories stay under their FQN keys. They never mix.
+- `IdentityAliases.Collect(IReadOnlyList<IReadOnlyList<TestSession>> runsInOrder)` (each run a list of sessions; changed by Spec 006, which also lists the code change) returns `IdentityAlias(string From, string To, int FirstSeen)`: `FirstSeen` is the index of the first run that implies it. `IdentityAlias.Covers(int position)` is true for run positions before `FirstSeen`. Executions marked `indistinct` imply no alias.
+- In history, "recorded before" means earlier in Spec 006's run order (run start time, then path; Spec 006 §7.1), not push order, so a backfilled run lands in place; callers of `Collect` pass sessions in that order. `record` writes each alias with the run where it was first seen (Spec 006 maps `FirstSeen` to that run); `compact` re-keys only FQN-keyed runs **recorded before** that run, using `Covers` (Spec 006 owns the file shape and the merge into `stats/`). A later run under the old FQN key is a new test that took the name, and keeps its own history.
+- **First pair wins.** Two aliases conflict when they share an FQN key with different fingerprint keys, or a fingerprint key with different FQN keys. One that conflicts with an alias first seen in an **earlier run** is **superseded** and not applied: a fingerprinted test renamed, a fingerprint changed (XP007), or a fingerprint copied after adoption (XP006).
+- Superseded is decided first; among the aliases left, conflicting ones first seen in the **same run** are **ambiguous** and none applies (a superseded alias can't make another ambiguous): two tests renamed into each other's names, or a fingerprint copied in the change that adds it. The old histories stay under their FQN keys. They never mix.
+- `Collect` takes runs, each a list of sessions, so it can tell the two cases apart (Spec 006 §8.2).
 - A test renamed in the same change that gives it a fingerprint aliases its new name only; the history under the old name stays there.
 - No reverse alias. Removing a fingerprint starts a fresh FQN history (and XP007 reports it).
 
@@ -313,7 +315,7 @@ Versions used to capture them: xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUn
 - `AProducerCaseIdWins` / `ProducerCaseIdsAreInvariant` (`G17`/`G9` digits, de-DE current culture, an `IFormattable` argument)
 - `ASessionReadFromDiskIsNotResolvedAgain`
 - `AFingerprintedRunAliasesItsFqnKey` / `AnAmbiguousAliasIsNotApplied`
-- `AnAliasCoversOnlyRunsRecordedBeforeIt` / `ACopiedFingerprintMakesTheAliasAmbiguous`
+- `AnAliasCoversOnlyRunsRecordedBeforeIt` / `ACopiedFingerprintMakesTheAliasAmbiguous` (copied in the same run) / `ALaterConflictingAliasIsSuperseded`
 - `TheFixtureHistoryYieldsOneAliasForItsFqnRuns` (from `samples/identity/history/`: `Collect` gives the one alias, and it covers the five FQN runs). The merge into one baseline with six runs is Spec 006's acceptance test, on the same fixture.
 
 **`Xping.Evidence.Tests`**

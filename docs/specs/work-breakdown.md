@@ -298,15 +298,16 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - In: one history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix. A run file holds only the tests that ran: a missing test means "not run", never "skipped" or "deleted".
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002 §8, Q2): stored with the run where it was first seen; only earlier FQN runs are re-keyed; ambiguous aliases are not applied. Executions marked `identity.indistinct` (Spec 002 §7) are not recorded.
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
-  - **Lifetime counters**, exact and never pruned: runs, first-attempt failures, flaky runs, final failures, runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
+  - **Lifetime counters**, exact and never pruned: runs, flaky runs, final failures (first-attempt failures = flaky + final, Spec 006), runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
   - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
   - A compaction cursor (the last run folded in), so readers add raw runs newer than the cursor.
 - Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
 - In: `IHistoryStore` contract: read stats, list/read runs, append run, write stats; concurrency guarantees each method must provide.
 - Out: git implementation (Spec 026), statistics math (Spec 025).
+- Detailed spec: [`foundations/006-history-format.md`](foundations/006-history-format.md). It picks plain JSON (git compresses and delta-packs; gzip would block that), flat run file names that depend only on the job, stats sharded by declaration-key hash, a `folded` list as the compaction cursor, run order by start time with a 24 h settle before folding, and a projection that drops `skipped`/`notExecuted`/`inconclusive` and the runner name. It takes the fold (counters, window, aliases, retention) from Spec 025, so `compact`, `check` and `history verify` share one implementation, and adds `target` to the stats key and a nullable window duration.
 
 ### Dependencies
-001, 002, 024 (environment key definition — can be co-designed).
+001, 002, 004 (`IBaselineSource`, `DeclarationKey`). Environment keys are opaque here, so it doesn't wait for 024.
 
 ### Architectural decisions
 - Stats as one file vs sharded by test-identity prefix (size limit for big suites, fetch time inside the 30 s budget).
@@ -374,7 +375,7 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
 - In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
@@ -864,7 +865,7 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
   - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
   - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
   - An explicit `--env` always wins over the automatic key. There is no config key for it (Spec 005 §6.7): one key in the root file would merge every job.
-- In: stored with every run but **not** part of the key: runner name, runner type (hosted/self-hosted), CPU count. The runner name lets a later rule or report spot one bad self-hosted machine.
+- In: stored with every run but **not** part of the key: runner type (hosted/self-hosted), CPU count. The runner name stays in the session only: Spec 001 marks it sensitive, so history never has it (Spec 006 §5.1).
 - In: the key's string format, written once into the session's `environment.key` with `keySource` (Spec 001). Unknown parts are left out of the key, never filled with placeholders. A change to the algorithm never rewrites stored keys.
 - In: multi-targeting. When an execution has a `target` (e.g. `net8.0`), baselines are keyed on environment key + target. Optional: JUnit and non-.NET stacks don't have one, and a Python matrix varies the interpreter per job leg instead.
 - In: the runner slowdown factor (Q4, decided): durations of this run's passing tests vs their baselines for the same key. Only tests whose code isn't in the diff, at least 30 of them; below that, no factor. No benchmark probe in v1.
@@ -901,8 +902,8 @@ Shared by `capture`, `record`, `check` and backfill; small and testable with env
 Turn history runs into per-test, per-environment baselines and attach a confidence to every history-backed verdict (pre-spec §11.9).
 
 ### Scope
-- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor; fold new runs into stats (Q14): add to lifetime counters, push into the window and drop the oldest.
-- In: retries (Q16): the flakiness measure is the **first-attempt failure rate** (flaky + fail over runs); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
+- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor. Folding runs into stats (counters, window) is Spec 006 §7; this spec computes from the result.
+- In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
 - Out: IO (Specs 026, 041).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
 
@@ -1426,7 +1427,7 @@ Thin command, but it is the only write path — reviewed separately.
 Roll raw runs into `stats/` and prune old raw files (scheduled job).
 
 ### Scope
-- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then read runs after the compaction cursor, fold them into stats (Spec 025: counters and window), move the cursor, write stats, delete runs older than retention, single-writer guard (fails cleanly if another compact won the race).
+- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then plan the compaction with Spec 006's `HistoryCompaction` (fold pending runs past the settle time, aliases, retention) and commit it through `IHistoryStore`; a `Conflict` means another compact won the race and exits cleanly.
 
 ### Dependencies
 006, 025, 026, 084.
@@ -1878,7 +1879,7 @@ Security-sensitive, GitHub-specific, and not needed for private-repo pilots.
 Remove the cold start: import past default-branch results from the CI provider (pre-spec §3 value layers).
 
 ### Scope
-- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same run id → same file), rate limiting, resume.
+- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same job → same file name, Spec 006 §5.4); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
 - Out: per-provider sources (Specs 053–055).
 
 ### Dependencies

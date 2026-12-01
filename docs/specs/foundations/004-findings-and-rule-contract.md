@@ -351,12 +351,13 @@ public interface IBaselineSource
 
 public sealed record TestBaseline(
     string TestKey, string EnvironmentKey, string? Target,
-    int Runs, int FirstAttemptFailures, int FlakyRuns, int FinalFailures,
+    int Runs, int FlakyRuns, int FinalFailures,
     int RunsSinceLastFailure, DateTimeOffset FirstSeen, DateTimeOffset? LastFailure,
     IReadOnlyList<BaselineSample> Window);
 
 // Signature: the first failing attempt's (Spec 001), absent for a pass or when none was written.
-public sealed record BaselineSample(RunOutcome Outcome, double DurationMs, int Attempts, FailureSignature? Signature);
+// DurationMs: the passing attempt's; null for Fail (Spec 006 §5.2).
+public sealed record BaselineSample(RunOutcome Outcome, double? DurationMs, int Attempts, FailureSignature? Signature);
 public enum RunOutcome { Pass, Fail, Flaky }
 ```
 
