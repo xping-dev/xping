@@ -327,7 +327,7 @@ A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprint
 
 ### 9.2 `HistoryBaselines : IBaselineSource`
 
-Built from a `HistoryView` and the branch name the history was recorded on (`history.ref`'s source branch, the default branch from Spec 008's provider context), which it returns as `IBaselineSource.Branch` for messages ("flaky on main"). It answers `Find` and `ForDeclaration` (Spec 004 §7.4) from the view's entries; window samples become `BaselineSample`s. A sample's time is dropped: Spec 025's numbers come from window order and counts, not timestamps. A key not loaded is reported as "no history", never as an error.
+Built from a `HistoryView` and the name of the branch the history was recorded on (the default branch, from Spec 008's provider context), which it returns as `IBaselineSource.Branch` for messages ("flaky on main"). It answers `Find` and `ForDeclaration` (Spec 004 §7.4) from the view's entries; window samples become `BaselineSample`s. A sample's time is dropped: Spec 025's numbers come from window order and counts, not timestamps. A key not loaded is reported as "no history", never as an error.
 
 ### 9.3 Untrusted input
 
@@ -448,7 +448,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs`
   - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
   - `ASinglePassingAttemptHasNoAttemptsList` / `AFailedTestHasNoDuration`
-  - `StartedAtIsTheJobStartThenRunStartThenSessionsNeverTheClock` / `ARetryThatPassesIsInOrderAfterTheFailedAttempt` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced` / `ACommitShaThatIsNotHexIsRefused`
+  - `StartedAtIsTheJobStartThenRunStartThenSessionsNeverTheClock` / `ARetryThatPassesIsInOrderAfterTheFailedAttempt` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced` / `ACommitShaThatIsNotHexIsRefused` / `AnEmptyJobAttemptIsRefused` / `NoStartTimeIsRefused`
 - Fold (phase 3):
   - `FoldingInOrderIsAssociative` (`fold(fold(S, A), B) = fold(S, A ∪ B)`, counters and window, property-style over generated runs)
   - `CountersMatchTheRuns` / `TheWindowKeepsTheNewestN` / `SampleOrderDoesNotDependOnReadOrder`
@@ -461,7 +461,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `TheIdentityFixtureCompactsIntoOneBaseline` (`samples/identity/history/`: five FQN runs, then one fingerprinted run → one `fp:` entry with `runs = 6`; the second test stays FQN-keyed). The fixture files stay plain sessions; the test stamps each one with a fixed `run` (provider `gitHub`, one commit and `runId` per file, `startedAt` a day apart in file order) and one `environment`, as `record` does through Spec 008, then projects and compacts them.
   - `AnAmbiguousAliasIsNotApplied` / `AnAliasCoversOnlyEarlierRuns` / `AnAppliedAliasStaysApplied` / `RenamingAFingerprintedTestSupersedesTheNewPair` / `ACopyAfterAdoptionIsSuperseded` / `ConflictingPairsFirstSeenTogetherAreAmbiguous` / `ASupersededPairMakesNoOtherPairAmbiguous` (run 1 `fqn:A→fp:1`; run 2 `fqn:A→fp:2` and `fqn:B→fp:2` → the second is superseded, the third applies) / `OneLateEnvironmentMakesThePairLateEverywhere` / `ALateFqnRunBeforeAnAppliedAliasFoldsIntoTheFingerprint` / `AnAliasInALateRunIsNotApplied` / `AliasStatusDoesNotDependOnWhenCompactRuns` (one compaction vs one per run) / `PendingPairsAreNotStored` / `AStoredAliasKeepsItsOrderAfterRetention` / `AnOlderCommitsJobInAnotherEnvironmentStartsAFreshEntry` / `OneCompactionMatchesCollect` / `APairInsideTheSettleTimeIsSupersededByAnEligiblePair` (reader and compaction agree)
   - `TheViewUsesTheConfiguredWindow` / `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
-  - `HistoryBaselinesAnswersFindAndForDeclaration` / `AnUnloadedKeyHasNoHistory`
+  - `HistoryBaselinesAnswersFindAndForDeclaration` / `HistoryBaselinesReportsTheBranch` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
   - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `ACompactionAfterAnotherConflicts`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
   - `TheSizeEstimateRuns` (the generator at a small scale; the full-scale run is a manual step whose result is the decision record)
