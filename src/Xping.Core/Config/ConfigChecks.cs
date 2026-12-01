@@ -20,7 +20,167 @@ internal static class ConfigChecks
     internal static IEnumerable<ConfigProblem> Run(YamlTree tree)
     {
         var root = (JsonObject)tree.Root!;
-        return [.. SchemaVersion(root, tree), .. Structure(root, tree), .. Globs(root, tree), .. HistoryRef(root, tree), .. RuleIds(root, tree)];
+        return
+        [
+            .. SchemaVersion(root, tree), .. Structure(root, tree), .. Globs(root, tree), .. HistoryRef(root, tree),
+            .. RuleIds(root, tree), .. LockedRules(root, tree), .. Overlay(root, tree),
+        ];
+    }
+
+    // Why each locked rule is locked, for the message (Spec 004 §3.2).
+    private static readonly Dictionary<string, string> LockReasons = new(StringComparer.Ordinal)
+    {
+        [Rules.RuleIds.FailureTriage] = "failure triage never gates",
+    };
+
+    // Pass 2, §6.1: no entry may name a locked rule or its category. Every layer that can, root,
+    // overlay and each override's.
+    private static IEnumerable<ConfigProblem> LockedRules(JsonObject root, YamlTree tree)
+    {
+        foreach ((JsonObject layer, string pointer) in Layers(root))
+        {
+            if (layer["rules"] is JsonObject rules)
+            {
+                foreach (string id in rules.Select(r => r.Key))
+                {
+                    if (RuleCatalog.Find(id) is { LevelLocked: true } rule)
+                        yield return new(tree.KeyAt(ConfigPaths.Child(pointer + "/rules", id)), Locked(rule, id));
+                }
+            }
+
+            if (layer["categories"] is JsonObject categories)
+            {
+                foreach (string name in categories.Select(c => c.Key))
+                {
+                    if (ConfigValues.Category(name) is { } category
+                        && RuleCatalog.All.FirstOrDefault(r => r.Category == category && r.LevelLocked) is { } rule)
+                    {
+                        yield return new(tree.KeyAt(ConfigPaths.Child(pointer + "/categories", name)), Locked(rule, name));
+                    }
+                }
+            }
+        }
+    }
+
+    private static string Locked(RuleDescriptor rule, string named)
+    {
+        string level = ConfigValues.Name(rule.DefaultLevel);
+        string why = LockReasons.TryGetValue(rule.Id, out string? reason) ? $" ({reason})" : string.Empty;
+        return string.Equals(named, rule.Id, StringComparison.Ordinal)
+            ? $"{rule.Id} can't be configured: its level is fixed at {level}{why}"
+            : $"category '{named}' can't be configured: {rule.Id}'s level is fixed at {level}{why}";
+    }
+
+    // Pass 2, §6.1: an overlay entry may not be lower than the root policy for any rule it decides,
+    // scope by scope. Overrides are not consulted. Locked rules are skipped: no default applies to
+    // them and naming them is already an error.
+    private static IEnumerable<ConfigProblem> Overlay(JsonObject root, YamlTree tree)
+    {
+        if (root["policy"] is not JsonObject policy || policy["agents"] is not JsonObject agents)
+            yield break;
+
+        PolicyLevel? rootDefault = ConfigValues.Level(AsString(policy["default"]));
+        Dictionary<RuleCategory, PolicyLevel> rootCategories = CategoryLevels(policy["categories"]);
+        Dictionary<string, PolicyLevel> rootRules = RuleLevels(policy["rules"]);
+        PolicyLevel? overlayDefault = ConfigValues.Level(AsString(agents["default"]));
+        Dictionary<RuleCategory, PolicyLevel> overlayCategories = CategoryLevels(agents["categories"]);
+        Dictionary<string, PolicyLevel> overlayRules = RuleLevels(agents["rules"]);
+        RuleDescriptor[] rules = [.. RuleCatalog.All.Where(r => !r.LevelLocked)];
+
+        foreach ((string id, PolicyLevel level) in overlayRules)
+        {
+            RuleDescriptor rule = RuleCatalog.Find(id)!;
+            if (rule.LevelLocked)
+                continue;
+            (PolicyLevel floor, string source) = rootRules.TryGetValue(id, out PolicyLevel r) ? (r, $"policy.rules.{id}")
+                : rootCategories.TryGetValue(rule.Category, out PolicyLevel c) ? (c, $"policy.categories.{ConfigValues.Name(rule.Category)}")
+                : rootDefault is { } d ? (d, "policy.default")
+                : (rule.DefaultLevel, "its catalog default");
+            if (level < floor)
+                yield return Lower(tree, $"/policy/agents/rules/{id}", $"agents.rules.{id}", level, rule, "level", floor, source);
+        }
+
+        foreach ((RuleCategory category, PolicyLevel level) in overlayCategories)
+        {
+            string name = ConfigValues.Name(category);
+            foreach (RuleDescriptor rule in rules.Where(r => r.Category == category && !overlayRules.ContainsKey(r.Id)))
+            {
+                (PolicyLevel floor, string source) = rootCategories.TryGetValue(category, out PolicyLevel c) ? (c, $"policy.categories.{name}")
+                    : rootDefault is { } d ? (d, "policy.default")
+                    : (rule.DefaultLevel, "its catalog default");
+                if (level < floor)
+                {
+                    yield return Lower(tree, $"/policy/agents/categories/{name}", $"agents.categories.{name}", level, rule, "category level", floor, source);
+                    break;
+                }
+            }
+        }
+
+        if (overlayDefault is { } overlay)
+        {
+            foreach (RuleDescriptor rule in rules.Where(r => !overlayRules.ContainsKey(r.Id) && !overlayCategories.ContainsKey(r.Category)))
+            {
+                (PolicyLevel floor, string source) = rootDefault is { } d ? (d, "policy.default") : (rule.DefaultLevel, "its catalog default");
+                if (overlay < floor)
+                {
+                    yield return Lower(tree, "/policy/agents/default", "agents.default", overlay, rule, "default", floor, source);
+                    break;
+                }
+            }
+        }
+    }
+
+    // ".xping.yml:12:5: agents.default 'info' is lower than XP001's root default ('warn', its catalog
+    // default); the agent policy can only raise levels".
+    private static ConfigProblem Lower(
+        YamlTree tree, string pointer, string entry, PolicyLevel level, RuleDescriptor rule, string scope, PolicyLevel floor, string source) =>
+        new(
+            tree.KeyAt(pointer),
+            $"{entry} '{ConfigValues.Name(level)}' is lower than {rule.Id}'s root {scope} ('{ConfigValues.Name(floor)}', {source}); "
+            + "the agent policy can only raise levels");
+
+    // The valid entries of a level map; anything the schema or the rule-ID check refused is skipped.
+    private static Dictionary<RuleCategory, PolicyLevel> CategoryLevels(JsonNode? map)
+    {
+        var levels = new Dictionary<RuleCategory, PolicyLevel>();
+        foreach ((string name, PolicyLevel level) in Levels(map))
+        {
+            if (ConfigValues.Category(name) is { } category)
+                levels[category] = level;
+        }
+
+        return levels;
+    }
+
+    private static Dictionary<string, PolicyLevel> RuleLevels(JsonNode? map) =>
+        Levels(map).Where(e => RuleCatalog.Find(e.Name) is not null)
+            .ToDictionary(e => e.Name, e => e.Level, StringComparer.Ordinal);
+
+    private static IEnumerable<(string Name, PolicyLevel Level)> Levels(JsonNode? map)
+    {
+        if (map is not JsonObject entries)
+            yield break;
+        foreach ((string name, JsonNode? value) in entries)
+        {
+            if (ConfigValues.Level(AsString(value)) is { } level)
+                yield return (name, level);
+        }
+    }
+
+    private static IEnumerable<(JsonObject Layer, string Pointer)> Layers(JsonObject root)
+    {
+        if (root["policy"] is JsonObject policy)
+        {
+            yield return (policy, "/policy");
+            if (policy["agents"] is JsonObject agents)
+                yield return (agents, "/policy/agents");
+        }
+
+        foreach ((JsonObject item, string pointer) in Items(root["overrides"], "/overrides"))
+        {
+            if (item["policy"] is JsonObject layer)
+                yield return (layer, pointer + "/policy");
+        }
     }
 
     // The schema's anchored patterns run on .NET Regex, where '$' also matches before a final '\n', so
@@ -128,7 +288,7 @@ internal static class ConfigChecks
             && AsString(history["ref"]) is { Length: > 0 } name
             && BranchName.Problem(name) is { } problem)
         {
-            yield return new(tree.ValueAt("/history/ref"), $"history.ref '{name}' is not a valid branch name: {problem}");
+            yield return new(tree.ValueAt("/history/ref"), BranchName.Message(name, problem));
         }
     }
 

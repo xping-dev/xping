@@ -72,24 +72,12 @@ internal static class ConfigBinder
 
     private static GlobPattern Glob(JsonNode pattern) => GlobPattern.TryParse(pattern.GetValue<string>(), out _)!;
 
-    private static PolicyLevel Level(JsonNode level) => level.GetValue<string>() switch
-    {
-        "off" => PolicyLevel.Off,
-        "info" => PolicyLevel.Info,
-        "warn" => PolicyLevel.Warn,
-        "block" => PolicyLevel.Block,
-        string other => throw new InvalidOperationException($"'{other}' passed the schema as a level."),
-    };
+    private static PolicyLevel Level(JsonNode level) =>
+        ConfigValues.Level(level.GetValue<string>())
+        ?? throw new InvalidOperationException($"'{level}' passed the schema as a level.");
 
-    private static RuleCategory Category(string name) => name switch
-    {
-        "weakening" => RuleCategory.Weakening,
-        "triage" => RuleCategory.Triage,
-        "fingerprint" => RuleCategory.Fingerprint,
-        "review" => RuleCategory.Review,
-        "pipeline" => RuleCategory.Pipeline,
-        _ => throw new InvalidOperationException($"'{name}' passed the schema as a category."),
-    };
+    private static RuleCategory Category(string name) =>
+        ConfigValues.Category(name) ?? throw new InvalidOperationException($"'{name}' passed the schema as a category.");
 
     private static IEnumerable<(JsonObject Item, int Index)> Items(JsonNode? list) =>
         list is JsonArray array ? array.Select((item, i) => ((JsonObject)item!, i)) : [];

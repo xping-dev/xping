@@ -1,0 +1,5 @@
+# expect: 5:5 agents.default 'info' is lower than XP001's root default ('warn', its catalog default)
+schemaVersion: "1.0"
+policy:
+  agents:
+    default: info

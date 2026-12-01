@@ -1,0 +1,5 @@
+# expect: 5:5 XP005 can't be configured: its level is fixed at info (failure triage never gates)
+schemaVersion: "1.0"
+policy:
+  rules:
+    XP005: block

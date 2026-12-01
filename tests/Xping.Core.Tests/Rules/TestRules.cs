@@ -222,7 +222,7 @@ internal static class TestRules
                 return new Finding(
                     FindingIds.ForExecution(Descriptor.Id, key, null),
                     Descriptor.Id,
-                    new TestSubject(key, SubjectOrigin.Facts, change.Subject.Test.Name, null, "1", null),
+                    new TestSubject(key, SubjectOrigin.Facts, change.Subject.Test.Name, null, "1", null, change.Subject.Test.Name, onHead: true),
                     [FindingLocation.From(change.Subject)],
                     "Changed.",
                     [Diff()],

@@ -157,6 +157,7 @@ L = max(L, A)                 if the PR is agent-authored (Spec 050) and A is se
 - **Last match wins** (C4), as CODEOWNERS. Only one override applies to a finding. Write general entries first, specific ones after.
 - **The overlay is a floor** (G5): `max(base, overlay)`, applied after overrides. It can never lower a level at run time.
 - **Locked rules** (Q20, Spec 004 §3.2): a locked rule (XP005) always resolves to its catalog default. Any entry that names it or its category is an error: `policy.rules`, `policy.categories`, `policy.agents.rules`, `policy.agents.categories`, and the same inside an override. `default` keys don't name it and don't apply to it.
+  The message names the entry and why the rule is locked: `XP005 can't be configured: its level is fixed at info (failure triage never gates)`, or for a category `category 'triage' can't be configured: XP005's level is fixed at info (…)`.
 - **Overlay lower than base** (Q18) is an error, checked statically, scope by scope, against the root policy only (overrides are not consulted):
 
   | Overlay entry | Compared with, for each rule `r` the entry decides |
@@ -312,6 +313,8 @@ public static class ConfigPrecedence
         // relative to repoRoot (§6.3, §7). Spec 023 resolves them against BaseDirectory.
     public static Diagnostic? ValidateHistoryRef(string value);   // null when valid; the CLI turns it into exit 64
     public static Diagnostic? ValidateRetainDays(int value);
+    // Each error is an XPD009 without a file, its message the file's exact text for the same value
+    // (`history.ref 'HEAD' is not a valid branch name: …`, `history.retainDays is 0; use a number from 1 to 3650`).
 }
 
 public sealed record ResultPatterns(IReadOnlyList<string> Patterns, string BaseDirectory, bool FromCommandLine);
@@ -361,8 +364,14 @@ public sealed record PolicyLayer(
 
 public sealed record PolicyConfig(PolicyLayer Base, PolicyLayer? Agents);
 public sealed record PolicyOverride(IReadOnlyList<GlobPattern> Paths, PolicyLayer Policy, int Line);
-public sealed record Suppression(IReadOnlyList<string> Rules, SuppressionTarget Target, string Reason, int Line);
-// SuppressionTarget: TestTarget(string Value) | PathTarget(GlobPattern Pattern)
+public sealed record Suppression(IReadOnlyList<string> Rules, SuppressionTarget Target, string Reason, int Line)
+{
+    public bool IsNarrow { get; }                 // a TestTarget (§6.2)
+    internal string Key { get; }                  // the suppression key (§6.2)
+    public bool Matches(Finding finding);         // rule listed and target matches; ignores sides (§6.2)
+}
+// SuppressionTarget: TestTarget(string Value) | PathTarget(GlobPattern Pattern), each with
+// bool Matches(FindingSubject subject, string? policyPath)   (§6.2)
 public sealed record HistoryConfig(string Ref, int RetainDays, int Window, FailureMessages FailureMessages);
 public sealed record AnalysisConfig(
     IReadOnlyList<GlobPattern>? Tests,          // added to Spec 011's classification; null: nothing added
