@@ -2,235 +2,797 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:history:v1",
   "title": "Xping execution history",
-  "description": "Files on the history ref (default branch xping-history) in the customer's repository: meta.json, runs/YYYY/MM/<sha>-<runid>.json.gz (one immutable file per default-branch run) and stats/tests.json.gz (compacted baselines that PRs read). A public, versioned contract. DRAFT v1. Readers must ignore unknown properties. TODO(spec): every field below.",
-  "oneOf": [
+  "description": "One file on the history branch (default xping-history) in the customer's repository (Spec 006): meta.json, runs/<commitSha>-<runId>-<jobAttempt>-<hash>.json (one immutable file per default-branch job), stats/state.json (compaction state) and stats/tests/<xx>.json (stats shards). Plain UTF-8 JSON, not gzip. History holds no text a test or a machine produced: keys, numbers and signatures only. Objects are open: readers ignore unknown properties and read an unknown optional enum value as absent; an unknown value in a required enum makes the file invalid. Writers emit the canonical form of Spec 006 §2 and never write null outside window samples.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)$",
+      "description": "\"major.minor\", written first. Writers emit \"1.0\". Readers read any minor of major 1; a newer major makes the whole history unavailable (XPD014)."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "meta",
+        "run",
+        "state",
+        "shard"
+      ],
+      "description": "Which file this is. Written second."
+    }
+  },
+  "allOf": [
     {
-      "$ref": "#/$defs/meta"
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "meta"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/meta"
+      }
     },
     {
-      "$ref": "#/$defs/run"
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "run"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/run"
+      }
     },
     {
-      "$ref": "#/$defs/stats"
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "state"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/state"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "shard"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/shard"
+      }
     }
   ],
   "$defs": {
-    "meta": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?Z$",
+      "description": "ISO 8601, UTC, Z suffix. Writers emit milliseconds: 2026-11-30T10:00:00.000Z."
+    },
+    "durationMs": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Milliseconds, rounded half away from zero to 0.01 ms."
+    },
+    "testKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An identity key (Spec 002 §3), opaque, compared ordinal."
+    },
+    "environmentKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An environment key (Spec 001 §3.3), opaque, compared ordinal. Never parsed."
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Build target (net8.0). Absent when the executions had none."
+    },
+    "runPath": {
+      "type": "string",
+      "pattern": "^runs/[^/]+\\.json$",
+      "description": "The path of a run file on the history branch."
+    },
+    "producer": {
       "type": "object",
+      "description": "The Xping CLI that wrote the file.",
       "required": [
-        "schemaVersion",
-        "kind"
+        "name",
+        "version"
       ],
       "properties": {
-        "schemaVersion": {
-          "const": 1
+        "name": {
+          "type": "string",
+          "minLength": 1
         },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "description": "meta.json: marks the branch as Xping history. Written once, by the first append. No settings: retention and window come from .xping.yml.",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "createdAt",
+        "producer"
+      ],
+      "properties": {
+        "schemaVersion": true,
         "kind": {
           "const": "meta"
         },
         "createdAt": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "#/$defs/timestamp"
         },
-        "retention": {
-          "type": "object",
-          "properties": {
-            "rawRunDays": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
-        }
-      }
-    },
-    "environment": {
-      "type": "object",
-      "description": "Where the run executed. Baselines are kept per environmentKey and never mixed.",
-      "properties": {
-        "environmentKey": {
-          "type": "string",
-          "description": "Stable key for OS + architecture + matrix entry."
-        },
-        "os": {
-          "type": "string"
-        },
-        "architecture": {
-          "type": "string"
-        },
-        "cpuCount": {
-          "type": "integer"
-        },
-        "runnerName": {
-          "type": "string"
-        },
-        "runnerType": {
-          "type": "string",
-          "enum": [
-            "hosted",
-            "selfHosted",
-            "unknown"
-          ]
-        },
-        "matrix": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          }
+        "producer": {
+          "$ref": "#/$defs/producer"
         }
       }
     },
     "run": {
       "type": "object",
+      "description": "runs/<name>.json: a slim projection of one job's sessions (Spec 006 §5). Never edited once written. Holds only tests that ran.",
       "required": [
         "schemaVersion",
         "kind",
-        "commitSha",
-        "runId",
-        "recordedAt",
-        "sessions"
+        "producer",
+        "run",
+        "environment",
+        "tests"
       ],
       "properties": {
-        "schemaVersion": {
-          "const": 1
-        },
+        "schemaVersion": true,
         "kind": {
           "const": "run"
         },
-        "commitSha": {
-          "type": "string"
+        "producer": {
+          "$ref": "#/$defs/producer"
         },
-        "branch": {
-          "type": "string"
+        "run": {
+          "$ref": "#/$defs/runInfo"
         },
-        "runId": {
-          "type": "string",
-          "description": "CI provider run/pipeline ID."
+        "backfilled": {
+          "const": true,
+          "description": "Written by xping backfill. Absent otherwise; never false."
         },
+        "environment": {
+          "$ref": "#/$defs/environment"
+        },
+        "aliases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/runAlias"
+          },
+          "description": "FQN → fingerprint aliases this job's executions imply (Spec 006 §8.1), sorted by from, then to. Absent when none."
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/runTest"
+          },
+          "description": "Sorted by key, then target (absent first). One per key and target. May be empty."
+        }
+      }
+    },
+    "runInfo": {
+      "type": "object",
+      "description": "The job. From the session run block and the job input (Spec 006 §5.1).",
+      "required": [
+        "provider",
+        "runId",
+        "jobAttempt",
+        "commitSha",
+        "startedAt",
+        "recordedAt"
+      ],
+      "properties": {
         "provider": {
           "type": "string",
           "enum": [
             "gitHub",
             "gitLab",
-            "azureDevOps",
+            "azureDevOps"
+          ]
+        },
+        "repository": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The provider's run id."
+        },
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "CI-level re-run number."
+        },
+        "jobAttempt": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The job-level attempt, as a string (GitLab: the job id)."
+        },
+        "commitSha": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "The job's start time; decides the run's order. Never the time record ran."
+        },
+        "recordedAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "When the file was written. Information only."
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "description": "The session environment block (Spec 001 §3.3) without runner.name, which is sensitive and never written.",
+      "required": [
+        "key",
+        "keySource"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/environmentKey"
+        },
+        "keySource": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "override"
+          ]
+        },
+        "runnerClass": {
+          "type": "object",
+          "properties": {
+            "os": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos"
+              ]
+            },
+            "arch": {
+              "type": "string",
+              "enum": [
+                "x64",
+                "x86",
+                "arm64",
+                "arm"
+              ]
+            },
+            "image": {
+              "type": "string"
+            },
+            "pool": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "Sorted ordinal."
+            }
+          }
+        },
+        "job": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "matrixLeg": {
+              "type": "string"
+            }
+          }
+        },
+        "runner": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "hosted",
+                "selfHosted"
+              ]
+            },
+            "cpuCount": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "not": {
+            "required": [
+              "name"
+            ]
+          }
+        }
+      }
+    },
+    "runAlias": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^fqn:.",
+          "description": "The FQN key the test had before its fingerprint."
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^fp:.",
+          "description": "Its fingerprint key."
+        }
+      }
+    },
+    "runTest": {
+      "type": "object",
+      "description": "One test (key and target) in one job (Spec 006 §5.2).",
+      "required": [
+        "key",
+        "outcome"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/testKey"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "flaky"
+          ],
+          "description": "fail: the last counted attempt failed or timed out. flaky: an earlier one did. pass: none did."
+        },
+        "durationMs": {
+          "$ref": "#/$defs/durationMs",
+          "description": "The last attempt's duration. Absent for fail."
+        },
+        "timeoutBudget": {
+          "$ref": "#/$defs/timeoutBudget"
+        },
+        "attempts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/runAttempt"
+          },
+          "description": "Counted attempts by origin, then number. Absent when the test ran once, as initial number 1, and passed."
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "fail"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "durationMs"
+          ]
+        }
+      }
+    },
+    "timeoutBudget": {
+      "description": "The timeout the test declared, from the last attempt. Absent: unknown.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "ms"
+          ],
+          "properties": {
+            "kind": {
+              "const": "declared"
+            },
+            "ms": {
+              "$ref": "#/$defs/durationMs"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "infinite"
+            }
+          }
+        }
+      ]
+    },
+    "runAttempt": {
+      "type": "object",
+      "required": [
+        "number",
+        "origin",
+        "outcome"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "frameworkRetry",
+            "xpingRerun"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "timeout"
+          ]
+        },
+        "durationMs": {
+          "$ref": "#/$defs/durationMs"
+        },
+        "signature": {
+          "$ref": "#/$defs/signature"
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Opt-in (history.failureMessages: excerpt): the failure message redacted, normalized and cut to 200 UTF-16 code units (Spec 006 §5.3)."
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "description": "A stored failure signature (Spec 001 §3.8), as stored, never recomputed.",
+      "required": [
+        "version",
+        "hash",
+        "dialect",
+        "quality"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "dialect": {
+          "type": "string",
+          "enum": [
+            "dotnet",
+            "jvm",
+            "python",
+            "javascript",
             "none"
           ]
         },
-        "recordedAt": {
+        "quality": {
           "type": "string",
-          "format": "date-time"
+          "enum": [
+            "full",
+            "degraded"
+          ]
         },
-        "environment": {
-          "$ref": "#/$defs/environment"
+        "exceptionType": {
+          "type": "string"
         },
-        "sessions": {
-          "type": "array",
-          "items": {
-            "$ref": "session.schema.json"
-          }
+        "site": {
+          "type": "string",
+          "enum": [
+            "testBody",
+            "testSetup",
+            "testTeardown",
+            "fixtureSetup",
+            "fixtureTeardown",
+            "assemblySetup",
+            "assemblyTeardown"
+          ]
         }
       }
     },
-    "testBaseline": {
+    "state": {
       "type": "object",
-      "required": [
-        "fullyQualifiedName",
-        "environmentKey",
-        "runs"
-      ],
-      "properties": {
-        "testFingerprint": {
-          "type": "string"
-        },
-        "fullyQualifiedName": {
-          "type": "string"
-        },
-        "caseId": {
-          "type": "string"
-        },
-        "concreteClass": {
-          "type": "string"
-        },
-        "environmentKey": {
-          "type": "string"
-        },
-        "runs": {
-          "type": "integer"
-        },
-        "failures": {
-          "type": "integer"
-        },
-        "skips": {
-          "type": "integer"
-        },
-        "firstSeenAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "lastFailureAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "durationMs": {
-          "type": "object",
-          "properties": {
-            "p50": {
-              "type": "number"
-            },
-            "p95": {
-              "type": "number"
-            },
-            "p99": {
-              "type": "number"
-            },
-            "max": {
-              "type": "number"
-            }
-          }
-        }
-      }
-    },
-    "stats": {
-      "type": "object",
+      "description": "stats/state.json: compaction state, written only by compact (Spec 006 §6.1).",
       "required": [
         "schemaVersion",
         "kind",
+        "producer",
         "compactedAt",
-        "tests"
+        "window",
+        "retainDays",
+        "folded",
+        "aliases"
       ],
       "properties": {
-        "schemaVersion": {
-          "const": 1
-        },
+        "schemaVersion": true,
         "kind": {
-          "const": "stats"
+          "const": "state"
+        },
+        "producer": {
+          "$ref": "#/$defs/producer"
         },
         "compactedAt": {
-          "type": "string",
-          "format": "date-time"
+          "$ref": "#/$defs/timestamp"
         },
         "window": {
-          "type": "object",
-          "properties": {
-            "from": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "to": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "runs": {
-              "type": "integer"
-            }
-          }
+          "type": "integer",
+          "minimum": 1,
+          "description": "The window size this compaction used."
         },
-        "tests": {
+        "retainDays": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The retention this compaction used."
+        },
+        "prunedBefore": {
+          "$ref": "#/$defs/timestamp",
+          "description": "The latest retention cutoff that deleted a file. Absent until retention first deletes one."
+        },
+        "folded": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/testBaseline"
-          }
+            "$ref": "#/$defs/foldedRun"
+          },
+          "description": "The compaction cursor: every run file folded into the stats and still on the branch, sorted by path, one per path. May be empty."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/aliasRecord"
+          },
+          "description": "Every alias whose first-seen run has been folded, sorted by from, then to. May be empty."
         }
       }
+    },
+    "foldedRun": {
+      "type": "object",
+      "required": [
+        "path",
+        "startedAt"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/runPath"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "aliasRecord": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "firstSeen",
+        "firstSeenAt",
+        "status"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^fqn:."
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^fp:."
+        },
+        "firstSeen": {
+          "$ref": "#/$defs/runPath",
+          "description": "The run the pair was first seen in. Kept after retention deletes it."
+        },
+        "firstSeenAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "That run's startedAt."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "applied",
+            "ambiguous",
+            "superseded",
+            "late"
+          ]
+        }
+      }
+    },
+    "shard": {
+      "type": "object",
+      "description": "stats/tests/<xx>.json, xx the first two lowercase hex characters of SHA-256 over the UTF-8 declaration key of each entry's key (Spec 006 §6.2). Written only by compact; an empty shard isn't written.",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "entries"
+      ],
+      "properties": {
+        "schemaVersion": true,
+        "kind": {
+          "const": "shard"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "description": "Sorted by key, then environmentKey, then target (absent first). One per key, environment key and target."
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "description": "One test's lifetime counters and recent window in one environment and target (Spec 004 §7.4 TestBaseline). Also checked in code: flakyRuns + finalFailures <= runs; window length <= min(runs, state.window).",
+      "required": [
+        "key",
+        "environmentKey",
+        "runs",
+        "flakyRuns",
+        "finalFailures",
+        "runsSinceLastFailure",
+        "firstSeen",
+        "window"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/testKey"
+        },
+        "environmentKey": {
+          "$ref": "#/$defs/environmentKey"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Lifetime run count."
+        },
+        "flakyRuns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Runs with outcome flaky."
+        },
+        "finalFailures": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Runs with outcome fail."
+        },
+        "runsSinceLastFailure": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Runs after the last fail or flaky run, or all runs when there was none."
+        },
+        "firstSeen": {
+          "$ref": "#/$defs/timestamp",
+          "description": "startedAt of the earliest run."
+        },
+        "lastFailure": {
+          "$ref": "#/$defs/timestamp",
+          "description": "startedAt of the latest fail or flaky run. Absent when there was none."
+        },
+        "window": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/windowSample"
+          },
+          "description": "The newest samples, oldest first. Never empty."
+        }
+      }
+    },
+    "windowSample": {
+      "type": "array",
+      "description": "[startedAt as Unix ms, outcome, durationMs or null, counted attempts, signature?]. Positional, so null is allowed in position 2 only. The signature is the first failing attempt's, present only for fail and flaky.",
+      "minItems": 4,
+      "maxItems": 5,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 253402300799999
+        },
+        {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "flaky"
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/durationMs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "$ref": "#/$defs/signature"
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "prefixItems": [
+              true,
+              {
+                "const": "pass"
+              }
+            ]
+          },
+          "then": {
+            "maxItems": 4
+          }
+        },
+        {
+          "if": {
+            "prefixItems": [
+              true,
+              {
+                "const": "fail"
+              }
+            ]
+          },
+          "then": {
+            "prefixItems": [
+              true,
+              true,
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      ]
     }
   }
 }

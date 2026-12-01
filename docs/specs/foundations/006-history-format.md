@@ -31,7 +31,7 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 |---|---|
 | Names | camelCase properties, as the other contracts. |
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
-| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases`; no other whitespace. The same input gives the same bytes. |
+| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
 | Durations | Milliseconds, rounded half away from zero to 0.01 ms. |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
@@ -55,7 +55,7 @@ One history branch per repo, monorepos included (Q25). Test keys are unique acro
 ## 4. Versioning
 
 - Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`).
-- Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3).
+- Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3). The blocks shared with sessions keep Spec 001 §5's rules for their own required values: an unknown `environment.keySource` reads as `auto`, an unknown `timeoutBudget.kind` drops the budget, an unknown signature `dialect` drops the signature and an unknown `quality` reads as `degraded`. The schema's objects are open (no `additionalProperties: false`), since readers validate every file against it and a newer minor must still pass.
 - A file of a newer major: readers treat the **whole history** as unavailable and report `XPD014 HistoryVersionUnsupported` (warning) once; `check` goes on without history. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
 - Writers emit the current version only.
 
@@ -334,7 +334,8 @@ Built from a `HistoryView` and the name of the branch the history was recorded o
 Anyone with the writer credential can write history (Q7), so readers treat it as untrusted data:
 
 - Size limits: a run file, a shard or `state.json` over 64 MiB is invalid. Writers check the same limits before writing: `record` refuses a run file over the limit (about 900 000 tests in one job) and `compact` refuses a plan with an oversized file, each with a message naming the file, so nothing is written that readers would skip.
-- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse).
+- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `runsSinceLastFailure ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse). A list keyed by the spec holds each key once: one run test per `(key, target)`, one entry per `(key, environmentKey, target)`, one `folded` entry per path, one stored alias per `(from, to)`. A repeated JSON property, a missing or malformed `schemaVersion`, an older major, or a `kind` other than the one expected also make the file invalid.
+- `HistoryJson` reads one file at a time and never throws for bad content: it returns a `HistoryRead<T>` with `Valid`, `Invalid` (with `XPD013`) or `NewerMajor` (with `XPD014`), and the reader of the whole history (§9.1) applies the rules below. Its writers run the same checks on what they produce and throw `HistoryWriteException`, without the path, which the caller adds.
 - An invalid run file is skipped. An invalid shard drops that shard only. An invalid `state.json` or `meta.json`, or shards without `state.json`, means no history. These rules are for readers; `compact` refuses instead (§7.6 step 0). Each is one `XPD013 HistoryFileInvalid` warning naming the path; `check` goes on without that history.
 - History never lowers a finding (Spec 004 §8), so a forged file can change wording, not outcomes.
 
@@ -471,8 +472,9 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | Where | Change |
 |---|---|
 | `schema/history.schema.json`, `schema/README.md` | Rewritten for §3–§6 (`meta`, `run`, `state`, `shard`), `schemaVersion` `"1.0"`; README status "v1.0 (Spec 006), unreleased". |
-| `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `StatsState`, `FoldedRun`, `AliasRecord`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. |
-| `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits); the schema as an embedded resource linked from `schema/`. |
+| `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `HistoryProducer`, `StatsState`, `FoldedRun`, `AliasRecord`, `AliasStatus`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. The environment, timeout budget and signature are Session's `SessionEnvironment`, `TimeoutBudget` and `FailureSignature`; the writer never writes `runner.name`, and the schema refuses a file that has it. |
+| `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
+| `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
 | `Xping.History/Projection` | `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)` → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoStartTime`, `InvalidJobAttempt`, `InvalidCommitSha`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
 | `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan`, `AliasResolution`, `HistoryOptions` (window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
@@ -508,7 +510,7 @@ Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
+| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`; `IdentityAliases.Collect` takes runs, first pair wins (§15, follow-up FU-002-0001). | Schema and JSON tests; Spec 002's alias tests. | — |
 | 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
 | 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. | Fold tests. | 1, 2 |
 | 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite; then the size generator and decision record, which need phase 3's fold and are built after it merges. | Store tests. | 1 |

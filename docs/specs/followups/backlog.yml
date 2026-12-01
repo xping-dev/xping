@@ -56,7 +56,7 @@
   target_phase: null
   depends_on:
   - '002'
-  status: open
+  status: done
   needs_human: false
   summary: 'Keep the adoption alias when an already-fingerprinted test is later renamed: define how a
     rename is told apart from a copied fingerprint (including copies split across shards or jobs) and

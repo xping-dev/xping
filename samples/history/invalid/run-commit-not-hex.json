@@ -1,0 +1,3 @@
+{"schemaVersion":"1.0","kind":"run","producer":{"name":"xping","version":"0.3.0"},"run":{"provider":"gitHub","runId":"1004","jobAttempt":"1","commitSha":"HEAD","startedAt":"2026-11-30T11:00:00.000Z","recordedAt":"2026-11-30T11:05:00.000Z"},"environment":{"key":"linux-x64/test","keySource":"auto"},"tests":[
+{"key":"fqn:Acme.Shop.Tests.CartTests.RemovesItem","outcome":"pass","durationMs":39.5}
+]}

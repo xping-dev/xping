@@ -1,11 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Execution history stores for Xping: git branch, CI artifact and local file.</Description>
+    <Description>Execution history for Xping: the history format, the fold that turns runs into baselines, and the store contract.</Description>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Xping.Core\Xping.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Validates every history file read (Spec 006 §9.3). Already shipped through Xping.Core. -->
+    <PackageReference Include="JsonSchema.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linked, not copied, so the validator and the published schema can't drift. -->
+    <EmbeddedResource Include="..\..\schema\history.schema.json" Link="Serialization\history.schema.json" LogicalName="Xping.History.Serialization.history.schema.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xping.History.Tests" />
   </ItemGroup>
 
 </Project>
