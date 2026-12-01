@@ -216,7 +216,7 @@ Unknown values of closed sets are read the cautious way:
 |---|---|
 | `outcome` | `warn`: never claims a pass or a block it can't explain. |
 | finding `level` | `warn`. |
-| `category`, `confidence`, evidence `source`, suppression `source`, `mode`, `authorship`, `applied` | absent (the C# property is nullable for this case only). |
+| `category`, `confidence`, evidence `source`, suppression `source`, `mode`, `authorship`, `applied`, `inputs.provider`, `inputs.event` | absent (the C# property is nullable for this case only). |
 | `subject.kind` | subject absent; reporters show the message. |
 | location `side` | location dropped, `XPD016`. |
 | `historyConfidence.level` | `historyConfidence` absent. |
@@ -321,7 +321,7 @@ public static class CheckResults
 
 `Xping.Reporters.Tests/Json`:
 
-- `EachGoldenIsWrittenByteForByte` (theory over §15's samples except `future-*`, built in C# in `CheckResultSamples`) / `EveryEnumValueIsInAGolden`
+- `EachGoldenIsWrittenByteForByte` (theory over §15's samples except `future-*`, built in C# in `CheckResultSamples`) / `EveryEnumValueIsInAGolden` / `EveryRunEventRoundTrips` (each `inputs.event` value, model → JSON → model)
 - `EveryGoldenMatchesTheSchema` / `WhatTheWriterWritesMatchesTheSchema` / `TheFutureFixturesAreNotSchemaValid`
 - `ARoundTripIsLossless` (`full.json`: model → JSON → model equal)
 - `DoublesKeepTheirTypeAcrossARoundTrip` (`8.0`, `0.061`, `1E-7`, a list of doubles) / `IntegersStayIntegers`
@@ -362,7 +362,7 @@ Golden files, each written byte-for-byte by the writer, except the two `future-*
 | `no-history.json` | A human PR with no history ref: `authorship: human`, `applied: base`, `history.state: missing`, one XP008 `info`. Outcome `pass`. |
 | `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
 
-Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema.
+Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` (Spec 008 §3.2) is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
 | `future-minor.json` | `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design. |
 | `future-major.json` | `schemaVersion: "2.0"`. |
 
