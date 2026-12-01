@@ -263,7 +263,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
-- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis/capture come from base, results and narrow suppressions (one test, or a path without `*`) from head, wide suppressions only once merged. `analysis.tests` adds to the built-in classification, never removes. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis come from base, results, capture and `test` suppressions from head (not for a deleted test), `path` suppressions only once merged (non-test files have no inline suppression). `analysis.*` globs never take a role from a built-in test, pipeline, test-config or build file; snapshots win over `tests` globs. Hostile YAML (deep nesting) is refused before parsing. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -283,7 +283,7 @@ M
 - Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.
 
 ### Why separate
-Read by `check`, `record`, `compact`, `backfill`; `init` writes it. Public contract with its own schema.
+Read by `check`, `record`, `compact`, `backfill`, `capture`, `history verify` and `stats` (Spec 005 §10); `init` writes it. Public contract with its own schema.
 
 ## Spec 006: History Format v1 & Store Contract
 
@@ -473,7 +473,7 @@ Produce the list of changed files and both versions of each file, cheaply, on sh
 ### Scope
 - In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
 - In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
-- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27).
+- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → pipeline/test-config/build → snapshot → `analysis.tests` → production → other. The built-in test rule names only source files in an analyzed language, never by folder alone, so a snapshot is never a built-in test.
 - Out: analysis of contents.
 
 ### Dependencies
@@ -1336,7 +1336,7 @@ Independent format, low priority — keeps it off the critical path.
 Wire everything into the PR command and keep it under the 30 s budget (R10).
 
 ### Scope
-- In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Time budget tracking per stage.
+- In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Reads the base `.xping.yml` for `ConfigSides.ForPullRequest` (Spec 005 §10): a base commit that isn't present after deepening is exit 2, never read as "no file". Time budget tracking per stage.
 - In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
 - In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s, rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
@@ -1564,7 +1564,7 @@ Docs tooling, not product behaviour; needed for SARIF rule metadata and PR comme
 Collect reliable per-attempt evidence for XP005, whatever the reporting tool records (Q3). It wraps the test command, then re-runs only the failed tests in the same job, so flaky vs real is decided from the same commit on the same runner.
 
 ### Scope
-- In: `xping capture [options] -- <test command>`. Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
+- In: `xping capture [options] -- <test command>`. Reads `capture` and `results` from the head `.xping.yml` (Spec 005 §10). Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
 - In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xpingRerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
@@ -1607,7 +1607,7 @@ New command with process control and its own exit-code contract. It is the main 
 Adoption evidence without telemetry (Q6). The command prints anonymous totals from the team's own history. The team shares them by hand (survey, issue) if it wants; the tool never sends anything.
 
 ### Scope
-- In: read the history ref and print totals: runs recorded, tests tracked, environments, time span, and findings per rule for merged changes. Text and `--format json`.
+- In: read the history ref (`history.ref`, or `--history-ref`, Spec 005 §9) and print totals: runs recorded, tests tracked, environments, time span, and findings per rule for merged changes. Text and `--format json`.
 - In: findings counts need a source, because PR checks don't write history. Proposed: `record` also runs the diff rules on the change it records (first parent → head, or the push's before → after) and stores per-rule counts in the run file. Counts only: no paths, names or messages.
 - In: output contains no repo names, test names, paths or users.
 - Out: any upload; the survey itself.
@@ -1638,7 +1638,7 @@ New command with a privacy contract of its own, and a small extension to `record
 Detect tampering with history after the fact (Q7, part C). Runs in the scheduled job, before `compact`.
 
 ### Scope
-- In: fetch the full history ref (not `--depth=1`) and check:
+- In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`) and check:
   - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning.
   - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ.
   - **Format:** every file validates against the history schema.
