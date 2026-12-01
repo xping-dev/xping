@@ -28,7 +28,7 @@ public sealed class HistorySizeTests
         Assert.InRange(report.PendingRuns, 1, report.RetainedRuns);
         Assert.True(report.BloblessPackBytes < report.Depth1PackBytes, report.ToMarkdown());
         Assert.True(report.Depth1ShardBytes > 0 && report.Depth1RunBytes > 0 && report.CheckBlobBytes > 0, report.ToMarkdown());
-        Assert.True(report.GcRepositoryBytes > report.Depth1PackBytes, report.ToMarkdown());
+        Assert.True(report.RepackedRepositoryBytes > report.Depth1PackBytes, report.ToMarkdown());
     }
 
     [Fact(Explicit = true)]

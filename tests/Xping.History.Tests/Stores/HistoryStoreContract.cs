@@ -257,6 +257,20 @@ public abstract class HistoryStoreContract
         Assert.Equal("s", await TextAsync(snapshot, HistoryPaths.State));
     }
 
+    [Fact]
+    public async Task ASnapshotFromAnotherStoreIsRefused()
+    {
+        // Both stores get the same append, so a store that only compares versions can't tell them apart.
+        IHistoryStore store = await CreateAsync();
+        IHistoryStore other = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        await other.AppendRunAsync(RunA, Bytes("a"), Ct);
+        IHistorySnapshot foreign = await OpenAsync(other);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => store.CommitCompactionAsync(foreign, Changes((HistoryPaths.State, "s")), Ct));
+    }
+
     private static async Task<IHistorySnapshot> OpenAsync(IHistoryStore store) =>
         await store.OpenAsync(Ct) ?? throw new InvalidOperationException("The store has no history.");
 

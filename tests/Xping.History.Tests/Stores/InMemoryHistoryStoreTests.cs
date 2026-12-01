@@ -26,18 +26,6 @@ public sealed class InMemoryHistoryStoreTests : HistoryStoreContract
         Assert.Equal(HistoryModels.Meta(), meta.Value);
     }
 
-    [Fact]
-    public async Task ASnapshotFromAnotherStoreIsRefused()
-    {
-        var store = new InMemoryHistoryStore(HistoryModels.Producer);
-        var other = new InMemoryHistoryStore(HistoryModels.Producer);
-        await other.AppendRunAsync("runs/a.json", new byte[] { 1 }, Ct);
-        IHistorySnapshot foreign = (await other.OpenAsync(Ct))!;
-
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => store.CommitCompactionAsync(foreign, new Dictionary<string, ReadOnlyMemory<byte>?>(), Ct));
-    }
-
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

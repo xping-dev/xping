@@ -75,8 +75,10 @@
   - '010'
   status: open
   needs_human: false
-  summary: 'A year of history adds 2.75 GB to a full clone (decisions/spec-006-history-size.md), over the
-    1 GB budget in Spec 006 §12; accepted for v1. Measure how it splits between run files (583 KB each,
+  summary: 'A year of history adds up to 2.75 GB to a full clone (decisions/spec-006-history-size.md), over
+    the 1 GB budget in Spec 006 §12; accepted for v1. That is an upper bound from fast-import''s packing
+    after a plain git gc; first rerun TheFullSizeEstimate, which now repacks with -a -d -f --window=250
+    --depth=50, for the real number. Then measure how it splits between run files (583 KB each,
     1.7x the estimate) and the daily shard rewrites, then shrink whichever dominates (coarser duration
     rounding, leaner run lines, a per-shard run table, a smaller default window) before the history
     schema becomes a public contract at first release.'

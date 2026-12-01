@@ -114,7 +114,10 @@ internal static class HistorySizeGenerator
         string blobless = Path.Combine(root, "blobless.git");
         await git.RunAsync(["clone", "-q", "--bare", "--depth=1", "--filter=blob:none", "--branch", Branch, GitCli.Url(repository), blobless], cancellationToken);
 
-        await git.RunAsync(["-C", repository, "gc", "-q"], cancellationToken);
+        // fast-import only deltas a blob against the previous version at its own path, and plain gc
+        // reuses those deltas. A full delta search across paths gives what one commit per run plus a
+        // thorough repack would (git-fast-import(1) recommends this after an import).
+        await git.RunAsync(["-C", repository, "repack", "-q", "-a", "-d", "-f", "--window=250", "--depth=50"], cancellationToken);
 
         return new HistorySizeReport
         {
@@ -135,7 +138,7 @@ internal static class HistorySizeGenerator
             BloblessPackBytes = GitCli.PackBytes(blobless),
             CheckBlobBytes = await PackAsync(git, repository, checkReads.Select(p => blobs[p]), cancellationToken),
             CheckBlobPlainBytes = checkReads.Sum(p => (long)tree.Bytes(p).Length),
-            GcRepositoryBytes = GitCli.PackBytes(repository),
+            RepackedRepositoryBytes = GitCli.PackBytes(repository),
             LoadAllShards = loadAll,
             LoadDeclarations = loadSome,
             Generation = generation.Elapsed,
@@ -261,7 +264,7 @@ internal sealed record HistorySizeReport
 
     public required long CheckBlobPlainBytes { get; init; }
 
-    public required long GcRepositoryBytes { get; init; }
+    public required long RepackedRepositoryBytes { get; init; }
 
     public required TimeSpan LoadAllShards { get; init; }
 
@@ -290,7 +293,7 @@ internal sealed record HistorySizeReport
         Line($"| Blobless total for `check` | {Mb(BloblessPackBytes + CheckBlobBytes)} |");
         Line($"| Load all shards and pending runs (`HistoryView`, best of 3) | {Ms(LoadAllShards)} |");
         Line($"| Load {s.DeclarationsRead} declarations and pending runs | {Ms(LoadDeclarations)} |");
-        Line($"| Repository after `git gc` (every commit of the period) | {Mb(GcRepositoryBytes)} |");
+        Line($"| Repository after `git repack -a -d -f --window=250 --depth=50` (every commit of the period) | {Mb(RepackedRepositoryBytes)} |");
         Line($"| Generation (all), of which compaction | {Ms(Generation)}, {Ms(Compaction)} |");
         return text.ToString();
 
