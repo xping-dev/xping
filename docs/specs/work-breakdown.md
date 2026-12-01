@@ -304,7 +304,7 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
 - In: `IHistoryStore` contract: read stats, list/read runs, append run, write stats; concurrency guarantees each method must provide.
 - Out: git implementation (Spec 026), statistics math (Spec 025).
-- Detailed spec: [`foundations/006-history-format.md`](foundations/006-history-format.md). It picks plain JSON (git compresses and delta-packs; gzip would block that), stats sharded by declaration-key hash, a `folded` list as the compaction cursor, run order by start time with a 24 h settle before folding, and a projection that drops `skipped`/`notExecuted`/`inconclusive` and the runner name. It takes the fold (counters, window, aliases, retention) from Spec 025, so `compact`, `check` and `history verify` share one implementation, and adds `target` to the stats key and a nullable window duration.
+- Detailed spec: [`foundations/006-history-format.md`](foundations/006-history-format.md). It picks plain JSON (git compresses and delta-packs; gzip would block that), flat run file names that depend only on the job, stats sharded by declaration-key hash, a `folded` list as the compaction cursor, run order by start time with a 24 h settle before folding, and a projection that drops `skipped`/`notExecuted`/`inconclusive` and the runner name. It takes the fold (counters, window, aliases, retention) from Spec 025, so `compact`, `check` and `history verify` share one implementation, and adds `target` to the stats key and a nullable window duration.
 
 ### Dependencies
 001, 002, 024 (environment key definition — can be co-designed).
