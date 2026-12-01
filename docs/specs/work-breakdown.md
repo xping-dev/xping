@@ -263,7 +263,7 @@ One file controls policy, suppressions, inputs and history. Part of the user con
 - In: monorepos (Q25, decided): one `.xping.yml` at the repo root, nowhere else. Per-project policy goes in `overrides` (`paths` globs + `policy`). A `.xping.yml` below the root is ignored with a diagnostic, so nobody can escape the root policy by adding a file in their folder; CODEOWNERS on the root file covers every policy change.
 - Out: policy evaluation (Spec 019).
 - Starting point: `samples/.xping.yml` draft.
-- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis come from base, results, capture and `test` suppressions from head, `path` suppressions only once merged (non-test files have no inline suppression). `analysis.*` globs never take a role from a built-in test, pipeline, test-config or build file; snapshots win over `tests` globs. Hostile YAML (deep nesting) is refused before parsing. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
+- Detailed spec: [`foundations/005-config.md`](foundations/005-config.md). It adds `schemaVersion` (unknown keys are errors, warnings only in a newer minor), `capture.rerunCommand` (Spec 081), and a base-vs-head rule for PRs: policy is the stricter of both sides, history/analysis come from base, results, capture and `test` suppressions from head (not for a deleted test), `path` suppressions only once merged (non-test files have no inline suppression). `analysis.*` globs never take a role from a built-in test, pipeline, test-config or build file; snapshots win over `tests` globs. Hostile YAML (deep nesting) is refused before parsing. `check` has no `--history-ref`. It drops the `--config` option (root file only) and the environment key override (`--env` only) and leaves extra attribute names, assertion libraries, agent patterns and confidence thresholds out of v1.
 
 ### Dependencies
 004 (rule IDs, policy levels).
@@ -283,7 +283,7 @@ M
 - Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.
 
 ### Why separate
-Read by `check`, `record`, `compact`, `backfill`; `init` writes it. Public contract with its own schema.
+Read by `check`, `record`, `compact`, `backfill`, `capture`, `history verify` and `stats` (Spec 005 §10); `init` writes it. Public contract with its own schema.
 
 ## Spec 006: History Format v1 & Store Contract
 
@@ -472,7 +472,7 @@ Produce the list of changed files and both versions of each file, cheaply, on sh
 ### Scope
 - In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
 - In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
-- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → snapshot → pipeline/test-config/build → `analysis.tests` → production → other.
+- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → pipeline/test-config/build → snapshot → `analysis.tests` → production → other. The built-in test rule names only source files in an analyzed language, never by folder alone, so a snapshot is never a built-in test.
 - Out: analysis of contents.
 
 ### Dependencies
@@ -1563,7 +1563,7 @@ Docs tooling, not product behaviour; needed for SARIF rule metadata and PR comme
 Collect reliable per-attempt evidence for XP005, whatever the reporting tool records (Q3). It wraps the test command, then re-runs only the failed tests in the same job, so flaky vs real is decided from the same commit on the same runner.
 
 ### Scope
-- In: `xping capture [options] -- <test command>`. Reads `capture` from the head `.xping.yml` (Spec 005 §10). Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
+- In: `xping capture [options] -- <test command>`. Reads `capture` and `results` from the head `.xping.yml` (Spec 005 §10). Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
 - In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xpingRerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
