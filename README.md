@@ -2,6 +2,12 @@
   <img src="docs/assets/banner.svg" alt="Xping logo, mascot and run history" width="800">
 </p>
 
+<p align="center">
+  <a href="https://www.nuget.org/packages/Xping.Cli/"><img src="https://img.shields.io/nuget/vpre/Xping.Cli?label=Xping.Cli" alt="NuGet"></a>
+  <a href="https://github.com/xping-dev/xping/actions/workflows/ci.yml"><img src="https://github.com/xping-dev/xping/actions/workflows/ci.yml/badge.svg" alt="Build Status"></a>
+  <a href="https://codecov.io/gh/xping-dev/xping"><img src="https://codecov.io/gh/xping-dev/xping/graph/badge.svg" alt="codecov"></a>
+</p>
+
 # Xping
 
 **Xping checks that the safety net wasn't weakened.**
