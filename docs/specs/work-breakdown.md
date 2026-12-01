@@ -595,24 +595,31 @@ Largest analyzer piece; one library per sub-task, testable in isolation.
 Find every way a test limits time, with values, so XP002 can compare.
 
 ### Scope
-- In: framework timeouts (`[Fact(Timeout=)]`, `[Timeout]`, `[Timeout]` MSTest), `CancellationTokenSource(TimeSpan)`, `.WaitAsync(TimeSpan)`, `Task.Delay` races, stopwatch-based assertions (`elapsed < 250ms`), `TimeSpan.From*` constants and simple local constants.
-- Out: values from config files or environment at runtime.
-- Starting point: `TimeoutBudgetSource` in the session model (runtime side).
+- In: framework timeouts (xUnit `[Fact(Timeout=)]`, NUnit `[Timeout]`/`[CancelAfter]`/`[MaxTime]`, MSTest `[Timeout]`), `CancellationTokenSource(TimeSpan)` and `CancelAfter`, `.WaitAsync(TimeSpan)`, blocking waits with a limit (`Wait`, `WaitOne`, `WaitAll`), `Task.Delay` races, stopwatch-based assertions (`elapsed < 250ms`), completion checks (`CompleteWithin`, `Should.CompleteIn`), polling limits (NUnit `.After`, `NotThrowAfter`), `TimeSpan.From*` constants and same-file constants (locals, `const` and `readonly` fields, get-only properties).
+- In: the patterns as one reviewable data table, as Spec 013's.
+- Out: values from config files or environment at runtime; timeouts set on the code under test (`client.Timeout = …`); project polling helpers.
+- No starting point in code: `TimeoutBudgetSource` was deleted by Spec 001, and the session's runtime `timeoutBudget` is not read by XP002 in v1 (Spec 029).
+- Detailed spec: [`core/014-csharp-timeout-extraction.md`](core/014-csharp-timeout-extraction.md).
 
 ### Dependencies
-003, 012.
+003, 009, 012; phase 2 (elapsed assertions, helpers): 013.
 
 ### Architectural decisions
-- "Unbounded" vs "unknown": decided in Spec 003 §3.6 (`infinite`, `unresolved`; no timeout is an empty list).
+- "Unbounded" vs "unknown": decided in Spec 003 §3.6 (`infinite`, `unresolved`; no timeout is an empty list). What counts as infinite is per API: `-1` for the BCL, `≤ 0` for xUnit and NUnit attributes, `TestTimeout.Infinite` for MSTest; other values ≤ 0 are `unresolved`.
+- New open-set sources `wait` (blocking waits) and `polling` (Spec 003 §3.6 updated).
+- An elapsed-time assertion is both a Spec 013 assertion and a timeout; XP002 owns its bound (Spec 028 skips it by span).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - Fixtures for the slow-runner example (250 ms → 2 s) and each pattern above; values normalized to milliseconds.
+- A test checks that every table row is used by a fixture.
+- The analyzer reproduces the timeouts of every C# `samples/facts/` fixture.
 
 ### Risks
 - Constant folding beyond literals needs semantics; keep a "could not resolve" fact.
+- A limit moved where syntax can't see it (deeper helper, other file, setup) reads as removed.
 
 ### Why separate
 Independent extractor with its own pattern catalogue; XP002 depends only on it.
@@ -1075,6 +1082,7 @@ The headline rule: flag tests that check less than before.
 
 ### Architectural decisions
 - Is "assertions moved to a new helper" a weakening? Proposed: no if the helper is in the same diff and analyzable.
+- An assertion whose span equals an `elapsedAssertion` timeout's span (Spec 014 §8.4) is XP002's: XP001 doesn't report its bound change. It still counts for "assertions removed".
 
 ### Complexity
 M
@@ -1105,6 +1113,7 @@ Flag raised or removed time limits and, with history, say whether the runner was
 ### Architectural decisions
 - Threshold ratio to fire (any increase vs ≥ 2×).
 - When the whole suite is slower and the diff touches shared code, say "suite-wide slowdown: slow runner or shared code changed", never "re-run" (Spec 024).
+- Pairing a test's old and new timeouts (by `source`, then order) is this spec's; Spec 014 lists them all and gives no pairing key. An `unresolved` timeout is never compared. A timeout "removed" while the new side gains helper calls may have moved out of sight (Spec 014 §16): lower confidence.
 
 ### Complexity
 M
@@ -2305,7 +2314,7 @@ After M0, five streams can run at the same time because each codes against a con
 
 | Stream | Specs | Contract it codes against |
 |---|---|---|
-| A. Analysis | 011 → 012 → {013, 014, 015, 016} in parallel → 017 | 003 facts |
+| A. Analysis | 011 → 012 → {013, 014 phase 1, 015, 016} in parallel; 014 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |

@@ -472,7 +472,7 @@ A `condition` argument (`Assert.True(c)`, `IsTrue`, `Assert.That(c)`, `Is.True`,
 
 So `Assert.True(result.Succeeded)` and `Assert.False(result.Succeeded)` share the root `result.Succeeded` and differ in their expected value: a flip is XP009's "expectation changed", not a match. A logical `!` never stays in a root.
 
-`>` and `<` give strict bounds, `>=` and `<=` non-strict, for §7.2 rule 3 only: strictness is not written to the facts (Spec 003 §3.3). Count folding (§8.2) applies to roots, so `Assert.True(items.Count > 0)` is `items`, count, `shape` (§7.2 rule 3). An elapsed-time comparison (`sw.ElapsedMilliseconds < 250`) is an assertion here and a timeout for Spec 014.
+`>` and `<` give strict bounds, `>=` and `<=` non-strict, for §7.2 rule 3 only: strictness is not written to the facts (Spec 003 §3.3). Count folding (§8.2) applies to roots, so `Assert.True(items.Count > 0)` is `items`, count, `shape` (§7.2 rule 3). An elapsed-time comparison (`sw.ElapsedMilliseconds < 250`) is an assertion here and a timeout for Spec 014, which reads its upper-bound operand through an internal hook (Spec 014 §8.2) and owns the bound for XP002 (Spec 014 §8.4).
 
 ## 10. Parameters and expected values
 
@@ -615,6 +615,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 | Where | Change |
 |---|---|
 | `Xping.Analyzers.CSharp/Assertions/` | New: the tables (§5, §6) as embedded resources; `AssertionTables` (load, validate, index by member); `AssertionExtractor` (§3, §4, §11, §13); `RowMatcher` (§5.3); `SubjectNormalizer` (§8); `ConditionReader` (§9); `ConstantValues` (§7.3, also for Spec 016); `HelperResolver` (§12). |
+| `Xping.Analyzers.CSharp/Assertions/` (for Spec 014) | Internal: per recognized assertion, the syntax bound to an `upperBound` role and the upper operand of each condition comparison (Spec 014 §8.2); `HelperResolver` and the "never written again" check usable outside assertions (Spec 014 §5.2, §10). |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `assertions` and `helperCalls`; its `TODO(spec)` narrows to Specs 014–016. |
 | `samples/assertions/`, `samples/README.md` | §14.1. |
 | `samples/facts/` | The §14.2 corrections. |
