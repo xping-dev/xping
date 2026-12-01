@@ -9,3 +9,7 @@ coverage:
       default:
         target: auto    # compare against the base commit
         threshold: 1%   # overall coverage may drop by at most 1%
+
+# Post the PR comment only when coverage changes, to cut notification noise.
+comment:
+  require_changes: true
