@@ -35,7 +35,7 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
-| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
+| Order | Deterministic: files by path (ordinal), tests by `span.line`, then `name`, then span end (Spec 012 §8.4), list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
 | Unknown properties | Readers ignore them. |
 | Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
 
@@ -67,7 +67,7 @@ One entry per test **declaration** in one version of one file.
 | `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, or not a literal (Spec 012). |
 | `parameterized` | `true` when the test takes cases (theory, `TestCase`, `DataRow`, `parametrize`, `it.each`). Absent otherwise. |
 | `framework` | `xunit | nunit | mstest | junit4 | junit5 | pytest | unittest | jest | vitest | mocha`. Open set. |
-| `span` | The whole declaration, attributes and marker comments included. Findings without an assertion point here (Spec 036). |
+| `span` | The whole declaration, attributes and marker comments (`xping:fp`, `xping:ignore` in the comment block directly above) included; Spec 012 §8.1 for C#. Findings without an assertion point here (Spec 036). |
 | `disabled` | §3.8. Absent for a live test. |
 | `skip` | §3.7. Absent when the test isn't skipped. |
 | `assertions` | §3.3, in source order. |
@@ -166,7 +166,7 @@ A test that stopped being a test but is still in the file. It has `disabled { ho
 | `how` | When |
 |---|---|
 | `commentedOut` | A comment block that parses as a test declaration. |
-| `preprocessor` | A test declaration inside a region compiled out under every symbol set the analyzer parses with (`#if false`, `#if A && !A`; Spec 012 §3.2). |
+| `preprocessor` | A test declaration inside a region whose condition is false under every symbol assignment (`#if false`, `#if A && !A`; Spec 012 §3.2). |
 | `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. |
 
 `attributeRemoved` is the one fact that needs the other version: the analyzer gets the file pair (§4) for this reason. Everything else is read from one side.
