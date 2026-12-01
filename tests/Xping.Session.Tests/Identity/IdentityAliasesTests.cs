@@ -23,10 +23,10 @@ public sealed class IdentityAliasesTests
 
         IdentityAlias alias = Assert.Single(IdentityAliases.Collect(
         [
-            Session(Identity("Shop.CartTests.Adds")),
-            Session(Identity("Shop.CartTests.Adds")),
-            Session(Identity("Shop.CartTests.Adds", "pin")),
-            Session(Identity("Shop.CartTests.Adds", "pin")),
+            [Session(Identity("Shop.CartTests.Adds"))],
+            [Session(Identity("Shop.CartTests.Adds"))],
+            [Session(Identity("Shop.CartTests.Adds", "pin"))],
+            [Session(Identity("Shop.CartTests.Adds", "pin"))],
         ]));
 
         Assert.Equal(new IdentityAlias("fqn:Shop.CartTests.Adds", "fp:pin", FirstSeen: 2), alias);
@@ -35,25 +35,54 @@ public sealed class IdentityAliasesTests
     [Fact]
     public void AnAmbiguousAliasIsNotApplied()
     {
-        // Two fingerprinted tests swap names: each old name now maps to two fingerprint keys.
+        // Two tests renamed into each other's names in the change that fingerprints them.
         IReadOnlyList<IdentityAlias> aliases = IdentityAliases.Collect(
         [
-            Session(Identity("Shop.T.X", "one"), Identity("Shop.T.Y", "two")),
-            Session(Identity("Shop.T.Y", "one"), Identity("Shop.T.X", "two")),
-            Session(Identity("Shop.T.Z", "three")),
+            [Session(Identity("Shop.T.X", "one"), Identity("Shop.T.Y", "two"))],
+            [Session(Identity("Shop.T.Y", "one"), Identity("Shop.T.X", "two"))],
+            [Session(Identity("Shop.T.Z", "three"))],
         ]);
 
-        Assert.Equal([new IdentityAlias("fqn:Shop.T.Z", "fp:three", 2)], aliases);
+        // Run 0's pairs win; run 1's swap conflicts with them and is superseded.
+        Assert.Equal(
+            [new IdentityAlias("fqn:Shop.T.X", "fp:one", 0), new IdentityAlias("fqn:Shop.T.Y", "fp:two", 0), new IdentityAlias("fqn:Shop.T.Z", "fp:three", 2)],
+            aliases);
 
-        // Only the name repeats: a fingerprinted test is deleted and a new one takes its name.
-        // Each fingerprint key comes from one FQN key, so only the name check catches this.
+        // The same swap, split over two sessions (shards) of one run: first seen together, so ambiguous.
         aliases = IdentityAliases.Collect(
         [
-            Session(Identity("Shop.T.X", "one")),
-            Session(Identity("Shop.T.X", "two"), Identity("Shop.T.Z", "three")),
+            [Session(Identity("Shop.T.X", "one")), Session(Identity("Shop.T.X", "two"), Identity("Shop.T.Z", "three"))],
         ]);
 
-        Assert.Equal([new IdentityAlias("fqn:Shop.T.Z", "fp:three", 1)], aliases);
+        Assert.Equal([new IdentityAlias("fqn:Shop.T.Z", "fp:three", 0)], aliases);
+    }
+
+    [Fact]
+    public void ALaterConflictingAliasIsSuperseded()
+    {
+        // Adopted as X, then renamed to Y: its history is already under fp:pin; the new name has none.
+        IReadOnlyList<IdentityAlias> aliases = IdentityAliases.Collect(
+        [
+            [Session(Identity("Shop.T.X"))],
+            [Session(Identity("Shop.T.X", "pin"))],
+            [Session(Identity("Shop.T.Y", "pin"))],
+        ]);
+
+        Assert.Equal([new IdentityAlias("fqn:Shop.T.X", "fp:pin", 1)], aliases);
+    }
+
+    [Fact]
+    public void ASupersededPairMakesNoOtherPairAmbiguous()
+    {
+        IReadOnlyList<IdentityAlias> aliases = IdentityAliases.Collect(
+        [
+            [Session(Identity("Shop.T.A", "1", assembly: "One"))],
+
+            // Two projects, so the shared key isn't marked indistinct (§7).
+            [Session(Identity("Shop.T.A", "2", assembly: "One"), Identity("Shop.T.B", "2", assembly: "Two"))],
+        ]);
+
+        Assert.Equal([new IdentityAlias("fqn:Shop.T.A", "fp:1", 0), new IdentityAlias("fqn:Shop.T.B", "fp:2", 1)], aliases);
     }
 
     [Fact]
@@ -74,11 +103,24 @@ public sealed class IdentityAliasesTests
         // would hide the alias for another reason.
         IReadOnlyList<IdentityAlias> aliases = IdentityAliases.Collect(
         [
-            Session(Identity("Shop.T.A", assembly: "One"), Identity("Shop.T.B", assembly: "Two")),
-            Session(Identity("Shop.T.A", "pin", assembly: "One"), Identity("Shop.T.B", "pin", assembly: "Two")),
+            [Session(Identity("Shop.T.A", assembly: "One"), Identity("Shop.T.B", assembly: "Two"))],
+            [Session(Identity("Shop.T.A", "pin", assembly: "One"), Identity("Shop.T.B", "pin", assembly: "Two"))],
         ]);
 
         Assert.Empty(aliases);
+    }
+
+    [Fact]
+    public void ACopyAfterAdoptionIsSuperseded()
+    {
+        // The copy's runs already share fp:pin; the adopted test keeps its earlier history.
+        IReadOnlyList<IdentityAlias> aliases = IdentityAliases.Collect(
+        [
+            [Session(Identity("Shop.T.A", "pin", assembly: "One"))],
+            [Session(Identity("Shop.T.A", "pin", assembly: "One"), Identity("Shop.T.B", "pin", assembly: "Two"))],
+        ]);
+
+        Assert.Equal([new IdentityAlias("fqn:Shop.T.A", "fp:pin", 0)], aliases);
     }
 
     [Fact]
@@ -88,7 +130,7 @@ public sealed class IdentityAliasesTests
         TestSession[] sessions = [.. files.Select(f => SessionDocument.Read(File.ReadAllText(f)).Session)];
         Assert.Equal(6, sessions.Length);
 
-        IdentityAlias alias = Assert.Single(IdentityAliases.Collect(sessions));
+        IdentityAlias alias = Assert.Single(IdentityAliases.Collect([.. sessions.Select(s => (IReadOnlyList<TestSession>)[s])]));
 
         Assert.Equal("fqn:Acme.Shop.Tests.CartTests.AddsItem", alias.From);
         Assert.Equal("fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", alias.To);
