@@ -298,7 +298,7 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - In: one history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix. A run file holds only the tests that ran: a missing test means "not run", never "skipped" or "deleted".
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002 §8, Q2): stored with the run where it was first seen; only earlier FQN runs are re-keyed; ambiguous aliases are not applied. Executions marked `identity.indistinct` (Spec 002 §7) are not recorded.
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
-  - **Lifetime counters**, exact and never pruned: runs, first-attempt failures, flaky runs, final failures, runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
+  - **Lifetime counters**, exact and never pruned: runs, flaky runs, final failures (first-attempt failures = flaky + final, Spec 006), runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
   - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
   - A compaction cursor (the last run folded in), so readers add raw runs newer than the cursor.
 - Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
@@ -375,7 +375,7 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt and run start time (history file name and order, Spec 006 §5.1), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
 - In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
@@ -903,7 +903,7 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 
 ### Scope
 - In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor. Folding runs into stats (counters, window) is Spec 006 §7; this spec computes from the result.
-- In: retries (Q16): the flakiness measure is the **first-attempt failure rate** (flaky + fail over runs); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
+- In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
 - Out: IO (Specs 026, 041).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
 

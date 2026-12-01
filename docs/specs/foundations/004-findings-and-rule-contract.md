@@ -341,7 +341,7 @@ public interface IBaselineSource
 
 public sealed record TestBaseline(
     string TestKey, string EnvironmentKey, string? Target,
-    int Runs, int FirstAttemptFailures, int FlakyRuns, int FinalFailures,
+    int Runs, int FlakyRuns, int FinalFailures,
     int RunsSinceLastFailure, DateTimeOffset FirstSeen, DateTimeOffset? LastFailure,
     IReadOnlyList<BaselineSample> Window);
 

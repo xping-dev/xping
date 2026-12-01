@@ -56,7 +56,7 @@ One history branch per repo, monorepos included (Q25). Test keys are unique acro
 
 - Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`).
 - Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3).
-- A file of a newer major: readers treat the **whole history** as unavailable and report `XPD003 SchemaVersionUnsupported` once. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
+- A file of a newer major: readers treat the **whole history** as unavailable and report `XPD014 HistoryVersionUnsupported` (warning) once; `check` goes on without history. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
 - Writers emit the current version only.
 
 ## 5. Run file
@@ -99,7 +99,7 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | `run.provider`, `repository`, `runAttempt`, `commitSha`, `branch` | `provider`, `commitSha` yes | From the session `run` block (Spec 001 §3.2), stamped by Spec 008. |
 | `run.jobAttempt` | yes | The job-level attempt, as a string, from Spec 008: GitHub `GITHUB_RUN_ATTEMPT`, Azure DevOps `System.JobAttempt`, GitLab `CI_JOB_ID` (GitLab has no retry counter; a retried job gets a new id). Backfill sources read the same value from the provider API. `1` when the provider has none. |
 | `run.runId` | yes | Provider run id. `record` without one refuses (Spec 040); backfill always has one. |
-| `run.startedAt` | yes | The provider's run start time (Spec 008 context for `record`; backfill sources read the same value from the provider API). Only when the provider has none, the earliest session `startedAt` in the job. So `record` and backfill of one job give the same value. Never the time `record` or `backfill` ran (Spec 001 §3.1): the value decides the run's order (§7.1), so it must be the same every time the job is recorded. With neither, `record` refuses (Spec 040). |
+| `run.startedAt` | yes | The **job's** start time from the provider (Spec 008: GitLab `CI_JOB_STARTED_AT`; GitHub and Azure DevOps through the provider API, the only outbound call allowed). Backfill sources read the same value from the API. Fallbacks in order: the provider's run start time, then the earliest session `startedAt` in the job. So `record` and backfill of one job give the same value, and a job retried inside a run, or held behind an approval gate, gets a later time than its first attempt. Never the time `record` or `backfill` ran (Spec 001 §3.1): the value decides the run's order (§7.1). With none of these, `record` refuses (Spec 040). |
 | `run.recordedAt` | yes | When `record` wrote the file. Information only. |
 | `backfilled` | | `true` when written by `xping backfill` (Spec 052). Absent otherwise. |
 | `environment` | yes | The session `environment` block (Spec 001 §3.3) **without** `runner.name`, which is sensitive. All sessions in a job share one environment key; if they don't, `record` writes one file per key. |
@@ -151,6 +151,7 @@ Redaction is best effort: it can't know the CI's own masked values. That is why 
 `runs/<commitSha>-<runId>-<jobAttempt>-<hash>.json`
 
 - Flat: no date folders. The path depends only on the job, never on times or session IDs, so `record` and a later backfill of the same job produce the same path.
+- `commitSha` must be 40 or 64 lowercase hex characters; otherwise the run is invalid and `record` refuses (it comes from session files, which may be untrusted).
 - `runId` with every character outside `[A-Za-z0-9._-]` replaced by `_`, cut to 64 characters.
 - `jobAttempt` (§5.1) with the same character rule as `runId`. Job-level, so a job retried inside one run (GitLab, Azure DevOps) gets a new name, as does a GitHub re-run.
 - `hash`: the first 8 lowercase hex characters of SHA-256 over the UTF-8 text `<environment key>\n<job.name>\n<job.matrixLeg>` (an absent part is empty). Nothing else: session IDs differ between `record` (SDK IDs) and backfill (derived IDs, Spec 001).
@@ -209,7 +210,6 @@ One per `(key, environmentKey, target)`. The fields are Spec 004's `TestBaseline
 | `key`, `environmentKey` | yes | |
 | `target` | | Absent when the executions had none. |
 | `runs` | yes | Lifetime run count. |
-| `firstAttemptFailures` | yes | Runs whose first counted attempt failed (`flaky` and most `fail`). |
 | `flakyRuns` | yes | Runs with outcome `flaky`. |
 | `finalFailures` | yes | Runs with outcome `fail`. |
 | `runsSinceLastFailure` | yes | Runs after the last `fail` or `flaky` run, or all runs when there was none (§7.3). |
@@ -239,7 +239,7 @@ Pure functions in `Xping.History/Fold`, no IO, no clock (the caller passes `now`
 
 A new entry starts from zero counters with `firstSeen = t`. Then, for a sample `s`:
 
-- `runs += 1`; `firstAttemptFailures`, `flakyRuns`, `finalFailures` by the sample's outcome and first attempt; `firstSeen = min`.
+- `runs += 1`; `flakyRuns` or `finalFailures` by the sample's outcome; `firstSeen = min`.
 - **Window**: insert `s` at its place by sample order and keep the `window` newest.
 - **Last failure**, below.
 
@@ -252,7 +252,7 @@ A sample is **in order** when it comes after the entry's newest window sample in
 | `pass` | `runsSinceLastFailure += 1` | `+= 1` only if `t` is after `lastFailure` (or there is none) |
 | `fail`/`flaky` | `lastFailure = t`, `runsSinceLastFailure = 0` | if `t` is after `lastFailure` (or there is none): `lastFailure = t`, `runsSinceLastFailure` = window samples newer than `s`; otherwise unchanged |
 
-For in-order samples every field is exact, and `fold(fold(S, A), B) = fold(S, A ∪ B)` when every run in B is newer than every run in A. A late failure older than the whole window gives `runsSinceLastFailure = window`, a lower bound. Late runs come only from backfill into a compacted history or from runs that land after `compact` passed them, which §7.6's settle time keeps uncommon, except for pipelines that wait (approval gates, long queues), where they can be routine. `history verify` stays exact because it replays the same code.
+For in-order samples every field is exact, and `fold(fold(S, A), B) = fold(S, A ∪ B)` when every run in B is newer than every run in A. A late failure older than the whole window gives `runsSinceLastFailure = window`, a lower bound. Late runs come only from backfill into a compacted history or from runs that land after `compact` passed them, which §7.6's settle time (from the job start) keeps rare. `history verify` stays exact because it replays the same code.
 
 ### 7.4 Merging two entries
 
@@ -281,7 +281,7 @@ Readers use the stored windows as they are; `state.window` says what the last co
 
 0. **Refuse** (exit 2, nothing written) when `meta.json`, `state.json` or any shard is invalid (§9.3), when shards exist without `state.json`, or when any file is of a newer major (§4). Folding over a damaged state would double-count runs or lose counters; the team repairs or resets the branch (Spec 084 names the file).
 1. **Pending** = run files under `runs/` not in `state.folded`, **except** runs with `startedAt` before `prunedBefore` (§10): those are deleted unfolded, never folded.
-2. **Eligible** = pending runs with `startedAt ≤ now − 24 h` (the **settle time**, fixed in code). It is measured from the **run** start (§5.1), which all jobs of a run share. Most pipelines finish within it, so a run started before an eligible one has normally landed; pipelines with approval gates or long queues can land later and fold late (§7.3). Pending runs that aren't eligible stay pending; readers still see them (§9).
+2. **Eligible** = pending runs with `startedAt ≤ now − 24 h` (the **settle time**, fixed in code). It is measured from the **job** start (§5.1), so approval gates and queues before a job don't count. A job that doesn't finish within it is rare, so a run started before an eligible one has normally landed. Pending runs that aren't eligible stay pending; readers still see them (§9).
 3. Invalid run files (§9.3) are left as they are and reported; they are never folded or deleted. `history verify` reports them too.
 4. Cut windows if `options.Window` is smaller (§7.5).
 5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
@@ -308,7 +308,7 @@ A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprint
 - **Ambiguous** (step 2): among pairs not superseded, conflicting pairs first seen in the **same** run; none of them is applied. Two tests renamed into each other's names in one change, or a fingerprint copied in the change that adds it.
 - A pending pair that conflicts with a stored pair is `superseded` even if its run is older (a late run, §7.3): stored pairs keep their status.
 - **Late** (step 3, never applied): at the first-seen run, an entry under `from` **in any environment or target** already holds a sample with `t` ≥ that run's `startedAt` (the alias arrived in a late run). Merging would pull in runs of the new test that took the name, which `IdentityAlias.Covers` excludes. Late is a status of the pair, so no environment merges: the `from` entries in every environment keep their FQN history, separate from the fingerprint's.
-- **Applied**: when the walk (§7.6 step 5) reaches the first-seen run, every entry with key `from` merges (§7.4) into the entry with key `to` for the same environment and target, and the `from` entries are removed. At that moment they hold only runs folded earlier in run order, which are exactly the runs `IdentityAlias.Covers` names. Later runs under the `from` key start a fresh entry.
+- **Applied**: when the walk (§7.6 step 5) reaches the first-seen run, every entry with key `from` merges (§7.4) into the entry with key `to` for the same environment and target, and the `from` entries are removed. At that moment they hold only runs folded earlier in run order, which are exactly the runs `IdentityAlias.Covers` names. Later runs under the `from` key start a fresh entry. A `from` run that is folded after the alias was applied (a late run, in this or a later compaction) but started before the alias's `firstSeenAt` is folded into the `to` entry instead, since `Covers` names it.
 - **Environments share one first-seen run.** In another environment, a job of an older commit can start after the first-seen run (queued behind it). Its FQN run then lands in a fresh `from` entry instead of the fingerprint's history. Accepted: that environment loses one run from its baseline, and its next runs use the fingerprint key. Tracking first-seen per environment would need every pair in every run file (§8.1), roughly doubling run files.
 - **Stored when folded.** A pair goes into `state.aliases`, with its status, when its first-seen run is folded. Pairs seen only in runs still pending aren't stored; the next compaction reads them from those runs again.
 - Status depends only on the run order of first-seen runs, so it is the same whichever compaction folds the runs, except for late runs. When all runs fold in one compaction, this matches `IdentityAliases.Collect` over the same runs in run order (Spec 002 §8). Because a later conflicting pair is always superseded, an applied merge never needs undoing.
@@ -331,14 +331,14 @@ Built from a `HistoryView` and the branch name (given by the caller from the pro
 
 Anyone with the writer credential can write history (Q7), so readers treat it as untrusted data:
 
-- Size limits: a run file over 16 MiB, a shard over 64 MiB or `state.json` over 16 MiB is invalid.
-- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `firstAttemptFailures ≤ runs`; window length ≤ `min(runs, window)`; timestamps parse).
+- Size limits: a run file, a shard or `state.json` over 64 MiB is invalid. Writers check the same limits before writing: `record` refuses a run file over the limit (about 900 000 tests in one job) and `compact` refuses a plan with an oversized file, each with a message naming the file, so nothing is written that readers would skip.
+- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse).
 - An invalid run file is skipped. An invalid shard drops that shard only. An invalid `state.json` or `meta.json`, or shards without `state.json`, means no history. These rules are for readers; `compact` refuses instead (§7.6 step 0). Each is one `XPD013 HistoryFileInvalid` warning naming the path; `check` goes on without that history.
 - History never lowers a finding (Spec 004 §8), so a forged file can change wording, not outcomes.
 
 ## 10. Retention
 
-During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then `prunedBefore` becomes the cutoff (`now − retainDays`) if it is later than the stored one.
+During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this compaction deleted at least one file, `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
 
 Pending files are never deleted, with one exception: a pending run whose `startedAt` is before `prunedBefore`. Its job may already be in the counters from a file retention deleted, and nothing can tell a re-import from a new run, so `compact` drops it at §7.6 step 1, before folding, deletes it and lists it in its report; readers skip it the same way (§9.1). Backfill at adoption runs before any pruning, so it isn't affected. A pruned run's numbers live on in the counters; the file stays in git history (Spec 084 replays it).
 
@@ -413,7 +413,9 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | Run file name | §5.4: flat, commit, run id, attempt, hash of environment key and job identity. Same job → same path, whoever records it. |
 | Compaction cursor | The `folded` list in `state.json` (§6.1), not a time or a commit. Readers need no git history to find pending runs. |
 | Order | By run start time, not record time (§7.1), so backfill and slow jobs land in place. |
-| Late runs | Folded with a defined rule (§7.3); a 24 h settle time from the run start keeps them uncommon, except in gated pipelines. |
+| Late runs | Folded with a defined rule (§7.3); a 24 h settle time from the job start keeps them rare. |
+| First-attempt failures | No separate counter: Spec 025's flakiness measure is `(flakyRuns + finalFailures) / runs`, and the window holds the same outcomes. `TestBaseline.FirstAttemptFailures` is removed (Spec 004 §7.4). |
+| Order key | The job's start time, not the run's (§5.1), so job retries and gated jobs come after earlier attempts. |
 | Outcomes not counted | `skipped`, `notExecuted`, `inconclusive` aren't recorded; `timeout` is a failure (§5.2). |
 | Duration of a failed run | None (`null` in the window); `BaselineSample.DurationMs` becomes `double?` (Spec 004 §7.4). |
 | Multi-targeting | `target` is part of the entry key (Spec 024), as Spec 004 §7.4 already has it. |
@@ -432,14 +434,14 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 - Schema and JSON (phase 1):
   - `TheSampleHistoryValidates` (`samples/history/`) / `EveryFileKindHasSchemaVersionAndKind`
   - `WritingIsCanonical` (same model → same bytes; round-trip equal) / `NoNullIsWrittenOutsideWindowSamples`
-  - `ANewerMajorMakesHistoryUnavailable` (`XPD003`) / `ANewerMinorWithUnknownPropertiesReads`
-  - `OversizedFilesAreInvalid` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
+  - `ANewerMajorMakesHistoryUnavailable` (`XPD014`, `check` goes on) / `ANewerMinorWithUnknownPropertiesReads`
+  - `OversizedFilesAreInvalid` / `WritersRefuseFilesReadersWouldReject` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
 - Projection (phase 2):
   - `PlantedSecretsPathsAndMachineNamesNeverReachTheRunFile` (a session full of them: messages, stack traces, runner name, display names, source paths; the run file contains none)
   - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs`
   - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
   - `ASinglePassingAttemptHasNoAttemptsList` / `AFailedTestHasNoDuration`
-  - `StartedAtComesFromTheProviderThenSessionsNeverTheClock` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced`
+  - `StartedAtIsTheJobStartThenRunStartThenSessionsNeverTheClock` / `ARetryThatPassesIsInOrderAfterTheFailedAttempt` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced` / `ACommitShaThatIsNotHexIsRefused`
 - Fold (phase 3):
   - `FoldingInOrderIsAssociative` (`fold(fold(S, A), B) = fold(S, A ∪ B)`, counters and window, property-style over generated runs)
   - `CountersMatchTheRuns` / `TheWindowKeepsTheNewestN` / `SampleOrderDoesNotDependOnReadOrder`
@@ -448,9 +450,9 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `MergingEntriesWithoutFailuresSumsRuns` / `MergingIsExactWhenTheOtherEntryIsAllAfterOrAllBefore`
   - `CompactionRefusesADamagedState` (theory: invalid `state.json`, invalid shard, shards without `state.json`, newer major)
   - `RetentionKeepsTheCounters` (450 runs, `retainDays: 30` → after pruning, "0 failures in 450 runs": `runs = 450`, `runsSinceLastFailure = 450`, the old files deleted and out of `folded`)
-  - `ARunReaddedAfterPruningIsNotFoldedTwice` / `PendingRunsAreNeverPruned` / `RunsInsideTheSettleTimeStayPending` / `ASecondCompactionIsEmpty` / `InvalidRunFilesAreNeitherFoldedNorDeleted`
+  - `ARunReaddedAfterPruningIsNotFoldedTwice` / `PrunedBeforeMovesOnlyWhenAFileIsDeleted` / `PendingRunsAreNeverPruned` / `RunsInsideTheSettleTimeStayPending` / `ASecondCompactionIsEmpty` / `InvalidRunFilesAreNeitherFoldedNorDeleted`
   - `TheIdentityFixtureCompactsIntoOneBaseline` (`samples/identity/history/`: five FQN runs, then one fingerprinted run → one `fp:` entry with `runs = 6`; the second test stays FQN-keyed). The fixture files stay plain sessions; the test stamps each one with a fixed `run` (provider `gitHub`, one commit and `runId` per file, `startedAt` a day apart in file order) and one `environment`, as `record` does through Spec 008, then projects and compacts them.
-  - `AnAmbiguousAliasIsNotApplied` / `AnAliasCoversOnlyEarlierRuns` / `AnAppliedAliasStaysApplied` / `RenamingAFingerprintedTestSupersedesTheNewPair` / `ACopyAfterAdoptionIsSuperseded` / `ConflictingPairsFirstSeenTogetherAreAmbiguous` / `ASupersededPairMakesNoOtherPairAmbiguous` (run 1 `fqn:A→fp:1`; run 2 `fqn:A→fp:2` and `fqn:B→fp:2` → the second is superseded, the third applies) / `OneLateEnvironmentMakesThePairLateEverywhere` / `AnAliasInALateRunIsNotApplied` / `AliasStatusDoesNotDependOnWhenCompactRuns` (one compaction vs one per run) / `PendingPairsAreNotStored` / `AStoredAliasKeepsItsOrderAfterRetention` / `AnOlderCommitsJobInAnotherEnvironmentStartsAFreshEntry` / `OneCompactionMatchesCollect` / `APairInsideTheSettleTimeIsSupersededByAnEligiblePair` (reader and compaction agree)
+  - `AnAmbiguousAliasIsNotApplied` / `AnAliasCoversOnlyEarlierRuns` / `AnAppliedAliasStaysApplied` / `RenamingAFingerprintedTestSupersedesTheNewPair` / `ACopyAfterAdoptionIsSuperseded` / `ConflictingPairsFirstSeenTogetherAreAmbiguous` / `ASupersededPairMakesNoOtherPairAmbiguous` (run 1 `fqn:A→fp:1`; run 2 `fqn:A→fp:2` and `fqn:B→fp:2` → the second is superseded, the third applies) / `OneLateEnvironmentMakesThePairLateEverywhere` / `ALateFqnRunBeforeAnAppliedAliasFoldsIntoTheFingerprint` / `AnAliasInALateRunIsNotApplied` / `AliasStatusDoesNotDependOnWhenCompactRuns` (one compaction vs one per run) / `PendingPairsAreNotStored` / `AStoredAliasKeepsItsOrderAfterRetention` / `AnOlderCommitsJobInAnotherEnvironmentStartsAFreshEntry` / `OneCompactionMatchesCollect` / `APairInsideTheSettleTimeIsSupersededByAnEligiblePair` (reader and compaction agree)
   - `TheViewUsesTheConfiguredWindow` / `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
   - `HistoryBaselinesAnswersFindAndForDeclaration` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
@@ -470,12 +472,12 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
 | `Xping.History/HistoryStoreKind.cs` | Deleted. |
 | `Xping.Session/Identity/IdentityAliases.cs` | `Collect` takes runs (lists of sessions) in run order; first pair wins: a pair conflicting with one first seen in an earlier run is superseded, conflicting pairs first seen in the same run are ambiguous (Spec 002 §8). |
-| `Xping.Core/Rules/Inputs` | `BaselineSample.DurationMs` → `double?` (Spec 004 §7.4). |
-| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | `XPD013 HistoryFileInvalid` (warning). |
+| `Xping.Core/Rules/Inputs` | `BaselineSample.DurationMs` → `double?`; `TestBaseline.FirstAttemptFailures` removed (Spec 004 §7.4). |
+| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | `XPD013 HistoryFileInvalid` (warning), `XPD014 HistoryVersionUnsupported` (warning). |
 | `docs/reference/history.md` | New: the layout, the projection, the redaction list, how to query history (for teams, pre-spec §5). |
 | `samples/history/` | A small valid tree: `meta.json`, three run files (one with retries and a signature, one backfilled), `state.json`, two shards; an `invalid/` folder for the reader tests. |
 | `tests/Xping.History.Tests` | §14; the existing `HistorySchemaTests` rewritten. `samples/identity/history/` is unchanged: the fold test stamps its sessions (§14). |
-| `docs/specs/work-breakdown.md`, `docs/specs/foundations/004-findings-and-rule-contract.md`, `docs/specs/foundations/005-config.md` | Done with this spec: Spec 006 link; fold moved from 025 to 006; 041 uses `HistoryCompaction`; 024 no runner name in history; 052 `backfilled`; 004 nullable duration; 005's window-change risk points here; 002 §8 order in history is run order (§7.1); 008 context carries the run start time and the job attempt. |
+| `docs/specs/work-breakdown.md`, `docs/specs/foundations/004-findings-and-rule-contract.md`, `docs/specs/foundations/005-config.md` | Done with this spec: Spec 006 link; fold moved from 025 to 006; 041 uses `HistoryCompaction`; 024 no runner name in history; 052 `backfilled`; 004 nullable duration; 005's window-change risk points here; 002 §8 order in history is run order (§7.1); 008 context carries the job start time, run start time and job attempt; 025 flakiness from `flakyRuns + finalFailures`. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 
@@ -488,7 +490,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ## 16. Open questions and risks
 
 - **Size** (§12): the clone-size growth is the number most likely to be wrong. Phase 4 measures it before the feature branch merges.
-- **Settle time** of 24 h, measured from the run start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job that lands more than 24 h after its run started (approval gates, long queues, a job retried the next day) folds late, with §7.3's lower bound. If that turns out to be common, order by job start instead (providers' APIs give it; GitHub's environment doesn't).
+- **Settle time** of 24 h, measured from the job start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job running longer than 24 h folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 should backfill before the first `compact` where it can.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
 - **Case IDs in keys** can contain test argument values. They are in the customer's own source, in the customer's own repo; accepted.
@@ -499,7 +501,7 @@ Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
+| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
 | 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
 | 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable. | Fold tests. | 1, 2, Spec 004 phase 2 (`IBaselineSource`, `IdentityKeys.DeclarationKey`) |
 | 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite, size generator and decision record. | Store tests. | 1 (3 for the generator) |
