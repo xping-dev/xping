@@ -34,7 +34,7 @@ As Spec 003 §2: spans 1-based with an exclusive end, columns in UTF-16 code uni
 
 `CSharpSyntaxTree.ParseText` with `LanguageVersion.Preview`, `DocumentationMode.None`, `SourceCodeKind.Regular`. `Preview` so new syntax parses; `None` so `///` comments are plain trivia and cost nothing. Text arrives decoded with LF line ends (Spec 011 §7.4).
 
-A side with any error-severity syntax diagnostic is `notAnalyzed`/`parseError` with XPD008 (Spec 003 §3.1), in facts and in the scan alike. Roslyn recovers from errors, but a recovered tree can put a method in the wrong class. A wrong name is worse than none.
+A side whose first tree (§3.2, no symbols) has any error-severity syntax diagnostic is `notAnalyzed`/`parseError` with XPD008 (Spec 003 §3.1), in facts and in the scan alike. Roslyn recovers from errors, but a recovered tree can put a method in the wrong class. A wrong name is worse than none. When only the second tree has errors, it is dropped and the side keeps the first tree's tests: defining every symbol at once can combine branches no real build combines (`#if NET48` and `#if NET8_0` each opening a class header).
 
 ### 3.2 Preprocessor symbols (provisional)
 
@@ -42,10 +42,10 @@ A side with any error-severity syntax diagnostic is `notAnalyzed`/`parseError` w
 
 - `#if NET8_0_OR_GREATER`, `#if DEBUG` and other one-symbol guards: active in the second tree.
 - `#if !NET48` and `#else` branches: active in the first.
-- `#if false`, and code no symbol set reaches (`#if A && !A`): active in neither. That is what Spec 003 §3.8 calls `disabled`/`preprocessor`; Spec 015 reads it from the first tree's inactive regions.
+- `#if false`, and code no symbol set reaches (`#if A && !A`): active in neither. That is what Spec 003 §3.8 calls `disabled`/`preprocessor`; Spec 015 reads disabled code only where it is inactive in both trees, never from one tree's inactive regions alone.
 - Middle `#elif` branches (`#if A … #elif B … #else`) are inactive in both trees. Accepted: rare in test files; Spec 009's census says how rare.
 
-Merging: the two trees have the same text, so a test active in both has the same span and counts once (§8.4 order). A method written twice, once per branch (`#if X [Fact] void A() {…} #else [Fact] void A() {…} #endif`), is two declarations with the same name, like an overload.
+Merging: the two trees have the same text, so a test active in both has the same span and counts once (§8.4 order). Its facts (attributes, fingerprint, body, and Specs 013–016's fields) come from the **second tree** when the test is active there and that tree was kept, else from the first, so `#if` code inside a test body or around an attribute is read the same way every time. A method written twice, once per branch (`#if X [Fact] void A() {…} #else [Fact] void A() {…} #endif`), is two declarations with the same name, like an overload.
 
 Why not Spec 009's options: P1 (no symbols) drops every test under `#if NET8_0_OR_GREATER`, so wrapping a test in such a guard reads as a deletion (false XP003). P2 and P3 need the project files, and `IStaticAnalyzer` is pure (Spec 003 §4: no IO), so the caller would have to find and read `.csproj` and `Directory.Build.props` for every changed file. P4 needs only the file and costs a second parse only for files with `#if`. **Spec 009 measures P4 next to P1–P3** (Spec 009 §8 updated). If the spike picks P2 or P3, `SourceFilePair` gains the symbol sets and this section changes.
 
@@ -89,11 +89,11 @@ The declaring name is `TestNames.Build(namespaces, containingTypes, method)` (Sp
 
 ### 6.1 Native marker
 
-A method attribute whose name passes `FingerprintAttributes.IsMatch` (Spec 002 §6.2). Its value is the **first constructor argument** (positional, or the first parameter by `name:`), and only when it is a **plain string literal**: a regular, verbatim or raw string literal whose decoded value appears verbatim in its source text (`token.ValueText` is a substring of `token.Text`). Then `Fingerprints.Normalize` (trim; blank is missing).
+A method attribute whose name passes `FingerprintAttributes.IsMatch` (Spec 002 §6.2). Its value is the **first positional constructor argument**, and only when it is a **plain string literal**: a regular literal without `\`, a verbatim literal without `""`, or a raw (non-interpolated) literal. Such a literal's value is its source text between the quotes. Then `Fingerprints.Normalize` (trim; blank is missing).
 
-Anything else gets **XPD026** and the test counts as unfingerprinted: a constant (`Fingerprints.Checkout`), `nameof`, a concatenation, an interpolated string, a literal with an escape (`"ab"`, verbatim `""`), a property assignment (`Value = "…"`), no argument at all. The literal-in-text rule keeps Spec 033's `git grep -F <value>` lookup sound (Q12): every value the scan reads can be found as text in its file.
+Anything else gets **XPD026** and the test counts as unfingerprinted: a constant (`Fingerprints.Checkout`), `nameof`, a concatenation, an interpolated string, a literal with an escape (`"a\tb"`, verbatim `@"say ""hi"""`), a named argument (`id: "…"`, since the parameter name isn't known without the SDK), a property assignment (`Value = "…"`), no argument at all. The literal-in-text rule keeps Spec 033's `git grep -F <value>` lookup sound (Q12): every value the scan reads can be found as text in its file.
 
-A non-literal native marker also hides every comment marker on the test: the SDK reads the attribute's real value at run time, so a comment value could key the test differently from the SDK. No fingerprint is safe; a second one is not.
+A non-literal native marker leaves the test with **no fingerprint**, whatever its other markers say, literal natives and comments included: the SDK reads the attribute's real value at run time, so another value could key the test differently from the SDK. No fingerprint is safe; a second one is not. Discovery checks this before §6.3 and calls `Resolve` only when every native marker is literal.
 
 Attributes on a class, a parameter or an assembly are not markers.
 
@@ -101,7 +101,7 @@ Attributes on a class, a parameter or an assembly are not markers.
 
 `// xping:fp <value>` (Spec 002 §6.2), parsed by `FingerprintMarkers.ParseComment`. It belongs to a test when it is in the **attached comment block** of the declaration:
 
-- the leading trivia of the declaration's first token, and of each attribute list's `[`;
+- the leading trivia of each attribute list's `[` and of the first token after the attribute lists (a modifier or the return type);
 - walked backwards from the token: single-line comments (`//`, and `///`, which `DocumentationMode.None` makes plain comments) and whitespace are read; the walk stops at a blank line (two line ends with only whitespace between), a block comment, a preprocessor directive, disabled text or the start of the trivia.
 
 So a marker separated from its test by a blank line or by code reads as no fingerprint, never as another test's. The same block holds the test's `xping:ignore` comments (§8.3).
@@ -133,9 +133,9 @@ A class that declares a method with the same name as an inherited test (an `over
 
 Base list entries are names (`AbstractBase`, `Base<int>`, `Acme.Tests.Base<int>`, `global::Acme.Tests.Base`, an alias), resolved syntax-only to a class model by simple name and arity, in C#'s lookup order, approximated:
 
-1. a type nested in the deriving class's containing types;
-2. each enclosing namespace, innermost first, then the global namespace;
-3. the namespaces of `using` directives in scope (the file's and each enclosing namespace block's), and `using` aliases (one level);
+1. a type nested in the deriving class's containing types, innermost first;
+2. for each enclosing namespace declaration, innermost first: the types declared in that namespace, then the `using` directives and aliases (one level) written inside that declaration;
+3. the global namespace, then the file's top-level `using` directives and aliases;
 4. the namespaces of `global using` directives in the scanned files.
 
 A qualified name is matched on its full name. The first step that finds candidates decides: **exactly one** is the base; **two or more** is ambiguous and the derivation is not followed. A name found at no step is not followed either (the base is in a production file, a package or a project-level `<Using>` the scan can't see). Not followed means the derived class gets no entries for inherited tests: its results stay FQN-keyed, which is coarse and never mixed (Spec 002 §13).
@@ -151,7 +151,7 @@ A candidate must be in scope: one `TestBase` in the whole repo is still not take
 | Field | Value |
 |---|---|
 | `name` | The declaring name (§5). |
-| `concreteClasses` | The concrete classes (§7.2) **declared in the same file** other than the declaring class, each as `TestNames.Build` writes a class (arity form for generic classes), resolved by §7.3 within the file (steps 1–3; no global usings). Absent when there are none. Cross-file inheritance is the scan's (§9). |
+| `concreteClasses` | The concrete classes (§7.2) **declared in the same file** other than the declaring class, each as `TestNames.Build` writes a class, resolved by §7.3 within the file (steps 1–3; no global usings). Generic concrete classes are left out: runners print them closed (`GenericFixture<Int32>`, Spec 003 §3.2), with type arguments the analyzer doesn't evaluate. Absent when there are none. Cross-file inheritance is the scan's (§9). |
 | `fingerprint` | §6.3; absent on conflict or a non-literal native marker. |
 | `parameterized` | §4.4. |
 | `framework` | §4.3. |
@@ -204,7 +204,7 @@ public interface IIdentityScanner
 public sealed record SourceFile(string Path, string Text);
 
 public sealed record IdentityScan(
-    IReadOnlyList<IdentityScanEntry> Entries, // by run name, then declaring name, ordinal
+    IReadOnlyList<IdentityScanEntry> Entries, // by run name, declaring name, fingerprint (none first), parameterized; distinct
     int FilesRead,
     int Tests,                                // test declarations found
     IReadOnlyList<string> Unparsed);          // paths with syntax errors (§3.1), ordinal
@@ -268,14 +268,14 @@ One folder per case, with its `.cs` files and `expected.json`: the scan's entrie
 | `xunit-attributes`, `nunit-attributes`, `mstest-attributes` | Every row of §4.2; qualified, `global::` and `…Attribute` spellings; a `[Fact]` in a struct is not a test. |
 | `theory-framework` | `[Theory]` read as NUnit by `using`, by a qualifier and by another NUnit attribute; as xUnit otherwise. |
 | `mstest-test-class` | A `[TestMethod]` in a class without `[TestClass]` runs nowhere; inherited by a `[TestClass]` class, it runs there; `[TestClass]` on one partial part. |
-| `fingerprint-literals` | Every attribute spelling of Spec 002 §6.2; regular, verbatim and raw literals; `name:` argument; XPD026 for a constant, `nameof`, concatenation, interpolation, an escape, a property assignment, no argument. |
+| `fingerprint-literals` | Every attribute spelling of Spec 002 §6.2; regular, verbatim and raw literals; XPD026 for a constant, `nameof`, concatenation, interpolation, an escape in a regular and a verbatim literal, a named argument, a property assignment, no argument. |
 | `comment-markers` | A marker above attributes, between attribute lists, above a doc comment; broken by a blank line, a block comment, a directive and code; `xping:fpx` is not one. |
-| `marker-conflicts` | Native and comment disagree; two comments disagree; two natives disagree (no fingerprint despite a comment); a non-literal native hides a comment; the same value twice. |
+| `marker-conflicts` | Native and comment disagree; two comments disagree; two natives disagree (no fingerprint despite a comment); a non-literal native next to a comment, and next to a literal native: no fingerprint either way; the same value twice. |
 | `inheritance-cross-file` | Abstract base in one file, two derived classes in two others; generic base; a base in an enclosing namespace, by `using`, by `global using` in a third file; a concrete base that runs its own tests too; an `override` that drops the inherited entry. |
 | `inheritance-ambiguous` | Two `TestBase` classes in different namespaces both in scope: no inherited entries. One `TestBase` out of scope: none either. |
 | `same-name-two-projects` | The same FQN in two folders, one fingerprinted: both entries, so the lookup gives null. |
 | `nested-generic-partial` | Nested and doubly nested classes, a test in `Outer<T>.Inner`, partial parts in two files, verbatim identifiers, a generic test method, a `record` test class. |
-| `preprocessor` | Tests under `#if NET8_0_OR_GREATER`, `#if !NET48`, `#else`, `#if DEBUG`, a middle `#elif` (lost, documented), `#if false` (not a test here); one method written in both branches. |
+| `preprocessor` | Tests under `#if NET8_0_OR_GREATER`, `#if !NET48`, `#else`, `#if DEBUG`, a middle `#elif` (lost, documented), `#if false` (not a test here); one method written in both branches; `#if` inside a test body and around its attribute (facts from the second tree); a file whose second tree doesn't parse (first tree kept). |
 | `parse-error` | A file with a syntax error: no tests, listed in `Unparsed`, XPD027. |
 
 ### 11.3 Spec 003's facts (`samples/facts/`)
@@ -339,12 +339,12 @@ No new exit code. Nothing is wired into a command: Specs 038 and 040 call `TestF
 | Question | Decision |
 |---|---|
 | Syntax or semantics | Syntax only (Specs 002, 003, 009). |
-| Preprocessor symbols | P4, two-pass union, provisional until Spec 009 (§3.2). |
+| Preprocessor symbols | P4, two-pass union, provisional until Spec 009; facts from the second tree when it has the test; only the first tree's errors fail a side (§3.1, §3.2). |
 | Files with syntax errors | Not analyzed, not scanned (§3.1). |
 | Custom test attributes | A fixed table with well-known extension packages; no config key in v1 (§4.2). |
 | `Theory` | NUnit with an NUnit signal in the file, else xUnit (§4.3). |
 | Parameterized | The method declares a parameter (§4.4). |
-| Literal rule for fingerprints | Plain string literal whose value appears verbatim in the source (§6.1). |
+| Literal rule for fingerprints | First positional argument, a string literal with no escapes, so its value appears verbatim in the source; a non-literal native means no fingerprint at all (§6.1). |
 | Two native markers that disagree | Conflict, no fingerprint, XPD007 (§6.3). |
 | Diagnostics scope | New side of changed files only; the scan reports only XPD027 (§6.4, §9.6). |
 | Base class resolution | C# lookup order approximated; in scope and unique, else not followed (§7.3). |
@@ -361,7 +361,7 @@ No new exit code. Nothing is wired into a command: Specs 038 and 040 call `TestF
 - **A wrong unique base.** A base resolved in scope while the real base is a same-named class the scan can't see (a package type shadowed by a `using` order the approximation gets wrong) could join a result to the wrong declaration, but only when that class also declares a test with the same method name. Accepted.
 - **NUnit parameterized fixtures** (`[TestFixture("a")]` on a non-generic class) print the arguments in the class name; those results join nothing and stay FQN-keyed. Spec 002's fixtures don't cover them.
 - **Middle `#elif` branches** are invisible to P4 (§3.2).
-- **Generic concrete classes in `concreteClasses`** are in arity form, while history keys use closed names (`GenericFixture<Int32>`): Spec 004's `DeclarationKeys` misses their history. Rare; the scan is unaffected (the lookup opens names).
+- **Generic concrete classes are left out of `concreteClasses`** (§8.1): Spec 004's `DeclarationKeys` misses the history of a base-class test run on an NUnit generic fixture. Rare; the scan is unaffected (the lookup opens names).
 - **Local names in `body.tokens`** are found by syntax; a member read without `this.` that shares a local's name becomes `$` (§8.2). Both versions get the same treatment.
 
 ## 16. Conflicts found while writing this spec
@@ -380,9 +380,9 @@ Built on `feat/spec-012-csharp-test-discovery` off `main`, one branch per phase 
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Discovery | `1-discovery` | §3–§6, §10 (XPD026): the Roslyn package, `CSharpParser`, `TestAttributes`, `CSharpTestDiscovery` for one file, `FingerprintMarkers.Resolve` widened; per-file folders of `samples/discovery/`. | Attributes, framework, parameters, MSTest class, literals, markers, conflicts, preprocessor, parse errors; `TwoDisagreeingNativeMarkersAreAConflict`. | — |
+| 1. Discovery | `1-discovery` | §3–§6, §10 (XPD026): the Roslyn package, `CSharpParser`, `TestAttributes`, `CSharpTestDiscovery` for one file, `ClassResolver` within one file (§7.2, §7.3 steps 1–3), `FingerprintMarkers.Resolve` widened; per-file folders of `samples/discovery/`. | Attributes, framework, parameters, MSTest class, literals, markers, conflicts, preprocessor, parse errors; `TwoDisagreeingNativeMarkersAreAConflict`. | — |
 | 2. Facts | `2-facts` | §8: `CSharpTestAnalyzer` with identity, span, body, suppressions, same-file `concreteClasses`; `samples/facts/` corrections. | Facts fixtures, body tokens, suppressions, span, new-side diagnostics. | 1 |
-| 3. Identity scan | `3-scan` | §7 across files, §9, §10 (XPD027): `ClassResolver`, `CSharpIdentityScanner`, `IIdentityScanner`, `TestFiles`, `FingerprintEntry` nullable; the cross-file `samples/discovery/` folders and the §11.1 acceptance test. | Inheritance, scan, `TestFiles`, lookup and `ResultIdentities` tests, `EveryFixtureCaseGetsItsDeclaringNameFromTheScan`, the explicit benchmark. | 1 |
+| 3. Identity scan | `3-scan` | §7 across files, §9, §10 (XPD027): `ClassResolver` across files (§7.1 merging, step 4), `CSharpIdentityScanner`, `IIdentityScanner`, `TestFiles`, `FingerprintEntry` nullable; the cross-file `samples/discovery/` folders and the §11.1 acceptance test. | Inheritance, scan, `TestFiles`, lookup and `ResultIdentities` tests, `EveryFixtureCaseGetsItsDeclaringNameFromTheScan`, the explicit benchmark. | 1 |
 
 Phase 3 carries the most risk: the §11.1 test proves the scan's names agree with every real report Spec 002 captured. Run it first, against the phase 1 discovery, before writing the resolver's edge cases.
 

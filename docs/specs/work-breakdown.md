@@ -531,7 +531,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 
 ### Architectural decisions
 - Framework detection by attribute names only (no references), matching the by-name rule. `[Theory]` is NUnit only with an NUnit signal in the file.
-- Fingerprints are read from plain string literals only (the value appears verbatim in the source). A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets XPD026 "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
+- Fingerprints are read from the first positional argument, a string literal with no escapes (the value appears verbatim in the source). A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets XPD026 "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
 - Preprocessor symbols (provisional until Spec 009): parse with none, and again with every symbol the file's `#if`s name; a test active in either tree counts. Files with syntax errors are not analyzed.
 - `FingerprintEntry.Fingerprint` becomes nullable (Spec 002 §6.3), so an unfingerprinted declaration of the same run name makes it ambiguous.
 - Diagnostics (XPD007, XPD026) only for the new side of changed files; the scan reports only XPD027 (files skipped or unparsable).
