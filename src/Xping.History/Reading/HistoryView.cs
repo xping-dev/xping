@@ -32,9 +32,10 @@ public sealed class HistoryView
     public IReadOnlyList<StatsEntry> Entries { get; }
 
     /// <summary>
-    /// <c>XPD013</c> for each file skipped or dropped, or the one that made the history unusable;
+    /// <c>XPD013</c> for each invalid run file or shard skipped, or the one that made the history unusable;
     /// <c>XPD014</c> once when a file is of a newer major (then the view is empty). <c>check</c> goes on
-    /// without what they name (§9.3).
+    /// without what they name (§9.3). A valid pending run started before <c>prunedBefore</c> is skipped
+    /// without a diagnostic (§10): it isn't invalid.
     /// </summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
