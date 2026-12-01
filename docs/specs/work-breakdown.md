@@ -348,7 +348,7 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 - Detailed spec: [`foundations/007-check-result.md`](foundations/007-check-result.md). It owns the shapes Spec 019 fills (`ResolvedFinding`, `PolicySummary`, outcome), writes a result with `outcome: error` on exit 2 and 70, reads untrusted files with a tolerant `CheckResultReader`, and adds a compatibility test for every `schema/*.json`.
 
 ### Dependencies
-004, 005.
+004, 005; 006 for `history.schema.json` (compatibility baseline). Owns `RunEvent`, which 008 uses.
 
 ### Architectural decisions
 - How much evidence to include (raw numbers for agents vs prose for humans). Proposed: both, prose derived from data.
