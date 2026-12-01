@@ -34,8 +34,9 @@ As Spec 004 §2: camelCase enum values where serialized, absent instead of place
 ```
 providerContext: provider, serverUrl, apiUrl?, repository?, event, runId?, runAttempt?, jobAttempt,
                  runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
-                 pullRequest?, diffBase?, job, runner, tokens, capabilities
+                 pullRequest?, triggeringRun?, diffBase?, job, runner, tokens, capabilities
 pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?
+triggeringRun:   headSha?, headRepository?, isFork?
 diffBase:        sha?, ref?
 job:             name?, matrixLeg?
 runner:          image?, pool?, tags?, type?, name?
@@ -62,6 +63,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `PullRequest.Number` | `int` | GitHub PR number, GitLab MR iid, Azure DevOps PR id. |
 | `PullRequest.HeadSha` | `string?` | The PR's own head commit (not the merge commit). Used by `comment` and the attempt store. |
 | `PullRequest.IsFork` | `bool?` | `null`: unknown. Spec 038 treats unknown like a fork for commenting: summary only. |
+| `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository` and `IsFork` from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
 | `Job` | `JobInfo` | Raw job name and matrix leg. Spec 024 turns them into the key. |
@@ -85,7 +87,7 @@ Commit messages are **not** here. They come from git over the diff range, also w
 | `WorkflowRun` | `workflow_run` | — | — | no | never |
 | `Other` | anything else, incl. a tag push | anything else, incl. a tag pipeline (`CI_COMMIT_TAG` set) | anything else, incl. a tag build | no | never |
 
-There is no `Local` value: outside a supported CI there is no context (`null`), and commands run their local path. `WorkflowRun` exists for `xping comment` (Spec 051). `CommitSha` is `null`, because that run tests nothing. The PR comes only from the trusted event payload: `workflow_run.pull_requests[0]` when it has exactly one entry, with `HeadSha` from `workflow_run.head_sha`. GitHub leaves that array empty for PRs from forks, the case the relay is for; then `PullRequest` is `null` here, and Spec 047 finds it by `workflow_run.head_sha` and `head_repository` through the API (§6, `PullRequestOfRun`), which fills `PullRequest` with that same head SHA. Never from the uploaded artifact (Q8).
+There is no `Local` value: outside a supported CI there is no context (`null`), and commands run their local path. `WorkflowRun` exists for `xping comment` (Spec 051). `CommitSha` is `null`, because that run tests nothing. The PR comes only from the trusted event payload: `workflow_run.pull_requests[0]` when it has exactly one entry, with `HeadSha` from `workflow_run.head_sha`. GitHub leaves that array empty for PRs from forks, the case the relay is for; then `PullRequest` is `null` here, `TriggeringRun` still holds the head SHA, head repository and fork flag, and Spec 047 finds the PR by them through the API (§6, `PullRequestOfRun`), which fills `PullRequest` with that same head SHA. Never from the uploaded artifact (Q8).
 
 `ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026 and Spec 040 write only on `true`.
 
@@ -99,7 +101,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 |---|---|---|---|
 | active when | `GITHUB_ACTIONS=true` | `GITLAB_CI=true` | `TF_BUILD=True` |
 | `ServerUrl` / `ApiUrl` | `GITHUB_SERVER_URL` / `GITHUB_API_URL` | `CI_SERVER_URL` / `CI_API_V4_URL` | `SYSTEM_COLLECTIONURI` / same |
-| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`); any other shape gives `null` and XPD020 |
+| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
 | `RunId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
 | `RunAttempt` | `GITHUB_RUN_ATTEMPT` | — | — |
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
@@ -109,9 +111,10 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Branch` | `GITHUB_HEAD_REF` on PRs, else `GITHUB_REF_NAME` when `GITHUB_REF_TYPE=branch` | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` on MRs, else `CI_COMMIT_BRANCH` | `SYSTEM_PULLREQUEST_SOURCEBRANCH` on PRs, else `BUILD_SOURCEBRANCH` (stripped; a `refs/tags/` value gives `null`) |
 | `DefaultBranch` | event `repository.default_branch` when the payload has it; on `schedule`, `Branch` (scheduled workflows run only on the default branch); else API | `CI_DEFAULT_BRANCH`, except `null` when `CI_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` (a pipeline in the fork, where it is the fork's) | API |
 | `PullRequest.Number` | event `pull_request.number`; on `workflow_run`, `workflow_run.pull_requests[0].number` when the array has one entry, else API | `CI_MERGE_REQUEST_IID` | `SYSTEM_PULLREQUEST_PULLREQUESTID` |
-| `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
+| `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF`; on `workflow_run` (empty there), `workflow_run.pull_requests[0].base.ref` / `.head.ref` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
 | `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
+| `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is a merge, else the merge base with `origin/<target>`. |
 | `Job.Name` | `GITHUB_JOB` (the job's id in the workflow) | `CI_JOB_NAME` | `SYSTEM_JOBNAME` † |
@@ -139,7 +142,7 @@ PR title and description are written by the PR author, and on fork PRs so are br
 ```csharp
 public sealed record ProviderCapabilities(Capability Comment, Capability Summary, Capability HistoryWrite, Capability ApiLookups);
 public sealed record Capability(bool IsAvailable, CapabilityReason Reason);
-public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown, NotAPullRequest, NotDefaultBranch, DefaultBranchUnknown, UnsupportedRepository }
+public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown, NotAPullRequest, NotDefaultBranch, DefaultBranchUnknown, UnsupportedRepository, NotNeeded }
 ```
 
 | Capability | Available when | Otherwise |
@@ -147,11 +150,11 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 | `Comment` | `PullRequest` set, `IsFork == false` (not checked on `WorkflowRun`, below), `Tokens.Api` present, `ServerUrl` and `ApiUrl` known, repository supported | `NotAPullRequest`, `ForkPullRequest`, `ForkUnknown`, `NoToken`, `UnsupportedRepository` (first that applies, in this order; a missing URL is `UnsupportedRepository`) |
 | `Summary` | always in CI (GitHub step summary, GitLab Code Quality and job log, Azure DevOps summary upload; Spec 036) | — |
 | `HistoryWrite` | `IsDefaultBranchRun == true` and `Tokens.HistoryWriter` present | `NotDefaultBranch`, `DefaultBranchUnknown`, `NoToken` |
-| `ApiLookups` | `Tokens.Api` present and `ApiUrl` known | `NoToken`, `UnsupportedRepository` |
+| `ApiLookups` | `Tokens.Api` present and `ApiUrl` known | `NotNeeded` on GitLab (everything is in env, §6), else `NoToken`, `UnsupportedRepository` |
 
 `WorkflowRun` is the exception to the fork rule: that job runs the workflow from the default branch with the base repository's token and never runs PR code, so a fork PR is what it is for (Spec 051). Its `PullRequest` may come only from the lookup, so its `Comment` capability is final only after `CompleteAsync`.
 
-A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns each unavailable capability into one note in the result; the reason picks the wording.
+A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns each unavailable capability into one note in the result; the reason picks the wording. `NotNeeded` gives no note.
 
 `HistoryWrite` never falls back to `Tokens.Api` (Q7). On GitLab `CI_JOB_TOKEN` is always set, and it is never used for comments or pushes: the job token can't post notes on many versions (Spec 010) and must not write history.
 
@@ -178,10 +181,10 @@ public static class ProviderContextLookups
 ```
 
 - A command asks only for what it uses. `record`: `JobTimes | DefaultBranch`. `check`: `DefaultBranch | PullRequestText`. `comment`: `PullRequestOfRun`. `capture`: `None`. Spec 052's sources use the same API for past runs.
-- `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. `PullRequestOfRun` returns the PR whose head SHA and head repository match the payload's, with `HeadSha` set to `workflow_run.head_sha` and `IsFork` from the payload (§4). A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
+- `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. `PullRequestOfRun` runs only when `TriggeringRun.HeadSha` and `.HeadRepository` are known; the API returns the PR whose head SHA and head repository match them, and `CompleteAsync` sets its `HeadSha` and `IsFork` from `TriggeringRun`, not from the response. `CreateApi` gets the whole context, so the lookup reads `TriggeringRun` from there. A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
 - `IProviderApi` calls only `ApiUrl`, with the provider's own token, over `https` (`http` only when `ApiUrl` is `http`, for self-hosted servers). That is the one outbound call AGENTS.md allows. One `HttpClient`, a 10-second timeout per call, no retry beyond one on 429 or 5xx.
 - `PullRequestDetails` is title and description only; commit messages are Spec 011's (§3.1).
-- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start, default branch and PR text (`System.AccessToken`) in Spec 048. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic.
+- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start, default branch and PR text (`System.AccessToken`) in Spec 048. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up.
 
 GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the one with `runner_name == RUNNER_NAME` and status `in_progress`. A runner runs one job at a time, so that one is this job. Spec 047 confirms it.
 
@@ -277,7 +280,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 |---|---|
 | `Environment/IEnvironmentDetector`, `EnvironmentDetector`, `NoOpEnvironmentDetector`, `EnvironmentInfo`, `EnvironmentInfoBuilder`, `EnvironmentDetectorOptions` | Machine name, runtime version, time zone and custom properties are no longer stored; six other CI systems are out of scope. The useful env parsing moves into the readers. |
 | `PullRequest/*` (`PullRequestContext`, `PullRequestPlatform`, `IPullRequestContextDetector`, composite, no-op, the three detectors, `IGitRepositoryReader`, `GitRepositoryReader`) | Replaced by `ProviderContext`. `Author` goes (Q18: authorship is Spec 050's). Git reads belong to Spec 011, which shells out to git instead of reading `.git` files. |
-| `Xping.Providers.CiProvider` | Duplicate of the session's enum. |
+| `Xping.Providers.CiProvider` | Duplicate of the session's enum. Phase 2 moves the comment types (`IVcsProvider`, `IMarkdownDialect`, `GfmMarkdownDialect`, `VcsRepositoryRef`, the three `*VcsProvider` and `*MarkdownDialect`) to the session's enum; `PlainTextDialect.Provider` becomes `null` (`IMarkdownDialect.Provider` is `CiProvider?`), since the session enum has no `None`. `CiProviderTests` goes. |
 | Their tests in `Xping.Providers.Abstractions.Tests` | Replaced by §13. Cases worth keeping (malformed server URL, BOM in the event file, missing event file) are ported. |
 
 ### 12.2 Add or change
@@ -303,9 +306,9 @@ No new package. No new exit code.
 
 Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over `samples/providers/<provider>/`, with a fake `IEnvironmentVariableProvider` (no real CI variables, AGENTS.md):
 
-- GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / `AScheduleRunsOnTheDefaultBranch` (no `repository` in the payload, `DefaultBranch` from `GITHUB_REF_NAME`) / `AWorkflowRunTakesThePrAndHeadShaFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
+- GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / `AScheduleRunsOnTheDefaultBranch` (no `repository` in the payload, `DefaultBranch` from `GITHUB_REF_NAME`) / `AWorkflowRunTakesThePrAndHeadShaFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AForkWorkflowRunKeepsItsTriggeringRun` / `AWorkflowRunTakesPrBranchesFromThePayload` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
 - GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AForkPipelineNamesTheTargetProject` (pipeline in the fork: `Repository` is the target, `DefaultBranch` `null`) / `AMergeTrainIsAMergeQueue` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
-- Azure DevOps: `APullRequestBuildHasARefOnlyDiffBase` / `AForkBuild` / `AnIndividualCiBuild` / `ATagBuildIsOtherWithNoBranch` / `TheOrgComesFromEveryCollectionUriShape` (`dev.azure.com`, `visualstudio.com`, Server; anything else XPD020) / `AGitHubRepoBuildIsUnsupportedForComments` / `TheDefaultBranchIsUnknownWithoutTheApi`.
+- Azure DevOps: `APullRequestBuildHasARefOnlyDiffBase` / `AForkBuild` / `AnIndividualCiBuild` / `ATagBuildIsOtherWithNoBranch` / `TheOrgComesFromEveryCollectionUriShape` (`dev.azure.com`, `visualstudio.com`, Server incl. a percent-encoded collection; anything else XPD020) / `AGitHubRepoBuildIsUnsupportedForComments` / `TheDefaultBranchIsUnknownWithoutTheApi`.
 
 `Xping.Providers.Abstractions.Tests`:
 
@@ -363,7 +366,7 @@ Built on `feat/spec-008-provider-context` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Contract | `1-contract` | §3 (with `RunEvent` if not in `main`), §5, §6 contract, §8 interface and detection, §9 incl. the stamping change, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. The three existing adapters move to the new interface and the session's `CiProvider` (the old enum is deleted here), with their final `IsActive`, `ReadSecrets` and `CreateApi` (`NoProviderApi`), and a `ReadContext` that fills only `Provider`, `ServerUrl` and `ApiUrl` (`Event` `Other`, `JobAttempt` `"1"`, the rest `null`, no XPD020); phase 2 replaces it. The old detectors stay untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
+| 1. Contract | `1-contract` | §3 (with `RunEvent` if not in `main`), §5, §6 contract, §8 interface and detection, §9 incl. the stamping change, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. The three existing adapters move to the new interface and the session's `CiProvider` (the old enum stays for the comment types until phase 2), with their final `IsActive`, `ReadSecrets` and `CreateApi` (`NoProviderApi`), and a `ReadContext` that fills only `Provider`, `ServerUrl` and `ApiUrl` (`Event` `Other`, `JobAttempt` `"1"`, the rest `null`, no XPD020); phase 2 replaces it. The old detectors stay untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
 | 2. Readers (former Spec 059) | `2-readers` | §4 readers in each provider project (full `ReadContext`), `GitHubEventPayload` moved, `ProviderEnvironment`, samples; §12.1 deletions. | Per-provider lists; `NoProviderSpecificCodeInAbstractions`. | 1 |
 | 3. CLI | `3-cli` | §7 secrets and `Redaction`, `ProviderContextSource`, `--provider`, test environment isolation, XPD rows in the reference page. | `Xping.Cli.*` list. | 1 |
 
