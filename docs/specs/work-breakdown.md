@@ -406,28 +406,32 @@ Three adapters and four commands depend on it; it can be fixed now while adapter
 ## Spec 009: Spike — Roslyn Analysis Performance
 
 ### Purpose
-The pre-spec names Roslyn performance the biggest technical risk (§11.5). Decide early whether syntax-only analysis is enough.
+The pre-spec names Roslyn performance the biggest technical risk (§11.5). Specs 002 and 003 already assume syntax-only analysis; confirm it fits the budget and count where it falls short.
 
 ### Scope
-- In: time-boxed (≤ 3 days) prototype: parse changed test files with syntax trees only on 3 large OSS .NET repos; measure time and memory per file and per PR. Check which facts (SUT inference, assertion library resolution) need semantics.
+- In: time-boxed (≤ 3 days) harness, outside `src/` and the solution (`spikes/009-roslyn-perf/`): parse test files with syntax trees only on 4–5 public .NET repos (spec §3) covering xUnit/NUnit/MSTest, fluent assertions, Moq/NSubstitute, a ≥ 20 000-test repo and a product-shaped one. Cold process, 2 CPUs, published like the CLI (`Xping.Cli.csproj` settings).
+- In: both sides of Q24's typical PR (15 test files, 25 production files) plus the identity scan over every test file (Q12 amendment); real PRs replayed from local git history for the size distribution.
+- In: a census of patterns syntax can't resolve (`using static`, global usings and aliases, cross-file helpers, non-literal timeouts, same-named types, tests under `#if`); a preprocessor-symbol policy for Spec 012; the cost of a semantic model for changed files on one repo (input for Spec 071).
 - In: written decision record with numbers.
-- Out: production code.
+- Out: production code; precision (Spec 065); binlog reading.
+- Detailed spec: [`foundations/009-roslyn-performance-spike.md`](foundations/009-roslyn-performance-spike.md). The record is §11 of that file, not a separate `decisions/` folder. The identity scan counts in the analysis stage (Spec 038).
 
 ### Dependencies
 None.
 
 ### Architectural decisions
-- Syntax-only vs semantic model for changed files vs binlog. Outcome constrains Specs 012–016.
+- Syntax-only (the default from 002/003) confirmed or refuted by a pass bar and the census; semantic costed once for 071. Outcome constrains Specs 012–016.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Decision record in `docs/specs/decisions/` with measurements and a recommendation.
-- p95 time for a 40-file PR stated.
+- Decision record (§11 of the spec file) with measurements and a recommendation.
+- p95 analysis time for the typical PR plus identity scan stated; pass bar: ≤ 10 s on a ~5 000-test repo, ≤ 15 s on the ≥ 20 000-test repo, ≤ 1 GB peak.
+- A preprocessor-symbol policy picked for Spec 012.
 
 ### Risks
-- Repos chosen are not representative of the target customer (12-person .NET team).
+- Repos chosen are not representative of the target customer (12-person .NET team); the product-shaped repo is reported separately.
 
 ### Why separate
 A research task with a decision as output; it gates the analyzer design.
@@ -507,7 +511,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 ### Scope
 - In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
 - In: emit the identity part of Spec 003 facts.
-- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; must stay inside the command's time budget on a 20 000-test repo.
+- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
 - Out: assertion/timeout/skip/mock extraction (Specs 013–016).
 - Starting point: `CSharpTestAnalyzer` stub.
 
@@ -1342,7 +1346,7 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 ### Scope
 - In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Reads the base `.xping.yml` for `ConfigSides.ForPullRequest` (Spec 005 §10): a base commit that isn't present after deepening is exit 2, never read as "no file". Time budget tracking per stage.
 - In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
-- In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s, rules 2 s, posting 3 s (27 s).
+- In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012), rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
 - Starting point: `CheckCommand` stub (options exist).
 
