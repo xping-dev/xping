@@ -18,9 +18,9 @@ internal static class RecordCommand
 
         var command = new Command("record", "Append this default-branch run to execution history.")
         {
-            CommonOptions.Results(), CommonOptions.HistoryRef(), noPush, CommonOptions.Config(),
+            CommonOptions.Results(), CommonOptions.HistoryRef(), noPush,
         };
-        command.SetAction(_ => NotImplemented.Report(context, "record"));
+        command.SetAction(parseResult => RepoConfig.TryLoad(context, out _) ?? NotImplemented.Report(context, "record"));
         return command;
     }
 }

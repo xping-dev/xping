@@ -24,6 +24,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<GlobalOptions>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEnvironmentVariableProvider, ProcessEnvironment>();
+        services.AddSingleton<IWorkspace, GitWorkspace>();
         services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
         services.AddXpingLocalAnalysis();
         return services;

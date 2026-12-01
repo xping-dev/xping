@@ -39,7 +39,8 @@ Rules of thumb behind every choice: **a typo must never silently disable blockin
 
 ## 3. File location
 
-- **The file** is `<repo root>/.xping.yml`. The repo root is `git rev-parse --show-toplevel`; outside a git repo, the current directory.
+- **The file** is `<repo root>/.xping.yml`. The repo root is `git rev-parse --show-toplevel`; outside a git repo (git says "not a git repository"), the current directory.
+- **git failures**: any other failure of `git rev-parse` or `git ls-files` (for example "detected dubious ownership" in a container job), or git missing, is an error: exit 2 with git's message. Falling back to the current directory there would silently replace the repo's policy with the defaults.
 - **No `--config` option.** The path can't be changed (Q25). With an option, a PR could edit its own workflow to pass `--config weak.yml`; the base side would then be read from `base:weak.yml`, which doesn't exist, and the repo's real policy would fall back to the defaults (§10). The existing `--config` option is removed from every command.
 - **Missing file**: all defaults, no diagnostic.
 - **Ignored files** (Q25): every other tracked `.xping.yml` or `.xping.yaml` in the repo, and a root `.xping.yaml`. Each gets `XPD011` (warning) naming the file: "ignored: Xping reads only the root `.xping.yml`; move per-folder policy into `overrides`". Ignored files are never parsed, so their content can't matter. The list of tracked files comes from `git ls-files`; outside a git repo there is no check.
