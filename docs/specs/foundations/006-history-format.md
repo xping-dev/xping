@@ -401,7 +401,7 @@ Back-of-envelope for 5 000 tests × 3 environments, one target, 10 default-branc
 | Run file | ~350 KB (5 000 lines of ~70 bytes) |
 | Runs per year | ~7 800 files, ~2.7 GB plain |
 
-Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (about a day's worth) and a few shards. Parsing 55 MB with `System.Text.Json` should take well under 1 s, inside the 5 s history-stage target (Q24); `check` usually loads a few shards anyway (§9.1). The clone-size growth from a year of git history is the open number. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
+Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (up to about two days' worth, just before the daily compaction) and a few shards. Parsing 55 MB with `System.Text.Json` should take well under 1 s, inside the 5 s history-stage target (Q24); `check` usually loads a few shards anyway (§9.1). The clone-size growth from a year of git history is the open number. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
 
 Phase 4 measures, rather than trusts, these numbers. A generator builds that history in a local bare repo (one commit per run, daily compaction) and records: fetch `--depth=1` size (shards and runs separately), the size of a blobless fetch (`--filter=blob:none`) plus the blobs `check` actually reads (`state.json`, 20 declarations' shards, pending runs), time to load all shards, time to load 20 declarations, and the `.git` size after `git gc` for one year. Results go in this section, below the estimate, and are compared with Spec 010 §11's numbers from real providers. **Read path (proposed, provisional until phase 4 and Spec 010 measure it):** Spec 026 reads through a blobless partial fetch (`--filter=blob:none`), so only the files `HistoryView` opens are downloaded, in one batch (`ReadManyAsync`, §11), and retained run files cost `check` nothing. Spec 010 checks partial-clone support on each provider; phase 4 measures the sizes. Fallbacks, chosen from the measurements:
 
@@ -464,7 +464,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `HistoryBaselinesAnswersFindAndForDeclaration` / `HistoryBaselinesReportsTheBranch` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
   - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `ACompactionAfterAnotherConflicts`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
-  - `TheSizeEstimateRuns` (the generator at a small scale; the full-scale run is a manual step whose result is the decision record)
+  - `TheSizeEstimateRuns` (the generator at a small scale; the full-scale run is a manual step whose result goes in §12)
 
 ## 15. Code changes
 

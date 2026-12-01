@@ -1,6 +1,6 @@
 ---
 spec: "010"
-status: draft
+status: ready
 depends_on: []
 ---
 
@@ -55,8 +55,8 @@ The credential is read by the `record`, `compact` and `backfill` jobs, all on th
 
 | Provider | Candidate | Protection of the ref |
 |---|---|---|
-| GitHub | **G1** GitHub App installation token, minted in the job (`actions/create-github-app-token`) from the app ID and key in an environment secret; the environment allows only the default branch | Ruleset on `xping-history`: restrict creations, updates and deletions, block force pushes; bypass list = the app only |
-| GitHub | **G2** Deploy key with write access, private key in the same kind of environment secret | Same ruleset; bypass list = deploy keys |
+| GitHub | **G1** GitHub App installation token, minted in the job (`actions/create-github-app-token`) from the app ID and key in an environment secret; the environment allows only the default branch Two rulesets on `xping-history`, since a bypass actor skips every rule of its ruleset: one restricts creations and updates, bypass list = the app only; one blocks force pushes and deletions, no bypass list |
+| GitHub | **G2** Deploy key with write access, private key in the same kind of environment secret | Same two rulesets; the first one's bypass list = deploy keys |
 | GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike confirms that on self-managed CE, and tests the Premium setup on a gitlab.com Premium trial if one is available; if not, §11 marks L1 on Premium untested and Spec 043 says so. |
 | GitLab | **L2** Deploy key with write access, private key in a protected, masked variable | Protected branch: allowed to push = no one plus the deploy key, force push off |
 | Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Read, Create branch and Contribute for the service user (T1 creates the branch). A group Deny beats a user Allow, so the service user is in no denied group (not Contributors). Each grant counts as a setup step |
@@ -98,7 +98,7 @@ Proposed for Spec 026, confirmed or dropped here: every history commit message c
 
 ## 8. Read path
 
-Each check names the job it runs in. F1–F5 run against the history from §9.1 (phase 2); P1–P3 against the small history T1 creates (phase 1).
+Each check names the job it runs in. F1–F5 run against the history from §9.1 (phase 2); P1–P3 against the small history T1 creates, and F6 alongside them (phase 1).
 
 | ID | Check |
 |---|---|
@@ -124,7 +124,7 @@ Spec 006 phase 4 repeats the size measurement locally with the real fold and com
 
 ### 9.2 Measurements
 
-Each timed at least 10 times from the provider's hosted runner (p50, p95), bytes from `git`'s transfer stats.
+Each timed at least 20 times from the provider's hosted runner (p50, p95), bytes from `git`'s transfer stats. Self-managed GitLab is not measured here: its Docker instance sits next to its runner, so times would show a local link only. It runs the checks of §6–§8.
 
 | ID | Measure |
 |---|---|
@@ -138,11 +138,11 @@ Each timed at least 10 times from the provider's hosted runner (p50, p95), bytes
 
 | ID | Measure | Bar |
 |---|---|---|
-| S1 | M4 on each provider | p95 ≤ 3 s and ≤ 20 MB downloaded (the 5 s history stage, Spec 038, less the 2 s loading ceiling of Spec 006 §12) |
+| S1 | M4 on each measured provider (M3 where F2 shows no partial clone) | p95 ≤ 3 s and ≤ 20 MB downloaded (the 5 s history stage, Spec 038, less the 2 s loading ceiling of Spec 006 §12) |
 | S2 | M1 growth | ≤ 1 GB for the year (Spec 006 §12) |
 | S3 | M1 with the negative refspec | The history branch adds less than 1 MB |
 
-M5 has no bar: `history verify` runs on a schedule. If S1 or S2 fails, or a provider has no partial clone (F2), §11 picks from Spec 006 §12's fallbacks (shorter default `history.retainDays`, a per-shard run table, coarser rounding, a smaller window) and says what each buys. A provider without partial clone uses `--depth=1` (M3) and S1 is checked against M3.
+M5 has no bar: `history verify` runs on a schedule. If S3 fails, no format fallback helps: §11 says which refspec form does work, or that developers can't keep the branch out on that provider, and Spec 043 drops the hint there. If S1 or S2 fails, or a provider has no partial clone (F2), §11 picks from Spec 006 §12's fallbacks (shorter default `history.retainDays`, a per-shard run table, coarser rounding, a smaller window) and says what each buys. A provider without partial clone uses `--depth=1` (M3) and S1 is checked against M3.
 
 ## 10. Permissions
 
@@ -171,11 +171,11 @@ To be filled in by the spike. Required contents:
 | Question (breakdown or review) | Decision |
 |---|---|
 | History ref | Not reopened: `xping-history` (Q15). |
-| Token or deploy key | Picked per provider by the choice rule (§5): must checks first, then setup steps, then token over HTTPS. |
+| Token or deploy key | Picked per provider by the choice rule (§5): must checks first, then the most should checks, then setup steps, then token over HTTPS. |
 | Threat model | PR authors with write rights, forks, non-default-branch pushers. Not repo admins (§3). |
 | History content for the size test | A throwaway generator in Spec 006's shapes (§9.1). Spec 006's real generator needs its fold (phase 3); the spike doesn't wait for it. |
 | Providers and versions | GitHub.com, GitLab.com Free, the oldest supported self-managed GitLab CE, Azure DevOps Services. No GHES, no Azure DevOps Server (§4). |
-| Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
+| Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`, project and repo percent-encoded), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
 | Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). |
@@ -186,7 +186,7 @@ To be filled in by the spike. Required contents:
 - **Provider behaviour changes.** GitLab's job-token push setting and rulesets are recent and still moving. §11 records the date and versions; Spec 043's docs link the provider pages.
 - **Plan tiers.** Some defences may need a paid plan (private-repo environments and rulesets on GitHub, project access tokens on gitlab.com). §11 says which; on a lower tier history still works but writes are unprotected, and Spec 043 warns.
 - **The generator is not the real format.** Delta compression depends on content. Spec 006 phase 4 checks with the real fold.
-- **Network noise.** Hosted runners vary. Each number is a p95 over at least 10 runs.
+- **Network noise.** Hosted runners vary. Each number is a p95 over at least 20 runs.
 - **Three days is short.** Missing items in §11 are marked `TODO(spec)` with what is left.
 
 ## 14. Conflicts found while writing this spec
@@ -209,5 +209,5 @@ Built on `feat/spec-010-history-ref-spike` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Done when | Depends on |
 |---|---|---|---|---|
-| 1. Trust and triggers | `1-trust` | §4–§7, §8 P1–P3: test repos, candidate setups, pipeline files in `spikes/010-history-ref/pipelines/<provider>/`, the trust and trigger checks | §11 trust and trigger parts filled in; credential chosen per provider | — |
-| 2. Read path, size and record | `2-size` | §8 F1–F6, §9, §10: the generator, measurement scripts, results as JSON in `spikes/010-history-ref/results/<provider>.json`, the decision record; status set to done | §11 filled in with every required item; Specs 006 §12, 008, 026, 043, 049 updated where the result changes them | 1 |
+| 1. Trust and triggers | `1-trust` | §4–§7, §8 P1–P3 and F6: test repos, candidate setups, pipeline files in `spikes/010-history-ref/pipelines/<provider>/`, the trust and trigger checks | §11 trust and trigger parts filled in; credential chosen per provider | — |
+| 2. Read path, size and record | `2-size` | §8 F1–F5, §9, §10: the generator, measurement scripts, results as JSON in `spikes/010-history-ref/results/<provider>.json`, the decision record; status set to done | §11 filled in with every required item; Specs 006 §12, 008, 026, 043, 049 updated where the result changes them | 1 |

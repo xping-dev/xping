@@ -455,14 +455,14 @@ None.
 
 ### Architectural decisions
 - Default (decided, Q15): orphan branch `xping-history`, configurable via `history.ref`. A custom ref (`refs/xping/history`) was rejected: GitHub rulesets and GitLab protected branches cover branches and tags only, and ADO may not accept it, so the Q7 writer-credential defence would not hold. The cost is clone size, measured here.
-- Writer credential per provider: the candidate that passes every must trust check with the fewest setup steps; on a tie, a token over HTTPS (spec §5).
+- Writer credential per provider: among candidates passing every must trust check, the one passing the most should checks, then the fewest setup steps; on a tie, a token over HTTPS (spec §5).
 
 ### Complexity
 S
 
 ### Acceptance Criteria
 - Decision record (§11 of the spec file): a provider × check table, the chosen writer credential and setup steps per provider, the permissions table.
-- Pass bar: `check`'s blobless read p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone, and < 1 MB with the negative refspec. A failure picks a Spec 006 §12 fallback.
+- Pass bar: `check`'s blobless read (`--depth=1` where a provider has no partial clone) p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone. A failure of either picks a Spec 006 §12 fallback. With the negative refspec the branch adds < 1 MB; if not, the docs say the refspec doesn't help on that provider.
 
 ### Risks
 - GitLab job-token push varies by version; the result may be "needs a project access token".
@@ -949,7 +949,7 @@ The default, durable store: read history from and write to a ref in the customer
 - In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp location, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12; provisional until Spec 010 and Spec 006 phase 4 confirm it; fallback `--depth=1`) without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
 - In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
-- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
+- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`, project and repo percent-encoded), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
 - In: every history commit message carries `[skip ci]` (provisional until Spec 010 confirms it).
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).
