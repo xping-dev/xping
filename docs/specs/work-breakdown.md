@@ -519,27 +519,34 @@ Pure IO module used by `check`, `--local`, batch mode and the fingerprint codemo
 Find test methods in C# files and read their identity inputs, from syntax trees only.
 
 ### Scope
-- In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
-- In: emit the identity part of Spec 003 facts.
-- In: the **identity scan** (Q12 amendment): parse every tracked file Spec 011's classifier calls a test (§6) once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
-- Out: assertion/timeout/skip/mock extraction (Specs 013–016).
+- In: detect tests for xUnit (v2/v3), NUnit, MSTest by attribute name (a reviewable data table, incl. well-known extension attributes such as `SkippableFact`); build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name and the `// xping:fp` comment marker; resolve inheritance to concrete classes across files (base names in C#'s lookup order, unique and in scope, else not followed).
+- In: emit the identity part of Spec 003 facts, plus each test's span, body tokens and inline suppressions (no other spec owned them for C#).
+- In: the **identity scan** (Q12 amendment): parse every tracked or untracked-not-ignored file Spec 011's classifier calls a test (§6), from the working tree, once per `record`/`check` that has TRX or JUnit inputs, and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests, unfingerprinted tests included so ambiguity is seen), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
+- Out: assertion/timeout/skip/mock extraction (Specs 013–016); disabled tests (Spec 015); wiring into commands (Specs 038, 040).
+- Detailed spec: [`core/012-csharp-test-discovery.md`](core/012-csharp-test-discovery.md).
 - Starting point: `CSharpTestAnalyzer` stub.
 
 ### Dependencies
 002, 003, 009, 011.
 
 ### Architectural decisions
-- Framework detection by attribute names only (no references), matching the by-name rule.
-- Fingerprints are read from string literals only. A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets the diagnostic "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
+- Framework detection by attribute names only (no references), matching the by-name rule. `[Theory]` is NUnit only with an NUnit signal in the file.
+- Fingerprints are read from plain string literals only (the value appears verbatim in the source). A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets XPD026 "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
+- Preprocessor symbols (provisional until Spec 009): parse with none, and again with every symbol the file's `#if`s name; a test active in either tree counts. Files with syntax errors are not analyzed.
+- `FingerprintEntry.Fingerprint` becomes nullable (Spec 002 §6.3), so an unfingerprinted declaration of the same run name makes it ambiguous.
+- Diagnostics (XPD007, XPD026) only for the new side of changed files; the scan reports only XPD027 (files skipped or unparsable).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Fixture suite with one file per framework and per edge case in pre-spec §7; FQNs match the JUnit/TRX names from Spec 002 fixtures.
+- Scanning Spec 002's `samples/identity/` sources gives every recovered `cases.json` run name its declaring FQN (overloads: two entries, so no fingerprint).
+- Fixture suite in `samples/discovery/` with one folder per framework and per edge case in pre-spec §7 (fingerprints, markers, cross-file and ambiguous inheritance, `#if`, parse errors).
+- The analyzer reproduces the identity part, span, body and suppressions of every C# `samples/facts/` fixture.
 
 ### Risks
-- Custom test attributes (`[SkippableFact]`, project-specific `[IntegrationTest]`) are missed. Extra names in config are not in config v1 (Spec 005 §6.7); add the key when a team asks.
+- Custom test attributes (project-specific `[IntegrationTest]`) are missed. Extra names in config are not in config v1 (Spec 005 §6.7); add the key when a team asks.
+- Base classes the scan can't see (packages, project-level `<Using>`) leave inherited tests FQN-keyed.
 
 ### Why separate
 It is the identity half of the analyzer; extraction specs build on its test list.
@@ -1358,7 +1365,7 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 ### Scope
 - In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Reads the base `.xping.yml` for `ConfigSides.ForPullRequest` (Spec 005 §10): a base commit that isn't present after deepening is exit 2, never read as "no file". Time budget tracking per stage.
 - In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
-- In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012), rules 2 s, posting 3 s (27 s).
+- In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012, which runs only when TRX or JUnit inputs are present), rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
 - Starting point: `CheckCommand` stub (options exist).
 
@@ -1423,11 +1430,11 @@ Different input selection and UX from CI mode; agent-facing.
 Append a default-branch run to history.
 
 ### Scope
-- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; one run file per job, so several jobs can record the same commit (Q25); group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure.
+- In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; one run file per job, so several jobs can record the same commit (Q25); group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure. With TRX or JUnit inputs, build the fingerprint lookup first (Spec 012 §9: `TestFiles`, the scanners, `FingerprintLookup.From`), using the `analysis` config at `HEAD`.
 - Starting point: `RecordCommand` stub.
 
 ### Dependencies
-006, 008, 020/021, 023, 024, 026.
+006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026.
 
 ### Complexity
 S

@@ -109,8 +109,9 @@ Three options, measured on the repos with `#if` in test files:
 - **P1, no symbols.** Fastest; loses the tests counted in C6.
 - **P2, symbols per target framework.** Read `<TargetFramework>`/`<TargetFrameworks>` and `<DefineConstants>` from the test project and the `Directory.Build.props` files above it (text only, no MSBuild evaluation), derive the SDK's framework symbols (`NET8_0`, `NET8_0_OR_GREATER`, `NETCOREAPP`, …), add `DEBUG` and `TRACE` (tests usually run in Debug), parse once per framework, and take the union of tests by FQN. Costs one parse per framework.
 - **P3, P2 with only the newest framework.** One parse; loses tests that only exist for older frameworks.
+- **P4, two-pass union** (Spec 012 §3.2's provisional default). Parse with no symbols; for a file with `#if`/`#elif`, parse again with every symbol its conditions name defined; take the union of tests by span. Needs no project files, so the pure analyzer contract holds. Loses middle `#elif` branches.
 
-§11 gives, for each option, the tests lost (split as in C6, so a symbol P2 can't see, such as one set only in a CI build, shows up) and the time cost, and picks one for Spec 012. A test that differs between frameworks (an assertion present in one only) is reported, not resolved here.
+§11 gives, for each option (P1–P4), the tests lost (split as in C6, so a symbol P2 can't see, such as one set only in a CI build, shows up) and the time cost, and picks one for Spec 012. A test that differs between frameworks (an assertion present in one only) is reported, not resolved here.
 
 ## 9. Semantic cost (one repo)
 

@@ -187,7 +187,7 @@ A test carries its fingerprint in a **marker**. There are two kinds, read in thi
 
 **1. Native marker** (attribute, annotation, decorator), where the language has one.
 
-- **.NET:** an attribute matched by name, never by type (no SDK reference). After dropping a `global::` prefix and any namespace or alias qualifier, the name must be one of `TestFingerprint`, `TestFingerprintAttribute`, `XpingFingerprint`, `XpingFingerprintAttribute` (the SDK's), ordinal. Its value is the first constructor argument, a string literal (Spec 012). `FingerprintAttributes.IsMatch(string)` is the one implementation; Spec 012 (Roslyn), Spec 070 (metadata) and the SDK call it.
+- **.NET:** an attribute matched by name, never by type (no SDK reference). After dropping a `global::` prefix and any namespace or alias qualifier, the name must be one of `TestFingerprint`, `TestFingerprintAttribute`, `XpingFingerprint`, `XpingFingerprintAttribute` (the SDK's), ordinal. Its value is the first constructor argument, a plain string literal (Spec 012 §6.1). `FingerprintAttributes.IsMatch(string)` is the one implementation; Spec 012 (Roslyn), Spec 070 (metadata) and the SDK call it.
 - Java annotations and Python decorators are defined by their analyzer specs (072, 073), matched by name the same way.
 
 **2. Comment marker**, the fallback for every language. It needs no code at run time, so it also suits languages with no native marker (JS/TS, Go, Ruby) and teams that don't want one.
@@ -202,7 +202,7 @@ it('adds an item to the cart', () => { … });
 - **Readers:** `FingerprintMarkers.ParseComment(string commentText)` is the one parser for the comment text. It takes the whole comment, delimiter included (`// xping:fp …`), and returns the normalized value or null. Which syntax node is "the test" (`it(…)`, `test(…)`, `def test_…`, `func Test…`, a C# method) is each analyzer's job (Specs 012, 072–074).
 - **Runtime:** the SDK can't see comments. In .NET prefer the attribute; a comment-only .NET test is still keyed by fingerprint through the source scan (§6.3).
 
-**Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(native, comments)` implements this, so every analyzer applies it alike. It returns `FingerprintResolution(string? Fingerprint, bool Conflict)`.
+**Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). Two native markers with different values are a conflict with no fingerprint, whatever the comments say (Spec 012 §6.3). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(natives, comments)` implements this, so every analyzer applies it alike. It returns `FingerprintResolution(string? Fingerprint, bool Conflict)`.
 
 **Writers.** `xping fingerprint add` (Spec 042) writes the native marker where the language has one and the project has the attribute class, and the comment marker otherwise.
 
@@ -215,12 +215,14 @@ public interface IFingerprintLookup
 {
     // runName: the canonical FQN the result reported (§4); implementations compare its open form
     // (TestNames.Open). hasCaseId: whether the result gave a case ID (§5).
-    // Null when the test has no fingerprint, isn't known, or the join is unsafe.
+    // Null when the test isn't known or the join is unsafe; an entry's Fingerprint is null when the test has none.
     FingerprintEntry? Find(string runName, bool hasCaseId);
 }
 
-public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
+public sealed record FingerprintEntry(string? Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
 ```
+
+- `Fingerprint` is null for a test without one. Producers give entries for **every** test, fingerprinted or not (Spec 012 §9.4): otherwise a run name declared twice, once without a fingerprint, would look unambiguous and lend the fingerprint to both. An entry without one still gives the result its declaring name.
 
 - **An ambiguous run name gets no fingerprint.** The scan covers the whole repo and the key has no assembly, so one run name can have several entries: two test projects with the same FQN, or NUnit overloads. `Find` then returns null and the test is FQN-keyed (which those tests share anyway, §3). A wrong fingerprint would mix two histories; no fingerprint only loses the rename-proofing.
 - `hasCaseId` guards the join (§4.3 step 5): an entry whose `IsParameterized` differs from it gives null.
@@ -351,7 +353,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Decided 2026-11-30:** TRX and JUnit runs get fingerprints from a source scan in `record`/`check` (§6.3, Q12 amendment).
 - **The §4 and §5 grammar is proven against `samples/identity/`** (phase 2). The captures changed three rules: xUnit v2's `???` argument name (§5.1), apostrophes in custom names (§5.1) and the escaping `TestNames.FromResult` needs (§4.3). The committed reports are excerpts (§10); Specs 020 and 021 capture full reports if their parsers need more than the identity attributes.
 - **xUnit v3 converts an argument with the current culture before printing it.** `[InlineData("10.5")]` for a `decimal` parameter is `10.5` in en-US and `105` in de-DE: a different argument, so a different case. Nothing to fix in the name rules.
-- **The fingerprint lookup trusts Spec 012** to resolve inherited tests syntax-only (one entry per concrete class, base classes found by name across files). Two base classes with the same name in different namespaces must give no entry rather than a guessed one; Spec 012 owns that rule.
+- **The fingerprint lookup trusts Spec 012** to resolve inherited tests syntax-only (one entry per concrete class, base classes found by name across files). Two base classes with the same name in different namespaces must give no entry rather than a guessed one; Spec 012 §7.3 owns that rule.
 - The lookup joins on the run name, so a test whose results show only a custom display name (no recoverable method name) can't be joined and stays FQN-keyed by whatever §4 recovers.
 - A JUnit file that repeats one testcase for two distinct cases reads as retries; §7 can't see that collision.
 - **MSTest outside the invariant culture.** MSTest formats numbers and dates with the current culture and separates arguments with a bare `,`, so a de-DE run (`Doubles (10,5)`) can't be read back to the en-US case (`Doubles (10.5)`). Its case IDs are per culture: a culture change splits per-case history once. Worse, within one non-invariant culture two cases can print alike: de-DE `(1.5, 2)` and `(1, 5.2)` are both `(1,5,2)`. In one run that is a collision (§7, demoted); if one case is removed and the other added between runs, their histories mix. Accepted: it needs adjacent numeric arguments, a non-invariant culture and that exact swap; teams can avoid it by running MSTest under the invariant culture or with the SDK. The coarse alternative (demote every MSTest method with digits on both sides of a `,`) would cost per-case history for most MSTest data rows, en-US included. xUnit (named arguments) and NUnit (always invariant) are not affected.

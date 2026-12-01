@@ -53,7 +53,7 @@ side:           analysis, notAnalyzedReason?, tests[]
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
-- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, the non-literal fingerprint diagnostic from Spec 012, XPD008 for a side that wasn't analyzed).
+- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, XPD026 for a non-literal fingerprint from Spec 012, XPD008 for a side that wasn't analyzed).
 - **Diagnostic JSON**: `Xping.Core/Diagnostics/Diagnostic` written as `{ code, severity, message, file?, line? }`, severity `info | warning | error`. In `fileFacts.diagnostics`, `file` is never written: it is the file's `path`. `changeSetFacts.diagnostics` holds diagnostics not tied to one file, and writes `file` when there is one.
 
 ### 3.2 Test facts
@@ -166,7 +166,7 @@ A test that stopped being a test but is still in the file. It has `disabled { ho
 | `how` | When |
 |---|---|
 | `commentedOut` | A comment block that parses as a test declaration. |
-| `preprocessor` | A test declaration inside a region compiled out (`#if false`, an undefined symbol the analyzer knows is never defined). |
+| `preprocessor` | A test declaration inside a region compiled out under every symbol set the analyzer parses with (`#if false`, `#if A && !A`; Spec 012 §3.2). |
 | `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. |
 
 `attributeRemoved` is the one fact that needs the other version: the analyzer gets the file pair (§4) for this reason. Everything else is read from one side.
@@ -261,7 +261,7 @@ public void Refunds() { … }
 |---|---|---|---|
 | XPD008 | `FileNotAnalyzed` | warning | One side of a test file wasn't analyzed (§3.1). Names the file, the side and the reason. Its tests get no findings. |
 
-Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is allocated by Spec 012.
+Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is XPD026, Spec 012's.
 
 ## 9. Fixtures (`samples/facts/`)
 
