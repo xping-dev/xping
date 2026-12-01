@@ -9,3 +9,7 @@ coverage:
       default:
         target: auto    # compare against the base commit
         threshold: 1%   # overall coverage may drop by at most 1%
+
+# No PR comment: the status checks carry the result, and the comment
+# triggers a GitHub notification email on every PR.
+comment: false
