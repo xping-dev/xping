@@ -409,8 +409,8 @@ Three adapters and four commands depend on it; it can be fixed now while adapter
 The pre-spec names Roslyn performance the biggest technical risk (§11.5). Specs 002 and 003 already assume syntax-only analysis; confirm it fits the budget and count where it falls short.
 
 ### Scope
-- In: time-boxed (≤ 3 days) harness, outside `src/` and the solution (`spikes/009-roslyn-perf/`): parse test files with syntax trees only on 4 public .NET repos covering xUnit/NUnit/MSTest, fluent assertions, Moq/NSubstitute, a ≥ 20 000-test repo and a product-shaped one. Cold process, 2 CPUs, published like the CLI.
-- In: both sides of Q24's typical PR (15 test files) plus the identity scan over every test file (Q12 amendment); real PRs replayed from local git history for the size distribution.
+- In: time-boxed (≤ 3 days) harness, outside `src/` and the solution (`spikes/009-roslyn-perf/`): parse test files with syntax trees only on 4–5 public .NET repos (spec §3) covering xUnit/NUnit/MSTest, fluent assertions, Moq/NSubstitute, a ≥ 20 000-test repo and a product-shaped one. Cold process, 2 CPUs, published like the CLI (`Xping.Cli.csproj` settings).
+- In: both sides of Q24's typical PR (15 test files, 25 production files) plus the identity scan over every test file (Q12 amendment); real PRs replayed from local git history for the size distribution.
 - In: a census of patterns syntax can't resolve (`using static`, global usings and aliases, cross-file helpers, non-literal timeouts, same-named types, tests under `#if`); a preprocessor-symbol policy for Spec 012; the cost of a semantic model for changed files on one repo (input for Spec 071).
 - In: written decision record with numbers.
 - Out: production code; precision (Spec 065); binlog reading.
@@ -511,7 +511,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 ### Scope
 - In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
 - In: emit the identity part of Spec 003 facts.
-- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038) and must stay inside it on a 20 000-test repo (measured by Spec 009).
+- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
 - Out: assertion/timeout/skip/mock extraction (Specs 013–016).
 - Starting point: `CSharpTestAnalyzer` stub.
 
