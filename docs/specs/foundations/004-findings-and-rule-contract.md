@@ -375,7 +375,7 @@ XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` a
 
 The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles, runner slowdown) are Spec 025's pure functions over a `TestBaseline`, not fields here.
 
-### 7.5 `PullRequestText` (owner: Spec 008)
+### 7.5 `PullRequestText` (owners: Spec 008 for title and description, Spec 011 for commit messages)
 
 ```csharp
 public sealed record PullRequestText(string? Title, string? Description, IReadOnlyList<string> CommitMessages);
