@@ -57,4 +57,16 @@ Redaction is best effort. It can't know your CI's own masked values, which is wh
 
 The list is fixed in code (`Xping.History.Projection.SecretRedaction`). New patterns may be added in a minor release.
 
+## Size
+
+Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](../specs/decisions/spec-006-history-size.md)):
+
+| What | Size |
+|---|---|
+| `check` in CI (blobless partial fetch) | ~2.6 MB downloaded |
+| Shallow clone of the branch (`--depth=1`) | ~121 MB |
+| A full clone of the branch, per year of history | up to ~2.75 GB |
+
+The last number is an upper bound. Keep developer clones off the branch with the negative refspec `xping init` prints.
+
 TODO(spec 006 phase 3): stats files, the fold, and how to query history.

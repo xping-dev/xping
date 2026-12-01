@@ -5,9 +5,8 @@ namespace Xping.History.Stores;
 
 /// <summary>
 /// A consistent read-only view of a history at one point in time (Spec 006 §11). Every read sees
-/// one state; changes after it was opened aren't visible.
+/// one state; changes after <see cref="IHistoryStore.OpenAsync"/> aren't visible.
 /// </summary>
-/// <remarks>TODO(spec): Spec 006 phase 4 adds <c>IHistoryStore</c>, which opens it, and the contract suite.</remarks>
 public interface IHistorySnapshot
 {
     /// <summary>Opaque; a commit SHA for git.</summary>

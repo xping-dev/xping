@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+namespace Xping.History.Stores;
+
+/// <summary>
+/// Where a history lives (Spec 006 §11). The store moves bytes; <c>HistoryJson</c> (de)serializes.
+/// Every implementation passes the shared contract suite (<c>HistoryStoreContract</c>). No method
+/// edits a run file. Errors other than the two results (network, permissions) are exceptions whose
+/// message never contains a credential.
+/// </summary>
+public interface IHistoryStore
+{
+    /// <summary>Opens a consistent read-only view at one point in time.</summary>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The snapshot; null when there is no history.</returns>
+    Task<IHistorySnapshot?> OpenAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds one run file, atomically: a reader sees the whole file or nothing. Never overwrites, and
+    /// doesn't compare content. Concurrent appends of different paths all land: the store retries
+    /// internally. Creates <c>meta.json</c> when the history doesn't exist.
+    /// </summary>
+    /// <param name="path">A run file path, under <c>runs/</c>.</param>
+    /// <param name="content">The file's bytes.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns><see cref="AppendResult.AlreadyExists"/> when the path exists, whatever its content.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> isn't a file under <c>runs/</c>.</exception>
+    Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes <c>stats/</c> files and deletes <c>runs/</c> files as one atomic change. Runs appended
+    /// after <paramref name="basedOn"/> are kept. Deleting a missing path is not an error.
+    /// </summary>
+    /// <param name="basedOn">The snapshot the compaction was planned on, opened from this store.</param>
+    /// <param name="changes">
+    /// The changes by path: a <c>stats/</c> file with its content, or null to delete it; a
+    /// <c>runs/</c> file with null to delete it.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the commit.</param>
+    /// <returns>
+    /// <see cref="CompactResult.Conflict"/>, changing nothing, when any <c>stats/</c> file differs from
+    /// <paramref name="basedOn"/>: another compaction won.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// A change other than a <c>stats/</c> write or delete or a <c>runs/</c> delete, or a snapshot not
+    /// opened from this store.
+    /// </exception>
+    Task<CompactResult> CommitCompactionAsync(
+        IHistorySnapshot basedOn,
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>What <see cref="IHistoryStore.AppendRunAsync"/> did.</summary>
+public enum AppendResult
+{
+    /// <summary>The run file was added.</summary>
+    Added,
+
+    /// <summary>The path already existed; nothing was written.</summary>
+    AlreadyExists,
+}
+
+/// <summary>What <see cref="IHistoryStore.CommitCompactionAsync"/> did.</summary>
+public enum CompactResult
+{
+    /// <summary>Every change was applied.</summary>
+    Committed,
+
+    /// <summary>A <c>stats/</c> file changed since the snapshot; nothing was applied.</summary>
+    Conflict,
+}
