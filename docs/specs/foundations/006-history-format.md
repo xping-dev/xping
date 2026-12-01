@@ -106,7 +106,7 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | `aliases` | | §8.1. |
 | `tests` | yes | §5.2, sorted by `key`, then `target` (absent first). May be empty. |
 
-**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`) It refuses, writing nothing, when no start time is set, when `JobAttempt` is empty or whitespace, or when `commitSha` isn't valid hex (§5.4); see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `RecordedAt`, `Backfilled` and `FailureMessages`. The session schema is unchanged.
+**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`). The `run` block is the first session's that has one with a `runId`. It refuses, writing nothing, when no session has a `run` block with a `runId`, when `commitSha` isn't valid hex (§5.4), when `JobAttempt` is empty or whitespace, or when no start time is set; see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `Producer`, `RecordedAt`, `Backfilled`, `FailureMessages` and `StoredAliases` (the pairs already in `state.aliases`, left out of `aliases`, §8.1; empty when the history couldn't be read). Sessions without an `environment` block key as `default`. The session schema is unchanged.
 
 Never written: failure message, stack trace, display name, source file and line, assembly, runner name, custom properties, session IDs. A test checks the projection against the sensitive list of Spec 001 §3.9 (§14).
 
@@ -121,7 +121,7 @@ The projection takes the job's sessions (after Spec 023's assembly) and:
 5. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
 6. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
 7. Copies `timeoutBudget` from the last attempt.
-8. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3).
+8. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded to 0.01 ms (§2); a negative one, or one over the 1e14 bound, is left out as unknown.
 
 ### 5.3 Failure message excerpt
 
@@ -138,7 +138,7 @@ Patterns, case-insensitive where it says so, applied in this order:
 | `-----BEGIN [A-Z ]*PRIVATE KEY-----` up to the matching `END` line or end of text | PEM keys |
 | `://[^/\s:@]+:[^/\s@]+@` → `://<secret>@` | Credentials in URLs |
 | `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers, also after a key (`token: Bearer …`); runs before the `key=value` row, which would otherwise mask only the word `Bearer` |
-| `(?i)[A-Za-z0-9_]*(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`, `accessToken:`) |
+| `(?i)(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`, `accessToken:`) |
 | `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
 | `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
 | `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |
@@ -446,8 +446,8 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `OversizedFilesAreInvalid` / `WritersRefuseFilesReadersWouldReject` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
 - Projection (phase 2):
   - `PlantedSecretsPathsAndMachineNamesNeverReachTheRunFile` (a session full of them: messages, stack traces, runner name, display names, source paths; the run file contains none)
-  - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs`
-  - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
+  - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs` / `ALongWordRunIsRedactedInLinearTime`
+  - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `TheRunBlockIsTheFirstWithARunId` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
   - `ASinglePassingAttemptHasNoAttemptsList` / `AFailedTestHasNoDuration`
   - `StartedAtIsTheJobStartThenRunStartThenSessionsNeverTheClock` / `ARetryThatPassesIsInOrderAfterTheFailedAttempt` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced` / `ACommitShaThatIsNotHexIsRefused` / `AnEmptyJobAttemptIsRefused` / `NoStartTimeIsRefused`
 - Fold (phase 3):
@@ -475,7 +475,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `HistoryProducer`, `StatsState`, `FoldedRun`, `AliasRecord`, `AliasStatus`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. The environment, timeout budget and signature are Session's `SessionEnvironment`, `TimeoutBudget` and `FailureSignature`; the writer never writes `runner.name`, and the schema refuses a file that has it. |
 | `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
 | `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
-| `Xping.History/Projection` | `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)` → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoStartTime`, `InvalidJobAttempt`, `InvalidCommitSha`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
+| `Xping.History/Projection` | `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)` → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
 | `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan`, `AliasResolution`, `HistoryOptions` (window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
 | `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
