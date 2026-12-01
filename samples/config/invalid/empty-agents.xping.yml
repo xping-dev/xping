@@ -1,0 +1,4 @@
+# expect: 4:11 policy.agents sets nothing
+schemaVersion: "1.0"
+policy:
+  agents: {rules: {}}

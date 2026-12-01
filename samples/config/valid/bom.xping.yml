@@ -1,0 +1,4 @@
+﻿# Starts with a UTF-8 byte order mark, which is accepted.
+schemaVersion: "1.0"
+capture:
+  rerunCommand: dotnet test --filter "FullyQualifiedName~{name}"

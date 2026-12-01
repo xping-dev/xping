@@ -1,0 +1,4 @@
+# expect: 4:12 explicit tags such as '!!str' aren't supported
+schemaVersion: "1.0"
+policy:
+  default: !!str warn

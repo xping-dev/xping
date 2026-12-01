@@ -9,10 +9,17 @@ namespace Xping.Core.Diagnostics;
 /// </summary>
 /// <param name="Code">The code, from <see cref="DiagnosticCodes"/>.</param>
 /// <param name="Severity">How bad it is.</param>
-/// <param name="Message">What happened, for a person.</param>
+/// <param name="Message">What happened, for a person. Never carries the location.</param>
 /// <param name="File">The input it is about, when there is one.</param>
-/// <param name="Line">The line in <paramref name="File"/>, when known.</param>
-public sealed record Diagnostic(string Code, DiagnosticSeverity Severity, string Message, string? File = null, int? Line = null);
+/// <param name="Line">The line in <paramref name="File"/>, 1-based, when known.</param>
+/// <param name="Column">The column on <paramref name="Line"/>, 1-based, when known.</param>
+public sealed record Diagnostic(
+    string Code,
+    DiagnosticSeverity Severity,
+    string Message,
+    string? File = null,
+    int? Line = null,
+    int? Column = null);
 
 /// <summary>How bad a <see cref="Diagnostic"/> is.</summary>
 public enum DiagnosticSeverity

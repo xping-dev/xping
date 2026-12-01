@@ -1,0 +1,5 @@
+# expect: 4:13 path pattern 'legacy/' ends with '/'; write 'legacy/**'
+schemaVersion: "1.0"
+overrides:
+  - paths: ["legacy/"]
+    policy: {default: info}

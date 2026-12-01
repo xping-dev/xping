@@ -1,0 +1,7 @@
+# A newer minor: keys this Xping doesn't know are ignored with a warning (XPD010).
+schemaVersion: "1.4"
+policy:
+  default: warn
+  futureKey: true
+newSection:
+  anything: [1, 2]

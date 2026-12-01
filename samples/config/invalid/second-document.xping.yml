@@ -1,0 +1,4 @@
+# expect: 3:1 a second YAML document isn't allowed
+schemaVersion: "1.0"
+---
+schemaVersion: "1.0"

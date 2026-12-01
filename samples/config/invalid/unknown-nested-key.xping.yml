@@ -1,0 +1,4 @@
+# expect: 4:3 unknown key 'defualt' in policy; did you mean 'default'?
+schemaVersion: "1.0"
+policy:
+  defualt: warn

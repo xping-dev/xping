@@ -1,0 +1,2 @@
+# expect: 2:1 the file must be a mapping of keys, not a list
+- schemaVersion: "1.0"
