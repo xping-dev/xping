@@ -481,29 +481,34 @@ Needs real provider accounts, not code; output is a decision others depend on.
 Produce the list of changed files and both versions of each file, cheaply, on shallow clones.
 
 ### Scope
-- In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
-- In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
-- In: resolving Spec 008's `DiffBase` (a SHA, or only a target ref on Azure DevOps) to a merge base; checking the provider's `CommitSha` against `HEAD`.
-- In: commit messages in the diff range (Q28), in CI and `--local`, for Spec 004's `PullRequestText` (Spec 008 gives only the PR title and description).
-- In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → pipeline/test-config/build → snapshot → `analysis.tests` → production → other. The built-in test rule names only source files in an analyzed language, never by folder alone, so a snapshot is never a built-in test.
-- Out: analysis of contents.
+- In: base selection (a PR or merge-queue run with no base is exit 2, never an empty diff): `--base`, else the provider's merge commit's first parent (GitHub and Azure DevOps PR merges, GitLab merged results), else Spec 008's `DiffBase` (a SHA, or only a target ref on Azure DevOps); then `git merge-base`, deepening a shallow CI clone in three bounded rounds (100, 400, 1 600 commits), else exit 2 with a checkout hint. The merge base is the base side of files, base config (Spec 005 §10) and `inputs.base.sha`. Checking the provider's `CommitSha` against `HEAD` (warning, HEAD wins).
+- In: one `git diff --raw -z` with rename detection, no copy detection (a copy is an add; Spec 003's `copied` status goes); file status (added, modified, deleted, renamed); a rename across languages split into delete + add; symlinks, submodules and mode-only changes dropped; blob contents in one `git cat-file --batch`.
+- In: local mode (Q21): every tracked change since the merge base with `origin/<default>` (from `origin/HEAD`) or `--base`, plus untracked files classified as tests; gitignored files never. No fetch in local or batch mode.
+- In: commit messages in the diff range (Q28), in CI and `--local`, for Spec 004's `PullRequestText` (Spec 008 gives only the PR title and description): up to 250, no merges, oldest first.
+- In: classification of files: language by extension; built-in test (analyzed language + test folder segment or test file name), pipeline, test-config and build files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → pipeline/test-config/build → snapshot → `analysis.tests` → production → other, from the base side's `analysis`. The built-in test rule names only source files in an analyzed language (a registered analyzer's), never by folder alone, so a snapshot is never a built-in test. A moved file takes the stricter role of its two sides. The same classifier serves the identity scan (Spec 012).
+- In: text only for files a stage reads (tests, production in analyzed languages, pipeline, test config, build); binary, over 1 MiB and over the 500-file cap get `SourceFilePair.Omitted` and analysis reports them as not analyzed (XPD008). BOM decoding, CRLF to LF.
+- In: one `GitRunner` in `Xping.Core/Git` (fixed config, no external diff or textconv, no prompts, timeouts); `GitWorkspace` and Spec 026 use it. XPD022–XPD025.
+- Out: analysis of contents; wiring into `check` (Spec 038).
+- Detailed spec: [`core/011-git-change-set.md`](core/011-git-change-set.md).
 
 ### Dependencies
-005 (path globs; can start with defaults).
+003, 004, 005 (path globs; can start with defaults), 008 (the `DiffBase` and `CommitSha` it reads).
 
 ### Architectural decisions
 - Shell out to `git` (pre-spec §9) — no libgit2.
-- Deepen strategy and its limit (time budget).
+- Deepen strategy (decided): three rounds by commit count, not time, so the result is reproducible; then exit 2.
+- `git merge-base` then `git diff M H` instead of `git diff --merge-base`: same diff, and the merge base's SHA is known.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Tests run against throwaway git repos created in the test (no network): renames, deletes, binary files, shallow clone with missing merge base, CRLF.
+- Tests run against throwaway git repos created in the test (no network, `file://` remotes): renames, deletes, binary files, shallow clone with missing merge base, a depth-1 PR merge checkout, CRLF, local mode.
 - Total time on a 40-file diff < 1 s locally.
 
 ### Risks
 - Huge diffs (generated files) blow the budget — a file cap skips the extra files with a diagnostic (Q24); git stage target 3 s.
+- Fetching by SHA is unverified on Azure Repos (Spec 048 checks).
 
 ### Why separate
 Pure IO module used by `check`, `--local`, batch mode and the fingerprint codemod.
@@ -516,7 +521,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 ### Scope
 - In: detect tests for xUnit (v2/v3), NUnit, MSTest: test attributes, test case sources, theory data; build FQN parts per Spec 002 (partial, nested, generic, file-scoped namespaces); read `[TestFingerprint]` by name; detect abstract base classes with tests (inheritance).
 - In: emit the identity part of Spec 003 facts.
-- In: the **identity scan** (Q12 amendment): parse every file under the test project globs once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
+- In: the **identity scan** (Q12 amendment): parse every tracked file Spec 011's classifier calls a test (§6) once per `record`/`check` and build the Spec 002 `IFingerprintLookup` (run name → fingerprint and declaring FQN, one entry per concrete class for inherited tests), so TRX and JUnit executions get fingerprint keys. Syntax only; counts in the analysis stage (Spec 038): inside its 10 s target on a typical repo, and within 1.5× (15 s) on a 20 000-test repo (measured by Spec 009).
 - Out: assertion/timeout/skip/mock extraction (Specs 013–016).
 - Starting point: `CSharpTestAnalyzer` stub.
 
@@ -1385,7 +1390,7 @@ Same verdict for agents and developers on their machine, from the working tree a
 ### Scope
 - In: inputs (Q21, decided):
   - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
-  - **Changes:** staged, unstaged and untracked files matching the test globs; gitignored files excluded.
+  - **Changes:** every tracked change since the merge base (committed, staged, unstaged), plus untracked files classified as tests; gitignored files excluded (Spec 011 §5).
   - **Current results:** the latest run only (newest session or newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
   - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`. Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).

@@ -49,7 +49,7 @@ fileFacts:      path, oldPath?, status, language, old?, new?, diagnostics[]
 side:           analysis, notAnalyzedReason?, tests[]
 ```
 
-- `status`: `added | modified | deleted | renamed | copied` (Spec 011's file status).
+- `status`: `added | modified | deleted | renamed` (Spec 011's file status; a copy is `added`, Spec 011 §5).
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
@@ -189,8 +189,8 @@ public sealed record SourceFilePair(
     string? OldText, string? NewText);
 ```
 
-- **One file pair per call**, so the caller can run files in parallel, apply the file cap (Q24) and time each one. The caller assembles `ChangeSetFacts` and orders it (§2).
-- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these.
+- **One file pair per call**, so the caller can run files in parallel and time each one. The change set applies the file cap (Q24, Spec 011 §7.3) through `Omitted`. The caller assembles `ChangeSetFacts` and orders it (§2).
+- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these. Spec 011 §7.2 adds `ContentOmitted? Omitted` (`notNeeded | binary | tooLarge | fileCap`) and `OmittedSides` (`old | new | both`): the omitted side's text is `null` and `Status` says which sides exist. `StaticAnalysis.ForOmitted`, which `Run` calls first, makes the omitted side(s) `notAnalyzed` (`tooLarge` → `tooLarge`, `fileCap` → `fileCap`, `binary` → `parseError`, `notNeeded` → `unsupportedLanguage`).
 - An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops. `StaticAnalysis.Run(analyzer, file, token)` does exactly this, so every caller isolates files the same way; `StaticAnalysis.NotAnalyzed(file, reason)` builds a file whose sides weren't analyzed (no old side for an added file, no new side for a deleted one), with one XPD008 per side.
 - Analyzers receive test files only (Spec 011 classifies). Production files are never analyzed.
 
@@ -287,7 +287,7 @@ What the hand-written spans cover, for Specs 012–016 to keep or correct: a tes
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
-| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted, renamed and copied files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; a `go` file kept as `unsupportedLanguage`. | — |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.

@@ -330,7 +330,7 @@ public sealed record ChangedFile(SourceFilePair File, FileRole Role);
 public enum FileRole { Test, Production, Snapshot, Pipeline, TestConfig, Build, Other }
 ```
 
-`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and `.xping.yml` (`analysis.*` globs). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths.
+`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and the base side's `.xping.yml` (`analysis.*` globs, Spec 011 §6). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths. Text is loaded for `Pipeline`, `TestConfig` and `Build` files, and for `Test` and `Production` files in an analyzed language (Spec 011 §7.1). Any other file has `File.Omitted = NotNeeded`; a binary, too large or capped side has its text `null` and `File.Omitted`/`File.OmittedSides` set (Spec 011 §7.2).
 
 ### 7.4 `IBaselineSource` (owner: Specs 006, 025)
 
@@ -381,7 +381,7 @@ The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbe
 public sealed record PullRequestText(string? Title, string? Description, IReadOnlyList<string> CommitMessages);
 ```
 
-Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`.
+Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`. `CommitMessages` is oldest first, at most 250, merges left out, each at most 8 192 UTF-16 code units (Spec 011 §8).
 
 ### 7.6 `IFingerprintSearch` (owner: Spec 033)
 
@@ -442,7 +442,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | "Verdict text vs evidence data" | `message` + `evidence[].text` vs `evidence[].data`. |
 | Gating `medium` findings (XP004, Spec 031) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
 | Finding order | Rules return findings in any order; `FindingOrder` (§5.1) sorts them. Rules must not depend on input order (§6.1, checked by §8). |
-| File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
+| File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it, for the roles a stage reads (Spec 011 §7.1); other files carry `Omitted`. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
 
 ## 10. Tests (`Xping.Core.Tests`)
 

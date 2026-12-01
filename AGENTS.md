@@ -10,7 +10,7 @@ Nothing is released yet. There is no compatibility contract: rename, reshape or 
 
 ## Hard rules
 
-- **No data leaves the customer environment.** No Xping service, no telemetry, no outbound calls except to the CI provider's own API. Never add an HTTP client for anything else.
+- **No data leaves the customer environment.** No Xping service, no telemetry, no outbound calls except to the CI provider's own API and git fetch/push with the repository the job runs for (the checkout's `origin`, Spec 011; the history branch, Spec 026). Never add an HTTP client for anything else.
 - **Deterministic.** No LLM calls, anywhere.
 - **No SDK dependency.** Never reference `Xping.Sdk.*`. The `[TestFingerprint]` attribute is matched by name, not by type.
 - **Not Native AOT, not trimmed.** Roslyn relies on reflection.
