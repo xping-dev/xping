@@ -35,7 +35,7 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
-| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
+| Order | Deterministic: files by path (ordinal), tests by `span.line`, then `name`, then span end (Spec 012 §8.4), list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
 | Unknown properties | Readers ignore them. |
 | Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
 
@@ -53,7 +53,7 @@ side:           analysis, notAnalyzedReason?, tests[]
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
-- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, the non-literal fingerprint diagnostic from Spec 012, XPD008 for a side that wasn't analyzed).
+- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, XPD026 for a non-literal fingerprint from Spec 012, XPD008 for a side that wasn't analyzed).
 - **Diagnostic JSON**: `Xping.Core/Diagnostics/Diagnostic` written as `{ code, severity, message, file?, line? }`, severity `info | warning | error`. In `fileFacts.diagnostics`, `file` is never written: it is the file's `path`. `changeSetFacts.diagnostics` holds diagnostics not tied to one file, and writes `file` when there is one.
 
 ### 3.2 Test facts
@@ -63,11 +63,11 @@ One entry per test **declaration** in one version of one file.
 | Field | Holds |
 |---|---|
 | `name` | The canonical name of the method where it is declared: Spec 002 §4 for .NET (`Namespace.Class.Method`, open generics in arity form), Spec 002 §4.5 for other languages (the run name as that language's JUnit reporters print it). The analyzer builds it with `TestNames.Build` or its language's equivalent; nothing here is language-specific. |
-| `concreteClasses` | For a test in an abstract or base class: the classes it runs on that are **declared in the same file**, each as the class part of a run name (`Acme.Tests.DerivedA`, closed generics as runners print them, `IntTests`; Spec 002 §4.3–§4.4), without the method. Spec 004's `DeclarationKeys` appends `.<method>` (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
-| `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, or not a literal (Spec 012). |
+| `concreteClasses` | For a test in an abstract or base class: the classes it runs on that are **declared in the same file**, each as the class part of a run name (`Acme.Tests.DerivedA`, `IntTests`; Spec 002 §4.3–§4.4; generic concrete classes are left out, since their run names carry type arguments the analyzer doesn't evaluate, Spec 012 §8.1), without the method. Spec 004's `DeclarationKeys` appends `.<method>` (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
+| `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, when two native markers disagree, or when a native marker is not a plain literal (Spec 012 §6). |
 | `parameterized` | `true` when the test takes cases (theory, `TestCase`, `DataRow`, `parametrize`, `it.each`). Absent otherwise. |
 | `framework` | `xunit | nunit | mstest | junit4 | junit5 | pytest | unittest | jest | vitest | mocha`. Open set. |
-| `span` | The whole declaration, attributes and marker comments included. Findings without an assertion point here (Spec 036). |
+| `span` | The whole declaration, attributes and marker comments (`xping:fp`, `xping:ignore` in the comment block directly above) included; Spec 012 §8.1 for C#. Findings without an assertion point here (Spec 036). |
 | `disabled` | §3.8. Absent for a live test. |
 | `skip` | §3.7. Absent when the test isn't skipped. |
 | `assertions` | §3.3, in source order. |
@@ -166,7 +166,7 @@ A test that stopped being a test but is still in the file. It has `disabled { ho
 | `how` | When |
 |---|---|
 | `commentedOut` | A comment block that parses as a test declaration. |
-| `preprocessor` | A test declaration inside a region compiled out (`#if false`, an undefined symbol the analyzer knows is never defined). |
+| `preprocessor` | A test declaration inside a region whose condition is false under every symbol assignment (`#if false`, `#if A && !A`; Spec 012 §3.2). |
 | `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. |
 
 `attributeRemoved` is the one fact that needs the other version: the analyzer gets the file pair (§4) for this reason. Everything else is read from one side.
@@ -261,7 +261,7 @@ public void Refunds() { … }
 |---|---|---|---|
 | XPD008 | `FileNotAnalyzed` | warning | One side of a test file wasn't analyzed (§3.1). Names the file, the side and the reason. Its tests get no findings. |
 
-Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is allocated by Spec 012.
+Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is XPD026, Spec 012's.
 
 ## 9. Fixtures (`samples/facts/`)
 

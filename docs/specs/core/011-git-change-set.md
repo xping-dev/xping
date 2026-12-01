@@ -171,7 +171,7 @@ The `analysis` section comes from the **base** side's config (Spec 005 §10): a 
 
 A renamed file has a base path too. Each side is classified on its own (§6.3), and the file takes the **stricter** of the two roles, in this ranking: `Test` (built-in or by `analysis.tests`) → `Pipeline`, `TestConfig`, `Build` (pipeline before test config before build) → `Snapshot` → `Production` → `Other`. The ranking differs from §6.3's order on purpose: there a snapshot glob must win over a `tests` glob for one path, here a test renamed into a snapshot path (`qa/CartChecks.cs` → `qa/CartChecks.verified.cs` with `tests: ["qa/**"]`) must stay a test. A test file moved to `src/`, or a workflow renamed out of `.github/workflows/`, keeps its stricter role, so XP003 and XP010 still see what left (Spec 005 §10: a test moved anywhere is still a test). Language comes from the head path (base path for a deleted file); §5 already split pairs whose languages differ.
 
-The same classifier serves Spec 012's identity scan over `git ls-files`, keeping the files whose role is `Test`.
+The same classifier serves Spec 012's identity scan over `git ls-files` (tracked and untracked-not-ignored files, Spec 012 §9.2), keeping the files whose role is `Test`.
 
 ## 7. Contents
 
