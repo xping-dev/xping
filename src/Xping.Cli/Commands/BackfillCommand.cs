@@ -22,9 +22,9 @@ internal static class BackfillCommand
 
         var command = new Command("backfill", "Import past default-branch test results from the CI provider into history.")
         {
-            since, maxRuns, CommonOptions.HistoryRef(), CommonOptions.DryRun(), CommonOptions.Config(),
+            since, maxRuns, CommonOptions.HistoryRef(), CommonOptions.DryRun(),
         };
-        command.SetAction(_ => NotImplemented.Report(context, "backfill"));
+        command.SetAction(parseResult => RepoConfig.TryLoad(context, out _) ?? NotImplemented.Report(context, "backfill"));
         return command;
     }
 }

@@ -107,6 +107,8 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
     - A finding from results (XP005) uses the execution key, with its case and concrete class.
   - `name`: for a facts finding, the facts `name`, which is the **declaring** name (Spec 003 §3.2). For a results finding, the run name (`IdentityKeys.RunName(fullyQualifiedName, concreteClass)`). `fingerprint` and `caseId` are copied when known.
   - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`". A merge has no single old name, so it never sets `previousName`: every change of one merge gives the same subject, whichever one a rule folds from.
+  - `DeclaringName` (C# only, not serialized, not part of the key or ID): the test's name in its declaring class, with no parameters and no case ID. The facts `name` for a facts finding, `identity.fullyQualifiedName` for a results finding. What a config `test` suppression matches (Spec 005 §6.2).
+  - `OnHead` (C# only, not serialized, not part of the key or ID): false only for a deleted test's subject (`TestChange.New` is null); true for every results finding. A suppression new in a PR doesn't apply to a test the PR deleted (Spec 005 §6.2).
   - `origin`: `facts | results`, which kind of key it is. `TestSubject.From(TestChange)` sets `facts` and `TestSubject.From(TestExecution)` sets `results`; these are the only constructors, so every rule fills a subject the same way.
 - **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
 

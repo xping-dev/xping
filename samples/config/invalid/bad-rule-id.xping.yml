@@ -1,0 +1,5 @@
+# expect: 5:5 'X1' is not a rule ID; write XP and three digits
+schemaVersion: "1.0"
+policy:
+  rules:
+    X1: block

@@ -1,0 +1,6 @@
+# expect: 5:1 duplicate key 'policy'
+schemaVersion: "1.0"
+policy:
+  default: warn
+policy:
+  default: block

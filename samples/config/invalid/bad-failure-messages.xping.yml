@@ -1,0 +1,4 @@
+# expect: 4:20 'full' is not a failure message mode; use none or excerpt
+schemaVersion: "1.0"
+history:
+  failureMessages: full

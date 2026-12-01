@@ -277,7 +277,7 @@ M
 
 ### Acceptance Criteria
 - Schema published under `schema/`, sample validates, invalid samples give exit code 2 with a clear message.
-- Reference page generated (feeds Spec 046).
+- Schema describes every property, so Spec 046 can generate the reference page.
 
 ### Risks
 - Resolved: the agent overlay's shape doesn't depend on Spec 050; it applies when Spec 050 says `agent`.

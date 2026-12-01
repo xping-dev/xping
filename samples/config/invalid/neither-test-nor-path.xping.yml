@@ -1,0 +1,5 @@
+# expect: 4:5 suppression has neither 'test' nor 'path'
+schemaVersion: "1.0"
+suppressions:
+  - rules: [XP003]
+    reason: neither

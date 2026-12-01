@@ -1,0 +1,4 @@
+# expect: 3:1 unknown key 'polcy' at the root; did you mean 'policy'?
+schemaVersion: "1.0"
+polcy:
+  default: warn

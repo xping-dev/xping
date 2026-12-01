@@ -38,8 +38,9 @@ public sealed partial class FactsFixtureTests
     }
 
     // No diagnostic code is tied to the change set rather than to one file yet; FactsJsonTests
-    // round-trip the property on an in-test document.
-    private static readonly string[] NotInFixtures = ["ChangeSetFacts.Diagnostics"];
+    // round-trip the property on an in-test document. Diagnostic.Column is for config errors
+    // (Spec 005 §8); analyzers report a line only.
+    private static readonly string[] NotInFixtures = ["ChangeSetFacts.Diagnostics", "Diagnostic.Column"];
 
     [Fact]
     public void TheFixturesUseEveryField()

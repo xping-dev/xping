@@ -1,0 +1,4 @@
+# expect: 3:9 anchors ('&name') aren't supported
+schemaVersion: "1.0"
+policy: &p
+  default: warn

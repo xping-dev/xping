@@ -1,0 +1,5 @@
+# expect: 5:5 'security' is not a category; use weakening, triage, fingerprint, review or pipeline
+schemaVersion: "1.0"
+policy:
+  categories:
+    security: info

@@ -1,0 +1,57 @@
+# Xping configuration (.xping.yml), every key shown.
+# Xping reads only the file at the repository root. Every key except schemaVersion is optional;
+# an unknown key or value is an error, so a typo can't silently switch blocking off.
+# Reference: docs/specs/foundations/005-config.md and schema/config.schema.json.
+schemaVersion: "1.0"
+
+# Levels, from least to most strict: off, info, warn, block.
+# block fails the check (exit code 1). On a pull request, the stricter of the base branch's and the
+# PR's own policy applies, so a PR can't lower the policy that checks it.
+policy:
+  default: warn            # every rule not named below; absent: each rule's own default
+  categories:              # weakening, triage, fingerprint, review, pipeline
+    fingerprint: info
+  rules:                   # rule IDs; beats categories and default
+    XP001: block           # assertion removed or weakened
+    XP004: block           # class under test mocked
+  agents:                  # pull requests opened by coding agents; can only raise levels
+    default: block
+
+# Path-scoped policy. The last entry whose paths match a finding's file applies.
+# Write general entries first, specific ones after.
+overrides:
+  - paths: ["legacy/**"]
+    policy:
+      default: info
+
+# Each suppression names rules, exactly one of test or path, and a reason.
+# test: a test's declaring name, or fp:<fingerprint>. Applies from the PR that adds it.
+# path: a file pattern. Applies only once merged.
+suppressions:
+  - rules: [XP003]
+    test: Shop.Tests.CheckoutTests.AppliesDiscount
+    reason: moved to the integration suite, see #412
+  - rules: [XP010]
+    path: .github/workflows/nightly.yml
+    reason: nightly job is allowed to continue on error
+
+# Test result files, used when the command line gives no --results.
+# Patterns are relative to the repository root; * stays within a folder, ** crosses folders.
+results:
+  - "**/TestResults/*.trx"
+
+# Execution history. On a pull request this section is read from the base branch.
+history:
+  ref: xping-history       # the branch history is kept on
+  retainDays: 90           # raw run files older than this are deleted by compact (1-3650)
+  window: 100              # runs kept per test per environment (10-10000)
+  failureMessages: none    # none or excerpt
+
+# File classification. On a pull request this section is read from the base branch.
+analysis:
+  tests: ["tests/**"]      # added to the built-in test detection; never removes a test
+  production: ["src/**"]   # production files among the rest; others are neither
+  snapshots: ["**/*.verified.*", "**/__snapshots__/**", "**/*.snap"]   # replaces the default
+
+capture:
+  rerunCommand: "npm test -- -t {name}"   # for test runners Xping doesn't know
