@@ -73,6 +73,7 @@ What `check` looked at. Specs 008 (provider context), 023 (results) and 026 (his
 |---|---|---|
 | `provider` | `gitHub \| gitLab \| azureDevOps` | Absent locally. Same values as session `run.provider` (Spec 001). |
 | `repository` | string | As the provider names it (`owner/name`, `group/sub/project`). |
+| `event` | `pullRequest \| mergeQueue \| push \| scheduled \| manual \| workflowRun \| other` | The kind of CI run (Spec 008 §3.2). Absent locally. |
 | `run` | `{ id, attempt? }` | CI run ID and run attempt. Absent locally. |
 | `pullRequest` | `{ number, baseBranch?, headBranch? }` | PR or MR. Absent on a non-PR run and locally. |
 | `base` | `{ sha, ref? }` | The diff base. Absent when no diff was made. |

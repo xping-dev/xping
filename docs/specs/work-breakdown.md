@@ -8,7 +8,7 @@
 
 The redesign is one pipeline (`diff + results + history → facts → rules → findings → policy → reporters`) plus a write path (`record`/`compact`) that keeps history in the customer's repo. Most of the risk sits in three places: **C# static analysis** (precision and speed), **test identity** (joining source, results and history), and **history on a git ref** (concurrency, provider quirks, security).
 
-The breakdown has **83 active specs** (Specs 045, 077 and 079 dropped; 080–086 added later and numbered at the end): 10 foundations, 18 core platform, 23 user-facing, 13 integrations, 5 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
+The breakdown has **82 active specs** (Specs 045, 077 and 079 dropped; 059 folded into 008; 080–086 added later and numbered at the end): 10 foundations, 18 core platform, 23 user-facing, 13 integrations, 4 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
 
 Three choices drive the split:
 
@@ -379,8 +379,9 @@ One contract for everything Xping needs from the CI environment, so `check`, `re
 - In: capability flags (can comment, can write summary, can push history).
 - In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
-- Out: per-provider implementations (Specs 047–049), refactor of existing code (Spec 059).
-- Starting point: `ICiProviderAdapter` stub, `IEnvironmentDetector`, `IPullRequestContextDetector`, `IVcsProvider`.
+- In (folded from Spec 059): env and event-file readers for all three providers, each in its own provider project; the old detectors (`IEnvironmentDetector`, `IPullRequestContextDetector`, `EnvironmentInfo`, `PullRequestContext`) deleted.
+- Out: the provider API calls (job start time, Azure DevOps default branch and PR text; Specs 047, 048), comment client, summary writer and push credentials (Specs 035, 036, 026), commit messages (Spec 011).
+- Detailed spec: [`foundations/008-provider-context.md`](foundations/008-provider-context.md). Context read from env and the GitHub event file only (pure); API lookups separate and opt-in per command; run kinds incl. merge queue and `workflow_run`; capabilities carry a reason; tokens from env only, never in the context.
 
 ### Dependencies
 001 (the `run` and `environment` shapes it fills).
@@ -390,14 +391,14 @@ One contract for everything Xping needs from the CI environment, so `check`, `re
 - How tokens are passed (env only; never on the command line, never logged — reuse `Redaction`).
 
 ### Complexity
-S
+M (S before Spec 059 was folded in)
 
 ### Acceptance Criteria
 - Contract documented; a fake adapter drives `check` tests.
 - Each field marked with which providers can fill it.
 
 ### Risks
-- GitLab/ADO lack a field (e.g. is-fork); contract must allow "unknown".
+- A provider lacks a field (default branch on Azure DevOps without the API); contract must allow "unknown", and history writes refuse on unknown.
 
 ### Why separate
 Three adapters and four commands depend on it; it can be fixed now while adapters come much later.
@@ -473,6 +474,8 @@ Produce the list of changed files and both versions of each file, cheaply, on sh
 ### Scope
 - In: `git diff --merge-base <base> <head>` with rename detection; file status (added, modified, deleted, renamed, copied); old and new content via `git show`; deepen shallow clones when the merge base is missing (bounded), clear error otherwise.
 - In: local mode: working tree + index + untracked files matching the test globs vs merge-base with `origin/<default>` or `--base` (Q21).
+- In: resolving Spec 008's `DiffBase` (a SHA, or only a target ref on Azure DevOps) to a merge base; checking the provider's `CommitSha` against `HEAD`.
+- In: commit messages in the diff range (Q28), in CI and `--local`, for Spec 004's `PullRequestText` (Spec 008 gives only the PR title and description).
 - In: classification of files: test vs production (by config globs and heuristics), language; pipeline files and test-config files for XP010 (Q27). Config globs fit into a fixed role order (Spec 005 §6.5): built-in test → pipeline/test-config/build → snapshot → `analysis.tests` → production → other. The built-in test rule names only source files in an analyzed language, never by folder alone, so a snapshot is never a built-in test.
 - Out: analysis of contents.
 
@@ -1748,11 +1751,11 @@ Different inputs (YAML, XML) and a different pattern list from the C# rules; its
 Fill the provider contract for GitHub Actions.
 
 ### Scope
-- In: context from `GITHUB_*` env and event payload (exists), PR title and body from the event file (no API call, Q28), fork detection, token scopes, comment client (exists), summary writer, history push credentials, run attempt.
+- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields); `IProviderApi`: job and run start time from the jobs API (`actions: read`, Spec 008 §6); comment client (exists), summary writer, history push credentials.
 - In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
 
 ### Dependencies
-008, 059.
+008.
 
 ### Complexity
 S
@@ -1772,11 +1775,11 @@ One adapter per provider keeps provider quirks isolated (module boundaries alrea
 Fill the provider contract for Azure Pipelines.
 
 ### Scope
-- In: context from `SYSTEM_*`/`BUILD_*` env; `System.AccessToken`; PR title and description via the PR API when a token is configured, otherwise absent (Q28); PR threads (exists); summary upload; history push with the writer credential (Q7).
+- In: verify Spec 008's Azure DevOps reader against recorded fixtures (its † fields: pool, runner type, run start); `IProviderApi` with `System.AccessToken`: job start time (timeline API), default branch (repository API), PR title and description (PR API), otherwise absent (Q28); PR threads (exists); summary upload; history push with the writer credential (Q7).
 - In: fork builds (no secrets, limited token by default): summary only, no comment (Q8).
 
 ### Dependencies
-008, 059.
+008.
 
 ### Complexity
 S
@@ -1796,10 +1799,10 @@ As 047.
 Fill the provider contract for GitLab CI.
 
 ### Scope
-- In: context from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION` (Q28); MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
+- In: verify Spec 008's GitLab reader (all fields from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION`, Q28) against recorded fixtures; MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
 
 ### Dependencies
-008, 059, 010.
+008, 010.
 
 ### Complexity
 S
@@ -2074,28 +2077,9 @@ Provider-specific IO, a follow-up after `capture`, not needed for the core verdi
 
 # 5. Migration / Refactoring Work
 
-## Spec 059: Split CI Detection Into Provider Projects
+## Spec 059: ~~Split CI Detection Into Provider Projects~~ — Folded into Spec 008
 
-### Purpose
-Move GitHub/GitLab/ADO detection out of `Providers.Abstractions` behind the Spec 008 contract (migration plan §7, Phase 3 deviation).
-
-### Scope
-- In: move detectors and env parsing into each provider project; `Abstractions` keeps interfaces, composite and shared helpers; tests follow.
-
-### Dependencies
-008.
-
-### Complexity
-M
-
-### Acceptance Criteria
-- `ModuleBoundaryTests` pass; no provider-specific code left in Abstractions; all migrated tests pass.
-
-### Risks
-- `EnvironmentDetector` calls concrete detectors directly — needs inversion.
-
-### Why separate
-Pure refactor; must land before adapters 047–049 to avoid merge churn.
+Folded into [Spec 008](foundations/008-provider-context.md) as its phase 2 (2026-12-01). Spec 008 rewrites the same detectors into `ProviderContext` readers, so moving them first and rewriting them after would touch the code twice. The number is not reused.
 
 ## Spec 060: Repurpose the Triage Engine for XP005
 
@@ -2255,7 +2239,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** every later spec can be built against fixtures.
 
 ### M1 — Engine in Batch Mode (weeks 2–5)
-- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 059, 062.
+- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 062.
 - **Deliverables:** `xping analyze` over local clones produces findings JSON for XP001–XP004; precision fixtures; text and JSON reporters.
 - **Exit:** batch mode runs on the demo repo and on 3 real OSS repos.
 
@@ -2296,7 +2280,7 @@ After M0, five streams can run at the same time because each codes against a con
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
-| E. Output & providers | {034, 035, 036, 037} in parallel; 059 → {047, 048, 049}; 050 | 007, 008 |
+| E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 
 Also parallel at any time: 046, 062, 063, 064, 066, 061.
 
