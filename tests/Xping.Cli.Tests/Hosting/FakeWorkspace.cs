@@ -10,7 +10,11 @@ internal sealed class FakeWorkspace(string currentDirectory, string? repoRoot = 
 {
     public string CurrentDirectory { get; } = currentDirectory;
 
-    public string? FindRepoRoot() => repoRoot;
+    /// <summary>Gets or sets a git failure every git call throws, as <see cref="GitWorkspace"/> does.</summary>
+    public string? GitFailure { get; init; }
 
-    public IReadOnlyList<string> TrackedConfigFiles(string repoRoot) => tracked;
+    public string? FindRepoRoot() => GitFailure is null ? repoRoot : throw new WorkspaceException(GitFailure);
+
+    public IReadOnlyList<string> TrackedConfigFiles(string repoRoot) =>
+        GitFailure is null ? tracked : throw new WorkspaceException(GitFailure);
 }

@@ -47,6 +47,29 @@ public sealed class XpingAppTests
         }
     }
 
+    [Fact]
+    public void AGitFailureOtherThanNoRepoIsAnInputError()
+    {
+        var workspace = new FakeWorkspace(Path.GetTempPath())
+        {
+            GitFailure = "git rev-parse --show-toplevel failed with exit code 128: fatal: detected dubious ownership in repository at '/repo'",
+        };
+
+        var (exitCode, _, error) = RunIn(workspace, "record");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("cannot locate .xping.yml: git rev-parse --show-toplevel failed", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("fatal: not a git repository (or any of the parent directories): .git", true)]
+    [InlineData("fatal: not a git repository (or any parent up to mount point /)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).", true)]
+    [InlineData("fatal: detected dubious ownership in repository at '/repo'", false)]
+    [InlineData("fatal: this operation must be run in a work tree", false)]
+    [InlineData("", false)]
+    public void OnlyNotAGitRepositoryMeansOutsideARepo(string error, bool outside) =>
+        Assert.Equal(outside, GitWorkspace.IsOutsideRepository(error));
+
     [Theory]
     [InlineData("compact", "--retain-days", "0")]
     [InlineData("compact", "--history-ref", "HEAD")]

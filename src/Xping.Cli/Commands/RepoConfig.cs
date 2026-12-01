@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
@@ -20,13 +21,25 @@ internal sealed record RepoConfig(XpingConfig Config, string RepoRoot)
     /// <returns>Null to go on; else the exit code (<see cref="ExitCodes.InputError"/>).</returns>
     public static int? TryLoad(CliContext context, out RepoConfig? config)
     {
-        string? repoRoot = context.Workspace.FindRepoRoot();
-        string root = repoRoot ?? context.Workspace.CurrentDirectory;
+        string? repoRoot;
+        IReadOnlyList<Diagnostic> ignored;
+        try
+        {
+            repoRoot = context.Workspace.FindRepoRoot();
 
-        // Ignored files are never parsed; outside a git repo there is no tracked-file list to check.
-        IReadOnlyList<Diagnostic> ignored = repoRoot is null
-            ? []
-            : ConfigLocation.IgnoredFiles(context.Workspace.TrackedConfigFiles(repoRoot));
+            // Ignored files are never parsed; outside a git repo there is no tracked-file list to check.
+            ignored = repoRoot is null
+                ? []
+                : ConfigLocation.IgnoredFiles(context.Workspace.TrackedConfigFiles(repoRoot));
+        }
+        catch (WorkspaceException ex)
+        {
+            context.Error.WriteLine($"cannot locate {ConfigLocation.FileName}: {ex.Message}");
+            config = null;
+            return ExitCodes.InputError;
+        }
+
+        string root = repoRoot ?? context.Workspace.CurrentDirectory;
 
         string path = ConfigLocation.Resolve(repoRoot, context.Workspace.CurrentDirectory);
         ConfigLoadResult result = ConfigLoader.Read(path);
