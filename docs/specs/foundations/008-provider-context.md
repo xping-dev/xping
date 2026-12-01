@@ -73,6 +73,8 @@ Commit messages are **not** here. They come from git over the diff range, also w
 
 ### 3.2 `RunEvent`
 
+`Xping.Core.Runs.RunEvent` (Spec 007 §3.2), serialized camelCase. Whichever of 007 and 008 is built first adds the type.
+
 | Value | GitHub `GITHUB_EVENT_NAME` | GitLab `CI_PIPELINE_SOURCE` | Azure DevOps `BUILD_REASON` | Diff base | History write |
 |---|---|---|---|---|---|
 | `PullRequest` | `pull_request`, `pull_request_target` | `merge_request_event`, except a merge train | `PullRequest` | yes | never |
@@ -235,7 +237,7 @@ public sealed record HostFacts(RunnerOs? Os, RunnerArch? Arch, int? CpuCount);  
   - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.
 
-The check result's `inputs` (Spec 007 §3.2) is filled by Spec 038 from the same context, including `inputs.event` with the §3.2 values (added to Spec 007 with this spec).
+The check result's `inputs` (Spec 007 §3.2) is filled by Spec 038 from the same context, including `inputs.event`: the context's `RunEvent` as is (the type lives in `Xping.Core`, Spec 007 §3.2).
 
 ## 10. `IBackfillSource`
 
@@ -280,12 +282,13 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 
 | Where | Change |
 |---|---|
-| `Xping.Providers.Abstractions` | `ProviderContext` and parts, `RunEvent`, `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `HostFacts`, `IBackfillSource` and records. `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
+| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `HostFacts`, `IBackfillSource` and records. `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
 | `Xping.Providers.GitHub` | `GitHubAdapter` implements §8; `GitHubContextReader`; `GitHubEventPayload` moved here and extended (number, base/head SHA and repo, title, body, `merge_group`, `workflow_run`). `CreateApi` returns `NoProviderApi` (`TODO(spec 047)`). |
 | `Xping.Providers.GitLab` | `GitLabAdapter`, `GitLabContextReader`. |
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD019–XPD021. |
-| `Xping.Cli/Hosting` | Register the three adapters; `ProviderContextSource` runs detection once per command, registers secrets with `Redaction`, and exposes the context and `IProviderApi`. `Redaction` gains §7's token shapes. |
+| `Xping.Cli/Hosting` | Register the three adapters; `ProviderContextSource` runs detection once per command, registers secrets with `Redaction`, and exposes the context and `IProviderApi`. |
+| `Xping.Core/Diagnostics/Redaction.cs` | Gains §7's token shapes. Moved to Core by Spec 007 §12. |
 | `tests/Shared/CiVariables.cs`, `tests/Xping.Cli.Tests`, `tests/Xping.Cli.IntegrationTests/XpingProcess.cs` | Empty fake environment by default; strip provider variables from child processes (§13). |
 | `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` wins over both. Spec 001's stamping tests updated. |
 | `Xping.Cli/Commands/CommonOptions.cs` + the commands in §8 | `--provider`. The commands stay `NotImplemented`; they parse the option. |
