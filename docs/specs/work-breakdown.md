@@ -462,7 +462,7 @@ S
 
 ### Acceptance Criteria
 - Decision record (§11 of the spec file): a provider × check table, the chosen writer credential and setup steps per provider, the permissions table.
-- Pass bar: `check`'s blobless read p95 ≤ 4 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone, and < 1 MB with the negative refspec. A failure picks a Spec 006 §12 fallback.
+- Pass bar: `check`'s blobless read p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone, and < 1 MB with the negative refspec. A failure picks a Spec 006 §12 fallback.
 
 ### Risks
 - GitLab job-token push varies by version; the result may be "needs a project access token".

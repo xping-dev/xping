@@ -57,10 +57,10 @@ The credential is read by the `record`, `compact` and `backfill` jobs, all on th
 |---|---|---|
 | GitHub | **G1** GitHub App installation token, minted in the job (`actions/create-github-app-token`) from the app ID and key in an environment secret; the environment allows only the default branch | Ruleset on `xping-history`: restrict creations, updates and deletions, block force pushes; bypass list = the app only |
 | GitHub | **G2** Deploy key with write access, private key in the same kind of environment secret | Same ruleset; bypass list = deploy keys |
-| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = Maintainers, force push off |
+| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike confirms and records it. |
 | GitLab | **L2** Deploy key with write access, private key in a protected, masked variable | Protected branch: allowed to push = no one plus the deploy key, force push off |
-| Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Contribute for the service user |
-| Azure DevOps | **A2** Entra service principal through a workload-identity service connection with the same branch-control check; the job gets a token with `az account get-access-token` | Same ref permissions, allow for the service principal |
+| Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Contribute for the service user. A group Deny beats a user Allow, so the service user is in no denied group (not Contributors); that counts as a setup step |
+| Azure DevOps | **A2** Entra service principal through a workload-identity service connection with the same branch-control check; the job gets a token with `az account get-access-token` | Same ref permissions, allow for the service principal, which is in no denied group |
 
 Fine-grained or classic PATs of a person are not candidates on GitHub or GitLab: they leave with the person and act with all of the person's rights.
 
@@ -98,19 +98,19 @@ Proposed for Spec 026, confirmed or dropped here: every history commit message c
 
 ## 8. Read path
 
-Run from a same-repo PR job on each provider, against the history from §9.1.
+Each check names the job it runs in. F1–F5 run against the history from §9.1 (phase 2); P1–P3 against the small history T1 creates (phase 1).
 
 | ID | Check |
 |---|---|
-| F1 | `git fetch --depth=1 <url> xping-history` into a temp bare repo works |
-| F2 | The server honours `--filter=blob:none` with `--depth=1`: the pack holds no blobs (count them), not a silent full fetch |
-| F3 | One batched fetch of named blobs works: list the tree, then fetch the needed blob IDs in one `git fetch` (IDs on stdin). Also measure lazy fetch through `git cat-file --batch`, which makes one request per blob. Record round trips per method. Any other one-request method found counts. |
-| F4 | Five parallel writer jobs each append a distinct run file (fetch tip, commit with plumbing, push, retry on rejection, at most 5 tries): all land; record rejections, retries and any rate limit |
-| F5 | The provider's default CI checkout (GitHub `actions/checkout`, GitLab runner `fetch`, Azure DevOps `checkout: self`, with and without shallow fetch) downloads the history branch or not |
-| F6 | The `git` version on each hosted runner |
-| P1 | Which credential a same-repo PR job already has that can fetch the ref, and where it lives: GitHub the header `actions/checkout` persists; GitLab `CI_JOB_TOKEN` in the remote URL; Azure DevOps only with `persistCredentials: true` or a mapped `System.AccessToken` |
-| P2 | A fork PR job: can it read the target repo's history ref? On GitLab the pipeline runs in the fork, whose `origin` is the fork and whose own `xping-history` (a stale or edited copy) the fork controls; check reading from the target project, public and private |
-| P3 | Which token forms each provider accepts for HTTPS fetch and push: basic auth user names (`x-access-token`, `oauth2`, any), or an `Authorization: Bearer` header (Entra tokens) |
+| F1 | Same-repo PR job: `git fetch --depth=1 <url> xping-history` into a temp bare repo works |
+| F2 | Same-repo PR job: the server honours `--filter=blob:none` with `--depth=1`: the pack holds no blobs (count them), not a silent full fetch |
+| F3 | Same-repo PR job: one batched fetch of named blobs works: list the tree (local, since a blobless pack holds the trees), then fetch the needed blob IDs in one `git fetch` (IDs on stdin). Also measure lazy fetch through `git cat-file --batch`, which makes one request per blob. Record round trips per method. Any other one-request method found counts. |
+| F4 | Default-branch pipeline, five parallel jobs with the writer credential: each appends a distinct run file with Spec 026's write loop (fetch the tip, build the commit on it with plumbing, push, on rejection fetch and rebuild, at most 5 tries; Spec 026 proposes plumbing over a worktree `pull --rebase`, which is the same loop): all land; record rejections, retries and any rate limit |
+| F5 | Any pipeline: the provider's default CI checkout (GitHub `actions/checkout`, GitLab runner `fetch`, Azure DevOps `checkout: self`, with and without shallow fetch) downloads the history branch or not |
+| F6 | Any pipeline: the `git` version on each hosted runner |
+| P1 | Same-repo PR job: which credential it already has that can fetch the ref, and where it lives: GitHub the header `actions/checkout` persists; GitLab `CI_JOB_TOKEN` in the remote URL; Azure DevOps only with `persistCredentials: true` or a mapped `System.AccessToken` |
+| P2 | Fork PR job: can it read the target repo's history ref? On GitLab the pipeline runs in the fork, whose `origin` is the fork and whose own `xping-history` (a stale or edited copy) the fork controls; check reading from the target project, public and private |
+| P3 | Default-branch pipeline (writer) and PR job (reader): which token forms each provider accepts for HTTPS fetch and push: basic auth user names (`x-access-token`, `oauth2`, any), or an `Authorization: Bearer` header (Entra tokens) |
 
 ## 9. Size
 
@@ -131,14 +131,14 @@ Each timed at least 10 times from the provider's hosted runner (p50, p95), bytes
 | M1 | Fresh `git clone` of the test repo: size and time with the history branch, and without it (growth = the difference) |
 | M2 | The negative refspec `^refs/heads/xping-history` (git ≥ 2.29): at clone time (`git clone -c remote.origin.fetch=...`, checking that the default refspec still applies), in an existing clone (`git config --add remote.origin.fetch ...`), and how to drop objects already downloaded (delete the remote-tracking ref, expire the reflog, `git gc --prune=now`) |
 | M3 | `--depth=1` fetch of the ref: bytes and time, shards and run files separately |
-| M4 | Blobless depth-1 fetch plus one batch of the blobs `check` reads (`stats/state.json`, the shards of 20 declarations, the last day's pending runs; Spec 006 §9): bytes, time, round trips |
+| M4 | `check`'s real read sequence (Spec 006 §9.1): blobless depth-1 fetch, list the tree, fetch `stats/state.json`, then one batch of the shards of 20 declarations and the last day's pending runs. Bytes, time and round trips for the whole sequence |
 | M5 | Full fetch of the ref, as `history verify` needs it (Spec 084): bytes and time |
 
 ### 9.3 Pass bar
 
 | ID | Measure | Bar |
 |---|---|---|
-| S1 | M4 on each provider | p95 ≤ 4 s and ≤ 20 MB downloaded (the 5 s history stage, Spec 038, less 1 s for loading, Spec 006 §12) |
+| S1 | M4 on each provider | p95 ≤ 3 s and ≤ 20 MB downloaded (the 5 s history stage, Spec 038, less the 2 s loading ceiling of Spec 006 §12) |
 | S2 | M1 growth | ≤ 1 GB for the year (Spec 006 §12) |
 | S3 | M1 with the negative refspec | The history branch adds less than 1 MB |
 
@@ -178,7 +178,7 @@ To be filled in by the spike. Required contents:
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
 | Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). |
-| Time box order | Trust (§6) first, then triggers and the read path (§7, §8), then size (§9). If time runs out, size falls back to Spec 006 phase 4's local numbers and §11 says so. |
+| Time box order | Trust (§6) first, then triggers and the read path (§7, §8), then size (§9). If time runs out, the size items in §11 are marked `TODO(spec)`, with Spec 006 phase 4's local numbers if it has run and Spec 006 §12's estimate if not, and Spec 026 keeps the provisional read path until they are measured. |
 
 ## 13. Risks
 
@@ -209,4 +209,4 @@ Built on `feat/spec-010-history-ref-spike` off `main`, one branch per phase (`ph
 | Phase | Branch suffix | Covers | Done when | Depends on |
 |---|---|---|---|---|
 | 1. Trust and triggers | `1-trust` | §4–§7, §8 P1–P3: test repos, candidate setups, pipeline files in `spikes/010-history-ref/pipelines/<provider>/`, the trust and trigger checks | §11 trust and trigger parts filled in; credential chosen per provider | — |
-| 2. Read path, size and record | `2-size` | §8 F1–F6, §9, §10: the generator, measurement scripts, results as JSON in `spikes/010-history-ref/results/<provider>.json`, the decision record; status set to done | §11 filled in with every required item; Specs 008, 026, 043, 049 updated where the result changes them | 1 |
+| 2. Read path, size and record | `2-size` | §8 F1–F6, §9, §10: the generator, measurement scripts, results as JSON in `spikes/010-history-ref/results/<provider>.json`, the decision record; status set to done | §11 filled in with every required item; Specs 006 §12, 008, 026, 043, 049 updated where the result changes them | 1 |
