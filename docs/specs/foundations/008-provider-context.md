@@ -288,7 +288,8 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD019–XPD021. |
 | `Xping.Cli/Hosting` | Register the three adapters; `ProviderContextSource` runs detection once per command, registers secrets with `Redaction`, and exposes the context and `IProviderApi`. |
-| `Xping.Core/Diagnostics/Redaction.cs` | Gains §7's token shapes. Moved to Core by Spec 007 §12. |
+| `Xping.Core/Runs/RunEvent.cs` | §3.2, if Spec 007 hasn't added it yet (Spec 007 §3.2 owns the type). |
+| Secret patterns | §7's token shapes go into `Xping.Core/Diagnostics/SecretScrubber` (Spec 007 §12), or into today's `Redaction` patterns if 007 isn't in `main` yet, and 007 moves them. |
 | `tests/Shared/CiVariables.cs`, `tests/Xping.Cli.Tests`, `tests/Xping.Cli.IntegrationTests/XpingProcess.cs` | Empty fake environment by default; strip provider variables from child processes (§13). |
 | `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` wins over both. Spec 001's stamping tests updated. |
 | `Xping.Cli/Commands/CommonOptions.cs` + the commands in §8 | `--provider`. The commands stay `NotImplemented`; they parse the option. |
@@ -360,7 +361,7 @@ Built on `feat/spec-008-provider-context` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Contract | `1-contract` | §3, §5, §6 contract, §8 interface and detection, §9 incl. the stamping change, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. Old code untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
+| 1. Contract | `1-contract` | §3 (with `RunEvent` if not in `main`), §5, §6 contract, §8 interface and detection, §9 incl. the stamping change, §10, §11; `NoProviderApi`; `FakeProviderAdapter`. Old code untouched. | `Xping.Providers.Abstractions.Tests` list. | — |
 | 2. Readers (former Spec 059) | `2-readers` | §4 readers in each provider project, `GitHubEventPayload` moved, `ProviderEnvironment`, samples; §12.1 deletions. | Per-provider lists; `NoProviderSpecificCodeInAbstractions`. | 1 |
 | 3. CLI | `3-cli` | §7 secrets and `Redaction`, `ProviderContextSource`, `--provider`, test environment isolation, XPD rows in the reference page. | `Xping.Cli.*` list. | 1 |
 

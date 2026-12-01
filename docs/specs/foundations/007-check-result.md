@@ -22,7 +22,7 @@ depends_on: ["004", "005", "006"]
 
 Rules of thumb: **every number is structured data, prose is derived from it** (agents must never parse prose), and **an old reader can show a finding it doesn't understand** from its generic fields alone (Q22).
 
-Spec 007 owns the output shapes and `RunEvent` (§3.2), which Spec 008 uses. It depends on Spec 006 only for `history.schema.json` and `HistoryJson.CurrentVersion` (§10, §18). Spec 019 (policy) and Spec 050 (authorship) fill them: 019 returns `ResolvedFinding`s and a `PolicySummary` (§5), and doesn't define its own. That is why 007 doesn't depend on 019.
+Spec 007 owns the output shapes. Spec 019 (policy) and Spec 050 (authorship) fill them: 019 returns `ResolvedFinding`s and a `PolicySummary` (§5), and doesn't define its own. That is why 007 doesn't depend on 019. Spec 007 also owns `RunEvent` (§3.2), which Spec 008 uses. Only its phase 2 depends on Spec 006: `history.schema.json`, `HistoryJson.CurrentVersion` and the secret patterns (§10, §12, §18).
 
 ## 2. Conventions
 
@@ -206,8 +206,9 @@ It does **not** validate against the JSON Schema: the schema's `const` version a
 | Any minor of major 1 | Read. Unknown properties ignored at every level. |
 | A finding without a string `id`, `ruleId` or `message`, or a non-array `locations` or `evidence` | That finding skipped, `XPD016 CheckResultPartSkipped`. |
 | A finding without a string `slug` or `title` | Reads as the `ruleId`. No diagnostic: a reporter can still head the finding. |
-| A finding without a string `level`, or with `off` (never written: Spec 019 drops those) | Reads as `warn` (as an unknown level, below). |
-| An `exitCode` that doesn't match the read `outcome` (§6) | Replaced by the one §6 gives (`block` → 1, `warn`/`pass` → 0, `error` → 2 unless the file says 70). No diagnostic. A hostile file can't pair `pass` with exit 1. |
+| A finding without a string `level` | Reads as `warn` (as an unknown level, below). |
+| A finding at `off` (never written: Spec 019 drops those) | That finding skipped, `XPD016`. A level policy turned off is never shown. |
+| `outcome` and `exitCode` | Not trusted. Unless `outcome` is `error`, the reader recomputes the outcome from the findings it read (`CheckOutcomes.From`, §6), whatever the file says, known or unknown value. `exitCode` is then the one §6 gives (`error` keeps 70 when the file says 70, else 2). No diagnostic. A hostile file can't claim `pass` next to a `block` finding. |
 | A location whose `path` isn't repo-relative (`FindingLocation` refuses it) | That location dropped, `XPD016`. |
 | A `span` that isn't 1-based or ends before it starts | The span dropped, the location kept, `XPD016`. |
 | A `headPath` that isn't repo-relative, or on a `head` location | The `headPath` dropped, `XPD016`. |
@@ -221,7 +222,7 @@ Unknown values of closed sets are read the cautious way:
 
 | Field | Unknown value reads as |
 |---|---|
-| `outcome` | `warn`: never claims a pass or a block it can't explain. |
+| `outcome` | Recomputed from the findings (first table). |
 | finding `level` | `warn`. |
 | `category`, `confidence`, evidence `source`, suppression `source`, `mode`, `authorship`, `applied`, `inputs.provider`, `inputs.event` | absent (the C# property is nullable for this case only). |
 | `subject.kind` | subject absent; reporters show the message. |
@@ -247,7 +248,7 @@ It walks both trees in parallel through `properties`, `items`, `prefixItems`, `$
 
 **Where the version lives.** The schemas don't keep it in one place: session and check result pin `schemaVersion` with a string `const`, config and history (Spec 006) use a `major.minor` `pattern`. So every schema gets a top-level `"x-xping-version": "major.minor"` (`1.0` for all four now), and the test reads the version from there. A bump is that value going from `1.N` to `1.M`, `M > N`. Changing it, and a `schemaVersion` `const` that follows it (session, check result), is not itself a breaking `const` change. `TheSchemaVersionsMatchTheCode` checks `x-xping-version` against `SessionSchema.Current`, `CheckResultSchema.Current`, `XpingConfig.CurrentSchemaVersion` and `HistoryJson.CurrentVersion` (Spec 006).
 
-**What the schemas are for.** Each schema describes exactly what its version writes: `const` version, closed enums, `additionalProperties: false`. It checks writers and goldens. It is not a reader contract: a file of a later minor fails the schema of an earlier one. Tools that validate a file use the schema of the version the file declares; readers follow the tolerant rules of their spec (§9 here). `schema/README.md` says so.
+**What the schemas are for.** The session, history and check-result schemas describe exactly what their version writes: closed enums, `additionalProperties: false`, and a version `const` (session, check result) or `pattern` (history). They check writers and goldens, not readers: a file of a later minor can fail the schema of an earlier one. The config schema describes what a user may write for its version; the loader still reads a later minor with a warning (Spec 005). Tools that validate a file use the schema of the version the file declares; readers follow the tolerant rules of their spec (§9 here). `schema/README.md` says so.
 
 The test fails on any breaking change, and on an additive change without a minor bump. Neutral changes need nothing.
 
@@ -289,16 +290,16 @@ public sealed record ReportedFinding(
 public static class CheckResults
 {
     public static CheckResult Build(CheckMode mode, CheckInputs inputs, PolicySummary policy,
-        IReadOnlyList<ResolvedFinding> findings, IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, PathScrubber paths);
+        IReadOnlyList<ResolvedFinding> findings, IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, MessageScrubber scrubber);
     public static CheckResult Error(int exitCode, CheckMode mode, CheckInputs inputs,
-        IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, PathScrubber paths);
+        IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, MessageScrubber scrubber);
 }
 ```
 
 - A separate output model, not Spec 004's `Finding`: the reader must build one from an untrusted file, and `FindingId`'s constructor is internal on purpose. It reuses 004's value types (`FindingLocation`, `EvidenceValue`, `HistoryConfidence`, `PolicyLevel`, `RuleCategory`, `DetectionConfidence`, `EvidenceSource`, `LocationSide`, `SubjectOrigin`); `FindingLocation` validates paths in the reader for free.
 - `Build` takes descriptors from `RuleCatalog` (an unknown rule ID is a bug: it throws), sorts (§8), and sets `Outcome` and `ExitCode` (§6). `Error` requires at least one `error` diagnostic and an exit code of 2 or 70.
-- `PathScrubber(string? repoRoot, string? homeDirectory)` applies §2's path rule to `diagnostics[].file`, diagnostic messages and `results[].path`. Pure: the CLI passes the two directories in. Both builders run every diagnostic message through `Redaction.Scrub` and then `PathScrubber`, so no caller can skip either.
-- `Redaction` moves from `Xping.Cli/Hosting` to `Xping.Core/Diagnostics` (public, same API: `AddSecret`, `Scrub`) so the builders can call it. The CLI keeps registering secrets with it (Spec 008).
+- `MessageScrubber(string? repoRoot, string? homeDirectory, SecretScrubber secrets)` applies `secrets` and then §2's path rule to diagnostic messages, and the path rule to `diagnostics[].file` and `results[].path`. Pure: the CLI passes in the two directories and a snapshot of the known secrets. Both builders run every diagnostic through it, so no caller can skip it, and the same inputs give the same bytes (§8) whatever else the process registered.
+- `SecretScrubber` in `Xping.Core/Diagnostics`: immutable, built from a set of known secret values, `Scrub(string)` replaces them and the built-in patterns with `<secret>`. It holds the one pattern list in the repo. Phase 1 moves today's `Redaction` patterns into it; `Redaction` stays in `Xping.Cli/Hosting` as the process-wide registry (`AddSecret`), delegates matching to `SecretScrubber`, and gives the builders a snapshot (`Redaction.Snapshot()`). Its placeholder changes from `[redacted]` to `<secret>`, Spec 006's. Phase 2, after Spec 006 is in `main`, moves 006's `SecretRedaction` patterns (§5.3) into `SecretScrubber` and deletes `SecretRedaction`; `FailureExcerpt` uses `SecretScrubber` with no known secrets, so history excerpts are unchanged. Phase 2 updates Spec 006's code-changes row in the same PR.
 - Nullable `Category`, `Confidence`, `Subject`, `Mode` happen only on read (§9); `Build` always sets them.
 - `CheckResultSchema.Current = "1.0"`; a test keeps it equal to the schema's `const`, as `SessionSchema.Current`.
 
@@ -311,8 +312,8 @@ public static class CheckResults
 | How much evidence to include | Both: `data` for agents, `text` for people, `text` derived from `data` (Spec 004 §4.4). Nothing is only in prose. |
 | Same schema for `--local` and CI | Yes; `mode` tells them apart, provider fields are absent locally. |
 | Where `RunEvent` lives | `Xping.Core/Runs`, owned here: Core and Reporters can't reference `Xping.Providers.Abstractions`; Spec 008 uses it from Core. |
-| Secret scrubbing | In the builders, through `Redaction` moved to Core, so no caller can skip it (§12). |
-| 007 ↔ 019 cycle | 007 owns the shapes (`ResolvedFinding`, `PolicySummary`, `ReportedSuppression`, outcome); 019 fills them. 007 depends on 004 and 005. |
+| Secret scrubbing | In the builders, through `MessageScrubber` with an explicit secret snapshot: no caller can skip it, and no global state leaks into the bytes. One pattern list (`SecretScrubber`) for check results, stderr and history excerpts (§12). |
+| 007 ↔ 019 cycle | 007 owns the shapes (`ResolvedFinding`, `PolicySummary`, `ReportedSuppression`, outcome); 019 fills them. 007 depends on 004, 005 and 006 (history schema only). |
 | Result on failure | Always written for exit 2 and 70, with `outcome: error` (§7). |
 | Reader validation | A tolerant typed read with limits (§9), not JSON Schema validation, so a later minor reads. |
 | Rule metadata | `slug`, `title`, `category` on each finding; no separate rules table. Repetition is cheap; one place to look is simpler for agents. |
@@ -328,7 +329,7 @@ public static class CheckResults
 - `AnErrorResultNeedsAnErrorDiagnostic`
 - `BuildTakesSlugTitleAndCategoryFromTheCatalog` / `BuildRefusesAnUnknownRuleId`
 - `BuildSortsFindingsSuppressedAndDiagnostics`
-- `DiagnosticPathsAreRepoRelative` (an absolute `.xping.yml` path becomes `.xping.yml`; a file outside the root becomes its name; `<sha>:.xping.yml` is kept) / `RunnerPathsAreRemovedFromMessages` (repo root and home directory, `/` and `\`) / `SecretsAreRemovedFromMessages` (a registered secret and a bearer token in an error diagnostic, through both builders)
+- `DiagnosticPathsAreRepoRelative` (an absolute `.xping.yml` path becomes `.xping.yml`; a file outside the root becomes its name; `<sha>:.xping.yml` is kept) / `RunnerPathsAreRemovedFromMessages` (repo root and home directory, `/` and `\`) / `SecretsAreRemovedFromMessages` (a known secret and a bearer token in an error diagnostic, through both builders) / `OnlyTheGivenSecretsAreScrubbed` (a secret not in the snapshot stays)
 - `SchemaVersionInCodeMatchesTheSchemaFile`
 
 `Xping.Reporters.Tests/Json`:
@@ -346,7 +347,7 @@ public static class CheckResults
   - `UnknownEnumValuesReadCautiously` (one case per row of §9's second table)
   - `AFindingWithoutAnIdIsSkipped` / `AnAbsolutePathLocationIsDropped` / `NestedEvidenceDataIsDropped` (XPD016)
   - `LongStringsAreCut` (no split surrogate pair)
-  - `AMissingSlugOrTitleReadsAsTheRuleId` / `AMissingOrOffLevelReadsAsWarn` / `AnExitCodeThatContradictsTheOutcomeIsReplaced`
+  - `AMissingSlugOrTitleReadsAsTheRuleId` / `AMissingLevelReadsAsWarn` / `AnOffFindingIsSkipped` / `TheOutcomeIsRecomputedFromTheFindings` (`pass` with a `block` finding reads as `block`, exit 1; an unknown outcome likewise; `error` with 70 kept)
   - `HostileValuesAreDroppedNotThrown` (one case per row of §9's first table from `slug` down: bad span, head-side `headPath`, absolute file subject, `runs: -1`, `ceiling: block`)
   - `NoInputMakesTheReaderThrow` (every golden truncated at each of 64 evenly spaced byte offsets, and with each scalar replaced by `null`, `-1`, `""` and `{}`: always a result or XPD015)
 
@@ -386,9 +387,10 @@ Across the goldens, every value of the single-valued enums appears once: `mode` 
 |---|---|
 | `schema/check-result.schema.json`, `schema/README.md` | New schema (JSON Schema 2020-12, `additionalProperties: false` on every object, a `description` on every property); README row, and the baseline, `x-xping-version` and "what the schemas are for" rules of §10. |
 | `schema/session.schema.json`, `config.schema.json`, `history.schema.json` | Top-level `x-xping-version: "1.0"` (§10). No other change. `history.schema.json` is the one Spec 006 rewrote, so phase 2 starts after 006 is in `main`. |
-| `Xping.Core/Results` | New: §12 model, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`, `PathScrubber`. |
+| `Xping.Core/Results` | New: §12 model, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`, `MessageScrubber`. |
 | `Xping.Core/Runs` | New: `RunEvent` (§3.2), shared with Spec 008. |
-| `Xping.Core/Diagnostics/Redaction.cs` | Moved from `Xping.Cli/Hosting`, made public (§12). Its tests move to `Xping.Core.Tests`. |
+| `Xping.Core/Diagnostics/SecretScrubber.cs`, `Xping.Cli/Hosting/Redaction.cs` | `SecretScrubber` new, with today's `Redaction` patterns (phase 1) and Spec 006's `SecretRedaction` patterns (phase 2). `Redaction` keeps the registry and delegates (§12). |
+| `Xping.History/Projection/SecretRedaction.cs`, Spec 006 §16 | Phase 2: deleted; `FailureExcerpt` uses `SecretScrubber`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD015 `CheckResultUnreadable` (error), XPD016 `CheckResultPartSkipped` (warning), XPD017 `WorkspaceUnavailable` (error), XPD018 `InternalError` (error). |
 | `Xping.Reporters` | `IReporter`; `ReportFormat` loses `PrComment` and `JobSummary`; new `Json/CheckResultJson`, `Json/CheckResultReader`, `Json/CheckResultReadOptions`. |
 | `Xping.Cli/Commands/CheckCommand.cs`, `RepoConfig.cs` | `--format` bound to `ReportFormat`. On a config error, a workspace failure or an exception in the action, write the error result (§7) with `--format json`. The workspace failure becomes XPD017. The `NotImplemented` path is unchanged (exit 69, no result). |
@@ -418,10 +420,10 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 18. Implementation phases
 
-Built on `feat/spec-007-check-result` off `main`, one branch per phase (`phase/spec-007-check-result/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow). Specs 004 and 005 are in `main`. Start after Spec 006 is merged into `main`: phase 2 versions and baselines `history.schema.json` and reads `HistoryJson.CurrentVersion`, both from 006.
+Built on `feat/spec-007-check-result` off `main`, one branch per phase (`phase/spec-007-check-result/<n>-<name>`), each with a PR into the feature branch (`AGENTS.md`, Workflow). Specs 004 and 005 are in `main`. Phases 1 and 3 can start now. Phase 2 starts after Spec 006 is in `main`: it versions and baselines `history.schema.json` and reads `HistoryJson.CurrentVersion`, and moves 006's secret patterns, all from 006.
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Model, schema and writer | `1-writer` | §2–§6, §8, §12 model and builders, `RunEvent`, `Redaction` moved to Core, `schema/check-result.schema.json` and README row, §15 samples except `future-*`, `samples/README.md`, all four codes XPD015–XPD018 with their doc rows (so phases 2 and 3 don't both edit them). | `Xping.Core.Tests/Results`; writer, golden, schema and round-trip tests in `Xping.Reporters.Tests/Json`. | — |
-| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, §10 compatibility test, `x-xping-version` on the other three schemas and baselines for all four, `schema/README.md` rules. | Reader tests; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1, Spec 006 in `main` |
+| 1. Model, schema and writer | `1-writer` | §2–§6, §8, §12 model and builders, `RunEvent`, `SecretScrubber` with `Redaction`'s patterns, `MessageScrubber`, `schema/check-result.schema.json` and README row, §15 samples except `future-*`, `samples/README.md`, all four codes XPD015–XPD018 with their doc rows (so phases 2 and 3 don't both edit them). | `Xping.Core.Tests/Results`; writer, golden, schema and round-trip tests in `Xping.Reporters.Tests/Json`. | — |
+| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, Spec 006's patterns into `SecretScrubber`, §10 compatibility test, `x-xping-version` on the other three schemas and baselines for all four, `schema/README.md` rules. | Reader tests; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1, Spec 006 in `main` |
 | 3. Reporter contract and CLI | `3-cli` | §7, §11: `IReporter`, `ReportFormat` trimmed, `FakeReporter`, `--format` binding, error results from `check`. | `Xping.Cli.IntegrationTests` tests from §14 except `SchemaCompatibilityTests`. | 1 |
