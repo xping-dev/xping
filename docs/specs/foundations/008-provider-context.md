@@ -247,7 +247,7 @@ public sealed record BackfillRun(RunContext Run, JobInfo Job, string JobAttempt,
 
 ## 11. Diagnostics
 
-XPD013–XPD018 are claimed by Specs 006 and 007 (see §16), so this spec takes the next free codes.
+XPD013–XPD014 are Spec 006's and XPD015–XPD018 Spec 007's (§16), so this spec takes the next free codes.
 
 | Code | Name | Severity | When |
 |---|---|---|---|
@@ -330,9 +330,9 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 
 ## 16. Conflicts found while writing this spec
 
-- **XPD013 and XPD014 are claimed twice:** Spec 006 (`HistoryFileInvalid`, `HistoryVersionUnsupported`) and Spec 007 (`CheckResultUnreadable`, `CheckResultPartSkipped`, plus XPD015–XPD016). Neither is in code yet. Spec 006 is in progress, so Spec 007 should move to XPD015–XPD018. This spec assumes that and starts at XPD019.
+- **XPD013 and XPD014 were claimed twice**, by Spec 006 (`HistoryFileInvalid`, `HistoryVersionUnsupported`) and Spec 007. Resolved here: Spec 006 keeps them, Spec 007 moves to XPD015–XPD018, and this spec starts at XPD019.
 
-Done with this spec (doc only): work-breakdown Spec 008 scope and size, Spec 059 folded, 047–049 depend on 008 only and own the API lookups, 011 owns commit messages and resolving `DiffBase`; Spec 004 §7.5 owners; Spec 007 §3.2 `inputs.event`.
+Done with this spec (doc only): work-breakdown Spec 008 scope and size, Spec 059 folded, 047–049 depend on 008 only and own the API lookups, 011 owns commit messages and resolving `DiffBase`; Spec 004 §7.5 owners; Spec 007 §3.2 `inputs.event` and its diagnostics renumbered to XPD015–XPD018.
 
 ## 17. Implementation phases
 
