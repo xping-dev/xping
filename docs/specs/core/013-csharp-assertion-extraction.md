@@ -81,7 +81,7 @@ A Moq or NSubstitute call in a file whose `using` is global in another file is n
 | Static class | `T.M(…)` with `T`'s type name (§2) in the table: `Assert`, `ClassicAssert`, `CollectionAssert`, `StringAssert`, `FileAssert`, `DirectoryAssert`, `Should` | xunit, nunit, mstest, shouldly (`Should.Throw`) |
 | Chain | `<subject>.Should().M(…)`, then `.And.M(…)` links | fluentassertions |
 | Name prefix | `<subject>.ShouldM(…)` | shouldly |
-| Verification | `<mock>.Verify(…)`, `.VerifyGet`, `.VerifySet`, `.VerifyAll()`, `.VerifyNoOtherCalls()`, static `Mock.Verify(…)`; `<sub>.Received(…).M(…)`, `.DidNotReceive()`, the `…WithAnyArgs` forms, `Received.InOrder(…)`; `A.CallTo(…)` / `A.CallToSet(…)` followed by a `MustHave…` or `MustNotHave…` link | moq, nsubstitute, fakeiteasy |
+| Verification | `<mock>.Verify(…)`, `.VerifyGet`, `.VerifySet` (only with a lambda first argument, or no argument: `hasher.Verify(pw, hash)` is not Moq), `.VerifyAll()`, `.VerifyNoOtherCalls()`, static `Mock.Verify(…)`; `<sub>.Received(…).M(…)`, `.DidNotReceive()`, the `…WithAnyArgs` forms, `Received.InOrder(…)`; `A.CallTo(…)` / `A.CallToSet(…)` followed by a `MustHave…` or `MustNotHave…` link | moq, nsubstitute, fakeiteasy |
 | Attribute | `[ExpectedException(typeof(T))]` on the test | mstest |
 
 Shouldly's name prefix is the one entry point that can't tell its own members from a project's: `order.ShouldBeValid()` may be a custom extension declared elsewhere. So an unknown `Should…` member is **not** an unrecognized assertion: it falls through to step 6 and is a helper call (Should is a helper prefix, §12.3). Every other entry point with an unknown member is unrecognized (§4.5).
@@ -92,7 +92,7 @@ FakeItEasy's `A` is not a static entry point: `A.Fake<T>()`, `A.Dummy<T>()` and 
 
 ### 4.4 `using static` and aliases (provisional)
 
-- `using static Xunit.Assert;` (any namespace, `global using static` too) in **this file** makes an unqualified `Equal(…)` a call through the static entry point `Assert`, when step 2 didn't take it. Two imported entry points that both have a row for the call make it unrecognized.
+- `using static Xunit.Assert;` (any namespace, `global using static` too) in **this file** makes an unqualified `Equal(…)` a call through the static entry point `Assert`, when step 2 didn't take it and the imported library has a row (of any kind) for that name. An unqualified name no imported table lists (`SeedAsync()`, `CreateSut()`, inherited from a base in another file) is not routed: it goes on to steps 6–7. Two imported entry points that both have a row for the call make it unrecognized.
 - `using XAssert = Xunit.Assert;` in this file makes `XAssert` the entry point `Assert`: an alias reads as its target's type name.
 - Imports in other files (a `GlobalUsings.cs`, a project-level `<Using>`) are not seen: `IStaticAnalyzer` reads one file pair (Spec 003 §4). Such calls are silent. Spec 009's census (C1, C2) counts them. If they are common, `SourceFilePair` gains the repo's global usings (as Spec 012 §9 collects them for the scan) and this section changes.
 
@@ -153,7 +153,7 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 
 Roles: `subject`, `condition` (§9), `expected`, `throws` (the code that should throw: a lambda, anonymous method or delegate local, §8.3), `calls` (the verified mock member, §8.4), `body` (a container's lambdas), the numeric roles of Spec 003 §3.3 (`tolerance`, `precision`, `exactCount`, `minCount`, `maxCount`, `lowerBound`, `upperBound`), `times` (Moq's `Times`, §6.7), `constraint` (NUnit, §6.3), `ignored` (messages, comparers, format arguments, options that don't change strength).
 
-Library-level fields: `library`, `when` (§4.2), `entryPoints` (§4.3), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (Moq).
+Library-level fields: `library`, `when` (§4.2), `entryPoints` (§4.3), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
 
 ### 5.3 Matching a call to a row
 
@@ -169,10 +169,12 @@ Overloads that differ only by a parameter's type (xUnit's `Equal` with `int prec
 | `true`, `false` | The keyword |
 | `lambda` | A lambda or anonymous method |
 | `timeSpan` | `TimeSpan.<member>…` or `new TimeSpan(…)` |
+| `constraint` | An expression that starts with `Is.`, `Has.`, `Does.`, `Throws.` or `Contains.` |
+| `times` | An expression that starts with `Times.` |
 | `creation` | Any other `new` expression |
 | `other` | Anything else: a name, a member access, a call. Its type is unknown. |
 
-A row's `accepts` lists the classes it takes; `other` is listed wherever the parameter's type could hold a value of unknown type. A **delegate-typed** parameter (a filter, an inspector, an action) accepts only `lambda`: a predicate passed as a variable is rare, and letting it accept `other` would make the common `Assert.Contains(item, items)` ambiguous with `Contains(items, filter)`. **When more than one row matches a call, it is unrecognized.** So `Assert.Equal(a, b, 2)` is `precision`, `Assert.Equal(a, b, 0.5)` is `tolerance`, `Assert.Equal(a, b, new OrdinalComparer())` is the comparer row, and `Assert.Equal(a, b, digits)` matches all three and is unrecognized. A named argument (`precision: digits`) settles it. Unrecognized is the safe answer: it counts, and is never compared.
+A row's `accepts` lists the classes it takes; `other` is listed wherever the parameter's type could hold a value of unknown type. A **message** parameter (`message`, `userMessage`, `because`, `failMessage`) accepts only `string`, so `Assert.That(actual, Is.EqualTo(x))` and `Verify(expr, Times.Exactly(2))` don't also match the message rows. A **delegate-typed** parameter (a filter, an inspector, an action) accepts only `lambda`: a predicate passed as a variable is rare, and letting it accept `other` would make the common `Assert.Contains(item, items)` ambiguous with `Contains(items, filter)`. **When more than one row matches a call, it is unrecognized.** So `Assert.Equal(a, b, 2)` is `precision`, `Assert.Equal(a, b, 0.5)` is `tolerance`, `Assert.Equal(a, b, new OrdinalComparer())` is the comparer row, and `Assert.Equal(a, b, digits)` matches all three and is unrecognized. A named argument settles it only where the name is unique to one row (`tolerance:`, `comparer:`); `precision:` is shared with the `DateTime` row. A loosening flag set to `false` (`ignoreCase: false`) binds as `ignored` on the base row, so the call stays exact. Unrecognized is the safe answer: it counts, and is never compared.
 
 ### 5.4 Matcher IDs
 
@@ -243,12 +245,13 @@ The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contain
 - `.Using(…)`, `.AsCollection`, `.After(…)` (a polling delay; Spec 014 owns time) don't change the level.
 - `.And` or `&`: one fact, as `&&` in §9: the parts share `actual`, so they merge (the strongest level, all their parameters). `Is.GreaterThanOrEqualTo(1).And.LessThanOrEqualTo(10)` then reads like `InRange`.
 - `.Or` or `|`: one assertion with the weakest part's level, at most `bounded`, no parameters, no expected.
+- `Has.Count.` and `Has.Length.` are a prefix: they set aspect `count` and the rest is read from the table (`Has.Count.EqualTo(3)`, `Has.Count.GreaterThan(0)`, `Has.Count.Zero`), so §7.2 rule 3 applies.
 - `.With.Message…`, `.With.Property(…)…`, `Has.Property(…).…`: an extra assertion with that level and no subject.
 - A constraint held in a variable, `new …Constraint(…)`, or a path the sub-table doesn't have: unrecognized.
 
 | Constraint | Level | Notes |
 |---|---|---|
-| `Is.EqualTo`, `Is.SameAs`, `Is.EquivalentTo`, `Is.Null`, `Is.Zero`, `Is.NaN`, `Is.Empty` (count, `0`), `Has.Count.EqualTo` / `Has.Length.EqualTo` / `Has.Exactly(n).Items` (count) | exact | |
+| `Is.EqualTo`, `Is.SameAs`, `Is.EquivalentTo`, `Is.Null`, `Is.Zero`, `Is.NaN`, `Is.Empty` (count, `0`), `Has.Exactly(n).Items` (count) | exact | |
 | `Is.True`, `Is.False` | §9 | The condition is `actual`. |
 | `Is.GreaterThan`, `Is.AtLeast`, `Is.GreaterThanOrEqualTo`, `Is.Positive` | bounded | `lowerBound` |
 | `Is.LessThan`, `Is.AtMost`, `Is.LessThanOrEqualTo`, `Is.Negative` | bounded | `upperBound` |
@@ -361,7 +364,7 @@ A property read (`sub.Received().Name`) and an event (`sub.Received().Changed +=
 | `MustHaveHappenedOnceExactly()`, `MustHaveHappenedTwiceExactly()`, `MustNotHaveHappened()` | exact | `exactCount` 1, 2, 0 |
 | `MustHaveHappenedTwiceOrMore()` | bounded | `minCount` 2 |
 | `MustHaveHappenedOnceOrLess()`, `MustHaveHappenedTwiceOrLess()` | bounded | `maxCount` 1, 2 |
-| `MustHaveHappened(n, Times.Exactly)` / `Times.OrMore` / `Times.OrLess` | as above | n |
+| `MustHaveHappened(n, Times.Exactly)` / `Times.OrMore` / `Times.OrLess` | from FakeItEasy's `times` sub-table: exact / shape for n = 1, else bounded / bounded | `exactCount` / `minCount` / `maxCount` n |
 | `MustHaveHappenedANumberOfTimesMatching(…)` | bounded | none |
 | `.Then(…)` (ordering) | exact | No subject. |
 
@@ -502,9 +505,9 @@ A container is not an assertion. The assertions in its `body` lambdas are the te
 
 `swallowed: true` when the assertion is inside the `try` block of a `try` statement with a `catch` clause that **catches it** and **doesn't fail again**:
 
-- catches it: a clause with no type, or of type `Exception` (any spelling), or one of the assertion library's `exceptions` (`XunitException`; NUnit's `AssertionException`, `ResultStateException`; MSTest's `AssertFailedException`, `UnitTestAssertException`; `MockException`, `ReceivedCallsException`, `ExpectationException`, `ShouldAssertException`). The test framework's exceptions apply to every library's assertions too: FluentAssertions and Shouldly throw through the framework (`catch (XunitException)` swallows `x.Should().Be(3)` in an xUnit test). An unrecognized assertion is caught by a typeless or `Exception` clause, or by the framework's exceptions.
+- catches it: a clause with no type, or of type `Exception` (any spelling), or one of the assertion library's `exceptions` (`XunitException`; NUnit's `AssertionException`, `ResultStateException`; MSTest's `AssertFailedException`, `UnitTestAssertException`; `MockException`, `ReceivedCallsException`, `ExpectationException`, `ShouldAssertException`). The test framework's exceptions apply to FluentAssertions too: it throws through the framework (`catch (XunitException)` swallows `x.Should().Be(3)` in an xUnit test). Shouldly, Moq, NSubstitute and FakeItEasy throw their own types, which derive from no framework exception: only their own `exceptions` catch them. An unrecognized assertion is caught only by a typeless or `Exception` clause.
 - no `when` filter: a filter may let assertion failures through, and a guess would be a false XP001.
-- doesn't fail again: the clause's block has no `throw` (statement or expression, anywhere in it) and no assertion of its own (recognized or unrecognized: `catch { Assert.Fail(); }` fails the test).
+- doesn't fail again: the clause's block has no `throw` (statement or expression, anywhere in it), no assertion of its own (recognized or unrecognized: `catch { Assert.Fail(); }` fails the test), no helper call (§12.3), no call to a same-file helper that holds an assertion, and no call to a local function that asserts or throws.
 
 `finally` doesn't swallow. An assertion in a `catch` block is not swallowed by that `try` (it may be by an outer one). A helper's assertion is swallowed when a `try` in the helper or around the call site swallows it. FluentAssertions' `AssertionScope` doesn't swallow (it rethrows at the end). The classic manual throws check (`try { sut.Pay(); Assert.Fail(); } catch (InvalidOperationException) { }`) is not swallowed: the clause doesn't catch `XunitException`.
 
@@ -512,7 +515,7 @@ A container is not an assertion. The assertions in its `body` lambdas are the te
 
 ### 12.1 Same-file helpers
 
-A call is to a **same-file helper** when its target is a method declared in this file:
+A call is to a **same-file helper** when its target is a method declared in this file (an instance call `x.M(…)` on another object is not: §12.3):
 
 - `M(…)`, `this.M(…)`, `base.M(…)`: a method named `M` in the test's class, its enclosing classes, or its bases declared in this file (resolved as Spec 012 §8.1 resolves same-file bases);
 - `T.M(…)`: a method named `M` in a class with type name `T` declared in this file;
@@ -530,9 +533,9 @@ The candidates are filtered by argument count (optional parameters and `params` 
 
 A helper's facts are written in the caller's terms, so moving assertions into a helper keeps their subjects (Spec 028):
 
-- In the helper's assertions, an identifier that names a helper parameter (by Spec 012 §8.2's rule: not after `.`, not a named-argument label) is replaced by the call's argument for it: normalized text in a `subject.root` (parenthesized when the parameter is part of a larger expression and the argument is not a name, member access, call or element access; §8.1 then runs on the result, so a whole-root argument loses its outer parentheses), tokens in an `expected.fingerprint`, the number in a numeric parameter. `literal` is set when the substituted expected value is a single literal.
+- The call's arguments are substituted into the helper's **syntax** first: an identifier that names a helper parameter (by Spec 012 §8.2's rule: not after `.`, not a named-argument label) is replaced by the argument's expression, parenthesized where precedence needs it. Then §7–§10 run on the result as if the assertion were written inline: count folding, conditions, level rules, constants, number and string normalization. So `AssertPositive(items.Count)` around `Assert.True(n > 0)` gives root `items`, count, `shape`, as inline.
 - A parameter left to its default value takes the default's expression. An extension method's `this` parameter takes the receiver.
-- Constants (§7.3) are judged on the substituted expression, in the caller.
+- Constants (§7.3) are judged on the substituted expression, in the caller (a local is the caller's).
 - A parameter that can't be mapped (a `params` array, an argument the binding can't place) leaves out the facts that mention it: `subject`, `expected` or the parameter is absent. The assertion still counts.
 
 `AssertRefund(refund, invoice, 40.00m, 60.00m)` with `Assert.Equal(amount, r.Amount)` inside gives root `refund.Amount`, expected `40`, literal: the same facts as the inline `Assert.Equal(40.00m, refund.Amount)`.
@@ -542,7 +545,8 @@ A helper's facts are written in the caller's terms, so moving assertions into a 
 A `helperCalls { name, span }` entry (Spec 003 §3.3) is recorded for:
 
 - a call (in the test, or in a followed helper) to a method **not declared in this file** whose name starts with a helper word: `Assert`, `Verify`, `Expect`, `Check`, `Ensure` or `Should`, followed by an uppercase letter, a digit, `_`, or (except for `Should`) the end of the name (`AssertRefund`, `VerifyAsync`, `Verify`, `ShouldBeValid`; not `Checkout`, not a bare `Should()`). Generic arguments are not part of the name;
-- a same-file call that §12.1 doesn't follow.
+- a same-file call that §12.1 doesn't follow;
+- `x.M(…)` on an instance whose type the analyzer doesn't know, when a class in this file declares a method `M` that holds an assertion (`page.AssertTotal(42)` with a `CheckoutPage` in the same file). It is not followed: `x`'s type is unknown.
 
 `name` is the method's simple name. Calls already taken by §4.1 steps 1–5 are never helper calls. A helper call is not an assertion: it doesn't count, it tells XP001 the count may be unknown.
 
@@ -573,7 +577,7 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | `unrowed` | §6.10's libraries, `Verify(…)` with and without `using VerifyXunit`. |
 | `preprocessor` | An assertion under `#if` inside a test body, read from the tree Spec 012 §3.2 picks. |
 
-The cross-library folders use xUnit only. A case that needs another library (`HaveCountGreaterThan(0)` and `AtLeast(1)` for `levels`, `Invoking` for `throws`, `AssertionScope` for `site`, FA `Which` and nested `Should()` without subject, NSubstitute and FakeItEasy roots for `subjects`) goes in that library's folder, written by its phase (§20).
+The cross-library folders use xUnit only. A case that needs another library (`HaveCountGreaterThan(0)` and `AtLeast(1)` for `levels`, `Has.Count.GreaterThan(0)` too, `Invoking` for `throws`, `AssertionScope` for `site`, FA `Which` and nested `Should()` without subject, NSubstitute and FakeItEasy roots for `subjects`) goes in that library's folder, written by its phase (§20).
 
 ### 14.2 Spec 003's facts (`samples/facts/`)
 
