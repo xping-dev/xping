@@ -39,19 +39,19 @@ internal static class AdversarialBaselines
 
     private static TestBaseline NeverFails(string key, string environment, string? target) =>
         new(key, environment, target,
-            Runs: 100_000, FirstAttemptFailures: 0, FlakyRuns: 0, FinalFailures: 0, RunsSinceLastFailure: 100_000,
+            Runs: 100_000, FlakyRuns: 0, FinalFailures: 0, RunsSinceLastFailure: 100_000,
             FirstSeen, LastFailure: null,
             Window: [.. Enumerable.Repeat(new BaselineSample(RunOutcome.Pass, 1, 1, null), 100)]);
 
     private static TestBaseline AlwaysFails(string key, string environment, string? target, FailureSignature? signature) =>
         new(key, environment, target,
-            Runs: 100, FirstAttemptFailures: 100, FlakyRuns: 0, FinalFailures: 100, RunsSinceLastFailure: 0,
+            Runs: 100, FlakyRuns: 0, FinalFailures: 100, RunsSinceLastFailure: 0,
             FirstSeen, LastFailure: FirstSeen.AddDays(30),
-            Window: [.. Enumerable.Repeat(new BaselineSample(RunOutcome.Fail, 50, 1, signature), 100)]);
+            Window: [.. Enumerable.Repeat(new BaselineSample(RunOutcome.Fail, null, 1, signature), 100)]);
 
     private static TestBaseline HalfFlaky(string key, string environment, string? target, FailureSignature? signature) =>
         new(key, environment, target,
-            Runs: 100, FirstAttemptFailures: 50, FlakyRuns: 50, FinalFailures: 0, RunsSinceLastFailure: 100,
+            Runs: 100, FlakyRuns: 50, FinalFailures: 0, RunsSinceLastFailure: 100,
             FirstSeen, LastFailure: null,
             Window:
             [
@@ -63,7 +63,7 @@ internal static class AdversarialBaselines
     // Nonsense on purpose: a rule must survive any numbers history gives it.
     private static TestBaseline Extreme(string key, string environment, string? target, FailureSignature? signature) =>
         new(key, environment, target,
-            Runs: 3, FirstAttemptFailures: int.MaxValue, FlakyRuns: int.MaxValue, FinalFailures: int.MaxValue,
+            Runs: 3, FlakyRuns: int.MaxValue, FinalFailures: int.MaxValue,
             RunsSinceLastFailure: int.MaxValue,
             FirstSeen, LastFailure: FirstSeen.AddYears(-10),
             Window:
@@ -80,7 +80,6 @@ internal static class AdversarialBaselines
         return new TestBaseline(
             key, environment, target,
             runs,
-            FirstAttemptFailures: random.Next(runs + 1),
             FlakyRuns: random.Next(runs + 1),
             FinalFailures: random.Next(runs + 1),
             RunsSinceLastFailure: random.Next(runs + 1),

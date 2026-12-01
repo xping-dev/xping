@@ -300,6 +300,14 @@ internal static class HistoryWriter
         w.EndObject();
     }
 
+    /// <summary>A signature's canonical JSON, as a window sample holds it. Orders samples (Spec 006 §7.1).</summary>
+    public static string Signature(FailureSignature signature)
+    {
+        var w = new CanonicalJsonWriter();
+        Signature(w, signature);
+        return w.ToString();
+    }
+
     private static void Signature(CanonicalJsonWriter w, FailureSignature signature)
     {
         w.BeginObject();
