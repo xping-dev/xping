@@ -43,7 +43,9 @@ public sealed record TestSubject : FindingSubject
         string name,
         string? fingerprint,
         string? caseId,
-        string? previousName)
+        string? previousName,
+        string declaringName,
+        bool onHead)
     {
         Key = key;
         Origin = origin;
@@ -51,6 +53,8 @@ public sealed record TestSubject : FindingSubject
         Fingerprint = fingerprint;
         CaseId = caseId;
         PreviousName = previousName;
+        DeclaringName = declaringName;
+        OnHead = onHead;
     }
 
     /// <summary>The Spec 002 key: a declaration key from facts, an execution key from results.</summary>
@@ -70,6 +74,19 @@ public sealed record TestSubject : FindingSubject
 
     /// <summary>The old name when the test was renamed or moved; never set for a merge.</summary>
     public string? PreviousName { get; }
+
+    /// <summary>
+    /// The test's name in its declaring class, without parameters or case ID: the facts name, or
+    /// the results' <c>fullyQualifiedName</c>. What a config <c>test</c> suppression matches
+    /// (Spec 005 §6.2). Not part of the key or ID.
+    /// </summary>
+    public string DeclaringName { get; }
+
+    /// <summary>
+    /// False only for a deleted test's subject: it has no head version, so a suppression new in
+    /// the pull request doesn't apply to it (Spec 005 §6.2). Not part of the key or ID.
+    /// </summary>
+    public bool OnHead { get; }
 
     /// <inheritdoc />
     internal override string Anchor => Key;
@@ -96,7 +113,9 @@ public sealed record TestSubject : FindingSubject
             test.Name,
             test.Fingerprint,
             caseId: null,
-            previousName);
+            previousName,
+            declaringName: test.Name,
+            onHead: change.New is not null);
     }
 
     /// <summary>The subject of a results finding: the stored execution key and the run name.</summary>
@@ -112,7 +131,9 @@ public sealed record TestSubject : FindingSubject
             IdentityKeys.RunName(identity.FullyQualifiedName, identity.ConcreteClass),
             identity.Fingerprint,
             identity.CaseId,
-            previousName: null);
+            previousName: null,
+            declaringName: identity.FullyQualifiedName,
+            onHead: true);
     }
 }
 

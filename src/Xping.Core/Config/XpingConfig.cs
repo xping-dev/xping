@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
+using Xping.Core.Findings;
 using Xping.Core.Rules;
 
 namespace Xping.Core.Config;
@@ -75,18 +76,95 @@ public sealed record PolicyOverride(IReadOnlyList<GlobPattern> Paths, PolicyLaye
 /// <param name="Target">The test or files it applies to.</param>
 /// <param name="Reason">Why, as written.</param>
 /// <param name="Line">The entry's line in the file.</param>
-public sealed record Suppression(IReadOnlyList<string> Rules, SuppressionTarget Target, string Reason, int Line);
+public sealed record Suppression(IReadOnlyList<string> Rules, SuppressionTarget Target, string Reason, int Line)
+{
+    /// <summary>Whether this is a <c>test</c> suppression; every <c>path</c> one is wide (Spec 005 §6.2).</summary>
+    public bool IsNarrow => Target is TestTarget;
+
+    /// <summary>
+    /// The suppression key (Spec 005 §6.2): the set of rule IDs plus the target, compared ordinally.
+    /// The reason and line are not part of it. Every comparison between sides uses it.
+    /// </summary>
+    internal string Key
+    {
+        get
+        {
+            string rules = string.Join(",", Rules.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+            string target = Target switch
+            {
+                TestTarget test => "test\0" + test.Value,
+                PathTarget path => "path\0" + path.Pattern.Pattern,
+                _ => throw new InvalidOperationException("Unknown suppression target."),
+            };
+            return rules + "\0" + target;
+        }
+    }
+
+    /// <summary>
+    /// Whether this suppression covers <paramref name="finding"/>: its rule is listed and the target
+    /// matches (Spec 005 §6.2). Says nothing about which side the suppression comes from.
+    /// </summary>
+    /// <param name="finding">The finding.</param>
+    /// <returns>True when it matches.</returns>
+    public bool Matches(Finding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return Rules.Contains(finding.RuleId, StringComparer.Ordinal)
+            && Target.Matches(finding.Subject, finding.PrimaryLocation?.PolicyPath);
+    }
+}
 
 /// <summary>What a <see cref="Suppression"/> applies to: a <see cref="TestTarget"/> or a <see cref="PathTarget"/>.</summary>
-public abstract record SuppressionTarget;
+public abstract record SuppressionTarget
+{
+    private protected SuppressionTarget()
+    {
+    }
+
+    /// <summary>Whether a finding with this subject and policy path is covered (Spec 005 §6.2).</summary>
+    /// <param name="subject">The finding's subject.</param>
+    /// <param name="policyPath">The finding's policy path (Spec 004 §4.2); null when it has no location.</param>
+    /// <returns>True when the target matches.</returns>
+    public abstract bool Matches(FindingSubject subject, string? policyPath);
+}
 
 /// <summary>A test: <c>fp:&lt;value&gt;</c> for a fingerprint, otherwise its declaring name. Narrow.</summary>
 /// <param name="Value">The value as written.</param>
-public sealed record TestTarget(string Value) : SuppressionTarget;
+public sealed record TestTarget(string Value) : SuppressionTarget
+{
+    private const string FingerprintPrefix = "fp:";
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A file finding never matches. <c>fp:</c> compares the trimmed value with the fingerprint;
+    /// anything else compares with the declaring name, and for a results finding also with its run
+    /// name, which is all a results finding without a source lookup has to offer.
+    /// </remarks>
+    public override bool Matches(FindingSubject subject, string? policyPath)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        if (subject is not TestSubject test)
+            return false;
+        if (Value.StartsWith(FingerprintPrefix, StringComparison.Ordinal))
+        {
+            return test.Fingerprint is not null
+                && string.Equals(Value[FingerprintPrefix.Length..].Trim(), test.Fingerprint, StringComparison.Ordinal);
+        }
+
+        return string.Equals(Value, test.DeclaringName, StringComparison.Ordinal)
+            || (test.Origin == SubjectOrigin.Results && string.Equals(Value, test.Name, StringComparison.Ordinal));
+    }
+}
 
 /// <summary>Files matching a pattern. Always wide (Spec 005 §6.2).</summary>
 /// <param name="Pattern">The pattern.</param>
-public sealed record PathTarget(GlobPattern Pattern) : SuppressionTarget;
+public sealed record PathTarget(GlobPattern Pattern) : SuppressionTarget
+{
+    /// <inheritdoc />
+    /// <remarks>A finding without a location never matches.</remarks>
+    public override bool Matches(FindingSubject subject, string? policyPath) =>
+        policyPath is not null && Pattern.IsMatch(policyPath);
+}
 
 /// <summary>Where history is kept and how much (Spec 005 §6.4).</summary>
 /// <param name="Ref">The history branch, a short branch name.</param>

@@ -51,6 +51,12 @@ public static class DiagnosticCodes
     /// <summary>A nested or misnamed config file, which is never read (Spec 005 §3).</summary>
     public const string ConfigFileIgnored = "XPD011";
 
+    /// <summary>
+    /// The base side's <c>.xping.yml</c> is invalid; the defaults are used for that side
+    /// (Spec 005 §10). One per error the base file has.
+    /// </summary>
+    public const string BaseConfigUnusable = "XPD012";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -59,7 +65,7 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
-            or ConfigKeyIgnored or ConfigFileIgnored => DiagnosticSeverity.Warning,
+            or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

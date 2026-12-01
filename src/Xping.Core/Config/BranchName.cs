@@ -53,6 +53,13 @@ internal static class BranchName
         return null;
     }
 
+    /// <summary>The message for a bad history branch, the same for the file and <c>--history-ref</c>.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="problem">What <see cref="Problem"/> returned.</param>
+    /// <returns>The message.</returns>
+    internal static string Message(string name, string problem) =>
+        $"history.ref '{name}' is not a valid branch name: {problem}";
+
     private static readonly SearchValues<char> PseudoRefChars = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZ_");
 
     // ^[A-Z_]*HEAD$: HEAD, FETCH_HEAD, ORIG_HEAD and the like.
