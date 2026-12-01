@@ -90,8 +90,8 @@ expected:  fingerprint, literal?
 site:      swallowed?, inLoop?, viaHelper?
 ```
 
-- **`matcher`**: the row of the per-library table that recognized it (Spec 013): `<library>:<member or chain>`, e.g. `xunit:Assert.Equal`, `fluentassertions:Should().BeApproximately`, `moq:Verify`, `jest:toBe`. Spec 065 reports precision per row from it.
-- **`level`** (Q9): `trivial | shape | bounded | exact`, ordered, compared only between assertions on the same subject. **Absent `matcher` and `level` means unrecognized**: the call looked like an assertion (Spec 013 says when) but no table row matched. It counts for "assertions removed" and is never compared by level.
+- **`matcher`**: the row of the per-library table that recognized it (Spec 013): `<library>:<member or chain>`, e.g. `xunit:Assert.Equal`, `xunit:Assert.Equal(tolerance)`, `fluentassertions:Should().BeApproximately`, `moq:Verify(Times.Exactly)`, `jest:toBe`; a qualifier in parentheses tells apart rows that share a member (Spec 013 §5.4). Spec 065 reports precision per row from it.
+- **`level`** (Q9): `trivial | shape | bounded | exact`, ordered, compared only between assertions on the same subject. Spec 013 §7 holds the level rules every language follows (negative checks, `Exception` throws, not-empty and at-least-once spellings). **Absent `matcher` and `level` means unrecognized**: the call looked like an assertion (Spec 013 says when) but no table row matched. It counts for "assertions removed" and is never compared by level.
 - **`subject`**: what the assertion checks, so two versions can be compared.
   - `root` is the checked expression, normalized: whitespace and comments removed, `this.`/`self.` dropped, local names **kept** (two versions that rename a local are not comparable; unclear means not comparable).
   - `aspect`: `value | count | throws | calls`. **A count is an aspect of its collection, not a subject of its own**: `Assert.Equal(3, items.Count)`, `items.Length`, `items.Count()`, `Assert.Single(items)`, `Assert.NotEmpty(items)` and `expect(items).toHaveLength(3)` all have root `items`, aspect `count`. So Q9's "count → not empty" compares on one subject.
@@ -109,8 +109,8 @@ site:      swallowed?, inLoop?, viaHelper?
 - **`site`** (absent when none of these apply):
   - `swallowed: true` when a `catch` around it catches the assertion's exception (or everything) and doesn't rethrow. A weakening in itself (XP001).
   - `inLoop: true` inside a loop. Counted once.
-  - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count.
-- **`helperCalls[] { name, span }`**: calls from the test to a method **not declared in this file** whose name marks it as a possible assertion helper (Spec 013 owns the list per language, e.g. a name starting with `Assert`, `Verify`, `Expect`, `Check` or `Ensure`). The analyzer can't see into them (§4). A new helper call on the new side tells XP001 that missing assertions may have moved there: the rule treats the count as unknown and doesn't report "assertions removed" (Spec 028).
+  - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count. Their `subject`, `expected` and parameters are written in the caller's terms: each helper parameter is replaced by the call's argument (Spec 013 §12.2).
+- **`helperCalls[] { name, span }`**: calls from the test to a method **not declared in this file** whose name marks it as a possible assertion helper (Spec 013 owns the list per language; for C#, §12.3 there: a name starting with the word `Assert`, `Verify`, `Expect`, `Check`, `Ensure` or `Should`), and calls to a helper **in this file** that may assert but that the analyzer doesn't follow (deeper than one level, or one of several overloads; Spec 013 §12.1). The analyzer doesn't look into them (§4). A new helper call on the new side tells XP001 that missing assertions may have moved there: the rule treats the count as unknown and doesn't report "assertions removed" (Spec 028).
 
 ### 3.4 Mocks
 
@@ -334,7 +334,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 12. Open questions and risks
 
-- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures; a correction that changes a field's meaning bumps `factsVersion`.
+- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures (Spec 013 §14.2 lists its corrections; the Jest fixture's not-empty check is Spec 074's); a correction that changes a field's meaning bumps `factsVersion`.
 - **Subject roots keep local names**, so a refactor that renames the asserted local makes the old and new assertions not comparable; XP001 falls back to counting (Spec 028). Chosen over normalizing locals in roots, which would compare `a` in one test with `b` in another.
 - **Helper calls are found by name** (§3.3). A cross-file helper with another name (`AssertRefund` vs `RefundLooksRight`) still reads as "assertions removed". The analyzer sees one file pair, so following calls into other files would mean a repo-wide index; Spec 013 can widen the name list instead.
 - **The count aspect is a fixed list** (`Count`, `Length`, `Count()`, `LongCount()`, `length`, `len(x)`, `size()`): a custom collection property isn't folded and stays its own root. Spec 013 owns the list per language.

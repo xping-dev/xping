@@ -557,18 +557,21 @@ It is the identity half of the analyzer; extraction specs build on its test list
 List the assertions in each test with their matcher strength, so XP001 can see removals and weakening.
 
 ### Scope
-- In: xUnit `Assert.*`, NUnit classic + constraint model, MSTest `Assert`/`CollectionAssert`/`StringAssert`, FluentAssertions/AwesomeAssertions chains, Shouldly; assertions in local helper methods (same file, one level); `Assert.Throws` variants.
-- In: the method → level mapping as a **reviewable data table per library** (embedded data file, not code): xUnit, NUnit, MSTest, FluentAssertions/AwesomeAssertions, Shouldly. Each row: method or chain, level, which argument is the subject, which are numeric parameters, which is the expected value.
+- In: xUnit `Assert.*`, NUnit classic + constraint model, MSTest `Assert`/`CollectionAssert`/`StringAssert` (and `[ExpectedException]`), FluentAssertions/AwesomeAssertions chains, Shouldly; mock verification (Moq `Verify`, NSubstitute `Received`, FakeItEasy `MustHaveHappened`), which Spec 003's `calls` aspect needs and no other spec owned; assertions in local helper methods (same file, one level); `Assert.Throws` variants.
+- In: the method → level mapping as a **reviewable data table per library** (embedded data file, not code): xUnit, NUnit, MSTest, FluentAssertions/AwesomeAssertions, Shouldly, Moq, NSubstitute, FakeItEasy. Each row: method or chain, level, which argument is the subject, which are numeric parameters, which is the expected value.
 - In: subject extraction: the actual-value argument; for boolean asserts (`Assert.True(fee > 0)`) the operand of the comparison; for fluent chains the receiver of `.Should()`.
-- Out: custom assertion libraries (no config list in v1, Spec 005 §6.7); cross-file helper resolution.
+- In: the level rules every language follows (negative checks, `Exception` throws, not-empty and at-least-once spellings).
+- Out: custom assertion libraries (no config list in v1, Spec 005 §6.7); cross-file helper resolution. Snapshot libraries (Verify, Snapshooter) are recognized but have no rows: they count, never compare.
+- Detailed spec: [`core/013-csharp-assertion-extraction.md`](core/013-csharp-assertion-extraction.md).
 
 ### Dependencies
-003, 012.
+003, 009, 012.
 
 ### Architectural decisions
-- How to count assertions inside loops and helpers: decided in Spec 003 §3.3 (once per loop, once per helper call site).
-- Treatment of `try/catch` swallowing assertion exceptions (a weakening in itself).
-- Subject normalization: when two spellings count as the same subject (`items.Count` vs `items.Count()`, `result.Fee` vs a local copied from it). Start strict: unclear means not comparable.
+- How to count assertions inside loops and helpers: decided in Spec 003 §3.3 (once per loop, once per helper call site). A helper's subjects are written in the caller's terms (parameters replaced by arguments); a deeper or overloaded same-file helper is a helper call (count unknown).
+- `try/catch`: an assertion is swallowed only by a clause with no filter that catches it (no type, `Exception`, or the library's exception) and neither throws nor asserts.
+- Subject normalization: strict. Trivia, `this.`, parentheses and `!` dropped; `?.` and local names kept; a fixed count-member list folds `items.Count` into `items`; `result.Fee` and a local copied from it are different subjects.
+- Overloads are told apart by argument syntax (literal kinds); two matching rows make the call unrecognized. Libraries are found by name: the framework's own `Assert` by the test's framework, Moq and NSubstitute only with their `using` in the file. Imports from other files are not seen (provisional until Spec 009's census).
 
 ### Complexity
 L
@@ -577,9 +580,11 @@ L
 - Per library: fixture pairs (before/after) with expected facts.
 - A test checks that every table row is used by at least one fixture, and that an unknown method gives "unrecognized", never a guessed level.
 - Unknown call patterns produce "unrecognized assertion" facts, not silence.
+- The analyzer reproduces the assertions and helper calls of every C# `samples/facts/` fixture (after the corrections the spec lists).
 
 ### Risks
 - The long tail of assertion styles drives false positives in XP001 — the main precision risk.
+- `global using static Xunit.Assert` and other imports in other files are invisible to a one-file analyzer.
 
 ### Why separate
 Largest analyzer piece; one library per sub-task, testable in isolation.
@@ -657,6 +662,7 @@ Give XP004 the facts it needs (Q10): what a test mocks, what it constructs for r
 
 ### Architectural decisions
 - How far the in-method data flow goes (direct assignment and one level of local variables; unclear means "unknown origin", never a guess).
+- `valueOrigin: literal` uses Spec 013's definition of a constant (§7.3 there, `ConstantValues`), so a trivial assertion and a literal origin can't disagree.
 
 ### Complexity
 M
@@ -2243,7 +2249,7 @@ Compact format: these are not needed for the kill-criteria milestone.
 | 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output | 009, 012–016 | L | Only if 009/065 show syntax-only precision is too low |
 | 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID) |
 | 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints |
-| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 002, 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); run names as jest-junit/vitest/mocha print them (Spec 002 §4.5) |
+| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 002, 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); run names as jest-junit/vitest/mocha print them (Spec 002 §4.5); levels follow Spec 013 §7, so the Jest fixture's `toBeGreaterThan(0)` on a length becomes `shape` |
 | 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI | — | M | Paid build composed from the OSS projects (as NuGet packages) plus paid rules, with its own composition root; no runtime plugins (Q26) |
 | 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
