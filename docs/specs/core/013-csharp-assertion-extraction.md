@@ -72,19 +72,23 @@ A table's `when` says when its rows apply to a test:
 
 FluentAssertions and AwesomeAssertions have the same API: one table, library `fluentassertions`, for both.
 
-A Moq or NSubstitute call in a file whose `using` is global in another file is not in play. Its `Verify…` call falls through to step 6 and becomes a helper call: the count is then unknown (Spec 003 §3.3), which is safe.
+A Moq or NSubstitute call in a file whose `using` is global in another file is not in play. A Moq `Verify…` call then falls through to step 6 and becomes a helper call: the count is unknown (Spec 003 §3.3), which is safe. NSubstitute's `Received(…)` and `DidNotReceive()` start with no helper word: they are silent (§18).
 
 ### 4.3 Entry points
 
 | Kind | Form | Libraries |
 |---|---|---|
-| Static class | `T.M(…)` with `T`'s type name (§2) in the table: `Assert`, `ClassicAssert`, `CollectionAssert`, `StringAssert`, `FileAssert`, `DirectoryAssert`, `Should`, `A` | xunit, nunit, mstest, shouldly (`Should.Throw`), fakeiteasy (`A.CallTo`) |
+| Static class | `T.M(…)` with `T`'s type name (§2) in the table: `Assert`, `ClassicAssert`, `CollectionAssert`, `StringAssert`, `FileAssert`, `DirectoryAssert`, `Should` | xunit, nunit, mstest, shouldly (`Should.Throw`) |
 | Chain | `<subject>.Should().M(…)`, then `.And.M(…)` links | fluentassertions |
 | Name prefix | `<subject>.ShouldM(…)` | shouldly |
-| Verification | `<mock>.Verify(…)`, `.VerifyGet`, `.VerifySet`, `.VerifyAll()`, `.VerifyNoOtherCalls()`, static `Mock.Verify(…)`; `<sub>.Received(…).M(…)`, `.DidNotReceive()`, the `…WithAnyArgs` forms, `Received.InOrder(…)`; `A.CallTo(…).MustHaveHappened…()` | moq, nsubstitute, fakeiteasy |
+| Verification | `<mock>.Verify(…)`, `.VerifyGet`, `.VerifySet`, `.VerifyAll()`, `.VerifyNoOtherCalls()`, static `Mock.Verify(…)`; `<sub>.Received(…).M(…)`, `.DidNotReceive()`, the `…WithAnyArgs` forms, `Received.InOrder(…)`; `A.CallTo(…)` / `A.CallToSet(…)` followed by a `MustHave…` or `MustNotHave…` link | moq, nsubstitute, fakeiteasy |
 | Attribute | `[ExpectedException(typeof(T))]` on the test | mstest |
 
 Shouldly's name prefix is the one entry point that can't tell its own members from a project's: `order.ShouldBeValid()` may be a custom extension declared elsewhere. So an unknown `Should…` member is **not** an unrecognized assertion: it falls through to step 6 and is a helper call (Should is a helper prefix, §12.3). Every other entry point with an unknown member is unrecognized (§4.5).
+
+FakeItEasy's `A` is not a static entry point: `A.Fake<T>()`, `A.Dummy<T>()` and `A.CallTo(…).Returns(…)` are setup, not assertions. Only an `A.CallTo…` chain whose next link is `MustHave…` or `MustNotHave…` is a verification; an unknown `Must…` link there is unrecognized.
+
+**A recognized call owns its parts.** The invocations inside a matched assertion's own syntax are part of it and are not checked again by §4.1: the `.Should()` of a chain, the `A.CallTo(…)` before a `MustHave…`, the `Received(…)` before the verified member, a `Times.…` argument, an NUnit constraint expression. Arguments that are code under test (`sut.Pay(x)` in a `throws` lambda, `calc.Calculate(order)` as a subject) are not parts: a helper call or assertion in them is read as usual.
 
 ### 4.4 `using static` and aliases (provisional)
 
@@ -137,7 +141,7 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 | Field | Meaning |
 |---|---|
 | `member` | What the call looks like, as the matcher writes it: `Assert.Equal`, `Should().BeApproximately`, `ShouldBe`, `Verify`, `Received`, `MustHaveHappened`, `ExpectedException`. |
-| `qualifier` | Required when two rows share a `member`; part of the matcher (§5.4). |
+| `qualifier` | Tells apart rows that share a `member`: one base row may have none, every other row has one. Part of the matcher (§5.4). |
 | `typeArgs` | `none` (default: no type argument written, or any the call infers), `any`, or `expected` (the type argument is the expected value: `Throws<T>`, `IsType<T>`). |
 | `params` | The parameters in declaration order: `name` (the library's parameter name, for named arguments), `role` (below), `accepts` (argument classes, §5.3; default all), `optional` (may be left out; only for `ignored` roles), `params` (`true` for a `params` array: takes the rest). |
 | `aspect` | `value` (default), `count`, `throws`, `calls` (Spec 003 §3.3). |
@@ -175,7 +179,7 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; two rows share a `member` and one has no `qualifier`; a `kind: assertion` row has no `level`, or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level`, or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
 
 ## 6. Libraries
 
@@ -209,7 +213,7 @@ The tables below are the content the data files must cover, grouped. Each file l
 | Members | Level | Notes |
 |---|---|---|
 | `AreEqual`, `AreSame`, `IsNull`/`Null`, `Zero`, `IsEmpty` (count, expected `0`) | exact | `IsNaN`: exact, expected `NaN`. |
-| `AreEqual(expected, actual, delta)` | bounded | `tolerance` (real or other). |
+| `AreEqual(expected, actual, delta)` | bounded | `tolerance` (int, real or other: NUnit has no int precision overload). |
 | `IsTrue`/`True`, `IsFalse`/`False` | §9 | |
 | `Greater`, `GreaterOrEqual`, `Positive` | bounded | `lowerBound` (`Positive`: 0). |
 | `Less`, `LessOrEqual`, `Negative` | bounded | `upperBound` (`Negative`: 0). |
@@ -259,7 +263,7 @@ The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contain
 | Members | Level | Notes |
 |---|---|---|
 | `Assert.AreEqual`, `AreSame`, `IsNull`, `CollectionAssert.AreEqual`, `AreEquivalent` | exact | |
-| `Assert.AreEqual(expected, actual, delta)` | bounded | `tolerance` |
+| `Assert.AreEqual(expected, actual, delta)` | bounded | `tolerance` (int, real or other; MSTest has `long` deltas). |
 | `Assert.AreEqual(string, string, ignoreCase: true)` (and with a `CultureInfo`) | bounded | |
 | `Assert.IsTrue`, `IsFalse`, `Assert.That(() => condition)` (v4) | §9 | |
 | `Assert.HasCount` (count, expected n), `IsEmpty` (count, `0`), `ContainsSingle` (count, `1`) | exact | |
@@ -292,7 +296,7 @@ A chain `<receiver>.Should()` starts it; each link that matches a row is one ass
 | `BeInRange` | bounded | both bounds |
 | `BeApproximately` | bounded | `tolerance` (FA's parameter is called `precision`; it is a tolerance). |
 | `BeCloseTo` | bounded | `tolerance` when the argument is a number; none for a `TimeSpan`. |
-| `Contain`, `ContainEquivalentOf`, `ContainKey`, `ContainValue`, `ContainSingle(predicate)`, `StartWith`, `EndWith`, `Match`, `MatchRegex`, `BeOneOf`, `OnlyContain`, `BeSubsetOf`, `BeInAscendingOrder`, `BeInDescendingOrder`, `OnlyHaveUniqueItems`, `BeEquivalentTo(…, o => o.Excluding(…))` | bounded | The `Excluding`/`Including` options form is a qualifier row (`options` is a lambda). |
+| `Contain`, `ContainEquivalentOf`, `ContainKey`, `ContainValue`, `ContainSingle(predicate)`, `StartWith`, `EndWith`, `Match`, `MatchRegex`, `BeOneOf`, `OnlyContain`, `BeSubsetOf`, `BeInAscendingOrder`, `BeInDescendingOrder`, `OnlyHaveUniqueItems`, `BeEquivalentTo(…, o => o.Excluding(…))` | bounded | Only the options form whose lambda body calls `Excluding…`, `Including…` or `ExcludingMissingMembers` is this qualifier row. Other options (`WithStrictOrdering`, `ComparingByMembers`) keep `BeEquivalentTo` exact: the options argument is then `ignored`. |
 | `NotBe`, `NotBeEquivalentTo`, `NotBeSameAs`, `NotBeNull`, `NotContain`, `NotStartWith`, `NotEndWith`, `NotMatch`, `NotBeOfType`, `NotThrow`, `NotThrowAsync` | shape | |
 | `BeOfType`, `BeAssignableTo` | shape | Type argument is the expected value. |
 | `Throw`, `ThrowAsync`, `ThrowExactly`, `ThrowExactlyAsync` | exact, throws | `shape` for `Exception` (§7.2). |
@@ -306,7 +310,7 @@ A chain `<receiver>.Should()` starts it; each link that matches a row is one ass
 | Members | Level | Notes |
 |---|---|---|
 | `ShouldBe`, `ShouldBeEquivalentTo`, `ShouldBeSameAs`, `ShouldBeNull`, `ShouldBe(…, ignoreOrder: true)` | exact | |
-| `ShouldBe(expected, tolerance)` | bounded | `tolerance` (real or other). |
+| `ShouldBe(expected, tolerance)` | bounded | `tolerance` (int, real or other). |
 | `ShouldBeTrue`, `ShouldBeFalse` | §9 | |
 | `ShouldBeEmpty` (count, `0`), `ShouldHaveSingleItem` (count, `1`) | exact | |
 | `ShouldNotBeEmpty`, `ShouldNotBeNullOrEmpty` | shape | count |
@@ -439,7 +443,7 @@ The `throws` argument is the code that should throw:
 
 ## 9. Conditions
 
-A `condition` argument (`Assert.True(c)`, `IsTrue`, `Assert.That(c)`, `Is.True`, `BeTrue()`, `ShouldBeTrue()`) is read by its form. A false-form row (`Assert.False(c)`, `Is.False`, `BeFalse()`) reads `!c`. Outer parentheses are dropped; `!` pushes through comparisons and `is` patterns (`!(a > 5)` is `a <= 5`, `!(a is null)` is `a is not null`).
+A `condition` argument (`Assert.True(c)`, `IsTrue`, `Assert.That(c)`, `Is.True`, `BeTrue()`, `ShouldBeTrue()`) is read by its form. A false-form row (`Assert.False(c)`, `Is.False`, `BeFalse()`) is read as `!c` to pick the form. Outer parentheses are dropped; `!` pushes through comparisons and `is` patterns (`!(a > 5)` is `a <= 5`, `!(a is null)` is `a is not null`).
 
 | Form | Level | Root | Parameters, expected |
 |---|---|---|---|
@@ -457,7 +461,10 @@ A `condition` argument (`Assert.True(c)`, `IsTrue`, `Assert.That(c)`, `Is.True`,
 | `a.Any(p)`, `a.All(p)` | bounded | `a` | none |
 | `x && y` | each part read on its own: one assertion per part | | |
 | `x \|\| y` | the weakest part's level, at most bounded | the parts' root if they all share one, else none | none |
-| `!c` for any other `c`, or any other expression `c` | exact | `c` (or `!c`) | none |
+| any other expression `c` | exact | `c` | expected `true` |
+| `!c` for any other `c` | exact | `c` | expected `false` |
+
+So `Assert.True(result.Succeeded)` and `Assert.False(result.Succeeded)` share the root `result.Succeeded` and differ in their expected value: a flip is XP009's "expectation changed", not a match. A logical `!` never stays in a root.
 
 Count folding (§8.2) applies to roots, so `Assert.True(items.Count > 0)` is `items`, count, `shape` (§7.2 rule 3). An elapsed-time comparison (`sw.ElapsedMilliseconds < 250`) is an assertion here and a timeout for Spec 014.
 
@@ -492,7 +499,7 @@ A container is not an assertion. The assertions in its `body` lambdas are the te
 
 `swallowed: true` when the assertion is inside the `try` block of a `try` statement with a `catch` clause that **catches it** and **doesn't fail again**:
 
-- catches it: a clause with no type, or of type `Exception` (any spelling), or one of the assertion library's `exceptions` (`XunitException`; NUnit's `AssertionException`, `ResultStateException`; MSTest's `AssertFailedException`, `UnitTestAssertException`; `MockException`, `ReceivedCallsException`, `ExpectationException`, `ShouldAssertException`). An unrecognized assertion is caught only by a typeless or `Exception` clause.
+- catches it: a clause with no type, or of type `Exception` (any spelling), or one of the assertion library's `exceptions` (`XunitException`; NUnit's `AssertionException`, `ResultStateException`; MSTest's `AssertFailedException`, `UnitTestAssertException`; `MockException`, `ReceivedCallsException`, `ExpectationException`, `ShouldAssertException`). The test framework's exceptions apply to every library's assertions too: FluentAssertions and Shouldly throw through the framework (`catch (XunitException)` swallows `x.Should().Be(3)` in an xUnit test). An unrecognized assertion is caught by a typeless or `Exception` clause, or by the framework's exceptions.
 - no `when` filter: a filter may let assertion failures through, and a guess would be a false XP001.
 - doesn't fail again: the clause's block has no `throw` (statement or expression, anywhere in it) and no assertion of its own (recognized or unrecognized: `catch { Assert.Fail(); }` fails the test).
 
@@ -520,7 +527,7 @@ The candidates are filtered by argument count (optional parameters and `params` 
 
 A helper's facts are written in the caller's terms, so moving assertions into a helper keeps their subjects (Spec 028):
 
-- In the helper's assertions, an identifier that names a helper parameter (by Spec 012 §8.2's rule: not after `.`, not a named-argument label) is replaced by the call's argument for it: normalized text in a `subject.root` (parenthesized unless it is a name, member access, call or element access), tokens in an `expected.fingerprint`, the number in a numeric parameter. `literal` is set when the substituted expected value is a single literal.
+- In the helper's assertions, an identifier that names a helper parameter (by Spec 012 §8.2's rule: not after `.`, not a named-argument label) is replaced by the call's argument for it: normalized text in a `subject.root` (parenthesized when the parameter is part of a larger expression and the argument is not a name, member access, call or element access; §8.1 then runs on the result, so a whole-root argument loses its outer parentheses), tokens in an `expected.fingerprint`, the number in a numeric parameter. `literal` is set when the substituted expected value is a single literal.
 - A parameter left to its default value takes the default's expression. An extension method's `this` parameter takes the receiver.
 - Constants (§7.3) are judged on the substituted expression, in the caller.
 - A parameter that can't be mapped (a `params` array, an argument the binding can't place) leaves out the facts that mention it: `subject`, `expected` or the parameter is absent. The assertion still counts.
@@ -531,7 +538,7 @@ A helper's facts are written in the caller's terms, so moving assertions into a 
 
 A `helperCalls { name, span }` entry (Spec 003 §3.3) is recorded for:
 
-- a call (in the test, or in a followed helper) to a method **not declared in this file** whose name starts with a helper word: `Assert`, `Verify`, `Expect`, `Check`, `Ensure` or `Should`, followed by the end of the name, an uppercase letter, a digit or `_` (`AssertRefund`, `VerifyAsync`, `ShouldBeValid`; not `Checkout`). Generic arguments are not part of the name;
+- a call (in the test, or in a followed helper) to a method **not declared in this file** whose name starts with a helper word: `Assert`, `Verify`, `Expect`, `Check`, `Ensure` or `Should`, followed by an uppercase letter, a digit, `_`, or (except for `Should`) the end of the name (`AssertRefund`, `VerifyAsync`, `Verify`, `ShouldBeValid`; not `Checkout`, not a bare `Should()`). Generic arguments are not part of the name;
 - a same-file call that §12.1 doesn't follow.
 
 `name` is the method's simple name. Calls already taken by §4.1 steps 1–5 are never helper calls. A helper call is not an assertion: it doesn't count, it tells XP001 the count may be unknown.
@@ -563,20 +570,23 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | `unrowed` | §6.10's libraries, `Verify(…)` with and without `using VerifyXunit`. |
 | `preprocessor` | An assertion under `#if` inside a test body, read from the tree Spec 012 §3.2 picks. |
 
+The cross-library folders use xUnit only. A case that needs another library (`HaveCountGreaterThan(0)` and `AtLeast(1)` for `levels`, `Invoking` for `throws`, `AssertionScope` for `site`, NSubstitute and FakeItEasy roots for `subjects`) goes in that library's folder, written by its phase (§20).
+
 ### 14.2 Spec 003's facts (`samples/facts/`)
 
-Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `assertions` and `helperCalls` equal the fixture's, without `valueOrigin` (Spec 016's). The hand-written fixtures differ from this spec in four places, corrected in phase 1 (Spec 003 §9; none changes a field's meaning, so `factsVersion` stays):
+Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `assertions` and `helperCalls` equal the fixture's, without `valueOrigin` (Spec 016's). The hand-written fixtures differ from this spec in five places, corrected in phase 5 (Spec 003 §9; none changes a field's meaning, so `factsVersion` stays):
 
 - `catalog`: `moq:Verify` with `Times.Exactly(2)`, `Times.AtLeastOnce()`, `Times.AtMost(3)` becomes `moq:Verify(Times.Exactly)`, `moq:Verify(Times.AtLeastOnce)`, `moq:Verify(Times.AtMost)` (§5.4).
 - `q9-throws-to-throwsany`, `catalog` (`IsType<VoucherRule>`): the type argument is the expected value (`InvalidOperationException`, `Exception`, `VoucherRule`).
 - `disabled`: `Assert.Single(mailer.Sent)` gains expected `1`, literal.
+- `suppressed`, `catalog`: a plain condition gains expected `true` (`Assert.True(result.Succeeded)`, `Is.True`) or `false` (`Assert.False(result.Succeeded)`), literal (§9).
 - The Jest fixture (`jest-weakened`) reads `expect(items.length).toBeGreaterThan(0)` as `bounded` with `lowerBound` 0. Under §7.2 rule 3 it is `shape` without a parameter. Spec 074 corrects it; nothing here reads it.
 
 ## 15. Tests (`Xping.Analyzers.CSharp.Tests`)
 
 - `EveryAssertionFixtureMatchesItsExpectedFile` (§14.1) / `EveryAssertionFolderTheSpecListsExists`
 - `TheAnalyzerReproducesTheAssertionPartOfEveryFactsFixture` (§14.2)
-- `EveryTableRowIsUsedByAFixture`: the extractor reports the rows it matched (an internal hook); over all §14.1 and §14.2 sources, every row, container, `notAnAssertion` row and sub-table row is used at least once.
+- `EveryTableRowIsUsedByAFixture`: the extractor reports the rows it matched (an internal hook); over all §14.1 sources, every row, container, `notAnAssertion` row and sub-table row is used at least once.
 - `AnUnknownMemberIsUnrecognizedNeverGuessed`: for every static, chain and verification entry point, a generated call to a member no table has gives a fact without `matcher` and `level`.
 - `AnUnknownShouldlyMemberIsAHelperCall`
 - `TwoMatchingRowsMakeACallUnrecognized`
@@ -648,11 +658,12 @@ Built on `feat/spec-013-csharp-assertions` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §15 | Depends on |
 |---|---|---|---|---|
-| 1. Engine and xUnit | `1-engine-xunit` | §3–§5, §7–§13: table format and loader, row matching, levels, subjects, conditions, parameters, site, helpers, helper calls, imports, unrowed libraries; the xUnit table; every cross-library folder of §14.1 written with xUnit; the `xunit` folder; §14.2 corrections. | All but the per-library ones for phases 2–4. | — |
+| 1. Engine and xUnit | `1-engine-xunit` | §3–§5, §7–§13: table format and loader, row matching, levels, subjects, conditions, parameters, site, helpers, helper calls, imports, unrowed libraries; the xUnit table; the cross-library folders of §14.1 (xUnit cases) and the `xunit` folder. | All but the per-library ones for phases 2–4 and the §14.2 test. | — |
 | 2. NUnit and MSTest | `2-nunit-mstest` | §6.2–§6.4: classic tables, the constraint reader, MSTest including `[ExpectedException]`. | `nunit-classic`, `nunit-constraints`, `mstest` folders; row coverage. | 1 |
 | 3. Fluent libraries | `3-fluent` | §6.5–§6.6: chains, `And`/`Which`, `Invoking`, name-prefix entry point. | `fluentassertions`, `shouldly` folders; row coverage. | 1 |
 | 4. Mock verification | `4-mocks` | §6.7–§6.9: `times` sub-table, call roots, `using` gating. | `moq`, `nsubstitute`, `fakeiteasy` folders; row coverage. | 1 |
+| 5. Facts fixtures | `5-facts` | §14.2: the corrections to `samples/facts/` and the golden check. The fixtures mix xUnit, NUnit, FluentAssertions and Moq, so this needs every table. | `TheAnalyzerReproducesTheAssertionPartOfEveryFactsFixture` | 2, 3, 4 |
 
-Phases 2–4 can run in parallel. `EveryTableRowIsUsedByAFixture` runs per table, so each phase is green on its own. Phase 1 carries the most risk: the level rules and subjects decide XP001's precision for every library, so review its fixtures as closely as the code.
+Phases 2–4 can run in parallel. `EveryTableRowIsUsedByAFixture` runs per table over the folders that exist, so each phase is green on its own. Phase 1 carries the most risk: the level rules and subjects decide XP001's precision for every library, so review its fixtures as closely as the code.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
