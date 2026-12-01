@@ -1,0 +1,4 @@
+# expect: 4:11 history.window is 5; use a number from 10 to 10000
+schemaVersion: "1.0"
+history:
+  window: 5

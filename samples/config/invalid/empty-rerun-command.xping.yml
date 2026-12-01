@@ -1,0 +1,4 @@
+# expect: 4:17 capture.rerunCommand is empty
+schemaVersion: "1.0"
+capture:
+  rerunCommand: ""

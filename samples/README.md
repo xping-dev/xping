@@ -4,7 +4,9 @@ Fixtures for tests and documentation. Keep them small and realistic.
 
 | File | What it is |
 |---|---|
-| `.xping.yml` | Sample configuration (format not final, see TODO in the file) |
+| `config/full.xping.yml` | Every `.xping.yml` key, commented; valid (Spec 005 §6). `init` (Spec 043) can start from it |
+| `config/valid/*.xping.yml` | Config files that load: required keys only, flow style with defaults written out, a newer minor with unknown keys (XPD010 warnings), a BOM |
+| `config/invalid/*.xping.yml` | Config files that don't load. The first line of each is `# expect: <line>:<column> <message substring>`, the first error it must give |
 | `results/basic.junit.xml` | JUnit report: 1 passed, 1 failed, 1 skipped |
 | `results/basic.trx` | TRX report with the same three tests |
 | `sessions/v1/minimal.json` | Session with required fields only, one passing execution |
@@ -28,5 +30,7 @@ Fixtures for tests and documentation. Keep them small and realistic.
 | `identity/cases.json` | The identity fixture table: every report file with its writer, escaping and culture, and one entry per test case with the run name and case ID every one of its records must give |
 
 Identity reports were captured with xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, MSTest 4.5.3, Microsoft.NET.Test.Sdk 18.12.0, JunitXml.TestLogger 8.1.0, Microsoft.Testing.Extensions.TrxReport 2.5.3 and the .NET 10 SDK, on macOS (en-US, and de-DE through `LANG=de_DE.UTF-8`).
+
+Config fixtures are named `<name>.xping.yml`, never `.xping.yml` or `.xping.yaml`, so none is reported as an ignored config file (XPD011) when Xping checks this repository.
 
 Changing a signature fixture's `expected` changes stored history. Do it only with a signature version bump (Spec 001 §4, Versioning).

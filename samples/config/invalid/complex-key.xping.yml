@@ -1,0 +1,4 @@
+# expect: 3:3 a key must be a plain or quoted string
+schemaVersion: "1.0"
+? [a, b]
+: value

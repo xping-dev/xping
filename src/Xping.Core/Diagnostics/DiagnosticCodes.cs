@@ -15,7 +15,7 @@ public static class DiagnosticCodes
     /// <summary>Malformed or truncated XML or JSON, or an invalid <c>schemaVersion</c>.</summary>
     public const string InputUnreadable = "XPD002";
 
-    /// <summary>The file's major schema version is newer than this Xping reads.</summary>
+    /// <summary>The file's major schema version is not the one this Xping reads.</summary>
     public const string SchemaVersionUnsupported = "XPD003";
 
     /// <summary>One execution is unusable; the rest of the file is read.</summary>
@@ -40,14 +40,26 @@ public static class DiagnosticCodes
     /// </summary>
     public const string FileNotAnalyzed = "XPD008";
 
+    /// <summary>An error in <c>.xping.yml</c> (Spec 005 §8). One diagnostic per error.</summary>
+    public const string ConfigInvalid = "XPD009";
+
+    /// <summary>
+    /// A key unknown to this Xping in a <c>.xping.yml</c> of a newer minor; ignored (Spec 005 §5).
+    /// </summary>
+    public const string ConfigKeyIgnored = "XPD010";
+
+    /// <summary>A nested or misnamed config file, which is never read (Spec 005 §3).</summary>
+    public const string ConfigFileIgnored = "XPD011";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The code is not defined here.</exception>
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
-        InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported => DiagnosticSeverity.Error,
-        ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed => DiagnosticSeverity.Warning,
+        InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid => DiagnosticSeverity.Error,
+        ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
+            or ConfigKeyIgnored or ConfigFileIgnored => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
@@ -57,7 +69,9 @@ public static class DiagnosticCodes
     /// <param name="message">What happened, for a person.</param>
     /// <param name="file">The input it is about, when there is one.</param>
     /// <param name="line">The line in <paramref name="file"/>, when known.</param>
+    /// <param name="column">The column on <paramref name="line"/>, when known.</param>
     /// <returns>The diagnostic.</returns>
-    public static Diagnostic Create(string code, string message, string? file = null, int? line = null) =>
-        new(code, SeverityOf(code), message, file, line);
+    public static Diagnostic Create(
+        string code, string message, string? file = null, int? line = null, int? column = null) =>
+        new(code, SeverityOf(code), message, file, line, column);
 }

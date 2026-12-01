@@ -1,0 +1,5 @@
+# expect: 5:13 overrides[0].policy sets nothing
+schemaVersion: "1.0"
+overrides:
+  - paths: [legacy/**]
+    policy: {categories: {}}

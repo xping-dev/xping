@@ -1,0 +1,2 @@
+# expect: 2:16 '1' is not a schema version
+schemaVersion: "1"

@@ -1,0 +1,4 @@
+# expect: 4:11 history.window must be a whole number, not the quoted string '100'
+schemaVersion: "1.0"
+history:
+  window: "100"

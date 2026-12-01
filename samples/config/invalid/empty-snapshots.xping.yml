@@ -1,0 +1,4 @@
+# expect: 4:14 analysis.snapshots is empty
+schemaVersion: "1.0"
+analysis:
+  snapshots: []

@@ -1,0 +1,7 @@
+# Flow style, an unquoted version, and empty collections that equal their defaults.
+schemaVersion: 1.0
+policy: {default: info, categories: {}, rules: {XP003: block}}
+overrides: [{paths: [legacy/**, "app/[id]/**"], policy: {rules: {XP001: off}}}]
+suppressions: [{rules: [XP008, XP008], test: "fp:  0f3a  ", reason: 412}]
+results: []
+history: {ref: team/xping-history, retainDays: 1, window: 10000, failureMessages: excerpt}

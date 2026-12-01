@@ -1,0 +1,7 @@
+# expect: 6:5 suppression has both 'test' and 'path'; give exactly one
+schemaVersion: "1.0"
+suppressions:
+  - rules: [XP003]
+    test: Shop.Tests.CartTests.AddsItem
+    path: tests/**
+    reason: both

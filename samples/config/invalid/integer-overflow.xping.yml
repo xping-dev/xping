@@ -1,0 +1,4 @@
+# expect: 4:15 history.retainDays is 99999999999; use a number from 1 to 3650
+schemaVersion: "1.0"
+history:
+  retainDays: 99999999999

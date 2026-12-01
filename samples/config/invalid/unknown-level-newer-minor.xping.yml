@@ -1,0 +1,4 @@
+# expect: 4:12 'critical' is not a level
+schemaVersion: "1.3"
+policy:
+  default: critical

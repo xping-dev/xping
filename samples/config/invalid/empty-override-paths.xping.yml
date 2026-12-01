@@ -1,0 +1,5 @@
+# expect: 4:12 overrides[0].paths is empty; list at least one path pattern
+schemaVersion: "1.0"
+overrides:
+  - paths: []
+    policy: {default: info}

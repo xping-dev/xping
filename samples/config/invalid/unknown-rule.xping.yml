@@ -1,0 +1,5 @@
+# expect: 5:5 'XP099' is not a rule this Xping knows
+schemaVersion: "1.0"
+policy:
+  rules:
+    XP099: block

@@ -1,0 +1,6 @@
+# expect: 4:20 'XP042' is not a rule this Xping knows
+schemaVersion: "1.0"
+suppressions:
+  - rules: [XP001, XP042]
+    path: src/**
+    reason: generated code

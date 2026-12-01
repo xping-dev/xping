@@ -1,6 +1,6 @@
 ---
 spec: "005"
-status: ready
+status: in-progress
 depends_on: ["004"]
 ---
 
@@ -47,9 +47,9 @@ Rules of thumb behind every choice: **a typo must never silently disable blockin
 
 ## 4. YAML subset
 
-Parsed with YamlDotNet's representation model (node tree with positions), not a typed deserializer, so every node keeps its line and column for messages.
+Parsed from YamlDotNet's event stream (`Parser`: flat events with positions), not a typed deserializer and not the representation model (`YamlStream`), so every node keeps its line and column for messages. The representation model's loader recurses once per nesting level (200,000 `[` fit in 256 KiB and overflow the stack, a crash .NET can't catch, and the head file is written by the PR) and throws on the first duplicate key instead of reporting each.
 
-- **Event pre-scan first.** Before the node tree is built, `Parse` reads the text once with YamlDotNet's `Parser` (a flat event stream, no recursion) and reports every anchor, alias and tag, each an error at its position. It stops only at the first nesting deeper than 16 levels (one error there; nothing after it is read). Any pre-scan error ends parsing before the node tree. The node tree loader recurses once per nesting level: 200,000 `[` fit in 256 KiB and overflow the stack, a crash .NET can't catch, and the head file is written by the PR. v1 nests at most 6 levels.
+- **One pass, pre-scan errors first.** `Parse` reads the events once and builds the tree with an explicit stack, no recursion. Every anchor, alias and tag is an error at its position. Reading stops at the first nesting deeper than 16 levels (one error there; nothing after it is read), at a YAML syntax error and at a second document. Any of these (the pre-scan errors) means the tree is not used: only they are reported. v1 nests at most 6 levels.
 - One document. A second document (`---` after content) is an error.
 - **Empty file**: a file with no content, or only comments, is a document without `schemaVersion`, so it is an error (§5), not "use the defaults". Only a missing file means the defaults (§3).
 - Mappings, sequences, scalars. Flow style (`[a, b]`, `{a: b}`) is fine.
@@ -71,7 +71,7 @@ The node tree is converted to a JSON node tree with a side table from each JSON 
 schemaVersion: "1.0"
 ```
 
-- Required, a string matching `^\d+\.\d+$`, as every `schema/*.json` contract (Q22). Missing → error. A plain `1.0` is a string under §4 (it doesn't match the integer pattern), so quoting is optional.
+- Required, a string matching `^[0-9]+\.[0-9]+$` (ASCII digits: .NET's `\d` also matches other scripts' digits), as every `schema/*.json` contract (Q22). Missing → error. A plain `1.0` is a string under §4 (it doesn't match the integer pattern), so quoting is optional.
 - **Any other major** (newer, or older such as the pilot's `0.1`) → `XPD003 SchemaVersionUnsupported` (error), naming both versions. Its row in `docs/reference/diagnostics.md` widens from "newer" to "not this major".
 - **Same major, known minor** → strict: an unknown key is an error.
 - **Same major, newer minor** → an unknown key is `XPD010` (warning, "ignored: written for a newer Xping") and is dropped. Known keys are still validated in full. An **unknown value** of a known key (a level `critical`, a category `security`) is still an error: ignoring it would silently change the meaning of a key this version understands.
@@ -255,9 +255,9 @@ One dialect for every path list in the file: `overrides[].paths`, `suppressions[
 
 ## 8. Validation and errors
 
-Two passes. Every error is a `Diagnostic` with `File` and `Line`; the command reports all of them (at most 20, then "and N more") and exits 2 (`InputError`).
+Two passes. Every error is a `Diagnostic` with `File`, `Line` and `Column`; `Parse` returns them in line order, at most 20, then one "and N more errors" diagnostic without a line, and the command exits 2 (`InputError`).
 
-1. **Structure**: the JSON tree from §4 against `schema/config.schema.json` (JsonSchema.Net), embedded in `Xping.Core` from the `schema/` file so the two can't drift. Covers keys, types, enums, ranges, patterns, required keys, `test`/`path` exclusivity, empty lists. Then the checks the schema can't express and that need no catalog: globs (§7) and the history ref (§6.4).
+1. **Structure**: the JSON tree from §4 against `schema/config.schema.json` (JsonSchema.Net), embedded in `Xping.Core` from the `schema/` file so the two can't drift. Covers keys, types, enums, ranges, patterns, required keys, `test`/`path` exclusivity, empty lists. The schema states `test`/`path` exclusivity (`oneOf`) and the non-empty `agents` and override `policy` (`anyOf`, §2), but JsonSchema.Net's list output reports only the failing branches of a combinator, not the combinator, so Xping checks those two rules on the tree itself for the message and ignores branch failures. Then the checks the schema can't express and that need no catalog: globs (§7), the history ref (§6.4), and the anchored patterns again (`schemaVersion`, rule IDs), because .NET Regex's `$` also matches before a final `\n`, so `"2.0\n"` or `"XP001\n"` passes the schema; each such value is an error.
 2. **Catalog**: needs the rule catalog (Spec 004): rule IDs exist; no entry names a locked rule or its category; the overlay check (§6.1). Spec 019 never sees a file that fails these; it doesn't repeat them.
 
 Messages are built by Xping from the failing keyword and location, never JsonSchema.Net's text:
@@ -427,7 +427,7 @@ public sealed class GlobPattern
 
 | Question (breakdown or review) | Decision |
 |---|---|
-| YAML library | YamlDotNet, representation model (§4). Reason for the dependency: the only maintained .NET YAML parser with node positions; reflection is fine (not AOT). |
+| YAML library | YamlDotNet, event stream (§4). Reason for the dependency: the only maintained .NET YAML parser with node positions; reflection is fine (not AOT). |
 | Schema validation | JsonSchema.Net at run time, against the embedded `schema/` file (§8). Already pinned for tests. |
 | Globs | Microsoft.Extensions.FileSystemGlobbing (§7). Reason: maintained by the .NET team, in-memory matching. |
 | Strict vs lenient | Strict; unknown keys in a newer minor are warnings (§5) (C1). |
@@ -442,7 +442,7 @@ public sealed class GlobPattern
 | Suppression target | `fp:<value>` or the declaring name, exact, matched against `TestSubject.DeclaringName` (§6.2) (G7). |
 | Narrow vs wide suppressions | Only `test` suppressions apply from head, and not to a deleted test; every `path` suppression waits for merge, since non-test files and deleted tests have no inline suppression (§6.2, review of the spec). |
 | `capture` side | Head (§10): `capture` has no base, and a re-run can't change the exit code (Q30). |
-| Hostile YAML | Event pre-scan with a depth limit of 16 before building the node tree (§4). |
+| Hostile YAML | The tree is built from the event stream without recursion, with a depth limit of 16; anchors, aliases and tags end parsing (§4). |
 | Diagnostic location | `Diagnostic.Column` added; the message carries no location (§8). |
 | YAML booleans | Every non-integer scalar is a string (G8). |
 | Dropped or deferred keys | §6.7 (G9–G11). |
@@ -497,7 +497,7 @@ public sealed class GlobPattern
 | `schema/config.schema.json`, `schema/README.md` | New schema; README row. |
 | `Xping.Core/Config` | New: the §11 types, YAML-to-JSON conversion with positions, message builder. |
 | `Xping.Core/Xping.Core.csproj` | YamlDotNet, JsonSchema.Net, Microsoft.Extensions.FileSystemGlobbing; the schema as an embedded resource linked from `schema/`. |
-| `Directory.Packages.props` | YamlDotNet, Microsoft.Extensions.FileSystemGlobbing (JsonSchema.Net is already there). |
+| `Directory.Packages.props` | YamlDotNet, Microsoft.Extensions.FileSystemGlobbing (JsonSchema.Net is already there). A transitive pin of Humanizer 3.0.1: JsonSchema.Net needs Humanizer.Core 3, while WireMock.Net (provider tests) pulls Humanizer 2.14.1, whose language packs require Humanizer.Core 2.14.1 exactly. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD009–XPD012 (XPD008 is Spec 003's); XPD003's text covers older majors. |
 | `Xping.Core/Diagnostics/Diagnostic.cs`, `docs/specs/foundations/001-session-schema.md` | `Diagnostic` gains `int? Column = null` after `Line` (§8); `Create` takes it too. Spec 001's `Diagnostic` shape and Spec 007's serialization follow. |
 | `Xping.Core/Findings/FindingSubject.cs`, `docs/specs/foundations/004-findings-and-rule-contract.md` §4.1 | `TestSubject.DeclaringName`: the facts `name` for a facts finding, `identity.fullyQualifiedName` for a results finding (§6.2). `TestSubject.OnHead`: false only for a deleted test's subject (`TestChange.New` is null). Neither is part of the key or ID. |

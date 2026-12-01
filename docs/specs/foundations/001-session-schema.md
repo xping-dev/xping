@@ -241,7 +241,9 @@ public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnly
 ## 8. Diagnostics (`Xping.Core`)
 
 ```csharp
-public sealed record Diagnostic(string Code, DiagnosticSeverity Severity, string Message, string? File = null, int? Line = null);
+public sealed record Diagnostic(
+    string Code, DiagnosticSeverity Severity, string Message, string? File = null, int? Line = null, int? Column = null);
+// Column added by Spec 005 §8: config errors point at a column. The message never carries the location.
 
 public enum DiagnosticSeverity { Info, Warning, Error }
 ```

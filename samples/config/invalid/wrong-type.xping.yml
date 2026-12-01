@@ -1,0 +1,4 @@
+# expect: 4:20 history.failureMessages must be a string
+schemaVersion: "1.0"
+history:
+  failureMessages: [none]

@@ -1,0 +1,4 @@
+# expect: 4:8 history.ref 'HEAD' is not a valid branch name
+schemaVersion: "1.0"
+history:
+  ref: HEAD
