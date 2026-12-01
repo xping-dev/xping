@@ -307,7 +307,7 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - Detailed spec: [`foundations/006-history-format.md`](foundations/006-history-format.md). It picks plain JSON (git compresses and delta-packs; gzip would block that), flat run file names that depend only on the job, stats sharded by declaration-key hash, a `folded` list as the compaction cursor, run order by start time with a 24 h settle before folding, and a projection that drops `skipped`/`notExecuted`/`inconclusive` and the runner name. It takes the fold (counters, window, aliases, retention) from Spec 025, so `compact`, `check` and `history verify` share one implementation, and adds `target` to the stats key and a nullable window duration.
 
 ### Dependencies
-001, 002, 024 (environment key definition — can be co-designed).
+001, 002, 004 (`IBaselineSource`, `DeclarationKey`). Environment keys are opaque here, so it doesn't wait for 024.
 
 ### Architectural decisions
 - Stats as one file vs sharded by test-identity prefix (size limit for big suites, fetch time inside the 30 s budget).
@@ -375,7 +375,7 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, run start time (history order, Spec 006 §5.1), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt and run start time (history file name and order, Spec 006 §5.1), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
 - In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win over what a result file says.
 - In: `ICiProviderAdapter` final shape: context detection, comment client, summary writer, backfill source factory, history push credentials.
@@ -1879,7 +1879,7 @@ Security-sensitive, GitHub-specific, and not needed for private-repo pilots.
 Remove the cold start: import past default-branch results from the CI provider (pre-spec §3 value layers).
 
 ### Scope
-- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same sessions → same file name, Spec 006 §5.4); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
+- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same job → same file name, Spec 006 §5.4); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
 - Out: per-provider sources (Specs 053–055).
 
 ### Dependencies
