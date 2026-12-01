@@ -248,6 +248,7 @@ public sealed class HistoryJsonTests
         Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Tests = [test with { Outcome = RunOutcome.Fail }] }));
         Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Tests = [test with { DurationMs = double.NaN }] }));
         Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Tests = [test with { DurationMs = -1 }] }));
+        Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Tests = [test with { DurationMs = 1e15 }] }));
         Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Tests = [test with { TimeoutBudget = new TimeoutBudget { Kind = TimeoutBudgetKind.Declared } }] }));
         Assert.Throws<HistoryWriteException>(() => HistoryJson.Write(run with { Aliases = [new RunAlias("fp:a", "fqn:b")] }));
 
@@ -278,6 +279,7 @@ public sealed class HistoryJsonTests
         { "sampleTooShort", "sample0=short" },
         { "duplicateEntry", "duplicate" },
         { "integerAsFraction", "runs=5.5" },
+        { "durationTooLarge", "sample0[2]=1e30" },
     };
 
     [Theory]
@@ -305,6 +307,7 @@ public sealed class HistoryJsonTests
             case "sample0=short": window[0] = new JsonArray(1795773600000, "pass", 1); break;
             case "duplicate": entries.Add(entry.DeepClone()); break;
             case "runs=5.5": entry["runs"] = 5.5; break;
+            case "sample0[2]=1e30": window[0]![2] = 1e30; break;
         }
 
         HistoryRead<StatsShard> read = HistoryJson.ReadShard(Encoding.UTF8.GetBytes(shard.ToJsonString()), ShardPath, stateWindow);
@@ -340,6 +343,34 @@ public sealed class HistoryJsonTests
         Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
         Assert.Equal(path, diagnostic.File);
         Assert.Contains(path, diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("test")]
+    [InlineData("attempt")]
+    [InlineData("timeoutBudget")]
+    public void ADurationTheWriterCannotHoldMakesTheRunFileInvalid(string where)
+    {
+        JsonObject run = JsonNode.Parse(HistoryJson.Write(HistoryModels.Run()))!.AsObject();
+        JsonObject test = run["tests"]!.AsArray().Select(t => t!.AsObject()).Single(t => t["attempts"] is not null);
+        switch (where)
+        {
+            case "test": test["durationMs"] = 1e30; break;
+            case "attempt": test["attempts"]![0]!["durationMs"] = 1e30; break;
+            case "timeoutBudget": test["timeoutBudget"]!["ms"] = 1e30; break;
+        }
+
+        HistoryRead<RunFile> read = HistoryJson.ReadRun(Encoding.UTF8.GetBytes(run.ToJsonString()), "runs/a.json");
+
+        Assert.Equal(HistoryReadStatus.Invalid, read.Status);
+        Assert.Equal(DiagnosticCodes.HistoryFileInvalid, read.Diagnostic!.Code);
+
+        // The limit itself still reads, and the writer can write what it read.
+        test["durationMs"] = 100000000000000;
+        test["attempts"]![0]!["durationMs"] = 100000000000000;
+        test["timeoutBudget"]!["ms"] = 100000000000000;
+        RunFile atLimit = HistorySchemaTests.Valid(HistoryJson.ReadRun(Encoding.UTF8.GetBytes(run.ToJsonString()), "runs/a.json"));
+        Assert.NotEmpty(HistoryJson.Write(atLimit));
     }
 
     [Fact]

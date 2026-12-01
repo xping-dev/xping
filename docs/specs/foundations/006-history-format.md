@@ -33,7 +33,7 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
 | Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
-| Durations | Milliseconds, rounded half away from zero to 0.01 ms. |
+| Durations | Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
 | Order | Lists are sorted ordinal unless a section says otherwise. |
 

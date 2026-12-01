@@ -84,7 +84,8 @@
     "durationMs": {
       "type": "number",
       "minimum": 0,
-      "description": "Milliseconds, rounded half away from zero to 0.01 ms."
+      "maximum": 100000000000000,
+      "description": "Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years), so every reader and writer holds it as a decimal and a TimeSpan."
     },
     "testKey": {
       "type": "string",
