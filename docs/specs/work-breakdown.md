@@ -291,14 +291,14 @@ Read by `check`, `record`, `compact`, `backfill`, `capture`, `history verify` an
 Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It is a public contract teams will query (pre-spec §5).
 
 ### Scope
-- In: finalize `schema/history.schema.json`: `meta.json`, run files (`runs/YYYY/MM/<sha>-<runid>-<job>.json.gz`), `stats/tests.json.gz` (per test identity, per environment key: lifetime counters and the rolling window, Q14).
+- In: finalize `schema/history.schema.json`: `meta.json`, plain-JSON run files (`runs/<sha>-<runid>-<jobattempt>-<hash>.json`), `stats/state.json` and stats shards `stats/tests/<xx>.json` (per test identity, environment key and target: lifetime counters and the rolling window, Q14).
 - In: run file content (Q23, decided): a **slim projection** of the session per execution: identity key, outcome, duration, attempts, timeout budget, failure signature, environment key. Outcome per run (Q16): `pass`, `fail` (the final attempt failed) or `flaky` (failed, then passed on a re-run); each attempt keeps its origin, duration and failure signature. No raw messages, stack traces or runner names. Raw text stays in CI logs and artifacts, which have their own access rules and secret masking.
 - In: opt-in excerpt (`history.failureMessages: excerpt` in `.xping.yml`): for failures only, the normalized message (numbers, GUIDs, paths stripped), cut to ~200 characters, after a secret-pattern redaction pass. Default `none`.
 - In: run file naming, uniqueness (re-runs of the same pipeline; several jobs recording the same commit in a monorepo, Q25), immutability.
 - In: one history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix. A run file holds only the tests that ran: a missing test means "not run", never "skipped" or "deleted".
 - In: the FQN → fingerprint alias that carries history over when a test gets a fingerprint (Spec 002 §8, Q2): stored with the run where it was first seen; only earlier FQN runs are re-keyed; ambiguous aliases are not applied. Executions marked `identity.indistinct` (Spec 002 §7) are not recorded.
 - In: compaction semantics (decided, Q14). Per test identity and environment key, `stats/` holds two parts:
-  - **Lifetime counters**, exact and never pruned: runs, flaky runs, final failures (first-attempt failures = flaky + final, Spec 006), runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
+  - **Lifetime counters**, exact and never pruned: runs, flaky runs, final failures (first-attempt failures = flaky + final, no separate counter), runs since last failure (flaky counts as a failure), first seen, last failure. All are sums or min/max, so they merge exactly.
   - **Rolling window**: the last N executions (outcome, duration, attempts), N = 100 by default (`history.window` in `.xping.yml`). By count, not days, so nightly and per-commit tests get the same evidence. Durations and recent failure rates come only from the window.
   - A compaction cursor (the last run folded in), so readers add raw runs newer than the cursor.
 - Raw run files older than retention are deleted; their numbers live on in the counters, and the files stay in git history.
@@ -307,12 +307,11 @@ Fix the on-disk format of `xping-history` and the `IHistoryStore` contract. It i
 - Detailed spec: [`foundations/006-history-format.md`](foundations/006-history-format.md). It picks plain JSON (git compresses and delta-packs; gzip would block that), flat run file names that depend only on the job, stats sharded by declaration-key hash, a `folded` list as the compaction cursor, run order by start time with a 24 h settle before folding, and a projection that drops `skipped`/`notExecuted`/`inconclusive` and the runner name. It takes the fold (counters, window, aliases, retention) from Spec 025, so `compact`, `check` and `history verify` share one implementation, and adds `target` to the stats key and a nullable window duration.
 
 ### Dependencies
-001, 002, 004 (`IBaselineSource`, `DeclarationKey`). Environment keys are opaque here, so it doesn't wait for 024.
+001, 002, 004 (`IBaselineSource`, `DeclarationKey`). Environment keys are opaque here, so it doesn't wait for the environment-key algorithm.
 
 ### Architectural decisions
-- Stats as one file vs sharded by test-identity prefix (size limit for big suites, fetch time inside the 30 s budget).
-- Whether `compact` writes stats (single writer) or `record` updates them (conflicts). Proposed: only `compact` writes `stats/`; `record` only adds run files.
-- Gzip JSON vs JSONL. Pre-spec leaves SQLite open — pick one per store.
+- Decided (detailed spec §13): 256 stats shards by declaration-key hash; only `compact` writes `stats/`, `record` only adds run files; plain JSON for every store (no gzip, JSONL or SQLite).
+- Job attempt and job start time aren't in the session (Spec 001 §3.2); the caller passes them to the projection (`RunProjectionOptions.Job`, from Spec 008).
 
 ### Complexity
 M
@@ -437,7 +436,7 @@ A research task with a decision as output; it gates the analyzer design.
 Verify the default history branch `xping-history` (decided, Q15) on all three providers: push/fetch, CI-trigger exclusion, branch protection and clone growth (pre-spec §5, §11.7).
 
 ### Scope
-- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push the `xping-history` orphan branch with the writer credential; fetch `--depth=1`; does the push trigger CI and how to exclude it.
+- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push the `xping-history` orphan branch with the writer credential; fetch `--depth=1`; does a blobless partial fetch (`--filter=blob:none`) work, and does one batched fetch of named blobs work (Spec 006 §12 read path); does the push trigger CI and how to exclude it.
 - In: clone growth: measure the size a year of history adds to a fresh `git clone` (pruned run files stay in git history), and check that a negative refspec (`git config --add remote.origin.fetch '^refs/heads/xping-history'`, git ≥ 2.29) keeps it out of developer clones.
 - In: the minimal permissions per provider (feeds Spec 043 and docs).
 - In: history trust (Q7). On each provider, can the history ref be written only by a credential that only default-branch pipelines can read? GitHub: environment secret (deploy key or app token) limited to the default branch, with `GITHUB_TOKEN` blocked from the ref by a ruleset. GitLab: protected CI/CD variable plus a protected history branch. ADO: variable group with a branch check plus ref permissions. Can a PR job's token be stopped from pushing the ref?
@@ -933,7 +932,7 @@ Pure math, reusable by XP002, XP003, XP005, compact and backfill.
 The default, durable store: read history from and write to a ref in the customer's repo (R8).
 
 ### Scope
-- In: read: fetch `--depth=1` of the history ref into a temp location without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
+- In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp location, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12; provisional until Spec 010 and Spec 006 phase 4 confirm it; fallback `--depth=1`) without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
 - In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
@@ -2343,7 +2342,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |
 | Q14 | ~~**Compaction semantics**~~ — **Decided 2026-11-29:** both. Exact lifetime counters (runs, failures, runs since last failure, first/last seen) never pruned; a rolling window of the last 100 executions per test per environment (`history.window`) for durations and recent failure rate; exact quantiles from the window, no sketches; a compaction cursor. | 005, 006, 025, 041, 084 |
 | Q15 | ~~**Default history ref**~~ — **Decided 2026-11-29:** orphan branch `xping-history` (configurable via `history.ref`). Only branches can be protected for the Q7 writer credential on all three providers. Clone growth is measured in Spec 010; developers can exclude the branch with a negative refspec. | 010, 026, 043 |
-| Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count first-attempt failures, flaky runs and final failures. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
+| Q16 | ~~**Retries in history**~~ — **Decided 2026-11-29:** a separate `flaky` outcome (failed, then passed). Run outcome is `pass` / `fail` / `flaky`; attempts keep origin and signature. Stats count flaky runs and final failures; first-attempt failures = flaky + final, no separate counter. XP005 uses the first-attempt failure rate; XP003's "0 failures" claim counts flaky as failure; durations from passing attempts only. | 006, 025, 030, 032, 040 |
 | Q17 | ~~**Test + production changed together**~~ — **Decided 2026-11-29:** never lowers a weakening finding (XP001–XP004); it only adds context ("`FeeCalculator` also changed"). "Together" means the class under test changed. Changed expected values (same strength) and snapshot files get a new rule XP009 (Spec 085), info by default, with a message per case and its own PR-comment section. | 004, 005, 018, 019, 028, 035, 085 |
 | Q18 | ~~**Agent vs human policy**~~ — **Decided 2026-11-29:** `policy.agents` is an overlay that can only raise levels (a lower entry is exit 2). `human` and `unknown` get the base policy, the trusted minimum. A PR is `agent` if any commit has an agent signal. Output names the policy and signals. `check --local --agent` for skills. | 005, 019, 039, 044, 050 |
 | Q19 | ~~**Rule IDs for fingerprint rules**~~ — **Decided 2026-11-29:** flat sequential IDs, never reused: XP006 fingerprint-duplicated, XP007 fingerprint-changed, XP008 fingerprint-missing, XP009 expectation-changed. Grouping by a `category` in rule metadata (docs, SARIF, `policy.categories`), not by ID ranges. The ID is the only key in config and suppressions. Diagnostics use `XPDnnn`. | 004, 005, 019, 033, 037, 046, 085 |

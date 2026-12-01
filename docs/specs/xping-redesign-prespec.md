@@ -159,7 +159,7 @@ xping (CLI)
 ### Key design rules
 - **PRs read history; only the default branch writes it.** Fork PRs have no push rights; unmerged data pollutes baselines.
 - **One immutable file per run** → concurrent writers never conflict; rebase + retry always succeeds.
-- PRs fetch `--depth=1`; `stats/` carries the aggregated history.
+- PRs fetch `--depth=1`, blobless (`--filter=blob:none`) where the provider supports it, so only the files `check` reads are downloaded (Spec 006 §12); `stats/` carries the aggregated history.
 - **The session schema is the canonical data model.** JUnit/TRX importers convert into it; history stores a slim projection of it (identity, outcome, duration, attempts, failure signature, environment; no raw messages or stack traces — they may hold secrets and git never forgets); rules read it. Version it and define stable test identity before the first file is written anywhere.
 - **History format is a public, versioned contract** — teams will query it; that's part of the compliance story.
 - `xping record` captures environment from CI env vars — reports don't contain it, and runner baselines are needed for the slow-runner verdict.
