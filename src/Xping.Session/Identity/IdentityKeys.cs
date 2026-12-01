@@ -94,6 +94,30 @@ public static class IdentityKeys
         return key;
     }
 
+    /// <summary>
+    /// The declaration key: <paramref name="key"/> without its class and case parts, so every
+    /// concrete class and case of one declaration gives the same key (Spec 004 §7.4). Cut at the
+    /// first unescaped <c>@</c> or <c>#</c>. An <c>fqn:</c> key escapes every <c>@</c>, so only
+    /// <c>#</c> cuts it.
+    /// </summary>
+    /// <param name="key">An identity key.</param>
+    /// <returns>The key up to its first separator, or the whole key when it has none.</returns>
+    public static string DeclarationKey(string key)
+    {
+        if (key is null)
+            throw new ArgumentNullException(nameof(key));
+
+        for (int i = 0; i < key.Length; i++)
+        {
+            if (key[i] == Escape)
+                i++;
+            else if (key[i] is ClassSeparator or CaseSeparator)
+                return key.Substring(0, i);
+        }
+
+        return key;
+    }
+
     /// <summary>The method name: the fully qualified name after its last <c>.</c>.</summary>
     /// <param name="fullyQualifiedName"><c>Namespace.Class.Method</c>.</param>
     /// <returns>The method name.</returns>
