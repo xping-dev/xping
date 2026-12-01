@@ -345,9 +345,10 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 - In: the `IReporter` contract.
 - In: `CheckResult` JSON is self-contained, so `xping comment --from` (Spec 051) can render the comment from the file alone. Readers treat a file from another job as untrusted.
 - Out: the reporters themselves (Specs 034–037).
+- Detailed spec: [`foundations/007-check-result.md`](foundations/007-check-result.md). It owns the shapes Spec 019 fills (`ResolvedFinding`, `PolicySummary`, outcome), writes a result with `outcome: error` on exit 2 and 70, reads untrusted files with a tolerant `CheckResultReader`, and adds a compatibility test for every `schema/*.json`.
 
 ### Dependencies
-004, 019 (policy outcome — interface only).
+004, 005.
 
 ### Architectural decisions
 - How much evidence to include (raw numbers for agents vs prose for humans). Proposed: both, prose derived from data.
@@ -720,6 +721,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored; checked at load by Spec 005 (§6.1, §8), and applied as `max(base, overlay)` here. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
+- In: returns Spec 007's `ResolvedFinding`s and `PolicySummary` (Spec 007 §5); defines no output shape of its own.
 - Out: authorship detection (Spec 050) — consumes its output.
 
 ### Dependencies
@@ -1845,7 +1847,7 @@ Post the PR comment on GitHub fork PRs without `pull_request_target` ("pwn reque
 - In: two-stage flow. Stage 1, untrusted (`pull_request`, read-only token): tests, `xping check`, upload `CheckResult` JSON as an artifact. Stage 2, trusted (`workflow_run`, defined on the default branch, write token): download the artifact and run `xping comment --from <file>`. Stage 2 never runs PR code.
 - In: `xping comment --from <file>`: posts or updates the comment through Spec 035.
   - The target PR comes **only from the trusted event payload**, never from the file.
-  - The file is untrusted input: the fork author can edit stage 1 and upload anything. Validate it against the `CheckResult` schema, cap its size, escape all text, and neutralize mentions (`@team`) and links.
+  - The file is untrusted input: the fork author can edit stage 1 and upload anything. Read it with `CheckResultReader` (Spec 007 §9: size and depth limits, tolerant of a later minor), cap its size, escape all text, and neutralize mentions (`@team`) and links.
 - In (option, behind a security review): stage 2 re-runs the diff rules itself on the PR diff, parsing the code without running it, so weakening findings can't be forged. Evidence from test results stays marked as coming from the untrusted job.
 - In: workflow templates for both stages (Spec 056).
 - Out: GitLab and Azure DevOps. Their fork pipelines get the CI-native summary only (Spec 036); no relay.
