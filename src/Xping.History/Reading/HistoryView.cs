@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using Xping.Core.Diagnostics;
+using Xping.History.Fold.Internals;
+using Xping.History.Model;
+using Xping.History.Serialization;
+using Xping.History.Stores;
+using Xping.Session.Identity;
+
+namespace Xping.History.Reading;
+
+/// <summary>
+/// The history as <c>check</c> sees it (Spec 006 §9.1): the stored entries with every pending run
+/// folded in, by the same code as compaction, so a run counts as soon as <c>record</c> pushed it.
+/// </summary>
+public sealed class HistoryView
+{
+    private readonly Dictionary<(string Key, string EnvironmentKey, string? Target), StatsEntry> _byKey;
+
+    private HistoryView(IReadOnlyList<StatsEntry> entries, IReadOnlyList<Diagnostic> diagnostics)
+    {
+        Entries = entries;
+        Diagnostics = diagnostics;
+        _byKey = entries.ToDictionary(e => (e.Key, e.EnvironmentKey, e.Target));
+    }
+
+    /// <summary>No history.</summary>
+    public static HistoryView Empty { get; } = new([], []);
+
+    /// <summary>The entries, by key, environment key, then target (null first), ordinal.</summary>
+    public IReadOnlyList<StatsEntry> Entries { get; }
+
+    /// <summary>
+    /// <c>XPD013</c> for each file skipped or dropped, or the one that made the history unusable;
+    /// <c>XPD014</c> once when a file is of a newer major (then the view is empty). <c>check</c> goes on
+    /// without what they name (§9.3).
+    /// </summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; }
+
+    /// <summary>Reads and folds a history (§9.1) in two batches, three when a pending alias needs an FQN shard not requested.</summary>
+    /// <param name="snapshot">The history.</param>
+    /// <param name="options">The window and the keys to load.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The view. Never throws for bad content: an unusable history is an empty view with its diagnostic.</returns>
+    public static async Task<HistoryView> LoadAsync(
+        IHistorySnapshot snapshot, HistoryReadOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Window, 1);
+
+        (HistoryRead<HistoryMeta>? meta, HistoryRead<StatsState>? stateRead) =
+            await HistoryFiles.ReadHeadAsync(snapshot, cancellationToken).ConfigureAwait(false);
+
+        if (Newer(meta?.Diagnostic, stateRead?.Diagnostic) is { } newerHead)
+            return Unusable(newerHead);
+        if (meta is { IsValid: false })
+            return Unusable(meta.Diagnostic!);
+        if (stateRead is { IsValid: false })
+            return Unusable(stateRead.Diagnostic!);
+
+        StatsState? state = stateRead?.Value;
+        IReadOnlyList<string> shardPaths = HistoryFiles.Shards(snapshot);
+        if (state is null && shardPaths.Count > 0)
+        {
+            return Unusable(DiagnosticCodes.Create(
+                DiagnosticCodes.HistoryFileInvalid,
+                $"History file {HistoryPaths.State} is missing while shards exist, so no history is used.",
+                HistoryPaths.State));
+        }
+
+        HashSet<string>? requested = options.DeclarationKeys is { } keys ? new(keys, StringComparer.Ordinal) : null;
+        var existingShards = new HashSet<string>(shardPaths, StringComparer.Ordinal);
+        List<string> wanted = requested is null
+            ? [.. shardPaths]
+            : [.. requested.Select(HistoryPaths.Shard).Where(existingShards.Contains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+        IReadOnlyList<string> runPaths = HistoryFiles.Pending(snapshot, state);
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> files =
+            await snapshot.ReadManyAsync([.. wanted, .. runPaths], cancellationToken).ConfigureAwait(false);
+
+        List<Diagnostic> diagnostics = [];
+        List<PendingRun> pending = [];
+        foreach (string path in runPaths)
+        {
+            if (!files.TryGetValue(path, out ReadOnlyMemory<byte> content))
+                continue;
+
+            HistoryRead<RunFile> run = HistoryJson.ReadRun(content, path);
+            if (run.Status == HistoryReadStatus.NewerMajor)
+                return Unusable(run.Diagnostic!);
+            if (!run.IsValid)
+                diagnostics.Add(run.Diagnostic!);
+
+            // Skipped as compaction drops it (§10): its job may already be in the counters.
+            else if (!(run.Value.Run.StartedAt < state?.PrunedBefore))
+                pending.Add(new PendingRun(path, run.Value));
+        }
+
+        pending.Sort((a, b) => a.Position.CompareTo(b.Position));
+        AliasResolution aliases = AliasResolution.Resolve(state?.Aliases ?? [], pending);
+
+        // A pending alias into a requested key merges its FQN entries in, and decides lateness from
+        // them: their shard is needed too. Rare, so a third batch rather than every alias shard always.
+        Dictionary<string, ReadOnlyMemory<byte>> shardFiles = wanted
+            .Where(files.ContainsKey)
+            .ToDictionary(p => p, p => files[p], StringComparer.Ordinal);
+        if (requested is not null)
+        {
+            string[] extra =
+            [
+                .. aliases.Candidates
+                    .Where(c => c.Status is null && requested.Contains(IdentityKeys.DeclarationKey(c.To)))
+                    .Select(c => HistoryPaths.Shard(c.From))
+                    .Where(p => existingShards.Contains(p) && !shardFiles.ContainsKey(p))
+                    .Distinct(StringComparer.Ordinal)
+                    .Order(StringComparer.Ordinal),
+            ];
+
+            if (extra.Length > 0)
+            {
+                IReadOnlyDictionary<string, ReadOnlyMemory<byte>> more =
+                    await snapshot.ReadManyAsync(extra, cancellationToken).ConfigureAwait(false);
+                foreach (KeyValuePair<string, ReadOnlyMemory<byte>> file in more)
+                    shardFiles[file.Key] = file.Value;
+            }
+        }
+
+        // The stored window, never the configured one, bounds what a shard may hold.
+        int storedWindow = state?.Window ?? options.Window;
+        var walk = new FoldWalk(options.Window, aliases);
+        foreach (KeyValuePair<string, ReadOnlyMemory<byte>> file in shardFiles.OrderBy(f => f.Key, StringComparer.Ordinal))
+        {
+            HistoryRead<StatsShard> shard = HistoryJson.ReadShard(file.Value, file.Key, storedWindow);
+            if (shard.Status == HistoryReadStatus.NewerMajor)
+                return Unusable(shard.Diagnostic!);
+            if (shard.IsValid)
+                walk.Load(file.Key, shard.Value);
+            else
+                diagnostics.Add(shard.Diagnostic!);
+        }
+
+        walk.Walk(pending);
+
+        StatsEntry[] entries =
+        [
+            .. walk.Entries
+                .Where(e => requested is null || requested.Contains(IdentityKeys.DeclarationKey(e.Key)))
+                .Select(e => e.ToEntry())
+                .OrderBy(e => e.Key, StringComparer.Ordinal)
+                .ThenBy(e => e.EnvironmentKey, StringComparer.Ordinal)
+                .ThenBy(e => e.Target, StringComparer.Ordinal),
+        ];
+
+        return new HistoryView(entries, diagnostics);
+    }
+
+    /// <summary>The entry of one key in one environment and target.</summary>
+    /// <param name="testKey">The identity key.</param>
+    /// <param name="environmentKey">The environment key.</param>
+    /// <param name="target">The target; null when none.</param>
+    /// <returns>The entry, or null when the view has none: not recorded, or not loaded.</returns>
+    public StatsEntry? Find(string testKey, string environmentKey, string? target)
+    {
+        ArgumentNullException.ThrowIfNull(testKey);
+        ArgumentNullException.ThrowIfNull(environmentKey);
+        return _byKey.GetValueOrDefault((testKey, environmentKey, target));
+    }
+
+    private static Diagnostic? Newer(params Diagnostic?[] diagnostics) =>
+        diagnostics.FirstOrDefault(d => d?.Code == DiagnosticCodes.HistoryVersionUnsupported);
+
+    private static HistoryView Unusable(Diagnostic diagnostic) => new([], [diagnostic]);
+}

@@ -104,7 +104,7 @@ internal static class TestRules
             [
                 .. Changed(context)
                     .Where(change => baselines is null || !baselines.ForDeclaration(DeclarationKeys.Of(change.Subject.Test))
-                        .Any(b => b.Runs > 0 && b.FinalFailures == 0 && b.FirstAttemptFailures == 0))
+                        .Any(b => b.Runs > 0 && b.FinalFailures == 0 && b.FlakyRuns == 0))
                     .Select(change => ForChange(Descriptor.Id, change, changes)),
             ];
         }

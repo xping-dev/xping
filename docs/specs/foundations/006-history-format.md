@@ -279,7 +279,7 @@ Readers use the stored windows as they are; `state.window` says what the last co
 
 ### 7.6 Compaction
 
-`HistoryCompaction.Plan(state?, shards, runs, options, now)` → a `CompactionPlan`: files to write, files to delete, the new state. Spec 041 runs `history verify` first, then calls this, then `IHistoryStore.CommitCompactionAsync`.
+`HistoryCompaction.Plan(meta?, state?, shards, runs, options, now)` → a `CompactionPlan`: files to write, files to delete, the new state, or a `CompactionRefusal` (`DamagedHistory`, `NewerMajor`) with its diagnostics. The inputs are files already read (`HistoryRead<T>`); `HistoryCompaction.PlanAsync(IHistorySnapshot, options, now, ct)` reads them in two batches (`meta.json` and `state.json`, then every shard and pending run) and calls it. `HistoryOptions` carries `Producer` (for `state.json`), `Window`, `RetainDays` and `FailureMessages`. `CompactionPlan.Changes()` serializes the plan into the dictionary `CommitCompactionAsync` takes, throwing `HistoryWriteException` naming the file when one would be rejected (§9.3). Spec 041 runs `history verify` first, then calls this, then `IHistoryStore.CommitCompactionAsync`.
 
 0. **Refuse** (exit 2, nothing written) when `meta.json`, `state.json` or any shard is invalid (§9.3), when shards exist without `state.json`, or when any file is of a newer major (§4). Folding over a damaged state would double-count runs or lose counters; the team repairs or resets the branch (Spec 084 names the file).
 1. **Pending** = run files under `runs/` not in `state.folded`, **except** runs with `startedAt` before `prunedBefore` (§10): those are deleted unfolded, never folded.
@@ -319,11 +319,11 @@ A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprint
 
 ### 9.1 The view
 
-`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in two batches: `state.json`, then every shard and pending run it needs in one `ReadManyAsync` call (§11), so a lazily fetched store makes two round trips, not one per file. So `check` sees a run as soon as `record` pushed it.
+`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `meta.json`, `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in two batches: `meta.json` and `state.json`, then every shard and pending run it needs in one `ReadManyAsync` call (§11), so a lazily fetched store makes two round trips, not one per file. The one exception: a pending alias's pairs are known only once its run is read, so when a pending alias into a requested key needs the shard of its `from` key and that shard wasn't requested, a third batch reads it. So `check` sees a run as soon as `record` pushed it. The view never throws for bad content: an unusable history is an empty view with its `XPD013` or `XPD014` (§9.3).
 
 `HistoryReadOptions.Window`: required, from `history.window` like `HistoryOptions.Window`. When it is smaller than the stored windows, the reader cuts them first (§7.5), as the next compaction will; when larger, windows grow from pending runs only. So the view equals what compaction will write.
 
-`HistoryReadOptions.DeclarationKeys`: when set, only those keys' shards are loaded, plus the shard of each `from` key of an alias whose `to` is requested (a pending alias merges it in). Null loads all shards. Spec 038 passes the declaration keys of the diff's tests and of the failing executions, so it reads a few shards, not all of them.
+`HistoryReadOptions.DeclarationKeys`: when set, only those keys' shards are loaded, plus the shard of each `from` key of a pending alias whose `to` is requested (it merges that entry in, and decides lateness from it). Stored aliases need no extra shard: an applied one is already merged, and a late `from` run is redirected from its run file. The view holds only entries of the requested declarations, so a partly loaded shard never shows. Null loads all shards. Spec 038 passes the declaration keys of the diff's tests and of the failing executions, so it reads a few shards, not all of them.
 
 ### 9.2 `HistoryBaselines : IBaselineSource`
 
@@ -341,7 +341,7 @@ Anyone with the writer credential can write history (Q7), so readers treat it as
 
 ## 10. Retention
 
-During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this compaction deleted at least one file, `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
+During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this step deleted at least one file (dropping a pending run at §7.6 step 1 doesn't count), `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
 
 Pending files are never deleted, with one exception: a pending run whose `startedAt` is before `prunedBefore`. Its job may already be in the counters from a file retention deleted, and nothing can tell a re-import from a new run, so `compact` drops it at §7.6 step 1, before folding, deletes it and lists it in its report; readers skip it the same way (§9.1). Backfill at adoption runs before any pruning, so it isn't affected. A pruned run's numbers live on in the counters; the file stays in git history (Spec 084 replays it).
 
@@ -476,7 +476,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
 | `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
 | `Xping.History/Projection` | `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)` → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
-| `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan`, `AliasResolution`, `HistoryOptions` (window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
+| `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan` + `CompactionRefusal`, `AliasResolution` (internal), `HistoryOptions` (producer, window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
 | `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
 | `Xping.History/HistoryStoreKind.cs` | Deleted. |
@@ -512,5 +512,5 @@ Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase
 |---|---|---|---|---|
 | 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`; `IdentityAliases.Collect` takes runs, first pair wins (§15, follow-up FU-002-0001). | Schema and JSON tests; Spec 002's alias tests. | — |
 | 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
-| 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. | Fold tests. | 1, 2 |
-| 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite; then the size generator and decision record, which need phase 3's fold and are built after it merges. | Store tests. | 1 |
+| 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. `IHistorySnapshot` (§11) is pulled in here, since `HistoryView` reads through it. | Fold tests. | 1, 2 |
+| 4. Store contract and size | `4-store` | §11, §12: `IHistoryStore`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`, contract suite; then the size generator and decision record, which need phase 3's fold and are built after it merges. | Store tests. | 1 |
