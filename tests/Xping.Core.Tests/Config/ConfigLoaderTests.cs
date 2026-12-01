@@ -379,6 +379,33 @@ public sealed class ConfigLoaderTests
         Assert.Equal((line, column), (error.Line, error.Column));
     }
 
+    // .NET Regex's '$' also matches before a final '\n', so the schema alone would let these through.
+    [Theory]
+    [InlineData("policy:\n  rules:\n    \"XP001\\n\": block\n", 4, 5)]
+    [InlineData("suppressions:\n  - rules: [\"XP001\\n\"]\n    test: A.B\n    reason: r\n", 3, 13)]
+    public void ARuleIdWithATrailingNewlineIsAnError(string body, int line, int column)
+    {
+        Diagnostic error = SingleError(Version + body);
+
+        Assert.Equal("'XP001\\n' is not a rule ID; write XP and three digits, such as XP001", error.Message);
+        Assert.Equal((line, column), (error.Line, error.Column));
+    }
+
+    [Theory]
+    [InlineData("schemaVersion: \"2.0\\n\"\n")]
+    [InlineData("schemaVersion: \"1.0\\n\"\n")]
+    [InlineData("schemaVersion: |\n  2.0\n")]
+    public void ASchemaVersionWithATrailingNewlineIsAnError(string text)
+    {
+        ConfigLoadResult result = ConfigLoader.Parse(text, ".xping.yml");
+
+        Assert.Null(result.Config);
+        Diagnostic error = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.ConfigInvalid, error.Code);
+        Assert.EndsWith("' is not a schema version; write \"major.minor\", such as \"1.0\"", error.Message, StringComparison.Ordinal);
+        Assert.Equal((1, 16), (error.Line, error.Column));
+    }
+
     [Theory]
     [InlineData("HEAD")]
     [InlineData("FETCH_HEAD")]

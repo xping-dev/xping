@@ -20,7 +20,31 @@ internal static class ConfigChecks
     internal static IEnumerable<ConfigProblem> Run(YamlTree tree)
     {
         var root = (JsonObject)tree.Root!;
-        return [.. Structure(root, tree), .. Globs(root, tree), .. HistoryRef(root, tree), .. RuleIds(root, tree)];
+        return [.. SchemaVersion(root, tree), .. Structure(root, tree), .. Globs(root, tree), .. HistoryRef(root, tree), .. RuleIds(root, tree)];
+    }
+
+    // The schema's anchored patterns run on .NET Regex, where '$' also matches before a final '\n', so
+    // "2.0\n" or "XP001\n" passes the schema. Each pattern is re-checked here for that one case; any other
+    // mismatch already has the schema's error.
+    private static bool PassesSchemaOnlyByNewline(string value, Func<string, bool> exact) =>
+        value.Length > 1 && value[^1] == '\n' && exact(value[..^1]);
+
+    private static IEnumerable<ConfigProblem> SchemaVersion(JsonObject root, YamlTree tree)
+    {
+        if (AsString(root["schemaVersion"]) is { } version && PassesSchemaOnlyByNewline(version, IsVersionShaped))
+        {
+            yield return new(
+                tree.ValueAt("/schemaVersion"),
+                $"'{Escaped(version)}' is not a schema version; write \"major.minor\", such as \"1.0\"");
+        }
+    }
+
+    private static bool IsVersionShaped(string text)
+    {
+        int dot = text.IndexOf('.', StringComparison.Ordinal);
+        return dot > 0 && dot < text.Length - 1
+            && text.AsSpan(0, dot).IndexOfAnyExceptInRange('0', '9') < 0
+            && text.AsSpan(dot + 1).IndexOfAnyExceptInRange('0', '9') < 0;
     }
 
     private static IEnumerable<ConfigProblem> Structure(JsonObject root, YamlTree tree)
@@ -145,13 +169,21 @@ internal static class ConfigChecks
         }
     }
 
+    // An ID the schema refused already has its error. One it let through by the trailing-newline gap
+    // is not a rule ID; an exact one must be in the catalog.
     private static bool IsUnknownRuleId(string id) =>
+        PassesSchemaOnlyByNewline(id, IsRuleIdShaped) || (IsRuleIdShaped(id) && RuleCatalog.Find(id) is null);
+
+    private static bool IsRuleIdShaped(string id) =>
         id.Length == 5 && id.StartsWith("XP", StringComparison.Ordinal)
-        && id.AsSpan(2).IndexOfAnyExceptInRange('0', '9') < 0
-        && RuleCatalog.Find(id) is null;
+        && id.AsSpan(2).IndexOfAnyExceptInRange('0', '9') < 0;
 
     private static string UnknownRule(string id) =>
-        $"'{id}' is not a rule this Xping knows; the rules are {RuleCatalog.All[0].Id} to {RuleCatalog.All[^1].Id}";
+        IsRuleIdShaped(id)
+            ? $"'{id}' is not a rule this Xping knows; the rules are {RuleCatalog.All[0].Id} to {RuleCatalog.All[^1].Id}"
+            : $"'{Escaped(id)}' is not a rule ID; write XP and three digits, such as XP001";
+
+    private static string Escaped(string value) => value.Replace("\n", "\\n", StringComparison.Ordinal);
 
     private static IEnumerable<(JsonObject Item, string Pointer)> Items(JsonNode? list, string pointer)
     {
