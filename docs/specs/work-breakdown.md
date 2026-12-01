@@ -439,29 +439,34 @@ A research task with a decision as output; it gates the analyzer design.
 ## Spec 010: Spike — History Ref Across Providers
 
 ### Purpose
-Verify the default history branch `xping-history` (decided, Q15) on all three providers: push/fetch, CI-trigger exclusion, branch protection and clone growth (pre-spec §5, §11.7).
+Verify the default history branch `xping-history` (decided, Q15) on all three providers: the Q7 writer-credential defence, CI-trigger exclusion, the read path and clone growth (pre-spec §5, §11.7).
 
 ### Scope
-- In: on test projects for GitHub, GitLab (SaaS + one self-managed version), ADO: push the `xping-history` orphan branch with the writer credential; fetch `--depth=1`; does a blobless partial fetch (`--filter=blob:none`) work, and does one batched fetch of named blobs work (Spec 006 §12 read path); does the push trigger CI and how to exclude it.
-- In: clone growth: measure the size a year of history adds to a fresh `git clone` (pruned run files stay in git history), and check that a negative refspec (`git config --add remote.origin.fetch '^refs/heads/xping-history'`, git ≥ 2.29) keeps it out of developer clones.
-- In: the minimal permissions per provider (feeds Spec 043 and docs).
-- In: history trust (Q7). On each provider, can the history ref be written only by a credential that only default-branch pipelines can read? GitHub: environment secret (deploy key or app token) limited to the default branch, with `GITHUB_TOKEN` blocked from the ref by a ruleset. GitLab: protected CI/CD variable plus a protected history branch. ADO: variable group with a branch check plus ref permissions. Can a PR job's token be stopped from pushing the ref?
-- Out: store implementation.
+- In: on throwaway test repos on GitHub.com, GitLab (gitlab.com Free + the oldest supported self-managed CE) and Azure DevOps Services: two writer-credential candidates per provider (GitHub App token or deploy key; project access token or deploy key; service-user PAT or Entra service principal), each checked against PR jobs, non-default-branch pipelines, forks and default-branch-context runs (`pull_request_target`, other protected branches, classic pipelines). The choice picks token or deploy key per provider (Spec 008 §7).
+- In: does a history push trigger CI (incl. GitLab external CI config paths and Azure DevOps classic pipelines); does `[skip ci]` stop it.
+- In: read path: `--depth=1`, a blobless fetch (`--filter=blob:none`), one batched fetch of named blobs (Spec 006 §12); five parallel writers; whether default CI checkouts download the branch; the credential a PR job has to read the ref, incl. GitLab fork pipelines (which run in the fork); git versions on hosted runners.
+- In: size, on a year of generated history (Spec 006 §12's scenario, throwaway generator): fresh clone growth, the negative refspec (`^refs/heads/xping-history`, git ≥ 2.29) at clone time and in existing clones, `check`'s blobless read, the full fetch `history verify` needs (Spec 084).
+- In: the minimal permissions per job and provider (feeds Spec 043 and docs).
+- Out: store implementation (Spec 026); GitHub Enterprise Server and Azure DevOps Server.
+- Detailed spec: [`foundations/010-history-ref-spike.md`](foundations/010-history-ref-spike.md). The record is §11 of that file. Spec 026 reads history from the repository Spec 008 names, not the checkout's `origin`.
 
 ### Dependencies
 None.
 
 ### Architectural decisions
 - Default (decided, Q15): orphan branch `xping-history`, configurable via `history.ref`. A custom ref (`refs/xping/history`) was rejected: GitHub rulesets and GitLab protected branches cover branches and tags only, and ADO may not accept it, so the Q7 writer-credential defence would not hold. The cost is clone size, measured here.
+- Writer credential per provider: among candidates passing every must trust check, the one passing the most should checks, then the fewest setup steps; on a tie, a token over HTTPS (spec §5).
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Decision record with a provider × behaviour table and the token setup per provider.
+- Decision record (§11 of the spec file): a provider × check table, the chosen writer credential and setup steps per provider, the permissions table.
+- Pass bar: `check`'s blobless read (`--depth=1` where a provider has no partial clone) p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone. A failure of either picks a Spec 006 §12 fallback. With the negative refspec the branch adds < 1 MB; if not, the docs say the refspec doesn't help on that provider.
 
 ### Risks
 - GitLab job-token push varies by version; the result may be "needs a project access token".
+- Some defences may need a paid plan (private-repo rulesets and environments on GitHub, project access tokens on gitlab.com); the record says which and Spec 043 warns.
 
 ### Why separate
 Needs real provider accounts, not code; output is a decision others depend on.
@@ -944,6 +949,8 @@ The default, durable store: read history from and write to a ref in the customer
 - In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp location, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12; provisional until Spec 010 and Spec 006 phase 4 confirm it; fallback `--depth=1`) without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
 - In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
 - In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
+- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`, project and repo percent-encoded), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
+- In: every history commit message carries `[skip ci]` (provisional until Spec 010 confirms it).
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
 - Out: compaction policy (Spec 041), other stores (Spec 069).
 
@@ -1485,7 +1492,7 @@ Writes source code; its own safety review and goldens.
 One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
-- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). The scheduled job runs `history verify` before `compact`.
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `history verify` before `compact`.
 - Out: changing CI provider settings via API.
 
 ### Dependencies
