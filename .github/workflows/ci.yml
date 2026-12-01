@@ -50,9 +50,22 @@ jobs:
         env:
           OS: ${{ matrix.os }}
         run: |
-          filter=()
-          if [ "$OS" = "windows-latest" ]; then filter=(--filter-not-trait "Category=Performance"); fi
-          dotnet test --solution Xping.slnx -c Release --no-build "${filter[@]}"
+          args=()
+          if [ "$OS" = "windows-latest" ]; then
+            args=(--filter-not-trait "Category=Performance")
+          else
+            args=(--coverage --coverage-output-format cobertura --results-directory TestResults)
+          fi
+          dotnet test --solution Xping.slnx -c Release --no-build "${args[@]}"
+
+      # Coverage comes from the ubuntu leg only: Windows skips the performance tests.
+      - name: Upload coverage to Codecov
+        if: matrix.os == 'ubuntu-latest'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./TestResults/*.cobertura.xml
+          fail_ci_if_error: false
 
   format:
     name: Format check
