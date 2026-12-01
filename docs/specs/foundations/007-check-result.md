@@ -31,7 +31,7 @@ As Spec 004 §2: camelCase names and enum values, absent instead of `null` or pl
 | Topic | Rule |
 |---|---|
 | Sensitive data | The result never holds a field marked `x-xping-sensitive` in another schema: no raw failure message or stack trace, no runner name. It is uploaded as a CI artifact and rendered into PR comments, so it leaves the machine. Rules build evidence from non-sensitive fields only (XP005 uses `signature.exceptionType` and `site`, not `failure.message`). |
-| Paths | Repo-relative. A result file outside the repo root is written by file name only, so no runner path (`/home/runner/work/…`) is written. |
+| Paths | No runner path (`/home/runner/work/…`) is written anywhere. Every path field (`results[].path`, `diagnostics[].file`, locations) is repo-relative; a file outside the repo root is written by file name only. XPD012's `<base-sha>:.xping.yml` form is kept. In diagnostic messages, the builder (§12) replaces the repo root with nothing (`/home/runner/work/r/r/src/A.cs` → `src/A.cs`) and the user's home directory with `~`, with either separator. |
 | Untrusted text | Text quoted from PR text or source is already a code span built by `FindingText` (Spec 004 §4.3). The writer doesn't escape beyond JSON; reporters escape for their own medium. |
 
 ## 3. Document
@@ -63,7 +63,7 @@ Properties are written in the order listed in this section. `schemaVersion` is f
 | `findings` | array | Findings after policy, not suppressed, level `info`, `warn` or `block` (findings at `off` are dropped by Spec 019 and aren't written). Order: §8. |
 | `suppressed` | array | Suppressed findings (§4.3). Kept, never silent (Spec 019). |
 | `diagnostics` | array | §3.3. |
-| `timing` | object | §3.4. The only field that differs between two runs over the same inputs. |
+| `timing` | object | §3.4. With `producer.version`, the only field that differs between two runs over the same inputs. |
 
 ### 3.2 `inputs`
 
@@ -171,7 +171,7 @@ Suppressed findings never count. `CheckOutcomes.From(findings)` computes the out
 |---|---|---|
 | 0, 1 | yes | Full result. |
 | 2 | yes | `outcome: error`, the diagnostics that caused it (at least one `error`), `inputs` as far as known, no `policy`, no findings. |
-| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD016 InternalError` diagnostic with the scrubbed exception message (`Redaction.Scrub`), no stack trace. stderr gets the same line as today. |
+| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD016 InternalError` diagnostic with the exception type and message, scrubbed for secrets (`Redaction.Scrub`) and for paths (§2), no stack trace. stderr gets the same line as today. |
 | 64 | no | The command line didn't parse, so `--format` may itself be the error. stderr only. |
 | 69, 130 | no | Not implemented (temporary) or cancelled. |
 
@@ -184,7 +184,7 @@ With `--format json`, stdout carries only the JSON (or nothing, with `--output`)
 - UTF-8 without BOM, indented with two spaces, `\n` line ends, a final `\n`. Same encoder as the session writer (`JavaScriptEncoder.UnsafeRelaxedJsonEscaping`), so names with `<` or `'` stay readable.
 - Absent values are left out, never written as `null`. Empty arrays are written (`"findings": []`), so a reader can tell "none" from an older writer.
 - **Order.** `findings` and `suppressed` by `FindingOrder` (Spec 004 §5.1), done by the builder (§12). `diagnostics` by code, then file (absent first), line, column, message, all ordinal, so config errors stay in line order. `results` by path.
-- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.WithoutTiming`.
+- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
 
 ## 9. Reader
 
@@ -198,7 +198,14 @@ It does **not** validate against the JSON Schema: the schema's `const` version a
 | `schemaVersion` matches `^[0-9]+\.[0-9]+$` with major `1` | `XPD013` naming both versions, no result. |
 | Any minor of major 1 | Read. Unknown properties ignored at every level. |
 | A finding without a string `id`, `ruleId` or `message`, or a non-array `locations` or `evidence` | That finding skipped, `XPD014 CheckResultPartSkipped`. |
-| A location whose path isn't repo-relative (`FindingLocation` refuses it) | That location dropped, `XPD014`. |
+| A finding without a string `slug` or `title` | Reads as the `ruleId`. No diagnostic: a reporter can still head the finding. |
+| A finding without a string `level` | Reads as `warn` (as an unknown level, below). |
+| A location whose `path` isn't repo-relative (`FindingLocation` refuses it) | That location dropped, `XPD014`. |
+| A `span` that isn't 1-based or ends before it starts | The span dropped, the location kept, `XPD014`. |
+| A `headPath` that isn't repo-relative, or on a `head` location | The `headPath` dropped, `XPD014`. |
+| A file `subject` whose `path` isn't repo-relative | Subject absent, `XPD014`. |
+| `historyConfidence.runs` not a non-negative integer | `historyConfidence` absent, `XPD014`. |
+| A `ceiling` other than `info` or `warn` | `ceiling` absent. |
 | An evidence `data` value that is nested, `null` or a mixed list | That key dropped, `XPD014`. |
 | A string over 1 000 UTF-16 code units | Cut with `…`, never inside a surrogate pair. Room for later growth; still bounds what a hostile file can make a reporter print. |
 
@@ -214,7 +221,7 @@ Unknown values of closed sets are read the cautious way:
 | `historyConfidence.level` | `historyConfidence` absent. |
 | diagnostic `severity` | `warning`. |
 
-Unknown evidence `kind`s and rule IDs are ordinary strings and need no rule. The reader never sanitizes text for a medium: reporters escape (Spec 004 §2), and Spec 051 adds mention and link neutralization.
+The reader checks every value before it calls a Core constructor (`FindingLocation`, `Span`, `FileSubject`, `HistoryConfidence`, `EvidenceValue`, `Evidence`), so no constructor exception escapes: whatever the input, `Read` returns a result or XPD013. Unknown evidence `kind`s and rule IDs are ordinary strings and need no rule. The reader never sanitizes text for a medium: reporters escape (Spec 004 §2), and Spec 051 adds mention and link neutralization.
 
 ## 10. Versioning and the compatibility test
 
@@ -227,8 +234,10 @@ It walks both trees in parallel through `properties`, `items`, `prefixItems`, `$
 | Kind | Changes |
 |---|---|
 | **Neutral** | `description`, `title`, `examples`, `$comment`, `default`. |
-| **Additive** | A new property not in `required`; a new `enum` value; a new `$defs` entry; a new `anyOf`/`oneOf` branch; a raised `maxLength`/`maxItems`/`maximum` or a lowered `min…`; `schemaVersion`'s `const` going from `1.N` to `1.M`, `M > N`. |
+| **Additive** | A new property not in `required`; a new `enum` value; a new `$defs` entry; a new `anyOf`/`oneOf` branch; a raised `maxLength`/`maxItems`/`maximum` or a lowered `min…`. |
 | **Breaking** | Anything else: a removed property, enum value or `$defs` entry; a property newly `required`; a changed `type`, `pattern`, `format` or `const`; `additionalProperties` tightened; a changed `$id`; a new `x-xping-sensitive` mark taken away. |
+
+**Where the version lives.** The schemas don't keep it in one place today: session pins `schemaVersion` with a string `const`, config only has a `pattern`, history has an integer `const: 1` per document kind. So every schema gets a top-level `"x-xping-version": "major.minor"` (`1.0` for all four now), and the test reads the version from there. A bump is that value going from `1.N` to `1.M`, `M > N`. Changing it, and a `schemaVersion` `const` that follows it (session, check result), is not itself a breaking `const` change. `TheSchemaVersionsMatchTheCode` checks `x-xping-version` against `SessionSchema.Current`, `CheckResultSchema.Current` and the config loader's supported version; Spec 006 adds the history check when it settles its version format.
 
 The test fails on any breaking change, and on an additive change without a minor bump. Neutral changes need nothing.
 
@@ -248,7 +257,7 @@ public interface IReporter
 - Expected failures (no token, fork PR, Q8) are returned as diagnostics, never thrown. An exception is a bug; Spec 038 catches it, adds a warning and keeps going. Exit code unchanged, except that failing to write the `--format` output (a bad `--output` path) is exit 2.
 - **Order.** Side reporters (comment, summary) run first, the `--format` reporter last, so the JSON includes their diagnostics and the `posting` stage.
 - **`--format`** is `text | json | sarif`, one value, default `text`. `ReportFormat` keeps only `Text`, `Json`, `Sarif`: the PR comment and CI summary are side outputs chosen by provider and capability (Specs 035, 036), not formats.
-- `FakeReporter` in `tests/Shared` records every result it's given. CLI tests use it.
+- `FakeReporter` in `tests/Xping.Cli.IntegrationTests` records every result it's given. CLI tests use it. Not in `tests/Shared`: `Directory.Build.targets` compiles that folder into every test project, and most don't reference `Xping.Reporters`.
 
 ## 12. C# API
 
@@ -270,18 +279,19 @@ public sealed record ReportedFinding(
 public static class CheckResults
 {
     public static CheckResult Build(CheckMode mode, CheckInputs inputs, PolicySummary policy,
-        IReadOnlyList<ResolvedFinding> findings, IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer);
+        IReadOnlyList<ResolvedFinding> findings, IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, PathScrubber paths);
     public static CheckResult Error(int exitCode, CheckMode mode, CheckInputs inputs,
-        IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer);
+        IReadOnlyList<Diagnostic> diagnostics, CheckTiming? timing, ProducerInfo producer, PathScrubber paths);
 }
 ```
 
 - A separate output model, not Spec 004's `Finding`: the reader must build one from an untrusted file, and `FindingId`'s constructor is internal on purpose. It reuses 004's value types (`FindingLocation`, `EvidenceValue`, `HistoryConfidence`, `PolicyLevel`, `RuleCategory`, `DetectionConfidence`, `EvidenceSource`, `LocationSide`, `SubjectOrigin`); `FindingLocation` validates paths in the reader for free.
 - `Build` takes descriptors from `RuleCatalog` (an unknown rule ID is a bug: it throws), sorts (§8), and sets `Outcome` and `ExitCode` (§6). `Error` requires at least one `error` diagnostic and an exit code of 2 or 70.
+- `PathScrubber(string? repoRoot, string? homeDirectory)` applies §2's path rule to `diagnostics[].file`, diagnostic messages and `results[].path`. Pure: the CLI passes the two directories in. Both builders run every diagnostic through it, so no caller can skip it.
 - Nullable `Category`, `Confidence`, `Subject`, `Mode` happen only on read (§9); `Build` always sets them.
 - `CheckResultSchema.Current = "1.0"`; a test keeps it equal to the schema's `const`, as `SessionSchema.Current`.
 
-`Xping.Reporters`: `IReporter`, `ReportFormat`, `Json/CheckResultJson` (`Write`, `WithoutTiming`), `Json/CheckResultReader`, `Json/CheckResultReadOptions`.
+`Xping.Reporters`: `IReporter`, `ReportFormat`, `Json/CheckResultJson` (`Write`, `ForComparison`), `Json/CheckResultReader`, `Json/CheckResultReadOptions`.
 
 ## 13. Decisions
 
@@ -305,45 +315,53 @@ public static class CheckResults
 - `AnErrorResultNeedsAnErrorDiagnostic`
 - `BuildTakesSlugTitleAndCategoryFromTheCatalog` / `BuildRefusesAnUnknownRuleId`
 - `BuildSortsFindingsSuppressedAndDiagnostics`
+- `DiagnosticPathsAreRepoRelative` (an absolute `.xping.yml` path becomes `.xping.yml`; a file outside the root becomes its name; `<sha>:.xping.yml` is kept) / `RunnerPathsAreRemovedFromMessages` (repo root and home directory, `/` and `\`)
 - `SchemaVersionInCodeMatchesTheSchemaFile`
 
 `Xping.Reporters.Tests/Json`:
 
-- `EachGoldenIsWrittenByteForByte` (theory over §15's samples, built in C# in `CheckResultSamples`)
+- `EachGoldenIsWrittenByteForByte` (theory over §15's samples except `future-*`, built in C# in `CheckResultSamples`) / `EveryEnumValueIsInAGolden`
 - `EveryGoldenMatchesTheSchema` / `WhatTheWriterWritesMatchesTheSchema` / `TheFutureFixturesAreNotSchemaValid`
 - `ARoundTripIsLossless` (`full.json`: model → JSON → model equal)
 - `DoublesKeepTheirTypeAcrossARoundTrip` (`8.0`, `0.061`, `1E-7`, a list of doubles) / `IntegersStayIntegers`
 - `AbsentValuesAreNotWritten` / `EmptyArraysAreWritten` / `OutputIsTheSameOnEveryOs` (LF, no BOM, final newline)
-- `WithoutTimingDropsOnlyTiming`
-- `NoSensitiveFieldIsInTheSchema` (none of the session schema's `x-xping-sensitive` names appear as a property)
+- `ForComparisonDropsOnlyTimingAndVersion`
+- `NoSensitiveDataIsInTheSchema`: the check-result schema has no `failure`, `stackTrace` or `runner` property at any depth, and no property marked `x-xping-sensitive`. Compared by the parent object's name, not the bare property name, since `message` and `name` are legitimate here (a finding's message is not `failure.message`).
 - Reader:
   - `AV1ReaderReadsALaterMinor` (`future-minor.json`: unknown rule XP099, unknown evidence kind, unknown properties; message, level and location shown)
   - `ANewerMajorIsRefused` / `AnOversizedFileIsRefused` / `DeepNestingIsRefused` / `ATruncatedFileIsRefused` (all XPD013, no result)
   - `UnknownEnumValuesReadCautiously` (one case per row of §9's second table)
   - `AFindingWithoutAnIdIsSkipped` / `AnAbsolutePathLocationIsDropped` / `NestedEvidenceDataIsDropped` (XPD014)
   - `LongStringsAreCut` (no split surrogate pair)
+  - `AMissingSlugOrTitleReadsAsTheRuleId` / `AMissingLevelReadsAsWarn`
+  - `HostileValuesAreDroppedNotThrown` (one case per row of §9's first table from `slug` down: bad span, head-side `headPath`, absolute file subject, `runs: -1`, `ceiling: block`)
+  - `NoInputMakesTheReaderThrow` (every golden truncated at each of 64 evenly spaced byte offsets, and with each scalar replaced by `null`, `-1`, `""` and `{}`: always a result or XPD013)
 
 `Xping.Cli.IntegrationTests`:
 
-- `SchemaCompatibilityTests`: `EverySchemaHasABaseline` / `TheSchemasMatchTheirBaselines` (passes on the repo), and the classifier on in-memory pairs: `ANewOptionalPropertyIsAdditive` / `ANewEnumValueIsAdditive` / `ARemovedPropertyIsBreaking` / `ANewlyRequiredPropertyIsBreaking` / `AChangedTypeIsBreaking` / `ADescriptionChangeIsNeutral` / `AnAdditionWithoutAMinorBumpFails` / `AChangedIdIsBreaking`.
+- `SchemaCompatibilityTests`: `EverySchemaHasABaseline` / `EverySchemaHasAVersion` / `TheSchemaVersionsMatchTheCode` / `TheSchemasMatchTheirBaselines` (passes on the repo), and the classifier on in-memory pairs: `ANewOptionalPropertyIsAdditive` / `ANewEnumValueIsAdditive` / `ARemovedPropertyIsBreaking` / `ANewlyRequiredPropertyIsBreaking` / `AChangedTypeIsBreaking` / `ADescriptionChangeIsNeutral` / `AnAdditionWithoutAMinorBumpFails` / `AChangedIdIsBreaking`.
 - `ACheckWithAnInvalidConfigWritesAnErrorResult` (`--format json`: stdout is one JSON document, `outcome: error`, XPD009, exit 2; diagnostics on stderr too)
 - `AnErrorResultGoesToTheOutputFile` (`--output`: stdout empty)
-- `AnInternalErrorInCheckWritesAnErrorResult` (a test seam throws: XPD016, exit 70, scrubbed message)
+- `AnInternalErrorInCheckWritesAnErrorResult` (a test seam throws with a message holding a token and the repo's absolute path: XPD016, exit 70, neither in the JSON)
+- `AnErrorResultHoldsNoAbsolutePath` (invalid config in a temp repo: no occurrence of the temp directory in stdout)
 - `AParseErrorWritesNoResult` (exit 64, stdout empty)
 - `FormatAcceptsTextJsonAndSarifOnly`
-- `DiagnosticsDocMatchesTheCodes` (existing test; covers XPD013–XPD016)
+- XPD013–XPD016 rows in `docs/reference/diagnostics.md`, kept in sync by the existing `DiagnosticCodesMatchTheReferencePage` (`tests/Xping.Core.Tests/DiagnosticCodesTests.cs`).
 
 ## 15. Samples (`samples/check-results/`)
 
-Golden files, each written byte-for-byte by the writer. Evidence `kind`s and `data` keys in them are **illustrative**: each rule spec owns its kinds and changes these files when it fixes them.
+Golden files, each written byte-for-byte by the writer, except the two `future-*` files: those are hand-written reader fixtures (the writer can't produce XP099 or version 1.7), so `EachGoldenIsWrittenByteForByte`, `EveryGoldenMatchesTheSchema` and `EveryEnumValueIsInAGolden` skip them. Evidence `kind`s and `data` keys in them are **illustrative**: each rule spec owns its kinds and changes these files when it fixes them.
 
 | File | Content |
 |---|---|
 | `problem1-timeout.json` | Pre-spec §4 Problem 1: XP002 `warn` on `OrderService_ProcessesBatch_Under250ms`: `timeoutChange` (diff), `durationBaseline` (p99 236 ms, 412 runs), `runnerSpeed` (1.7× slower); `historyConfidence` high. Outcome `warn`, exit 0. |
 | `problem2-hollowed.json` | Problem 2: an agent PR (`authorship: agent`, `applied: agent`, one `coAuthoredBy` signal). XP001 ×2 and XP004 at `block`, XP003 `warn` with `failureHistory` (0 failures in 380 runs). One XP001 suppressed inline, `addedInChange: true`. Outcome `block`, exit 1. No mutation score (Spec 068 isn't a rule). |
 | `problem3-triage.json` | Problem 3, `mode: local`: two XP005 `info` findings, `triageVerdict` `rerun` (6.1 % on main, unrelated) and `investigate` (0 in 377 runs, covers a changed file), one without locations. Outcome `pass`, exit 0. |
-| `error-config.json` | `outcome: error`, exit 2, two XPD009 diagnostics with line and column, no `policy`. |
-| `full.json` | Every property and enum value at least once: a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`, every evidence `source`, every `history.state` and `results[].state`. |
+| `error-config.json` | `outcome: error`, exit 2, two XPD009 diagnostics with line and column (`file` is `.xping.yml`, repo-relative), no `policy`. |
+| `no-history.json` | A human PR with no history ref: `authorship: human`, `applied: base`, `history.state: missing`, one XP008 `info`. Outcome `pass`. |
+| `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
+
+Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema.
 | `future-minor.json` | `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design. |
 | `future-major.json` | `schemaVersion: "2.0"`. |
 
@@ -353,12 +371,13 @@ Golden files, each written byte-for-byte by the writer. Evidence `kind`s and `da
 
 | Where | Change |
 |---|---|
-| `schema/check-result.schema.json`, `schema/README.md` | New schema (JSON Schema 2020-12, `additionalProperties: false` on every object, a `description` on every property); README row, and the baseline rule of §10. |
-| `Xping.Core/Results` | New: §12 model, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`. |
+| `schema/check-result.schema.json`, `schema/README.md` | New schema (JSON Schema 2020-12, `additionalProperties: false` on every object, a `description` on every property); README row, and the baseline and `x-xping-version` rules of §10. |
+| `schema/session.schema.json`, `config.schema.json`, `history.schema.json` | Top-level `x-xping-version: "1.0"` (§10). No other change. |
+| `Xping.Core/Results` | New: §12 model, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`, `PathScrubber`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD013 `CheckResultUnreadable` (error), XPD014 `CheckResultPartSkipped` (warning), XPD015 `WorkspaceUnavailable` (error), XPD016 `InternalError` (error). |
 | `Xping.Reporters` | `IReporter`; `ReportFormat` loses `PrComment` and `JobSummary`; new `Json/CheckResultJson`, `Json/CheckResultReader`, `Json/CheckResultReadOptions`. |
 | `Xping.Cli/Commands/CheckCommand.cs`, `RepoConfig.cs` | `--format` bound to `ReportFormat`. On a config error, a workspace failure or an exception in the action, write the error result (§7) with `--format json`. The workspace failure becomes XPD015. The `NotImplemented` path is unchanged (exit 69, no result). |
-| `tests/Shared` | `FakeReporter`. |
+| `tests/Xping.Cli.IntegrationTests` | `FakeReporter`. |
 | `tests/Xping.Cli.IntegrationTests/SchemaBaselines/` | Copies of all four `schema/*.json`. |
 | `samples/check-results/`, `samples/README.md` | §15. |
 
@@ -389,5 +408,5 @@ Built on `feat/spec-007-check-result` off `main`, one branch per phase (`phase/s
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
 | 1. Model, schema and writer | `1-writer` | §2–§6, §8, §12 model and builders, `schema/check-result.schema.json` and README row, §15 samples except `future-*`, `samples/README.md`. | `Xping.Core.Tests/Results`; writer, golden, schema and round-trip tests in `Xping.Reporters.Tests/Json`. | — |
-| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, XPD013 and XPD014 with their doc rows, §10 compatibility test and baselines for all four schemas, `schema/README.md` baseline rule. | Reader tests; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1 |
+| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, XPD013 and XPD014 with their doc rows, §10 compatibility test, `x-xping-version` on the other three schemas and baselines for all four, `schema/README.md` baseline rule. | Reader tests; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1 |
 | 3. Reporter contract and CLI | `3-cli` | §7, §11: `IReporter`, `ReportFormat` trimmed, `FakeReporter`, `--format` binding, error results from `check`, XPD015 and XPD016 with their doc rows. | `Xping.Cli.IntegrationTests` tests from §14 except `SchemaCompatibilityTests`. | 1 |
