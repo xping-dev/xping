@@ -34,7 +34,7 @@ As Spec 003 §2: paths repo-relative with `/`, as git prints them; ordinal strin
 | `Commits` (batch) | Spec 027 | the given head commit | the given base | no |
 | `WorkingTree` | `check --local` | the working tree (index and unstaged changes) on top of `HEAD`, plus untracked test files | `--base`, else `origin/<default>` (Q21) | no |
 
-CI with no `--base` and no `DiffBase` (a push, a scheduled run) has no change set: `Resolve` returns `null` and Spec 038 runs without `ChangedFiles` and `TestChanges`.
+A CI run that isn't a PR or merge-queue run (a push, a scheduled run) and has no `--base` has no change set: `Resolve` returns `null` and Spec 038 runs without `ChangedFiles` and `TestChanges`. A PR or merge-queue run always needs one: when neither `--base`, rule 2 (§4.2) nor `DiffBase` gives a base (say, Spec 008 couldn't read the event file), that is XPD024, never an empty diff.
 
 ## 4. The base
 
@@ -75,7 +75,7 @@ When `git merge-base` finds nothing:
 
 A round count, not a time limit, bounds the loop, so the same checkout always gives the same answer. Each fetch has its own timeout (§9). Deepening runs before Spec 038 reads the base config (Spec 005 §10), which needs M.
 
-Fetches go to `origin`, the checkout's own remote: the CI provider's git host, which AGENTS.md allows. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it.
+Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows exactly this (amended in this spec's PR): `origin` is where the CI job cloned from, usually the provider's git host, or the repo's own host when Azure DevOps builds a GitHub repo. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it.
 
 ### 4.4 HEAD check
 
@@ -87,18 +87,20 @@ One command (§9's fixed options come first):
 
 ```
 git diff --raw -z --no-abbrev --no-ext-diff --no-textconv --no-color --ignore-submodules=all
-         --find-renames=50% --find-copies=50% -l1000 <M> <H> --
+         --find-renames=50% -l1000 <M> <H> --
 ```
 
 `WorkingTree` mode drops `<H>` (M against the working tree). The raw output gives, per file, both modes, both blob ids, the status and the path(s).
 
+**No copy detection.** A copied file's source still exists unchanged at head, so giving the copy the source's text as its old side would make Spec 017 report the tests the copy left out as deleted. A copy is `Added`. Spec 003's `copied` status goes (§17).
+
 | Raw entry | Change set |
 |---|---|
 | `A`, `M`, `D` | `Added`, `Modified`, `Deleted` |
-| `R`, `C` | `Renamed`, `Copied`, with `OldPath`. `--find-copies` without `--find-copies-harder` only looks at files changed in the same diff, so it stays cheap. |
+| `R` | `Renamed`, with `OldPath`, at any similarity, `R100` included. |
 | `T` (type change) | A symlink side is read as absent: file to symlink is `Deleted`, symlink to file `Added`. |
 | `U` (unmerged, `WorkingTree` only) | `Modified`, head read from the working tree (it holds the conflict markers). |
-| Same blob id on both sides (a mode change only) | Dropped: nothing a rule reads changed. |
+| `M` with the same blob id on both sides (a mode change only) | Dropped: nothing a rule reads changed. |
 | Symlink on both sides (mode `120000`), gitlink (`160000`) | Dropped. |
 | A path `RepoPaths` refuses (Spec 004 §4.2: `\`, an empty or `..` segment), or one that isn't valid UTF-8 | Dropped with XPD022, since a finding location can't hold it. |
 
@@ -129,7 +131,7 @@ By extension, case-insensitive, on the side's own path:
 | `typescript` | `.ts`, `.tsx`, `.mts`, `.cts` |
 | `other` | anything else |
 
-`other` is never written to facts: only `Test` files reach an analyzer, and a built-in test is always in an analyzed language (§6.2). A file `analysis.tests` adds in another language reaches the analyzers with `other` and gets `unsupportedLanguage` (Spec 003 §3.1).
+`language` is an open set (Spec 003 §2), so `other` is a valid value. A built-in test is always in an analyzed language (§6.2). A file `analysis.tests` adds in a language no analyzer reads (`java` before Spec 072, or `other`) reaches analysis with that value and gets `unsupportedLanguage` (Spec 003 §3.1).
 
 ### 6.2 Built-in roles
 
@@ -165,7 +167,7 @@ The `analysis` section comes from the **base** side's config (Spec 005 §10): a 
 
 ### 6.4 Both sides
 
-A renamed, copied or deleted file has a base path. Its role is the **earlier** of the two sides' roles in the order of §6.3. A test file moved to `src/`, or a workflow renamed out of `.github/workflows/`, keeps its stricter role, so XP003 and XP010 still see what left. Language comes from the head path (base path for a deleted file); §5 already split pairs whose languages differ.
+A renamed file has a base path too. Each side is classified on its own (§6.3), and the file takes the **stricter** of the two roles, in this ranking: `Test` (built-in or by `analysis.tests`) → `Pipeline`, `TestConfig`, `Build` (pipeline before test config before build) → `Snapshot` → `Production` → `Other`. The ranking differs from §6.3's order on purpose: there a snapshot glob must win over a `tests` glob for one path, here a test renamed into a snapshot path (`qa/CartChecks.cs` → `qa/CartChecks.verified.cs` with `tests: ["qa/**"]`) must stay a test. A test file moved to `src/`, or a workflow renamed out of `.github/workflows/`, keeps its stricter role, so XP003 and XP010 still see what left (Spec 005 §10: a test moved anywhere is still a test). Language comes from the head path (base path for a deleted file); §5 already split pairs whose languages differ.
 
 The same classifier serves Spec 012's identity scan over `git ls-files`, keeping the files whose role is `Test`.
 
@@ -178,18 +180,18 @@ Text is loaded only where a later stage reads it:
 | Role | Text | Why |
 |---|---|---|
 | `Test` | yes | Analyzers (Specs 012–016). |
-| `Production` in an analyzed language | yes | Analysis finds the types it declares, for the class-under-test flag (Spec 018, Q17; Spec 009 §4). |
+| `Production` in an analyzed language | yes | Spec 018's class-under-test flag (Q17) needs the types it declares (Spec 009 §4). That pass parses the file itself; `IStaticAnalyzer` never sees production files (Spec 003 §4). |
 | `Pipeline`, `TestConfig`, `Build` | yes | XP010 (Spec 086). |
 | `Snapshot`, `Other`, `Production` in another language | no (`NotNeeded`) | XP009 reads snapshot paths only. |
 
 ### 7.2 `SourceFilePair.Omitted`
 
-Spec 003 §4's `SourceFilePair` gets one field, `ContentOmitted? Omitted`: `NotNeeded | Binary | TooLarge | FileCap`. When it is set, both texts are `null` whatever the status, and `Status` says which sides exist. `StaticAnalysis.Run` returns `StaticAnalysis.NotAnalyzed(file, reason)` for such a pair without calling the analyzer: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse). `NotNeeded` never reaches it: Spec 038 sends only `Test` files. So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
+Spec 003 §4's `SourceFilePair` gets one field, `ContentOmitted? Omitted`: `NotNeeded | Binary | TooLarge | FileCap`. When it is set, both texts are `null` whatever the status, and `Status` says which sides exist. `StaticAnalysis.Run` returns `StaticAnalysis.NotAnalyzed(file, reason)` for such a pair without calling the analyzer: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse). `NotNeeded` never reaches it: Spec 038 sends only `Test` files to analyzers. So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
 
 ### 7.3 Limits
 
 - **Per file:** a blob over 1 MiB on either side is `TooLarge`. Sizes come from `git cat-file --batch-check` before anything is read; working-tree files from `stat`.
-- **File cap:** at most 500 files with text in analyzed languages: `Test` files first, then `Production`, each by path. The rest are `FileCap`. Pipeline, test-config and build files don't count; they are few and the per-file limit bounds them. 500 is provisional: Spec 038's benchmark may change it, and Spec 009 says what one file costs.
+- **File cap:** at most 500 files with text in analyzed languages, in this order: `Test` files with a base side (modified, renamed, deleted), then added `Test` files, then `Production`, each group by path. Added files can't carry a weakening, so 500 generated new test files can't push a weakened one past the cap. The rest are `FileCap`. A capped test side gets XPD008 (§7.2); capped production files are listed in XPD022, and Spec 018 treats the class-under-test flag as unknown for them. Pipeline, test-config and build files don't count; they are few and the per-file limit bounds them. 500 is provisional: Spec 038's benchmark may change it, and Spec 009 says what one file costs.
 
 ### 7.4 Reading and decoding
 
@@ -208,7 +210,8 @@ git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
 - Oldest first, at most the 250 newest commits. Merge commits are left out: their text is generated, and the provider's merge commit isn't the author's.
 - Each message is trimmed at the end, cut to 8 192 UTF-16 code units (never inside a surrogate pair), and dropped when empty.
 - `WorkingTree`: `M..HEAD`. Uncommitted changes have no message.
-- After §4.3 the range's history is present, so no extra fetch is needed.
+- Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `CommitMessages` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) is lost.
+- Other rules: `git merge-base B H` succeeding means the walk from H reaches M on its first-parent line; a merge commit inside the range whose other parent is cut off by the shallow boundary can add older commits. Accepted: messages are evidence only, never a level (Q28).
 - The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
 
 ## 9. Running git
@@ -216,12 +219,12 @@ git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
 `Xping.Core/Git/GitRunner` is the one place that starts git. `Xping.Cli`'s `GitWorkspace` moves onto it (its `TODO(spec)` goes), and Spec 026 uses it for the history store.
 
 - Run as `git -C <repo root>` with arguments in `ArgumentList`, never a shell. User values that could start with `-` (`--base`) follow `--end-of-options`; paths follow `--`.
-- Fixed config on every call: `-c core.quotePath=false -c i18n.logOutputEncoding=UTF-8 -c color.ui=false`. With `--no-ext-diff --no-textconv` on `diff`, no diff driver, external diff or textconv from user or system config runs.
-- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold). Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
+- Fixed config on every call: `-c core.quotePath=false -c i18n.logOutputEncoding=UTF-8 -c color.ui=false -c log.showSignature=false`. With `--no-ext-diff --no-textconv` on `diff`, no diff driver, external diff or textconv from user or system config runs.
+- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold). Removed, because they override `-C` or the config above: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its `GIT_CONFIG_KEY_*`/`GIT_CONFIG_VALUE_*`. A git hook that runs `dotnet test` exports `GIT_DIR`, which would otherwise point `TempGitRepo` at the xping repo itself. Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
-- No other network: only `fetch` from `origin`, only in CI `Commits` mode, only in §4.
+- No other network: only `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8.
 
 ## 10. C# API (`Xping.Core/Changes`)
 
@@ -237,6 +240,7 @@ public sealed record ChangeRequest(
     string? Head,                     // batch mode's head; null: HEAD
     string? ProviderCommitSha,        // Spec 008 CommitSha (§4.2, §4.4)
     string? PullRequestHeadSha,       // Spec 008 PullRequest.HeadSha (§4.2)
+    bool DiffExpected,                // a PR or merge-queue run: no base is XPD024, not null (§3)
     bool ProviderMergeCommitPossible, // §4.2's run kinds; the CLI sets it from RunEvent and PullRequest
     bool AllowFetch);                 // CI only
 
@@ -249,13 +253,14 @@ public sealed record ChangeRange(
     ChangeMode Mode,
     BaseSource Source,
     string? BaseRef,         // origin/main, or DiffBase.Ref: for messages ("base origin/main")
-    int DeepenRounds);       // 0–3 (§4.3)
+    int DeepenRounds,        // 0–3 (§4.3, §8)
+    IReadOnlyList<Diagnostic> Diagnostics); // XPD023 (§4.4)
 
 public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
     IReadOnlyList<string> CommitMessages,    // §8
-    IReadOnlyList<Diagnostic> Diagnostics);  // XPD022, XPD023, XPD025
+    IReadOnlyList<Diagnostic> Diagnostics);  // Range.Diagnostics, then XPD022, XPD025
 
 public sealed record ClassificationOptions(AnalysisConfig Analysis, IReadOnlySet<string> AnalyzedLanguages);
 
@@ -275,7 +280,7 @@ public sealed class GitChangeSource
 {
     public GitChangeSource(GitRunner git);
 
-    // Null in Commits mode with no base input (§3). Throws ChangeSetException (XPD024) when the base can't be found.
+    // Null when no diff is expected and there is no base input (§3). Throws ChangeSetException (XPD024) when the base can't be found.
     public ChangeRange? Resolve(ChangeRequest request, CancellationToken cancellationToken);
 
     // A file's text at a commit; null when the commit has no such file. Throws ChangeSetException when the
@@ -290,15 +295,15 @@ public sealed class ChangeSetException : Exception { public Diagnostic Diagnosti
 
 - `ChangedFile` and `FileRole` stay in `Xping.Core/Rules/Inputs` (Spec 004 §7.3); `SourceFilePair` and `ContentOmitted` in `Xping.Core/Facts` (§7.2).
 - Two calls, because the base config is read at M after `Resolve` and before `Load` classifies.
-- `Xping.Core` can't see `ProviderContext` (module boundaries), so the CLI maps it onto `ChangeRequest`. `ProviderMergeCommitPossible` is `Event == PullRequest || (Event == MergeQueue && PullRequest != null)`.
+- `Xping.Core` can't see `ProviderContext` (module boundaries), so the CLI maps it onto `ChangeRequest`. `DiffExpected` is `Event is PullRequest or MergeQueue`; `ProviderMergeCommitPossible` is `Event == PullRequest || (Event == MergeQueue && PullRequest != null)`.
 
 ## 11. Diagnostics
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD022 | `ChangedPathUnusable` | warning | §5: changed paths that can't be a repo path. One per command: the count and up to five paths, escaped. |
+| XPD022 | `ChangedFilesSkipped` | warning | Changed files the change set lists without what a stage needs: paths that can't be a repo path (§5, dropped) and production files past the file cap (§7.3). One per command: count and up to five paths per reason, escaped. |
 | XPD023 | `HeadMismatch` | warning | §4.4: `HEAD` isn't the commit the provider says it checked out. Names both. |
-| XPD024 | `DiffBaseNotFound` | error | §4: the base isn't a commit, there's no merge base (after deepening, when allowed), no `origin/HEAD` locally, no commit at `HEAD`, not a git repo, or git can't be run or failed. Exit 2 (Spec 038). The message says what was tried and what to do. |
+| XPD024 | `DiffBaseNotFound` | error | §3, §4: a PR or merge-queue run with no base input, the base isn't a commit, there's no merge base (after deepening, when allowed), no `origin/HEAD` locally, no commit at `HEAD`, not a git repo, or git can't be run or failed. Exit 2 (Spec 038). The message says what was tried and what to do. |
 | XPD025 | `RenameDetectionSkipped` | warning | §5: git skipped rename detection; renamed files read as deleted and added. |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing sync test covers them.
@@ -317,12 +322,15 @@ The git stage target is 3 s (Q24, Spec 038), deepening excluded. A typical CI ru
 | Provider merge commits | First parent when the checkout is the provider's merge (§4.2). Extends Spec 008's Azure DevOps rule to GitHub and GitLab merged-results pipelines. |
 | `--local` changes (Q21) | All tracked changes since M, plus untracked files whose role is `Test` (§5). |
 | Built-in test languages | The registered analyzers' languages (§6.2). |
-| Role of a moved file | The stricter of its two sides (§6.4). |
+| Role of a moved file | The stricter of its two sides, by an explicit ranking (§6.4). |
 | Rename across languages | Split into delete and add (§5). |
+| Copies | Not detected; a copy is an add (§5). |
 | Which files get text | Tests, production in analyzed languages, pipeline, test config, build (§7.1). |
 | Binary, large and capped files | `SourceFilePair.Omitted`; analysis maps them to Spec 003 reasons (§7.2). |
 | Encodings and line ends | BOM sniffing, UTF-8 otherwise, CRLF to LF (§7.4). |
-| Commit messages | Up to 250, no merges, oldest first, 8 192 code units each (§8). |
+| Commit messages | Up to 250, no merges, oldest first, 8 192 code units each; the PR's own commits under rule 2 (§8). |
+| PR run without a base | XPD024, never an empty diff (§3). |
+| Fetching from `origin` | Allowed in CI; AGENTS.md's hard rule amended to say so (§4.3). |
 | Fetch in `--local` and batch mode | Never (Q21; Spec 027 has no network). |
 
 ## 14. Tests (`Xping.Core.Tests/Changes`)
@@ -332,18 +340,19 @@ Pure:
 - `FileClassifier`: `EachLanguageComesFromItsExtension` / `ABuiltInTestNeedsAnAnalyzedLanguage` (a Python test file is `Production` without the Python analyzer) / `TestFoldersMatchBySegment` (`tests/`, `Acme.UnitTests/`, `__tests__/`; not `Latest/`, not a file named `tests.cs` outside a test folder) / `TestFileNamesMatchPerLanguage` / `PipelineTestConfigAndBuildFilesAreBuiltIn` / `TheRootXpingFileIsTestConfig`
 - Role order (moved here from Spec 005 §14): `TestGlobsAddToTheBuiltInClassification` / `ProductionGlobsNeverReclassifyATest` / `SnapshotsWinOverTestGlobs` / `GlobsNeverTakePipelineTestConfigOrBuildFiles` (including a `snapshots` glob over `tests/**`) / `ABuiltInTestIsNeverASnapshotFile` / `WithoutProductionGlobsEveryFileLeftIsProduction` / `WithProductionGlobsTheRestIsOther`
 - `BaseSelection`: `AnExplicitBaseWins` / `AProviderMergeCommitUsesItsFirstParent` / `APrHeadThatIsAMergeIsNotTheProviderMerge` / `AMergeGroupNeverUsesTheFirstParent` / `AGitLabMergeTrainUsesTheFirstParent` / `AHeadThatIsNotTheProviderCommitUsesTheDiffBase` / `ARefOnlyDiffBaseUsesTheRemoteBranch` / `LocalModeUsesOriginHead`
-- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `TheRoleOfAMovedFileIsTheStricterSide`
+- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids) / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest`
 - Decoding: `BomsPickTheEncoding` / `ANulByteIsBinary` / `AUtf16FileIsNotBinary` / `CrlfBecomesLfAndKeepsLines` / `InvalidUtf8IsReplaced`
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commit messages: `MessagesAreCutAtACodePointBoundary` / `EmptyMessagesAreDropped`
 
 Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 
-- `RenamesDeletesAndCopiesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLarge` / `TheFileCapKeepsTestsFirst` / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText`
+- `RenamesDeletesAndCopiesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLarge` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText`
 - `AShallowCloneIsDeepenedUntilTheMergeBase` / `DeepeningStopsAfterThreeRounds` (XPD024) / `AMissingBaseIsFetchedOnce` / `UnrelatedHistoriesAreXPD024WithoutFetching` / `LocalModeNeverFetches` / `ADepthOneMergeCheckoutUsesItsFirstParent` (a `refs/pull/1/merge`-shaped commit cloned at depth 1)
-- `AHeadMismatchIsXPD023AndHeadWins` / `ABadBaseIsXPD024` / `ABaseStartingWithADashIsNotAnOption`
+- `AHeadMismatchIsXPD023AndHeadWins` / `ABadBaseIsXPD024` / `ABaseStartingWithADashIsNotAnOption` / `APrRunWithoutABaseIsXPD024` / `APushRunWithoutABaseHasNoChangeSet` / `ACopyIsAnAdd`
 - `LocalModeSeesStagedUnstagedAndCommittedChanges` / `UntrackedTestFilesCountAndOthersDont` / `IgnoredFilesNeverCount` / `NoOriginHeadIsXPD024WithAHint` / `ASymlinkInTheWorkingTreeIsNotRead`
-- `CommitMessagesComeOldestFirstWithoutMerges` / `LocalModeHasOnlyCommittedMessages`
+- `CommitMessagesComeOldestFirstWithoutMerges` / `LocalModeHasOnlyCommittedMessages` / `ADepthOneMergeCheckoutListsOnlyThePrCommits` (target moved 300 commits since the fork) / `SignaturesNeverEnterMessages` (`log.showSignature=true` in repo config)
+- `GitDirInTheEnvironmentIsIgnored` (`GIT_DIR` set to another repo)
 - `ReadFileTellsAMissingFileFromAMissingCommit`
 - `ExternalDiffAndTextconvNeverRun` (repo config sets both to a script that writes a marker file; the marker never appears)
 - `AFortyFileDiffLoadsWithinASecond`: `[Fact(Explicit = true)]`, a benchmark run by hand; Spec 038's CI benchmark guards the stage.
@@ -356,7 +365,7 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 |---|---|
 | `Xping.Core/Git` | New: `GitRunner`, `GitResult` (§9). |
 | `Xping.Core/Changes` | New: everything in §10 except the types below. |
-| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `ContentOmitted`; `StaticAnalysis.Run` maps an omitted pair (§7.2). |
+| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `ContentOmitted`; `StaticAnalysis.Run` maps an omitted pair (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |
 | `tests/Shared/TempGitRepo.cs` | New helper. |
@@ -379,6 +388,8 @@ No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires
 - **Spec 003 §4 had the analysis caller apply the file cap.** The change set applies it, since it decides what to read; `StaticAnalysis.Run` maps it to `fileCap`. Spec 003 §4 updated.
 - **Q21 vs Spec 039 wording.** Q21 says "uncommitted changes in test globs"; Spec 039 lists "staged, unstaged and untracked files matching the test globs". Read as: the test-glob limit applies to untracked files; tracked changes all count (§5). Spec 039 updated.
 - **Spec 008 §4's GitHub note** said the diff uses `--merge-base` only. With §4.2 a GitHub PR merge checkout uses the first parent. Spec 008 §4 updated.
+- **Spec 003 has a `copied` status.** A copy can't carry its source as its old side (§5), so the status goes; Spec 003 §3.1 updated.
+- **AGENTS.md allowed only the CI provider's API.** Deepening fetches from `origin`, which is not always the provider (Azure DevOps building a GitHub repo). The hard rule now names `git fetch` from the checkout's `origin` in CI.
 - **Spec 009 §4's test-path stand-in** ("a segment containing `test`") matches `Latest/`. It now uses §6.2's folder rule, so the spike measures what ships.
 
 ## 18. Implementation phases

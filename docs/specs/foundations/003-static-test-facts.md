@@ -49,7 +49,7 @@ fileFacts:      path, oldPath?, status, language, old?, new?, diagnostics[]
 side:           analysis, notAnalyzedReason?, tests[]
 ```
 
-- `status`: `added | modified | deleted | renamed | copied` (Spec 011's file status).
+- `status`: `added | modified | deleted | renamed` (Spec 011's file status; a copy is `added`, Spec 011 §5).
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
@@ -287,7 +287,7 @@ What the hand-written spans cover, for Specs 012–016 to keep or correct: a tes
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
-| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted, renamed and copied files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; a `go` file kept as `unsupportedLanguage`. | — |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; a `go` file kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.
