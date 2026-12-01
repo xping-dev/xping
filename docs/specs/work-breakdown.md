@@ -375,9 +375,9 @@ Decouples five reporters and the agent skill from the rules pipeline.
 One contract for everything Xping needs from the CI environment, so `check`, `record`, reporters and backfill don't read env vars themselves.
 
 ### Scope
-- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability and scope, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description, and commit messages in the diff range (Q28). PR text is untrusted data: matched and quoted, never interpreted.
+- In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description (Q28; commit messages in the diff range are Spec 011's). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
-- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win for `run`; for `environment` a file's own wins whole (it was written in the job that ran the tests), and `--env` wins over both.
+- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win for `run`; for `environment` a file's own wins whole (it was written in the job that ran the tests), and `--env` replaces only the key on either.
 - In: `ICiProviderAdapter`: context detection, secrets, API lookups; the minimal `IBackfillSource`. Later specs add their own members.
 - In (folded from Spec 059): env and event-file readers for all three providers, each in its own provider project; the old detectors (`IEnvironmentDetector`, `IPullRequestContextDetector`, `EnvironmentInfo`, `PullRequestContext`) deleted.
 - Out: the provider API calls (job start time, Azure DevOps default branch and PR text; Specs 047, 048), comment client, summary writer and push credentials (Specs 035, 036, 026), commit messages (Spec 011).
@@ -1751,7 +1751,7 @@ Different inputs (YAML, XML) and a different pattern list from the C# rules; its
 Fill the provider contract for GitHub Actions.
 
 ### Scope
-- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields, incl. whether the `schedule` payload names the default branch); `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, the PR of a fork `workflow_run` by head SHA and repository; comment client (exists), summary writer, history push credentials.
+- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields); `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, the PR of a fork `workflow_run` by head SHA and repository; comment client (exists), summary writer, history push credentials.
 - In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
 
 ### Dependencies
