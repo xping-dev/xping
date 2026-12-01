@@ -215,7 +215,7 @@ A list of globs (§7) for test result files, used when the command line gives no
 
 **Role order.** Spec 011 gives each file one role (Spec 004 §7.3). These keys fit into its order, first match wins:
 
-1. `Test` by the built-in classification. No key can change it: otherwise a glob, merged once, would let any later PR move a test outside it and weaken it unseen. The built-in rule only ever names **source files in a language an analyzer reads** (Spec 011), never by folder alone, so `tests/__snapshots__/cart.test.js.snap` or `tests/A.verified.txt` is never a built-in test.
+1. `Test` by the built-in classification. No key can change it, except that a path matching `snapshots` is never a built-in test (Spec 011 §6.2: `*.verified.cs`): otherwise a glob, merged once, would let any later PR move a test outside it and weaken it unseen. The built-in rule only ever names **source files in a language an analyzer reads** (Spec 011), never by folder alone, so `tests/__snapshots__/cart.test.js.snap` or `tests/A.verified.txt` is never a built-in test.
 2. `Pipeline`, `TestConfig`, `Build` by the built-in classification. Globs never take these from XP010: `tests: ["tests/**"]` keeps `tests/xunit.runner.json` a test config, `snapshots: ["tests/**"]` keeps `tests/Directory.Build.props` a build file, and `production: ["src/**"]` keeps `src/Directory.Build.props` one.
 3. `Snapshot` by `snapshots`. A snapshot is data next to its test, usually under the test folder, so it must win over a `tests` glob such as `tests/**`, or XP009 would never see it.
 4. `Test` by `tests`.

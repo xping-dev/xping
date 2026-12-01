@@ -48,7 +48,7 @@ In this order, first match wins:
 4. Spec 008 `DiffBase.Ref` (Azure DevOps): `refs/remotes/origin/<ref>`.
 5. `WorkingTree` mode: the target of `refs/remotes/origin/HEAD` (Q21: not the branch's upstream, which hides pushed commits). Missing → XPD024 with the hint `git remote set-head origin --auto` or `--base`.
 
-B from rules 2–4 can be missing from a shallow CI checkout. Then, when fetching is allowed, it is fetched once: a SHA with `git fetch --depth=1 origin <sha>`, a ref with `git fetch --depth=1 origin +refs/heads/<ref>:refs/remotes/origin/<ref>`. Still missing → XPD024.
+B from rules 2–4 can be missing from a shallow CI checkout. Then, when fetching is allowed, it is fetched once: a SHA with `git fetch <flags> origin <sha>`, a ref with `git fetch <flags> origin +refs/heads/<ref>:refs/remotes/origin/<ref>`. Every fetch in this spec uses the same flags: `--no-tags --no-recurse-submodules --no-write-fetch-head`, plus `--depth=1` (here) or `--deepen=<n>` (§4.3) only when `git rev-parse --is-shallow-repository` says the repo is shallow, so a full clone on a persistent agent never turns shallow. Still missing → XPD024.
 
 ### 4.2 The provider's merge commit
 
@@ -70,7 +70,7 @@ M is `git merge-base B H`. With rule 2, M is B itself once the history is there.
 When `git merge-base` finds nothing:
 
 - The repo is not shallow (`git rev-parse --is-shallow-repository`) → the histories share no commit: XPD024.
-- Shallow, fetching allowed → deepen and try again: `git fetch --no-tags --no-recurse-submodules --no-write-fetch-head --deepen=<n> origin <B> <H>`, with n = 100, then 400, then 1 600 (about 2 100 commits past the first boundary). After the third round → XPD024 naming B, H and how far it deepened, with the hint to check out with more history (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0` on GitLab, `fetchDepth: 0` on Azure DevOps). A failed fetch gives XPD024 with git's message and, when it is an authentication error, the hint to keep the checkout's credentials (`persist-credentials: true` on GitHub, `persistCredentials: true` on Azure DevOps).
+- Shallow, fetching allowed → deepen and try again: `git fetch <flags> --deepen=<n> origin <B> <H>`, with n = 100, then 400, then 1 600 (about 2 100 commits past the first boundary). After the third round → XPD024 naming B, H and how far it deepened, with the hint to check out with more history (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0` on GitLab, `fetchDepth: 0` on Azure DevOps). A failed fetch gives XPD024 with git's message and, when it is an authentication error, the hint to keep the checkout's credentials (`persist-credentials: true` on GitHub, `persistCredentials: true` on Azure DevOps).
 - Shallow, fetching not allowed (`WorkingTree`, batch) → XPD024 at once.
 
 A round count, not a time limit, bounds the loop, so the same checkout always gives the same answer. Each fetch has its own timeout (§9). Deepening runs before Spec 038 reads the base config (Spec 005 §10), which needs M.
@@ -79,7 +79,9 @@ Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows 
 
 ### 4.4 HEAD check
 
-In CI, `git rev-parse HEAD` is compared with `ProviderContext.CommitSha` when that is set. A difference gives XPD023 (warning), except when HEAD is `PullRequest.HeadSha`: a workflow that checks out the PR head on purpose (`ref: ${{ github.event.pull_request.head.sha }}`) is common and not worth a warning. HEAD wins for the diff; `CommitSha` is still what `run.commitSha` records (Spec 008 §3.1).
+In CI, `git rev-parse HEAD` is compared with `ProviderContext.CommitSha` when that is set. A difference gives XPD023 (warning), except when HEAD is `PullRequest.HeadSha`: a workflow that checks out the PR head on purpose (`ref: ${{ github.event.pull_request.head.sha }}`) is common and not worth a warning.
+
+When `CommitSha` is `null` on a PR run (`pull_request_target`, Spec 008) and `PullRequest.HeadSha` is known, HEAD must be the PR head or a commit with the PR head as a parent. Otherwise XPD023: the workflow most likely kept the default checkout of the base branch, and the diff would be empty. HEAD wins for the diff; `CommitSha` is still what `run.commitSha` records (Spec 008 §3.1).
 
 ## 5. Listing changes
 
@@ -137,12 +139,12 @@ By extension, case-insensitive, on the side's own path:
 
 Matched on the path, case-sensitive unless marked. "Analyzed languages" are the union of the registered analyzers' `IStaticAnalyzer.Languages` (today `csharp`; Specs 072–074 add theirs). A built-in test is never a file in another language, so a Python test file in a repo without the Python analyzer is `Production`, not a `Test` that warns XPD008 on every PR.
 
-**Test** (the file is in an analyzed language, and either rule holds):
+**Test** (the file is in an analyzed language, doesn't match the effective `analysis.snapshots` globs, and either rule holds):
 
 - a directory segment (not the file name) that, case-insensitive, is `test`, `tests`, `__tests__`, `spec` or `specs`, or ends with `.test`, `.tests`, `-test`, `-tests`, `_test`, `_tests`; or, case-sensitive, ends with `Test` or `Tests` (`Acme.UnitTests`, `IntegrationTests`, not `Latest`);
 - a file name pattern of its language: C# `*Test.cs`, `*Tests.cs`; Java `*Test.java`, `*Tests.java`, `*IT.java`; Python `test_*.py`, `*_test.py`; JavaScript and TypeScript `*.test.<ext>`, `*.spec.<ext>`.
 
-Helpers under a test folder (`tests/Shared/Builders.cs`) are tests: weakening a helper is weakening. The tables for Java, Python and JavaScript are provisional; Specs 072–074 own them and update this section.
+Helpers under a test folder (`tests/Shared/Builders.cs`) are tests: weakening a helper is weakening. A snapshot in a source language (Verify.SourceGenerators' `tests/Snapshots/Foo.verified.cs`) is a snapshot, not a test: the snapshot globs are taken out of the built-in test rule, so XP009 sees it and no analyzer parses generated output as tests. This is the one way config touches the built-in rule; `analysis` is read from base (Spec 005 §10), so a PR can't use it to escape. The tables for Java, Python and JavaScript are provisional; Specs 072–074 own them and update this section.
 
 **Pipeline**: `.github/workflows/*.yml`, `.github/workflows/*.yaml`, `.github/actions/**/action.yml`, `.github/actions/**/action.yaml`; `.gitlab-ci.yml`, `**/*.gitlab-ci.yml`, `.gitlab/**/*.yml`, `.gitlab/**/*.yaml`; `**/azure-pipelines*.yml`, `**/azure-pipelines*.yaml`, `.azure-pipelines/**/*.yml`, `.azure-pipelines/**/*.yaml`, `.azuredevops/**/*.yml`, `.azuredevops/**/*.yaml`.
 
@@ -187,12 +189,12 @@ Text is loaded only where a later stage reads it:
 
 ### 7.2 `SourceFilePair.Omitted`
 
-Spec 003 §4's `SourceFilePair` gets one field, `ContentOmitted? Omitted`: `NotNeeded | Binary | TooLarge | FileCap`. When it is set, both texts are `null` whatever the status, and `Status` says which sides exist. `StaticAnalysis.Run` returns `StaticAnalysis.NotAnalyzed(file, reason)` for such a pair without calling the analyzer: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
+Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`NotNeeded | Binary | TooLarge | FileCap`) and `OmittedSides? OmittedSides` (`Old | New | Both`). The omitted side's text is `null` whatever the status; `Status` says which sides exist. `NotNeeded` and `FileCap` are always `Both`. `StaticAnalysis.ForOmitted(file)` builds the `notAnalyzed` side(s) with XPD008 for such a pair, and the analyzer sees only the side that has text. `StaticAnalysis.Run` calls it first; Spec 038 calls it directly for a test with no analyzer. Reasons: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
 
 ### 7.3 Limits
 
-- **Per file:** a blob over 1 MiB on either side is `TooLarge`. Sizes come from `git cat-file --batch-check` before anything is read; working-tree files from `stat`.
-- **File cap:** at most 500 files with text in analyzed languages, in this order: `Test` files with a base side (modified, renamed, deleted), then added `Test` files, then `Production`, each group by path. Added files can't carry a weakening, so 500 generated new test files can't push a weakened one past the cap. The rest are `FileCap`. A capped test side gets XPD008 (§7.2); capped production files are listed in XPD022, and Spec 018 treats the class-under-test flag as unknown for them. Pipeline, test-config and build files don't count; they are few and the per-file limit bounds them. 500 is provisional: Spec 038's benchmark may change it, and Spec 009 says what one file costs.
+- **Per file:** a blob over 1 MiB is `TooLarge`. The check is per side: `Omitted` holds the reason, and `OmittedSides` (`old | new | both`) says which side it applies to, so a test file padded past 1 MiB still has its base side analyzed. Binary is per side the same way. Sizes come from `git cat-file --batch-check` before anything is read; working-tree files from `stat`.
+- **File cap:** at most 500 files with text in analyzed languages, in this order: `Test` files with a base side (modified, renamed, deleted), then added `Test` files, then `Production`, each group by path. Added files can't carry a weakening on their own, so 500 generated new test files can't push a weakened one past the cap. When an added file is half of a move git didn't pair (§5: split renames, XPD025, untracked files), a capped added file has a `notAnalyzed` head side, and Spec 004 §7.1 already stops the matcher from reporting deletions in that language, so a pure move past the cap gives no false XP003. The rest are `FileCap`. A capped test side gets XPD008 (§7.2); capped production files are listed in XPD022, and Spec 018 treats the class-under-test flag as unknown for them. Pipeline, test-config and build files don't count; they are few and the per-file limit bounds them. 500 is provisional: Spec 038's benchmark may change it, and Spec 009 says what one file costs.
 
 ### 7.4 Reading and decoding
 
@@ -221,7 +223,7 @@ git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
 
 - Run as `git -C <repo root>` with arguments in `ArgumentList`, never a shell. User values that could start with `-` (`--base`) follow `--end-of-options`; paths follow `--`.
 - Fixed config on every call: `-c core.quotePath=false -c i18n.logOutputEncoding=UTF-8 -c color.ui=false -c log.showSignature=false`. With `--no-ext-diff --no-textconv` on `diff`, no diff driver, external diff or textconv from user or system config runs.
-- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold). Removed, because they override `-C` or the config above: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its `GIT_CONFIG_KEY_*`/`GIT_CONFIG_VALUE_*`. A git hook that runs `dotnet test` exports `GIT_DIR`, which would otherwise point `TempGitRepo` at the xping repo itself. Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
+- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold), and outside CI `Commits` mode `GIT_NO_LAZY_FETCH=1`, so a partial clone never fetches a blob in `--local` or batch mode (git ≥ 2.44 honours it; older git may still fetch). A blob that can't be read gives XPD024. In CI a partial clone may fetch blobs lazily from `origin`. Removed, because they override `-C`: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`. Config from the environment (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_PARAMETERS`) is kept, because container jobs pass `safe.directory` and auth headers that way; the fixed `-c` keys above still win, since git applies the command line last. A git hook that runs `dotnet test` exports `GIT_DIR`, which would otherwise point `TempGitRepo` at the xping repo itself. Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
@@ -328,7 +330,7 @@ The git stage target is 3 s (Q24, Spec 038), deepening excluded. A typical CI ru
 | Rename across languages | Split into delete and add (§5). |
 | Copies | Not detected; a copy is an add (§5). |
 | Which files get text | Tests, production in analyzed languages, pipeline, test config, build (§7.1). |
-| Binary, large and capped files | `SourceFilePair.Omitted`; analysis maps them to Spec 003 reasons (§7.2). |
+| Binary, large and capped files | `SourceFilePair.Omitted` and `OmittedSides`, per side; analysis maps them to Spec 003 reasons (§7.2). |
 | Encodings and line ends | BOM sniffing, UTF-8 otherwise, CRLF to LF (§7.4). |
 | Commit messages | Up to 250, no merges, oldest first, 8 192 code units each; the PR's own commits under rule 2 (§8). |
 | PR run without a base | XPD024, never an empty diff (§3). |
@@ -342,16 +344,16 @@ Pure:
 - `FileClassifier`: `EachLanguageComesFromItsExtension` / `ABuiltInTestNeedsAnAnalyzedLanguage` (a Python test file is `Production` without the Python analyzer) / `TestFoldersMatchBySegment` (`tests/`, `Acme.UnitTests/`, `__tests__/`; not `Latest/`, not a file named `tests.cs` outside a test folder) / `TestFileNamesMatchPerLanguage` / `PipelineTestConfigAndBuildFilesAreBuiltIn` / `TheRootXpingFileIsTestConfig`
 - Role order (moved here from Spec 005 §14): `TestGlobsAddToTheBuiltInClassification` / `ProductionGlobsNeverReclassifyATest` / `SnapshotsWinOverTestGlobs` / `GlobsNeverTakePipelineTestConfigOrBuildFiles` (including a `snapshots` glob over `tests/**`) / `ABuiltInTestIsNeverASnapshotFile` / `WithoutProductionGlobsEveryFileLeftIsProduction` / `WithProductionGlobsTheRestIsOther`
 - `BaseSelection`: `NoBaseInputIsNull` / `AnExplicitBaseWins` / `AProviderMergeCommitUsesItsFirstParent` / `APrHeadThatIsAMergeIsNotTheProviderMerge` / `AMergeGroupNeverUsesTheFirstParent` / `AGitLabMergeTrainUsesTheFirstParent` / `AHeadThatIsNotTheProviderCommitUsesTheDiffBase` / `ARefOnlyDiffBaseUsesTheRemoteBranch` / `LocalModeUsesOriginHead`
-- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids) / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `ARenameToAnUnusablePathKeepsTheDeletion` / `ASymlinkAddOrDeleteIsDropped` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest`
+- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids) / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `ARenameToAnUnusablePathKeepsTheDeletion` / `ASymlinkAddOrDeleteIsDropped` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest` / `AVerifiedCsFileIsASnapshot`
 - Decoding: `BomsPickTheEncoding` / `ANulByteIsBinary` / `AUtf16FileIsNotBinary` / `CrlfBecomesLfAndKeepsLines` / `InvalidUtf8IsReplaced`
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commit messages: `MessagesAreCutAtACodePointBoundary` / `EmptyMessagesAreDropped`
 
 Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 
-- `RenamesAndDeletesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLarge` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText` / `GlobTestsInOtherLanguagesHaveNoText`
+- `RenamesAndDeletesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLargeOnItsSideOnly` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText` / `GlobTestsInOtherLanguagesHaveNoText`
 - `AShallowCloneIsDeepenedUntilTheMergeBase` / `DeepeningStopsAfterThreeRounds` (XPD024) / `AMissingBaseIsFetchedOnce` / `UnrelatedHistoriesAreXPD024WithoutFetching` / `LocalModeNeverFetches` / `ADepthOneMergeCheckoutUsesItsFirstParent` (a `refs/pull/1/merge`-shaped commit cloned at depth 1)
-- `AHeadMismatchIsXPD023AndHeadWins` / `ABadBaseIsXPD024` / `ABaseStartingWithADashIsNotAnOption` / `AnExplicitShaBaseIsFetchedInCi` / `AnExplicitRefBaseIsNeverFetched` / `APrHeadCheckoutGivesNoXPD023` / `AnAuthFailureHintsAtCredentials` / `APrRunWithoutABaseIsXPD024` / `APushRunWithoutABaseHasNoChangeSet` / `ACopyIsAnAdd`
+- `AHeadMismatchIsXPD023AndHeadWins` / `ABadBaseIsXPD024` / `ABaseStartingWithADashIsNotAnOption` / `AnExplicitShaBaseIsFetchedInCi` / `AnExplicitRefBaseIsNeverFetched` / `APrHeadCheckoutGivesNoXPD023` / `APullRequestTargetBaseCheckoutIsXPD023` / `AFullCloneNeverTurnsShallow` / `FetchesNeverRecurseIntoSubmodules` / `EnvironmentConfigIsKept` (`safe.directory` through `GIT_CONFIG_COUNT`) / `LocalModeNeverFetchesBlobsLazily` / `AnAuthFailureHintsAtCredentials` / `APrRunWithoutABaseIsXPD024` / `APushRunWithoutABaseHasNoChangeSet` / `ACopyIsAnAdd`
 - `LocalModeSeesStagedUnstagedAndCommittedChanges` / `UntrackedTestFilesCountAndOthersDont` / `IgnoredFilesNeverCount` / `NoOriginHeadIsXPD024WithAHint` / `ASymlinkInTheWorkingTreeIsNotRead`
 - `CommitMessagesComeOldestFirstWithoutMerges` / `LocalModeHasOnlyCommittedMessages` / `ADepthOneMergeCheckoutListsOnlyThePrCommits` (target moved 300 commits since the fork) / `SignaturesNeverEnterMessages` (`log.showSignature=true` in repo config)
 - `GitDirInTheEnvironmentIsIgnored` (`GIT_DIR` set to another repo)
@@ -367,8 +369,8 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 |---|---|
 | `Xping.Core/Git` | New: `GitRunner`, `GitResult` (§9). |
 | `Xping.Core/Changes` | New: everything in §10 except the types below. |
-| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `ContentOmitted`; `StaticAnalysis.Run` maps an omitted pair (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
-| `samples/facts/catalog`, `samples/README.md` | The copied file goes; the `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
+| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `OmittedSides`, `ContentOmitted`; `StaticAnalysis.ForOmitted`, called by `Run` (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
+| `samples/facts/catalog`, `samples/README.md` | The copied file goes, and its `fileCap` sides move to a modified catalog file, so every `notAnalyzedReason` still has a fixture. The `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |
 | `tests/Shared/TempGitRepo.cs` | New helper. |
@@ -383,6 +385,8 @@ No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires
 - **Pipeline files outside the built-in paths** (GitLab custom CI config path, Azure DevOps YAML elsewhere) are `Production` or `Other`, so XP010 misses them. Spec 086 may add a config key if teams ask; config v1 has none (Spec 005 §6.7).
 - **The test-folder rule guesses.** A production folder named `Test` (`src/Acme.Test/` holding test utilities shipped as a package) is classified as tests: analysis finds no tests or reports its tests, no false finding from the role alone. A test project outside every pattern needs `analysis.tests`.
 - **The file cap is provisional** (500). A huge refactor over the cap loses findings on the files past it, with XPD008 for each.
+- **A test file made unanalyzable on head** (padded past 1 MiB, a NUL byte added) hides its weakenings: Spec 004 §7.1 drops deletions next to a `notAnalyzed` side, and the only signal is XPD008, a warning. Per-side omission (§7.3) keeps the base side, but nothing blocks. Whether this should be a finding is open (PR open points).
+- **GitLab fast-forward merge trains** may build single-parent commits, so rule 2 doesn't apply and the base falls back to `CI_MERGE_REQUEST_DIFF_BASE_SHA`, which can include earlier train cars. Spec 049 checks it with a real train; if confirmed, B becomes `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` there and Spec 008 adds the field.
 - **Git versions on self-hosted runners** may be older than 2.30. The error names git's own message; the docs state the minimum.
 
 ## 17. Conflicts found while writing this spec

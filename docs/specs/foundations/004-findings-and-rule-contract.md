@@ -330,7 +330,7 @@ public sealed record ChangedFile(SourceFilePair File, FileRole Role);
 public enum FileRole { Test, Production, Snapshot, Pipeline, TestConfig, Build, Other }
 ```
 
-`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and the base side's `.xping.yml` (`analysis.*` globs, Spec 011 §6). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths. Text is loaded only for `Test`, `Pipeline`, `TestConfig`, `Build` and `Production` files in an analyzed language; any other file, and a binary, too large or capped one, has both texts `null` and `File.Omitted` set (Spec 011 §7).
+`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and the base side's `.xping.yml` (`analysis.*` globs, Spec 011 §6). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths. Text is loaded for `Pipeline`, `TestConfig` and `Build` files, and for `Test` and `Production` files in an analyzed language (Spec 011 §7.1). Any other file has `File.Omitted = NotNeeded`; a binary, too large or capped side has its text `null` and `File.Omitted`/`File.OmittedSides` set (Spec 011 §7.2).
 
 ### 7.4 `IBaselineSource` (owner: Specs 006, 025)
 
