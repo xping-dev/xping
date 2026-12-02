@@ -289,9 +289,11 @@ public sealed record TestChange(
     TestPairing? PairedBy,        // fingerprint | name | body | containment; absent for added and deleted
     double? Score,                // Dice or containment score, when PairedBy is body or containment
     IReadOnlyList<TestVersion> AmbiguousWith, // added and deleted only (Spec 017 §4.3)
-    bool? ClassUnderTestChanged,  // Spec 018's flag (Q17); absent when unknown
     bool IsPrimary)               // the change a split's group finding goes on (Spec 017 §9)
 {
+    // Spec 018's class-under-test flag (Q17, Spec 018 §5.1); set after matching, absent when no guess.
+    public ClassUnderTestChange? ClassUnderTest { get; init; }
+
     // The subject version (§4.1): New, or Old for a deleted test.
     public TestVersion Subject { get; }
 }
@@ -318,6 +320,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - Ambiguous tests stay `deleted` and `added`, each listing in `AmbiguousWith` every test on the other side it was ambiguous with; there can be several (Spec 017 §4.3).
 - A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
 - Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
+- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only.
 
 ### 7.2 `TestRun` (owner: Spec 023)
 
@@ -411,7 +414,7 @@ The invariant for every rule: compare a context with no baselines against the sa
 
 What may differ: `message`, `historyConfidence`, and evidence with `source: history` or `verdict`. History can change wording and the verdict ("6 % flaky on main: re-run"). It can't add, remove, move or lower a finding. XP005's verdict changing is safe: XP005 is locked at `info` (Q20).
 
-`RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`):
+`RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`). Its well-formedness list lives in `Xping.Core/Rules/FindingChecks` (Spec 018 §3.5), so the engine checks every rule's output with the same list at run time:
 
 - `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` (the empty string for a session without an environment, §5) plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
   - `Empty`: no baseline for any query.
