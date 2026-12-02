@@ -314,8 +314,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 Existing tests that change, since `compact` now refuses outside CI before reading config, as `record` does (Spec 040 §11.2):
 
-- `ConfigWiringTests`: the `compact` row of `AnInvalidConfigExitsWithInputError` is removed (`backfill`'s row stays until Spec 052 removes it); `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill` (Spec 052 §12.2 moves it on to `check`); `AGoodHistoryRefAndRetainDaysAreAccepted` expects XPD056 and exit 2 (parsed, then refused outside CI), not exit 69. `ABadHistoryRefOrRetainDaysIsAUsageError` is unchanged (parse errors come first).
-- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` (then `check`, Spec 052 §12.2); the `compact` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed.
+- `ConfigWiringTests`: the `compact` row of `AnInvalidConfigExitsWithInputError` is removed (`backfill`'s row stays until Spec 052 removes it); `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill` (Spec 052 §12.2 then removes it); `AGoodHistoryRefAndRetainDaysAreAccepted` expects XPD056 and exit 2 (parsed, then refused outside CI), not exit 69. `ABadHistoryRefOrRetainDaysIsAUsageError` is unchanged (parse errors come first).
+- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` (then a `RepoConfig` test, Spec 052 §12.2); the `compact` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed.
 
 ## 12. Code changes
 

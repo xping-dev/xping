@@ -72,7 +72,7 @@ The secrets are already registered with `Redaction` (Spec 040 §4.1). Spec 008 �
 
 ### 4.5 History read
 
-As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), `OpenAsync` (`null`: empty history, the first append creates the branch), one `ReadManyAsync(["meta.json", "stats/state.json"])`. `NewerMajor` → XPD014 and XPD056, exit 2; invalid `meta.json` → XPD013 and XPD056, exit 2; `state.json` invalid → XPD013, no stored aliases and no `prunedBefore`. From what it read:
+As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), `OpenAsync` (`null`: empty history, the first append creates the branch), one `ReadManyAsync(["meta.json", "stats/state.json"])`. `NewerMajor` → XPD014 and XPD056, exit 2; invalid `meta.json` → XPD013 and XPD056, exit 2; `state.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid stats/state.json; backfill writes nothing into it.``), exit 2: without its `prunedBefore`, backfill could write runs that retention already folded and pruned, which would then count twice. (`record` goes on there, Spec 040 §4.6: its run is new, so that can't happen.) From what it read:
 
 - `StoredAliases`, as `record`.
 - `prunedBefore` (Spec 006 §10), when set.
@@ -91,11 +91,11 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 
 ### 4.7 Walk
 
-`source.ListRunsAsync(new BackfillQuery(context.DefaultBranch, since, until), ct)` is read to the end first (one call per page of runs, no job calls), then walked **oldest first**: the reverse of the source's order, which is newest first. So a backfill stopped early and resumed after a `compact` (§9) imports runs newer than the ones already folded, never older, and they fold in order. For each run:
+`source.ListRunsAsync(new BackfillQuery(context.DefaultBranch, since, until), ct)` is read to the end first (one call per page of runs, no job calls), then walked **oldest first**: the reverse of the source's order, which is newest first. So a backfill stopped early and resumed after a `compact` (§9) mostly imports runs newer than the ones already folded. Runs the earlier walk skipped and the rerun retries (§5.3), and runs older than `record`'s folded runs, still fold late (XPD082). For each run:
 
 1. **Check** (§5.1, `BackfillRuns.Check`). A run that fails a check is skipped with its reason; nothing is fetched.
 2. **In history** (§5.2): `(commitSha, runId)` in the set from §4.5, or already written by this backfill → skipped, counted, no fetch.
-3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so).
+3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so). Runs the re-read before an append drops (§4.5) give their budget back, and the walk goes on while runs remain.
 4. **Jobs**: `source.ListJobsAsync(run, ct)`, then `BackfillRuns.CheckJobs` (§5.1's job rows). Any job failing them skips the whole run with reason `invalid`.
 5. **Fetch**, each job in the order listed: a new empty directory under the system temp folder; `source.FetchAsync(job, directory, ct)` (§7.2). `NoResults` and `Expired` leave the job out; `Failed` skips the whole run (XPD080).
 6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, or `ResultRead.HasErrors` → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
@@ -122,7 +122,7 @@ JUnit and TRX results get FQN keys (no fingerprint lookup): the lookup reads tes
 
 A batch is flushed with one `AppendRunsAsync` (one commit, one push; Spec 026 §6.2) when it holds 100 runs (`BackfillLimits.BatchRuns`, §10), or when the next run's files would take it past the store's per-call limits (500 files, 256 MiB). A run's files are never split: a run alone over the limits is skipped (XPD080). The last batch is flushed when the walk ends, and also when it stops early (§5.3), before the stop is reported. With `--dry-run`, batches are counted and printed, never appended.
 
-Per path, `Added` counts; `AlreadyExists` (a concurrent backfill, or a file of another run with the same path) is counted with the runs already in history and named in the verbose log. Never XPD057: it is the expected result of a repeated backfill.
+Per run, not per path: a run is added when any of its paths is `Added`, else counted as already in history; each `AlreadyExists` path (a concurrent backfill, or a file of another run with the same path) is named in the verbose log. Never XPD057: it is the expected result of a repeated backfill.
 
 A `HistoryStoreException`:
 
@@ -157,7 +157,7 @@ The source is the provider's API and is trusted; the checks catch a source bug b
 | `Run.RunId` matches `^[0-9]{1,20}$` | §4.5's prefix parse. Every provider's ids are numbers (Spec 006 §5.1). |
 | `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. |
 | Jobs (after `ListJobsAsync`): every `JobAttempt` matches `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | As the run id. |
-| Jobs: when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). |
+| Jobs: every `JobStartedAt`, when set, is before `until`; when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). Such a run is skipped now and imported by a later backfill. |
 
 Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Failed runs are listed: history needs their failures.
 
@@ -189,7 +189,7 @@ Running `xping backfill` again continues: runs already added are skipped by §5.
 ### 5.4 Determinism
 
 - No clock but the range (§4.6) and `recordedAt`. No randomness: temp folder names are not in any output, and session ids are derived (Spec 001 §3.1; §7.2 for sources that write session files).
-- The order of the walk is the source's listing; batches depend only on it. Files in a batch are in path order.
+- The order of the walk is the reverse of the source's listing (§4.7); batches depend only on it. Files in a batch are in path order.
 - The same provider data into the same history gives the same run files byte for byte with a fixed clock. A test checks it (§12).
 
 ## 6. Environment keys
@@ -250,7 +250,7 @@ public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, Unsupporte
 
 ### 7.2 What a source must do
 
-- **Values a live run has** (Spec 008 §10). `RunId`, `RunAttempt`, `JobAttempt`, `CommitSha`, `Branch` exactly as Spec 008 §4 reads them in a live job of that run: GitHub run id, run attempt, and the run attempt as job attempt; GitLab pipeline id, no run attempt, and the job id as job attempt; Azure DevOps build id, `System.JobAttempt`. `JobStartedAt` is the job's start, as Spec 047 §4 and Spec 048 read it live. Otherwise `record` and backfill name one job differently.
+- **Values a live run has** (Spec 008 §10). `RunId`, `RunAttempt`, `JobAttempt`, `CommitSha`, `Branch` exactly as Spec 008 §4 reads them in a live job of that run: GitHub run id, run attempt, and the run attempt as job attempt; GitLab pipeline id, no run attempt, and the job id as job attempt; Azure DevOps build id, `System.JobAttempt`. `JobStartedAt` is the job's start, as Spec 047 §4, Spec 048 and Spec 049 (GitLab `CI_JOB_STARTED_AT`) read it live. Otherwise `record` and backfill name one job differently.
 - **Files only.** Results reach core as files in the directory, in a format Spec 023's reader knows (session, TRX, JUnit), so one import path serves every source. A source whose API returns results as data (Azure DevOps, Spec 053) writes Xping session files with `Xping.Session`'s serializer: no `environment` block (core's, §6, is stamped), ids derived from the provider, repository, run id, job attempt and an index (SHA-256, never random), so a repeated backfill writes the same bytes.
 - **Archives.** A zip (GitHub artifacts, GitLab job artifacts) is extracted with `BackfillArchive.ExtractAsync` (§7.3), never by hand.
 - **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time.
@@ -304,7 +304,7 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 - `check` reads every pending run (Spec 006 §9.1); thousands of backfilled files would slow every PR check until the daily `compact` folds them. Backfilled runs are older than the settle time, so one `compact` folds them all.
 - Before the first scheduled `compact` where possible (Spec 006 §16): runs folded first make backfilled ones late (XPD082). `init` (Spec 043) is the natural moment; the docs say so.
 - GitLab: the job declares the environment that holds `XPING_HISTORY_TOKEN` (Spec 040 §7.2) and has `XPING_GITLAB_TOKEN`.
-- Re-run the job after XPD081 or `--max-runs`. A provider's rate limit resets hourly (GitHub's `GITHUB_TOKEN`: 1 000 requests per hour per repository), so a large backfill may take a few runs. Each walks oldest first (§4.7), so what a rerun adds is newer than what the previous job's `compact` folded.
+- Re-run the job after XPD081 or `--max-runs`. A provider's rate limit resets hourly (GitHub's `GITHUB_TOKEN`: 1 000 requests per hour per repository), so a large backfill may take a few runs. Each walks oldest first (§4.7), so most of what a rerun adds is newer than what the previous job's `compact` folded; retried runs fold late (XPD082).
 
 `docs/reference/history.md` gets a "Backfill" section with this job per provider. `init` doesn't write it (§14).
 
@@ -374,8 +374,8 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 
 Existing tests that change, since `backfill` now gates before reading config (§4.2), as `record` and `compact` do:
 
-- `ConfigWiringTests`: the `backfill` row of `AnInvalidConfigExitsWithInputError` goes; `OutsideARepoTheCurrentDirectoryIsUsed` runs `check` (its local path loads the working-tree config first, Spec 039 §4). The `backfill` rows of `ABadHistoryRefOrRetainDaysIsAUsageError` and `ThereIsNoConfigOption` stay: parse errors come first.
-- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `check`; the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
+- `ConfigWiringTests`: the `backfill` row of `AnInvalidConfigExitsWithInputError` goes; `OutsideARepoTheCurrentDirectoryIsUsed` goes too: every built command then finds the repo root first (Specs 038 §4.1, 039 §4, 042 §4), and `ConfigLocationTests.OutsideARepoTheCurrentDirectoryIsUsed` already covers the fallback. The `backfill` rows of `ABadHistoryRefOrRetainDaysIsAUsageError` and `ThereIsNoConfigOption` stay: parse errors come first.
+- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` calls `RepoConfig.TryLoad` with a failing git runner instead of running a command; the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
 
 ## 13. Code changes
 
@@ -410,7 +410,7 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 | Batch size | 100 runs, or the store's limits (§4.8). Small enough that a killed job loses little, large enough that a year is tens of commits, not thousands (Spec 084 walks each). |
 | Range | `[max(--since or now − retainDays, prunedBefore), now − 24 h)` (§4.6). |
 | `--max-runs` | Counts added runs only, so a rerun isn't used up on runs it can't add. |
-| Walk order | The listing is read whole, then walked oldest first (§4.7), so a resumed backfill after a `compact` adds newer runs, not late ones. |
+| Walk order | The listing is read whole, then walked oldest first (§4.7), so a resumed backfill after a `compact` mostly adds newer runs; retried ones fold late. |
 | Stopping early | Exit 0 with XPD081; the summary says to run again (§8). |
 | A run with a broken report | Skipped whole, retried next time (§4.7 step 6). |
 | Fingerprints for JUnit and TRX | None: FQN keys, carried over by aliases (§4.7). Scanning each old commit's sources costs a checkout per run. |
@@ -438,7 +438,8 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 - **Spec 008 §10** sketched `IBackfillSource` with one listing method, a `MaxRuns` in the query and one job per `BackfillRun`. Reshaped (§7.1): runs, then jobs, then a fetch, so skipped runs cost no job listing; the budget is core's. §10 now points here; §8's list of later members gains `CreateBackfillSource`. §6's "Spec 052's sources use the same API" is wrong: they get their own client (§7.4). Updated.
 - **Spec 040 §7.1 and §13, Spec 043 §17, Spec 006 §5.4** said a backfill doubles a GitLab or Azure DevOps fan-in run. Run-level skipping (§5.2) prevents it; updated. Spec 040 §7.2's list of GitLab jobs that declare the writer's environment gains `backfill`.
 - **The breakdown's open point** on change files is decided (§14); Spec 083's out-of-scope line updated.
-- **Spec 005 §10 and §15** had `backfill` load the working-tree config before anything else. It gates first and reads `HEAD`, as `compact` (§4.2, §4.3). Updated, with the test rows of §12.2; Specs 040 §11.2 and 041 §11.2 pointed their moved rows at `backfill`, which now moves them on to `check`.
+- **Spec 005 §10, §14 and §15** had `backfill` load the working-tree config before anything else. It gates first and reads `HEAD`, as `compact` (§4.2, §4.3). Updated, with the test rows of §12.2. Specs 040 §11.2 and 041 §11.2 had moved two tests onto `backfill`; no built command loads config before finding the repo, so §12.2 removes one (a unit test covers it) and makes the other a `RepoConfig` test. Both pointers updated.
+- **Spec 040 §4.6** goes on with an invalid `state.json`; `backfill` refuses it (§4.5), since it can't place runs against `prunedBefore`.
 - **Breakdown dependencies** missed 001, 005, 022, 040, 041. Updated.
 
 ## 17. Implementation phases
