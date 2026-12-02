@@ -705,12 +705,12 @@ Pair old and new versions of each test across a diff so rules compare like with 
 ### Scope
 - Detailed spec: [`core/017-test-change-matcher.md`](core/017-test-change-matcher.md).
 - In: pair by fingerprint first (one test per side with that value), then by FQN, then by body similarity (Q11, decided); classify each test: unchanged, modified, renamed, moved, split, merged, added, deleted. "Unchanged" means equal facts apart from spans and source text, so a new skip or timeout on the same body is "modified".
-- In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the runner-up on either side; otherwise the result is "ambiguous": no pair (the tests count as deleted + added, each naming the other) and no XP007. Tests in one class are often near-copies, so precision comes first. Scores compare as exact fractions.
+- In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the runner-up on either side (runner-ups from every test of the language, paired or not); otherwise the result is "ambiguous": no pair (the tests count as deleted + added, each naming the other) and no XP007. Tests in one class are often near-copies, so precision comes first. Scores compare as exact fractions.
 - In: split and merge, after one-to-one pairing: by shingle containment, with the same 0.8 and 0.1, only when there are at least two pieces and the pieces account for the lost or gained content. One `TestChange` per piece. Never a second way for two single tests to pair.
 - In: every pair carries how it was made (`fingerprint | name | body | containment`) and its score; the best candidate of every unpaired test is in the output with its score and runner-up, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
 - In: language-neutral — works only on Spec 003 facts. Tests never pair across languages.
 - In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is a pair with `disabled` on its new side, never "deleted", and only XP003 reads a disabled test, paired or not.
-- In: a cap on candidate pairs per language; over it, no added or deleted test is reported in that language (XPD028), as for an unanalyzed file.
+- In: a cap on candidate pairs per language; over it, the language is treated as unanalyzed: none of its tests gets a change (XPD028).
 - Out: the "class under test changed" flag (Spec 018, Q17); fingerprint integrity findings (Spec 033) — but it emits the facts they need (how each pair was made, scores, ambiguous candidates).
 
 ### Dependencies
