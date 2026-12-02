@@ -315,7 +315,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
 - A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change for a test while a test file **of the same language** has a `notAnalyzed` head side, and no `added` change while one has a `notAnalyzed` base side. A test can't move across languages, so an unparsable Python file or an unsupported `go` file doesn't hide a C# deletion. A missed finding beats a false "test deleted" (XPD008 already says what wasn't analyzed).
 - When one language has more candidate pairs than Spec 017's cap, its tests never appear either (XPD028, Spec 017 §8).
-- An ambiguous pairing gives one `deleted` and one `added`, each listing the other in `AmbiguousWith` (Spec 017 §4.3).
+- Ambiguous tests stay `deleted` and `added`, each listing in `AmbiguousWith` every test on the other side it was ambiguous with; there can be several (Spec 017 §4.3).
 - A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
 - Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
 

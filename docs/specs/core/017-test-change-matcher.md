@@ -65,9 +65,9 @@ The input is the facts of every changed test file (Spec 003 §3.1). Unchanged fi
 Before matching, per language (`FileFacts.Language`):
 
 1. **Unanalyzed files are dropped.** A file with a `notAnalyzed` side contributes no test from either side (Spec 004 §7.1). Its tests are unknown, and XPD008 already says so.
-2. **The same-language guard.** A language with a `notAnalyzed` **head** side in any file reports no `deleted` change: an old test may have moved into that file. A language with a `notAnalyzed` **base** side reports no `added` change. Those tests still take part in pairing (§4, §5); only the unpaired result is not reported. A test can't move across languages, so an unparsable Python file doesn't hide a C# deletion.
+2. **The same-language guard.** A language with a `notAnalyzed` **head** side in any file reports no `deleted` change: an old test may have moved into that file. A language with a `notAnalyzed` **base** side reports no `added` change. Those tests still pair by fingerprint and name (§4.1, §4.2; rule 4 skips the rest); only the unpaired result is not reported. A test can't move across languages, so an unparsable Python file doesn't hide a C# deletion.
 3. **Languages never mix.** Pairing, split and merge compare tests of one language only.
-4. **No body pairing next to an unanalyzed file.** A language with a `notAnalyzed` side in any file skips §4.3 and §5: a test's real counterpart may sit in that file, where it can't compete as a runner-up, so a body pair could join two different tests. Fingerprint and name pairs (§4.1, §4.2) still hold. The cost is a split missed in such a PR (§15).
+4. **No body pairing next to an unanalyzed file.** A language with a `notAnalyzed` side in any file skips §4.3 and §5: a test's real counterpart may sit in that file, where it can't compete as a runner-up, so a body pair could join two different tests. Fingerprint and name pairs (§4.1, §4.2) still hold, and the cap (§8) isn't counted, since nothing is scored. The cost is a split missed in such a PR (§15).
 
 ## 4. Pairing
 
@@ -81,13 +81,13 @@ A fingerprint is the test's identity (pre-spec §7), so this needs no other chec
 
 ### 4.2 By name
 
-For each `name`, take the unpaired old and new tests with that name. In this order:
+Steps 1–3 run for each `name`, on the unpaired old and new tests with that name. Step 4 is a separate pass after steps 1–3 have run for every name.
 
 1. **Same file, one each.** For each file where exactly one old and one new test have the name, they are a pair.
 2. **One each left.** If exactly one old and one new test with the name remain, they are a pair (a test moved to another file under the same name: a partial class, or a class moved between files).
 3. **Equal bodies.** Of the rest, an old and a new test with the same `body.hash` are a pair. Several with one hash pair in order: by path, then span start, on each side.
 
-4. **Same member name, same file.** The **member name** is the part of `name` after its last `.` (all of it when there is none; a language whose names don't end in the method name may define its own, Specs 072–074). For each file where exactly one remaining old test and one remaining new test have the same member name, they are a pair. This keeps a class or namespace rename (`FooTests` → `BarTests`) out of body pairing, where near-copy tests would come out ambiguous and read as deleted.
+4. **Same member name, same file** (separate pass). Only for a language that defines a **member name**: for C#, the part of `name` after its last `.` (the method). Specs 072–074 define one for their languages or leave the step out; Jest and pytest names can hold dots (`rounds 1.5 up`), so there is no default. For each file where exactly one old and one new test left unpaired by steps 1–3 have the same member name, and their Dice score is at least `PairScore`, they are a pair. No lead is needed: the name already ties them. The score check keeps two unrelated tests that share a method name (`FooTests.Create` deleted, an unrelated `BarTests.Create` added) apart. This keeps a class or namespace rename (`FooTests` → `BarTests`) out of body pairing, where near-copy tests would come out ambiguous and read as deleted.
 
 Anything left goes on to §4.3. Overloads (NUnit allows them; their names are equal) mostly pair in step 3 or by body.
 
@@ -121,7 +121,7 @@ Tests in one class are often near-copies. Two cases this guards:
 
 After §4, one-to-one pairing is done. Split and merge are one-to-many relations on top of it. They exist so that a test broken into two doesn't read as "assertions removed" in the half that kept the name, and so that two tests folded into one don't read as a deletion.
 
-The pool for both is every old and new test of the language after §4, paired or not, except a test with an `ambiguous` candidate (§4.3): §4.3 has already said which test it came from can't be told, and a split or merge must not undo that. Without this, an ambiguous rename among near-copies (`A` and `B` both deleted, `A'` added) would come back as a merge of `A` and `B`.
+The pool for both is every **live** old and new test of the language after §4, paired or not. Disabled tests are left out: only XP003 reads them (§6), so a disabled piece would make the group's comparison wrong or hide it. Also left out is a test with an `ambiguous` candidate (§4.3). Left-out tests still count as runner-ups in rule 2's lead (as in §4.3) but get no containment candidate of their own (§7). For ambiguous tests: §4.3 has already said which test it came from can't be told, and a split or merge must not undo that. Without this, an ambiguous rename among near-copies (`A` and `B` both deleted, `A'` added) would come back as a merge of `A` and `B`.
 
 ### 5.1 Split: one old test, several new ones
 
@@ -210,7 +210,7 @@ public enum CandidateOutcome { Paired, Ambiguous, Outscored, BelowThreshold, Spl
 The body pool and the split and merge pools are scored pair by pair. A typical PR (Q24: 15 test files, a few hundred tests) has a pool of tens of tests, since most tests pair by fingerprint or name. A large rename without fingerprints can put thousands in it.
 
 - **Index.** Shingle sets are built once per test, as 64-bit hashes of the delimited shingle (`BodyHash.Delimited`). An inverted index from shingle to tests finds candidates; a pair with no shared shingle scores 0 and is never scored. Exactness: the hash is used only to find candidates; two shingles are equal only when their text is.
-- **Cap.** After §4.2, the matcher counts the candidate pairs it may have to score in one language: pairs that share a shingle in (body-pool old tests × every new test) ∪ (every old test × body-pool new tests). That covers §4.3's scores and runner-ups and every containment §5 can need, since §5's unpaired tests are a subset of the body pool. When the count exceeds `MaxCandidatePairs`, the language is treated as **not analyzed**: no change for any of its tests, as for a file with a `notAnalyzed` side (§3 rule 1). **XPD028** says so. Keeping only the fingerprint and name pairs isn't safe: without §5, a test split in two with one half keeping its name reads as `modified` with assertions removed (false XP001). A missed finding beats a wave of false ones.
+- **Cap.** After §4.2, the matcher counts the candidate pairs it may have to score in one language: pairs that share a shingle in (body-pool old tests × every new test) ∪ (every old test × body-pool new tests). That covers §4.3's scores and runner-ups and every containment §5 can need, since §5's unpaired tests are a subset of the body pool. Counting stops as soon as it passes `MaxCandidatePairs`, so it is a bound, not an exact figure, and never walks more posting lists than the cap allows (boilerplate shingles are in nearly every test). When the count exceeds `MaxCandidatePairs`, the language is treated as **not analyzed**: no change for any of its tests, as for a file with a `notAnalyzed` side (§3 rule 1). **XPD028** says so. Keeping only the fingerprint and name pairs isn't safe: without §5, a test split in two with one half keeping its name reads as `modified` with assertions removed (false XP001). A missed finding beats a wave of false ones.
 - **Targets** (provisional, until Spec 038's benchmark): under 50 ms for a typical PR; under 2 s at the cap. The matcher counts in the analysis stage (Spec 038).
 
 ## 9. `TestChange` (Spec 004 §7.1, reshaped)
@@ -229,9 +229,9 @@ public sealed record TestChange(
 public enum TestPairing { Fingerprint, Name, Body, Containment }
 ```
 
-- Replaces Spec 004's `double? Similarity` with `PairedBy` and `Score`. Spec 033 needs to know *how* a pair was made: XP007 fires on a renamed test with a new fingerprint only when `PairedBy` is `body` (Q11). A split part or merge source (`containment`) with a new fingerprint is correct: a new test gets a new fingerprint.
+- Replaces Spec 004's `double? Similarity` with `PairedBy` and `Score`. Spec 033 needs to know *how* a pair was made: XP007 fires on a pair whose fingerprint changed when `PairedBy` is `name` (same name, Q11, or same member name after a class rename, §4.2 step 4) or `body` (Q11). Never on `containment`: a split part or merge source with a new fingerprint is correct, since a new test gets a new fingerprint. An ambiguous candidate is not a pair, so no XP007 (Q11).
 - `Score` for `body` is the pair's Dice score; for `containment`, `cont(n in o)` for a split part and `cont(o in n)` for a merge source. For a split's `o → s` and a merge's `p → n`, `PairedBy` stays what §4 found and `Score` with it.
-- `AmbiguousWith`: for a `deleted` or `added` test, the tests on the other side it had an `ambiguous` candidate with (§4.3), in path then span order, leaving out a test the guard (§3 rule 2) hides, so every listed test has a change of its own. XP003 can then say "deleted, or renamed to one of `A`, `B`" instead of a bare deletion. Empty for every other kind.
+- `AmbiguousWith`: for a `deleted` or `added` test, the tests on the other side it had an `ambiguous` candidate with (§4.3), in path then span order. XP003 can then say "deleted, or renamed to one of `A`, `B`" instead of a bare deletion. Empty for every other kind.
 - `ClassUnderTestChanged`: Spec 018 sets it (Q17: the class under test is in the change set). The breakdown's "by file set" variant is dropped: Q17 defines "together" by the class under test only.
 - `TestChange` keeps its checks (Spec 004 §7.1) and adds: `PairedBy` is absent exactly for `added` and `deleted`; `Score` is present exactly for `body` and `containment` and lies in `(0, 1]`; `AmbiguousWith` is empty except for `added` (all on base) and `deleted` (all on head).
 
@@ -274,7 +274,7 @@ Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one
 | `split` | One test broken into two, one keeping the name: two `split` changes, one by name, one by containment. |
 | `merge` | Two tests folded into one: two `merged` changes. |
 | `delete-and-add-same-body` | A test deleted and one with the same body added under a new name in another file: `moved`, body, 1.0. |
-| `near-copies` | Three near-copy tests: one deleted, one renamed. The renamed one pairs; the deleted one is `deleted`. A second case where two candidates score within 0.1: both `deleted` and `added`, `AmbiguousWith` filled. |
+| `near-copies` | Three near-copy tests, each scoring below 0.9 against the others: one deleted, one renamed, one unchanged. The renamed one pairs (1.0, a lead over both siblings, the unchanged one included); the deleted one is `deleted`. A second case where two candidates score within 0.1: both `deleted` and `added`, `AmbiguousWith` filled. |
 | `copy-paste-new-test` | A test copied and edited into a new one, the original unchanged: `unchanged` and `added`, no split. |
 | `deleted-near-copy` | `B` deleted, its near-copy `A` gains an assertion: `A` is `modified`, `B` `deleted`, no merge. |
 | `commented-out` | A test commented out unchanged: `modified`, `New.Test.Disabled` set; never `deleted`. |
@@ -285,9 +285,9 @@ Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one
 
 `Xping.Core.Tests/Matching` (phase 1):
 
-- Stages: `AClassRenamePairsByMemberName` / `NoBodyPairingNextToAnUnanalyzedFile` / `AFingerprintPairsWhateverTheNameFileOrBody` / `ACopiedFingerprintPairsNothingByFingerprint` / `TheSameNameInTheSameFilePairs` / `TheOnlyTestLeftWithANamePairsAcrossFiles` / `OverloadsPairByEqualBodies` / `SameNameWithANewFingerprintPairsByName` / `AFingerprintMovedToAnotherTestWinsOverTheName`
+- Stages: `AClassRenamePairsByMemberName` / `AMemberNamePairNeedsTheScore` / `MemberNamePairingRunsAfterEveryName` / `NoBodyPairingNextToAnUnanalyzedFile` / `AFingerprintPairsWhateverTheNameFileOrBody` / `ACopiedFingerprintPairsNothingByFingerprint` / `TheSameNameInTheSameFilePairs` / `TheOnlyTestLeftWithANamePairsAcrossFiles` / `OverloadsPairByEqualBodies` / `SameNameWithANewFingerprintPairsByName` / `AFingerprintMovedToAnotherTestWinsOverTheName`
 - Body: `ACandidateLosingToAPairIsOutscoredNotAmbiguous` / `ATestPairedByNameStillCompetesAsRunnerUp` / `TiesForBestAreBrokenByPath` / `ABodyPairNeedsTheScore` (0.8 pairs, just under doesn't) / `ABodyPairNeedsTheLead` (lead exactly 0.1 pairs, 9/10 against 8/10: the exact-fraction case) / `TheLeadCountsBothSides` (a new test with two old candidates) / `AnAmbiguousPairIsDeletedAndAddedWithEachOther` / `AnEmptyBodyNeverPairs` / `TheRenamedFixtureGivesTwoRenames`
-- Split and merge: `AnAmbiguousTestIsNeverSplitOrMerged` / `ATestSplitInTwoIsTwoSplits` / `ASplitWithoutASuccessorNeedsTwoParts` / `ACopiedTestIsNotASplitPart` / `APartNeedsALeadOverOtherOldTests` / `TestsFoldedIntoOneAreMerged` / `ADeletedNearCopyIsNotMerged` / `OneToOneContainmentIsNotAPair` (rule 3)
+- Split and merge: `AnAmbiguousTestIsNeverSplitOrMerged` / `ADisabledTestIsNeverAPiece` / `ATestSplitInTwoIsTwoSplits` / `ASplitWithoutASuccessorNeedsTwoParts` / `ACopiedTestIsNotASplitPart` / `APartNeedsALeadOverOtherOldTests` / `TestsFoldedIntoOneAreMerged` / `ADeletedNearCopyIsNotMerged` / `OneToOneContainmentIsNotAPair` (rule 3)
 - Kinds: `EveryKindHasItsShape` / `AReformattedTestIsUnchanged` / `AChangedAttributeIsModified` / `ATestInARenamedFileIsNotMoved` / `ACommentedOutTestIsAPairNotADeletion` / `SplitAndMergeOverrideTheKindButKeepPairedBy`
 - Guard: `TestsOfANotAnalyzedFileNeverAppear` / `ANotAnalyzedHeadSideHidesDeletionsInItsLanguageOnly` / `ANotAnalyzedBaseSideHidesAdditions` / `LanguagesNeverPair`
 - Cap: `OverTheCapIsXPD028AndTheLanguageHasNoChanges` (cap lowered through an internal overload) / `TheCapIsCountedBeforeBodyPairing`
