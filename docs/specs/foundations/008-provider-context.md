@@ -103,8 +103,8 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 |---|---|---|---|
 | active when | `GITHUB_ACTIONS=true` | `GITLAB_CI=true` | `TF_BUILD=True` |
 | `ServerUrl` / `ApiUrl` | `GITHUB_SERVER_URL` / `GITHUB_API_URL` | `CI_SERVER_URL` / `CI_API_V4_URL` | `SYSTEM_COLLECTIONURI` / same |
-| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
-| `RepositoryOnProvider` | `true` | `true` | `BUILD_REPOSITORY_PROVIDER` is `TfsGit` |
+| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + the repo's project (on Azure Repos the segment before `/_git/` in `BUILD_REPOSITORY_URI`, URL-decoded, since a pipeline may build another project's repo; else `SYSTEM_TEAMPROJECT`; Spec 048 §9) + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
+| `RepositoryOnProvider` | `true` | `true` | `false` when `BUILD_REPOSITORY_PROVIDER` is set and isn't `TfsGit` (ignoring case); missing: `true` and XPD020 |
 | `RunId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
 | `RunAttempt` | `GITHUB_RUN_ATTEMPT` | — | — |
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
