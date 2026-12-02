@@ -2435,7 +2435,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** every later spec can be built against fixtures.
 
 ### M1 — Engine in Batch Mode (weeks 2–5)
-- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 062.
+- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 046 phase 1 (before 019 phase 2), 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 062.
 - **Deliverables:** `xping analyze` over local clones produces findings JSON for XP001–XP004; precision fixtures; text and JSON reporters.
 - **Exit:** batch mode runs on the demo repo and on 3 real OSS repos.
 
@@ -2445,7 +2445,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** precision above the bar for the rules that will default to `warn`. Rules below it ship disabled.
 
 ### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
-- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046, first release `v2.0.0-alpha.1`.
+- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046 phase 2, first release `v2.0.0-alpha.1`.
 - **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions.
 - **Exit:** first external teams running it (kill criterion 2 starts counting).
 
