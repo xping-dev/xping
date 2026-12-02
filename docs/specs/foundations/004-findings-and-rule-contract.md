@@ -382,7 +382,7 @@ Diff findings are keyed by declaration, but history is stored under execution ke
 
 XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 says how to combine them.
 
-The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles, runner slowdown) are Spec 025's pure functions over a `TestBaseline`, not fields here.
+The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles) are Spec 025's pure functions over a `TestBaseline`, not fields here. The runner slowdown factor is Spec 024's `RunnerSlowdown` (§9 there), over the assembled run and these baselines.
 
 ### 7.5 `PullRequestText` (owners: Spec 008 for title and description, Spec 011 for commit messages)
 

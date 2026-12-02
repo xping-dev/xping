@@ -432,7 +432,7 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
 | Window size change | §7.5. |
 | Runner name | Never in history: Spec 001 marks it sensitive. The breakdown's Spec 024 line saying it is stored is corrected. |
 | Excerpt redaction | Fixed pattern list (§5.3), then Spec 001 normalization, then a 200-character cut. |
-| Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence, slowdown); Spec 041 keeps the command and IO. |
+| Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence); Spec 024 the runner slowdown factor; Spec 041 the command and IO. |
 | `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds its own. |
 | Per-rule finding counts (Spec 083) | Not in v1.0. Spec 083 adds them to the run file as a minor addition. |
 

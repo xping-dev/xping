@@ -66,8 +66,8 @@ tokens:          api, historyWriter          (each: present | absent)
 | `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository` and `IsFork` from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
-| `Job` | `JobInfo` | Raw job name and matrix leg. Spec 024 turns them into the key. |
-| `Runner` | `RunnerFacts` | Raw runner values (§4). OS, architecture and CPU count are not here: they come from the process (§9), the same on every provider. |
+| `Job` | `JobIdentity` | Job name and matrix leg, read by Spec 024's `EnvironmentCapture.ReadJob` (`Xping.Session`, shared with the SDK): qualified by workflow or pipeline, shard suffixes dropped (Spec 024 §5). |
+| `Runner` | `RunnerFacts` | Runner values (§4), read by `EnvironmentCapture.ReadRunner` (Spec 024 §4.2). OS, architecture and CPU count are not here: they come from the process (§9), the same on every provider. |
 | `Tokens` | `TokenPresence` | Whether each credential is set. Never the value (§7). |
 | `Capabilities` | `ProviderCapabilities` | §5. Derived by `ProviderCapabilities.From(context, api)`; the readers don't set it. `ProviderContextSource` derives it once `CreateApi` has run, and `CompleteAsync` derives it again after a lookup fills a field (§6). |
 
@@ -117,10 +117,10 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
-| `Job.Name` | `GITHUB_JOB` (the job's id in the workflow) | `CI_JOB_NAME` | `SYSTEM_JOBNAME` † |
-| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024) | — (in `CI_JOB_NAME`; Spec 024 parses it) | — (in `SYSTEM_JOBNAME`; Spec 024) |
+| `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
+| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
 | `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
-| `Runner.Pool` | — | — | API or a variable † (Spec 048) |
+| `Runner.Pool` | — | — | a variable, if Spec 048 finds one †; never the API, since key parts must not depend on a token (Spec 024 §4.2) |
 | `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal) | — |
 | `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | — † |
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
@@ -232,11 +232,11 @@ public static class ProviderStamping
     public static RunContext Run(ProviderContext context);
     public static SessionEnvironment Environment(ProviderContext? context, HostFacts host, string? envOverride);
 }
-public sealed record HostFacts(RunnerOs? Os, RunnerArch? Arch, int? CpuCount);   // HostFacts.Current from RuntimeInformation
+// HostFacts and RunnerFacts live in Xping.Session (Spec 024 §3); HostFacts.Current from RuntimeInformation.
 ```
 
 - `Run` maps §3 onto Spec 001 §3.2: `provider`, `repository`, `runId`, `runAttempt`, `commitSha`, `branch`, `pullRequest { number, baseBranch, headBranch }`. Nothing else goes into the session.
-- `Environment` builds Spec 001 §3.3 from `Job`, `Runner` and `HostFacts`, then the key with `EnvironmentKey.Build` (Spec 024 replaces its algorithm in place). `envOverride` is `--env`: `keySource: override`. With no context (local) only `HostFacts` and the override are used.
+- `Environment` is Spec 024's `EnvironmentCapture.Capture` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
 - The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
   - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
   - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` replaces only the key (`keySource: override`) on either: it is explicit, and the runner and job facts stay those of the job that ran the tests.
@@ -256,7 +256,7 @@ public interface IBackfillSource
     IAsyncEnumerable<BackfillRun> ListRunsAsync(BackfillQuery query, CancellationToken ct);
 }
 public sealed record BackfillQuery(string DefaultBranch, DateTimeOffset Since, int MaxRuns);
-public sealed record BackfillRun(RunContext Run, JobInfo Job, string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt, string SourceId);
+public sealed record BackfillRun(RunContext Run, JobIdentity Job, string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt, string SourceId);
 ```
 
 `SourceId` is opaque to Spec 052 and handed back to the source to fetch that run's results. Spec 052 adds the fetch method and may reshape everything else.
@@ -288,7 +288,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 
 | Where | Change |
 |---|---|
-| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `HostFacts`, `IBackfillSource` and records. `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
+| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `IBackfillSource` and records (`HostFacts`, `RunnerFacts` and the job and runner reading are Spec 024's `EnvironmentCapture` in `Xping.Session`). `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
 | `Xping.Providers.GitHub` | `GitHubAdapter` implements §8; `GitHubContextReader`; `GitHubEventPayload` moved here and extended (number, base/head SHA and repo, title, body, `merge_group`, `workflow_run`). `CreateApi` returns `NoProviderApi` (`TODO(spec 047)`). |
 | `Xping.Providers.GitLab` | `GitLabAdapter`, `GitLabContextReader`. `CreateApi` returns `NoProviderApi` (§6). |
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
