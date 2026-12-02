@@ -173,7 +173,7 @@ Never combined (pre-spec §5: baselines are per environment key, never mixed). A
 
 - **XP002** (Spec 029 §7): the groups the PR's run has, or every group when it ran in none; one `durationBaseline`, from the group its verdict comes from (the highest p99, or the slowest runner that explains a timeout).
 - **XP003** (Spec 030 §7.2): "0 failures" only when every group has none, below the floor included, citing the group with a confidence and the most runs; otherwise cite the group with a confidence and the most first-attempt failures, then the highest rate, so a claim never hides flakiness in another environment. When only groups below the floor failed, nothing is cited. Ties go to `Group` order.
-- **XP005** (Spec 032): no combining at all; the failing execution's own key, environment and target (`Find`).
+- **XP005** (Spec 032 §6.1): no combining at all; the failing execution's own key, environment and target (`Find`). When that has no confidence, the same key and target in another environment, picked as XP003 picks a group, and the message says so. A local run's key never equals a CI key (Spec 024 §4.3).
 
 ## 7. Confidence
 

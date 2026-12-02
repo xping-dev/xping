@@ -1,0 +1,401 @@
+---
+spec: "032"
+status: ready
+depends_on: ["001", "002", "004", "017", "018", "019", "023", "024", "025"]
+---
+
+# Spec 032: Rule XP005 — Failure Triage (Flaky vs Real)
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-032-rule-xp005--failure-triage-flaky-vs-real) (pre-spec §4 Problem 3; Q3, Q7, Q16, Q20, Q21, Q30). This file says exactly what to build.
+> Contract: the rule class `FailureTriageRule` in `Xping.Core/Rules/FailureTriage`, its verdicts, reasons, evidence kinds and messages (§8, §10). Project: `Xping.Core`, plus one line in `Xping.Cli`. Internal: no public schema. Evidence kinds reach Spec 007's check result, where readers ignore kinds they don't know.
+> No new diagnostic, exit code, config key or package. Nothing from `Xping.Core/Triage` is used (§16).
+
+## 1. Summary
+
+XP005 gives each failing test in the run a verdict:
+
+- **`rerun`**: flaky. It passed when run again on this commit, or it is flaky on the default branch.
+- **`investigate`**: likely real. It failed every re-run, or it never fails on the default branch.
+- **`orderDependent`**: it passed only when re-run alone, so it may depend on other tests.
+- **`mainBroken`**: it is already failing on the default branch.
+- **`insufficientEvidence`**: no re-run and no history. XP005 says so and never guesses.
+
+Evidence comes from re-runs on the same commit first (`xping capture`, CI re-run attempts, framework retries, SDK retries), then from history (Spec 025), then from how the test relates to the diff. Every verdict names its source (§8).
+
+Pre-spec §4 Problem 3 is the bar:
+
+> one test fails 6.1% on main and is unrelated to the diff (re-run); another has 0 failures in 377 runs and covers a changed file (investigate).
+
+Rules of thumb:
+
+- **XP005 never gates** (Q20). It is locked at `info`. Failing tests alone give exit 0; the test step is their gate. A pass on re-run never turns a build green (Q30).
+- **The finding comes from the results; history only changes the verdict** (Q7, Spec 004 §8). Every failing test gets a finding, whatever history says.
+- **Two tests are never read as one test's attempts** (Spec 023). A test that shares its name with another in the run gets no verdict.
+- **Signature fields only**. Text never quotes a failure message or stack trace (Spec 007 §2).
+
+## 2. Conventions
+
+As Spec 004 §2. Also:
+
+| Term | Meaning |
+|---|---|
+| Group | In one `EnvironmentRun`, the `AssembledTest`s with one `(Key, Target)`. Usually one test. More than one means two assemblies share the key (Spec 023 §5.2). |
+| Run attempt R | The newest `RunAttempt` among the group's attempts (absent counts lowest, as Spec 023 §5.6 orders it). Attempts of other run attempts are earlier CI attempts on this commit (Spec 082). |
+| Step attempt | An attempt in R with `origin` `initial` or `frameworkRetry`: one the test step itself ran. `xpingRerun` attempts are `capture`'s and never decide the step's result (Q30). |
+| Failed, passed | Spec 023's outcome classes: `failed` and `timeout` fail; `passed` passes. Attempts in class `none` are ignored everywhere here. |
+| Failure attempt | The first step attempt that failed, in Spec 023's attempt order. Its execution is the finding's subject; its signature is compared with re-runs and history. |
+| Branch | `Baselines.Branch` (Spec 004 §7.4), written with `FindingText.Name`. Examples use `main`. |
+| Same failure | Two signatures with equal `version`, `dialect` and `hash` (Spec 025 §5.4). A failure without a signature is never the same as another (Spec 001 §4 step 5). |
+
+## 3. Descriptor and inputs
+
+The catalog row is Spec 004 §3.3's, unchanged: `XP005`, slug `failure-triage`, title "Failing test triage", category `triage`, default `info`, **locked**, inputs `results` (required) · `baselines`, `testChanges`, `changedFiles` (optional).
+
+- **`results`**: the assembled `TestRun` (Spec 023). Without it the engine skips XP005 with XPD029 (Spec 018 §3.3): "No test results: skipped XP005."
+- **`baselines`**: history (§6). Null: verdicts from re-runs only.
+- **`testChanges`** and **`changedFiles`**: the change link (§7). Read only when both are there. Otherwise the link is unknown and no message says "not linked".
+
+Locked means config can't set the level (Spec 005 §6.1, Spec 019 §4.1). Inline `xping:ignore` comments never reach XP005 (Spec 019 §6.1, XPD032). A `test` entry in `.xping.yml` suppresses it (Spec 019 §6.3).
+
+## 4. Failing tests
+
+XP005 reads `context.Results.Environments` in order and, in each, the groups in `Tests` order (first test of each group).
+
+### 4.1 Which groups fail
+
+- A group of one test without `Indistinct` attempts in R **fails** when its last step attempt failed.
+- An **ambiguous** group (more than one test, or any attempt in R with `Indistinct` set) fails when any step attempt in R failed. Its outcomes belong to different tests, so "last" means nothing.
+- A group with no step attempt in R doesn't fail.
+
+So a test that a framework retry rescued in R passed, and gets no finding: the step saw it pass. A test that failed and then passed under `capture` still fails: `capture` never changes the step's result (Q30). A test that failed in an earlier CI attempt and passed in R gets no finding.
+
+### 4.2 Ambiguous groups
+
+An ambiguous group gets one finding (Spec 004 §4.1: indistinct executions fold into one) with verdict `insufficientEvidence`, reason `indistinct`. No re-run evidence and no history: the attempts and the key's history may belong to another test. Its failure attempt is the first failing step attempt in R across the group's tests, in `Tests` order, then attempt order. It gets one `testFailed` item per test with a failing step attempt in R (§10.1).
+
+Two assemblies with one key also share history (Spec 006 §5.2 writes the first), which is why they are ambiguous here even when only one fails.
+
+## 5. Re-runs on this commit
+
+Only for a group that isn't ambiguous. The **re-runs** are every attempt of the test except the failure attempt, in Spec 023's order, minus attempts in class `none`. Each has one **source**:
+
+| Source | Attempts | Runs the test |
+|---|---|---|
+| `capture` | `origin: xpingRerun`, in any run attempt (Spec 080) | alone, with only the failed tests |
+| `ciRerun` | in a run attempt other than R, `origin` `initial` or `frameworkRetry` (Spec 082) | in order, with the rest of the job |
+| `frameworkRetry` | in R, `origin` `initial` or `frameworkRetry`, from a session whose `producer.name` starts with `xping-import-` | in order |
+| `sdkRetry` | in R, the same origins, from any other producer (the SDK) | in order |
+
+The table's order is the **strength order** (the breakdown's: capture, CI re-runs, framework retries, SDK attempts). Within one source, a re-run before the failure attempt counts like one after it: an earlier pass in the same job is still a pass on this commit.
+
+Per source: `attempts`, `passed`, `failed`, and `sameFailure` (failed re-runs with the same failure as the failure attempt; 0 when it has no signature). From these:
+
+- **Passed in order**: some `ciRerun`, `frameworkRetry` or `sdkRetry` re-run passed.
+- **Passed alone**: some `capture` re-run passed.
+- **Failed every re-run**: at least one re-run, and none passed.
+- **Not captured**: the test has no `capture` re-run, but its environment has some (`capture` ran and passed it over, for example at its cap, Spec 080).
+
+The decisive source of each is the first in strength order that has the event (a pass in order, a pass alone, a re-run).
+
+## 6. History
+
+Only when `context.Baselines` is not null and the group isn't ambiguous. Everything here is `source: history` or `verdict` (Spec 004 §4.4), so it changes text and the verdict only (§11).
+
+### 6.1 Which baseline
+
+XP005 cites one baseline, never combined (Spec 025 §6.2): the failing execution's own key, without case combining.
+
+1. **Own**: `Baselines.Find(Key, environment.Key, Target)`. When its stats have a lifetime confidence (Spec 025 §7: at least 5 runs), it is cited, with `ownEnvironment: true`.
+2. **Another environment**: otherwise, the candidates are `Baselines.ForDeclaration([IdentityKeys.DeclarationKey(Key)])` with `TestKey` equal to `Key` (ordinal) and `Target` equal to the test's target, or any target when the test has none. The own baseline is among them when it exists. Spec 030 §7.2's rule picks one, with groups read as baselines:
+   - **Clean**: every candidate, with a confidence or not, has 0 first-attempt failures. Cite the one with a confidence and the most `Runs`; none has a confidence: nothing is cited.
+   - **Failing**: some candidate with a confidence has first-attempt failures. Cite the one, among those with a confidence, with the most first-attempt failures, then the highest first-attempt rate.
+   - **Unclear**: only candidates below the floor have failures. Nothing is cited.
+   - Ties go to environment key, then target (absent first), ordinal.
+   The cited one has `ownEnvironment: false`, and the message says so (§10.3).
+3. Nothing cited: no history evidence. The verdict reads as if there were no history.
+
+Why step 2: a laptop's key never equals a CI key (Spec 024 §4.3), so `check --local` would never find history, and Problem 3's local verdict (Spec 007's `problem3-triage.json`) would be impossible. A new matrix leg has the same gap. Citing the most failing environment, as XP003 does, never hides flakiness that one environment shows. This settles Spec 039's open point for XP005: a local run is compared with whichever CI environment the rule above picks.
+
+### 6.2 Measures
+
+`S = BaselineStatistics.Of(b)` for the cited baseline `b` (Spec 025 §4). Each measure is yes or no; more than one can hold, and §8's row order decides.
+
+| Measure | When |
+|---|---|
+| **Main broken** | `S.Recent.Confidence` is not null and `S.TrailingFinalFailures` ≥ 2 (Spec 025 §5.2: the newest window samples are final failures). |
+| **Flaky on main** | `S.Lifetime.Confidence` is not null, the lifetime first-attempt rate is at least `FlakyRateFloor` (1 %), and the window has at least one `flaky` sample (`S.Recent.FlakyRuns` ≥ 1). |
+| **Never fails on main** | `S.Lifetime.Confidence` is not null and `S.Lifetime.FirstAttemptFailures` is 0. |
+| **Fails on main** | `S.Lifetime.Confidence` is not null and none of the above: rare failures, failures that never recovered, or flakiness that stopped. |
+
+- The rate is the lifetime first-attempt rate (Q16), as Problem 3 cites it ("6.1 %"). Flaky runs and final failures both count.
+- "Recovered" means `flaky` runs (failed, then passed). Final failures alone are not flakiness. Two or more of them at the end of the window are a broken main. Older ones are "fails on main".
+- The window condition keeps a test that stopped flaking out of "flaky". A test with 6.1 % lifetime and no `flaky` run in its last 100 is "fails on main", and the `failureHistory` streak clause shows why ("none in the last 300").
+- `FlakyRateFloor` is a code constant (Spec 005 §6.7), tuned by Spec 065. Below it, a failure on this PR is more likely real than the rare flake.
+
+### 6.3 Same failure on main
+
+When the failure attempt has a signature: `M = BaselineStatistics.MatchSignature(b, signature)` (Spec 025 §5.4). It is **comparable** when `S.Recent.Confidence` is not null and `M.FailuresWithSignature` ≥ 1.
+
+- **Seen on main**: comparable and `M.Matches` ≥ 1.
+- **New on main**: comparable and `M.Matches` is 0.
+
+Its confidence is `ForRuns(window length)` (Spec 025 §7).
+
+## 7. Change link
+
+Only when `context.TestChanges` and `context.ChangedFiles` are both not null. Otherwise `linked` is unknown.
+
+The **matching changes** are those in `TestChanges` with a `New` version whose `DeclarationKeys.Of(New.Test)` holds `IdentityKeys.DeclarationKey(Key)`. `TestChanges` lists every test in the change set's analyzed test files (Spec 004 §7.1), so a matching change means the test's file is in the diff.
+
+The link is the first that holds:
+
+| Link | When |
+|---|---|
+| `testChanged` | A matching change's `Kind` is not `unchanged`. |
+| `classUnderTestChanged` | A matching change has `ClassUnderTest.Changed` `true` (Spec 018 §5). |
+| `testFileChanged` | A matching change exists; or none does and the failing execution's `identity.source.file` is the `File.Path` of a `ChangedFile`. |
+| `namesChangedFile` | No matching change exists, and the test class's name (below) equals the file name, without its last extension, of at least one `ChangedFile` with role `Production`. |
+
+- For each link, the first matching change in `TestChanges` order that gives it is used.
+- **Test class name**: the class part is `IdentityKeys.RunName(fullyQualifiedName, concreteClass)` up to its last `.`; the class name is the class part after its own last `.`, or the whole class part when it has none. One trailing `Tests`, `Test`, `Specs` or `Spec` is removed, ordinal and case-sensitive. Nothing left, or no `.` in the run name, gives no match. `Billing.Tests.FeeCalculatorTests.Adds_Surcharge` gives `FeeCalculator`, which matches `src/Billing/FeeCalculator.cs`.
+- `namesChangedFile` is for tests outside the diff. Spec 018's class-under-test flag exists only for tests in changed files, and Problem 3's "covers a changed file" is usually about a test file the PR didn't touch. A test in the diff already has Spec 018's answer, so the name match doesn't overrule a `false` there.
+- `linked` is `true` with a link, else `false`. A `null` `ClassUnderTest.Changed` is no link (Spec 018 §5.4).
+
+The link is a hint, not coverage. It decides only one row of the verdict (§8, row 8) and adds words elsewhere.
+
+## 8. Verdict
+
+The first row that holds:
+
+| # | When | `verdict` | `reason` | `source` |
+|---|---|---|---|---|
+| 1 | Ambiguous group (§4.2) | `insufficientEvidence` | `indistinct` | `none` |
+| 2 | Passed in order, and never fails on main with lifetime confidence `medium` or `high` | `investigate` | `newlyFlaky` | the decisive in-order source |
+| 3 | Passed in order | `rerun` | `passedOnRerun` | the decisive in-order source |
+| 4 | Passed alone, and flaky on main | `rerun` | `passedAloneFlakyOnMain` | `capture` |
+| 5 | Passed alone | `orderDependent` | `passedAlone` | `capture` |
+| 6 | Main broken | `mainBroken` | `mainBroken` | `history` |
+| 7 | Failed every re-run | `investigate` | `failedEveryRerun` | the decisive re-run source |
+| 8 | Flaky on main, `linked` is `true`, and not seen on main | `investigate` | `flakyButLinked` | `history` |
+| 9 | Flaky on main | `rerun` | `flakyOnMain` | `history` |
+| 10 | Never fails on main | `investigate` | `neverFailsOnMain` | `history` |
+| 11 | Fails on main | `investigate` | `failsOnMain` | `history` |
+| 12 | Otherwise | `insufficientEvidence` | `noEvidence` | `none` |
+
+`verdict` values are Spec 004 §9's. `source` is `capture`, `ciRerun`, `frameworkRetry`, `sdkRetry`, `history` or `none`.
+
+Why this order:
+
+- **This commit before history.** A pass on this commit is a direct observation. History says what usually happens.
+- **Row 2.** A test that never fails on main and flakes on this commit is more likely made flaky by this change than unlucky. It needs at least 30 runs (Spec 025 §7) to override a pass.
+- **Rows 4 and 5.** A pass alone can be a flake or an order dependency (Spec 080). History that shows the test flaky decides for the flake. Without it, XP005 says what it saw: it passed alone. A pass in order (row 3) rules out an order dependency, so it wins.
+- **Row 6 before 7.** A test that fails every time on this commit and on main is main's breakage, not this change's.
+- **Row 8.** Flaky on main is a reason to re-run only when nothing ties the failure to the change. When the change touches the test and the failure isn't one main has seen (new, or nothing to compare), XP005 asks for a look.
+- **Row 12.** No re-run and no history: no guess (breakdown). A link alone isn't evidence of a regression.
+
+## 9. Finding
+
+- **Subject**: `TestSubject.From(failure attempt's execution)`: the execution key, with case and concrete class (Spec 004 §4.1).
+- **ID**: `FindingIds.ForExecution("XP005", Key, discriminator)`, where the discriminator is the environment key, plus `\n` and the target when the group has one (Spec 004 §5). One finding per group: per execution key, environment and target.
+- **Location**: `FindingLocation.FromSession(identity.source)` of the failure attempt. When that is null and a matching change exists (§7), `FindingLocation.From(New)` of the first one. Else none: a JUnit test with no source file has no location (Spec 004 §4.2).
+- **Confidence**: `high`. No ceiling (Spec 004 §4.5: a locked rule's findings are `high`; how sure the verdict is goes in `historyConfidence`).
+- **`historyConfidence`**: the weakest of the cited history items (Spec 025 §7, `HistoryConfidences.Weakest`): `failureHistory` `ForRuns(Lifetime.Runs)`, `recentFailures` and `signatureHistory` `ForRuns(window length)`. Absent when none is cited.
+- **Evidence order**: `testFailed` (one per test for an ambiguous group, in `Tests` order); `rerunAttempts` (one per source with re-runs, strength order); `changeLink`; `failureHistory`; `recentFailures`; `signatureHistory`; `triageVerdict`.
+
+A test that fails on linux and on windows gets two findings (Spec 004 §4.1). Reporters may group them in the "Failing tests" section (Spec 035).
+
+## 10. Evidence and messages
+
+Numbers as Spec 025 §8.4. Type names through `FindingText.Name`, paths through `FindingText.Name`, the branch through `FindingText.Name`.
+
+### 10.1 Evidence kinds
+
+| Kind | Source | When | `data` keys |
+|---|---|---|---|
+| `testFailed` | `results` | always | `outcome` (`failed`, `timeout`), `exceptionType`?, `site`?, `signature`?, `signatureQuality`?, `runAttempt`?, `attempt`, `assembly`? |
+| `rerunAttempts` | `attempts` | per source with re-runs (§5) | `source`, `alone`, `attempts`, `passed`, `failed`, `sameFailure`, `runAttempts`? |
+| `changeLink` | `diff` | `linked` is `true` | `link`, `change`?, `type`?, `paths` |
+| `failureHistory` | `history` | a baseline is cited (§6.1) | Spec 025 §8.1, plus `environmentKey`, `target`?, `ownEnvironment` |
+| `recentFailures` | `history` | verdict `mainBroken` | Spec 025 §8.2, plus `environmentKey`, `target`?, `ownEnvironment` |
+| `signatureHistory` | `history` | comparable (§6.3) | `matches`, `failuresWithSignature`, `failures`, `window`, `environmentKey`, `target`? |
+| `triageVerdict` | `verdict` | always | `verdict`, `reason`, `source`, `linked`? |
+
+- `testFailed` reads `failure.signature.exceptionType` and `site`, falling back to `failure.exceptionType` and `failure.site`; `signature` is the hash, `signatureQuality` its `quality`. Never `message` or `stackTrace` (Spec 007 §2). `attempt` is the assembled `Number`; `runAttempt` is R; `assembly` only for an ambiguous group.
+- `rerunAttempts.runAttempts`: for `ciRerun` only, the distinct run attempts it read, ascending. `alone` is `true` for `capture` only.
+- `changeLink`: `change` is the change's `Kind` for `testChanged`; `type` is `ClassUnderTest.Type` for `classUnderTestChanged`; `paths` are `ClassUnderTest.Paths`, the test's file path, or the matching production paths (ordinal), by link.
+- `linked` is absent when unknown (§7).
+- `?` keys are left out when there is no value.
+
+### 10.2 Item texts
+
+| Item | Text |
+|---|---|
+| `testFailed` | "Failed with `System.InvalidOperationException` in setup." / without type: "Failed in setup." / "Failed." / "Timed out." Sites: `testBody` adds nothing; `testSetup` "in setup"; `testTeardown` "in teardown"; `fixtureSetup` "in fixture setup"; `fixtureTeardown` "in fixture teardown"; `assemblySetup` "in assembly setup"; `assemblyTeardown` "in assembly teardown". |
+| `rerunAttempts` | Lead by source: `capture` "Re-run alone by `xping capture` 2 times"; `ciRerun` "Run in 1 other CI run attempt of this commit"; `frameworkRetry` "Retried 2 times by the test framework"; `sdkRetry` "Run 2 more times in this job (SDK)". One re-run reads "once". Then ": 2 passed.", ": 2 failed, the same way.", ": 1 passed, 1 failed." "the same way" only when every failed re-run is the same failure. |
+| `changeLink` | `testChanged`: "This change adds the test." (`modifies`, `renames`, `moves`, `splits`, `merges`). `classUnderTestChanged`: "`FeeCalculator` changed in this diff." `testFileChanged`: "The test's file changed in this diff." `namesChangedFile`: "`src/Billing/FeeCalculator.cs` changed in this diff; it matches the test class's name." (` and 2 more` when more) |
+| `failureHistory`, `recentFailures` | Spec 025 §8.1, §8.2. |
+| `signatureHistory` | Seen: "4 of the 6 failures in the last 100 runs on `main` failed the same way." New: "None of the 6 failures in the last 100 runs on `main` failed this way." The count is `failuresWithSignature`. |
+| `triageVerdict` | "Verdict: re-run, from `xping capture`." Verdict words: `rerun` "re-run", `investigate` "investigate", `orderDependent` "order-dependent", `mainBroken` "broken on `main`", `insufficientEvidence` "not enough evidence". Source words: `capture` "from `xping capture`", `ciRerun` "from another CI run attempt", `frameworkRetry` "from framework retries", `sdkRetry` "from SDK retries", `history` "from history on `main`", `none`: nothing. |
+
+### 10.3 Message
+
+One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history>` is Spec 025 §8.1's first clause without its final period ("23 of 376 runs on `main` failed first time (6.1 %)"). `<rate>` is the lifetime first-attempt rate. `<retry>` by decisive source: `ciRerun` "another CI run attempt", `frameworkRetry` "a framework retry", `sdkRetry` "a retry". `<runs>` is the lifetime `Runs`; `<n>` is the trailing final failures (`mainBroken`) or 1 plus the re-runs (`failedEveryRerun`).
+
+| Reason | Message |
+|---|---|
+| `indistinct` | ``Not enough evidence: another test in this run reports under the same name.`` |
+| `newlyFlaky` | ``Failed, then passed on <retry>, but never failed in <runs> runs on `main`: this change may have made it flaky.`` |
+| `passedOnRerun` | ``Failed, then passed on <retry>: flaky, re-run.`` |
+| `passedAloneFlakyOnMain` | ``Passed when re-run alone and flaky on `main` (<rate>): re-run.`` |
+| `passedAlone` | ``Passed when re-run alone: flaky, or depends on test order or shared state.`` |
+| `mainBroken` | ``Already failing on `main`: its last <n> runs there failed[, the same way].`` (the same way: seen on main) |
+| `failedEveryRerun` | ``Failed all <n> runs on this commit[, the same way]: investigate.`` (two runs: "both runs"; the same way: every re-run is the same failure as the failure attempt) |
+| `flakyButLinked` | ``Flaky on `main` (<rate>), but this change touches it[ and the failure is new]: investigate.`` (new: new on main) |
+| `flakyOnMain` | ``Flaky on `main` (<rate>)[, same failure as there][, not linked to this change]: re-run.`` (`linked` `false`) |
+| `neverFailsOnMain` | ``Never failed in <runs> runs on `main`[, and this change touches it]: investigate.`` |
+| `failsOnMain` | ``<history>, none passed on retry: investigate.`` when lifetime `FlakyRuns` is 0; else ``<history>, too rare or too long ago to call flaky: investigate.`` |
+| `noEvidence` | ``Not enough evidence: no re-run on this commit and no history on `main`; run the tests through `xping capture`.`` Not captured: ``Not enough evidence: `xping capture` didn't re-run it, and there is no history on `main`.`` "too little history" when a candidate existed but none was cited; "no history" without `on `main`` when `Baselines` is null. |
+
+When a history item is cited and the message uses it (rows 2, 4, 6, 8–11), a suffix goes before the final period: ` (low confidence)` when `historyConfidence.level` is `low`, ` (history from another environment)` when `ownEnvironment` is `false`, both as ` (low confidence; history from another environment)`. "This change touches it" means `linked` is `true`.
+
+`FindingText.Sentence` cuts at 200; the bracketed parts are short enough that it never needs to.
+
+Examples:
+
+- Problem 3, flaky: ``Flaky on `main` (6.1 %), not linked to this change: re-run.``
+- Problem 3, real: ``Never failed in 377 runs on `main`, and this change touches it: investigate.``
+- The same locally (Spec 039), history from CI: ``Flaky on `main` (6.1 %), not linked to this change: re-run (history from another environment).``
+- Capture: ``Failed all 3 runs on this commit, the same way: investigate.`` / ``Passed when re-run alone: flaky, or depends on test order or shared state.``
+- Nothing: ``Not enough evidence: no re-run on this commit and no history on `main`; run the tests through `xping capture`.``
+
+## 11. History invariance
+
+Spec 004 §8 holds by construction. Which groups fail, the subject, ID, location and confidence come from the results (§4, §9). `testFailed`, `rerunAttempts` and `changeLink` come from the results and the diff. History changes only `failureHistory`, `recentFailures`, `signatureHistory`, `triageVerdict`, the message and `historyConfidence`. That is allowed: XP005 is locked at `info` (Spec 004 §8), so a verdict can't gate. `AssertHistoryInvariant` runs over every fixture and unit case.
+
+If XP005 throws with history, Spec 018 §3.4 runs it again without.
+
+## 12. What XP005 doesn't report
+
+- A test that passed in R: rescued by a framework retry, or failed only in an earlier CI attempt (§4.1).
+- A test with no step attempt in R, and attempts in class `none` (skipped, not executed).
+- A test missing from the results: "not run" (Q25).
+- Why a test failed: no message or stack trace (§10.1).
+- A common cause: 200 tests failing because a database is down get 200 findings. Reporters cap the section (Spec 035). Clustering by signature across tests is not v1 (§17).
+- A quarantine or any pass that changes the exit code (Q30).
+
+## 13. Fixtures
+
+### 13.1 Capture sessions (`samples/triage/`)
+
+Session files (Spec 001 v1), one folder per case, read through `ResultReader` and `RunAssembler` (Spec 023), so the fixtures pass the real assembly:
+
+| Fixture | Content | Expected without history |
+|---|---|---|
+| `capture-passed` | An `initial` TRX session where `CheckoutTests.Applies_Voucher` fails, and one `xpingRerun` session where it passes | `orderDependent`, `passedAlone`, source `capture` |
+| `capture-failed` | `initial` fails, two `xpingRerun` sessions fail, all three with the same signature | `investigate`, `failedEveryRerun`, ``Failed all 3 runs on this commit, the same way: investigate.`` |
+| `capture-skipped` | Two tests fail; only the first has an `xpingRerun` session (`capture`'s cap) | the second: `noEvidence`, the "didn't re-run it" message |
+| `framework-retry` | A JUnit Surefire report: one test fails, a `rerunFailure` child fails, `flakyFailure` children on another test that passed | the first: `failedEveryRerun`, source `frameworkRetry`; the second: no finding |
+| `two-assemblies` | Two TRX files for two projects, one FQN, one fails | `insufficientEvidence`, `indistinct` |
+| `ci-attempts` | `run.runAttempt` 1 and 2 of one job, same commit: the test fails in both | `investigate`, `failedEveryRerun`, source `ciRerun` |
+
+### 13.2 Problem 3 (built in code)
+
+In `Xping.Core.Tests/Rules/FailureTriage`, with Spec 025's `BaselineFixtures` and a `TestRun` assembled from sessions built in code, `mode: local` as Spec 007's golden:
+
+- Environment `macos-arm64`; `Billing.Tests.TaxRoundingTests.Rounds_HalfEven` and `Billing.Tests.FeeCalculatorTests.Adds_Surcharge` fail without a signature, no re-runs. The second has no source file.
+- `ChangedFiles`: `src/Billing/FeeCalculator.cs` (`Production`). `TestChanges`: empty (no test file changed).
+- Baselines only under a CI key `E`: the first test 376 runs, 23 `flaky`, 0 final failures, 6 `flaky` samples in a window of 100; the second 377 runs, 0 failures.
+
+Expected: ``Flaky on `main` (6.1 %), not linked to this change: re-run (history from another environment).`` with `historyConfidence` `{ high, 376 }`, and ``Never failed in 377 runs on `main`, and this change touches it: investigate (history from another environment).`` with `changeLink` `namesChangedFile`, no location and `{ high, 377 }`. No signature, so no `signatureHistory`. Outcome `pass`, exit 0 (Spec 007 `problem3-triage.json`, Spec 019 `FailingTestsAloneDoNotBlock`).
+
+Variants:
+
+- Own environment: the same baselines under the run's key → no suffix.
+- 94 `pass` and 6 `flaky` runs (window = lifetime = 100) → `rerun`, `flakyOnMain`, never "never failed" (breakdown, Spec 025's fixture).
+- The flaky test linked (`testChanged`), the failure's signature new on main → `investigate`, `flakyButLinked`, "and the failure is new"; the same signature as 4 window failures → `rerun`, "same failure as there".
+- The last 3 window samples `fail` → `mainBroken`, with `recentFailures`.
+- 23 of 376, no `flaky` sample in the window → `failsOnMain`, "too rare or too long ago".
+- 1 final failure in 2 000 runs → `failsOnMain`, "none passed on retry".
+- 20 runs → `(low confidence)`; 4 runs → `noEvidence`, "too little history".
+- `capture-passed` with flaky history → `rerun`, `passedAloneFlakyOnMain`; with 0 failures in 377 runs → `orderDependent` still.
+- A framework retry pass before a later failing step attempt, 0 failures in 377 runs → `investigate`, `newlyFlaky`; 0 in 20 runs → `rerun`, `passedOnRerun`.
+- Two environments with candidates (Spec 030 §7.2): one clean, one failing → the failing one is cited; only below-floor failures → nothing cited.
+
+### 13.3 Unit cases
+
+Built in code: sessions with every origin, producer, run attempt and outcome; `Indistinct` attempts; targets present and absent; `TestChange`s with every kind and `ClassUnderTest`; production paths that do and don't match a test class name.
+
+## 14. Tests
+
+- Failing: `ALastStepAttemptFailureFails` / `AFrameworkRescueIsNoFinding` / `ACapturePassStillFails` / `AnEarlierCiFailureThatPassedInRIsNoFinding` / `NoneOutcomesAreIgnored` / `TimeoutsFail` / `OneFindingPerEnvironmentAndTarget`
+- Ambiguous: `IndistinctAttemptsGiveIndistinct` / `TwoAssembliesWithOneKeyAreIndistinct` / `AnIndistinctGroupHasOneTestFailedPerFailingTest` / `AnIndistinctGroupCitesNoHistory`
+- Re-runs: `SourcesFollowOriginRunAttemptAndProducer` / `SourcesAreInStrengthOrder` / `AnEarlierPassInTheJobCounts` / `SameFailureNeedsASignature` / `NotCapturedNeedsCaptureElsewhere`
+- History: `TheOwnEnvironmentWins` / `ALocalRunCitesACiEnvironment` / `AFailingEnvironmentIsNeverHiddenByACleanOne` / `BelowTheFloorFailuresCiteNothing` / `AMissingTargetMatchesAnyTarget` / `FlakyNeedsTheRateAndARecentRecovery` / `TrailingFinalFailuresAreMainBroken` / `OldFinalFailuresAreFailsOnMain` / `SignaturesCompareOnlyWhenComparable`
+- Link: `AChangedTestIsLinked` / `AChangedClassIsLinked` / `AnUnchangedTestInAChangedFileIsLinked` / `ASourceFileInTheDiffIsLinked` / `ATestClassNameMatchesAProductionFile` (`FeeCalculatorTests`, `FeeCalculatorTest`, `FeeCalculatorSpec`; not `FeeCalculatorTestsHelper`, not `Tests`) / `TheNameMatchNeverOverrulesTheFlag` / `AnUnknownFlagIsNoLink` / `MissingInputsLeaveTheLinkUnknown`
+- Verdict: one test per row of §8, plus `ThisCommitBeatsHistory` / `APassInOrderBeatsAPassAlone` / `NewlyFlakyNeedsMediumConfidence` / `MainBrokenBeatsFailedEveryRerun` / `TheLinkMattersOnlyForFlakyOnMain` / `EveryVerdictNamesItsSource`
+- Finding: `TheSubjectIsTheFailureAttempt` / `TheLocationFallsBackToTheTestChange` / `AJUnitTestWithoutAFileHasNoLocation` / `HistoryConfidenceIsTheWeakest` / `EvidenceIsInTheDocumentedOrder` / `MessagesMatchTheExamples` (every §10.3 example) / `NoTextQuotesAFailureMessage` (a session whose `message` and `stackTrace` hold a unique token: no evidence `text`, `data` value or message contains it) / `LocalAndCiFindingsDifferInId`
+- Problem 3: §13.2 and its variants; `TheCaptureFixturesGiveTheirVerdicts` (§13.1).
+- Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §13 fixture and unit case. `AssertDeterministic` is the breakdown's restored determinism test: sessions shuffled, assembled again, same findings.
+- `Xping.Core.Tests`: `RuleCatalogTests` unchanged (XP005's row stays). `Xping.Cli.Tests`: `TheRuleListMatchesTheCatalog` covers the new entry.
+
+## 15. Code changes
+
+| Where | Change |
+|---|---|
+| `Xping.Core/Rules/FailureTriage/` | New: `FailureTriageRule` (`IRule`, descriptor from `RuleCatalog`); internal `FailingGroups` (§4), `RerunEvidence` (§5), `TriageHistory` (§6, with `FlakyRateFloor`), `ChangeLinks` (§7), `TriageVerdicts` (§8), `FailureTriageText` (§10). |
+| `Xping.Core/Statistics/Baselines/` | `BaselineText`'s failure phrase without its final period is reachable from the rule (internal, same assembly), as Spec 030 uses it. |
+| `Xping.Cli/Rules/CheckRules.cs` | Adds `FailureTriageRule` (Spec 018 §4). |
+| `samples/triage/`, `samples/README.md` | §13.1. |
+| `tests/Xping.Core.Tests/Rules/FailureTriage/` | §14. |
+| `docs/reference/` | Nothing yet: rule pages are Spec 046's; it lists the verdicts, reasons and `FlakyRateFloor`. |
+
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
+
+## 16. Decisions
+
+| Question | Decision |
+|---|---|
+| Reuse `Xping.Core/Triage` (Spec 060) | No. XP005 is a pure function of Spec 023's `TestRun`, Spec 025's statistics and the diff. The old engine reads windows of local sessions, the pilot's product; none of its providers, indexes or windows fit those inputs. Spec 060 is left to delete it. |
+| Which tests | Groups whose test step failed: the last step attempt failed (§4.1). `capture` passes never rescue (Q30). Framework rescues and earlier CI failures give no finding. |
+| Evidence order | This commit before history; a pass before a failure; in order before alone (§8). |
+| Passed alone | `orderDependent`, unless main shows the test flaky (§8, rows 4–5). Settles the breakdown's two lines (§18). |
+| Flaky on main | Lifetime first-attempt rate ≥ 1 % and a `flaky` run in the window (§6.2). Lifetime for the rate (Problem 3's number), the window for recency. |
+| Main broken | Two or more trailing final failures in the window (Spec 025 §5.2). Older final failures are "fails on main". |
+| Which environment | Own when it has a confidence; else Spec 030 §7.2's pick over the same key and target in every environment, said in the message (§6.1). Never combined. |
+| Signature confidence | `ForRuns(window length)`, as Spec 025 §7 already says. |
+| Change link | Spec 018's flag for tests in changed files; a class-name match on changed production files for tests outside (§7). A hint: it decides one row only. |
+| Ambiguous tests | One finding, `insufficientEvidence`, no history and no re-runs (§4.2). |
+| Message vs data | The verdict is the message; `triageVerdict` holds `verdict`, `reason` and `source` for agents (Spec 004 §9). |
+
+## 17. Risks
+
+- **Passed alone is ambiguous.** A random flake passes alone too. Without history XP005 says `orderDependent` and the message names both readings. History fixes it over time.
+- **`namesChangedFile` is a guess.** `OrderTests` matches a changed `Order.cs` that the failing test may not exercise, and tests named after features match nothing. It moves only the flaky-on-main row and the wording. Coverage-based links are not planned (no coverage input).
+- **`FlakyRateFloor` is a judgment call.** A 0.5 % flake that hits this PR reads `failsOnMain` ("too rare to call flaky"). Spec 065 tunes it.
+- **Another environment's history can mislead.** A Windows-only flake cited for a Linux failure. The message says the history is from another environment, and the pick favours the failing one.
+- **Lifetime counts are old**, as Spec 030 §16. The window condition (§6.2) keeps stopped flakiness out of `rerun`.
+- **Mass failures** give one finding per test (§12). Reporters cap.
+- **A signature version bump** makes history stop matching until new runs build up (Spec 001 §4). Comparisons become "not comparable", never "new".
+- **The 30-run bar for `newlyFlaky`** may be low for a 1 % flake: 0 in 30 runs bounds the rate only below 10 %. Spec 065 can raise it to `high`.
+
+## 18. Conflicts found while writing this spec
+
+- **Passed alone vs flaky.** The breakdown said a pass when re-run alone is "order-dependent, not flaky", and also that a `capture` fail-then-pass is "flaky". `capture` always re-runs alone (Spec 001 §3.6), so both can't hold. §8 rows 4–5: `orderDependent` without history, `rerun` when main shows the test flaky. Breakdown acceptance and Spec 080's decision updated.
+- **Spec 025 §6.2** said XP005 uses only the execution's own environment. A local run's key never equals a CI key (Spec 024 §4.3), so `check --local` and Spec 007's Problem 3 golden (`mode: local`) would have no history. §6.1 adds the fallback; Spec 025 §6.2 updated. Spec 039's breakdown scope points here.
+- **Spec 060.** The breakdown made XP005 depend on the repurposed engine. XP005 needs nothing from it (§16); 060's scope now says so and defaults to deleting it, and the breakdown's determinism criterion is met by Spec 004's `AssertDeterministic` over XP005.
+- **"Whether the test or its SUT is in the diff."** Spec 018's flag exists only for tests in changed files. §7 adds `namesChangedFile` for the rest.
+- **"A test with final failures on main → main is broken"** (breakdown). Read as Spec 025 §5.2's trailing final failures. Older final failures give `failsOnMain` (§6.2).
+- **Spec 004 §4.1** folded only `indistinct` executions. Two assemblies sharing one key fold too (§4.2); updated. Spec 004 §4.3's example message now matches §10.3.
+- **Spec 007's Problem 3 golden** gains the reasons, `changeLink` and `ownEnvironment: false`.
+- **Breakdown dependencies** listed 004, 025, 060, 024, 080, optional 082 and 017. Now 001, 002, 004, 017, 018, 019, 023, 024, 025; 080 and 082 produce evidence but aren't needed to build it. **Complexity** L → M: no engine to adapt.
+
+## 19. Implementation phases
+
+Built on `feat/spec-032-xp005-failure-triage` off `main`, one branch per phase (`phase/spec-032-xp005-failure-triage/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Tests from §14 | Depends on |
+|---|---|---|---|---|
+| 1. Results and diff | `1-results` | §3–§5, §7, §8 rows 1, 3, 5, 7, 12, §9, §10 without history items; the `CheckRules` line; §13.1, §13.3. | Failing, ambiguous, re-runs, link, the verdict rows above, finding; the harness. | Spec 023 phase 1 (`TestRun`, `RunAssembler`); Spec 018 phases 1–2. |
+| 2. History | `2-history` | §6, §8 rows 2, 4, 6, 8–11, the history items and message parts, §11; §13.2. | History, the remaining verdict rows, Problem 3; the harness with history. | 1; Spec 025 phases 1–2. |
+
+Phase 1 needs no history and no analyzer: it runs on sessions and hand-built `TestChange`s. Phase 2 carries the Problem 3 acceptance case.

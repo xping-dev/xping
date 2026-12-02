@@ -1286,32 +1286,39 @@ Independent rule.
 For each failing test in the PR, say "flaky, re-run" or "investigate", with evidence (pre-spec Problem 3).
 
 ### Scope
-- In: inputs: failing executions, history baselines (failure rate on main, failure signature match), attempts on the same commit, whether the test or its SUT is in the diff. Output: one finding per failing test with verdict + confidence.
+- In: inputs: the assembled run (Spec 023), history baselines (first-attempt failure rate on main, failure signature match, Spec 025), attempts on the same commit, whether the test or its class is in the diff. Output: one finding per failing test per environment and target, with a verdict (`rerun`, `investigate`, `orderDependent`, `mainBroken`, `insufficientEvidence`), a `reason` and a `source`.
+- In: a test fails when the test step's own last attempt failed. `capture` re-runs never rescue it (Q30); a framework retry that passed does, and gives no finding.
 - In: evidence sources, strongest first: `xping capture` attempts (Spec 080), CI re-run attempts (Spec 082), framework retries recorded in result files, SDK attempts, history baselines. Every verdict names its source.
-- In: with no attempts and no history: "not enough evidence — run the tests through `xping capture`". Never a guess.
-- Out: the old local flaky-report UX.
+- In: with no attempts and no history: "not enough evidence — run the tests through `xping capture`". Never a guess. Two tests sharing one key (indistinct, or two assemblies) get "not enough evidence" too.
+- In: history from the execution's own environment; when that has fewer than 5 runs, from the same test in another environment (Spec 030 §7.2's pick), said in the message. Local runs need this: a laptop key never equals a CI key (Spec 024 §4.3).
+- In: the diff link: the test changed, its class changed (Spec 018 flag), its file changed, or, for tests outside the diff, its class name matches a changed production file.
+- Out: the old local flaky-report UX; clustering one cause across tests.
+- Detailed spec: [`user-facing/032-xp005-failure-triage.md`](user-facing/032-xp005-failure-triage.md). `FailureTriageRule` in `Xping.Core/Rules/FailureTriage`, written fresh on Specs 023 and 025; nothing from `Xping.Core/Triage`. No new diagnostic.
 
 ### Dependencies
-004, 025, 060 (repurposed engine), 024, 080; optional 082 and the diff relation from 017.
+001, 002, 004, 017, 018, 019, 023, 024, 025. 080 and 082 produce evidence; not needed to build it.
 
 ### Architectural decisions
 - XP005 never affects the exit code (Q20, decided). It is fixed at info (`levelLocked`); the test step is already the gate, and a blocking "flaky, re-run" verdict would contradict itself. Verdicts go to a "Failing tests" section of the comment and JSON.
 - Rerun evidence comes from `xping capture` first (Q3, decided).
-- "Passed when re-run alone" is reported as order-dependent, not as flaky and unrelated.
-- The history signal is the first-attempt failure rate on main, plus how often those failures recovered (Q16). A test that is `flaky` on main 6 % of the time → re-run; one with final failures on main → main is broken, not flaky.
+- Evidence from this commit beats history; a pass in order beats a pass alone.
+- Decided: "passed when re-run alone" is `orderDependent`, not flaky and unrelated, unless history shows the test flaky on main (then `rerun`). `capture` always re-runs alone, so this is its usual fail-then-pass verdict without history.
+- Decided: the history signal is the lifetime first-attempt failure rate on main (Q16), at least 1 % (`FlakyRateFloor`, tuned by Spec 065), with a recovered (`flaky`) run in the window. A test that is `flaky` on main 6 % of the time → re-run. Two or more trailing final failures on main → main is broken, not flaky. Older or unrecovered failures → investigate.
+- Decided: flaky on main but linked to the diff, with a failure main hasn't seen → investigate. Never failing on main (≥ 30 runs) but flaky on this commit → investigate ("this change may have made it flaky").
 
 ### Complexity
-L
+M
 
 ### Acceptance Criteria
 - A PR with failing tests and no other findings: `xping check` exits 0 and shows the verdicts (Q20).
-- Problem 3 fixture: 6.1 % flaky test unrelated to the diff → re-run; 0/377 test covering a changed file → investigate.
+- Problem 3 fixture (`--local`, history from CI): 6.1 % flaky test unrelated to the diff → re-run; 0/377 test whose class name matches a changed file → investigate.
 - History with 94 pass and 6 `flaky` runs gives "flaky, re-run", not "never fails on main".
-- Capture fixtures: fail then pass on the same commit → flaky; three failures with the same signature → real; no attempts and no history → "not enough evidence".
-- Determinism test (dropped during migration) restored.
+- Capture fixtures: fail then pass alone → order-dependent, or re-run with flaky history; three failures with the same signature → investigate; no attempts and no history → "not enough evidence".
+- Determinism test (dropped during migration) restored: Spec 004's `AssertDeterministic` over every XP005 fixture.
 
 ### Risks
-- Reuses old engine shaped for a different product; may be cheaper to rewrite (decided in Spec 060).
+- A pass alone can't tell a flake from an order dependency without history.
+- The class-name link is a guess; it changes one verdict row and the wording only.
 
 ### Why separate
 Different input (results + history, little diff), different output (verdict), different risk profile from the weakening rules.
@@ -1508,7 +1515,7 @@ Same verdict for agents and developers on their machine, from the working tree a
   - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
   - **Changes:** every tracked change since the merge base (committed, staged, unstaged), plus untracked files classified as tests; gitignored files excluded (Spec 011 §5).
   - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
-  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
+  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note. A local run's environment key never equals a CI key (Spec 024 §4.3): XP002 compares with every environment (Spec 029 §7.1), XP005 with the one Spec 032 §6.1 picks.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
 - In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `agentFlag`, Spec 019 §7; batch mode's `--agent` uses the same, Spec 027 §5.4); never writes anywhere outside `.xping/`.
 
@@ -1718,7 +1725,7 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
 
 ### Architectural decisions
 - Pass-through, not mapping (Q29): mapping test failures to one Xping code would lose the runner's own meanings that CI scripts rely on.
-- Re-running a test alone can make an order-dependent test pass. The evidence records "passed when re-run alone", so XP005 says "order-dependent", not "flaky, unrelated".
+- Re-running a test alone can make an order-dependent test pass. The evidence records "passed when re-run alone", so XP005 says "order-dependent", not "flaky, unrelated", unless history shows the test flaky on main (Spec 032 §8).
 - Default attempt count and caps, measured against the CI time they add.
 
 ### Complexity
@@ -2218,26 +2225,26 @@ Folded into [Spec 008](foundations/008-provider-context.md) as its phase 2 (2026
 ## Spec 060: Repurpose the Triage Engine for XP005
 
 ### Purpose
-Decide what of `Xping.Core/Triage` (old local flaky engine) feeds XP005, adapt it, delete the rest.
+Delete `Xping.Core/Triage` (old local flaky engine), now that XP005 doesn't use it, and anything only it uses.
 
 ### Scope
-- In: inventory providers (duration, retry, time-sensitive, parallel-sensitive, vanished, failure-mode); keep what XP005 uses. Spec 001 already deletes `ParallelSensitiveProvider`, `TimeSensitiveProvider` (no local clock in the session), `ReproTarget` and the parts of `RetryProvider` (declared limit, reason, delay) and `FailureModeProvider` (site member, message hash) that read dropped session fields; signatures come from `failure.signature`, not `FailureSignatureFactory`; switch inputs from local sessions to history baselines + current run; remove `CA1812` suppression; restore a determinism test.
-- Out: XP005 rule itself (Spec 032).
+- In: Spec 032 builds XP005 fresh on Spec 023's assembled run and Spec 025's statistics and uses nothing from `Triage` (Spec 032 §16). So the default is "delete all": providers, indexes, windows, model, `LatestRunAnalyzer`, the `Repro` command (Spec 081 leaves it here), and `EvidenceLevelResolver` (Spec 025 §10). Keep only code another spec uses; check each statistics helper (`Xping.Core/Statistics`) for a user outside `Triage` and delete the rest. Remove the `CA1812` suppression and the remarks that name the pilot's providers.
+- Out: XP005 rule itself (Spec 032), its determinism test (Spec 032 §14, through Spec 004's harness).
 
 ### Dependencies
-004, 025.
+025, 032 (written).
 
 ### Complexity
-M
+S
 
 ### Acceptance Criteria
-- Written keep/delete list; unused code deleted; remaining engine has tests on the new inputs.
+- Written keep/delete list; unused code deleted; the build stays clean with no `Triage` namespace left, unless the list names a user.
 
 ### Risks
-- Sunk-cost: adapting may cost more than writing XP005 fresh on the statistics library. The spec must allow "delete all".
+- Low. Spec 001 already deleted the providers that lost their inputs.
 
 ### Why separate
-Refactor with a decision; isolates legacy risk from the new rule.
+Refactor with a decision; isolates legacy cleanup from the new rule.
 
 ## Spec 061: Session Writer API for the SDK
 
@@ -2414,7 +2421,7 @@ After M0, five streams can run at the same time because each codes against a con
 | Stream | Specs | Contract it codes against |
 |---|---|---|
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
-| B. Rules & policy | 018, 019, then 028 phase 1 (`ChangeGroups`), then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
+| B. Rules & policy | 018, 019, then 028 phase 1 (`ChangeGroups`), then {028, 029, 030, 031} in parallel, 033; 032 after 023 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
 | E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
