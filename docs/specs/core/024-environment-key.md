@@ -128,7 +128,7 @@ Not captured, on purpose:
 
 ### 4.3 Local runs
 
-No CI provider (Spec 008 §3.2: no context): only host facts, so a laptop's key is `macos-arm64`. It never equals a CI key with a job, and a host-only session read in CI takes the context's environment (§7.1), so local runs never land in a CI baseline. Which CI environment `check --local` compares a local run with is Spec 039's.
+No CI provider (Spec 008 §3.2: no context): only host facts, so a laptop's key is `macos-arm64`. It never equals a CI key with a job, and a host-only session read in CI takes the context's environment (§7.1), so local runs never land in a CI baseline. Which CI environment a local run is compared with is each rule's: XP002 every environment (Spec 029 §7.1), XP005 the one Spec 032 §6.1 picks.
 
 ## 5. Job identity
 
@@ -321,7 +321,7 @@ No new package, no new exit code, no new diagnostic code.
 ### Out of scope
 
 - The provider readers' other fields and verifying the `†` variables (Specs 008, 047–049).
-- Statistics beyond the factor (Spec 025); XP002's wording (Spec 029); which CI environment a local run is compared with (Spec 039).
+- Statistics beyond the factor (Spec 025); XP002's wording (Spec 029); which CI environment a local run is compared with (Specs 029 §7.1, 032 §6.1).
 - The `--env` template `init` writes and how it spots a shard dimension (Spec 043).
 - Container steps without the job's variables (Spec 080, Spec 008 §15).
 
