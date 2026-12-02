@@ -74,8 +74,8 @@ The job checks out the default branch, so `HEAD` is its tip. A shallow checkout 
 2. `OpenAsync` → the **snapshot**. `null` (no ref) → stdout ``No history on `<ref>` yet; nothing to compact.``, exit 0. Nothing else runs.
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`, as Spec 040 §4.6:
    - `NewerMajor` in either → XPD014 and XPD056 (``History on `<ref>` was written by a newer Xping; upgrade to compact.``), exit 2.
-   - `meta.json` missing → XPD056 (``Branch `<ref>` exists and isn't Xping history (no meta.json); compact never writes into it.``), exit 2. The store would refuse the commit anyway (`NotHistory`, Spec 026 §3.2); checking here refuses before the full fetch.
-   - `meta.json` invalid → left to verification (§4.5), which fails on it: a `meta` mismatch that `history repair` can roll back (Spec 084 §4.2), so exit 4 with XPD061, as any other tampering.
+   - `meta.json` missing and nothing under `runs/` or `stats/` → XPD056 (``Branch `<ref>` exists and isn't Xping history (no meta.json); compact never writes into it.``), exit 2. With `runs/` or `stats/` present, the file was deleted: left to verification (§4.5), exit 4, and `history repair` restores it (Spec 084 §4.2). The store would refuse the commit anyway (`NotHistory`, Spec 026 §3.2); checking here refuses before the full fetch.
+   - `meta.json` invalid → left to verification (§4.5), which fails on it: exit 4 with XPD061, as any other tampering. `history repair` rolls back a later change to it; one the root commit wrote can only be reset (Spec 084 §12).
    - `state.json` missing → fine: nothing compacted yet.
    - `state.json` invalid → left to verification (§4.5), which fails on it.
 
@@ -83,7 +83,7 @@ This check runs before verification so that a newer history gets "upgrade Xping"
 
 ### 4.5 Verify
 
-`IHistoryVerifier.VerifyAsync(store, snapshot, ct)` (§8):
+`IHistoryVerifier.VerifyAsync(store, snapshot, now, ct)` (§8), with `now` from the pipeline's `TimeProvider`:
 
 1. `FetchFullAsync` on the store (Spec 026 §5.6): every commit and blob of the ref, into a fresh bare repo, with the writer credential.
 2. Spec 084's checks (append-only, stats match runs, format) over the history **up to the snapshot's commit** (`snapshot.Version`), not the clone's tip.
@@ -156,7 +156,7 @@ The same runs that may `record` (Spec 040 §5): a default-branch run of any even
 
 | Code | Cause | Owner |
 |---|---|---|
-| XPD056 | §5's refusals; a newer or missing `meta.json` (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
+| XPD056 | §5's refusals; a newer `meta.json`, or none on a branch without history files (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
 | XPD009, XPD003 | `.xping.yml` at `HEAD` invalid, or of another major | 005 |
 | XPD017 | Not a git repository | 007 |
 | XPD019 | Several CI providers with `auto` | 008 |
@@ -245,7 +245,7 @@ internal static class WriteRefusals
 
 - `RecordRefusals` keeps only the projection refusals and `TooLarge` (Spec 040 §8).
 - `compact` uses `ProviderStage` and `IHistoryStoreFactory.OpenForWrite` as `record` does; `OpenForWrite` keeps returning `IHistoryStore`, so tests can wrap it. It doesn't use `ResultStage`.
-- Spec 041 phase 1 does the move and the rename, after Spec 040 is on `main` (§15): `record` is built with `RecordRefusals` and `RecordRefused`. One owner, so no two copies.
+- Spec 041 phase 1 does the move and the rename, after Spec 040 is on `main` (§15): `record` is built with `RecordRefusals` and `RecordRefused`. One owner, so no two copies. It also moves `history repair`'s own `HistoryWrite` check (Spec 084 §6 step 1) onto `WriteGate`.
 - `CompactionPlan` already has what §4.6 and §4.8 read (Spec 006 §11): `IsEmpty`, `Refusal`, `Shards` (`null` value = delete), `FoldedRuns`, `DeletedRuns` (pruned **and** dropped runs), `DroppedRuns`, `FoldedChanges` (Spec 083 §5.4), `Diagnostics`.
 - `CompactCommand` builds `CompactOptions` and calls `CompactPipeline`; it no longer calls `RepoConfig.TryLoad`.
 
