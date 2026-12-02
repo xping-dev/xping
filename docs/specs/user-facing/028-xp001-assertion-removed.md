@@ -124,18 +124,20 @@ A swallow from §6.1 pass 2 fires on its own, even when `d` is 0 because another
 
 ## 7. Level dropped
 
-For each root `r` and aspect `a` with a live recognized old assertion:
+Only **kept** old assertions take part: live recognized ones that §6.1 matched in a live pass (1, 3 or 4). An unmatched one is already a removal and a swallowed one a swallow; neither is reported twice. For each root `r` and aspect `a` with a kept old assertion:
 
-1. **Old strength**: the highest level among live recognized old assertions on `(r, a)`.
-2. **New strength**: the highest level among live recognized new assertions on `(r, a)`. When the new side has none on `(r, a)`, the highest on `r` with any aspect, but only when every old assertion on `(r, a)` was matched (§6.1): `Assert.Equal(3, items.Count)` → `Assert.NotNull(items)` compares count `exact` with value `shape`. An unmatched one is already a removal (§6) and is not reported twice.
-3. **Not compared** when the new side has no live recognized assertion on `r`, or has a live unrecognized one on `r` (it may be the strong check). A root with no live assertion left is a removal (§6), not a level drop.
+1. **Old strength**: the highest level among kept old assertions on `(r, a)`.
+2. **New strength**: the highest level among live recognized new assertions on `(r, a)`; when there is none, the highest on `r` with any aspect (`Assert.Equal(3, items.Count)` → `Assert.NotNull(items)` compares count `exact` with value `shape`).
+3. **Not compared** when the new side has no live recognized assertion on `r`.
 4. **Fires** when the new strength is lower than the old one. One `levelDropped` item per `(r, a)`, naming the strongest assertion of each side (first in source order on a tie).
+
+So `Assert.Equal(42, fee); Assert.True(fee > 0)` → `Assert.True(fee > 0)` is one removal, not also a level drop: the `Equal` is unmatched, and the kept `True` didn't change.
 
 Aspect picks which assertions on a root to compare; the root alone decides comparability (Spec 003 §3.3). Comparing per root only would miss `count exact → count shape` next to an unchanged `value bounded` on the same collection.
 
 Expected values are never compared: `Equal(42.50m, fee)` → `Equal(40.00m, fee)` is XP009 (Q17, Spec 085). So is a flip like `Assert.True(x)` → `Assert.False(x)` (same level, other expected value, Spec 013 §9).
 
-**With a new helper call** (§6.2) the helper may hold the strong check (`Assert.Equal(expected, result)` → `Assert.NotNull(result); AssertMatches(result, expected)`). A level drop then has confidence `medium` (§9.1), which means ceiling `info`: shown, never gating. The same holds for a loosened parameter (§8): the helper may hold the tight check.
+**Next to an unseen check** the strong check may live where XP001 can't compare it. An unseen check is a new helper call (§6.2), or a new live unrecognized assertion that §6.1 pass 5 left unmatched: it has no root (Spec 013 §4.5), so it can't be tied to `r`, and it may be the strong one (`Assert.Equal(expected, result)` → `Assert.NotNull(result); AssertMatches(result, expected)`, or `fee.Should().NotBeNull(); fee.Should().BeSomethingNew(42)`). A level drop in such a group has confidence `medium` (§9.1), which means ceiling `info`: shown, never gating. The same holds for a loosened parameter (§8).
 
 ## 8. Parameter loosened
 
@@ -149,7 +151,7 @@ For each root `r`, each parameter `role`, compare when all hold:
 
 | Role | Fires when |
 |---|---|
-| `tolerance`, `precision`, `minCount`, `maxCount` | `ratio ≥ LooserRatio` (2), or the ratio is absent because its denominator is 0 (Spec 003 §6.2: old tolerance or `maxCount` 0, new `minCount` 0). In practice only tolerance reaches it: `minCount` 0 is `trivial` (Spec 013 §7.2) |
+| `tolerance`, `precision`, `minCount`, `maxCount` | `ratio ≥ LooserRatio` (2), or the ratio is absent because its denominator is 0 (Spec 003 §6.2: old tolerance or `maxCount` 0, new `minCount` 0). A new `minCount` 0 is `trivial` (Spec 013 §7.2), so it never gets here; tolerance and `maxCount` from 0 do (`Times.AtMost(0)` → `AtMost(5)`) |
 | `lowerBound`, `upperBound` | always (bounds have no ratio) |
 | `exactCount` | never: `changed` is a changed expectation (XP009) |
 
@@ -164,13 +166,13 @@ One `parameterLoosened` item per fired `(r, role)`.
 ### 9.1 Shape
 
 - **Subject**: `TestSubject.From(group.Primary)`. **ID**: `FindingIds.ForTest("XP001", Primary.Subject, changes, null)`; no rule discriminator (one finding per test, Spec 004 §5).
-- **Confidence**: `high` when a removal (§6.2) or a swallow fired, or a level drop or loosened parameter without a new helper call; else `medium` with ceiling `info` (only level drops and loosened parameters next to a new helper call). Never a ceiling otherwise. Production code changing in the same diff never lowers it (Q17, Spec 004 §4.5).
+- **Confidence**: `high` when a removal (§6.2) or a swallow fired, or a level drop or loosened parameter with no unseen check (§7); else `medium` with ceiling `info` (only level drops and loosened parameters next to an unseen check, §7). Never a ceiling otherwise. Production code changing in the same diff never lowers it (Q17, Spec 004 §4.5).
 - **Locations**, in this order, without duplicates:
   1. primary: the head span of the new assertion named by the item the message is built from (§9.3), when it is a swallow, level drop or parameter item, so a PR comment lands on the line the message talks about; else the primary change's head test span;
   2. the head test span when not already first;
   3. each removed or unmatched old assertion's span, on base.
   Each on its version's `Path` and side, with `headPath` set as `FindingLocation.From` sets it for a base location in a renamed file (Spec 004 §4.2).
-- **Evidence order**: `assertionCount`; then `assertionRemoved`, `assertionUnmatched`, `assertionSwallowed`, `levelDropped`, `parameterLoosened` items, each kind in old-side source order, then by role in Spec 003 §3.3's order, then aspect (`value`, `count`, `throws`, `calls`), so the two bounds of one `InRange` have a fixed order; then `helperCallAdded` (§9.2) and `classUnderTestChanged`. All `source: diff`.
+- **Evidence order**: `assertionCount`; then `assertionRemoved`, `assertionUnmatched`, `assertionSwallowed`, `levelDropped`, `parameterLoosened` items, each kind in old-side source order, then by role in Spec 003 §3.3's order, then aspect (`value`, `count`, `throws`, `calls`), so the two bounds of one `InRange` have a fixed order; then `unseenCheck` (§9.2) and `classUnderTestChanged`. All `source: diff`.
 
 ### 9.2 Evidence kinds
 
@@ -182,7 +184,7 @@ One `parameterLoosened` item per fired `(r, role)`.
 | `assertionSwallowed` | §6.3 | `root`, `text`, `oldLine`, `newLine`, `matcher`? |
 | `levelDropped` | §7 | `root`, `oldAspect`, `newAspect`, `oldLevel`, `newLevel`, `oldMatcher`?, `newMatcher`?, `oldText`, `newText`, `oldLine`, `newLine` |
 | `parameterLoosened` | §8 | `root`, `role`, `oldValue`, `newValue`, `ratio`?, `matcher`?, `oldText`, `newText`, `oldLine`, `newLine` |
-| `helperCallAdded` | a `medium` item is reported | `names` (the new helper names, ordinal, distinct) |
+| `unseenCheck` | a `medium` item is reported | `helperNames` (the new helper call names, ordinal, distinct; left out when none), `unrecognized` (the number of new unmatched unrecognized assertions) |
 | `classUnderTestChanged` | the finding exists and `Primary.ClassUnderTest.Changed` is `true` | `type`, `paths` |
 
 - `?` keys are left out when the fact has no value. `text` values are the facts' `text` (Spec 003 §2: collapsed, cut at 200). Lines are the span's start line on that side. `ratio` is absent for bounds and for a zero denominator (Spec 003 §6.2). `matcher` keys let Spec 065 report precision per assertion-table row (Q9).
@@ -191,7 +193,7 @@ One `parameterLoosened` item per fired `(r, role)`.
 
 ### 9.3 Messages
 
-One sentence (Spec 004 §4.3), from the highest-priority item, then ` (and N more)` when other §6–§8 items fired (count items and the two context kinds not counted), then ` <type> also changed.` when `classUnderTestChanged` is there. `FindingText.Sentence` cuts it. The test is not named: the subject carries it and reporters show it.
+One sentence (Spec 004 §4.3), from the highest-priority signal, then ` (and N more)` when other signals fired. A signal is the removal (all its `assertionCount`, `assertionRemoved` and `assertionUnmatched` items together, summarized by one message), one swallow, one level drop or one loosened parameter; the context kinds are not signals. `N` counts the other signals, then ` <type> also changed.` when `classUnderTestChanged` is there. `FindingText.Sentence` cuts it. The test is not named: the subject carries it and reporters show it.
 
 Priority: removal, swallow, level drop, parameter; `high` items before `medium` ones. Within a kind, the evidence order (§9.1).
 
@@ -201,9 +203,9 @@ Priority: removal, swallow, level drop, parameter; `high` items before `medium` 
 | Removed, named | ``3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more.`` / ``Assertion removed: `…`.`` (the number is `removed`) |
 | Unmatched | ``2 assertions removed while the test was rewritten.`` (`removed`) |
 | Swallowed | ``Assertion on `fee` is now inside a catch that swallows its failure.`` |
-| Level dropped | ``Exact value → positive check on `fee`.`` (phrases below) |
+| Level dropped | ``Exact value → lower bound 0 on `fee`.`` (phrases below) |
 | Tolerance, ratio | ``Tolerance on `x` 500× looser (0.001 → 0.5).`` |
-| Tolerance, was 0 | ``Tolerance on `x` was exact, now 0.5.`` |
+| Tolerance or `maxCount` from 0 | ``Tolerance on `x` was exact, now 0.5.`` / ``Maximum call count on `gateway.Send` raised from 0 to 5.`` |
 | Precision | ``Precision on `x` cut from 3 to 1 decimal places.`` |
 | `minCount` / `maxCount` | ``Minimum call count on `gateway.Send` lowered from 5 to 2.`` (`AtLeast(n)` stays `bounded` only for n > 1, Spec 013 §6.7; to `AtLeastOnce` is a level drop) / ``Maximum call count on `gateway.Send` raised from 1 to 5.`` |
 | `lowerBound` / `upperBound` | ``Lower bound on `fee` lowered from 100 to 0.`` / ``Upper bound on `x` raised from 10 to 1000.`` |
@@ -213,10 +215,10 @@ Level phrases, by level and that side's aspect:
 | Level | `value` | `count` | `throws` | `calls` |
 |---|---|---|---|---|
 | `exact` | exact value | exact count | exact exception type | exact call count |
-| `bounded` | positive check (only parameter `lowerBound` 0); range check (any other bound); approximate value (`tolerance` or `precision`); partial match (no parameter) | count range; not-empty check (only `lowerBound` 0) | partial exception check | call count range |
-| `shape` | shape check | not-empty check | any exception | at-least-once check |
+| `bounded` | lower bound 0 (only parameter `lowerBound` 0; facts don't say whether it is `>` or `>=`); range check (any other bound); approximate value (`tolerance` or `precision`); partial match (no parameter) | count range; not-empty check (only `lowerBound` 0) | partial exception check | call count range |
+| `shape` | shape check | not-empty check (no `expected`); weak count check (with one, e.g. `NotEqual(3, items.Count)`) | any exception (with an `expected` type, `ThrowsAny<Exception>`); weak exception check (without one: `Throws.Exception`, and `DoesNotThrow`, which facts can't tell apart) | at-least-once check |
 
-The first phrase is capitalized. So the four Q9 examples read: ``Exact value → positive check on `fee`.``, ``Exact count → not-empty check on `items`.``, ``Exact exception type → any exception on `sut.Pay(invoice)`.``, ``Tolerance on `x` 500× looser (0.001 → 0.5).``
+The first phrase is capitalized. A `shape` assertion covers negative checks too (Spec 013 §7.2), and facts don't mark them, so the `shape` phrases stay neutral. The four Q9 examples read: ``Exact value → lower bound 0 on `fee`.``, ``Exact count → not-empty check on `items`.``, ``Exact exception type → any exception on `sut.Pay(invoice)`.``, ``Tolerance on `x` 500× looser (0.001 → 0.5).``
 
 ## 10. What XP001 doesn't report
 
@@ -236,7 +238,7 @@ Run through a pair-by-name stand-in for Spec 017 (`RuleSamples.PairByName`, as S
 | Fixture | Expected |
 |---|---|
 | `problem2-hollowed` | One finding on `Calculate_StandardOrder_AppliesFeeAndTax`: `assertionCount` 4 → 1, three `assertionRemoved`, message ``3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more.`` None on the skipped test. |
-| `q9-exact-to-positive` | ``Exact value → positive check on `fee`.`` |
+| `q9-exact-to-positive` | ``Exact value → lower bound 0 on `fee`.`` |
 | `q9-count-to-not-empty` | ``Exact count → not-empty check on `items`.`` |
 | `q9-throws-to-throwsany` | ``Exact exception type → any exception on `sut.Pay(invoice)`.`` |
 | `q9-tolerance` | ``Tolerance on `x` 500× looser (0.001 → 0.5).`` |
@@ -261,10 +263,10 @@ Spec 027 §12's `samples/batch/` gets `xp001-problem2`, `xp001-q9` (the four Q9 
 - Count: `TheProblem2FixtureReportsThreeRemovedAssertions` / `AllAssertionsRemovedIsOneFinding` / `ARewrittenTestReportsUnmatchedNotRemoved` / `MatchingPrefersTheSameAspect` (the removed count check is named, not the kept value check) / `RootlessAssertionsMatchByMatcherOnly` / `AnAddedAssertionOffsetsARemovedOne` (no count finding) / `ANewHelperCallHidesARemoval` (`helper-moved`) / `ARepeatedHelperCallCountsAsNew` / `ARemovedHelperCallIsNotCounted` / `AnUnrecognizedAssertionCountsButIsNotCompared` / `ATrivialReplacementIsARemoval` (`Assert.True(true)`, `Assert.Equal(x, x)`) / `ALoopedAssertionCountsOnce` / `AHelperAssertionCountsPerCallSite`
 - Split and merge: `ATestSplitInTwoWithAllAssertionsKeptIsSilent` / `ASplitThatLostAnAssertionIsOneFinding` / `AMergeIsComparedAgainstAllItsSources`
 - Swallow: `AnAssertionMovedIntoASwallowingCatchIsReported` (even with another assertion added) / `AnAlreadySwallowedAssertionIsNotReported` / `ASwallowIsReportedWithANewHelperCall` / `ASwallowIsFoundNextToANewUnrecognizedCheck` / `AWholeTestMessageNeverCountsASwallow`
-- Levels: `TheFourQ9ExamplesFireWithTheirMessages` / `AnEqualStrengthRewriteIsSilent` / `AnExpectedValueChangeIsNotXP001` / `AFlippedConditionIsNotXP001` / `ALevelRiseIsSilent` / `AspectPicksTheComparedAssertions` (count `exact` → `shape` next to an unchanged `value bounded` on the same root fires) / `AnotherAspectIsTheFallback` (`Equal(3, items.Count)` → `NotNull(items)`) / `ANewUnrecognizedAssertionOnTheRootBlocksTheComparison` / `ADifferentRootIsNotCompared` (a renamed local: count only) / `ALevelDropNextToANewHelperCallIsMediumWithCeilingInfo` / `ARemovedAspectIsNotAlsoALevelDrop` (`Equal(3, items.Count)` and `Equal(expected, items)` → `NotEmpty(items)`: one removal, one count drop)
-- Parameters: `ToleranceFiresFromTwiceLooser` (2× fires, 1.5× doesn't) / `AZeroToleranceLoosenedHasNoRatio` / `APrecisionDropAlwaysFires` / `AnyLooserBoundFires` / `AChangedExactCountIsNotXP001` / `ARoleOnOneSideOnlyIsNotCompared` / `TwoAssertionsWithTheRoleAreNotCompared` / `ATighterParameterIsSilent` / `ALoosenedParameterNextToANewHelperCallIsMedium`
+- Levels: `TheFourQ9ExamplesFireWithTheirMessages` / `AnEqualStrengthRewriteIsSilent` / `AnExpectedValueChangeIsNotXP001` / `AFlippedConditionIsNotXP001` / `ALevelRiseIsSilent` / `AspectPicksTheComparedAssertions` (count `exact` → `shape` next to an unchanged `value bounded` on the same root fires) / `AnotherAspectIsTheFallback` (`Equal(3, items.Count)` → `NotNull(items)`) / `ADifferentRootIsNotCompared` (a renamed local: count only) / `ALevelDropNextToANewHelperCallIsMediumWithCeilingInfo` / `ANewUnrecognizedAssertionMakesALevelDropMedium` / `ARemovedStrongerAssertionIsNotAlsoALevelDrop` (`Equal(42, fee)` and `True(fee > 0)` → `True(fee > 0)`) / `ASwallowIsNotAlsoALevelDrop` / `ARemovedAspectIsNotAlsoALevelDrop` (`Equal(3, items.Count)` and `Equal(expected, items)` → `NotEmpty(items)`: one removal, one count drop)
+- Parameters: `ToleranceFiresFromTwiceLooser` (2× fires, 1.5× doesn't) / `AZeroToleranceLoosenedHasNoRatio` / `AMaxCountFromZeroFires` / `APrecisionDropAlwaysFires` / `AnyLooserBoundFires` / `AChangedExactCountIsNotXP001` / `ARoleOnOneSideOnlyIsNotCompared` / `TwoAssertionsWithTheRoleAreNotCompared` / `ATighterParameterIsSilent` / `ALoosenedParameterNextToANewHelperCallIsMedium`
 - Elapsed: `AnElapsedUpperBoundIsLeftToXP002` / `AnUnresolvedElapsedTimeoutKeepsTheBound` (either side) / `TheOtherBoundOfAnElapsedInRangeStaysXP001` / `ARemovedElapsedAssertionStillCounts`
-- Finding: `OneFindingPerTestWithOneItemPerSignal` / `ThePrimaryLocationIsTheMessagesLine` / `TwoBoundsOfOneAssertionHaveAFixedOrder` / `ARemovalPointsAtTheTestAndTheOldLines` / `MessagesFollowThePriority` / `TheClassUnderTestIsContextOnly` (`Changed: true` adds the item and suffix; `false`, `null` don't; level and existence equal either way) / `EvidenceCarriesTheMatcher` / `SourceTextIsQuoted` (a root with backticks and control characters)
+- Finding: `OneFindingPerTestWithOneItemPerSignal` / `ThePrimaryLocationIsTheMessagesLine` / `TwoBoundsOfOneAssertionHaveAFixedOrder` / `ARemovalPointsAtTheTestAndTheOldLines` / `MessagesFollowThePriority` / `RemovedItemsAreOneSignalInTheSuffix` (Problem 2 has no `(and N more)`) / `TheClassUnderTestIsContextOnly` (`Changed: true` adds the item and suffix; `false`, `null` don't; level and existence equal either way) / `EvidenceCarriesTheMatcher` / `SourceTextIsQuoted` (a root with backticks and control characters)
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §11.1 fixture and every unit case.
 - `Xping.Cli.Tests`: the existing `TheRuleListMatchesTheCatalog` covers the new entry.
 
@@ -298,7 +300,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Main false-positive source** (breakdown): legitimate requirement changes ("we no longer guarantee the currency"). Suppressions with a reason are the answer (Spec 019); the dataset study measures precision per matcher (Spec 065).
 - **A do-nothing helper call hides a removal.** `AssertOk(result)` added while three assertions go reads as moved (§6.2). Accepted for precision; Spec 065 counts how often the new helper's file holds no assertion.
-- **A level drop or loosened parameter next to a new helper call only informs.** An agent weakening `Equal` to `NotNull` and adding any `Assert…` helper call gets `info`, not `warn`. Accepted: the strong check may really be in the helper.
+- **A level drop or loosened parameter next to a new helper call only informs.** An agent weakening `Equal` to `NotNull` and adding any `Assert…` helper call or unknown assertion gets `info`, not `warn`. Accepted: the strong check may really be in the helper.
 - **Strict roots** (Spec 013 §8): a renamed local or added `?.` makes subjects not comparable; XP001 falls back to counting and misses level drops on them.
 - **Bounds on one fact** (§8): `x > 1 && x < 10` → `x > 1` merges into one fact and loses a role, which XP001 doesn't compare. Missed.
 - **`LooserRatio` is a guess.** One constant, tuned by Spec 065.
@@ -308,6 +310,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **"Helper in the same diff and analyzable"** (breakdown's proposed decision) can't be checked from facts. Replaced by Spec 003 §3.3's rule (§14); breakdown updated.
 - **Spec 003 §3.3 says rules compare root only, aspect for messages.** XP001 also uses aspect to pick which assertions on a root to compare (§7). Comparability is still by root; Spec 003 §3.3 updated to say so.
+- **`medium` was XP004's alone** (Spec 004 §4.5, Spec 005 §6.7). XP001 now has `medium` findings next to an unseen check (§7); both updated.
 - **Dependencies.** The breakdown listed 003, 004, 017 and 013. XP001 also needs Spec 014's `timeout.subject` (§8) and Spec 018's rule list and class-under-test flag (§3). Breakdown updated.
 
 ## 17. Implementation phases
