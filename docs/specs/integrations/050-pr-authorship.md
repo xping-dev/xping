@@ -1,7 +1,7 @@
 ---
 spec: "050"
 status: ready
-depends_on: ["004", "007", "008", "011", "019", "027", "034", "038", "039", "047"]
+depends_on: ["008", "011", "019", "027", "038", "039", "047"]
 ---
 
 # Spec 050: PR Authorship Detection
@@ -40,7 +40,8 @@ git log --first-parent --no-merges -n 250 --reverse -z
 - Range, order, cap, merge exclusion and the rule-2 deepening are Spec 011 §8's. `--first-parent` is new there, for this spec: without it, a merge of the target branch into the PR branch can list the target's commits (an earlier agent PR, say) when the shallow boundary cuts the merge's other parent, and a human PR would read as `agent`. With it, only the head's own line is walked. Commits brought in by merging another branch into the PR branch are missed, which gives the base policy.
 - Output is split on NUL, one trailing empty token dropped, and read in groups of four: author email, committer email, co-authors, message. Any other token count (not expected: git rejects NUL in these fields) gives no commits and a verbose log line, as Spec 011 §8 does when the merge base is never found.
 - `%ae` and `%ce`, not `%aE`/`%cE`: the repository's `.mailmap` is PR-controlled and doesn't rewrite what is matched.
-- Co-authors are git's own trailer parse (`key=` matches `Co-authored-by` in any case, last paragraph only, as GitHub reads them), split on U+001F. Each value keeps only the address inside its last `<…>`; a value without one is dropped. At most 20 per commit, each address at most 320 code units (longer ones dropped). Git parses the whole message, so Spec 011's 8 192-unit message cut never drops a trailer.
+- Co-authors are git's own trailer parse (`key=` matches `Co-authored-by` in any case; git takes the last paragraph as trailers only when it is all trailers, or at least 25% trailers with one git knows, so a co-author line mixed with plain lines in one paragraph is missed; phase 1 compares this with GitHub's reading on the recorded PRs and pins it in `ACoAuthorInAMixedParagraphIsMissed`), split on U+001F. Each value keeps only the address inside its last `<…>`; a value without one is dropped. At most 20 per commit, each address at most 320 code units (longer ones dropped). Git parses the whole message, so Spec 011's 8 192-unit message cut never drops a trailer.
+- **Only a complete walk counts.** In a shallow clone, the first-parent walk from H can run past the PR's fork point into older target commits when M was found through a merge's other parent and the clone is cut below the fork point. Spec 011 §8 sets `ChangeSet.CommitsComplete` only when the first parent of the oldest commit on the walk is an ancestor of M (`git rev-list --first-parent M..H`, then `git merge-base --is-ancestor <oldest>^ M`; a missing parent at the shallow boundary is incomplete). The CLI passes the commits to the detector only when it is set; otherwise an empty list, so commits give no signal and no `human` (§5.1). Messages still feed `PullRequestText`, as before: they are evidence only.
 - Messages are trimmed and cut as Spec 011 §8 says. A commit with an empty message stays in `Commits` (it still has an author); only `PullRequestText` leaves empty messages out.
 
 `ChangeSet.CommitMessages` becomes `ChangeSet.Commits` (§8). The CLI builds `PullRequestText.CommitMessages` from the non-empty messages, in order. Spec 011 §8 and §10 updated.
@@ -67,6 +68,7 @@ No other provider data is read. GitLab has no MR author variable (`GITLAB_USER_L
 | `check --local` (Spec 039) | `M..HEAD`'s | none; `--agent` skips detection |
 | `analyze` (Spec 027) | the tuple's | none; `--agent` / `agent: true` skips detection |
 | no change set (Spec 038's run without a diff) | — | detection doesn't run: `AuthorshipVerdict.Unknown` |
+| a merge queue (`RunEvent.MergeQueue`: GitHub `merge_group`, GitLab merge train) | — | detection doesn't run: `AuthorshipVerdict.Unknown`. The range may hold other PRs' commits (a group, or earlier cars of a fast-forward train, Spec 011 §16), and one agent PR would make every later one `agent`. The PR's own pipeline already ran with its verdict. |
 
 The local branch name isn't read: a developer names branches freely, and the skill passes `--agent` anyway (Spec 044).
 
@@ -119,7 +121,7 @@ human    else, if at least one commit was read
 unknown  else
 ```
 
-A human finishing an agent's branch is `agent` (Q18): one agent commit in the range is enough. A PR with more than 250 commits is judged on its newest 250 (Spec 011 §8); an agent seen only in older ones is missed, which gives the base policy, the trusted minimum. A PR whose commits couldn't be listed (Spec 011 §8's rule-2 case) is `unknown` unless a PR fact matched.
+A human finishing an agent's branch is `agent` (Q18): one agent commit on the walk is enough. The walk is first parent only (§3.1): when a human's `git pull` merges the agent's commits in as a merge's second parent, they aren't seen, and only PR facts (branch, author, description) can still say `agent`. A PR with more than 250 commits is judged on its newest 250 (Spec 011 §8); an agent seen only in older ones is missed, which gives the base policy, the trusted minimum. A PR whose commits couldn't be listed (Spec 011 §8's rule-2 case) is `unknown` unless a PR fact matched.
 
 ### 5.2 Signals
 
@@ -134,7 +136,7 @@ Built with `FindingText` (Spec 007 §5). Every quoted value is a catalog value (
 | Kind | Text |
 |---|---|
 | `pullRequestAuthor` | ``PR opened by `Copilot`.`` (the catalog login that matched) |
-| `commitAuthor` | ``Commits by `Devin`: 2.`` |
+| `commitAuthor` | ``Authored or committed by `Devin` in 2 commits.`` |
 | `coAuthoredBy` | ``` `Co-authored-by: Claude` in 3 commits.``` (Spec 007 §5's example) |
 | `generatedMarker` | ``` `Generated with Claude Code` in the PR description and 2 commits.``` (either part alone when the other is zero) |
 | `branchPrefix` | ``Branch name starts with `copilot/`.`` |
@@ -174,13 +176,13 @@ A row with no public PR to record from gets a hand-written case from the vendor'
 
 `samples/authorship/recorder/record.sh <owner/repo> <pr> <case>`, run by a maintainer, never in CI or tests: `git fetch` of `pull/<pr>/head` and the base into a temp clone, then Spec 011 §8's exact `git log` over `merge-base..head`, and `gh api` for the PR's head branch, `user.login`, `user.type` and body. Its scrub step:
 
-- every email not in the catalog → `person-<n>@example.com`, one `n` per address in order of first appearance (names are never read, §3.1);
+- every email that matches no catalog row under §4.2 (rows match by email or by a bot login's noreply address) → `person-<n>@example.com`, one `n` per address in order of first appearance (names are never read, §3.1);
 - a PR author login not in the catalog → `person-<n>`;
 - the head branch → the matched catalog prefix plus `branch-<n>` (`copilot/branch-1`), or `branch-<n>` when no prefix matched;
 - messages and the description: kept only as their marker lines (§4.2) and one placeholder line `Message <n>.`; the original text isn't needed and may hold names;
 - the source repository and PR number are not stored.
 
-`--check` fails when any email outside `@example.com` and the catalog, any login outside `person-<n>` and the catalog, or any head branch other than an optional catalog prefix plus `branch-<n>`, is left. The test `TheFixturesAreScrubbed` does the same.
+`--check` fails when any email outside `@example.com` that matches no catalog row (§4.2), any login outside `person-<n>` and the catalog, or any head branch other than an optional catalog prefix plus `branch-<n>`, is left. The test `TheFixturesAreScrubbed` does the same.
 
 ### 7.3 Context fixture
 
@@ -196,7 +198,7 @@ public sealed record CommitInfo(
     IReadOnlyList<string> CoAuthorEmails, // §3.1
     string Message);                      // trimmed and cut, may be empty
 
-// ChangeSet: IReadOnlyList<string> CommitMessages → IReadOnlyList<CommitInfo> Commits
+// ChangeSet: IReadOnlyList<string> CommitMessages → IReadOnlyList<CommitInfo> Commits, plus bool CommitsComplete (§3.1)
 
 // Xping.Core/Authorship
 public sealed record PullRequestFacts(string? HeadBranch, string? AuthorLogin, bool AuthorIsBot, string? Description);
@@ -219,18 +221,18 @@ public sealed record PullRequestAuthor(string Login, bool IsBot);   // PullReque
 
 `Xping.Core.Tests/Authorship`:
 
-- `EveryFixtureGivesItsVerdict` (theory over `samples/authorship/`, `expected.json` compared after JSON round-trip) / `TheFixturesAreScrubbed`
+- `EveryFixtureGivesItsVerdict` (theory over `samples/authorship/`, `expected.json` compared after JSON round-trip) / `TheFixturesAreScrubbed` (§7.2's rules on recorded cases; hand-written cases, listed in the README, may hold lookalike addresses such as `lookalike-addresses`' and are checked only for `@example.com` or noreply domains)
 - Matching: `AnAgentEmailMatches` (any case) / `ABotLoginInANoreplyAddressMatches` (with and without the id) / `ACopilotLoginWithAnotherIdDoesNotMatch` / `ALoginWithoutBotDoesNotMatchABotRow` / `AGhesNoreplyAddressDoesNotMatch` / `ACommitterMatchesLikeAnAuthor`
 - PR facts: `AnAgentBranchPrefixMatches` / `APrefixInsideTheNameDoesNotMatch` (`fix/claude/x`) / `APersonCalledCopilotIsNotTheBot` (`IsBot: false`) / `TheMarkerMatchesInTheDescription` / `TheMarkerMustStartALine` / `TheRobotEmojiIsOptional`
 - Verdict: `AnySignalIsAgent` / `AHumanCommitAfterAnAgentCommitIsStillAgent` / `CommitsWithoutASignalAreHuman` / `NoCommitsAndNoSignalIsUnknown` / `APrFactAloneIsAgentWithoutCommits` / `DependabotIsHuman` / `AnUnknownBotIsHuman`
 - Signals: `OneSignalPerKindAndAgent` / `SignalsComeInKindThenCatalogOrder` / `CountsSayOneCommit` / `NoSignalQuotesInput` (a branch, description, email and login full of backticks, `@team` and URLs: no signal text holds any of them) / `TheTextIsAFindingTextSentence`
 - Catalog: `EveryRowHasAFixture` / `NoRowMatchesAnotherRowsIdentity` / `EmailsAreLowerCase`
 
-`Xping.Core.Tests/Changes` (Spec 011 §14, changed): `EmptyMessagesAreDropped` becomes `AnEmptyMessageKeepsItsCommit`; against `TempGitRepo`: `AuthorAndCommitterEmailsAreRead` / `CoAuthorTrailersAreParsedByGit` (any key case, folded lines, a `Co-authored-by` line mid-message ignored) / `NamesAreNeverRead` (author `Devin`, co-author `Claude <person@example.com>`: no catalog identity reaches `CommitInfo`) / `ACoAuthorWithoutAnAddressIsIgnored` / `AMergedTargetBranchListsNoTargetCommits` (target merged into the PR branch at depth 1: only the PR's commits) / `MailmapDoesNotRewriteEmails` / `ALongMessageKeepsItsTrailers` (a 20 000-unit message) / `PullRequestTextLeavesOutEmptyMessages`.
+`Xping.Core.Tests/Changes` (Spec 011 §14, changed): `EmptyMessagesAreDropped` becomes `AnEmptyMessageKeepsItsCommit`; against `TempGitRepo`: `AuthorAndCommitterEmailsAreRead` / `ACoAuthorInAMixedParagraphIsMissed` / `AShallowWalkPastTheForkPointIsIncomplete` (the review's case: target merged into the PR branch, clone cut below the fork point) / `ACompleteWalkIsComplete` / `CoAuthorTrailersAreParsedByGit` (any key case, folded lines, a `Co-authored-by` line mid-message ignored) / `NamesAreNeverRead` (author `Devin`, co-author `Claude <person@example.com>`: no catalog identity reaches `CommitInfo`) / `ACoAuthorWithoutAnAddressIsIgnored` / `AMergedTargetBranchListsNoTargetCommits` (target merged into the PR branch at depth 1: only the PR's commits) / `MailmapDoesNotRewriteEmails` / `ALongMessageKeepsItsTrailers` (a 20 000-unit message) / `PullRequestTextLeavesOutEmptyMessages`.
 
 `Xping.Providers.GitHub.Tests/Context`: `ThePrAuthorComesFromTheEvent` / `ABotAuthorIsABot` / `AWorkflowRunHasNoAuthor` / `AnEmuLoginIsRead` / `AMalformedLoginIsNullWithoutXPD020`; `pr-copilot` reads through §3.3 of Spec 047.
 
-`Xping.Cli.Tests`: `CheckPassesTheDetectedVerdict` (a fake context with an agent branch and an overlay: `applied: agent`) / `LocalAgentFlagSkipsDetection` / `LocalDetectionUsesCommitsOnly` / `ARunWithoutADiffIsUnknown`.
+`Xping.Cli.Tests`: `CheckPassesTheDetectedVerdict` (a fake context with an agent branch and an overlay: `applied: agent`) / `LocalAgentFlagSkipsDetection` / `LocalDetectionUsesCommitsOnly` / `AnIncompleteWalkPassesNoCommits` / `AMergeQueueIsUnknown` / `ARunWithoutADiffIsUnknown`.
 
 No test touches the network; recorded files only (AGENTS.md).
 
@@ -269,7 +271,8 @@ No test touches the network; recorded files only (AGENTS.md).
 | Output text | Catalog values only, never input (§5.3). |
 | Local branch name | Not read (§3.3). |
 | New diagnostics | None. A malformed PR author is `null` without XPD020 (§3.2). |
-| Commits merged into the PR branch | Not walked (`--first-parent`, §3.1): a target-branch merge must never make a human PR `agent`. |
+| Commits merged into the PR branch | Not walked (`--first-parent`, §3.1), and an incomplete shallow walk gives no commits: a target-branch commit must never make a human PR `agent`. |
+| Merge queues | `Unknown`: their range may hold other PRs' commits (§3.3). |
 
 ## 12. Risks and open points
 
@@ -278,13 +281,15 @@ No test touches the network; recorded files only (AGENTS.md).
 - **Automation bots are `human`.** Open point: should Dependabot, Renovate and unknown `[bot]` logins get the agent overlay? Recommended: no; they don't write tests, and a team that wants them stricter can say so when config rows arrive.
 - **Agent-added suppressions.** Spec 019 §13 lets a new `xping:ignore` with a reason lift a `block` on an agent PR, visibly. Open point carried from Spec 019: should new suppressions in agent PRs stop lifting a `block`? Recommended: not in v1; revisit with the dataset study (pre-spec §11.5), since a stricter rule also blocks agents that suppress correctly.
 - **GitLab and Azure DevOps have no PR author.** Agents there are found by commits, branch and description only. Add a field when an agent account is known there.
-- **More than 250 commits, or a range that can't be listed** (Spec 011 §8): judged on what was read (§5.1).
+- **More than 250 commits, a range that can't be listed, or an incomplete shallow walk** (Spec 011 §8, §3.1): judged on what was read, or on PR facts alone (§5.1).
+- **Commits pulled in through a merge** (a human's `git pull` of the agent's branch) aren't walked (§5.1). Accepted: walking second parents is what let target-branch commits in, and a missed agent gives the base policy.
+- **Merge queues are `unknown`** (§3.3): the agent overlay doesn't apply in a GitHub merge group or a GitLab merge train, only on the PR's own pipeline.
 - **Fixtures from public PRs** hold other people's commits. Only catalog identities and marker lines survive the scrub, and the source isn't stored (§7.2).
 
 ## 13. Conflicts found while writing this spec
 
 - **Spec 011 §8** read messages only; the authors and trailers come from the same call now (§3.1). `CommitMessages` became `Commits`, and an empty message no longer drops its commit. Its walk accepted target-branch commits after a shallow-cut merge because "messages are evidence only, never a level"; authorship changes levels, so the walk is now `--first-parent`. Spec 011 §8, §10, §13 and §14 updated.
-- **Spec 007 §5 and Spec 019 §7** said signal texts quote commit text. They quote catalog values only (§5.3). Updated.
+- **Spec 007 §5, Spec 019 §7 and Spec 034 §6.1** said signal texts quote commit text. They quote catalog values only (§5.3). Updated.
 - **Spec 083 §5** explained `unknown` on a push by the missing PR text. Commits exist on a push, but `stats` passes `Unknown` on purpose: a push is no PR. Wording updated.
 - **Spec 008 §3** dropped the PR author (Q18: "authorship is Spec 050's"), but GitHub's event file is the only free source of it. `PullRequest.Author` added, GitHub only (§3.2); Spec 008 §3, §4 and §13 updated, and the breakdown's Spec 008 and 011 entries.
 - **Spec 001 §3.2 and the breakdown's Spec 001 entry** said authorship comes "from the provider API at check time". It comes from git and the event file, with no call (§3). Wording updated.

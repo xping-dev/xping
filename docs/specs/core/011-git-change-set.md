@@ -224,7 +224,8 @@ Each commit gives author email, committer email, co-author addresses and message
 - Each message is trimmed at the end and cut to 8 192 UTF-16 code units (never inside a surrogate pair). A commit with an empty message stays in `Commits`; `PullRequestText` leaves empty messages out.
 - `WorkingTree`: `M..HEAD`. Uncommitted changes have no message.
 - Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `Commits` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) and the authorship signals (Spec 050) are lost.
-- Other rules: the first-parent walk from H stops at commits reachable from M. M need not be on that line (after a merge of the target into the PR branch it is on the merge's other parent), but the line's older commits below the fork point are reachable from M, so only the PR branch's own commits are listed, also when the shallow boundary cuts a merge's other parent.
+- Complete walk: `CommitsComplete` is `true` only when the first parent of the oldest commit on `git rev-list --first-parent <range>` is an ancestor of M (`git merge-base --is-ancestor`); a parent missing at the shallow boundary, or an empty range, is `false`. Spec 050 reads commits only then (Spec 050 §3.1).
+- Other rules: the first-parent walk from H stops at commits reachable from M. M need not be on that line (after a merge of the target into the PR branch it is on the merge's other parent), but the line's older commits below the fork point are reachable from M, so only the PR branch's own commits are listed, unless the clone is cut below the fork point while M was found through a merge's other parent: then the walk runs past the fork point into target commits, and `CommitsComplete` is `false`.
 - The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and the non-empty messages of this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
 
 ## 9. Running git
@@ -274,6 +275,7 @@ public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
     IReadOnlyList<CommitInfo> Commits,       // §8; CommitInfo is Spec 050 §8's
+    bool CommitsComplete,                    // §8: the walk provably stopped at the fork point
     IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
     bool HasUncommitted);                    // WorkingTree: an untracked test file in Files, or a Files path `git status` lists as changed (Spec 039 §4.3); Commits: false
 
@@ -347,7 +349,7 @@ The git stage target is 3 s (Q24, Spec 038), for a checkout that needs no deepen
 | Which files get text | Tests, production in analyzed languages, pipeline, test config, build (§7.1). |
 | Binary, large and capped files | `SourceFilePair.Omitted` and `OmittedSides`, per side; analysis maps them to Spec 003 reasons (§7.2). |
 | Encodings and line ends | BOM sniffing, UTF-8 otherwise, CRLF to LF (§7.4). |
-| Commits | Up to 250, no merges, oldest first, with emails and co-authors for Spec 050; messages 8 192 code units each; the PR's own commits under rule 2 (§8). |
+| Commits | Up to 250, first parent, no merges, oldest first, `CommitsComplete` for Spec 050, with emails and co-authors for Spec 050; messages 8 192 code units each; the PR's own commits under rule 2 (§8). |
 | PR run without a base | XPD024, never an empty diff (§3). |
 | Fetching from `origin` | Allowed in CI; AGENTS.md's hard rule amended to say so (§4.3). |
 | Fetch in `--local` and batch mode | Never (Q21; Spec 027 has no network). |
