@@ -991,23 +991,29 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 
 ### Scope
 - In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"). The runner slowdown factor is Spec 024's. Folding runs into stats (counters, window) is Spec 006 §7; this spec computes from the result.
-- In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
-- Out: IO (Specs 026, 041).
-- Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
+- In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use `pass` samples only (a `flaky` run's duration is its retry's, as Spec 024), so a timed-out attempt doesn't stretch them.
+- In: combining the cases of a parameterized test within one environment and target: counters summed, confidence from the largest case's runs, durations from the slowest case. Environments and targets are never combined.
+- In: the shared history evidence kinds `failureHistory`, `recentFailures` and `durationBaseline` (data keys and text), so XP002, XP003 and XP005 word history the same way.
+- Out: IO (Specs 026, 041); rule wording and which environment a rule cites (Specs 029, 030, 032); `EvidenceLevelResolver` and the Triage engine (Spec 060).
+- Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion).
+- Detailed spec: [`core/025-baseline-statistics.md`](core/025-baseline-statistics.md). `BaselineStatistics` in `Xping.Core/Statistics/Baselines` gives lifetime and window failure stats (first-attempt, final and recovery rates with Wilson 95 % intervals), the failure-free streak, trailing final failures, durations (R-7 quantiles, dispersion, floor of 5 samples) and signature matches. Confidence: below 5 runs or samples nothing is cited; counts and rates `low` 5–29, `medium` 30–99, `high` ≥ 100; p50/p95 by passing samples 5–19/20–49/≥ 50; p99 5–49/50–89/≥ 90. A finding takes its weakest cited confidence. Every function reads hostile baselines without throwing or producing NaN.
 
 ### Dependencies
-006.
+001 (signature equality), 004 (`TestBaseline`, `HistoryConfidence`, `Evidence`), 006.
 
 ### Architectural decisions
 - Quantiles exact, computed from the window (Q14). No sketches: they are approximate, hard to explain in a verdict, and keep old data that is the wrong baseline.
-- Verdicts say which part they use: "0 failures in 450 runs" (lifetime) vs "p99 236 ms over the last 100 runs" (window).
+- Verdicts say which part they use: "0 failures in 450 runs" (lifetime) vs "p99 236 ms over the last 100 of 412 runs" (window).
 - Confidence thresholds: fixed in code and documented, not configurable (Spec 005 §6.7).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Deterministic results on fixture histories; fold(fold(S, A), B) = fold(S, A ∪ B) exactly, counters and window.
+- Deterministic, bit-identical results on fixture baselines in any input order.
+- 94 `pass` and 6 `flaky` samples give a 6 % first-attempt failure rate and a 0 % final-failure rate; 6 `flaky` in 380 runs is not "0 failures".
+- 5 000 lifetime runs with 40 passing window samples give a `low` p99: confidence follows the window.
+- Spec 004 §8's `Extreme` and `Random` baselines give finite stats and valid evidence, never an exception.
 
 ### Risks
 - A window of 100 can be too few for p99 on noisy tests; confidence (above) must reflect the window size, not the lifetime count.
@@ -1169,7 +1175,7 @@ Flag raised or removed time limits and, with history, say whether the runner was
 M
 
 ### Acceptance Criteria
-- Problem 1 fixture: "timeout raised 8×; p99 236 ms over 412 runs; runner 1.7× slower" reproduced from fixture history.
+- Problem 1 fixture: "timeout raised 8×; p99 236 ms over the last 100 of 412 runs; runner 1.7× slower" reproduced from fixture history (Spec 025 §8.3 wording).
 
 ### Risks
 - Legitimate timeouts for genuinely slower code paths.
@@ -1523,7 +1529,7 @@ Roll raw runs into `stats/` and prune old raw files (scheduled job).
 - In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then plan the compaction with Spec 006's `HistoryCompaction` (fold pending runs past the settle time, aliases, retention) and commit it through `IHistoryStore`; a `Conflict` means another compact won the race and exits cleanly.
 
 ### Dependencies
-006, 025, 026, 084.
+006, 026, 084.
 
 ### Complexity
 M
@@ -1739,7 +1745,7 @@ Detect tampering with history after the fact (Q7, part C). Runs in the scheduled
 - Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
 
 ### Dependencies
-006, 025, 026, 041.
+006, 026, 041.
 
 ### Architectural decisions
 - Replay the history ref (Q14): for each `compact` commit, previous stats folded with the runs it consumed must equal the new stats. Pruned run files are still in git history, so the check is exact for counters and window.
@@ -2372,7 +2378,7 @@ After M0, five streams can run at the same time because each codes against a con
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
-| D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
+| D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
 | E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 
 Also parallel at any time: 046, 062, 063, 064, 066, 061.
@@ -2395,7 +2401,8 @@ To the kill criteria (teams running the check, with evidence):
 Second path (the moat, needed for "upset if it went away"):
 
 ```
-006 History format ─► 026 Git store ─► 040 record ─► 025 Baselines ─► 029 XP002 verdict / 032 XP005
+006 History format ─► 026 Git store ─► 040 record ─┐
+006 History format ─► 025 Baselines ──────────────┴─► 029 XP002 verdict / 032 XP005
 ```
 
 013 (assertion extraction) and 065 (study) carry the most schedule risk: both are long-tail work, and 065 depends on hand labelling.
