@@ -8,7 +8,7 @@ depends_on: ["004", "007", "034", "035"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-037-sarif-reporter) (pre-spec §4, §9; Q19). This file says exactly what to build.
 > Contract: the SARIF log `--format sarif` writes (§4–§8). Code: `SarifLog` and `SarifReporter` in `Xping.Reporters/Sarif`; `ReporterFactory` returns `SarifReporter` for `Sarif`. A hand-written page, `docs/reference/sarif.md`, says how to upload the log (§10).
-> No new diagnostic, exit code, config key, option or package in a shipped project. The JSON contract is Spec 007's and doesn't change.
+> One new option, `record --sarif <file>` (§10; Spec 040 wires it). No new diagnostic, exit code, config key or package in a shipped project. The JSON contract is Spec 007's and doesn't change.
 
 ## 1. Summary
 
@@ -86,7 +86,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
   "name": "assertion-removed",
   "shortDescription": { "text": "Assertion removed or weakened" },
   "fullDescription": { "text": "Assertion removed or weakened" },
-  "help": { "text": "Suppress with an `xping:ignore XP001: <reason>` comment on the test, or a `suppressions` entry in .xping.yml." },
+  "help": { "text": "Suppress with an `xping:ignore XP001: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` or `path`)." },
   "defaultConfiguration": { "level": "warning" },
   "properties": { "tags": [ "weakening" ] }
 }
@@ -98,7 +98,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 | `name` | Slug (Q19). |
 | `shortDescription.text` | `title`. |
 | `fullDescription.text` | `title`, until Spec 046 adds a description to the rule metadata. |
-| `help.text` | How to suppress the rule, with its ID. Most rules: the sentence above. XP005: ``Suppress with a `suppressions` entry in .xping.yml whose `test` names the test.`` XP010: the same with ``whose `path` names the file.`` Inline comments can't reach those two (Spec 019 §6.1: XPD032), so their help never offers one. The two IDs come from the list `PolicyEngine` keeps for XPD032, not from a second list here. |
+| `help.text` | How to suppress the rule, with its ID. Most rules: the sentence above, worded so it doesn't promise the inline form where it can't work (a deleted test, a file finding; Spec 019 §6.1). Rules in `PolicyEngine.InlineUnreachableRuleIds` (XP005, XP010): ``Suppress with a `suppressions` entry in .xping.yml (`test` for XP005, `path` for XP010).`` without the inline form, which only gives XPD032 there. |
 | `defaultConfiguration.level` | The descriptor's default level, mapped by §6.2. |
 | `properties.tags` | `[category]`, the camelCase value Spec 007 writes. One tag: GitHub shows up to 10, GitLab reads up to 10. |
 
@@ -119,7 +119,7 @@ One result per item of `findings[]`, then one per item of `suppressed[]`, each l
     "markdown": "3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more\\.\n\n- Assertions that can fail: 4 → 1\\.\n- Assertion removed: `Assert.Equal(8.93m, breakdown.Tax)`\\."
   },
   "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "tests/Billing/FeeCalculatorTests.cs", "uriBaseId": "SRCROOT" }, "region": { "startLine": 42, "startColumn": 5, "endLine": 61, "endColumn": 6 } } } ],
-  "partialFingerprints": { "xpingFindingId/v1": "xf_7d1c9e2a4b6f8031" }
+  "partialFingerprints": { "primaryLocationLineHash": "xf_7d1c9e2a4b6f8031", "xpingFindingId/v1": "xf_7d1c9e2a4b6f8031" }
 }
 ```
 
@@ -130,15 +130,15 @@ One result per item of `findings[]`, then one per item of `suppressed[]`, each l
 | Field | Value |
 |---|---|
 | `ruleId`, `ruleIndex` | The rule ID and its index in `rules`. |
-| `level` | §6.2. For a suppressed finding, the level it would have had (Spec 007 §4.3). |
+| `level` | §6.2. A suppressed finding is always `note`, whatever level it would have had: GitHub fails its code-scanning check on a new `error` alert, and a suppressed finding must never fail anything (Spec 007 §6). The would-be level stays in the JSON. |
 | `message.text` | `message`, made plain by §7. |
 | `message.markdown` | `MarkdownText.Inline(message)` (Spec 035 §7), then an empty line and one `- ` item per evidence item with a non-empty `text`, through `MarkdownText.Inline`, in the result's order. |
 | `locations` | The primary location (§6.3), one item. |
 | `relatedLocations` | Every other location, mapped the same way, with `id` 1, 2, … Absent when there is none. |
-| `partialFingerprints` | `{ "xpingFindingId/v1": <finding id> }` (Spec 004 §5). |
+| `partialFingerprints` | `primaryLocationLineHash` and `xpingFindingId/v1`, both the finding ID (Spec 004 §5). |
 | `suppressions` | §6.5, suppressed findings only. |
 
-- **Fingerprints.** GitHub matches alerts across runs only by `primaryLocationLineHash`. Computing it needs the file's contents, which the reporter doesn't read. `upload-sarif` computes it from the checked-out file when it is absent, so the writer leaves it out. `xpingFindingId/v1` is the stable ID for every other consumer; GitLab builds its own identity from rule and location.
+- **Fingerprints.** GitHub matches alerts across runs only by `primaryLocationLineHash`, an opaque string; `upload-sarif` computes one from the line's content only when it is absent. Xping writes the finding ID there. It survives line moves, and it keeps apart findings that share a location: three deleted tests in one file all point at its line 1 (§6.3), and a line hash would merge them into one alert. `xpingFindingId/v1` carries the same ID under Xping's own name for other consumers. GitLab builds its own identity from rule and location and ignores both (§16).
 - No `rank`, `properties.security-severity` or `precision`. These are not security findings; a security severity would put them in the security overview and, on GitLab, raise their severity by a number Xping can't justify.
 - No `properties` on a result. The JSON has `confidence`, `historyConfidence` and the evidence `data` for agents.
 
@@ -198,9 +198,9 @@ A suppressed finding (Spec 007 §4.3) gets one suppression:
 
 Every string from the result is untrusted (Spec 035 §7). A code-scanning UI may show it as text, as Markdown, or in a PR annotation.
 
-- **Plain fields** (`message.text`, `justification`, notification messages; a location's `message.text` holds only the reporter's words and a number), by `SarifText.Plain`:
+- **Plain fields** (`message.text`, notification messages, and `justification` for step 1; a location's `message.text` holds only the reporter's words and a number), by `SarifText.Plain`:
   1. Each Cc, Cf, Zl and Zp character becomes U+FFFD, as `CodeQualityText.Plain` step 1 (Spec 036 §6.3). No line break, bidi control or zero-width character survives.
-  2. `\` becomes `\\`, `[` becomes `\[` and `]` becomes `\]`, everywhere, code spans included. SARIF reads `[text](target)` in a plain-text message as an embedded link (SARIF 2.1.0 §3.11.6) and GitHub renders it; backticks mean nothing in plain text. With the brackets escaped, a consumer shows them as literal brackets and makes no link. `justification` isn't a message, but gets the same rule: one function, and a viewer that treats it as one stays safe.
+  2. `\` becomes `\\`, `[` becomes `\[` and `]` becomes `\]`, everywhere, code spans included. SARIF reads `[text](target)` in a plain-text message as an embedded link (SARIF 2.1.0 §3.11.6) and GitHub renders it; backticks mean nothing in plain text. With the brackets escaped, a consumer shows them as literal brackets and makes no link. Only messages: `justification` is a plain string SARIF never parses for links, so it gets step 1 only, and a reason with `[#412]` reads as written.
 
   Code spans keep their backticks, as in the text report and Code Quality. No cut: values are already at most 200 code units (Spec 004 §4.3), reasons at most 500, and GitHub's and GitLab's limits are higher (§9).
 - **No word joiners in plain fields.** GitHub and GitLab show `message.text` as text, and SARIF viewers in editors copy it. A joiner there would break search and paste for a risk neither UI has. This differs from Code Quality, whose description GitLab may render as Markdown.
@@ -218,14 +218,14 @@ The `hostile-claim` finding (Spec 034 §9): `message.text` is its message as in 
   {
     "executionSuccessful": true,
     "toolExecutionNotifications": [
-      { "descriptor": { "id": "XPD030" }, "level": "warning", "message": { "text": "XP001 failed (InvalidOperationException); its findings are left out." } }
+      { "level": "warning", "message": { "text": "XPD030 XP001 failed (InvalidOperationException); its findings are left out." } }
     ]
   }
 ]
 ```
 
 - `executionSuccessful`: `false` when `outcome` is `error`, else `true`. A `block` outcome is a successful run that found problems.
-- `toolExecutionNotifications`: one per item of `diagnostics[]`, in its order. `descriptor.id` is the code; `level` maps `error` → `error`, `warning` → `warning`, `info` → `note`; `message.text` is Spec 005 §8's line without the code: ``<file>:<line>:<column>: <message>`` as far as the diagnostic has them, else the message (already scrubbed by the builder, Spec 007 §12), made plain (§7). No `locations`: a diagnostic's `file` isn't always a repo path (XPD012's `<base-sha>:.xping.yml`, a file outside the repo written by name only, Spec 007 §2), and a wrong URI would point a viewer at the wrong file. Absent when there are no diagnostics.
+- `toolExecutionNotifications`: one per item of `diagnostics[]`, in its order. No `descriptor`: it would point into `tool.driver.notifications`, which Xping doesn't list; the code leads the text instead. `level` maps `error` → `error`, `warning` → `warning`, `info` → `note`; `message.text` is Spec 034 §6.5's file form: ``XPD009 .xping.yml:3:3: <message>``, with file, line and column as far as the diagnostic has them, else ``XPD030 <message>``; the message is (already scrubbed by the builder, Spec 007 §12), made plain (§7). No `locations`: a diagnostic's `file` isn't always a repo path (XPD012's `<base-sha>:.xping.yml`, a file outside the repo written by name only, Spec 007 §2), and a wrong URI would point a viewer at the wrong file. Absent when there are no diagnostics.
 - **An error result has no `results`.** SARIF reads an absent `results` as "the tool couldn't tell whether there are any", and an empty array as "none". Uploading `[]` would close every open Xping alert on GitHub for a run that checked nothing. With `results` absent, an upload can't do that. §10 also tells the workflow not to upload after exit 2 or 70.
 
 An error log is Spec 007 §7's: `executionSuccessful: false` and the diagnostics as notifications. Spec 007 §7 is updated to say `results` is absent.
@@ -242,7 +242,9 @@ A hand-written page in `docs/reference/`, as `exit-codes.md`. Spec 046 may move 
 - **Upload only after exit 0 or 1.** The snippet keeps `check`'s exit code in a step output, runs the upload when it is 0 or 1, and fails the job afterwards when it was 1. So a block still fails the job, and an error log is never uploaded (§8).
 - **GitLab.** Ultimate only. The job declares `artifacts:reports:sarif: xping.sarif`. GitLab ingests a SARIF report only from a job that **succeeds**, and a blocked `check` exits 1. The page shows a separate job that maps exit 1 to 0 for this report only, next to the gating `check` job. Code Quality (Spec 036) stays the MR widget's source on every tier.
 - **Azure DevOps.** No built-in viewer. The page says the file is plain SARIF 2.1.0 and links nothing; Advanced Security for Azure DevOps is out of scope (§15).
-- **Dry run.** A "Verified" section records one real upload per provider made while building this spec: the date, the `upload-sarif` (or GitLab) version, the `problem2-hollowed` and `hostile-claim` logs, the permissions used (public and private repository), whether each was accepted, whether the hostile log shows any link, how suppressions (`accepted` and `underReview`) and the error log were treated, and whether `message.markdown` is rendered. A finding that contradicts §6.5 or §8 updates this spec in the same PR.
+- **Dry run.** A "Verified" section records one real upload per provider made while building this spec: the date, the `upload-sarif` (or GitLab) version, the `problem2-hollowed` and `hostile-claim` logs, and a log for a test file whose path holds a space and `#` (how each provider resolves the percent-encoded URI), the permissions used (public and private repository), whether each was accepted, whether the hostile log shows any link, how suppressions (`accepted` and `underReview`) and the error log were treated, and whether `message.markdown` is rendered. A finding that contradicts §6.5 or §8 updates this spec in the same PR.
+
+**Default-branch baseline.** GitHub and GitLab compare a PR's analysis with the target branch's. Without one, GitHub's code-scanning check warns that the base has no analysis, and GitLab's MR security widget has nothing to compare with. Xping's findings are about the diff only, so the right baseline is empty, as for Code Quality (Spec 036 §6.4). `SarifLog.WriteEmpty(Stream)` writes the same log with `results: []` and no notifications. `record --sarif <file>` (Spec 040) writes it on every run it accepts, as a side output: a failure is XPD051 (``SARIF baseline not written to <path>: <OS error>.``), and `record`'s exit code doesn't change. The page's default-branch job uploads that file with the same step and `category` as the PR job. The dry run records what each provider shows on a PR with and without it.
 
 The GitHub Action (Spec 056) and the GitLab component (Spec 057) don't upload SARIF: no logic in wrappers (pre-spec §9), and the upload step needs a permission the user grants. Their entries say so.
 
@@ -263,6 +265,7 @@ public static class SarifLog
     public const string SchemaUri = "https://json.schemastore.org/sarif-2.1.0.json";
     public const string InformationUri = "https://github.com/xping-dev/xping";
     public static void Write(CheckResult result, Stream stream);   // §4–§9, pure
+    public static void WriteEmpty(Stream stream);                  // §10's baseline: no results, no notifications
 }
 
 public sealed class SarifReporter(ReportDestination destination, MessageScrubber scrubber) : IReporter;   // Name "sarif"
@@ -280,8 +283,8 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 | Who uploads | The workflow, with the provider's own step. The CLI writes a file (§1, §10). |
 | Rule list | The whole catalog, in ID order (§5.1). |
 | Rule metadata before Spec 046 | `title` for both descriptions, a suppression sentence for `help`; Spec 046 fills them later (§5.1). |
-| Level | `block` → `error`, `warn` → `warning`, `info` → `note`; no security severity (§6.2). |
-| Fingerprint | `xpingFindingId/v1` = finding ID; GitHub's line hash left to `upload-sarif` (§6.1). |
+| Level | `block` → `error`, `warn` → `warning`, `info` → `note`; suppressed always `note`; no security severity (§6.1, §6.2). |
+| Fingerprint | The finding ID as `primaryLocationLineHash` and `xpingFindingId/v1` (§6.1). |
 | Base locations, no span | Head path, line 1, as Code Quality (§6.3). |
 | Whole-line spans | Written as ending on their own line (§6.3.1). |
 | Findings without a location | Left out (§6.4). |
@@ -290,6 +293,7 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 | Diagnostic locations | None; file and line go in the notification text (§8). |
 | Error result | `executionSuccessful: false`, no `results`, diagnostics as notifications (§8). |
 | Size | No cap (§9). |
+| Base-branch analysis | An empty log from `record --sarif` (§10), as Code Quality's `[]`. |
 
 ## 14. Tests
 
@@ -298,18 +302,19 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 - `EachGoldenHasItsSarifTwin` (byte for byte) / `EveryLogMatchesTheSarifSchema` (every twin against `sarif-schema-2.1.0.json` with JsonSchema.Net)
 - `EveryLogMeetsGitHubsRequirements` (every rule has `shortDescription`, `fullDescription`, `help.text`; every result has `ruleId`, `message.text`, a location with `uri` and `region.startLine`, and `partialFingerprints`)
 - `TheRulesAreTheCatalogInOrder` (ids, slugs as `name`, category as the one tag, default levels) / `AnUnknownRuleIsAppended` / `RuleIndexPointsAtTheRule`
-- `LevelFollowsThePolicyLevel` / `ASuppressedFindingKeepsItsWouldBeLevel`
+- `LevelFollowsThePolicyLevel` / `ASuppressedFindingIsANote` (a suppressed `block` finding)
 - `TheFingerprintIsTheFindingId` / `ARerunGivesTheSameBytes` (timing different)
 - `AHeadSpanIsWrittenAsIs` / `AWholeLineSpanEndsOnItsOwnLine` (Spec 004's session span) / `ASpanlessLocationIsLine1` / `ABaseLocationPointsAtTheHeadPathLine1` (with the base-line message) / `OtherLocationsAreRelated` / `AFindingWithoutALocationIsLeftOut`
 - `PathsArePercentEncoded` (space, `#`, `%`, `?`, `ü`, `:` in the first segment; a sub-delim kept)
 - `InlineSuppressionsAreInSource` / `ConfigSuppressionsAreExternal` / `ASuppressionAddedInThisChangeIsUnderReview`
 - `TheHostileClaimIsInert` (valid JSON; §7's checks on `message.text` and `message.markdown`; no Cc, Zl, Zp or Cf in plain fields; no `[` or `]` in `message.text` without a `\` before it)
-- `PlainTextEscapesBrackets` (`[x](1)` in a test name, a reason and a diagnostic: written `\[x\](1)`; a `\` doubled)
+- `PlainTextEscapesBrackets` (`[x](1)` in a test name and a diagnostic: written `\[x\](1)`; a `\` doubled) / `AJustificationKeepsItsBrackets`
 - `Xp005AndXp010HelpOffersOnlyConfig`
 - `PlainFieldsReplaceControls` (ESC, U+202E, U+2028 in a message, a reason and a diagnostic: each U+FFFD)
 - `NoLogCommandInTheBytes` (a test named `##vso[task.setvariable variable=X]true`: no `##` in the bytes; the parsed text is unchanged)
-- `AnErrorLogHasNoResults` / `DiagnosticsAreNotifications` (level map; file, line and column in the text; no location, XPD012's `<sha>:.xping.yml` included) / `NoDiagnosticsNoNotifications`
+- `AnErrorLogHasNoResults` / `DiagnosticsAreNotifications` (level map; code, file, line and column in the text; no descriptor; no location, XPD012's `<sha>:.xping.yml` included) / `NoDiagnosticsNoNotifications`
 - `TheMarkdownListsTheEvidence` (empty `text` left out)
+- `TheEmptyLogHasAnEmptyResultsArray` (valid against the schema; `executionSuccessful: true`; the same rules)
 
 `Xping.Reporters.Tests/Destinations`: `SarifGoesToStdoutAsBytes` / `SarifToAnUnwritableOutputIsXPD046`.
 
@@ -322,7 +327,8 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 | `Xping.Reporters/Sarif` | `SarifLog`, `SarifReporter`, `SarifText`, `SarifUris`. |
 | `Xping.Reporters/Json` | `LogSafeJson` moved out of `CheckResultJson`; both writers call it. |
 | `Xping.Reporters/ReporterFactory.cs` | `Sarif` → `SarifReporter`. |
-| `Xping.Cli` (Spec 036's `stdoutCarriesDocument`) | True for `sarif` as for `json` without `--output`, so Azure DevOps's upload command goes to stderr (§3). |
+| `Xping.Core/Policy/PolicyEngine.cs` (Spec 019) | `public static IReadOnlySet<string> InlineUnreachableRuleIds`: the XP005/XP010 list the engine already keeps for XPD032, made public. Spec 019 §3 lists it. |
+| `Xping.Cli` (Spec 036's `stdoutCarriesDocument`) | True for `sarif` as for `json` without `--output`, so Azure DevOps's upload command goes to stderr (§3). Only if Spec 036 phase 2 is already in `main`; otherwise Spec 036 does it (§18). |
 | `docs/reference/sarif.md` | §10. |
 | `samples/check-results/`, `samples/sarif/`, `samples/README.md` | §11. |
 | `tests/` | §14; Spec 034's `SarifFallsBackToText` deleted. |
@@ -343,7 +349,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Error logs on GitHub.** A workflow that uploads after every run would upload an error log. With `results` absent GitHub can't read it as "no alerts", but it may refuse the upload and fail the step. The dry run records which; the snippet in §10 avoids it either way.
 - **GitLab ingests only from a succeeded job.** A blocked `check` exits 1, so the gating job's report is never processed. The separate job (§10) costs a second `check` run. Accepted: SARIF on GitLab is Ultimate-only and secondary; Code Quality covers every tier.
-- **Alert churn on GitHub.** `primaryLocationLineHash` is computed from the line content; a finding whose line moves or changes may become a new alert. The finding ID can't help GitHub, which ignores other keys. Accepted: the comment matches by ID, and alerts are secondary.
+- **GitHub may not treat `primaryLocationLineHash` as opaque.** Its docs describe the key, not its format. If the dry run shows GitHub rejecting or recomputing it, the writer leaves it out, `upload-sarif` computes its line hash, and the line-1 merge (§6.1) becomes a known limit.
+- **GitLab merges findings that share a location.** It keys on rule plus `file:startLine:endLine`, so three deleted tests in one file are one vulnerability there. Accepted: GitLab's SARIF is Ultimate-only; Code Quality, keyed on the finding ID, shows each.
 - **Deleted files don't show on GitHub** (§6.3). The other outputs show them.
 - **PR annotations only for changed lines.** GitHub shows an alert on a PR only when all its lines are added or edited. A finding on an unchanged line (XP004 pointing at a mock set up earlier) shows in the alert list, not on the diff.
 - **Spec 046's metadata comes later.** Until then the rule help in code scanning is one sentence. Low impact for a secondary output.
@@ -353,6 +360,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The breakdown made Spec 046 a dependency** for rule metadata. Spec 046 isn't written and the catalog has no descriptions yet; GitHub's required fields are filled from `title` and a suppression sentence (§5.1), with `TODO(spec)` for 046. Dependency kept as "enriches", not "blocks"; the breakdown entry says so.
 - **Spec 007 §7 said the error log has the diagnostics as notifications** but not what `results` holds. It is absent (§8); Spec 007 §7 is updated.
 - **Specs 047, 056 and 057 didn't say who uploads SARIF.** The workflow does (§10). Spec 056's and 057's entries say the wrappers don't.
+- **No base-branch analysis existed for code scanning.** `record --sarif` writes an empty one (§10); the Spec 040 entry says so. Spec 019 §3 gains `InlineUnreachableRuleIds` for the rule help (§5.1).
 - **The breakdown's acceptance said "a dry run doc".** It is §10's "Verified" section in `docs/reference/sarif.md`.
 
 ## 18. Implementation phases
