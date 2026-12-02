@@ -365,7 +365,7 @@ No new package or exit code.
 - **Spec 038 §4.4 reads config `results`.** Locally it isn't read (§4.4). Spec 005 §10's `results` row notes it.
 - **Spec 007 §3.2's `head.workingTree`** had no rule for when it is set. §4.3 gives one; Spec 011 §10 gains `ChangeSet.HasUncommitted`.
 - **The breakdown says "never writes anywhere outside `.xping/`".** Local mode writes nothing at all except `--output` (§5). Breakdown updated.
-- **The followup smoke tests** rely on `--local` exiting 69 (§13).
+- **The GitLab component's smoke test** relies on `--local` exiting 69 (§13). The action's went with Spec 056.
 - **Breakdown dependencies** listed 038, 011, 022. Also 005, 007, 012, 019, 023, 024, 026, 027, 029, 032, 033, 034. Updated.
 
 ## 16. Implementation phases

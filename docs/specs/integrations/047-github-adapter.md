@@ -261,7 +261,7 @@ No new package: `jq` and `sed` run only on a maintainer's machine, not in tests 
 ### Out of scope
 
 - The comment client (Spec 035), step summary (Spec 036), history remote and credentials (Spec 026), the writer credential's form (Spec 010).
-- `xping comment` and its workflows (Specs 051, 056); this spec only makes its PR lookup.
+- `xping comment` and its workflows (Specs 051, 043); this spec only makes its PR lookup.
 - The attempt store's artifacts API (Spec 082) and backfill from artifacts (Spec 055).
 - GitHub Enterprise Server fixtures: the URL join is unit-tested, nothing is recorded.
 - Check runs, annotations, SARIF upload (Spec 037).

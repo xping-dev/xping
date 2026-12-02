@@ -449,7 +449,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 ## 15. Changes to other specs
 
 - **Spec 044:** the AGENTS.md text is this spec's (§9.1); Spec 044's skill inserts its bullets from the same template and adds how to read the JSON. Spec 044 added the fifth bullet (no suppressions) and renamed XPD065 `FileKept`. Spec 044's breakdown entry updated. `init` doesn't install skills; it suggests `xping skills install`.
-- **Spec 056:** the action gets an install mode (`command: install`: download, verify, put `xping` on `PATH`, run nothing), which `init`'s templates use. Breakdown entry updated.
+- **Spec 056:** the action installs only (download, verify, put `xping` on `PATH`, run nothing; Spec 056 drops the run modes and the `command` input), which `init`'s templates use. Breakdown entry updated.
 - **Spec 057:** an install job that hands the verified binary to a job on another image (the `xping-test` job runs on the toolchain image), and `compact.yml`'s rule takes `$XPING_COMPACT` (§7.3). Breakdown entry updated.
 - **Spec 058:** the task installs only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps. Breakdown entry updated.
 - **Spec 024 §7:** the shard-dimension rule is §7.7 here.

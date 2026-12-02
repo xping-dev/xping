@@ -170,7 +170,6 @@ jobs:
       - if: steps.result.outcome == 'success'
         uses: xping-dev/action@<sha> # from pins.json
         with:
-          command: install
           version: '{{version}}'
       - if: steps.result.outcome == 'success'
         run: xping comment --from "$RUNNER_TEMP/xping-relay/check-result.json"
@@ -225,7 +224,7 @@ internal sealed class CommentRelayPipeline(/* adapters, env, HttpClient, TimePro
 - GitLab and Azure DevOps relays (Q8).
 - Same-repo PRs: `check` comments there directly.
 - Sharing the artifact with Spec 082's attempt store: this artifact holds the result file only, named for this purpose; 082 decides its own.
-- The Marketplace action (Spec 056): no `comment` input; the templates use its install mode.
+- The Marketplace action (Spec 056): install only (no `comment` or other run input); the templates run `xping` in plain steps.
 
 ## 11. Tests
 

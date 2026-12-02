@@ -63,7 +63,7 @@ Inputs reach the script only through `env:` (never `${{ }}` inside `run:`), so a
 | `Windows` / `X64` | `xping-<version>-win-x64.zip` |
 | `macOS` / `ARM64` | `xping-<version>-osx-arm64.tar.gz` |
 
-The names are `release.yml`'s. Any other pair fails (§6). The Linux builds need glibc: an Alpine `container:` job fails at step 7 with the binary's own error, and the message says so.
+The names are `release.yml`'s. Any other pair fails (§6). The Linux builds need glibc. A stock Alpine `container:` job has no `bash` or `gh` and fails before step 1 or at its `gh` check; one that adds both fails at step 7, whose message names glibc.
 
 Tools the runner needs: `bash`, `gh`, `tar` (Linux, macOS) or `pwsh` (Windows), and `sha256sum` or `shasum`. GitHub-hosted runners have them *(expected)*. A self-hosted runner without `gh`, or with a `gh` older than the flags in §4 step 5 need, fails at step 1 with the minimum version, recorded in §13.
 
@@ -74,7 +74,7 @@ The steps, in order. Each failure stops the step with §6's message; nothing lat
 1. **Inputs and tools.** `version` matches §3.2's pattern; the runner is in §3.3; `gh` is on `PATH` and reports at least the minimum version.
 2. **Fresh folder.** `mktemp -d "$RUNNER_TEMP/xping-XXXXXX"`. Never a shared or earlier folder: a self-hosted runner's leftovers are not trusted. No `actions/cache` or tool cache either, so no earlier job (a PR's included) can plant a binary for a later one. The cost is one download per job, about the size of one archive; GitHub's release download count then roughly tracks CI runs, the public adoption signal of pre-spec §11.10.
 3. **Download.** `gh release download "v$VERSION" --repo xping-dev/xping --pattern "<archive>" --pattern SHA256SUMS --dir "<folder>"`, with `GH_TOKEN` from `token` and `GH_HOST=github.com`, so a runner's `GH_HOST` or `GH_REPO` can't point it elsewhere. No release or no such asset: fail.
-4. **Checksum.** `SHA256SUMS` must hold exactly one line `<64 lowercase hex>  <archive>`; the archive's SHA-256 (`sha256sum`, else `shasum -a 256`) must equal it. This catches a corrupt or truncated download with a clear message. It doesn't prove origin: both files come from the same release.
+4. **Checksum.** `SHA256SUMS` lists every release file, one per line; exactly one line must have `<archive>` as its name field (`<64 lowercase hex>  <archive>`), other lines are ignored; the archive's SHA-256 (`sha256sum`, else `shasum -a 256`) must equal it. This catches a corrupt or truncated download with a clear message. It doesn't prove origin: both files come from the same release.
 5. **Provenance.** The proof of origin:
    ```sh
    gh attestation verify "<folder>/<archive>" \
@@ -86,7 +86,7 @@ The steps, in order. Each failure stops the step with §6's message; nothing lat
    ```
    It finds the SLSA build provenance attestation that `release.yml` made for the archive's digest (`actions/attest-build-provenance` with `subject-checksums`) and checks it was signed for that workflow, at that tag, on a GitHub-hosted runner. An archive uploaded by hand, built by another workflow, built from another tag or on a self-hosted runner fails. The identity is the one `docs/reference/verifying-releases.md` gives for cosign *(expected: the flag set is accepted together; phase 1 confirms against `gh`'s docs and §9's tests)*. `gh`, not cosign: `gh` is on every hosted runner and verifies the same Sigstore-backed attestation, with no extra download (migration plan, Phase 5 deviation).
 6. **Extract.** Only the binary entry (`xping`, or `xping.exe` from the zip), into `<folder>/bin`. Not `LICENSE` or `README.md`, and never every entry: a verified archive is trusted, but naming the one entry costs nothing and leaves no path a crafted entry could reach. `tar -xzf <archive> -C <folder>/bin xping`; on Windows a `pwsh` one-liner that opens the zip with `System.IO.Compression.ZipFile` and extracts the `xping.exe` entry alone.
-7. **Self-check.** `<folder>/bin/xping --version` must print exactly `$VERSION` (`release.yml`'s smoke test checks the same). This catches a binary that doesn't run on this runner (musl, wrong architecture) before a later step fails less clearly.
+7. **Self-check.** `<folder>/bin/xping --version`, with one trailing `\r` removed (the Windows binary may end lines with CRLF), must print exactly `$VERSION` (`release.yml`'s smoke test checks the same on Linux and macOS only; §9's `windows-latest` job is the first check on Windows). This catches a binary that doesn't run on this runner (musl, wrong architecture) before a later step fails less clearly.
 8. **Publish.** Append `<folder>/bin` to `$GITHUB_PATH`; write the outputs `version` and `path`; print one line: `xping <version> installed and verified (<archive>, sha256 <digest>)`.
 
 What the install step never does: run anything from the archive before step 7, read the workspace or any repository file, write outside `$RUNNER_TEMP` except the two `GITHUB_*` files, call any host other than §12 O1's list, or send anything about the repository or job.
@@ -110,11 +110,11 @@ Each is a failed step: an `::error title=xping install::<message>` annotation, t
 
 | When | Message |
 |---|---|
-| `version` empty or not exact SemVer | `version must be an exact Xping version such as 2.0.0 (got '<value>'); there is no 'latest'.` |
+| `version` empty or not exact SemVer | `version must be an exact Xping version such as 2.0.0; there is no 'latest'.` The value is not echoed: a newline in it would start a workflow command. Every annotation is built from fixed text and values already checked (§3.3, the pattern), plus `gh`'s message with `%`, `\r` and `\n` escaped as `%25`, `%0D`, `%0A`. |
 | Runner not in §3.3 | `No Xping build for <os>/<arch>. Builds: Linux X64, Linux ARM64, Windows X64, macOS ARM64.` |
 | `gh` missing or too old | `The GitHub CLI (gh) <minimum> or later is needed to verify the download; it is preinstalled on GitHub-hosted runners.` |
 | Download fails | `Could not download <archive> and SHA256SUMS from the v<version> release of xping-dev/xping: <gh's message>` |
-| No or several `SHA256SUMS` lines, or digest differs | `<archive> does not match SHA256SUMS of v<version>; the download is corrupt. Re-run the job.` |
+| No `SHA256SUMS` line for the archive, several, or digest differs | `<archive> does not match SHA256SUMS of v<version>; the download is corrupt. Re-run the job.` |
 | Attestation fails | `<archive> has no valid build provenance from xping-dev/xping's release workflow at v<version>. Do not use it; report it at https://github.com/xping-dev/xping/security.` |
 | No binary entry | `<archive> has no <xping or xping.exe> entry.` |
 | `--version` fails or differs | `The installed xping did not report version <version> (<output or exit code>). On Linux, Xping needs glibc; Alpine containers are not supported.` |
@@ -191,7 +191,9 @@ Then, outside this repository: create `xping-dev/action`, copy the folder's cont
 - **Spec 057:** its install job (Spec 043 §7.3) follows §4 with GitLab's tools: the same source, version rule, checksum, the same provenance identity verified with `cosign verify-blob` and the release's `.sigstore.json` bundle (no `gh` on GitLab images), one named entry, the `--version` check, no cache across pipelines. It downloads from github.com, not from the CI provider, so §12 O1 applies to it too. Breakdown entry updated.
 - **Spec 058:** the task follows §4 the same way (Node task runtime; cosign or `gh`, whichever the task can ship pinned). Same O1 note. Breakdown entry updated.
 - **Spec 039 §13:** its row for `docs/specs/followups/action/.github/workflows/test.yml` (the `--local` smoke step) is dropped; this spec replaces that file. The GitLab row stays.
-- **Spec 035 §17, Spec 047 §12:** they named Spec 056 as the owner of the workflow templates and the `comment` job's permissions; those are Spec 043's and Spec 051's. Reworded.
+- **Spec 035 §17, Spec 047 §12 and its out-of-scope list, Spec 007 §10 and §17:** they named Spec 056 as the owner of the workflow templates, the `comment` job's permissions or the first release tag; those are Spec 043's, Spec 051's and the migration plan's. Reworded.
+- **Spec 051 §7.2 and §10, Spec 043 §15:** the relay template passed `command: install`, and Spec 043 described an install mode selected by `command`. The action has no `command` input; the input is removed from the template and the wording updated.
+- **Spec 039 §15** and the migration plan's Phase 5 row: the action's smoke step and skeleton description. Updated.
 
 ## 12. Decisions, risks and open points
 
