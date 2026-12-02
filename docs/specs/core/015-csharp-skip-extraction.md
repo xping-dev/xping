@@ -88,7 +88,7 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Skips/skips.json`), loaded 
 | `on` | For `attribute` and `namedArgument`: `method`, `class` or both. Default `method`. |
 | `scope` | `test` (default) or `cases` (§8.2). |
 | `conditional` | `true` when every match is conditional (`[Platform]`, MSTest's `[OSCondition]`). |
-| `params` | Positional and named constructor or call arguments, in declaration order: `names`, `value` (below), `optional`. |
+| `params` | Positional and named constructor or call arguments, in declaration order: `names`, `value` (below), `optional`, `params` (`true` for a `params` array: takes every remaining positional argument, zero or more), `accepts` (argument classes of Spec 013 §5.3; default all). |
 | `properties` | Named property arguments on an attribute: `name`, `value`. A named argument the row doesn't list is ignored. |
 | `value` | What the argument means. On a `namedArgument` row, it is the row's own field (the argument is `member`). See §4.3. |
 | `none` | For a `reason` value: folded values that mean "not skipped" for this API: `null`, `empty` (`""`). Absent: every value skips. |
@@ -106,7 +106,7 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Skips/skips.json`), loaded 
 
 ### 4.4 Matching
 
-An attribute, named argument, call or `throw new` matches a row when its kind and member match, the test's framework is the row's, and its arguments bind to `params` as C# binds them: positional in order, then named by any of `names`. Every parameter that isn't `optional` must be bound; no argument may be left over. A `params` array (`Assert.Inconclusive(format, args)`) binds as one `ignored` parameter with `optional`. An `await` around a call and a `.ConfigureAwait(…)` after it are ignored.
+An attribute, named argument, call or `throw new` matches a row when its kind and member match, the test's framework is the row's, and its arguments bind to `params` as C# binds them: positional in order, then named by any of `names`. Every parameter that isn't `optional` or `params` must be bound; no argument may be left over. A `params` parameter (`Assert.Inconclusive(format, args)`) takes every remaining positional argument, zero or more. An argument binds to a parameter only when its class (Spec 013 §5.3) is in the parameter's `accepts`, so overloads with the same argument count are told apart by syntax (`Assume.That(c, "msg")` vs `Assume.That(x, Is.Not.Null)`). An `await` around a call and a `.ConfigureAwait(…)` after it are ignored.
 
 All rows that match **one attribute** merge into one candidate: it is a skip when at least one row with `how` gives one (the first such row in argument order sets `how`); it is conditional when any row says so (§7); its reason is the first `reason` or `reasonOnly` value in argument order. Modifier rows on an attribute that gives no skip give nothing. A call or `throw` matches at most one row (§4.5 rule).
 
@@ -114,7 +114,7 @@ A call that matches no row gives nothing. There is no "unrecognized skip": a mis
 
 ### 4.5 Validation
 
-The loader refuses the table (a test failure, never a user error) when: a field, `kind`, `how`, `scope`, `on` or `value` is unknown; two rows share an `id`; a row has no `framework`; a `namedArgument` row has no `attributes` or has `params`; an `attribute` row has no `member`; `none` is set on a value other than `reason`; a `namedArgument` row with `how` has a `reasonOnly` or `ignored` value (it could never give a skip); a modifier row is a `staticCall` or `throwNew` row; two `staticCall` or `throwNew` rows with the same `member` and `framework` can bind the same argument count.
+The loader refuses the table (a test failure, never a user error) when: a field, `kind`, `how`, `scope`, `on` or `value` is unknown; two rows share an `id`; a row has no `framework`; a `namedArgument` row has no `attributes` or has `params`; an `attribute` row has no `member`; `none` is set on a value other than `reason`; a `namedArgument` row with `how` has a `reasonOnly` or `ignored` value (it could never give a skip); a modifier row is a `staticCall` or `throwNew` row; two `staticCall` or `throwNew` rows with the same `member` and `framework` can bind the same arguments (same count and overlapping `accepts` at every position).
 
 ## 5. Patterns
 
@@ -141,12 +141,12 @@ The tables below are the content `skips.json` must cover. Each framework's curre
 | `[Ignore(r)]` on the method or class | attribute | `Until = …` is `makesConditional`: no clock is read (AGENTS.md, deterministic), so a dated ignore is conditional. |
 | `[Explicit]`, `[Explicit(r)]` on the method or class | explicit | |
 | `[Platform(…)]` on the method or class | attribute | `conditional: true`. `Reason = r` is the reason. |
-| `[TestFixture(…, Ignore = r)]`, `IgnoreReason = r`, `Explicit = true`, `Reason = r` on the class | attribute, explicit | `on: class`. With more than one `[TestFixture]` on the class, a skip on one skips only that fixture's instance: a case skip (§8.2). |
+| `[TestFixture(…, Ignore = r)]`, `IgnoreReason = r`, `Explicit = true`, `Reason = r` on the class | attribute, explicit | `on: class`. With more than one `[TestFixture]` on the class, a skip on one skips only that fixture's instance: a case skip (§8.2). This count rule is code in `SkipExtractor`, not a row field. |
 | `[TestCase(…, Ignore = r)]`, `IgnoreReason = r`, `Explicit = true`, `Reason = r` (`reasonOnly`), `Until = …` (modifier), `IncludePlatform = …`, `ExcludePlatform = …` (`makesConditional` with `how: attribute`) | attribute, explicit | `scope: cases`. |
 | `Assert.Ignore()`, `Assert.Ignore(r)`, `throw new IgnoreException(r)` | runtime | |
 | `Assert.Inconclusive()`, `Assert.Inconclusive(r)`, `throw new InconclusiveException(r)` | inconclusive | |
-| `Assume.That(c)`, `Assume.That(c, message…)` | inconclusive | `skipWhenFalse` on `c`: an assumption that fails makes the test inconclusive. |
-| `Assume.That(actual, constraint, …)` | inconclusive | Always conditional: the constraint isn't evaluated. No reason (the message is about the constraint). |
+| `Assume.That(c)`, `Assume.That(c, message…)` | inconclusive | `skipWhenFalse` on `c`: an assumption that fails makes the test inconclusive. The message accepts `string` only. |
+| `Assume.That(actual, constraint, …)` | inconclusive | The constraint accepts `constraint` only (Spec 013 §5.3). Always conditional: the constraint isn't evaluated. No reason (the message is about the constraint). |
 
 ### 5.3 MSTest (`mstest`, v3 and v4)
 
@@ -175,7 +175,9 @@ A skip is `conditional: true` when any of these holds:
 
 1. The row says so (`conditional: true`), or a `makesConditional` argument is present (§4.3).
 2. A `skipWhenTrue` or `skipWhenFalse` argument isn't a literal `true` or `false` (§4.3).
-3. A call or `throw` is not **reached on every run** of the body: one of its ancestors, up to the test's body block, is anything other than a block, the `try` block or `finally` block of a `try` statement, a `using`, `lock`, `fixed`, `checked`, `unchecked`, `unsafe` or labeled statement, an expression statement, a `throw` statement, or an `await` around the call. So `if`, `else`, `switch`, loops, `catch` clauses, lambdas, anonymous methods, local functions, `?:`, `&&`, `||`, `??` and call arguments all make it conditional.
+3. A call or `throw` is not **reached on every run** of the body: one of its ancestors, up to the body (the block or the `=>` expression of the test, helper or local function), is anything other than a block, the `=>` clause itself, the `try` block or `finally` block of a `try` statement, a `using`, `lock`, `fixed`, `checked`, `unchecked`, `unsafe` or labeled statement, an expression statement, a `throw` statement, or an `await` around the call. So `if`, `else`, `switch`, loops, `catch` clauses, lambdas, anonymous methods, local functions, `?:`, `&&`, `||`, `??` and call arguments all make it conditional.
+
+   A `try` block counts as reached only when no `catch` clause of that `try` can catch the skip: a clause with no type, of type `Exception`, or of the skip's own exception type or a base the table lists (`SkipException`; NUnit's `IgnoreException`, `InconclusiveException`, `ResultStateException`; MSTest's `AssertInconclusiveException`, `UnitTestAssertException`). Such a clause without a `when` filter and without a `throw` in it swallows the skip: **no skip** (the test runs). Any other clause that can catch it makes the skip conditional. This mirrors Spec 013 §11.3.
 4. For a helper's skip (§9): rule 3 holds at the call site or inside the helper.
 
 A `skipWhen…` literal is read after helper substitution, so `SkipOn(true)` around `Skip.If(flag, …)` reads as an unconditional skip.
@@ -210,7 +212,7 @@ A disabled test (Spec 003 §3.8) has these fields, and no others:
 
 | Field | Value |
 |---|---|
-| `name` | The declaring name (Spec 012 §5), built from the namespaces and containing types at the declaration's position in the file, plus any types the fragment itself declares around it. |
+| `name` | The declaring name (Spec 012 §5), built from the namespaces and containing types at the declaration's position in the file, plus the namespaces and types the fragment's run itself declares around it (a whole file commented out keeps its `namespace`). |
 | `fingerprint` | Spec 012 §6 on the declaration (native markers and the attached comment block), so Spec 017 can pair it first by fingerprint. No XPD007 or XPD026: those are for live tests. |
 | `span` | §11. |
 | `disabled` | `{ how }`. |
@@ -223,13 +225,13 @@ A disabled declaration whose `name` equals a **live test's** `name` on the same 
 
 ### 10.2 Commented out (`commentedOut`)
 
-**Where.** Only comments outside every member declaration and attribute list: between the members of a type, between the members of a namespace, at file level. Comments inside a method body are commented-out statements, not tests (Spec 013 sees what's left).
+**Where.** Only comments outside the `Span` of every member declaration and attribute list (leading trivia counts as outside: Roslyn attaches a comment between two members to the next one's first token): between the members of a type, between the members of a namespace, at file level. Comments inside a method body are commented-out statements, not tests (Spec 013 sees what's left).
 
-**Runs.** A run is a maximal sequence of lines that each hold only a `//` comment (leading whitespace allowed). A `///` line ends a run: it is a doc comment, not commented code. Blank lines between two comment lines join the run (VS Code leaves blank lines uncommented). A `/* … */` comment is a run of its own.
+**Runs.** A run is a maximal sequence of lines that each hold only a `//` comment (leading whitespace allowed). A line whose comment starts with exactly three slashes (`///` not followed by `/`) ends a run: it is a doc comment, not commented code. `////` (a commented `//` line) is part of the run. Blank lines between two comment lines join the run (VS Code leaves blank lines uncommented). A `/* … */` comment is a run of its own.
 
 **Text.** Each `//` line loses its first `//`, except a line whose comment `FingerprintMarkers.ParseComment` or `InlineSuppressions.Parse` reads as a marker: it stays a comment, so a marker above the commented test stays attached to it (Spec 012 §6.2's rules apply to the result). A line that was `// // xping:ignore …` becomes `// xping:ignore …` and attaches the same way. A block comment loses `/*` and `*/`. Positions map back to the file line by line.
 
-**Fragments.** Runs are read only when their text holds a test attribute name of Spec 012 §4.2 after a `[` or `,` (an ordinal text search), so license headers and prose cost nothing. In such a run, an attempt starts at each line whose text (trimmed) is a kept marker comment or begins with `[` or a C# modifier or type keyword (`public`, `private`, `internal`, `protected`, `static`, `async`, `abstract`, `sealed`, `partial`, `class`, `record`, `void`). From there the analyzer parses **one member declaration** with Spec 012 §3.1's options (P4 for any `#if` inside it) and keeps it when it parses **without error diagnostics**. After a kept member, the next attempt starts at the first start line after it; after a failed one, at the next start line. Prose lines (`// TODO: re-enable after #123`) are never a start, so they are skipped, not fatal, and a marker line starts the attempt so it stays in the member's attached block.
+**Fragments.** Runs are read only when their text holds a test attribute name of Spec 012 §4.2 as the last dotted segment of a name after a `[` or `,` and optional whitespace (`[Fact`, `[ Xunit.Fact`, `, Test`; an ordinal text search), so license headers and prose cost nothing. In such a run, an attempt starts at each line whose text (trimmed) is a kept marker comment or begins with `[` or a C# modifier or type keyword (`public`, `private`, `internal`, `protected`, `static`, `async`, `abstract`, `sealed`, `partial`, `class`, `record`, `void`). A line that begins with `namespace` is not parsed as a member: it sets the namespace (block or file-scoped) for the attempts after it in that run, as in a file. From there the analyzer parses **one member declaration** with Spec 012 §3.1's options (P4 for any `#if` inside it) and keeps it when it parses **without error diagnostics**. After a kept member, the next attempt starts at the first start line after it; after a failed one, at the next start line. Prose lines (`// TODO: re-enable after #123`) are never a start, so they are skipped, not fatal, and a marker line starts the attempt so it stays in the member's attached block.
 
 A kept member that is a method with a test attribute (Spec 012 §4.2), in a class (Spec 012 §4.1: the declaration's position or a type in the fragment), is a disabled test. A kept member that is a type declaration gives one disabled test per test method in it (a whole test class commented out).
 
@@ -239,7 +241,7 @@ A kept member that is a method with a test attribute (Spec 012 §4.2), in a clas
 
 **Constant-false regions.** For each branch of each `#if` group, its condition is: `C` for `#if C`, `C ∧ ¬(earlier conditions)` for `#elif C`, `¬(earlier conditions)` for `#else`, all conjoined with the conditions of the branches it is nested in. The branch is **constant-false** when the condition is false for every assignment of the symbols it names (`true` and `false` are literals). Evaluated by enumeration up to 12 distinct symbols; with more, the branch is not treated as constant-false (when it is inactive in both P4 trees, it is a lost region, Spec 012 §3.2). So `#if false`, `#if A && !A`, a branch nested in one of those, and the `#else` of `#if true` are constant-false; `#if DISABLED` is not.
 
-**Fragments.** A constant-false region's text, from the line after its directive to the line before the next directive of its group (nested directives included), is parsed as a sequence of type members with Spec 012 §3.1's options and P4 for nested `#if`s. If it has no error diagnostics, every test method in it (and in types declared in it) is a disabled test. A region that doesn't parse as members (it starts or ends inside a method) gives nothing.
+**Fragments.** Only the **outermost** constant-false branches are regions: a branch nested in one is read as part of it, so its tests aren't written twice. A region's text, from the line after its directive to the line before the next directive of its group (nested directives included), is parsed as a sequence of type members with Spec 012 §3.1's options and P4 for nested `#if`s. If it has no error diagnostics, every test method in it (and in types declared in it) is a disabled test. A region that doesn't parse as members (it starts or ends inside a method) gives nothing.
 
 A marker comment above the `#if` line is not attached: Spec 012 §6.2 stops at a directive. A suppression for a compiled-out test goes inside the region, above it.
 
@@ -253,7 +255,7 @@ A method on the **new side** is a disabled test when all hold:
 - on the new side, no live test has that name, and exactly one method declaration in a class has it (overloads: none, the old test may have become any of them);
 - no identifier equal to the method's simple name appears in the new side outside its own declaration (an invocation `M(…)`, `this.M(…)`, `x.M(…)`, a method group, `nameof(M)`). A former test now called by another test is a helper, not a disabled test.
 
-For MSTest, a test whose class had `[TestClass]` (or `[STATestClass]`) in this file on the old side and has none on any part in this file on the new side, and is not `abstract`, is also `attributeRemoved`: MSTest runs no test in a class without the marker. It is written as disabled instead of live.
+For MSTest, a test whose class had `[TestClass]` (or `[STATestClass]`) in this file on the old side and has none on any part in this file on the new side, that is not `abstract`, and whose old side had a live test with the same `name`, is also `attributeRemoved`: MSTest runs no test in a class without the marker. It is written as disabled instead of live.
 
 "Old side" is the pair's old text, so a renamed file compares with its old path (Spec 011). An added file has no `attributeRemoved` tests.
 
@@ -282,11 +284,11 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | `nunit` | `Ignore` on the method and the class; `Ignore(…, Until = …)`; `Explicit`, `Explicit(r)`, class `Explicit`; `Platform` with `Reason`; `TestFixture(Ignore = …)` with one and with two fixtures; `Assert.Ignore`, `Assert.Inconclusive`, `throw new IgnoreException`, `InconclusiveException`; `Assume.That(cond)`, `Assume.That(false)`, `Assume.That(x, Is.Not.Null)`. |
 | `mstest` | `Ignore`, `Ignore(r)`, class `Ignore`; `OSCondition` and `CICondition` with `IgnoreMessage`; `Assert.Inconclusive` with a format string; `throw new AssertInconclusiveException`. |
 | `case-skips` | `InlineData`, `MemberData`, `ClassData` with `Skip`; v3 `InlineData(Explicit = true)`; `TestCase` with `Ignore`, `IgnoreReason`, `Explicit` with `Reason`, `Until`, `ExcludePlatform`; `DataRow` and `DynamicData` with `IgnoreMessage`; a whole-test skip next to a case skip (the whole-test one wins). |
-| `reach` | Runtime skips at the top of the body, in a `try` block, `finally`, `using`; under `if`, `else`, `switch`, a loop, `catch`, a lambda, a local function, `?:`, `&&` (each conditional); a same-file helper with a top-level skip, one with a skip under `if`, a helper call under `if`, a literal argument substituted into `Skip.If(flag, …)`; a nested helper (nothing). |
+| `reach` | Runtime skips at the top of the body, in a `try` block, `finally`, `using`; under `if`, `else`, `switch`, a loop, `catch`, a lambda, a local function, `?:`, `&&` (each conditional); a same-file helper with a top-level skip, one with a skip under `if`, a helper call under `if`, a literal argument substituted into `Skip.If(flag, …)`; a nested helper (nothing); an expression-bodied test `=> Assert.Ignore(…)` (unconditional); `try { Assert.Ignore(…); } catch (Exception) { }` (no skip), the same with a `when` filter (conditional). |
 | `precedence` | A class `[Ignore]` and a method `[Explicit]` (the class one); a conditional attribute and an unconditional runtime skip (the runtime one); two runtime skips. |
 | `not-skips` | `Assert.Pass`; `[Trait("Category", "Slow")]`, `[Category("Slow")]`, `[TestCategory("Slow")]`; an NUnit `[Ignore]` in an xUnit test (wrong framework); `Assert.Ignore` in `[SetUp]` and `Skip.If` in a constructor; a same-file method named `Skip`. |
-| `commented-out` | A `//` run with blank lines in it (VS Code), with `//` on blank lines, with a `// TODO` line above, with an `xping:ignore` marker above, with a `// // xping:fp` inside; a `/* */` block; a whole commented class; a `///` doc comment above; a commented copy next to a live test of the same name (not written); a half-commented test (nothing); commented statements inside a body (nothing); only `// [Fact]` above a live method. |
-| `preprocessor` | `#if false`; `#if A && !A`; `#if false` with a nested `#if X`; the `#else` of `#if true`; `#if DISABLED` (live under P4); a middle `#elif` (lost); a region that starts inside a method (nothing); a marker above the `#if` (not attached) and inside it (attached). |
+| `commented-out` | A `//` run with blank lines in it (VS Code), with `//` on blank lines, with a `// TODO` line above, with an `xping:ignore` marker above, with a `// // xping:fp` inside; a `/* */` block; a whole commented class; a whole commented file with its `namespace`; `// [Xunit.Fact]` and `//// xping:fp …`; a `///` doc comment above; a commented copy next to a live test of the same name (not written); a half-commented test (nothing); commented statements inside a body (nothing); only `// [Fact]` above a live method. |
+| `preprocessor` | `#if false`; `#if A && !A`; `#if false` with a nested `#if X` (one disabled test, not two); the `#else` of `#if true`; `#if DISABLED` (live under P4); a middle `#elif` (lost); a region that starts inside a method (nothing); a marker above the `#if` (not attached) and inside it (attached). |
 | `attribute-removed` | `[Fact]` removed; `[Fact]` replaced by `[IntegrationFact]` (attributeRemoved: the custom attribute is unknown, §17); a former test now called by another test (nothing); overloads (nothing); `[TestClass]` removed (every test of the class); a renamed file; an added file (nothing). |
 
 ## 14. Tests (`Xping.Analyzers.CSharp.Tests`)
@@ -298,12 +300,12 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 - `TheSkipTableLoadsAndValidates` / `AnInvalidSkipTableIsRefused` (one in-test table per §4.5 rule)
 - `AnEmptyXunitSkipIsNotASkip` / `AFlagOnlyCountsWhenTrue` / `AModifierAloneIsNothing`
 - `ReasonsAreDecodedVerbatim` / `AReasonFromAnotherFileIsAbsentButTheSkipStays`
-- `ASkipUnderABranchIsConditional` / `ASkipInATryBlockIsNot` / `ALiteralConditionDecides` / `ADatedIgnoreIsConditional`
+- `ASkipUnderABranchIsConditional` / `ASkipInATryBlockIsNot` / `ASwallowedSkipIsNoSkip` / `AnExpressionBodiedSkipIsUnconditional` / `AssumeOverloadsAreToldApartByArgumentClass` / `ALiteralConditionDecides` / `ADatedIgnoreIsConditional`
 - `AWholeTestSkipWinsOverACaseSkip` / `AnUnconditionalSkipWinsOverAConditionalOne`
 - `AClassSkipAppliesToTheTestsItDeclares`
 - `AHelperSkipIsConditionalWhenItsCallIs`
 - `ACommentedOutTestKeepsItsBodyHashAndFingerprint` / `AProseLineAboveACommentedTestIsSkipped` / `AMarkerAboveACommentedTestStaysAttached` / `AHalfCommentedTestIsNothing` / `ACommentedCopyOfALiveTestIsNotWritten`
-- `OnlyConstantFalseRegionsAreCompiledOut` / `MoreThanTwelveSymbolsIsNotConstantFalse`
+- `OnlyConstantFalseRegionsAreCompiledOut` / `ANestedConstantFalseBranchIsReadOnce` / `MoreThanTwelveSymbolsIsNotConstantFalse`
 - `ARemovedAttributeNeedsTheOldTest` / `ACalledMethodIsAHelperNotADisabledTest` / `ARemovedTestClassDisablesItsTests`
 - `TheSameTextGivesTheSameFacts` (determinism, byte for byte)
 
@@ -329,7 +331,7 @@ No new package. No new diagnostic: a fragment that doesn't parse is not a fact, 
 | Question | Decision |
 |---|---|
 | Syntax or semantics | Syntax only, one file pair (Specs 003, 009, 013, 014). |
-| Pattern catalogue | One reviewable JSON table (§4), as Specs 013 and 014. Reach (§7), precedence (§8) and disabled tests (§10) are code. |
+| Pattern catalogue | One reviewable JSON table (§4), as Specs 013 and 014. Reach (§7), swallowing catches, precedence (§8), NUnit's several-fixtures rule (§5.2) and disabled tests (§10) are code. |
 | Category exclusion (`[Trait("Category", …)]` plus a CI filter) | Out of scope in v1, as the breakdown proposed: the attribute alone skips nothing, and the filter is pipeline config, which XP010 (Spec 034) reads. Noted in §17. |
 | Case skips | In, as a skip with `cases: true` (§8.2), only when no whole-test skip applies. |
 | Several skips on one test | One fact: unconditional whole-test first, then conditional, then cases; source order within (§8.1). |
@@ -350,6 +352,7 @@ No new package. No new diagnostic: a fragment that doesn't parse is not a fact, 
 - **Other ways to stop a test running** are not read: making it `private` (xUnit v2 ignores non-public tests), making its class `abstract` with no concrete class, a custom test attribute (Spec 012 §4.2). Replacing `[Fact]` with an unknown custom attribute reads as `attributeRemoved`, a false XP003 when the custom attribute really runs it; Spec 012's risk (custom attributes) is the same root cause.
 - **Commented-out code is parsed by heuristics** (§10.2): a commented test with an unusual first line (a `#region` marker, an attribute on the same line as a comment) is missed and reads as deleted. Both are XP003; only the wording differs.
 - **Framework semantics** (xUnit v3's empty `Skip`, NUnit's `Until`, MSTest's condition attributes) are read from each framework's current source and documentation; the fixtures pin them. A framework that changes them changes a row.
+- **`[TestClass]` moved to another partial part** of the same class in another file reads as removed (§10.4): a false XP003 for tests that still run. Rare; the analyzer sees one file pair.
 - **`Skip.If` in a plain `[Fact]`** fails the test in xUnit v2 instead of skipping it. It still reads as a skip: harmless, since the test then fails in CI.
 - **Parse cost**: comment runs and constant-false regions add parses beyond Spec 012's P4. The text pre-filter (§10.2) keeps it to runs that name a test attribute; Spec 009's budget covers the changed files.
 
