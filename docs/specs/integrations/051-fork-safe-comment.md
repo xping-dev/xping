@@ -86,13 +86,13 @@ stdout: one line, ``Comment created on #12.`` / ``updated`` / ``unchanged`` / ``
 | 70 | Exception |
 | 130 | Cancelled |
 
-**The exit code never reflects the result.** A `block` in the file is exit 0 here: the gate is stage 1's `xping check` job (Spec 043 §10), and a forged file must not choose the relay's colour. Everything the file decides (unreadable, oversized, a link, the wrong PR) is a warning for the same reason: the fork's author must not be able to turn the base repository's relay job red at will. Posting failures stay warnings as in Spec 035: a `workflow_run` run is not shown on the PR, so red would reach nobody who can act, while the warning is in the run log. Only wiring errors (XPD075) are red: they are the same on every run, and a maintainer must fix them. Exit 2's meaning widens to name the CI environment among its inputs (§12). One wiring mistake stays green: a stage-2 workflow whose download step fails (missing `actions: read`, a wrong artifact name) looks like a run without an artifact (§7.2).
+**The exit code never reflects the result.** A `block` in the file is exit 0 here: the gate is stage 1's `xping check` job (Spec 043 §10), and a forged file must not choose the relay's colour. Everything the file decides (unreadable, oversized, a link, the wrong PR) is a warning for the same reason: the fork's author must not be able to turn the base repository's relay job red at will. Posting failures stay warnings as in Spec 035: a `workflow_run` run is not shown on the PR, so red would reach nobody who can act, while the warning is in the run log. Only wiring errors (XPD075) are red: they are the same on every run, and a maintainer must fix them. XPD075 is a missing input within exit 2's documented meaning: the trigger event, token and URLs `comment` needs are its inputs as much as the file. One wiring mistake stays green: a stage-2 workflow whose download step fails (missing `actions: read`, a wrong artifact name) looks like a run without an artifact (§7.2).
 
 ## 5. The file
 
 ### 5.1 Reading
 
-- `--from` is opened only after `File.GetAttributes` and `FileInfo.LinkTarget` show a regular file that is not a link (a reparse point on Windows). Anything else, a missing file, or `Length` over `MaxBytes` is XPD077 without reading.
+- `--from` is opened only after `File.GetAttributes` and `FileInfo.LinkTarget` show it is not a directory and not a link (a reparse point on Windows). `download-artifact` writes only regular files and folders, so a FIFO or device node can't arrive there; the check is against a link the zip might carry. Anything else, a missing file, or `Length` over `MaxBytes` is XPD077 without reading.
 - The reader's XPD015 becomes XPD077 `RelayedResultUnreadable` (warning) with the same message: XPD015 is always an error (`DiagnosticCodes` fixes one severity per code), and here the file is the fork's input, not the user's (§4.4).
 - `CheckResultReader.Read` with `MaxBytes` 8 MiB (Spec 007 §9's default). A real result with Spec 035's `oversized` golden is under 1 MiB.
 - Spec 007 §9's tolerant rules apply as written: unknown minors read, outcome recomputed, parts skipped with XPD016.
@@ -107,14 +107,14 @@ The file must say it was made for this PR:
 | `inputs.repository` | `ProviderContext.Repository` (ordinal ignore case) |
 | `inputs.pullRequest.number` | the PR from §4.2 step 3 |
 
-Any miss, including an absent field, is XPD076 (warning) naming the field, not its value: ``The result file isn't for this pull request (inputs.pullRequest.number differs); nothing posted.`` This doesn't make a forged file honest; the fork's author knows the numbers. It catches a wrong or mixed-up artifact, and it makes the trusted number observable in a test (§11). An error result from before `check`'s provider stage (Spec 038 §4.2) has no `inputs.pullRequest` and so is never relayed; its stage-1 job is red anyway.
+Any miss, including an absent field, is XPD076 (warning) naming the field, not its value: ``The result file isn't for this pull request (inputs.pullRequest.number differs); nothing posted.`` This doesn't make a forged file honest; the fork's author knows the numbers. It catches a wrong or mixed-up artifact, and it makes the trusted number observable in a test (§11). An error result (`outcome: error`) from before `check`'s provider stage (Spec 038 §4.2) has no `inputs.pullRequest`; it binds on provider and repository alone, since Spec 035 §3 only lets it update an existing comment to the error body (`UpdateOnly`), so an old relayed report isn't read as current. Everything else needs all three fields.
 
 ## 6. The relay notice
 
 Every relayed body (report, clean, error) gets one line in the frame (Spec 035 §8.3), right after the header:
 
 ```markdown
-> ℹ️ Relayed from this pull request's own workflow run on PR head `5d6e7f8`. Its author can change that run, so this report is their claim, not a check by the base repository.
+> ℹ️ Relayed from this pull request's own workflow run on PR head `9f8e7d6`. Its author can change that run, so this report is their claim, not a check by the base repository.
 ```
 
 - Placement: in the report and clean bodies right after the header (Spec 035 §5.2, §6.2); in the error body, which has no header, right after its sentence (Spec 035 §6.3). Always before the check notes.
@@ -192,7 +192,7 @@ The artifact zip is served by a redirect to GitHub's blob storage, not by `api.g
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD075 | `CommentRelayUnavailable` | error | `comment` outside a GitHub `workflow_run` job, or without `GITHUB_TOKEN` (§4.2 step 1). |
+| XPD075 | `CommentRelayUnavailable` | error | `comment` outside a GitHub `workflow_run` job, without `GITHUB_TOKEN`, or with `ServerUrl` or `ApiUrl` unknown (§4.2 step 1). |
 | XPD076 | `RelayedResultMismatch` | warning | The file's provider, repository or PR number isn't this PR's (§5.2). |
 | XPD077 | `RelayedResultUnreadable` | warning | The `--from` file is missing, not a regular file, too large, or the reader's XPD015 (§5.1). |
 | XPD078 | `NothingToRelay` | warning | The triggering run wasn't for a pull request, or its head SHA or head repository is unknown (§4.2 step 3). |
@@ -233,7 +233,7 @@ internal sealed class CommentRelayPipeline(/* adapters, env, HttpClient, TimePro
 
 - Trust: `ThePrComesFromTheLookupNotTheFile` (`workflow-run-fork` fixture; the file names #99, the lookup finds #12: XPD076, no comment call) / `AMatchingFileIsPostedOnTheLookedUpPr` / `AStaleHeadPostsNothing` (lookup finds no PR: XPD021, exit 0, no comment call) / `APushTriggeredRunPostsNothing` (XPD078, no call at all) / `ADeletedForkPostsNothing` (`head_repository: null`: XPD078, no call) / `APayloadPrIsStillLookedUp` (`workflow-run-pr` fixture: the lookup runs; a payload PR whose head differs from the run's is not taken) / `NoApiUrlIsXPD075` / `OnlyTheApiUrlIsCalled` (every request is under `{ApiUrl}`: `/repos/{repo}/…` for commit pulls, open pulls and issue comments, or `/user`; no other path or host) / `NoStringFromTheFileReachesStdout`
 - Wiring: `APullRequestRunIsXPD075` / `NoTokenIsXPD075` / `GitLabIsXPD075` / `NoContextIsXPD075` / `MissingFromIsAUsageError`
-- File (each a warning, exit 0, no comment call): `AMissingFileIsXPD077` / `ASymlinkIsRefused` / `ADirectoryIsRefused` / `AnOversizedFileIsRefusedUnread` / `ASchemaViolationIsXPD077` / `TheWrongRepositoryIsXPD076` / `ANonGitHubResultIsXPD076` / `NoPullRequestInTheFileIsXPD076`; and `ASkippedFindingShowsInTheCheckNotes`
+- File (each a warning, exit 0, no comment call): `AMissingFileIsXPD077` / `ASymlinkIsRefused` / `ADirectoryIsRefused` / `AnOversizedFileIsRefusedUnread` / `ASchemaViolationIsXPD077` / `TheWrongRepositoryIsXPD076` / `ANonGitHubResultIsXPD076` / `NoPullRequestInTheFileIsXPD076` / `AnEarlyErrorWithoutAPullRequestUpdatesOnly` (an `outcome: error` file without `inputs.pullRequest`: the existing comment becomes the error body, none is created); and `ASkippedFindingShowsInTheCheckNotes`
 - Rendering: `InjectedMarkdownIsInert` (a file built from `hostile-claim.json` plus `@org/team`, `#1`, `<img>` in a test name, reason and diagnostic message: Spec 035 §7's checks on the posted body) / `MassMentionsAreBroken` (500 `@user` in one evidence text) / `TheBodyFitsTheBudget` (`oversized.json`) / `AForgedPassWithBlockFindingsIsBlocked` / `TheRelayNoticeIsInEveryBody` (report, clean, error)
 - Exit: `ABlockResultExitsZero` / `AFailedPostIsXPD050AndExitsZero` / `TheModeInTheFileIsIgnored`
 
@@ -253,7 +253,6 @@ Malicious artifact fixtures go in `samples/check-results/relay/` with a `README`
 | `Xping.Cli/Comments` | `CommentPlan` (moved out of `PrCommentReporter`), `CommentRelayPipeline`. |
 | `Xping.Cli/Commands` | `CommentCommand` (`--from`, `--provider`), registered on the root. |
 | `Xping.Core/Diagnostics` | XPD075–XPD078; `docs/reference/diagnostics.md` rows. |
-| `docs/reference/exit-codes.md` | Exit 2's meaning names the CI environment among the inputs: "An input (test results, history, configuration, the CI environment) is missing or unreadable." `ExitCodes.InputError`'s XML doc to match. |
 | `Xping.Cli/Init/Templates/github` | `xping.yml` (`name`, `--output`, upload step), new `xping-comment.yml`; `InitPipeline` writes the third file (Spec 043 §7.2). |
 | `docs/reference/` | `commands.md` (or the CLI reference Spec 046 builds) gets `comment`; `ci.md` a "fork PRs on GitHub" section. |
 | `samples/check-results/relay/` | §11's fixtures. |
@@ -284,12 +283,14 @@ No new package. No change to `Xping.Providers.GitHub`: the lookup and the commen
 - **`workflow_run` matches by name.** A fork can add a workflow named `Xping`; its artifact is as untrusted as the real one, so nothing changes.
 - **`commits/{sha}/pulls` and forks** (Spec 047 §14): if GitHub never lists fork PRs there, busy repos (over 300 open PRs) get no relayed comment, with XPD021.
 - **Approval for fork workflows.** When the repository requires approval for outside contributors, stage 1 waits for it, and stage 2 follows. Nothing to do.
+- **A missing artifact leaves an old report.** When stage 1 fails before `check` writes its file (a broken build step), nothing is relayed and an earlier relayed comment stays; its notice names the older PR head. Accepted: the red stage-1 run is on the PR.
 - **A slow relay.** Stage 2 starts after the whole stage-1 workflow, a queue wait and a runner start later; the comment lags `check` by about a minute.
 - **`download-artifact` changes.** Its zip handling is GitHub's code; a future regression is outside Xping. The pin and the fresh folder limit it.
 
 ## 15. Conflicts found while writing this spec
 
 - **The breakdown** put the templates in Spec 056 and said `comment` "makes no call other than the comment API". The templates are `init`'s (Spec 043); `comment` also makes Spec 047's PR lookup and Spec 035's identity call, all on `ApiUrl`. Entry updated.
+- **Spec 008 §3** and the breakdown took a `workflow_run`'s PR from `pull_requests[0]` when the payload lists one. GitHub fills that array by branch name, so the relay always looks the PR up (§4.2 step 3); Spec 008 §3 and the breakdown's scope and acceptance lines updated.
 - **Spec 035 §12** fixed `Render(result, provider)`. A third parameter, `null` for `check`, carries the notice (§6); Spec 035 §12 updated. **Spec 035 §8.3**'s frame gains the notice and its bound becomes 40 250; updated.
 - **Spec 043 §7.2** had no workflow `name`, no result file, two files only, and said fork PRs get no comment. Updated for §7 (from this spec's phase 3).
 - **Spec 038 §5.2**'s fork note said fork PRs "get the CI summary only", wrong once the relay exists. Reworded to what the `check` job knows: this job doesn't comment on fork PRs (true on `pull_request_target` too, where the token could write).
