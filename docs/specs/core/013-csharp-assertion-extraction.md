@@ -615,7 +615,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 | Where | Change |
 |---|---|
 | `Xping.Analyzers.CSharp/Assertions/` | New: the tables (§5, §6) as embedded resources; `AssertionTables` (load, validate, index by member); `AssertionExtractor` (§3, §4, §11, §13); `RowMatcher` (§5.3); `SubjectNormalizer` (§8); `ConditionReader` (§9); `ConstantValues` (§7.3, also for Spec 016); `HelperResolver` (§12). |
-| `Xping.Analyzers.CSharp/Assertions/` (for Spec 014) | Internal: per recognized assertion, the syntax bound to an `upperBound` role and the upper operand of each condition comparison, none from negative, `||`, `.Or` or `|` forms (Spec 014 §8.2); `HelperResolver` and the "never written again" check usable outside assertions (Spec 014 §5.2, §10). |
+| `Xping.Analyzers.CSharp/Assertions/` (for Spec 014) | Internal: per recognized assertion, the subject argument and the syntax bound to an `upperBound` role (none from negative, `||`, `.Or` or `|` forms, except the argument of a negated NUnit `GreaterThan`, `GreaterThanOrEqualTo` or `AtLeast`, handed over as an upper bound), and each condition comparison as (left, operator, right) after `!` push-through (Spec 014 §8.2); `HelperResolver`, with "holds something" as a parameter so Spec 014 can count timeout patterns while this spec keeps its assertion-only test, and the "never written again" check, usable outside assertions (Spec 014 §5.2, §10). |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `assertions` and `helperCalls`; its `TODO(spec)` narrows to Specs 014–016. |
 | `samples/assertions/`, `samples/README.md` | §14.1. |
 | `samples/facts/` | The §14.2 corrections. |

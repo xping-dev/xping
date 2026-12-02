@@ -1113,7 +1113,7 @@ Flag raised or removed time limits and, with history, say whether the runner was
 ### Architectural decisions
 - Threshold ratio to fire (any increase vs ≥ 2×).
 - When the whole suite is slower and the diff touches shared code, say "suite-wide slowdown: slow runner or shared code changed", never "re-run" (Spec 024).
-- Pairing a test's old and new timeouts (by `source`, then order) is this spec's; Spec 014 lists them all and gives no pairing key. An `unresolved` timeout is never compared. A timeout "removed" while the new side gains helper calls may have moved out of sight (Spec 014 §16): lower confidence.
+- Pairing a test's old and new timeouts is this spec's: `elapsedAssertion` timeouts by `subject` first (XP001 leaves those bounds to XP002, Spec 028), then by `source` and order; Spec 014 lists them all and gives no pairing key. An `unresolved` timeout is never compared. A timeout "removed" while the new side gains helper calls may have moved out of sight (Spec 014 §16): lower confidence.
 
 ### Complexity
 M
