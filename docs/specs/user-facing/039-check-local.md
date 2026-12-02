@@ -90,7 +90,7 @@ Still in `git`: `BaseFreshness.Read` (§7.1) for `inputs.base.fetchedAt`. A fail
 
 Store selection runs in local mode (Spec 022 §7.2): `ImportContext.Run` is `null`, so only the latest run is read, newest session per project.
 
-`.xping/capture/` (Spec 080) is a second local source. When Spec 080 adds it to `ResultReader`, step 2 reads one of the two, never both: the newest capture group when it ended at or after the store's latest run started (it wrapped that run, or came later), else the store's latest run. TODO(spec): Spec 080 confirms this rule when it defines capture groups.
+`.xping/capture/` (Spec 080) is a second local source. Step 2 reads one of the two, never both (Spec 080 §6.3): the newest non-empty capture group when it ended at or after the store's latest run started (it wrapped that run, or came later) or the store has no run, else the store's latest run.
 
 **Import.** As Spec 038 §4.4: `ListAsync`, the identity scan only for JUnit or TRX (`TestFiles.List` reads the working tree, Spec 012 §9.2), `ImportAsync`, `RunAssembler.Assemble`. The `ImportContext`:
 
@@ -278,7 +278,7 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 | Separate pipeline or a mode | A mode of `CheckPipeline` (§10). Local and CI share every stage after the inputs. |
 | Provider in a CI job | Never read with `--local` (§4.1). A local check of a CI checkout gives what a laptop would. |
 | Config `results` locally | Not read (§4.4). Its globs name CI artifacts and would mix every earlier run's report files. `--results` or the store. |
-| Store vs capture group | One of them, the newer by the rule in §4.4; Spec 080 confirms. |
+| Store vs capture group | One of them, the newer by the rule in §4.4 (Spec 080 §6.3). |
 | History refresh command | The full refspec (§4.5), which works with Q15's negative refspec. |
 | Missing local history | Info XPD055 with the fetch command (§9), not a warning. |
 | Staleness reference times | File modification times (§6). A test file against the oldest end of the sessions that ran it; anything else against the oldest end of all. Tests and production code in analyzed languages count. |
@@ -344,7 +344,7 @@ No new package or exit code.
 ### Out of scope
 
 - The skills and the AGENTS.md text that call `check --local` (Spec 044, Spec 043).
-- `.xping/capture/` groups (Spec 080), beyond the rule in §4.4.
+- Writing `.xping/capture/` groups and reading them in CI (Spec 080).
 - Authorship detection from commits (Spec 050).
 - An MCP server around `check --local` (Spec 078).
 

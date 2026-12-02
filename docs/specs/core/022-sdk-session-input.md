@@ -176,7 +176,7 @@ The 2-minute gap is measured from one session's end to the run's earliest start 
 
 No XPD034 in local mode: not reading older runs is the point. Spec 039 §6 compares the ends of the sessions it read with the modification times of the changed files.
 
-`.xping/capture/` is not a store and is never selected this way. Its attempt groups are Spec 080's, and Spec 039 §4.4 decides between the newest capture group and the store.
+`.xping/capture/` is not a store and is never selected this way. Its groups are selected by Spec 080 §6.2, which reuses §7.1's rules on each group's `summary.json` and widens XPD034 and XPD035 to the capture folder; Spec 080 §6.3 decides when a group replaces the store.
 
 ## 8. `--results` and stores
 
@@ -238,7 +238,7 @@ Update `samples/README.md`.
 | Unreadable store files | XPD033 warning, skipped (§7). An explicit file is still an error (§8). |
 | Store root | Nearest `.git` beats a solution file (§6), so the SDK and the CLI agree. |
 | Discovery default | Only the store is discovered; result files must be named (§8). |
-| `.xping/capture/` | Not a store; Spec 080 and Spec 039 (§4.4). |
+| `.xping/capture/` | Not a store; Spec 080 §6. |
 | New codes | XPD033, XPD034, XPD035 (§10). |
 | CI attempts | Same run id, attempt at most the context's, a later attempt supersedes an earlier one only for the same environment key and (assembly, target); the file's attempt is kept for this run (§7.1, §5). |
 | Run-less sessions in CI | Read by the local rule only when nothing matches the run, with XPD035 (§7.1). |
@@ -298,7 +298,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - SDK changes, the public writer API (Spec 061).
 - Merging sessions across inputs, duplicates and retries across files (Spec 023).
-- `.xping/capture/` attempt groups (Spec 080); choosing between them and the store in `--local` (Spec 039).
+- `.xping/capture/` groups and choosing between them and the store (Spec 080 §6).
 - The "results predate your changes" warning itself (Spec 039).
 - Expanding `--results` globs and non-store directories (Spec 023).
 

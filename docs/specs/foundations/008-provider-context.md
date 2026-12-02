@@ -355,7 +355,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 - **† fields are unverified.** Provider variables change between versions (Azure DevOps Server, self-managed GitLab). Each provider spec verifies with recorded fixtures; until then a wrong name reads as `null`, which is safe.
 - **No default branch on Azure DevOps without the API.** `record` refuses there until Spec 048 lands and the token is mapped. Accepted: refusing is the safe failure.
 - **The GitHub job-start lookup needs `actions: read`.** Without it, `record` falls back to the run start or the earliest session (Spec 006 §5.1), which can misorder a retried job. `init` grants the permission.
-- **A containerized test step may lack the variables.** Then `capture` sees no context and writes a session without `run` and with only host facts in `environment`; `record` and `check` on the host stamp `run`, but the session's environment stays (§9). Its key then lacks the job name. Spec 080 passes the job variables into the container or takes `--env`.
+- **A containerized test step may lack the variables.** Then `capture` sees no context and writes a session without `run` and with only host facts in `environment`; `record` and `check` on the host stamp `run`, but the session's environment stays (§9). Its key then lacks the job name. Spec 080 doesn't work around it: CI selection falls back to the newest group without `run` (XPD035, Spec 080 §6.2), and the docs say to pass the CI variables into the container or use `--env`.
 - **JUnit or TRX recorded in a different job** gets that job's environment key (§9). Only `init`'s step layout prevents it.
 
 ## 16. Conflicts found while writing this spec

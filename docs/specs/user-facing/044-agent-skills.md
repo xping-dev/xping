@@ -315,7 +315,7 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 - **Duplicate skills** when a tool reads both `.claude/skills/` and `.github/skills/` (§5.3). Same bytes, so the only cost is a duplicate in the tool's list.
 - **Agents may not load the skill.** Skills load on their description; an agent that doesn't match it never reads the text. AGENTS.md's rules still apply, and the CI check verifies either way (pre-spec §8).
 - **An agent may keep a weakening and argue for it** (§7.1 "block"). That is deliberate: a person decides, and the check still blocks in CI.
-- **Local results come from `capture` or the SDK store** (Spec 039 §4.4). `.xping/capture/` as a local source is Spec 039's `TODO(spec)` that Spec 080 settles; that is why this spec waits for 080 (§17). A test command that writes no result files still gives "no results", which the skill tells the agent to report.
+- **Local results come from `capture` or the SDK store** (Spec 039 §4.4). `.xping/capture/` is a local source by Spec 080 §6.3 (the newer of the newest group and the store's latest run); this spec waits for 080 because the skill runs `capture` (§17). A test command that writes no result files still gives "no results", which the skill tells the agent to report.
 - **A stale skill** after a CLI upgrade says less than the new CLI could. Within a major it still reads everything correctly (§8).
 
 ## 16. Conflicts found while writing this spec

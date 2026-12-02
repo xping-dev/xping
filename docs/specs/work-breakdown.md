@@ -99,7 +99,7 @@ Freeze the canonical data model that importers write, history stores and rules r
 None. Feeds 002, 006, 008, 020–024, 060, 080, 082.
 
 ### Architectural decisions
-- One session per producer invocation: one per input file, one per `capture` attempt. Spec 023 assembles the logical run.
+- One session per producer invocation: one per input file, one per `capture` re-run attempt (`capture` keeps the first run's imported sessions as they are, Spec 080). Spec 023 assembles the logical run.
 - Three values are stored, not recomputed when read: the identity key, the environment key and the failure signature. Raw inputs may be gone (history has no text) or can't be recomputed (`--env` override), and history is grouped by them.
 - Stays netstandard2.0 (SDK consumer).
 
@@ -1753,23 +1753,25 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
 - In: `xping capture [options] -- <test command>`. Reads `capture` and `results` from the head `.xping.yml` (Spec 005 §10). Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
 - In: re-run evidence comes from result files only, never a re-run's exit code (tests failing again exit non-zero). From each re-run's sessions keep an execution only when its key is in the producing invocation's `Keys`, from the first such invocation of the attempt, matched on `(key, target)` or on the key alone when the first run had no target (Spec 081 §1): Spec 081 may run more (a whole parameterized method). A selected test with no re-run execution is reported as not re-run. Read `global.json` for Spec 081's `DotnetMode`. When a template has no `{results}`, move the first run's result files aside before the first invocation, read each invocation's results before the next starts, and restore the first run's files after the last. Never start a batch file (`.cmd`, `.bat`) with an invocation that isn't `CmdSafe`. Emit Spec 081's XPD048/XPD049 (an invalid `capture.rerunCommand` is an XPD048 warning, never exit 2); record each invocation's scope in `summary.json`.
-- In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xpingRerun`). `check`, `check --local` and `record` read them.
+- In: write one group per `capture` call to `.xping/capture/<group>/`: the first run's sessions as imported (one per result file, ids and producers kept) and one `xping-capture` session per re-run attempt (`origin: xpingRerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
 - In: exit codes (Q29, decided). `capture` is a transparent wrapper and the documented exception in `exit-codes.md`:
   - Command ran: its exit code exactly (`dotnet test` 1, `pytest` 5 "no tests collected", …), never mapped.
   - Command killed by a signal: 128 + n (Ctrl+C → 130, matching `Cancelled`).
   - Command never ran, following `env`/`timeout`/`nice`: 64 bad `capture` arguments, 126 found but not executable, 127 not found. 126 and 127 are new entries in `ExitCodes.cs`, used only by `capture`.
-- In: `.xping/capture/summary.json` with the command's exit code and attempt count, so `check` reads facts instead of guessing from the process exit.
+- In: `summary.json` per group (`schema/capture.schema.json`) with the command's exit code and attempts, so `check` reads facts instead of guessing from the process exit.
+- Detailed spec: [`user-facing/080-capture.md`](user-facing/080-capture.md). `CapturePipeline` in `Xping.Cli/Capture`; pure selection and evidence in `Xping.Core/Capture`; group reading in `Xping.Evidence/Capture`. Program lookup by `PATH`/`PATHEXT`, no shell, inherited stdio; SIGTERM/SIGHUP/SIGQUIT forwarded, SIGINT only without a terminal. A config or git error is XPD068 and the command still runs. Only result files written during the first run are imported. Failed tests by Spec 032 §4.1; caps `--max-tests 10`, `--reruns 2`, `--rerun-timeout` (the first run's wall time, at least 60 s), measured in phase 3. Raw re-run files go to the system temp folder. A re-run execution keeps the first run's identity and target. Reading (settles Specs 039 and 043): `--results` replaces everything; in CI with no `--results`, this run's groups (Spec 022 §7.1's rules on `summary.json`) replace config `results` and the store; locally the newer of the newest group and the store's latest run. New XPD067 `CaptureNoResults`, XPD068 `CaptureFailed`, XPD069 `TestsNotReRun`; exit codes 126 `CommandNotExecutable`, 127 `CommandNotFound`.
 - Out: CI-level re-runs ("Re-run failed jobs", Spec 082).
 - Out, permanently (Q30, decided): letting proven-flaky tests pass. No option, flag or policy makes a pass on re-run change the exit code.
 
 ### Dependencies
-001, 002, 005, 020–022, 023, 081.
+001, 002, 005, 008, 020–022, 023, 024, 081.
 
 ### Architectural decisions
 - Pass-through, not mapping (Q29): mapping test failures to one Xping code would lose the runner's own meanings that CI scripts rely on.
 - Re-running a test alone can make an order-dependent test pass. The evidence records "passed when re-run alone", so XP005 says "order-dependent", not "flaky, unrelated", unless history shows the test flaky on main (Spec 032 §8).
-- Default attempt count and caps, measured against the CI time they add.
+- Decided: defaults 10 tests, 2 re-runs, the first run's wall time (at least 60 s) for all re-runs; phase 3 measures the CI time they add and adjusts.
+- Decided: one `summary.json` per group, not one for the folder: a job can run `capture` twice.
 
 ### Complexity
 M
@@ -2538,5 +2540,5 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q26 | ~~**Paid code in a private repo**~~ — **Decided 2026-11-29:** no runtime plugins (they would freeze `IRule` and the facts model as public API and load DLLs in CI). Dashboard and audit reports are separate tools over public contracts. Rule packs ship in a paid build `xping-pro`, composed in the private repo from the OSS packages plus paid rules, with the license check. v1 only keeps rule registration in one place in `Xping.Cli`. Built after ~10 teams. | 018, 075, 076 |
 | Q27 | ~~**Weakening outside test code**~~ — **Decided 2026-11-29:** in scope as XP010 `pipeline-weakened` (Spec 086, category `pipeline`, warn): a fixed pattern list for pipeline YAML, test config and build files, diff-only. Xping can't guard its own step, so `init` sets up a required status check. Milestone M4. | 004, 011, 043, 086 |
 | Q28 | ~~**PR description claims**~~ — **Decided 2026-11-29:** in v1. GitHub event file and GitLab predefined variables give the PR text without an API call; ADO uses the PR API when a token is configured; commit messages work everywhere, incl. `--local`. Keyword match, untrusted and escaped; a claim adds evidence, never changes the level. | 008, 030, 047, 048, 049 |
-| Q29 | ~~**`capture` exit codes**~~ — **Decided 2026-11-29:** transparent wrapper, documented as the exception in `exit-codes.md`. The command's code passes through exactly; signals give 128 + n; when the command never ran: 64 bad arguments, 126 not executable, 127 not found (new in `ExitCodes.cs`, `capture` only). `.xping/capture/summary.json` records the code and attempts. | 080 |
+| Q29 | ~~**`capture` exit codes**~~ — **Decided 2026-11-29:** transparent wrapper, documented as the exception in `exit-codes.md`. The command's code passes through exactly; signals give 128 + n; when the command never ran: 64 bad arguments, 126 not executable, 127 not found (new in `ExitCodes.cs`, `capture` only). Each group's `summary.json` (`.xping/capture/<group>/`, Spec 080 §5) records the code and attempts. | 080 |
 | Q30 | ~~**Proven-flaky passes**~~ — **Decided 2026-11-29: no, and not planned.** It would quietly weaken the safety net inside Xping, break Q29 (transparent exit code) and Q20 (never flips red/green over test failures), and make Xping a retry tool. Teams that want auto-retry use framework retries, which Xping records as evidence. If paying teams ask for quarantine, it becomes a separate feature: a reviewed list in `.xping.yml` with reason and expiry, never `capture` behaviour. | 019, 080 |
