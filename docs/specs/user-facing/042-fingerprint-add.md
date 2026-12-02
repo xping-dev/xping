@@ -43,7 +43,7 @@ As Spec 012 §2. Also:
 xping fingerprint add [<paths>...] [--attribute] [--dry-run] [--check] [--verbose]
 ```
 
-- `<paths>`: files or directories, relative to the current directory. Default: the whole repository, wherever the command runs, so `--check` is repo-wide (Q12). Each path must exist and lie inside the repository; otherwise exit 64 with the parser's error. A path limits which test files are read (§4.3); it never widens them past the test globs.
+- `<paths>`: files or directories, relative to the current directory. Default: the whole repository, wherever the command runs, so `--check` is repo-wide (Q12). Each path must exist (checked by the parser, exit 64) and lie inside the repository (checked after §4.1, comparing real paths: symlinks resolved on both sides, case ignored on a case-insensitive file system; outside is exit 64). Outside a repository the command stops at §4.1 (exit 2) before that check. A path limits which test files are read (§4.3); it never widens them past the test globs.
 - `--attribute`: add the attribute class to each project that has none (§7.3), then use it.
 - `--dry-run`: run every stage, print what would change, write nothing.
 - `--check`: write nothing; list tests without a fingerprint and fingerprints on more than one test; exit 3 when there are any (§8). `--check` with `--attribute` or `--dry-run` is exit 64.
@@ -113,7 +113,7 @@ Every test without a fingerprint and without a marker problem (§5.3) gets one m
 
 - none has a fingerprint: one new value for all;
 - exactly one distinct value among them: the others get that value. This is the only case where the codemod writes a value another declaration already has. It is the same test, so it is no copy (Spec 033 keys it by path and name);
-- two or more distinct values: those with a value keep it; those without get none (`twinsDisagree`, §5.3), since picking one would guess. Twins with values only aren't a duplicate (one path and name, Spec 033 §2).
+- two or more distinct values, or any twin with a marker problem (`notLiteral`, `conflict`: the SDK may key it by a value the source doesn't show): those with a value keep it; those without get none (`twinsDisagree`, §5.3), since any value would be a guess. Twins with values only aren't a duplicate (one path and name, Spec 033 §2).
 
 Overloads (same name, other parameter lists) are two tests and get two values.
 
@@ -134,9 +134,9 @@ A test without a fingerprint whose markers say why is reported, not marked. A se
 | `notLiteral` | A native marker whose first argument isn't a plain string literal (Spec 012 §6.1, XPD026) | A non-literal native leaves the test with no fingerprint whatever else it carries. |
 | `conflict` | Markers that disagree and leave no fingerprint (Spec 012 §6.3, XPD007) | One of the values may hold history; a person picks. |
 | `noPlace` | No anchor for the marker (§6.4) | Writing it elsewhere wouldn't attach. |
-| `twinsDisagree` | A twin without a value whose twins carry two or more values (§5.1) | Either value would be a guess. |
+| `twinsDisagree` | A twin without a value whose twins carry two or more values or have a marker problem (§5.1) | Any value would be a guess. |
 
-**Blank literal.** A test whose only native marker is a plain literal holding nothing but whitespace (`[TestFingerprint("")]`) has no fingerprint (Spec 002 §6.1). The codemod writes the value **inside** that literal: the attribute is already there and compiles. No other marker is added.
+**Blank literal.** A test whose native markers are all plain literals holding nothing but whitespace (`[TestFingerprint("")]`) has no fingerprint (Spec 002 §6.1). The codemod writes the value **inside** the first of them: the attribute is already there and compiles. No other marker is added, since a second attribute may not be allowed (`AllowMultiple = false`, CS0579). Other blank literals stay blank and don't count (Spec 002 §6.1).
 
 ## 6. What is written
 
@@ -161,7 +161,7 @@ Tests in one file may get different kinds only when rule 2 covers some of them. 
 
 ### 6.4 Place
 
-New markers go on a line of their own, indented with the anchor line's leading whitespace copied as it is (tabs stay tabs), and ended with the anchor line's own line end (`\r\n`, `\n` or a lone `\r`).
+New markers go on a line of their own, indented with the anchor line's leading whitespace copied as it is (tabs stay tabs), and ended with the anchor line's own line end (`\r\n`, `\n` or a lone `\r`); when the anchor line has none (the last line of a file without a final line end), the file's first line end, or `\n` when it has none.
 
 **Attribute.** The anchor is the first token after the attribute lists (a modifier or the return type). When it is the first non-whitespace on its line, the attribute goes on a new line directly above it, so it is the last attribute:
 
@@ -276,7 +276,7 @@ Files that don't parse, skipped files and generated files are counted, as in `ad
 
 ## 9. Output
 
-stdout, for people. Diagnostics on stderr (Spec 034). Every path, name and value goes through `TerminalText.Printable`. Paths are repo-relative with `/`. Lines are each test's span start line (Spec 012 §8.1). Everything in path, then line order. Counts in invariant culture without separators.
+stdout, for people. Diagnostics on stderr (Spec 034). Every path, name and value goes through `TerminalText.Printable`. Paths are repo-relative with `/`. Lines are each test's span start line (Spec 012 §8.1) in the file as it is after the run: for a written file, from §11.3's re-plan of the new text; otherwise from the plan. Everything in path, then line order. Counts in invariant culture without separators.
 
 ### 9.1 `add`
 
@@ -387,6 +387,8 @@ public interface IFingerprintWriter
 
     // Pure. The fingerprint attribute classes a file declares (§7.2).
     IReadOnlyList<AttributeClass> FindAttributeClasses(string path, string text, CancellationToken cancellationToken);
+    // Every top-level class whose name passes IsMatch, accepted or not, so --attribute can see a rejected
+    // Xping.TestFingerprintAttribute (§7.3 typeExists).
 
     // Pure. text: the file as read, line ends kept (§11.1). projectAttribute: §7.2, or null.
     FingerprintPlan Plan(string path, string text, AttributeClass? projectAttribute, CancellationToken cancellationToken);
@@ -396,7 +398,7 @@ public interface IFingerprintWriter
     string Apply(FingerprintPlan plan, IReadOnlyList<string> values);
 }
 
-public sealed record AttributeClass(string? Namespace, string Name);   // Name: as declared, "TestFingerprintAttribute"
+public sealed record AttributeClass(string? Namespace, string Name, bool Accepted);   // Name: as declared; Accepted: passes §7.2
 
 public enum FilePlanStatus { Planned, Unparsed, Generated }
 
@@ -486,7 +488,7 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 - `TwinsShareOneValue` / `TwinsUnderTwoIfsShareOneValue` / `ATwinsValueIsCopied` / `TwinsThatDisagreeAreLeftAlone` / `OverloadsGetTwoValues`
 - `ABlankLiteralIsFilledInPlace` / `NonLiteralAndConflictingMarkersAreReported`
 - `DiscoveryReadsEveryWrittenMarker` (Spec 012's `Discover` on every `after` file: each marked test has its value) / `ASecondPlanAddsNothing`
-- `EveryRewrittenFixtureCompiles` (a `CSharpCompilation` of each `after` project with stub `Fact`/`Test`/`TestMethod` attributes: no errors; the generated class included)
+- `EveryRewrittenFixtureCompiles` (a `CSharpCompilation` of each `after` project with stubs for the test attributes, the SDK's `XpingFingerprint` spellings and the constants the fixtures use: no errors; the generated class included; files the fixture marks as deliberately broken (`left-alone`'s syntax error) left out)
 - `FindAttributeClassesSkipsNestedGenericAbstractAndIfGuardedClasses` / `ANullableStringConstructorIsAccepted`
 - `AMarkerUnderAnIfDonatesNoSpelling` / `AGlobalNamespaceAttributeIsWrittenWithGlobal`
 
@@ -499,7 +501,7 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 
 **`Xping.Cli.IntegrationTests/Fingerprints`** (`TempGitRepo`, Spec 011; a sequential generator)
 
-- **Breakdown acceptance:** `EveryFixtureGivesItsAfterTree` (each `samples/fingerprint-add/` case: `before` committed, the command run, the tree equals `after`, stdout and exit code match) / `RunningTwiceChangesNothing` (each `after` again: no file written, modification times kept, exit 0).
+- **Breakdown acceptance:** `EveryFixtureGivesItsAfterTree` (each `samples/fingerprint-add/` case: `before` committed, the command run, the tree equals `after`, stdout and exit code match) / `RunningTwiceChangesNothing` (each `add` fixture's `after` again: no file written, modification times kept, the exit code of its `exit.txt`).
 - `CheckExitsThreeOnProblemsAndZeroWhenClean` / `CheckWritesNothing`
 - `UntrackedTestFilesAreMarkedAndIgnoredOnesAreNot`
 - `AFileChangedBeforeTheMoveIsLeftAlone` (a hook between verify and write changes it: XPD062, unchanged) / `AWriteFailureIsXPD046AndExit2` (a read-only directory) / `AReadOnlyFileIsXPD062AndUnchanged` / `AClassFileWriteFailureWritesNoSourceFile`
@@ -515,6 +517,8 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 - **P4's lost regions** (Spec 012 §3.2) and custom test attributes (Spec 012 §4.2) are invisible to discovery, so they get no marker and `--check` doesn't list them.
 - **Qualified attribute names are long** (`[global::Xping.TestFingerprint("…")]`). A team may shorten them by hand with a `using`; the codemod doesn't, because a `using` can make other names ambiguous (§6.2).
 - **Large first runs** conflict with open branches (§11.4).
+- **`InternalsVisibleTo` between test projects.** Two projects that each get `Xping.TestFingerprintAttribute`, where one sees the other's internals, get CS0436 (a warning; an error under `TreatWarningsAsErrors`). The codemod doesn't read references. The fix is to delete one class file; the other project's markers still compile through the visible one.
+- **Copies between overloads aren't checked.** Uses count per path and declaring name, as Spec 033 does, so a value copied from `A()` to `A(int)` in one file isn't listed. The codemod gives overloads two values; only a hand edit makes them share one.
 - **The twin rule copies a value.** Two different tests with one name in exclusive `#if` branches share a run name already (Spec 002 §3); one value for both mixes nothing that their FQN key didn't.
 
 ## 16. Decisions
