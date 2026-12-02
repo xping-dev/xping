@@ -278,6 +278,8 @@ public static class FileClassifier
 {
     public static string LanguageOf(string path);                            // §6.1
     public static FileRole Classify(string path, ClassificationOptions options); // §6.2, §6.3
+    public static FileRole? BuiltInRole(string path);  // §6.2's Pipeline, TestConfig or Build list alone; null otherwise.
+                                                       // XP010 checks each side's own path with it (Spec 086 §4.1).
 }
 
 // The pure decision of §4.1–§4.2, tested without git.

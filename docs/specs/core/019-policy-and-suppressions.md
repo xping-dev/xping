@@ -53,9 +53,17 @@ public static class PolicyEngine
         IReadOnlyList<TestChange>? testChanges,   // the engine's input; null when there are no facts
         AuthorshipVerdict authorship);            // Spec 050
 
-    // §4.1. One side, one rule, one policy path. Spec 086 reuses it to compare sides.
+    // §4.1. One side, one rule, one policy path. LevelOn is Decide(…).Level.
     public static PolicyLevel LevelOn(XpingConfig side, RuleDescriptor rule, string? policyPath, bool agentRun);
+
+    // §4.1, with the entry that set the level. Spec 086 (XP010) compares sides with it.
+    public static PolicyDecision Decide(XpingConfig side, RuleDescriptor rule, string? policyPath, bool agentRun);
 }
+
+// EntryPath: the key that set Level, dotted, with list indexes: `policy.rules.XP001`,
+// `overrides[2].policy.default`, `policy.agents.categories.weakening`. Null for the catalog default and
+// for a locked rule. The overlay's entry only when it raised the level (max took it).
+public sealed record PolicyDecision(PolicyLevel Level, string? EntryPath);
 
 public sealed record PolicyResult(
     IReadOnlyList<ResolvedFinding> Findings,      // Spec 007 §5; never Off; FindingOrder

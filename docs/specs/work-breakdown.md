@@ -1914,17 +1914,19 @@ New rule with its own ID and policy, built on facts other rules already produce;
 Catch weakening outside test code: CI and test-config edits that make failing tests stop failing the build (Q27). No test file changes, so XP001–XP004 see nothing.
 
 ### Scope
-- In: diff-only, a fixed list of patterns per file type:
-  - Pipeline YAML (GitHub workflows, `.gitlab-ci.yml`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step; `|| true` or exit-code masking; a new or wider test filter (`--filter`, `-k`, `-Dtest=`); a test step removed.
-  - Test config (`*.runsettings`, `xunit.runner.json`, NUnit/MSTest settings): filters or skipping added, timeouts loosened.
-  - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
-  - Xping's own step, when Xping still runs: `.xping.yml` policy lowered (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
-- In: category `pipeline`, default warn; the message quotes the changed line.
+- In: diff-only, a fixed list of patterns per file type, compared structurally (YAML, XML, JSON trees), so reformatting fires nothing:
+  - Pipeline YAML (GitHub workflows and composite actions, `.gitlab-ci.yml` with same-file `extends`, `azure-pipelines.yml` and templates): `continue-on-error`, `allow_failure`, `continueOnError` added on a test step or its job; `|| true` or other exit-code masking; a test step disabled by a literal-false condition; a test filter added (changed: `medium`, ceiling `info`; removed: silent); skip and ignore-failure flags; a test step removed; a workflow that no longer runs on pull requests. A test step is one running a listed runner (`dotnet test`, `pytest`, `npm test`, `mvn test`, `go test`, …) or `xping check`; `xping capture --` is transparent.
+  - Test config (`*.runsettings`, `xunit.runner.json`, `testconfig.json`): filters added, timeouts loosened, "fail on …" settings turned off.
+  - Build files (MSBuild projects and props, `.sln`/`.slnx`/`.slnf`): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from every changed solution.
+  - `.xping.yml`: policy lowered, a `path` suppression added, `analysis.tests` or `analysis.snapshots` narrowed (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself none of these has effect until merged (Spec 005 §10); XP010 makes the change visible.
+  - A pipeline whose head no longer parses while its base had test steps.
+- In: category `pipeline`, default warn; the message quotes the changed line. One finding per pattern and changed line per file.
 - In: update the rule's guide (`Xping.Core/Rules/Guides/XP010.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
-- Out: understanding arbitrary scripts; anything beyond the listed patterns.
+- Out: understanding arbitrary scripts; parents and templates in other files; conditions other than literal false; other ecosystems' test configs (Specs 072–074); anything beyond the listed patterns.
+- Detailed spec: [`user-facing/086-xp010-pipeline-weakened.md`](user-facing/086-xp010-pipeline-weakened.md). `PipelineWeakenedRule` in `Xping.Core/Rules/PipelineWeakened`, with its own YAML reader (anchors, merge keys, an expansion limit). No new diagnostic. Adds `PolicyEngine.Decide` (Spec 019) and `FileClassifier.BuiltInRole` (Spec 011); updates Specs 004 (discriminator, ceiling) and 085.
 
 ### Dependencies
-004, 005, 011 (file classification: pipeline and test-config files).
+004, 005, 011 (file classification: pipeline and test-config files), 018 (rule list), 019 (`Decide`), 046 (guide).
 
 ### Architectural decisions
 - Pattern table per file type, reviewable like the assertion table (Q9); YAML and XML parsing, no Roslyn. Can be built in parallel with the C# rules.
