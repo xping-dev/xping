@@ -79,7 +79,7 @@ Still in `git`: `BaseFreshness.Read` (§7.1) for `inputs.base.fetchedAt`. A fail
 
 ### 4.3 Uncommitted changes
 
-`inputs.head.workingTree` (Spec 007 §3.2) is `true` when the change set holds an untracked test file, or `git diff --quiet HEAD --` exits 1 (a tracked file differs from `HEAD` in the index or the working tree). Spec 011 computes it in `Load` as `ChangeSet.HasUncommitted` (a field added to Spec 011 §10). With `GIT_OPTIONAL_LOCKS=0` the index is not rewritten.
+`inputs.head.workingTree` (Spec 007 §3.2) is `true` when the change set holds an untracked test file, or `git diff --quiet --ignore-submodules=all HEAD --` exits 1 (a tracked file differs from `HEAD` in the index or the working tree). Submodules are ignored because Spec 011 drops gitlinks: a dirty submodule is nothing the check analyzed. Spec 011 computes it in `Load` as `ChangeSet.HasUncommitted` (a field added to Spec 011 §10). With `GIT_OPTIONAL_LOCKS=0` the index is not rewritten.
 
 ### 4.4 Results (`import`, `analysis`)
 
@@ -122,7 +122,7 @@ The `history` section comes from the base side (M), as in CI.
 git fetch origin +refs/heads/<ref>:refs/remotes/origin/<ref>
 ```
 
-not `git fetch origin <ref>`. A developer who keeps the history branch out of normal fetches with a negative refspec (`^refs/heads/xping-history`, Q15) gets no remote-tracking update from the short form: git updates `refs/remotes/origin/<ref>` from a named fetch only when the configured refspec maps it. The full refspec works with or without the exclusion. The `+` allows the update after compaction rewrites the tip (Spec 041).
+not `git fetch origin <ref>`. The short form updates `refs/remotes/origin/<ref>` only when the remote's configured fetch refspec maps that branch, which a `--single-branch` or narrowed clone doesn't. The full refspec names the destination, so it works whatever the configuration, Q15's negative refspec included. The `+` allows the update after compaction rewrites the tip (Spec 041).
 
 **Which CI environment.** A laptop key never equals a CI key (Spec 024 §4.3). XP002 compares with every environment (Spec 029 §7.1); XP005 cites the one Spec 032 §6.1 picks, `ownEnvironment: false`. The slowdown factor is never computed: the laptop key has no baselines (Spec 024 §9.3).
 
@@ -163,15 +163,18 @@ Then the `--format` reporter, as Spec 038 §4.9. No posting stage, no comment, n
 
 An agent edits a test, then runs `check --local` without re-running the tests. The results then describe code that no longer exists. `ResultFreshness.Check` warns:
 
-1. **Latest result time**: the newest end (`endedAt`, else `startedAt`) among `TestRun.Sessions`. No session has a time (a JUnit file without timestamps): no check, and one verbose log line says so.
-2. **Newest edit**: for each file in the change set with a head side, role `Test` or `Production`, in an analyzed language (Spec 011 §6.2), its modification time on disk (`lstat`; a symlink is skipped). Production code counts too: a fix to the class under test after the run also makes XP005's failures stale. Other files (docs, config) don't.
-3. Any edit later than the latest result time → one XPD054 (warning), naming the newest edited file, how many more there are, and the latest result time:
+1. **Edits**: each file in the change set with a head side, role `Test` or `Production`, in an analyzed language (Spec 011 §6.2), with its modification time on disk (`lstat`). A symlink, or a file missing on disk (a sparse checkout, deleted but not staged), is skipped, as in Spec 012 §9.2. A stat that fails for another reason skips the file with a verbose log line; it never stops the check. Production code counts too: a fix to the class under test after the run also makes XP005's failures stale. Other files (docs, config) don't.
+2. **The time each edit is compared with.** A session's end is its `endedAt`, else `startedAt`; sessions without either are left out.
+   - A `Test` file that some session ran tests from (an execution whose `identity.source.file` is the path): the newest end among those sessions. A quick re-run of that file's project (Spec 022 §7.2's chain) makes it fresh.
+   - Any other edited file (production code, a test file no session names, results without source paths such as most JUnit): the **oldest** end among the sessions. Every project may depend on it, and Spec 022 §7.2 keeps older sessions for projects a re-run didn't cover.
+   - No session has a time (a JUnit file without timestamps): no check, and one verbose log line says so.
+3. Any edit later than its compared time → one XPD054 (warning), naming the edited file with the newest time, how many more there are, and the time it was compared with:
 
-   ``Results predate your changes: `tests/CartTests.cs` (and 2 other files) changed after the latest test run ended (2026-12-02T13:55:10Z). Re-run the tests, then check again.``
+   ``Results predate your changes: `tests/CartTests.cs` (and 2 other files) changed after the test run that covers it ended (2026-12-02T13:55:10Z). Re-run the tests, then check again.``
 
 A warning, never an exit code: the diff rules don't use results, and XP005 is `info`. No results at all gives no XPD054; "Results: none." already says it.
 
-Modification times, not commit times, because uncommitted edits have no commit. A `git checkout` or `git pull` that rewrites a changed file sets its time too, which is right: results from before a branch switch are from another branch. The newest edit is compared with the newest end, not the run's start, so a quick re-run of one project (Spec 022 §7.2's chain) doesn't warn about edits made before that re-run.
+Modification times, not commit times, because uncommitted edits have no commit. A `git checkout` or `git pull` that rewrites a changed file sets its time too, which is right: results from before a branch switch are from another branch. Ends, not starts, are compared: a file saved while its tests ran is most likely already built into them, and comparing with starts would warn on every edit-and-run loop.
 
 ## 7. The base's age
 
@@ -179,8 +182,8 @@ Modification times, not commit times, because uncommitted edits have no commit. 
 
 A stale `origin/<default>` widens the diff with commits other people have since merged. The output says how old the local copy is, so the user knows to fetch. `BaseFreshness.Read(git, repoRoot, baseInput)`:
 
-1. The base input's full ref name: `git rev-parse --symbolic-full-name --end-of-options <input>`. Only a remote-tracking ref (`refs/remotes/<remote>/<branch>`) has an age; a SHA, a tag or a local branch gives none.
-2. **Reflog**: the time of the ref's newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`). Git writes one whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos).
+1. The base input's full ref name: `git rev-parse --verify --symbolic-full-name --end-of-options <input>` (without `--verify`, git echoes `--end-of-options` as a line of its own). Only a remote-tracking ref (`refs/remotes/<remote>/<branch>`) has an age; a SHA, a tag or a local branch gives none.
+2. **Reflog**: the time of the newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`) of the ref, and of `refs/remotes/<remote>/HEAD` when that points to it. Git writes an entry whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos). `git clone` logs only `origin/HEAD`, so the second ref gives a fresh clone its age.
 3. **`FETCH_HEAD`**: a fetch that found nothing new writes no reflog entry, but it rewrites `FETCH_HEAD` (`git rev-parse --git-path FETCH_HEAD`). Its modification time counts when one of its lines ends `branch '<branch>' of <url>` for the ref's branch. A later `git fetch origin xping-history` lists only that branch, so it doesn't make `main` look fresh.
 4. `fetchedAt` is the later of the two, UTC, ISO 8601 with `Z`, second precision. Neither → absent.
 
@@ -202,7 +205,7 @@ No `fetchedAt` or no `timing`: the parenthesis is left out. The age never adds a
 
 ### 7.3 Determinism
 
-`fetchedAt` is a fact of the repository, like M, so it stays in the result and in `CheckResultJson.ForComparison`. End-to-end tests pin it: `TempGitRepo` creates remote-tracking refs with a fixed `GIT_COMMITTER_DATE` (git stamps reflog entries with the committer date) and no `FETCH_HEAD`.
+`fetchedAt` is a fact of the repository, like M, so it stays in the result and in `CheckResultJson.ForComparison`. It is the one `inputs` field a fetch that brings nothing new can change; Spec 007 §3.1 names it beside `timing`. End-to-end tests pin it: `TempGitRepo` creates remote-tracking refs with a fixed `GIT_COMMITTER_DATE` (git stamps reflog entries with the committer date) and no `FETCH_HEAD`.
 
 ## 8. Exit codes
 
@@ -252,7 +255,7 @@ internal static class ResultFreshness
     public static Diagnostic? Check(TestRun run, IReadOnlyList<ChangedFileTime> edits);
 }
 
-internal sealed record ChangedFileTime(string Path, DateTimeOffset Modified);
+internal sealed record ChangedFileTime(string Path, bool IsTest, DateTimeOffset Modified);  // IsTest: role Test (§6 step 2)
 ```
 
 ```csharp
@@ -277,7 +280,7 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 | Store vs capture group | One of them, the newer by the rule in §4.4; Spec 080 confirms. |
 | History refresh command | The full refspec (§4.5), which works with Q15's negative refspec. |
 | Missing local history | Info XPD055 with the fetch command (§9), not a warning. |
-| Staleness reference times | File modification times against the newest result end (§6). Tests and production code in analyzed languages count. |
+| Staleness reference times | File modification times (§6). A test file against the newest end of the sessions that ran it; anything else against the oldest end. Tests and production code in analyzed languages count. |
 | Base age source | The ref's newest reflog entry or a `FETCH_HEAD` that lists its branch, whichever is later (§7.1). A new optional field `inputs.base.fetchedAt`, so agents see it too. |
 | CI-only options with `--local` | Parse errors (§3), not ignored. |
 | `--agent` in CI | Not allowed (§3): CI authorship is Spec 050's. |
@@ -287,7 +290,7 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 
 ### 12.1 Unit (`Xping.Cli.Tests/Check`)
 
-- `ResultFreshness`: `AnEditAfterTheLatestEndWarns` / `AnEditBeforeTheLatestEndIsFresh` / `NoSessionTimeMeansNoCheck` / `NoResultsMeansNoWarning` / `OnlyTestAndProductionFilesInAnalyzedLanguagesCount` / `TheMessageNamesTheNewestFileAndTheCount`
+- `ResultFreshness`: `AnEditAfterTheLatestEndWarns` / `AnEditBeforeTheLatestEndIsFresh` / `ARerunOfAnotherProjectDoesNotHideAStaleTest` / `ARerunOfTheTestsOwnProjectMakesItFresh` / `AProductionEditIsComparedWithTheOldestEnd` / `AFileMissingOnDiskIsSkipped` / `NoSessionTimeMeansNoCheck` / `NoResultsMeansNoWarning` / `OnlyTestAndProductionFilesInAnalyzedLanguagesCount` / `TheMessageNamesTheNewestFileAndTheCount`
 - `CliCombinations`: `ProviderEnvAndNoCommentWithLocalExit64` / `AgentWithoutLocalExits64`
 - In `Xping.Reporters.Tests/Text`: `TheLocalLineShowsTheBaseAge` (each row of §7.2) / `NoFetchedAtLeavesTheAgeOut`
 
@@ -313,7 +316,8 @@ Then:
 - `AgentAppliesTheOverlay` (`policy.applied: agent`, signal `agentFlag`)
 - `Problem3Locally`: Spec 032 §13.2's fixture through the command → Spec 007's `problem3-triage.json` through `ForComparison`.
 - `ABlobMissingFromAPartialCloneIsXPD042`
-- `FetchedAtComesFromTheReflogOrFetchHead` (no reflog, reflog only, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch only)
+- `FetchedAtComesFromTheReflogOrFetchHead` (no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch only)
+- `ADirtySubmoduleIsNotAnUncommittedChange`
 - `CheckLocalInACiJobReadsNoProvider` (GitHub variables set; the result has no `provider` and the fake adapter was never called)
 - `NothingIsWritten` (the repo's refs, index and `.xping/` are byte-for-byte the same after the run)
 - `TheSameInputsGiveTheSameBytes`
@@ -327,7 +331,7 @@ Then:
 | `Xping.Core/Changes` | `ChangeSet.HasUncommitted` (§4.3). |
 | `Xping.Core/Results`, `Xping.Reporters/Json` | `FetchedAt` on the base part of `CheckInputs`; the writer and reader (Spec 007). |
 | `schema/check-result.schema.json` | `inputs.base.fetchedAt` (string, `date-time`). |
-| `samples/check-results/problem3-triage.json` | Gains `base.fetchedAt` and `head.workingTree: true`, so both are in a golden. |
+| `samples/check-results/problem3-triage.json`, `problem3-triage.txt` | The JSON gains `base.fetchedAt` and `head.workingTree: true`, so both are in a golden; its text twin (Spec 034 §9) gains line 1's age and `plus uncommitted changes`. |
 | `Xping.Reporters/Text` | Line 1's age (§7.2). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD054, XPD055. |
 | `docs/reference/exit-codes.md` | The local rows of §8 beside Spec 038's section. |
@@ -353,7 +357,7 @@ No new package or exit code.
 ## 15. Conflicts found while writing this spec
 
 - **Spec 034 §15 left the base's age to this spec.** `inputs.base.fetchedAt` (§7.1) and line 1's parenthesis (§7.2). Spec 007 §3.2 and Spec 034 §6.1 updated.
-- **The breakdown's refresh command `git fetch origin xping-history`** doesn't update `refs/remotes/origin/xping-history` when Q15's negative refspec excludes it. The full refspec instead (§4.5), in XPD055. Breakdown updated.
+- **The breakdown's refresh command `git fetch origin xping-history`** updates `refs/remotes/origin/xping-history` only when the remote's fetch refspec maps the branch (not in a single-branch clone). The full refspec instead (§4.5), in XPD055. Breakdown updated.
 - **Spec 026 §5.5 makes a missing local ref "no history" with no diagnostic, while its §9 gave XPD042 a "local, ref missing" hint.** The breakdown asks for a note. A missing local ref is XPD055 (info); XPD042 keeps only real read failures. Spec 026 §5.5 and §9 updated.
 - **Spec 022's `StoreSelection.LatestEnd`** was meant for this spec's warning, but `ResultReader` hides the selection, and `--results` files need the same check. The check reads the newest end from `TestRun.Sessions` (§6). `LatestEnd` removed from Spec 022 §3.
 - **Spec 038 §4.4 reads config `results`.** Locally it isn't read (§4.4). Spec 005 §10's `results` row notes it.

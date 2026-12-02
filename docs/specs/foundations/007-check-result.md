@@ -63,7 +63,7 @@ Properties are written in the order listed in this section. `schemaVersion` is f
 | `findings` | array | Findings after policy, not suppressed, level `info`, `warn` or `block` (findings at `off` are dropped by Spec 019 and aren't written). Order: §8. |
 | `suppressed` | array | Suppressed findings (§4.3). Kept, never silent (Spec 019). |
 | `diagnostics` | array | §3.3. |
-| `timing` | object | §3.4. With `producer.version`, the only field that differs between two runs over the same inputs. |
+| `timing` | object | §3.4. With `producer.version`, the only field that differs between two runs over the same inputs. `inputs.base.fetchedAt` (Spec 039 §7.3) is part of the inputs: a fetch that brings nothing new can still change it. |
 
 ### 3.2 `inputs`
 

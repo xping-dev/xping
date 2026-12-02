@@ -238,7 +238,7 @@ Update `samples/README.md`.
 | Unreadable store files | XPD033 warning, skipped (§7). An explicit file is still an error (§8). |
 | Store root | Nearest `.git` beats a solution file (§6), so the SDK and the CLI agree. |
 | Discovery default | Only the store is discovered; result files must be named (§8). |
-| `.xping/capture/` | Not a store; Spec 080 and Spec 039 (§7.2). |
+| `.xping/capture/` | Not a store; Spec 080 and Spec 039 (§4.4). |
 | New codes | XPD033, XPD034, XPD035 (§10). |
 | CI attempts | Same run id, attempt at most the context's, a later attempt supersedes an earlier one only for the same environment key and (assembly, target); the file's attempt is kept for this run (§7.1, §5). |
 | Run-less sessions in CI | Read by the local rule only when nothing matches the run, with XPD035 (§7.1). |
