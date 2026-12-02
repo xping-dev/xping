@@ -102,7 +102,7 @@ Spec 008 §3.2 holds, with one change. GitLab child pipelines (`trigger: include
 | `CI_MERGE_REQUEST_IID` otherwise | `PullRequest` |
 | anything else | `Other` |
 
-Both MR kinds never write history, so the change can only add a diff, never a write. A child without MR variables stays `Other` and never writes: its variables can't say what its parent was (a push, a schedule, a multi-project downstream, an external GitHub PR whose branch may be named `main`), and reading it as `Push` would let some of those write default-branch history. Such teams run `record` in the parent pipeline over the children's session files (`needs:pipeline:job`), which `docs/reference/ci.md` (Spec 043) says; open point in §15. A branch pipeline of a branch with an open MR stays `Push`: `CI_OPEN_MERGE_REQUESTS` may list several MRs and isn't read.
+Both MR kinds never write history, so the change can only add a diff, never a write. A child without MR variables stays `Other` and never writes: its variables can't say what its parent was (a push, a schedule, a multi-project downstream, an external GitHub PR whose branch may be named `main`), and reading it as `Push` would let some of those write default-branch history. So a team whose default-branch tests run only in child pipelines records no history today; open point in §15. A branch pipeline of a branch with an open MR stays `Push`: `CI_OPEN_MERGE_REQUESTS` may list several MRs and isn't read.
 
 ### 4.2 MR title and description
 
@@ -287,7 +287,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 
 - **A long description loses its tail.** A claim (Q28) after 2 700 characters is missed; the finding's level never depends on a claim. Open point: read the full text with the job token (`GET /projects/:id/merge_requests/:iid`, allowed for it) when the flag says it was cut. One call, only then; it would make the job token an API credential, which §6 keeps it from today.
 - **Fast-forward merge trains** keep Spec 011 §16's risk (earlier cars' changes in a car's diff) until §10 item 6 finds a base that excludes them.
-- **Default-branch child pipelines record no history** (§4.1): a team whose tests run only in children must add a `record` job to the parent. Open point: read such children as `Push` when the parent's source can be proven (no variable says it today).
+- **Default-branch child pipelines record no history** (§4.1): a team whose default-branch tests run only in children has no history (`check` still runs on MRs, without baselines). Open point: read such children as `Push` when the parent's source can be proven (no variable says it today).
 - **Children share keys.** A child and its parent (or two children) with a job of the same name share an environment key (Spec 024 §5.2); `--env` separates them. MR children only read baselines, so nothing is written under the shared key by this spec.
 - **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. Spec 043 §17 says so.
 - **PowerShell and dash-only jobs can mask a test failure with a pipe** unseen by XP010 (§4.5).
