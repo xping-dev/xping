@@ -42,7 +42,7 @@ A run mode can be added later without breaking anything (an optional input); not
 
 | Input | Required | Default | |
 |---|---|---|---|
-| `version` | yes | | Exact SemVer 2.0 version of the CLI without `v` or build metadata: `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`. No `latest`, no ranges: the version is pinned in the workflow, and Dependabot or `init` changes it in a reviewed commit. |
+| `version` | yes | | Exact version of the CLI without `v` or build metadata, matching `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$` (the shape of `release.yml`'s tags; looser than SemVer's grammar, which is harmless: a version with no release fails at the download). No `latest`, no ranges: the version is pinned in the workflow, and Dependabot or `init` changes it in a reviewed commit. |
 | `token` | no | `${{ github.token }}` | Token `gh` uses for the release download and the attestation lookup (§4). Read-only use; never passed to the CLI. |
 
 | Output | |
@@ -72,8 +72,8 @@ Tools the runner needs: `bash`, `gh`, `tar` (Linux, macOS) or `pwsh` (Windows), 
 The steps, in order. Each failure stops the step with §6's message; nothing later runs. Specs 057 and 058 follow the same contract with their own tools (§11).
 
 1. **Inputs and tools.** `version` matches §3.2's pattern; the runner is in §3.3; `gh` is on `PATH` and reports at least the minimum version.
-2. **Fresh folder.** `mktemp -d "$RUNNER_TEMP/xping-XXXXXX"`. Never a shared or earlier folder: a self-hosted runner's leftovers are not trusted. No `actions/cache` or tool cache either, so no earlier job (a PR's included) can plant a binary for a later one. The cost is one download per job, about the size of one archive; GitHub's release download count then roughly tracks CI runs, the public adoption signal of pre-spec §11.10.
-3. **Download.** `gh release download "v$VERSION" --repo xping-dev/xping --pattern "<archive>" --pattern SHA256SUMS --dir "<folder>"`, with `GH_TOKEN` from `token` and `GH_HOST=github.com`, so a runner's `GH_HOST` or `GH_REPO` can't point it elsewhere. No release or no such asset: fail.
+2. **Fresh folder.** `mktemp -d "$RUNNER_TEMP/xping-XXXXXX"`. Never a shared or earlier folder: a self-hosted runner's leftovers are not trusted. No `actions/cache` or tool cache either, so no earlier job can leave an `xping` binary for a later one. `gh`'s own state goes there too: the step sets `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` to subfolders of this folder, so its config and the Sigstore trust-root cache are neither read from nor left in the runner's home. The cost is one download per job, about the size of one archive; GitHub's release download count then roughly tracks CI runs, the public adoption signal of pre-spec §11.10.
+3. **Download.** `gh release download "v$VERSION" --repo xping-dev/xping --pattern "<archive>" --pattern SHA256SUMS --dir "<folder>"`, with `GH_TOKEN` from `token` and `GH_HOST=github.com`, so a runner's `GH_HOST` or `GH_REPO` can't point it elsewhere. No release: `gh` fails. `gh` exits 0 when at least one pattern matched, so the step then checks that both `<archive>` and `SHA256SUMS` exist in the folder; a missing one is the same download failure (§6), naming the missing file.
 4. **Checksum.** `SHA256SUMS` lists every release file, one per line; exactly one line must have `<archive>` as its name field (`<64 lowercase hex>  <archive>`), other lines are ignored; the archive's SHA-256 (`sha256sum`, else `shasum -a 256`) must equal it. This catches a corrupt or truncated download with a clear message. It doesn't prove origin: both files come from the same release.
 5. **Provenance.** The proof of origin:
    ```sh
@@ -86,10 +86,10 @@ The steps, in order. Each failure stops the step with §6's message; nothing lat
    ```
    It finds the SLSA build provenance attestation that `release.yml` made for the archive's digest (`actions/attest-build-provenance` with `subject-checksums`) and checks it was signed for that workflow, at that tag, on a GitHub-hosted runner. An archive uploaded by hand, built by another workflow, built from another tag or on a self-hosted runner fails. The identity is the one `docs/reference/verifying-releases.md` gives for cosign *(expected: the flag set is accepted together; phase 1 confirms against `gh`'s docs and §9's tests)*. `gh`, not cosign: `gh` is on every hosted runner and verifies the same Sigstore-backed attestation, with no extra download (migration plan, Phase 5 deviation).
 6. **Extract.** Only the binary entry (`xping`, or `xping.exe` from the zip), into `<folder>/bin`. Not `LICENSE` or `README.md`, and never every entry: a verified archive is trusted, but naming the one entry costs nothing and leaves no path a crafted entry could reach. `tar -xzf <archive> -C <folder>/bin xping`; on Windows a `pwsh` one-liner that opens the zip with `System.IO.Compression.ZipFile` and extracts the `xping.exe` entry alone.
-7. **Self-check.** `<folder>/bin/xping --version`, with one trailing `\r` removed (the Windows binary may end lines with CRLF), must print exactly `$VERSION` (`release.yml`'s smoke test checks the same on Linux and macOS only; §9's `windows-latest` job is the first check on Windows). This catches a binary that doesn't run on this runner (musl, wrong architecture) before a later step fails less clearly.
+7. **Self-check.** `<folder>/bin/xping --version`, with one trailing `\r` removed (the Windows binary may end lines with CRLF), must print exactly `$VERSION` (`release.yml`'s smoke test checks the same for linux-x64 and osx-arm64 only; §9's `windows-latest` and `ubuntu-24.04-arm` jobs are the first run of the win-x64 and linux-arm64 builds). This catches a binary that doesn't run on this runner (musl, wrong architecture) before a later step fails less clearly.
 8. **Publish.** Append `<folder>/bin` to `$GITHUB_PATH`; write the outputs `version` and `path`; print one line: `xping <version> installed and verified (<archive>, sha256 <digest>)`.
 
-What the install step never does: run anything from the archive before step 7, read the workspace or any repository file, write outside `$RUNNER_TEMP` except the two `GITHUB_*` files, call any host other than §12 O1's list, or send anything about the repository or job.
+What the install step never does: run anything from the archive before step 7, read the workspace or any repository file, write outside `$RUNNER_TEMP` except the two `GITHUB_*` files (`gh`'s config and cache included, step 2), call any host other than §12 O1's list, or send anything about the repository or job.
 
 ## 5. Threat model
 
@@ -98,7 +98,7 @@ What the install step never does: run anything from the archive before step 7, r
 | A tampered or substituted archive in the release (a stolen maintainer token uploads a new asset) | Provenance bound to `release.yml` at `refs/tags/v<version>` on a hosted runner (§4 step 5). A hand upload has no such attestation. Immutable releases on `xping-dev/xping` (§8.2) also stop asset swaps and tag moves after publishing. |
 | A moved tag or a re-cut release | `--source-ref` binds the attestation to the tag; immutable releases forbid moving it. A re-cut from another commit at the same tag needs the release workflow itself to run again, which only a maintainer with the `release` environment can. |
 | A compromised action (`xping-dev/action` itself) | Users pin it by commit SHA (`init` writes the SHA, Spec 043 §7.6). The action's repository is protected like the CLI's (§8.1); its releases are immutable. |
-| An earlier job or step plants a binary | Fresh `mktemp` folder, no cache (§4 step 2). Within one job, steps before the install can change `PATH` or `gh`; the templates put the install right after checkout and before any step that runs repository code (§7). After the install, a later step in the same job can replace the binary; in `init`'s layout only the test job runs repository code after the install, and the writer credential and the comment token never share a job with it (Spec 043 §7.1). |
+| An earlier job or step plants a binary | Fresh `mktemp` folder, no cache (§4 step 2). The checking tools (`gh`, `tar`, `sha256sum`/`shasum`, `pwsh`, `bash`) are the runner's and are trusted, not verified: an install can't be safer than the runner it runs on. A persistent self-hosted runner that also runs PR jobs lets PR code replace them, so such runners are outside this model; the README recommends GitHub-hosted or ephemeral runners for `record` and `compact`, the jobs that hold the writer credential. Within one job, steps before the install can change `PATH` or `gh`; the templates put the install right after checkout and before any step that runs repository code (§7). After the install, a later step in the same job can replace the binary; in `init`'s layout only the test job runs repository code after the install, and the writer credential and the comment token never share a job with it (Spec 043 §7.1). |
 | Input injection | Inputs via `env:` only (§3.2); `version` shape-checked before use; archive names built from the fixed table (§3.3). |
 | The token leaks | It goes to `gh` only, as `GH_TOKEN` in the install step's env; never to `$GITHUB_ENV`, the CLI or the log. The calls need no permission on a public repository; a job with `permissions: {}` installs *(expected)*. In the relay's privileged job (Spec 051 §7.2) the token has `pull-requests: write`, which `gh` doesn't use for these reads. |
 | Zip slip, oversized entries | One named entry extracted (§4 step 6), after verification. |
@@ -117,7 +117,7 @@ Each is a failed step: an `::error title=xping install::<message>` annotation, t
 | No `SHA256SUMS` line for the archive, several, or digest differs | `<archive> does not match SHA256SUMS of v<version>; the download is corrupt. Re-run the job.` |
 | Attestation fails | `<archive> has no valid build provenance from xping-dev/xping's release workflow at v<version>. Do not use it; report it at https://github.com/xping-dev/xping/security.` |
 | No binary entry | `<archive> has no <xping or xping.exe> entry.` |
-| `--version` fails or differs | `The installed xping did not report version <version> (<output or exit code>). On Linux, Xping needs glibc; Alpine containers are not supported.` |
+| `--version` fails or differs | `The installed xping did not report version <version>; its output is in the log above. On Linux, Xping needs glibc; Alpine containers are not supported.` The binary's output and exit code are printed as plain log lines before the annotation, never inside it. |
 
 `gh`'s own message is included only for the download, where it says which asset or release is missing; it holds no secret. The attestation failure keeps `gh`'s output in the log above the annotation.
 
@@ -165,6 +165,7 @@ Rules the templates follow and the README states:
 - **Install, 4 OSes** (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, `macos-latest`): the action with `uses: ./`, then a separate step checks `xping --version` from `PATH` and both outputs.
 - **No permissions:** the install in a job with `permissions: {}` (§5).
 - **Bad inputs fail** (`continue-on-error`, then the outcome is checked): `version: latest`, `version: v2.0.0`, `version: 2.0`, `version: '2.0.0; id'`, and `version: 0.0.0` (no such release).
+- **Missing archive:** `install.sh`'s download check on a folder holding only `SHA256SUMS` fails with the download message, not the checksum one.
 - **Tamper tests** with `verify.sh` on a downloaded archive: one byte flipped (checksum fails); one byte flipped and `SHA256SUMS` rewritten to match (checksum passes, provenance fails). Both must fail, and the second must fail in the provenance step.
 - **No outbound surprise** (Linux): the install runs under `strace -f -e trace=connect` *(or an equivalent recorded in §13)*, and the connected hosts resolve to §12 O1's list. Informational in phase 1, recorded in §13; a required check only if it proves stable.
 
@@ -219,7 +220,7 @@ Risks:
 
 - **The release becomes a dependency of every CI run.** A GitHub outage or a missing release fails the job before tests run. Accepted: GitHub is already the CI; a team that wants independence installs the `dotnet tool` or the image.
 - **`gh` behaviour changes.** A `gh` update could change `attestation verify`'s flags. The minimum version and the weekly smoke test (§9) catch it.
-- **Self-hosted runners** may lack `gh` or have an old one; §6 says what to install.
+- **Self-hosted runners** may lack `gh` or have an old one; §6 says what to install. A persistent one shared with PR jobs can have its tools replaced (§5).
 - **A binary replaced later in the same job** (§5). Inherent to any install step; the job layout keeps credentials away from such jobs.
 - **Smoke test needs a release.** Until `v2.0.0-alpha.1` exists, §9 can't run; phase 2 waits for it.
 
