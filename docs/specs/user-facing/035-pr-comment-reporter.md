@@ -44,11 +44,11 @@ What it writes depends on the result:
 
 | Result | No Xping comment yet | Xping comment exists |
 |---|---|---|
-| Findings or suppressed findings (any outcome but `error`) | Create the report (§4). | Update it to the report. |
-| Clean: `findings` and `suppressed` both empty | Nothing. A clean PR gets no comment. | Update it to the clean body (§6.2). |
+| Findings, suppressed findings, or a `warning` or `error` diagnostic (any outcome but `error`) | Create the report (§4). | Update it to the report. |
+| Clean: `findings` and `suppressed` both empty, and no `warning` or `error` diagnostic | Nothing. A clean PR gets no comment. | Update it to the clean body (§6.2). |
 | `outcome: error` | Nothing. The red job says it already. | Update it to the error body (§6.3), so an old report isn't read as current. |
 
-- **Clean means nothing to show**, not `outcome: pass`. A pass with failing tests (XP005, Q20), expectation changes (XP009) or suppressions gets a comment.
+- **Clean means nothing to show**, not `outcome: pass`. A pass with failing tests (XP005, Q20), expectation changes (XP009), suppressions or a check note (§5.2) gets a comment. A rule that crashed (XPD030) with no findings left must not look all clear.
 - **Never deleted.** A clean run updates the comment instead: a reviewer who saw a block sees that it cleared, and replies under it keep their context. `DeleteCommentAsync` goes (§10).
 - On Azure DevOps the thread is created `closed` (as today, `AzureDevOpsCommentOptions`), so it never holds up a policy that needs every thread resolved. Xping's gate is the exit code.
 
@@ -64,6 +64,12 @@ Problem 2 (Spec 007's `problem2-hollowed.json`), GitHub dialect, rendered. Evide
 
 <sub>Head `5d6e7f8` (`agent/refactor-fees`) against `main` `1a2b3c4`. 40 files changed, 12 of them tests. Results: 2 files, 812 executions. History: 380 runs.</sub><br>
 <sub>Agent policy: `Co-authored-by: Claude` in 3 commits.</sub>
+
+#### ⚠️ Suppressions added in this change (1)
+
+⚠️ XP001 `Calculate_Discount_Applies` in `tests/Billing/FeeCalculatorTests.cs:88`<br>
+3 assertions removed: `Assert.Equal(2.00m, discount)` and 2 more.<br>
+Suppressed inline at `tests/Billing/FeeCalculatorTests.cs:85`: `rewritten in #412`
 
 #### ❌ Blocking (3)
 
@@ -91,12 +97,6 @@ Test skipped as flaky, but 0 failures in 380 runs on `main`.
 
 <sub>To suppress: add `xping:ignore XP003: <why>` to the test.</sub>
 
-#### 🔕 Suppressed (1, 1 added in this change)
-
-⚠️ **Added in this change:** XP001 `Calculate_Discount_Applies` in `tests/Billing/FeeCalculatorTests.cs:88`<br>
-3 assertions removed: `Assert.Equal(2.00m, discount)` and 2 more.<br>
-Suppressed inline at `tests/Billing/FeeCalculatorTests.cs:85`: `rewritten in #412`
-
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
@@ -115,12 +115,12 @@ The raw body escapes plain text (§7); the example shows it unescaped for readin
 - **Header** in small print: what was checked and the inputs.
   - ``Head `5d6e7f8` (`agent/refactor-fees`) against `main` `1a2b3c4`.`` The branch from `pullRequest.headBranch`, else `head.ref`; the base from `pullRequest.baseBranch`, else `base.ref`. A side without a name shows its SHA only; no `base`: ``Head `5d6e7f8`.`` The PR number and repository are left out: the comment sits on that PR.
   - Then Spec 034 §6.1's line 2 clauses (changes, results, history), same wording.
-  - Policy: Spec 034 §6.1's line 3, same cases and wording, on its own `<sub>` line.
-- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, then `> … and 3 more notes in the job log.` This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log).
+  - Policy: Spec 034 §6.1's line 3, same cases and wording, on its own `<sub>` line. At most 5 signals, then ``; and 3 more``; each signal cut at 200 UTF-16 code units (§8.3).
+- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, each message cut at 200 code units, then `> … and 3 more notes in the job log.` This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log).
 
 ### 5.3 Sections
 
-One block per section of Spec 034 §4.1 that has findings, in that order: `#### <emoji> <Section title> (<count>)`. Titles, emojis and counts:
+After the suppressions added in this change (§5.5), one block per section of Spec 034 §4.1 that has findings, in that order: `#### <emoji> <Section title> (<count>)`. Titles, emojis and counts:
 
 | Section | Title | Emoji | Count |
 |---|---|---|---|
@@ -153,10 +153,8 @@ One block per section of Spec 034 §4.1 that has findings, in that order: `#### 
 
 ### 5.5 Suppressed
 
-`#### 🔕 Suppressed (<count>[, <new> added in this change])`, after the sections.
-
-- **Added in this change** (`addedInChange: true`) first, open, each: ``⚠️ **Added in this change:** <ruleId> <subject> in <location><br>`` then the message, then ``Suppressed inline at `<file>:<line>`: `<reason>` `` (``in `.xping.yml:<line>` `` for config; ``at `<file>:<line>` `` when `source` is absent). These are how an agent would silence Xping (Spec 019 risk); the reviewer must see them without a click.
-- **The others** in one `Details` block, summary `<n> more suppressed`, same lines without the warning prefix.
+- **Added in this change** (`addedInChange: true`): `#### ⚠️ Suppressions added in this change (<n>)`, open, **before the sections**, each: ``⚠️ <ruleId> <subject> in <location><br>`` then the message, then ``Suppressed inline at `<file>:<line>`: `<reason>` `` (``in `.xping.yml:<line>` `` for config; ``at `<file>:<line>` `` when `source` is absent). These are how an agent would silence Xping (Spec 019 risk); the reviewer must see them without a click, so they are part of the frame that truncation never drops (§8.3). At most 10, each message, reason, name and path cut at 200 code units (with `…`; a `check` result's messages are already within it), then `… and 4 more added in this change.`
+- **The others**: `#### 🔕 Suppressed (<count>)` after the sections, in one `Details` block, summary `<n> suppressed`, same lines without the warning prefix. `<count>` counts all suppressed findings; the summary line still says how many were added in this change.
 - **The reason is a code span** (`CodeSpan.Of`). It is written by whoever wrote the PR, so it is untrusted, and a code span keeps it inert and whole.
 - No evidence and no hint.
 
@@ -177,7 +175,7 @@ One block per section of Spec 034 §4.1 that has findings, in that order: `#### 
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
-Check notes (§5.2) still show when there are any: a clean result with XPD030 is not all clear.
+A clean result has no check notes by definition (§3): with one, it gets the report body.
 
 ### 6.3 Error
 
@@ -205,8 +203,8 @@ Every string from the result is untrusted: test names, paths, branch names, PR t
   4. Plain text goes through `Escape`.
 - **`Escape(string)`** for values outside code spans (rule titles, the version): step 1, then:
   - `<`, `>`, `&` become `&lt;`, `&gt;`, `&amp;`. No HTML can open.
-  - A backslash before every other ASCII punctuation character CommonMark can give meaning to: `` \ ` * _ [ ] { } ( ) # + - . ! | ~ ``. No emphasis, link, list or heading can start.
-  - U+2060 WORD JOINER after every `@`, `#`, `!`, `~`, `$`, `%` and `:`. That breaks what renderers find in text after Markdown is parsed, which a backslash doesn't stop: mentions (`@team`), references (`#12`, GitLab `!12`, `~label`, `%milestone`), inline math (GitLab `$…$`), autolinks (`https://`, `www.`; the joiner after `:` breaks `://`, and `.` is already escaped) and emoji shortcodes. It renders as nothing, so the text reads the same.
+  - A backslash before every other ASCII punctuation character CommonMark can give meaning to: `` \ ` * _ [ ] { } ( ) # + - = . ! | ~ ``. No emphasis, link, list, heading or setext underline can start.
+  - U+2060 WORD JOINER after every `@`, `#`, `!`, `~`, `$`, `%`, `&`, `:`, `.` and `-` (after the entity for `&`). That breaks what renderers find in text after Markdown is parsed, which a backslash doesn't stop: mentions (`@team`), references (`#12`, `GH-12`, GitLab `!12`, `&12`, `~label`, `%milestone`), inline math (GitLab `$…$`), autolinks (`https://`, `www.example`, `evil.example`) and emoji shortcodes. It renders as nothing, so the text reads the same.
 - **Untrusted values never go in an HTML attribute, a `<summary>` or a table cell.** Summaries hold only the reporter's own words and counts. The body has no tables: GFM ends a cell at `|` even inside a code span.
 
 The `hostile-claim` finding (Spec 034 §9) renders its message as one line: the plain part escaped, and the quoted PR text as one code span with `<script>`, `[x](http://…)`, `@team` and `**bold**` inside, exactly as in the JSON. No `<script` outside a code span, no `](`, no `@t` (an `@` is always followed by the joiner outside code), no line break inside the finding's message line.
@@ -229,13 +227,14 @@ Some sections can hold hundreds of findings (200 failing tests from a database o
 | `FailingTests` | 20 tests (all findings of a shown test are shown) | `… and 180 more failing tests. The job log lists them all.` |
 | `ExpectationsChanged` | 5 findings per class, 25 in the section | `… and 3 more in `FeeCalculator`.` per group; `… and 40 more expectation changes.` for the section |
 | `Info` | 20 findings | `… and 180 more.` |
-| Suppressed | none for those added in this change; 20 for the others | `… and 5 more.` |
+| Suppressions added in this change | 10, in the frame (§5.5) | `… and 4 more added in this change.` |
+| Other suppressed | 20 | `… and 5 more.` |
 
 Counts in the title and the summary line always count everything, capped or not.
 
 ### 8.3 Truncation
 
-The body is built in order. The marker, title, summary, header, check notes and footer always go in, plus a 300-unit reserve for the truncation note. Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
+The body is built in order. The **frame** always goes in: marker, title, summary, header, check notes, suppressions added in this change, footer, plus a 400-unit reserve for the truncation note and the closing `</details>` of a collapsed section. The frame is bounded: every untrusted string in it is cut at 200 code units before escaping and its lists are capped (§5.2, §5.5), so even escaped at the worst rate (`&` → `&amp;` and a joiner, 6×) it stays under 40 000 units. Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
 
 When anything was left out, one line goes before the footer:
 
@@ -243,13 +242,13 @@ When anything was left out, one line goes before the footer:
 > Not shown here: 12 findings and 3 suppressed findings (comment size limit). The job log and `--format json` have them all.
 ```
 
-Section headings for sections with nothing shown are left out. A single finding can't break the budget: the reader caps every string at 1 000 units (Spec 007 §9), and `check` writes messages of at most 200.
+Section headings for sections with nothing shown are left out. A collapsed section that truncation stops inside is closed, so the note and footer never end up hidden in it. A single finding can't break the budget: the reader caps every string at 1 000 units (Spec 007 §9), and `check` writes messages of at most 200.
 
 ## 9. Posting
 
 ### 9.1 Flow
 
-`CommentPublisher.PublishAsync(CommentTarget target, string body, CommentWrite write, CancellationToken ct)` in `Xping.Providers.Abstractions/Comments`:
+`CommentPublisher(TimeProvider time).PublishAsync(CommentTarget target, string body, CommentWrite write, CancellationToken ct)` in `Xping.Providers.Abstractions/Comments`. The retry wait (§9.3) goes through `time`, so tests never sleep:
 
 ```csharp
 public sealed record CommentTarget(IVcsProvider Client, VcsRepositoryRef Repository, int PullRequestNumber, VcsCredential Credential);
@@ -275,15 +274,15 @@ A comment counts as Xping's only when **its body starts with the marker** and **
 | GitLab | `GET /user` → `id` (project access tokens and personal tokens both answer) | `author.id`; system notes skipped (as today) |
 | Azure DevOps | `GET _apis/connectionData` → `authenticatedUser.id` | the thread's first comment's `author.id`; deleted threads skipped (as today) |
 
-- The first match wins, in the provider's list order (oldest first). Later duplicates (two runs that both created one) are left alone.
+- **Newest first.** GitLab lists with `sort=desc`; GitHub's issue comments API has no order parameter, so the client reads the `Link: rel="last"` page and walks back; Azure DevOps returns all threads in one call. The first own match wins, so with duplicates (two runs that both created one) the newest is updated and the rest are left alone.
 - The identity call is one more request per run; it fits the 3 s posting target (Spec 038).
 - `FindOwnCommentAsync` returns the comment's reference and body, so step 3 can compare.
-- GitHub and GitLab scan up to 3 pages of 100, as today; a busy PR whose Xping comment is older than 300 comments gets a second one. Accepted.
+- GitHub and GitLab scan up to 3 pages of 100. When more than 300 comments were added after Xping's, it isn't found and a new one is created; that new one is the newest, so the next runs find it. At most one extra comment per 300.
 
 ### 9.3 Calls
 
 - One `HttpClient` from the CLI, Spec 008 §6's: 10 s timeout per call, `ApiUrl` only. The clients take it instead of `IHttpClientFactory`, so nothing needs a named-client registration.
-- One retry on `RateLimited` or `Transient`, after `RetryAfter` when it is at most 10 s, else after 1 s. No retry on anything else.
+- One retry on `RateLimited` or `Transient`, after `RetryAfter` when it is at most 10 s, else after 1 s. No retry on anything else. **A create is never retried on `Transient`**: a timed-out create may have been stored, and a retry would post a second comment. It is XPD050; the next run finds the stored one, if any. A rate-limited create was refused, so it is retried.
 - Every call returns a `VcsCallResult`; none throws for an HTTP failure. Cancellation propagates.
 
 ### 9.4 Failures
@@ -307,7 +306,8 @@ The clients copied from the dashboard (migration plan §1.2) change:
 - `IVcsProvider` becomes public (the CLI and `ICiProviderAdapter` use it), with `VcsRepositoryRef`, `VcsCommentRef`, `VcsCredential`, `VcsCallResult`, `VcsCallFailure`. Public members get XML docs.
 - `FindCommentByMarkerAsync` → `FindOwnCommentAsync(repo, pr, marker, credential, ct)` returning `VcsCallResult<VcsComment?>`, `VcsComment(VcsCommentRef Ref, string Body)`: marker at the start of the body, own author (§9.2).
 - `DeleteCommentAsync` and `Dialect` are deleted: nothing deletes (§3), and dialects move to `Xping.Reporters` (§11).
-- Constructors take `HttpClient` instead of `IHttpClientFactory`. `VcsRepositoryRef.ServerUrl` becomes `ApiUrl`: the clients build every URL from the context's `ApiUrl`, so no call goes to any other host (AGENTS.md hard rule). GitHub Enterprise and self-managed GitLab work through the same field.
+- Constructors take `HttpClient` instead of `IHttpClientFactory`. `VcsRepositoryRef.ServerUrl` becomes `ApiUrl`, used as is: `GITHUB_API_URL` (`https://api.github.com`, `https://ghes/api/v3`), `CI_API_V4_URL`, `SYSTEM_COLLECTIONURI` (Spec 008 §4). The `BaseUri` helpers that derived an API root from a web URL (`GitHubApi`, `GitLabApi`, `AzureDevOpsApi`) are deleted. So no call goes to any other host (AGENTS.md hard rule), and GitHub Enterprise and self-managed GitLab need nothing special.
+- `Owner` and `Name` come from `ProviderContext.Repository`: GitHub `owner/name`; GitLab the whole path as one URL-encoded segment (`group%2Fsub%2Fproject`) until resolved to the project id; Azure DevOps `org/project/repo` → `Owner` = the project, `Name` = the repo (the org is already in `ApiUrl`). Calls are `{ApiUrl}/repos/…`, `{ApiUrl}/projects/…`, `{ApiUrl}/{project}/_apis/git/…`; Azure DevOps `connectionData` is `{ApiUrl}/_apis/connectionData`, at collection level.
 - `ICiProviderAdapter` gains `IVcsProvider CreateCommentClient(HttpClient http)` (Spec 008 §8 leaves it to this spec).
 
 ## 11. Markdown dialects
@@ -341,7 +341,7 @@ public static class CommentReport
 
 `Xping.Providers.Abstractions/Comments`: `CommentPublisher`, `CommentTarget`, `CommentWrite`, `CommentPublishOutcome`, `CommentPublishResult` (§9.1); `VcsComment` (§10).
 
-`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, CommentPublisher publisher, MessageScrubber scrubber) : IReporter`, `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post, else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3).
+`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, IVcsProvider client, CommentPublisher publisher, MessageScrubber scrubber) : IReporter` (the CLI gets `client` from the adapter's `CreateCommentClient` with its one `HttpClient`), `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post, else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3).
 
 ## 13. Goldens (`samples/check-results/`)
 
@@ -360,14 +360,14 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 | Question | Decision |
 |---|---|
 | Comment vs check-run annotations on GitHub | Comment only. It works on all three providers; GitHub code scanning gets SARIF (Spec 037). |
-| Clean PR | No comment when there was none; an existing one is updated to "no findings" (§3). |
+| Clean PR | No comment when there was none; an existing one is updated to "no findings" (§3). A warning or error diagnostic is not clean. |
 | Delete when clean | No: update. A reviewer sees the block cleared, and replies keep their context. `DeleteCommentAsync` is removed. |
 | Error result | Updates an existing comment only (§6.3). |
-| Whose comment to update | Marker at the start and the token's own author (§9.2). |
+| Whose comment to update | Marker at the start and the token's own author; newest first (§9.2). |
 | Who supplies the PR | The provider context, never the result (§9.1). Spec 051 relies on it. |
 | Markdown escaping | Code spans kept, everything else escaped, mentions, references and autolinks broken with U+2060 (§7). Done here for every comment, not only Spec 051's. |
 | Budget | 60 000 units for all providers (§8.1). |
-| Caps | Failing tests 20, expectations 5 per class and 25, info 20, older suppressions 20; blocking and warnings uncapped (§8.2). |
+| Caps | Failing tests 20, expectations 5 per class and 25, info 20, suppressions added in this change 10 (never truncated), older suppressions 20; blocking and warnings uncapped (§8.2). |
 | Timing in the comment | None, so a same-commit re-run skips the update (§2). |
 | Diagnostics in the comment | Warnings and errors, capped at 10; XPD030 always visible (§5.2). |
 | Dialects | Moved to `Xping.Reporters/Markdown` (§11). |
@@ -379,13 +379,13 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 
 - `EachGoldenHasItsCommentTwin` (theory over §13's goldens, byte for byte, GitHub and the two Azure DevOps twins) / `GitLabRendersGitHubsBytes`
 - `TheHostileClaimRendersInert` (§7's checks on `hostile-claim`: no `<script` outside a code span, no `](`, every `@` outside code followed by U+2060, the quoted text one code span equal to the JSON's)
-- `EveryValueIsEscaped` (a result with `<b>`, `[x](y)`, `@team`, `#12`, `!12`, `~l`, `%m`, `$x$`, `https://e.x`, `*a*`, a backtick run, ESC, U+202E and U+2028 in a rule title, name, path, branch, reason, signal, evidence text and diagnostic: none renders live, each control becomes U+FFFD)
+- `EveryValueIsEscaped` (a result with `<b>`, `[x](y)`, `@team`, `#12`, `GH-12`, `!12`, `&12`, `~l`, `%m`, `$x$`, `https://e.x`, `www.e.x`, `e.example`, `*a*`, `===`, a backtick run, ESC, U+202E and U+2028 in a rule title, name, path, branch, reason, signal, evidence text and diagnostic: none renders live, each control becomes U+FFFD)
 - `AnUnmatchedBacktickIsPlainText` / `CodeSpansAreKeptWhole` (a name with backticks round-trips through `Inline`)
 - `NoTablesAndNoValuesInSummaries` (the body has no `|` outside code spans, and every `<summary>` holds only fixed words and digits)
 - `SectionsFollowTheLevelOrder` / `Xp005AtInfoIsFailingTests` / `Xp009IsGroupedByClassUnderTest` / `Xp009WithoutAClassGoesLast` / `Xp009RaisedToBlockIsBlocking`
 - `FailingTestsAreCappedByTest` / `ExpectationsAreCappedPerClassAndInTotal` / `InfoIsCappedAndCollapsed` / `CountsCountEverything`
-- `TheBodyNeverExceedsTheBudget` (`oversized`, and a theory over every golden) / `TruncationKeepsOrder` / `TruncationSaysWhatIsMissing` / `TheFrameAlwaysFits`
-- `SuppressionsAddedInThisChangeAreOpen` / `OlderSuppressionsAreCollapsed` / `TheReasonIsACodeSpan`
+- `TheBodyNeverExceedsTheBudget` (`oversized`, and a theory over every golden) / `TruncationKeepsOrder` / `TruncationSaysWhatIsMissing` / `TruncationClosesAnOpenDetails` / `TheFrameAlwaysFits` (12 notes, 200 signals and 12 added suppressions, each string 1 000 `&` or `<`)
+- `SuppressionsAddedInThisChangeAreOpen` / `SuppressionsAddedInThisChangeSurviveTruncation` (400 long `warn` findings and one added suppression) / `OlderSuppressionsAreCollapsed` / `TheReasonIsACodeSpan`
 - `CheckNotesShowWarningsAndErrors` (XPD030 shown, XPD029 not) / `CheckNotesAreCapped`
 - `HintsOnlyForWarnAndBlock` / `HintsMatchTheTextReport` (same hint values as Spec 034's `TextReport` for every golden)
 - `TheCleanBodyHasNoSections` / `TheErrorBodyNamesTheExitCode`
@@ -393,13 +393,13 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 
 `Xping.Providers.Abstractions.Tests/Comments` (fake `IVcsProvider`):
 
-- `AReportIsCreatedWhenThereIsNone` / `AReRunUpdatesTheSameComment` / `TheSameBodyIsNotWrittenAgain` / `ACleanRunUpdatesButNeverCreates` / `AnErrorRunUpdatesButNeverCreates`
-- `OneRetryOnRateLimitOrTransient` / `NoRetryOnUnauthorized` / `ALongRetryAfterIsNotWaited`
+- `AReportIsCreatedWhenThereIsNone` / `ACheckNoteAloneCreatesAComment` (XPD030, no findings) / `AReRunUpdatesTheSameComment` / `TheSameBodyIsNotWrittenAgain` / `ACleanRunUpdatesButNeverCreates` / `AnErrorRunUpdatesButNeverCreates`
+- `OneRetryOnRateLimitOrTransient` / `ACreateIsNotRetriedOnTransient` / `NoRetryOnUnauthorized` / `ALongRetryAfterIsNotWaited` (all with a fake `TimeProvider`)
 
 `Xping.Providers.{GitHub,GitLab,AzureDevOps}.Tests` (fake HTTP handler):
 
-- `OnlyOwnCommentsAreFound` (a comment by another user with the marker at the start is ignored; GitHub: a `Bot` author is taken when `/user` is 403, a `User` author never) / `TheMarkerMustStartTheBody` / `FindReturnsTheBody`
-- `AReRunUpdatesTheSameComment` (create, then find and update the same id) / `EveryCallGoesToTheApiUrl` (a GHES and a self-managed GitLab `ApiUrl`)
+- `TheNewestOwnCommentIsFound` (GitHub walks back from `rel="last"`; GitLab `sort=desc`) / `OnlyOwnCommentsAreFound` (a comment by another user with the marker at the start is ignored; GitHub: a `Bot` author is taken when `/user` is 403, a `User` author never) / `TheMarkerMustStartTheBody` / `FindReturnsTheBody`
+- `AReRunUpdatesTheSameComment` (create, then find and update the same id) / `EveryCallGoesToTheApiUrl` (`https://api.github.com`, a GHES `…/api/v3`, a self-managed `CI_API_V4_URL`, an Azure DevOps collection URI: each URL starts with `ApiUrl` and has no doubled segment)
 - `ABodyAtTheBudgetIsAccepted` (GitHub: a 60 000-unit body, under the 65 536 limit)
 
 `Xping.Cli.IntegrationTests/Comments` (fake provider, env fixtures):
@@ -437,9 +437,9 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **The word joiner is not a documented escape.** It relies on mentions, references and autolinks needing the next character to be a name or path character, which holds on all three providers today. A provider that strips U+2060 before linking would bring mentions back outside code spans. Plain text outside code spans is only the rules' own wording (Spec 004 §2), so the exposure is a forged result in Spec 051. Spec 047–049 recorded fixtures check it once per provider.
 - **Two `check` jobs on one PR** (two workflows in a monorepo) share one marker and overwrite each other's comment. Spec 038 merges results from parallel jobs into one check; a per-job marker key is added if users run separate checks.
-- **Concurrent runs** can both create a comment. The next run updates the first one; the duplicate stays. Rare and harmless.
+- **Concurrent runs** can both create a comment, as can a create that timed out after it was stored. The next run updates the newest; the other goes stale. Rare.
 - **The `Bot` fallback on GitHub** accepts any bot account's comment with the marker. A bot is an app installed on the repository; whoever controls one can already write there.
-- **A long PR** with over 300 comments before Xping's gets a second Xping comment (§9.2).
+- **A busy PR** with over 300 comments after Xping's gets one more Xping comment (§9.2); the older one goes stale.
 - **Ignored caps.** A team with 200 blocking findings gets a truncated comment. The summary still counts them all, and the log lists them.
 
 ## 18. Conflicts found while writing this spec
