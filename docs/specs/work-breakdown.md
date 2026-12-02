@@ -1622,23 +1622,28 @@ Only writer of `stats/`; distinct concurrency story.
 Deterministic codemod that adds fingerprints to tests without one — not agents (pre-spec §7).
 
 ### Scope
-- In: Roslyn syntax rewrite that preserves formatting; adds `using` if needed; generates values per Spec 002 and writes the native marker where there is one, else the `// xping:fp` comment (Spec 002 §6.2); `--check` mode for CI/pre-commit (exit 1 if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide integrity scan (Q12); generates the 3-line attribute class if absent.
+- In: Roslyn-based insert-only rewrite that keeps every other byte (line ends, encoding, indentation); writes the attribute name fully qualified instead of adding a `using`; generates values per Spec 002 and writes the native marker where it compiles, else the `// xping:fp` comment (Spec 002 §6.2); `--check` mode for CI/pre-commit (non-zero if missing), which also lists repo-wide missing and duplicate fingerprints — the on-request cleanup path that replaces baseline mode (Q1) and the only repo-wide integrity scan (Q12); generates the attribute class with `--attribute`.
 - Out: other languages.
+- Detailed spec: [`user-facing/042-fingerprint-add.md`](user-facing/042-fingerprint-add.md). `IFingerprintWriter` in `Xping.Core/Facts`, `CSharpFingerprintWriter` on Spec 012's discovery, `FingerprintAddPipeline` in `Xping.Cli/Fingerprints`. Marks every live test without a fingerprint; leaves disabled tests, generated files, unparsed files and existing values alone. Marker: the project's attribute class written as `global::N.Name` (no `using` added), else the file's own spelling where it surely compiles, else the comment. `--attribute` adds `Xping.TestFingerprintAttribute` (internal, C# 3 syntax) to each SDK-style project without one; never without being asked. Twins (same name and parameter list in one file, e.g. one per `#if` branch) share one value; overloads get two. Blank literals are filled in place; non-literal and conflicting markers and duplicates are reported, never fixed. Writes by default (`--dry-run` previews); paths default to the whole repo. Values drawn after planning in path order; every new text is re-planned before any write (exit 70 on a mismatch); atomic per-file writes. `--check`: new exit code 3 `FingerprintCheckFailed` on missing or duplicate fingerprints; with paths, every test file is still read so duplicates stay repo-wide. New XPD062 `FileNotRewritten`, XPD063 `FingerprintAttributeUnavailable`. No `--format`.
 
 ### Dependencies
-002, 012.
+002, 005, 011, 012, 015, 033.
 
 ### Architectural decisions
-- Values are random GUIDs (Spec 002, Q2), from an injectable generator. Writing files is the only "edit customer code" feature — dry-run by default?
+- Values are random GUIDs (Spec 002, Q2), from an injectable generator, drawn after planning so tests are reproducible.
+- Writing files is the only "edit customer code" feature. Decided: writes by default; `--dry-run` previews; git is the undo. Insert only; verify by re-planning before writing.
+- The attribute class is never referenced, only matched by name (AGENTS.md). The codemod writes an attribute only where it compiles today or the team asked for the class (`--attribute`).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - Golden before/after files; running twice changes nothing; formatting preserved byte-for-byte outside inserted lines.
+- Every rewritten fixture compiles, and Spec 012's discovery reads every written marker.
 
 ### Risks
-- Merge conflicts in big repos when run on many files at once.
+- Merge conflicts in big repos when run on many files at once (paths let a team go a folder at a time).
+- A build broken by the attribute class in unusual project setups (`Directory.Build.props` excludes, style rules on new files); the comment fallback never breaks a build.
 
 ### Why separate
 Writes source code; its own safety review and goldens.
@@ -1649,7 +1654,7 @@ Writes source code; its own safety review and goldens.
 One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
-- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class (Spec 042's `AttributeClassFile`, §7.3 there); optional run of `fingerprint add --attribute`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
 - Out: changing CI provider settings via API.
 
 ### Dependencies
@@ -1674,7 +1679,7 @@ Give coding agents the evidence and the rule "don't weaken tests; run `xping che
 
 ### Scope
 - In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Skills declare the JSON major they read and stop with a clear message on an unknown major; they show unknown rules from the generic fields (Q22). Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
-- In: the AGENTS.md text used by `init`.
+- In: the AGENTS.md text used by `init`. It says: never change or copy a fingerprint; for a new test, run `xping fingerprint add <file>` (Spec 042), never write one by hand.
 - In: skills run `xping check --local --agent --format json`, so agents see the stricter verdict while they work (Q18).
 
 ### Dependencies

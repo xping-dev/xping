@@ -32,7 +32,7 @@ As Spec 003 §2: spans 1-based with an exclusive end, columns in UTF-16 code uni
 
 ### 3.1 Options
 
-`CSharpSyntaxTree.ParseText` with `LanguageVersion.Preview`, `DocumentationMode.None`, `SourceCodeKind.Regular`. `Preview` so new syntax parses; `None` so `///` comments are plain trivia and cost nothing. Text arrives decoded with LF line ends (Spec 011 §7.4).
+`CSharpSyntaxTree.ParseText` with `LanguageVersion.Preview`, `DocumentationMode.None`, `SourceCodeKind.Regular`. `Preview` so new syntax parses; `None` so `///` comments are plain trivia and cost nothing. Text arrives decoded with LF line ends (Spec 011 §7.4). Spec 042's writer passes a file's own line ends instead, so it can write them back; Roslyn reads CR, LF and CRLF alike, so the tests found are the same.
 
 A side where either tree (§3.2) has an error-severity syntax diagnostic, other than CS1029 from an active `#error` directive (the usual `#else #error Unsupported framework` fallback is active in the no-symbols tree), is `notAnalyzed`/`parseError` with XPD008 (Spec 003 §3.1), in facts and in the scan alike. Roslyn recovers from errors, but a recovered tree can put a method in the wrong class. A wrong name is worse than none. A second tree that fails is not dropped on its own: the side would then lose its tests under `#if` while the other side keeps them, and the matcher would read them as deleted. Defining every symbol at once can combine branches no real build combines (`#if NET48` and `#if NET8_0` each opening a class header), so such a file is not analyzed under P4 (§15).
 
