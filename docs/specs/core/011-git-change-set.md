@@ -118,6 +118,8 @@ git diff --raw -z --no-abbrev --no-ext-diff --no-textconv --no-color --ignore-su
 - The diff runs with `-c diff.autoRefreshIndex=false`, so it never writes the index (porcelain `git diff` ignores `GIT_OPTIONAL_LOCKS`). A stat-dirty file then comes out as modified; when its decoded text equals the base side's, it is dropped (Spec 039 §5).
 - A new-side blob id of all zeros means "differs from the index": the head text is read from disk. A symlink on disk (`lstat`) is read as absent, so a link to a file outside the repo is never read.
 
+**`SourceFilePair.SameContent`**: `true` when both sides exist and their blob ids are equal (an exact rename, `R100`); `false` otherwise, including a head blob id of all zeros (read from disk). XP009 reads it to skip exact renames of snapshot files, whose text isn't loaded (§7.1, Spec 085 §6).
+
 Files are ordered by path (ordinal). Rules don't rely on it (Spec 004 §6.1); the order only makes output stable.
 
 ## 6. Classification
@@ -349,7 +351,7 @@ Pure:
 - `FileClassifier`: `EachLanguageComesFromItsExtension` / `ABuiltInTestNeedsAnAnalyzedLanguage` (a Python test file is `Production` without the Python analyzer) / `TestFoldersMatchBySegment` (`tests/`, `Acme.UnitTests/`, `__tests__/`; not `Latest/`, not a file named `tests.cs` outside a test folder) / `TestFileNamesMatchPerLanguage` / `PipelineTestConfigAndBuildFilesAreBuiltIn` / `TheRootXpingFileIsTestConfig`
 - Role order (moved here from Spec 005 §14): `TestGlobsAddToTheBuiltInClassification` / `ProductionGlobsNeverReclassifyATest` / `SnapshotsWinOverTestGlobs` / `GlobsNeverTakePipelineTestConfigOrBuildFiles` (including a `snapshots` glob over `tests/**`) / `ABuiltInTestIsNeverASnapshotFile` / `WithoutProductionGlobsEveryFileLeftIsProduction` / `WithProductionGlobsTheRestIsOther`
 - `BaseSelection`: `NoBaseInputIsNull` / `AnExplicitBaseWins` / `AProviderMergeCommitUsesItsFirstParent` / `APrHeadThatIsAMergeIsNotTheProviderMerge` / `AMergeGroupNeverUsesTheFirstParent` / `AGitLabMergeTrainUsesTheFirstParent` / `AHeadThatIsNotTheProviderCommitUsesTheDiffBase` / `ARefOnlyDiffBaseUsesTheRemoteBranch` / `LocalModeUsesOriginHead`
-- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids) / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `ARenameToAnUnusablePathKeepsTheDeletion` / `ASymlinkAddOrDeleteIsDropped` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest` / `AVerifiedCsFileIsASnapshot`
+- Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids, `SameContent` true) / `ARenameWithChangesIsNotSameContent` / `AWorkingTreeHeadIsNeverSameContent` / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `ARenameToAnUnusablePathKeepsTheDeletion` / `ASymlinkAddOrDeleteIsDropped` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest` / `AVerifiedCsFileIsASnapshot`
 - Decoding: `BomsPickTheEncoding` / `ANulByteIsBinary` / `AUtf16FileIsNotBinary` / `CrlfBecomesLfAndKeepsLines` / `InvalidUtf8IsReplaced`
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commit messages: `MessagesAreCutAtACodePointBoundary` / `EmptyMessagesAreDropped`
@@ -374,7 +376,7 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 |---|---|
 | `Xping.Core/Git` | New: `GitRunner`, `GitResult` (§9). |
 | `Xping.Core/Changes` | New: everything in §10 except the types below. |
-| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `OmittedSides`, `ContentOmitted`; `StaticAnalysis.ForOmitted`, called by `Run` (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
+| `Xping.Core/Facts` | `SourceFilePair.Omitted`, `OmittedSides`, `ContentOmitted`, `SameContent` (§5); `StaticAnalysis.ForOmitted`, called by `Run` (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
 | `samples/facts/catalog`, `samples/README.md` | The copied file goes, and its `fileCap` sides move to a modified catalog file, so every `notAnalyzedReason` still has a fixture. The `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |

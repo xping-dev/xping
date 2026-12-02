@@ -1870,35 +1870,40 @@ New commands with their own exit code; the detection half of history trust, inde
 Show reviewers every changed expected value and snapshot, so "the code changed and the test was edited to match" gets a human look (Q17). It is not a weakening: the assertion keeps its strength, only the expected value moves.
 
 ### Scope
-- In: per paired test (Spec 017), an assertion on the same subject with the same strength level and a different expected-value fingerprint (Spec 003): `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)`.
-- In: changed snapshot files from the change set (Spec 011), matched by globs: defaults `**/*.verified.*`, `**/__snapshots__/**`, `**/*.snap`; configurable in `analysis.snapshots` (Spec 005). Added snapshots for new tests don't fire.
-- In: two messages, by whether the class under test changed in the same PR:
-  - Only the test changed: "Expectation changed with no change to `FeeCalculator`: was the old value wrong?"
-  - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
-  - Unknown (Spec 018 flag `changed: null`, e.g. the production file was over the file cap) or no guess: a neutral "Expected value changed: 42.50 → 40.00." Never the "only the test changed" wording.
-- In: info by default; teams can raise it to warn or block in `.xping.yml`.
+- In: per paired test (Spec 017), a kept assertion pair (same root and aspect, Spec 028 §6.1 passes 1 and 3) at the same level whose expectation differs: `expected` (Spec 003) or an `exactCount`. `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)`, `Assert.True(ok)` → `Assert.False(ok)`, `Times.Once` → `Times.Exactly(2)`. Bounds, tolerance and other counts are never XP009's.
+- In: XP001 and XP009 share one pairing (`AssertionPairs`, moved out of XP001). Passes 1 and 3 prefer the same level and expectation, then the same level. A lower level or looser parameter is XP001; the same level and another expectation is XP009. One pair fires both only when it has both edits.
+- In: a new optional fact `expected.resolved`: the literal a name folds to (Spec 014 §5.2's lookup), so `var want = 42.50m;` → `40.00m` is seen while `fingerprint` stays `want`. Spec 013 writes it for C#.
+- In: changed snapshot files from the change set (Spec 011), matched by globs: defaults `**/*.verified.*`, `**/__snapshots__/**`, `**/*.snap`; configurable in `analysis.snapshots` (Spec 005). Modified, or renamed with other content (`SourceFilePair.SameContent`, new in Spec 011), fires; added, deleted and exact renames don't. Always a file finding; the class is guessed from a Verify-style file name for grouping only.
+- In: messages by whether the class under test changed in the same PR (Spec 018):
+  - Both changed: "Behaviour change in `FeeCalculator`: expected value on `fee` changed from `42.5` to `40`. Confirm it's intended."
+  - Only the test changed: "Expected value on `fee` changed from `42.5` to `40` with no change to `FeeCalculator`. Was the old value wrong?"
+  - Unknown (`changed: null`, e.g. the production file was over the file cap), no guess, or a snapshot: neutral ("Expected value on `fee` changed from `42.5` to `40`.", "Snapshot `…` changed."). Never the "only the test changed" wording.
+- In: info by default, confidence always `high`, no ceiling; teams can raise it to warn or block in `.xping.yml`.
 - In: update the rule's guide (`Xping.Core/Rules/Guides/XP009.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
-- In: each finding carries the class under test, when there is a guess, as a `classUnderTest` string in its first evidence item's `data`. The PR comment groups by it (Spec 035 §5.3).
-- Out: judging whether the new value is right (no deterministic way).
+- In: each finding carries the class under test, when there is a guess, as a `classUnderTest` string in a context evidence item's `data` (last, with `changed` and `paths`). The PR comment groups by it (Spec 035 §5.3).
+- Out: judging whether the new value is right (no deterministic way); case data (`[InlineData(42.50)]` → `40.00`); values declared in other files.
+- Detailed spec: [`user-facing/085-xp009-expectation-changed.md`](user-facing/085-xp009-expectation-changed.md). `ExpectationChangedRule` in `Xping.Core/Rules/ExpectationChanged`, `AssertionPairs` in `Xping.Core/Rules`. Updates Specs 003 (`resolved`, fixture `expected-local-changed`), 004, 011 (`SameContent`), 013 (§10.2) and 028 (§6.1 rounds, shared matcher).
 
 ### Dependencies
-003, 004, 011, 013, 017, 018 (class-under-test flag).
+003, 004, 005, 011, 013, 017, 018 (class-under-test flag), 028 (`ChangeGroups`, pairing), 046 (guide).
 
 ### Architectural decisions
 - Its own rule ID (XP009, Q19), not part of XP001, so teams set its policy separately.
-- Old and new values are shown only when both are literals and short; otherwise the message names the assertion.
-- Reporters put XP009 findings in their own "Expectations changed" section (Spec 035).
+- Old and new values are shown, in normalized form (`42.5`), only when both are literal (or resolved) and at most 40 characters; otherwise the message names the assertion.
+- Reporters put XP009 findings at `info` in their own "Expectations changed" section (Specs 034, 035); raised by policy, they sit with the gating findings.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- The `FeeCalculator` fixture (production and test changed) gives one info finding with "42.50 → 40.00"; the same test change without the production change gives the "only the test changed" message.
-- A changed `.verified.txt` for an existing test fires; a new snapshot for a new test doesn't.
+- The `FeeCalculator` fixture (production and test changed) gives one info finding with "`42.5` to `40`"; the same test change without the production change gives the "with no change to `FeeCalculator`" message.
+- A changed `.verified.txt` for an existing test fires; a new snapshot for a new test doesn't; an exact rename doesn't.
 - A strength drop (`Equal` → `NotNull`) gives XP001, not XP009.
+- `var want = 42.50m;` → `40.00m` with `Assert.Equal(want, fee)` fires.
 
 ### Risks
 - Noise in PRs that change many expectations on purpose (a pricing change touching 40 tests). The comment groups them by class under test and caps the list.
+- Case data and strict roots (a renamed local) are missed.
 
 ### Why separate
 New rule with its own ID and policy, built on facts other rules already produce; small and testable on its own.

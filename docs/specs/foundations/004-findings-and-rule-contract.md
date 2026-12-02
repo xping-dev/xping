@@ -111,7 +111,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
   - `OnHead` (C# only, not serialized, not part of the key or ID): false only for a deleted test's subject (`TestChange.New` is null); true for every results finding. A suppression new in a PR doesn't apply to a test the PR deleted (Spec 005 §6.2).
   - `Version` (C# only, not serialized, not part of the key, ID or equality): the subject's `TestVersion` (`New`, or `Old` for a deleted test), set by `TestSubject.From(TestChange)`; null for a results finding. Spec 019 reads the inline suppressions on it (Spec 019 §6.1).
   - `origin`: `facts | results`, which kind of key it is. `TestSubject.From(TestChange)` sets `facts` and `TestSubject.From(TestExecution)` sets `results`; these are the only constructors, so every rule fills a subject the same way.
-- **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
+- **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot file (always a file finding: a snapshot can't be tied to one test reliably, Spec 085 §6).
 
 **A declaration key can name more than one test.** A copied test keeps its fingerprint. NUnit overloads share an FQN. A merge gives two `TestChange`s with the same `New`. Three rules cover it:
 
