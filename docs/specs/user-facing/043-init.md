@@ -149,7 +149,7 @@ Two new files:
 Details:
 
 - `permissions: {}` at the top; each job lists its own. `test`: `contents: read`. `check`: `contents: read`, `pull-requests: write` (the comment), `actions: read`. `record`: `contents: read`, `actions: read` (Spec 008 §6 job-time lookup). `compact`: `contents: read`.
-- `concurrency`: group `xping-${{ github.event.pull_request.number || github.ref }}`, `cancel-in-progress` only on `pull_request` (Spec 035 §17). Default-branch runs are never cancelled: a cancelled `record` loses a run.
+- `concurrency`: group `xping-${{ github.event.pull_request.number || github.run_id }}`, `cancel-in-progress: true`, so a new push to a PR cancels the older run (Spec 035 §17). Other events get a group of their own: GitHub drops a pending run when a newer one joins its group, even without `cancel-in-progress`, and a dropped default-branch run is a run `record` never writes.
 - `actions/checkout` keeps its defaults: credentials persisted, depth 1. `check` deepens to the merge base itself (Spec 011 §4.3), which needs those credentials.
 - Xping is installed with `xping-dev/action` in its install mode (Spec 056), with `version` set to the CLI's version. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
