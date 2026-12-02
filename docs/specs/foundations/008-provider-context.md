@@ -127,6 +127,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
+| `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none on a fork MR pipeline | `SYSTEM_ACCESSTOKEN` |
 
 Notes:
 
@@ -325,7 +326,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 - **The real environment never reaches a test.** Xping's own CI is GitHub Actions, so a test that reads process variables would detect GitHub there and nothing on a laptop. In-process tests: `XpingApp.Run` callers get an empty fake `IEnvironmentVariableProvider` from a shared helper unless the test passes one. Process tests: `XpingProcess` removes every inherited variable whose name starts with one of the prefixes in `tests/Shared/CiVariables.cs` (`GITHUB_`, `RUNNER_`, `GITLAB_`, `CI_`, `TF_BUILD`, `SYSTEM_`, `BUILD_`, `AGENT_`, `XPING_`, plus `ImageOS`); a test then sets only what it needs. The list is in tests, not in `Xping.Providers.Abstractions`, which holds no provider variable names. `TheTestHostSeesNoCiEnvironment` / `XpingProcessStripsProviderVariables` (`GITHUB_ACTIONS=true` in the parent; the child's `--verbose` log says no CI provider was detected, which `ProviderContextSource` writes).
 
 - `ProviderAcceptsItsFiveValues` / `AnUnknownProviderIsAUsageError` (exit 64)
-- `SecretsAreRedactedFromVerboseLogs` / `RedactionKnowsCiTokenShapes` / `TheGitLabJobTokenIsRedactedThoughUnused`
+- `SecretsAreRedactedFromVerboseLogs` / `RedactionKnowsCiTokenShapes` / `TheGitLabJobTokenIsTheHistoryReaderAndIsRedacted`
 - `TheFakeAdapterIsWhatCommandsSee`: `FakeProviderAdapter` (in `tests/Shared`) drives `ProviderContextSource` through the real host. Spec 038 uses it for `check` tests.
 - `ModuleBoundaryTests` unchanged and passing; a new `NoProviderSpecificCodeInAbstractions` (no `GITHUB_`, `CI_`, `SYSTEM_`, `BUILD_`, `TF_BUILD` string literal in `Xping.Providers.Abstractions`).
 - XPD019–XPD021 kept in sync with the reference page by the existing diagnostics test.
