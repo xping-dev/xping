@@ -150,7 +150,7 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 | Capability | Available when | Otherwise |
 |---|---|---|
 | `Comment` | `PullRequest` set, `IsFork == false` (not checked on `WorkflowRun`, below), `Tokens.Api` present, `ServerUrl` and `ApiUrl` known, repository supported | `NotAPullRequest`, `ForkPullRequest`, `ForkUnknown`, `NoToken`, `UnsupportedRepository` (first that applies, in this order; a missing URL is `UnsupportedRepository`) |
-| `Summary` | always in CI (GitHub step summary, GitLab Code Quality and job log, Azure DevOps summary upload; Spec 036) | — |
+| `Summary` | always in CI (GitHub step summary, Azure DevOps summary upload, GitLab Code Quality on MR pipelines; the job-log section with `--output`; Spec 036) | — |
 | `HistoryWrite` | `IsDefaultBranchRun == true` and `Tokens.HistoryWriter` present | `NotDefaultBranch`, `DefaultBranchUnknown`, `NoToken` |
 | `ApiLookups` | `Tokens.Api` present and `ApiUrl` known | `NotNeeded` on GitLab (everything is in env, §6), else `NotSupported` (the adapter's API is still `NoProviderApi`: `IProviderApi.IsSupported` is `false`), `NoToken`, `UnsupportedRepository` |
 
@@ -224,7 +224,7 @@ public static class ProviderDetection
 - `none` forces no context: the command's local path.
 - An active adapter whose values are missing still gives a context with those fields `null` and XPD020. It doesn't fall back to local: a CI run must never look like a laptop run. A context without `ServerUrl` has no API and no comment capability (§5).
 
-Members owned by later specs are added by them: comment client (035), summary writer (036), history remote and credentials (026: `HistoryRemote`), attempt store (082). This spec doesn't declare them, so no member exists that throws.
+Members owned by later specs are added by them: comment client (035), `ReadSummaryTarget` (036), history remote and credentials (026: `HistoryRemote`), attempt store (082). This spec doesn't declare them, so no member exists that throws.
 
 ## 9. Stamping sessions
 

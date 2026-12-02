@@ -56,7 +56,7 @@ The job-log section (§7) is not a side reporter. The CLI writes it after the `-
 
 ## 4. Targets
 
-`ICiProviderAdapter` gains `SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env)` (Spec 008 §8 leaves it to this spec). Pure: env only, no file access.
+`ICiProviderAdapter` gains `SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId)` (Spec 008 §8 leaves it to this spec). Pure: env and the process ID the CLI passes, no file access.
 
 ```csharp
 public abstract record SummaryTarget { private protected SummaryTarget() { } }
@@ -101,7 +101,7 @@ Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder
 ### 5.1 Writing
 
 - **GitHub**: append the body to `StepSummaryFile.Path`, after `\n`s added until the file ends in two of them (none when it is empty), so a summary written by an earlier step, with or without a final newline, never runs into ours. Create the file if it is missing.
-- **Azure DevOps**: write the body to `UploadedSummaryFile.Path` (creating its directories), then write ``##vso[task.uploadsummary]<path>`` as one line to **stdout**, or to **stderr** when stdout must hold only JSON (`--format json` without `--output`, Spec 034 §10). Stdout by default because script steps with `failOnStderr: true` fail on any stderr output, even on a clean run. The line is the reporter's own command: it is written as is, not through `DiagnosticPrinter`, whose `Printable` would break it (§8). The path is checked in §4.
+- **Azure DevOps**: write the body to `UploadedSummaryFile.Path` (creating its directories), then write ``##vso[task.uploadsummary]<path>`` as one line to **stdout**, or to **stderr** when stdout carries a document: no `--output` and a `--format` whose reporter writes one (`json`, and `sarif` once Spec 037 lands; Spec 034 §10). Stdout by default because script steps with `failOnStderr: true` fail on any stderr output, even on a clean run. The line is the reporter's own command: it is written as is, not through `DiagnosticPrinter`, whose `Printable` would break it (§8). The path is checked in §4.
 
 ## 6. GitLab Code Quality report
 
@@ -170,7 +170,7 @@ GitLab's MR widget compares the MR's report with the target branch's. With no re
 
 ### 7.1 When
 
-When `--output` is set and a provider context exists (`mode: ci`), the CLI writes the text report to stdout inside the provider's collapsible group, **after** the `--format` reporter, from the same result. Not when that reporter failed (XPD046, exit 2): its result says `Exit 0` or `Exit 1`, and stderr already has the error. Without `--output`, stdout already carries the text report or must carry only the JSON (Spec 034 §10), so there is no section.
+When `--output` is set, a provider context exists and the result's `mode` is `ci`, the CLI writes the text report to stdout inside the provider's collapsible group, **after** the `--format` reporter, from the same result. Not when that reporter failed (XPD046, exit 2): its result says `Exit 0` or `Exit 1`, and stderr already has the error. Without `--output`, stdout already carries the text report or must carry only the JSON (Spec 034 §10), so there is no section.
 
 After, not as a side reporter, because it is the log's copy of the `--output` file: it needs the final result, with every diagnostic and the `posting` stage in `timing`. It returns no diagnostics (a closed stdout is not an error, Spec 034 §3).
 
@@ -213,7 +213,7 @@ One `?` per rune, as for every other replacement, so widths hold (Spec 034 §2).
 
 - It applies on every provider and locally: goldens don't depend on where they run.
 - A hint value that changes this way gets no hint, by Spec 034 §4.3's rule (exact or absent).
-- **Every stderr line goes through one printer.** Diagnostic messages quote paths, keys and names, and a PR controls `.xping.yml` and file names. `DiagnosticPrinter` in `Xping.Cli` formats Spec 005 §8's line and passes its file and message through `Printable(…, Unicode)`. `RepoConfig` (which prints config errors as it finds them, Spec 034 §3), the stderr pass before the reporter, `NotImplemented` and the verbose logger (`VerboseLoggerProvider`, after its redaction) all write through it, and any new stderr writer does too. (System.CommandLine's parse errors echo only the command line, which the workflow wrote.) Spec 034 §3 is updated.
+- **Every stderr line goes through one printer.** Diagnostic messages quote paths, keys and names, and a PR controls `.xping.yml` and file names. `DiagnosticPrinter` in `Xping.Cli` formats Spec 005 §8's line and passes its file and message through `Printable(…, Unicode)`. `RepoConfig` (which prints config errors as it finds them, Spec 034 §3), the stderr pass before the reporter, `NotImplemented`, `XpingApp.Run`'s internal-error line and its `--verbose` stack trace (one `Printable` per line of `ToString()`), and the verbose logger (`VerboseLoggerProvider`, after its redaction) all write through it, and any new stderr writer does too. (System.CommandLine's parse errors echo only the command line, which the workflow wrote.) Spec 034 §3 is updated.
 - **JSON on stdout.** `--format json` without `--output` prints the document to the job log, and the JSON writer doesn't use `Printable`. Spec 007's `CheckResultJson` writes every `#` in a run of two or more `#` inside a string as `\u0023`. The value reads back the same, so the JSON contract doesn't change; `##vso[` and `##[` never appear in the bytes. It applies to files too, so stdout and `--output` stay byte for byte equal. JSON lines start with spaces and `"` or a bracket, never `::`. Spec 037's SARIF writer does the same. Spec 007 §8 is updated.
 - **The reporter's own commands** (the group markers of §7.2, the upload line of §5.1) are written as is. They hold only the reporter's words, digits and a path checked in §4.
 - Narrow but real: a PR's test code already runs in the test job and can print any command there. The risk is a `check` job separate from the test job (results passed as artifacts), with variables or secrets the test job didn't have.
@@ -257,7 +257,7 @@ public static class LogSection
 
 `Xping.Providers.Abstractions/Summary`: `SummaryTarget` and its records (§4). `ICiProviderAdapter.ReadSummaryTarget`.
 
-`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stderr, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, or on success; else one XPD051. `LogSectionWriter` writes §7 after the `--format` reporter. Spec 038 builds both and runs them in that order.
+`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stdout, TextWriter stderr, bool stdoutCarriesDocument, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, or on success; else one XPD051. `stdoutCarriesDocument` is §5.1's condition, set by the CLI from `--format` and `--output`. `LogSectionWriter` writes §7 after the `--format` reporter, under §7.1's three conditions. Spec 038 builds both and runs them in that order.
 
 ## 11. Goldens (`samples/check-results/`)
 
@@ -323,10 +323,10 @@ public static class LogSection
 - `TheLogSectionNeedsOutput` (without `--output`: no markers on stdout, on every provider) / `TheLogSectionComesAfterTheFormatReporter` (its timing holds `posting`) / `WithOutputEveryProviderWritesTheLogSection`
 - `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a read-only directory on a `block` result: exit 1, XPD051 in the JSON) / `AMissingVariableIsXPD051`
 - `TheSummaryShowsTheCommentsXPD050` (comment 403, then the summary: XPD050 is a check note)
-- `LocalModeWritesNoSummary` / `NoContextWritesNoSummary`
+- `LocalModeWritesNoSummary` / `LocalModeWritesNoLogSection` (`--local --output` in a CI env) / `NoContextWritesNoSummary`
 - `TheLogSectionIsSkippedWhenTheOutputFails` (XPD046, exit 2: no markers on stdout)
 - `JsonOnStdoutHoldsNoLogCommand` (a test named `##vso[task.setvariable variable=X]true`: the bytes hold no `##`, the parsed name is unchanged)
-- `StderrDiagnosticsAreMadePrintable` (a config key `##vso[task.setvariable variable=X]1` printed by `RepoConfig`, a result file named `::error::x.xml` in an XPD diagnostic, a verbose log line: none holds a live command)
+- `StderrDiagnosticsAreMadePrintable` (a config key `##vso[task.setvariable variable=X]1` printed by `RepoConfig`, a result file named `::error::x.xml` in an XPD diagnostic, a verbose log line, an internal error whose message holds a newline then `::error::x`: none holds a live command)
 - `APushRunWritesNoCodeQualityFile` (GitLab push fixture: no file)
 - `ModuleBoundaryTests` unchanged.
 
@@ -343,7 +343,7 @@ public static class LogSection
 | `Xping.Providers.GitHub`, `.GitLab`, `.AzureDevOps` | Each adapter's `ReadSummaryTarget` and file-name constant. |
 | `Xping.Core/Diagnostics` | XPD051 `SummaryNotWritten` in `DiagnosticCodes`; `docs/reference/diagnostics.md` gets its row. |
 | `Xping.Cli/Summary` | `JobSummaryReporter`, `LogSectionWriter` (§10). |
-| `Xping.Cli/Hosting` | `DiagnosticPrinter`; `RepoConfig`, `NotImplemented` and `VerboseLoggerProvider` write stderr through it (§8). |
+| `Xping.Cli/Hosting`, `XpingApp.cs` | `DiagnosticPrinter`; `RepoConfig`, `NotImplemented`, `XpingApp.Run`'s exception handler and `VerboseLoggerProvider` write stderr through it (§8). |
 | `samples/check-results/`, `samples/code-quality/`, `samples/README.md` | §11. |
 | `tests/` | §13. |
 
@@ -367,6 +367,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Azure DevOps summary rendering.** `<details>`, `<summary>` and `<sub>` are untested in build summaries, and logging commands on stderr (the `--format json` case) are not verified on every agent version. Spec 048 checks both with a real pipeline. Fallback for the HTML: drop it in the Azure DevOps dialect. With `--format json`, `failOnStderr: true` fails the step; the docs (Spec 046) say to use `--output` there.
 - **The section name on Azure DevOps** comes from the file name (`Xping.md` → "Xping"). Spec 048 confirms it.
 - **The word joiner in Code Quality** is invisible but present: someone copying a name out of the widget gets it. The log and the JSON have the clean text.
+- **Two `check` runs in one GitLab job** overwrite `xping-code-quality.json`: the last one wins. One `check` per job is supported; the docs (Spec 046) say so. A monorepo with two result sets runs one `check` with both, or two jobs.
 - **Two `check` jobs in one GitLab pipeline** each write `xping-code-quality.json` in their own job; GitLab merges the reports. Same finding in both (same ID) shows once.
 
 ## 16. Conflicts found while writing this spec
@@ -378,6 +379,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 007 §11 runs the `--format` reporter last.** The log section runs after it (§7.1). It is not a reporter and adds no diagnostic, so the JSON still has everything. Spec 007 §11 and Spec 034 §10 say so.
 - **Spec 034 §7 left log commands out.** `Printable` now breaks `##[`, `##vso[` and a leading `::`, and every stderr line goes through one printer (§8). Spec 034 §3 and §7 are updated. JSON on stdout was open too; Spec 007's writer now escapes `##` (§8), and Spec 007 §8 says so.
 - **The breakdown said the Code Quality report is always written.** Not on an error result and not outside an MR (§3). The breakdown entry is updated.
+- **Spec 008 §5 said the `Summary` capability writes Code Quality and the job log in every CI run**, and §8 named a "summary writer". Code Quality is MR-only, the log section needs `--output`, and the member is `ReadSummaryTarget` (§3, §4, §7). Spec 008 is updated.
 - **Specs 047 and 048 listed a "summary writer" and "summary upload".** Built here from env (§4); those specs only verify them on real runs. Their entries are updated.
 
 ## 17. Implementation phases

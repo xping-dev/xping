@@ -260,7 +260,7 @@ Every string from the result is untrusted. A fork can't reach the text reporter 
 
 - **Every value** from the result goes through `TerminalText.Printable(value, glyphs.Charset)`: names, paths, refs, messages, evidence texts, signals, reasons, the repository. Hint values use `TerminalCharset.Command` instead (§6.2). Each unsafe rune becomes `?` (Cc, Cf, Zl, Zp; non-ASCII too in the ASCII charset). Only the reporter's own wording and the glyphs skip it.
 - `FindingText` and Spec 019 already turn control characters into spaces, so this changes nothing for a result `check` built. It is the backstop for every other source and for later rules.
-- **Log commands.** `Printable` also turns a `[` directly after `##` or `##vso` into `?`, and the first `:` of a value that starts with `::` (after spaces), in every charset, so a value can't hold an Azure DevOps logging command (`##vso[` is matched anywhere in a line), a `##[` command or a GitHub workflow command. Rule and reasons: Spec 036 §8, which adds it.
+- **Log commands.** `Printable` also turns a `[` directly after `##` or `##vso` into `?`, and the first `:` of a value that starts with `::` (after leading white space, `char.IsWhiteSpace`), in every charset, so a value can't hold an Azure DevOps logging command (`##vso[` is matched anywhere in a line), a `##[` command or a GitHub workflow command. Rule and reasons: Spec 036 §8, which adds it.
 - **The `hostile-claim` finding** (Spec 030 §12.3) prints as plain text: its message keeps the code span with `<script>`, `[x](http://…)`, `@team` and `**bold**` inside, exactly as in the JSON, and holds no control character, no ESC and no line break.
 
 ## 8. Glyphs
