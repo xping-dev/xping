@@ -98,8 +98,8 @@ No result files at all, or no environment left: XPD058 (§4.9), exit 0. The hist
    - `NewerMajor` in either → XPD014 and XPD056 ("upgrade Xping"), exit 2. An older CLI never writes into a newer tree (Spec 006 §4).
    - `state.json` missing (nothing compacted) → no stored aliases.
    - `state.json` invalid → XPD013, no stored aliases: the run file lists every alias, which is harmless (Spec 006 §8.1).
-   - `meta.json` missing on an existing ref → nothing here; the append refuses it as `NotHistory` (§6.1).
-   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; record writes nothing into it.``), exit 2. Readers see no history there, and `record` can't rule out a newer major; `compact` refuses the same way (Spec 006 §7.6 step 0).
+   - `meta.json` missing on an existing ref → nothing here; the append refuses it as `NotHistory` (§6.1). When the tip has `runs/` or `stats/`, the `NotHistory` message adds Spec 041 §4.4's hint (`history verify`, `history repair`).
+   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; record writes nothing into it.``), exit 2. Readers see no history there, and `record` can't rule out a newer major; `compact` writes nothing either: its verification fails on it (Spec 041 §4.4; Spec 084 §4.2 for a later edit, §4.4 for one the root commit wrote).
 4. `StoredAliases` = every `(from, to)` pair of `state.aliases`, whatever its status.
 
 A `HistoryStoreException` here is mapped as in §6 (the tip fetch uses the writer credential, so a bad token fails here first).
@@ -244,7 +244,7 @@ What a fan-in gives up: each leg's file carries the `record` job's attempt and s
 
 Spec 043's `init` writes these steps; `docs/reference/history.md` explains them.
 
-The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` and `compact` jobs declare (Spec 041 §7), and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
+The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` and `compact` jobs, and a manual `history repair` job, declare (Specs 041 §7, 084 §12), and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
 
 ### 7.3 Re-runs
 
@@ -333,7 +333,7 @@ internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnl
 | `--no-push` | Removed (§3). |
 | Output | Text lines on stdout, no `--format` (§3, §4.9). |
 | Shared code with `check` | `ProviderStage` and `ResultStage` (§8), moved by this spec's phase 1. |
-| Writer credential on GitLab | Scoped to an environment only the `record` and `compact` jobs declare; tests write sessions with `capture` (§7.2). |
+| Writer credential on GitLab | Scoped to an environment only the `record`, `compact` and manual `history repair` jobs declare; tests write sessions with `capture` (§7.2). |
 
 ## 10. Diagnostics
 
