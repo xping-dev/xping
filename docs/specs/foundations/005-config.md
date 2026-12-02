@@ -194,7 +194,7 @@ L = max(L, A)                 if the PR is agent-authored (Spec 050) and A is se
 
 ### 6.3 `results`
 
-A list of globs (§7) for test result files, used when the command line gives no `--results` (§9). Default `[]`: the command's own discovery (Spec 023) applies. Matched against files on disk under the repo root.
+A list of globs (§7) for test result files, used when the command line gives no `--results` (§9). Default `[]`: the command's own discovery applies: the local session store (Spec 022 §8), with run assembly by Spec 023. Matched against files on disk under the repo root.
 
 ### 6.4 `history`
 
