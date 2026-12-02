@@ -377,7 +377,7 @@ One contract for everything Xping needs from the CI environment, so `check`, `re
 ### Scope
 - In: `ProviderContext`: provider, event kind (PR / default-branch push / scheduled / local), repo ref, PR/MR id, base and head SHA, default branch name, is-fork, token availability, run id + attempt, job-level attempt, job start time and run start time (history file name and order, Spec 006 §5.1; the job start may need one provider API call), runner info, job/matrix identity; PR title and description (Q28; commit messages in the diff range are Spec 011's). PR text is untrusted data: matched and quoted, never interpreted.
 - In: capability flags (can comment, can write summary, can push history).
-- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win for `run`; for `environment` a file's own wins whole (it was written in the job that ran the tests), and `--env` replaces only the key on either.
+- In: fills the session's `run` block and the provider parts of `environment` (Spec 001) through the importer context. The CLI's values win for `run`; for `environment` a file's own wins whole (it was written in the job that ran the tests), and `--env` sets only the leg and the key, on the context's and on files of the same job (Spec 024 §7).
 - In: `ICiProviderAdapter`: context detection, secrets, API lookups; the minimal `IBackfillSource`. Later specs add their own members.
 - In (folded from Spec 059): env and event-file readers for all three providers, each in its own provider project; the old detectors (`IEnvironmentDetector`, `IPullRequestContextDetector`, `EnvironmentInfo`, `PullRequestContext`) deleted.
 - Out: the provider API calls (job start time, Azure DevOps default branch and PR text; Specs 047, 048), comment client, summary writer and push credentials (Specs 035, 036, 026), commit messages (Spec 011).
@@ -945,40 +945,44 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
 
 ### Scope
 - In: the environment key (Q4, decided) = **runner class + job identity**. Language-neutral: no runtime versions, nothing Xping must understand about the stack.
-  - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
-  - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
-  - An explicit `--env` always wins over the automatic key. There is no config key for it (Spec 005 §6.7): one key in the root file would merge every job.
-  - Shards of one job are not legs: the shard index (GitLab `parallel` job names `test 1/3`, `CI_NODE_INDEX`; Azure DevOps `System.JobPositionInPhase`) stays out of the key, so Spec 023 merges the shards into one environment. The `--env` value `init` writes leaves the shard dimension out too.
+  - Runner class: the kind of machine, not the machine. OS and architecture from GitHub and Azure DevOps variables where they exist (else the process), the hosted image (`ImageOS` on GitHub and Microsoft-hosted agents), an Azure DevOps pool only if a variable gives it. Not GitLab's runner tags (they are the runner's, not the job's: stored for information), not `ImageVersion`, not GitLab's job image, never a value from the provider API (a PR job without a token must get the default branch's key).
+  - Job identity: job name plus matrix leg. The name is qualified where a repo can have several pipelines: GitHub `<workflow file>:<job id>` (from `GITHUB_WORKFLOW_REF`, ref dropped), Azure DevOps `<pipeline>:<stage>:<job>`; GitLab `CI_JOB_NAME` with its `[…]` matrix suffix read as the leg. GitHub exposes no leg, so matrix jobs pass `--env`.
+  - An explicit `--env` on `check`, `record` and `capture` names the matrix leg and always wins over the provider's (`keySource: override`); the runner class and job name stay in the key, so a job moved to another OS or image still splits. No config key (Spec 005 §6.7). `init` writes every non-shard matrix dimension (`--env "${{ matrix.os }}-${{ matrix.db }}"`). At most 256 code units, no control characters (XPD009, exit 64).
+  - Shards of one job are not legs: GitLab's ` i/n` job-name suffix and Azure DevOps `parallel` slices stay out of the key, so Spec 023 merges the shards into one environment. The `--env` value `init` writes leaves the shard dimension out too.
+- In: the key's string format: labelled segments joined by `/` (`linux-x64/image:ubuntu24/job:ci.yml:test/leg:…`), values percent-escaped for `%`, `/` and controls; `default` when nothing is known. Unknown parts are left out, never filled with placeholders. Built once and stored with `keySource` (Spec 001); never rebuilt, and an algorithm change never rewrites stored keys. Replaces Spec 001's interim key (FU-001-0001).
+- In: the capture lives in `Xping.Session` (`EnvironmentCapture`), shared by the SDK, `capture` and the provider readers, so every writer of one job builds the same key (Spec 008 §9 lets the file's environment win).
 - In: stored with every run but **not** part of the key: runner type (hosted/self-hosted), CPU count. The runner name stays in the session only: Spec 001 marks it sensitive, so history never has it (Spec 006 §5.1).
-- In: the key's string format, written once into the session's `environment.key` with `keySource` (Spec 001). Unknown parts are left out of the key, never filled with placeholders. A change to the algorithm never rewrites stored keys.
-- In: multi-targeting. When an execution has a `target` (e.g. `net8.0`), baselines are keyed on environment key + target. Optional: JUnit and non-.NET stacks don't have one, and a Python matrix varies the interpreter per job leg instead.
-- In: the runner slowdown factor (Q4, decided): durations of this run's passing tests vs their baselines for the same key. Only tests whose code isn't in the diff, at least 30 of them; below that, no factor. No benchmark probe in v1.
-- Out: per-provider adapters (they supply the raw values); the statistics math (Spec 025); verdict wording (Spec 029).
-- Starting point: `EnvironmentDetector`, `EnvironmentInfo`.
+- In: multi-targeting. `target` stays out of the key; baselines are keyed on test key + environment key + target (Spec 004 §7.4, Spec 006 §6). Optional: JUnit and non-.NET stacks don't have one.
+- In: the runner slowdown factor (Q4, decided), `RunnerSlowdown` in `Xping.Core`: the median, over this run's eligible tests, of duration ÷ the test's window median of `pass` samples in the same key and target. Per runner group (runner name) within the environment, so one slow shard isn't averaged away where runner names differ. Eligible: one passing attempt in the newest run attempt, not indistinct, at least 10 such samples with a median of at least 5 ms, not a changed test (Spec 017) and not in a changed file (Spec 011). At least 30 eligible tests, else no factor; no factor when the diff is unknown. No benchmark probe in v1. Owned here, not by Spec 025.
+- Detailed spec: [`core/024-environment-key.md`](core/024-environment-key.md).
+- Out: the other provider fields and verifying the unconfirmed variables (008, 047–049); other statistics (Spec 025); verdict wording (Spec 029); which CI environment `check --local` compares with (Spec 039); the `--env` template and shard-dimension detection in `init` (Spec 043).
+- Starting point: `Xping.Session/Models/Environments/EnvironmentKey`; Spec 008's readers.
 
 ### Dependencies
-001, 008, 011 (which files the diff touches).
+001, 004 (`IBaselineSource`), 006 (the window), 008, 011 (changed files), 017 (changed tests), 023 (`EnvironmentRun`).
 
 ### Architectural decisions
 - Why not the runner name as the key: hosted runners get a new name per VM (`GitHub Actions 17`), so no baseline would build up. A self-hosted pool of identical machines would split into one baseline per machine.
-- Which env vars give the runner class on each provider needs checking: GitHub's `runs-on` label is likely not exposed; `RUNNER_OS`, `RUNNER_ARCH`, `RUNNER_ENVIRONMENT` and `ImageOS` likely are.
+- GitHub's `runs-on` label is not exposed; `RUNNER_OS`, `RUNNER_ARCH` (and Azure DevOps `AGENT_OS`, `AGENT_OSARCHITECTURE`) win over the process, so an SDK in an emulated test host and the CLI agree; `RUNNER_ENVIRONMENT` gives the runner type and `ImageOS` the hosted image. Azure DevOps and GitLab names marked † in the spec are confirmed by Specs 048 and 049.
 - A benchmark probe can be added later if the duration-based factor proves wrong too often.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Env var fixtures per provider (hosted, self-hosted pool, matrix legs) give the expected session `environment` block and key.
+- Env var fixtures per provider (hosted, self-hosted pool, matrix legs, shards) give the expected session `environment` block and key.
 - Two runs on different hosted VMs of the same image get the same key; two matrix legs on the same image get different keys; `--env` overrides both.
-- Slowdown factor fixtures: a uniformly 1.7× slower run → 1.7; fewer than 30 eligible tests → no factor; tests touching changed files are excluded.
+- Every key maps back to exactly one set of parts.
+- Slowdown factor fixtures: a uniformly 1.7× slower run → 1.7; fewer than 30 eligible tests → no factor; changed tests and tests in changed files are excluded.
 
 ### Risks
-- Self-hosted runners with mixed hardware under one label mix baselines. The stored runner name makes this visible.
+- Self-hosted runners with mixed hardware under one job mix baselines. The stored runner name (session only) and CPU count make it visible; `--env` separates them.
 - A PR that slows shared code (a DB layer) slows unrelated tests too and looks like a slow runner. Spec 029 words this case as "suite-wide slowdown", not "re-run".
-- On GitHub, matrix jobs without `--env` merge legs. `init` must write it; `check` warns when it sees several legs with one key.
+- On GitHub, matrix jobs without `--env` merge legs. `init` must write it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
+- Two callers of one reusable GitHub workflow may share a key; `--env` separates them. Renaming a workflow, pipeline or job starts new baselines.
 
 ### Why separate
-Shared by `capture`, `record`, `check` and backfill; small and testable with env fixtures.
+Shared by `capture`, `record`, `check`, backfill and the SDK; small and testable with env fixtures.
 
 ## Spec 025: Baseline Statistics & Confidence
 
@@ -986,7 +990,7 @@ Shared by `capture`, `record`, `check` and backfill; small and testable with env
 Turn history runs into per-test, per-environment baselines and attach a confidence to every history-backed verdict (pre-spec §11.9).
 
 ### Scope
-- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"); runner slowdown factor. Folding runs into stats (counters, window) is Spec 006 §7; this spec computes from the result.
+- In: pure functions: runs → stats (count, failures, failure rate with Wilson interval, duration p50/p95/p99, robust dispersion, last failure); confidence levels with thresholds ("12 runs: low"). The runner slowdown factor is Spec 024's. Folding runs into stats (counters, window) is Spec 006 §7; this spec computes from the result.
 - In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use passing attempts only, so a timed-out attempt doesn't stretch them.
 - Out: IO (Specs 026, 041).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion, `EvidenceLevelResolver`).
@@ -2199,11 +2203,11 @@ Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `
 ### Scope
 - In: public writer API in `Xping.Session` with API-compat checks; sdk-dotnet replaces its model/store copies.
 - In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
-- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner); it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
+- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner, key) through `EnvironmentCapture` (Spec 024 §3), so its key equals the CLI's; it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
 - In: the SDK finds its store through `LocalStorePathResolver`, with the nearest `.git` beating a nested solution file (Spec 022 §6).
 
 ### Dependencies
-001, 002.
+001, 002, 024 (`EnvironmentCapture`).
 
 ### Complexity
 M
@@ -2405,7 +2409,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q1 | ~~**Baseline mode**~~ — **Decided 2026-11-27: dropped.** Every rule, including XP006 and XP008, reports only on tests in the diff, so every finding is new. Repo-wide cleanup is on request via `xping fingerprint add --check`. Spec 045 is retired. | 033, 042, 045 |
 | Q2 | ~~**Fingerprint value**~~ — **Decided 2026-11-27: a new random GUID per test**, lowercase hyphenated form, read as an opaque string. Pre-fingerprint history carries over through an FQN → fingerprint alias. Details in Spec 002. | 002, 006, 042 |
 | Q3 | ~~**Same-PR reruns**~~ — **Decided 2026-11-27:** Xping captures attempts itself. `xping capture -- <test command>` runs the tests, then re-runs only the failed ones in the same job, and writes one session per attempt (Specs 080, 081). It doesn't depend on whether the reporting tool keeps retries. CI-level re-runs come later through the attempt store (Spec 082). Framework retries and SDK attempts count as weaker sources. A pass on re-run never changes the exit code. | 032, 080, 081, 082 |
-| Q4 | ~~**Matrix identity and runner speed**~~ — **Decided 2026-11-27:** environment key = runner class (image, pool or tags, plus OS and architecture) + job identity (job name + matrix leg). Not the runner name (a new name per hosted VM) and no runtime versions. GitHub matrix legs are passed with `--env`; `--env` always wins. Runner slowdown = durations of ≥ 30 passing tests outside the diff vs their baselines; no probe in v1. Details in Spec 024. | 023, 024, 029, 043 |
+| Q4 | ~~**Matrix identity and runner speed**~~ — **Decided 2026-11-27:** environment key = runner class (image, pool or tags, plus OS and architecture; Spec 024 leaves GitLab's runner tags out, since they are the runner's, not the job's) + job identity (job name + matrix leg). Not the runner name (a new name per hosted VM) and no runtime versions. GitHub matrix legs are passed with `--env`; `--env` always wins (Spec 024: over the provider's leg; the runner class and job stay). Runner slowdown = durations of ≥ 30 passing tests outside the diff vs their baselines; no probe in v1. Details in Spec 024. | 023, 024, 029, 043 |
 | Q5 | ~~**GitLab job summary**~~ — **Decided 2026-11-27:** on GitLab, always write a Code Quality report (shown in the MR widget) and a collapsible job-log section; post an MR comment only when a project access token is configured. No `expose_as` HTML link. Details in Spec 036. | 036, 049, 057 |
 | Q6 | ~~**Hard-rule conflicts**~~ — **Decided 2026-11-27:** the hard rules win. No LLM calls: AI happens in the customer's agents, fed by `--format json` (pre-spec R5 updated). No telemetry, not even opt-in: adoption is measured from public signals and `xping stats`, which teams share by hand (pre-spec §11.10 updated). Specs 077 and 079 dropped; Spec 083 added. | 077, 079, 083 |
 | Q7 | ~~**History trust**~~ — **Decided 2026-11-27:** restrict by branch, not identity (PR and default-branch jobs share one identity on GitHub and ADO). (D) History never lowers a finding; it only adds evidence (Spec 004). (A) Pushes use a writer credential that only default-branch pipelines can read, and the ref is protected against the job token (Specs 010, 026, 043). (C) `xping history verify` checks append-only and stats-vs-runs before every `compact` (Spec 084). Signed run files: not planned. | 004, 010, 019, 026, 040, 041, 043, 084 |

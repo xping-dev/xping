@@ -39,7 +39,7 @@ pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, de
 triggeringRun:   headSha?, headRepository?, isFork?
 diffBase:        sha?, ref?
 job:             name?, matrixLeg?
-runner:          image?, pool?, tags?, type?, name?
+runner:          os?, arch?, image?, pool?, tags?, type?, name?
 tokens:          api, historyWriter          (each: present | absent)
 ```
 
@@ -66,8 +66,8 @@ tokens:          api, historyWriter          (each: present | absent)
 | `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository` and `IsFork` from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
-| `Job` | `JobInfo` | Raw job name and matrix leg. Spec 024 turns them into the key. |
-| `Runner` | `RunnerFacts` | Raw runner values (§4). OS, architecture and CPU count are not here: they come from the process (§9), the same on every provider. |
+| `Job` | `JobIdentity` | Job name and matrix leg, read by Spec 024's `EnvironmentCapture.ReadJob` (`Xping.Session`, shared with the SDK): qualified by workflow or pipeline, shard suffixes dropped (Spec 024 §5). |
+| `Runner` | `RunnerFacts` | Runner values (§4), read by `EnvironmentCapture.ReadRunner` (Spec 024 §4.2), including OS and architecture where the provider has variables for them; else they come from the process (§9). CPU count always comes from the process. |
 | `Tokens` | `TokenPresence` | Whether each credential is set. Never the value (§7). |
 | `Capabilities` | `ProviderCapabilities` | §5. Derived by `ProviderCapabilities.From(context, api)`; the readers don't set it. `ProviderContextSource` derives it once `CreateApi` has run, and `CompleteAsync` derives it again after a lookup fills a field (§6). |
 
@@ -117,11 +117,12 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
-| `Job.Name` | `GITHUB_JOB` (the job's id in the workflow) | `CI_JOB_NAME` | `SYSTEM_JOBNAME` † |
-| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024) | — (in `CI_JOB_NAME`; Spec 024 parses it) | — (in `SYSTEM_JOBNAME`; Spec 024) |
+| `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
+| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
 | `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
-| `Runner.Pool` | — | — | API or a variable † (Spec 048) |
-| `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal) | — |
+| `Runner.Pool` | — | — | a variable, if Spec 048 finds one †; never the API, since key parts must not depend on a token (Spec 024 §4.2) |
+| `Runner.Os`, `Runner.Arch` | `RUNNER_OS`, `RUNNER_ARCH` | — (process) | `AGENT_OS`, `AGENT_OSARCHITECTURE` |
+| `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal, duplicates and blanks dropped) | — |
 | `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | — † |
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
@@ -232,14 +233,14 @@ public static class ProviderStamping
     public static RunContext Run(ProviderContext context);
     public static SessionEnvironment Environment(ProviderContext? context, HostFacts host, string? envOverride);
 }
-public sealed record HostFacts(RunnerOs? Os, RunnerArch? Arch, int? CpuCount);   // HostFacts.Current from RuntimeInformation
+// HostFacts and RunnerFacts live in Xping.Session (Spec 024 §3); HostFacts.Current from RuntimeInformation.
 ```
 
 - `Run` maps §3 onto Spec 001 §3.2: `provider`, `repository`, `runId`, `runAttempt`, `commitSha`, `branch`, `pullRequest { number, baseBranch, headBranch }`. Nothing else goes into the session.
-- `Environment` builds Spec 001 §3.3 from `Job`, `Runner` and `HostFacts`, then the key with `EnvironmentKey.Build` (Spec 024 replaces its algorithm in place). `envOverride` is `--env`: `keySource: override`. With no context (local) only `HostFacts` and the override are used.
+- `Environment` is Spec 024's `EnvironmentCapture.Build(context.Job, context.Runner, host)` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
 - The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
   - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
-  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` replaces only the key (`keySource: override`) on either: it is explicit, and the runner and job facts stay those of the job that ran the tests.
+  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX), for sessions without one, and in CI for sessions whose environment has no job (Spec 024 §7.1). `--env` sets only the matrix leg, and so the key (`keySource: override`, Spec 024 §7), on the context's environment and on files written by the context's job (same `job.name`): it is explicit, and the runner class and job name stay those of the job that ran the tests.
   - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.
 
@@ -256,7 +257,7 @@ public interface IBackfillSource
     IAsyncEnumerable<BackfillRun> ListRunsAsync(BackfillQuery query, CancellationToken ct);
 }
 public sealed record BackfillQuery(string DefaultBranch, DateTimeOffset Since, int MaxRuns);
-public sealed record BackfillRun(RunContext Run, JobInfo Job, string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt, string SourceId);
+public sealed record BackfillRun(RunContext Run, JobIdentity Job, string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt, string SourceId);
 ```
 
 `SourceId` is opaque to Spec 052 and handed back to the source to fetch that run's results. Spec 052 adds the fetch method and may reshape everything else.
@@ -288,7 +289,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 
 | Where | Change |
 |---|---|
-| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `HostFacts`, `IBackfillSource` and records. `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
+| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `IBackfillSource` and records (`HostFacts`, `RunnerFacts` and the job and runner reading are Spec 024's `EnvironmentCapture` in `Xping.Session`). `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
 | `Xping.Providers.GitHub` | `GitHubAdapter` implements §8; `GitHubContextReader`; `GitHubEventPayload` moved here and extended (number, base/head SHA and repo, title, body, `merge_group`, `workflow_run`). `CreateApi` returns `NoProviderApi` (`TODO(spec 047)`). |
 | `Xping.Providers.GitLab` | `GitLabAdapter`, `GitLabContextReader`. `CreateApi` returns `NoProviderApi` (§6). |
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
@@ -297,7 +298,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 | `Xping.Core/Runs/RunEvent.cs` | §3.2, if Spec 007 hasn't added it yet (Spec 007 §3.2 owns the type). |
 | Secret patterns | §7's token shapes go into `Xping.Core/Diagnostics/SecretScrubber` (Spec 007 §12), or into today's `Redaction` patterns if 007 isn't in `main` yet, and 007 moves them. |
 | `tests/Shared/CiVariables.cs`, `tests/Xping.Cli.Tests`, `tests/Xping.Cli.IntegrationTests/XpingProcess.cs` | Empty fake environment by default; strip provider variables from child processes (§13). |
-| `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` replaces only the key. Spec 001's stamping tests updated. |
+| `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` sets only the leg and the key. Spec 001's stamping tests updated. |
 | `Xping.Cli/Commands/CommonOptions.cs` + the commands in §8 | `--provider`. The commands stay `NotImplemented`; they parse the option. |
 | `samples/providers/<provider>/` | Env fixtures (`*.env`, `KEY=value` lines) and GitHub event files for every row of §13. |
 
@@ -335,7 +336,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 |---|---|
 | Adapter selection | Auto-detect from env; `--provider` forces one or `none`. Several active is an error, never a silent pick (§8). |
 | How tokens are passed | Env only, fixed names per provider (`XPING_HISTORY_TOKEN`, `XPING_GITLAB_TOKEN` decided 2026-12-01), never in the context, registered with `Redaction` on read (§7). |
-| Environment on stamping | The file's wins whole when it has one; the context's only for formats without one; `--env` replaces only the key on either (§9). |
+| Environment on stamping | The file's wins whole when it has one with a job; the context's for formats without one and for files without a job (Spec 024 §7.1); `--env` sets only the leg and the key, on the context's and on files written in this job (§9, Spec 024 §7). |
 | Event kinds | Seven values incl. merge queue and `workflow_run`; local is "no context" (§3.2). |
 | Fields only the API knows | Separate, opt-in per command, failures are warnings (§6). Reading the context stays pure and testable. |
 | Missing `ServerUrl` | Still a CI context, with XPD020; never local (§8). |
@@ -345,7 +346,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 | Commit messages | Spec 011 (git), not the provider. |
 | "Final" adapter shape | Only what this spec builds. Later specs add their members (§8). |
 | Token scopes | Not probed. A capability says what will be tried; a 401/403 is a warning (§5). |
-| OS, architecture, CPUs | From the process, not provider variables: Xping runs in the job it describes. |
+| OS, architecture, CPUs | OS and architecture from provider variables where they exist, else the process; CPUs from the process (changed by Spec 024 §4.1, so the SDK in an emulated test host and the CLI agree). |
 | Spec 059 | Folded in as phase 2. Moving the old detectors and then rewriting them would touch the same code twice. |
 
 ## 15. Risks
