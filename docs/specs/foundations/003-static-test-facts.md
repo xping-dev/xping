@@ -164,7 +164,7 @@ skip: how?, conditional?, cases?, reason?, span
 
 ### 3.8 Disabled tests
 
-A test that stopped being a test but is still in the file. It has `disabled { how? }`, `name`, `span`, and the facts that help pair and suppress it when the analyzer can read them: `fingerprint`, `suppressions`, `body` (Spec 015 §10.1). No other field: empty lists are absent (§2), so a disabled test's missing assertions would read as "none". **Only XP003 reads a disabled test**; every other rule skips a pair whose new side is disabled. A disabled declaration with the same `name` as a live test on the same side is not written.
+A test that stopped being a test but is still in the file. It has `disabled { how? }`, `name`, `span`, and the facts that help pair and suppress it when the analyzer can read them: `fingerprint`, `suppressions`, `body` (Spec 015 §10.1). No other field: empty lists are absent (§2), so a disabled test's missing assertions would read as "none". **Only XP003 reads a disabled test**; every other rule ignores every disabled test, paired or not (no XP008 for a commented-out WIP test). A disabled declaration with the same `name` as a live test on the same side is not written.
 
 | `how` | When |
 |---|---|

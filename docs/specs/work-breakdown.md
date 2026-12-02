@@ -642,7 +642,7 @@ Detect tests that stop running while they stay in the file: skipped, ignored, co
 - Category exclusion: out of scope in v1. The attribute alone skips nothing; the CI filter is pipeline config, which XP010 reads.
 - One `skip` per test: whole-test unconditional, then conditional, then case skips. Case skips set a new optional flag `skip.cases` (Spec 003 §3.7 updated, no version bump).
 - Conditional: by the row, a non-literal condition, or a runtime skip not reached on every run (under `if`, in a `catch`, a lambda, …). A dated NUnit ignore is conditional (no clock).
-- A disabled test carries name, fingerprint, span, suppressions and body; only XP003 reads it (Spec 003 §3.8 updated). A disabled copy next to a live test of the same name is dropped.
+- A disabled test carries name, fingerprint, span, suppressions and body; only XP003 reads it, paired or not (Spec 003 §3.8 updated). A disabled copy next to a live test of the same name is dropped.
 - Compiled out means constant-false under every symbol assignment, provisional with Spec 012's P4: `#if DISABLED` reads as live until Spec 009 decides.
 
 ### Complexity
@@ -658,7 +658,7 @@ M
 - Commented-out code is read by heuristics: a commented test that doesn't parse cleanly reads as deleted (also XP003).
 
 ### Why separate
-Small and independent; XP003 depends only on it and Spec 017.
+Independent extractor with its own table; XP003 depends only on it and Spec 017.
 
 ## Spec 016: C# Mock, Construction & Value-Origin Extraction
 
@@ -703,7 +703,7 @@ Pair old and new versions of each test across a diff so rules compare like with 
 - In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the second-best candidate; otherwise the result is "ambiguous": no pair (the tests count as deleted + added) and no XP007. Tests in one class are often near-copies, so precision comes first.
 - In: every pair and every rejected candidate carries its score in the output, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
 - In: language-neutral — works only on Spec 003 facts.
-- In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is "disabled", not "deleted", and only XP003 reads it.
+- In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is "disabled", not "deleted", and only XP003 reads a disabled test, paired or not.
 - Out: fingerprint integrity findings (Spec 033) — but it emits the facts they need (pairs with name and fingerprint changes, scores).
 
 ### Dependencies
@@ -1143,7 +1143,7 @@ Independent rule; its history half can ship later than its detection half.
 Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
-- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A pair whose new side is disabled is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
+- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
 - In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
 - In: `--local` uses commit messages only; ADO without a token has no PR text.
 
