@@ -128,7 +128,7 @@ All values are opaque strings here. Spec 002 defines how `key`, `keyKind`, `case
 
 - SDK-observed retries are `frameworkRetry`; `producer` says who saw them.
 - `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent".
-- A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. XP005 orders evidence by `run.runAttempt` → `origin` → `number`.
+- A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. Evidence is ordered by `run.runAttempt` → session → `origin` → `number`, and numbered across a job's sessions, by Spec 023 §5.6.
 
 ### 3.7 `failure`
 

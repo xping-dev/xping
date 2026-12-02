@@ -249,6 +249,8 @@ Some problems only show across a whole session, so `TestSessionBuilder.Build()` 
 
 A method demoted in one run and not in the next has two histories (per case and per method). That loses precision, never mixes.
 
+This pass runs within one session. Across sessions (two files of one run), Spec 023 §5.5 applies the same caution: two executions in one attempt slot are one test's reruns only on positive signs; otherwise the test is indistinct for that run.
+
 ## 8. History continuity at adoption
 
 When a test gets a fingerprint, its key changes from `fqn:…` to `fp:…`. Its earlier history carries over through an **alias**:

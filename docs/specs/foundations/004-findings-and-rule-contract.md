@@ -233,7 +233,7 @@ public interface IRule
 }
 ```
 
-- The returned list may be in any order. Spec 018 sorts all findings with `FindingOrder` (§5.1). A rule must not depend on the order of `TestChanges`, `ChangedFiles` or `Results.Sessions`: the producers don't promise one.
+- The returned list may be in any order. Spec 018 sorts all findings with `FindingOrder` (§5.1). A rule must not depend on the order of `TestChanges` or `ChangedFiles`: the producers don't promise one. `Results` has a fixed order from Spec 023, whatever order the files came in.
 
 - Rules are listed in one place in `Xping.Cli` (Spec 018). No reflection, no plugins (Q26).
 - Rules return findings only. A rule that can't judge a test stays silent. The *why* goes in its spec's tests, not in output. The engine reports skipped rules and rule failures (Spec 018).
@@ -326,11 +326,11 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 ### 7.2 `TestRun` (owner: Spec 023)
 
 ```csharp
-public sealed record TestRun(IReadOnlyList<TestSession> Sessions);
+public sealed record TestRun(IReadOnlyList<TestSession> Sessions, IReadOnlyList<EnvironmentRun> Environments);
 ```
 
-- The sessions of this logical run: imported files and `capture` attempts. Spec 023 replaces this record with the assembled run.
-- Rules group executions by `identity.key` and read `attempt` for re-run evidence (Spec 001 §3.6).
+- The assembled run of Spec 023 §3: sessions merged per environment key, each test once per `(key, target, assembly)`, duplicates across files removed and attempts ordered and numbered across sessions.
+- Rules read `Environments[].Tests[].Attempts` for re-run evidence, in that order, never re-sorted. The attempts of an `Indistinct` test are not one test's retries (Spec 023 §5.5, §6.1).
 
 ### 7.3 `ChangedFile` (owner: Spec 011)
 
@@ -424,7 +424,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
   - `HalfFlaky`: every other run `flaky`.
   - `Extreme`: durations of `double.MaxValue`, counters at `int.MaxValue`, a window longer than `Runs`, `LastFailure` before `FirstSeen`.
   - `Random(seed)`: seeds 1, 2 and 3. Values come from a small generator in the harness (SplitMix64), not `System.Random`, so they don't change between .NET versions.
-- `AssertDeterministic(rule, inputs)` evaluates the rule on `inputs` and on three copies whose `TestChanges`, `ChangedFiles` and `Results.Sessions` lists are shuffled (seeds 1, 2, 3). After sorting with `FindingOrder`, every result must equal the first, evidence order included.
+- `AssertDeterministic(rule, inputs)` evaluates the rule on `inputs` and on three copies whose `TestChanges` and `ChangedFiles` lists are shuffled and whose `Results` is assembled again (`RunAssembler`, Spec 023 §6.1) from its sessions shuffled (seeds 1, 2, 3). After sorting with `FindingOrder`, every result must equal the first, evidence order included.
 - `AssertWellFormed(rule, inputs)` evaluates the rule and checks:
   - unique IDs;
   - each `ruleId` equals `rule.Descriptor.Id`;

@@ -183,7 +183,7 @@ One captured sample per host and framework, with retries turned on where the fra
 | MTP TrxReport, MSTest 4 | `mtp-mstest4/` | `[Retry(3)]`; `--retry-failed-tests 2` | As above |
 | Hand-written | `generic/` | — | — |
 
-**MTP's retry extension** reruns failed tests in a new process and writes one TRX per attempt. Each file is its own session with `initial` attempts. Joining them into one test's attempts is Spec 023's job, or `capture`'s (Spec 080); this importer never does.
+**MTP's retry extension** reruns failed tests in a new process and writes one TRX per attempt. Each file is its own session with `initial` attempts. Joining them into one test's attempts is Spec 023's job (§5.5 there: a rerun when the files don't overlap in time), or `capture`'s (Spec 080); this importer never does.
 
 **Where the hosts differ** (the breakdown's risk). Expected differences, each confirmed on capture: `TestMethod name` for NUnit (the case under VSTest, the method under MTP, handled by §5.2 step 1); `storage` case (§5.3); `Times` and `startTime` offsets (§8); what `ResultSummary outcome` says on a crash (§9). The rules above read both. A difference the captures find that the rules don't cover changes this spec and its fixture in the same PR.
 
