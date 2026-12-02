@@ -114,6 +114,7 @@ git diff --raw -z --no-abbrev --no-ext-diff --no-textconv --no-color --ignore-su
 
 - Every tracked change counts: committed since M, staged, unstaged. Q21's "uncommitted changes in test globs" is the part that matters; uncommitted pipeline or production edits come along so an agent sees XP010 and the class-under-test flag before it commits.
 - Untracked files: `git ls-files --others --exclude-standard -z`, kept only when their role is `Test` (§6). Gitignored files never count. Other untracked files (scratch files, build output that isn't ignored) are not part of the change. An untracked file is `Added`; it is never paired with a deleted file as a rename.
+- The diff runs with `-c diff.autoRefreshIndex=false`, so it never writes the index (porcelain `git diff` ignores `GIT_OPTIONAL_LOCKS`). A stat-dirty file then comes out as modified; when its decoded text equals the base side's, it is dropped (Spec 039 §5).
 - A new-side blob id of all zeros means "differs from the index": the head text is read from disk. A symlink on disk (`lstat`) is read as absent, so a link to a file outside the repo is never read.
 
 Files are ordered by path (ordinal). Rules don't rely on it (Spec 004 §6.1); the order only makes output stable.
@@ -264,7 +265,7 @@ public sealed record ChangeSet(
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
     IReadOnlyList<string> CommitMessages,    // §8
     IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
-    bool HasUncommitted);                    // WorkingTree: an untracked test file, or `git diff --quiet --ignore-submodules=all HEAD --` exits 1 (Spec 039 §4.3); Commits: false
+    bool HasUncommitted);                    // WorkingTree: an untracked test file in Files, or a Files path `git status` lists as changed (Spec 039 §4.3); Commits: false
 
 public sealed record ClassificationOptions(AnalysisConfig Analysis, IReadOnlySet<string> AnalyzedLanguages);
 

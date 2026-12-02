@@ -79,7 +79,7 @@ Still in `git`: `BaseFreshness.Read` (§7.1) for `inputs.base.fetchedAt`. A fail
 
 ### 4.3 Uncommitted changes
 
-`inputs.head.workingTree` (Spec 007 §3.2) is `true` when the change set holds an untracked test file, or `git diff --quiet --ignore-submodules=all HEAD --` exits 1 (a tracked file differs from `HEAD` in the index or the working tree). Submodules are ignored because Spec 011 drops gitlinks: a dirty submodule is nothing the check analyzed. Spec 011 computes it in `Load` as `ChangeSet.HasUncommitted` (a field added to Spec 011 §10). With `GIT_OPTIONAL_LOCKS=0` the index is not rewritten.
+`inputs.head.workingTree` (Spec 007 §3.2) is `true` when an uncommitted change was analyzed: the change set holds an untracked test file, or a path that `git status --porcelain=v2 -z --untracked-files=no --ignore-submodules=all` lists as changed in the index or the working tree. A path the change set dropped (a mode-only change, a symlink, a gitlink) doesn't count, nor does a dirty submodule. Spec 011 computes it in `Load` as `ChangeSet.HasUncommitted` (a field added to Spec 011 §10). `git status` honours `GIT_OPTIONAL_LOCKS=0`, so it refreshes stat data in memory without rewriting the index.
 
 ### 4.4 Results (`import`, `analysis`)
 
@@ -155,7 +155,7 @@ Then the `--format` reporter, as Spec 038 §4.9. No posting stage, no comment, n
 ## 5. What local mode never touches
 
 - **No network.** No provider adapter is created, so no HTTP client exists in the process. Git runs with `AllowFetch: false` and `GIT_NO_LAZY_FETCH=1` (Spec 011 §9), so no `fetch` and no lazy blob fetch (git ≥ 2.44; on older git a partial clone may still fetch a missing blob from `origin`, as Spec 011 §9 accepts). The history read is local (§4.5).
-- **No writes to the repository.** No ref, index, config or working-tree file changes. `GIT_OPTIONAL_LOCKS=0` keeps `git diff` and `git status`-like calls from rewriting the index a developer's editor may hold.
+- **No writes to the repository.** No ref, index, config or working-tree file changes. `git status` honours `GIT_OPTIONAL_LOCKS=0`, but porcelain `git diff` refreshes and writes the index when it finds stat-only changes. So the working-tree diff runs with `-c diff.autoRefreshIndex=false` (Spec 011 §5), and a stat-dirty file then listed as modified whose decoded text equals its base side is dropped from the change set.
 - **No files**, except the one `--output` names. Nothing is written to `.xping/` either: local mode only reads it.
 - **No CI variables.** None are read, so the same checkout gives the same result on a laptop and inside a CI job.
 
@@ -183,8 +183,8 @@ Modification times, not commit times, because uncommitted edits have no commit. 
 A stale `origin/<default>` widens the diff with commits other people have since merged. The output says how old the local copy is, so the user knows to fetch. `BaseFreshness.Read(git, repoRoot, baseInput)`:
 
 1. The base input's full ref name: `git rev-parse --verify --symbolic-full-name --end-of-options <input>` (without `--verify`, git echoes `--end-of-options` as a line of its own). Only a remote-tracking ref (`refs/remotes/<remote>/<branch>`) has an age; a SHA, a tag or a local branch gives none.
-2. **Reflog**: the time of the ref's newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`). Git writes one whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos). `git clone` logs only `refs/remotes/<remote>/HEAD`, so when that points to the ref, its entry whose subject (`%gs`) starts with `clone:` counts too. Its other entries don't: `git remote set-head` (XPD024's own hint) logs one each time it runs, even when nothing moved.
-3. **`FETCH_HEAD`**: a fetch that found nothing new writes no reflog entry, but it rewrites `FETCH_HEAD` (`git rev-parse --git-path FETCH_HEAD`). Its modification time counts when one of its lines ends `branch '<branch>' of <url>`, where `<branch>` is the ref's branch and `<url>` is the remote's `remote.<remote>.url`, both compared after dropping a trailing `/` and `.git` (git shortens the URL it writes that way). So a fork workflow's daily `git fetch upstream` doesn't make a stale `origin/main` look fresh, and a later `git fetch origin xping-history` lists only that branch. `<remote>` and `<branch>` come from the default mapping only: `<remote>` is the longest configured remote name (`git remote`) that, with a `/`, prefixes the part after `refs/remotes/`, and `refs/heads/*:refs/remotes/<remote>/*` must be among its fetch refspecs. Otherwise `FETCH_HEAD` isn't used.
+2. **Reflog**: the time of the ref's newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`). Git writes one whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos). `git clone` logs only `refs/remotes/<remote>/HEAD`, so when that points to the ref, its reflog is scanned (`git reflog show --date=unix --format=%gd%x00%gs <ref>`) for the newest entry whose subject starts with `clone:`, which counts too. Its other entries don't: `git remote set-head` (XPD024's own hint) logs one each time it runs, even when nothing moved.
+3. **`FETCH_HEAD`**: a fetch that found nothing new writes no reflog entry, but it rewrites `FETCH_HEAD` (`git rev-parse --git-path FETCH_HEAD`). Its modification time counts when one of its lines ends `branch '<branch>' of <url>`, where `<branch>` is the ref's branch and `<url>` matches the remote's URL as git writes it: `git ls-remote --get-url <remote>` (local: it applies `url.*.insteadOf` and contacts nothing), with the user part removed (`user@` before the host in a URL with a scheme or in the scp-like form `git@github.com:acme/shop`, and a password with it), then a trailing `/` and `.git` dropped on both sides. So a fork workflow's daily `git fetch upstream` doesn't make a stale `origin/main` look fresh, and a later `git fetch origin xping-history` lists only that branch. `<remote>` and `<branch>` come from the default mapping only: `<remote>` is the longest configured remote name (`git remote`) that, with a `/`, prefixes the part after `refs/remotes/`, and `refs/heads/*:refs/remotes/<remote>/*` must be among its fetch refspecs, a leading `+` ignored (`git clone` writes `+refs/heads/*:refs/remotes/origin/*`). Otherwise `FETCH_HEAD` isn't used.
 4. `fetchedAt` is the later of the two, UTC, ISO 8601 with `Z`, second precision. Neither → absent.
 
 ### 7.2 Text
@@ -196,7 +196,7 @@ Spec 034 §6.1's local line 1 gains the age, measured from `timing.startedAt`:
 | Age | Words |
 |---|---|
 | under 1 hour (or `fetchedAt` after `startedAt`) | `fetched under an hour ago` |
-| 1 to 47 hours | `fetched 1 hour ago`, `fetched 5 hours ago` |
+| 1 to 47 hours | `fetched 1 hour ago`, `fetched 5 hours ago` (whole hours, rounded down) |
 | 48 hours or more | `fetched 3 days ago` (whole days, rounded down) |
 
 No `fetchedAt` or no `timing`: the parenthesis is left out. The age never adds a diagnostic and never changes the exit code. The verbose log gets the line `base origin/main 1a2b3c4, fetched 2026-11-29T08:14:03Z`.
@@ -249,9 +249,12 @@ internal static class BaseFreshness
 
 internal static class ResultFreshness
 {
-    // §6. Pure: modification times are passed in. Null when the results are fresh or have no time.
-    public static Diagnostic? Check(TestRun run, IReadOnlyList<ChangedFileTime> edits);
+    // §6. Pure: modification times are passed in.
+    public static FreshnessResult Check(TestRun run, IReadOnlyList<ChangedFileTime> edits);
 }
+
+// Fresh; NoTimes (no session has a time: the pipeline logs the verbose line); Stale (XPD054).
+internal abstract record FreshnessResult { /* Fresh | NoTimes | Stale(Diagnostic Diagnostic) */ }
 
 internal sealed record ChangedFileTime(string Path, bool IsTest, DateTimeOffset Modified);  // IsTest: role Test (§6 step 2)
 ```
@@ -288,7 +291,7 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 
 ### 12.1 Unit (`Xping.Cli.Tests/Check`)
 
-- `ResultFreshness`: `AnEditAfterTheLatestEndWarns` / `AnEditBeforeTheLatestEndIsFresh` / `ARerunOfAnotherProjectDoesNotHideAStaleTest` / `ARerunOfTheTestsOwnProjectMakesItFresh` / `ARerunOfOneTargetDoesNotHideTheOther` / `AProductionEditIsComparedWithTheOldestEnd` / `NoSessionTimeMeansNoCheck` / `NoResultsMeansNoWarning` / `TheMessageNamesTheNewestStaleFile` (a fresh newer test edit isn't named or counted)
+- `ResultFreshness`: `AnEditAfterTheOldestEndWarns` / `AnEditBeforeTheOldestEndIsFresh` / `AnEditBetweenTheOldestAndNewestEndIsStale` / `ARerunOfAnotherProjectDoesNotHideAStaleTest` / `ARerunOfTheTestsOwnProjectMakesItFresh` / `ARerunOfOneTargetDoesNotHideTheOther` / `AProductionEditIsComparedWithTheOldestEnd` / `NoSessionTimeIsNoTimes` / `NoResultsMeansNoWarning` / `TheMessageNamesTheNewestStaleFile` (a fresh newer test edit isn't named or counted)
 - In `Xping.Cli.IntegrationTests/Check/Local`: `OnlyTestAndProductionFilesInAnalyzedLanguagesAreTimed` / `AFileMissingOnDiskIsSkipped`
 - `CliCombinations`: `ProviderEnvAndNoCommentWithLocalExit64` / `AgentWithoutLocalExits64`
 - In `Xping.Reporters.Tests/Text`: `TheLocalLineShowsTheBaseAge` (each row of §7.2) / `NoFetchedAtLeavesTheAgeOut`
@@ -313,12 +316,12 @@ Then:
 - `ConfigResultsAreNotReadLocally` (a config `results` glob matching an old JUnit file is ignored)
 - `OnlyTheLatestRunIsRead` (two runs 10 minutes apart; the older one's failures don't appear)
 - `AgentAppliesTheOverlay` (`policy.applied: agent`, signal `agentFlag`)
-- `Problem3Locally`: Spec 032 §13.2's fixture through the command → Spec 007's `problem3-triage.json` through `ForComparison`.
+- `Problem3Locally`: Spec 032 §13.2's fixture through the command → Spec 007's `problem3-triage.json` through `ForComparison`. The fixture leaves `src/Billing/FeeCalculator.cs` uncommitted and sets its modification time before the sessions' ends (`File.SetLastWriteTimeUtc`), so no XPD054.
 - `ABlobMissingFromAPartialCloneIsXPD042`
-- `FetchedAtComesFromTheReflogOrFetchHead` (no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, `remote set-head` after it doesn't count, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch or another remote's URL only)
+- `FetchedAtComesFromTheReflogOrFetchHead` (a clone's default `+refs/heads/*` refspec, an scp-like `git@host:path` URL and an `insteadOf` rewrite, each through `remote.origin.url` with `FETCH_HEAD` written in git's form; no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, `remote set-head` after it doesn't count, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch or another remote's URL only)
 - `ADirtySubmoduleIsNotAnUncommittedChange`
 - `CheckLocalInACiJobReadsNoProvider` (GitHub variables set; the result has no `provider` and the fake adapter was never called)
-- `NothingIsWritten` (the repo's refs, index and `.xping/` are byte-for-byte the same after the run)
+- `NothingIsWritten` (with a stat-dirty tracked file: the repo's refs, index and `.xping/` are byte-for-byte the same after the run, and the file is not in the change set)
 - `TheSameInputsGiveTheSameBytes`
 
 ## 13. Code changes
@@ -326,7 +329,7 @@ Then:
 | Where | Change |
 |---|---|
 | `Xping.Cli/Commands/CheckCommand.cs` | `--local` calls `CheckPipeline`; `--agent` added; the §3 combinations are parse errors. `NotImplemented` goes from `check`. |
-| `Xping.Cli/Check` | `CheckOptions.Local`, `Agent`; the local steps (§4); `BaseFreshness`, `ResultFreshness`, `ChangedFileTime`. |
+| `Xping.Cli/Check` | `CheckOptions.Local`, `Agent`; the local steps (§4); `BaseFreshness`, `ResultFreshness`, `FreshnessResult`, `ChangedFileTime`. |
 | `Xping.Core/Changes` | `ChangeSet.HasUncommitted` (§4.3). |
 | `Xping.Core/Results`, `Xping.Reporters/Json` | `FetchedAt` on the base part of `CheckInputs`; the writer and reader (Spec 007). |
 | `schema/check-result.schema.json` | `inputs.base.fetchedAt` (string, `date-time`). |
@@ -358,7 +361,7 @@ No new package or exit code.
 - **Spec 034 §15 left the base's age to this spec.** `inputs.base.fetchedAt` (§7.1) and line 1's parenthesis (§7.2). Spec 007 §3.2 and Spec 034 §6.1 updated.
 - **The breakdown's refresh command `git fetch origin xping-history`** updates `refs/remotes/origin/xping-history` only when the remote's fetch refspec maps the branch (not in a single-branch clone). The full refspec instead (§4.5), in XPD055. Breakdown updated.
 - **Spec 026 §5.5 makes a missing local ref "no history" with no diagnostic, while its §9 gave XPD042 a "local, ref missing" hint.** The breakdown asks for a note. A missing local ref is XPD055 (info); XPD042 keeps only real read failures. Spec 026 §5.5 and §9 updated.
-- **Spec 022's `StoreSelection.LatestEnd`** was meant for this spec's warning, but `ResultReader` hides the selection, and `--results` files need the same check. The check reads the newest end from `TestRun.Sessions` (§6). `LatestEnd` removed from Spec 022 §3.
+- **Spec 022's `StoreSelection.LatestEnd`** was meant for this spec's warning, but `ResultReader` hides the selection, and `--results` files need the same check. The check reads session ends from `TestRun.Sessions` (§6): per test file the oldest end of the sessions that ran it, else the oldest end of all. `LatestEnd` removed from Spec 022 §3.
 - **Spec 038 §4.4 reads config `results`.** Locally it isn't read (§4.4). Spec 005 §10's `results` row notes it.
 - **Spec 007 §3.2's `head.workingTree`** had no rule for when it is set. §4.3 gives one; Spec 011 §10 gains `ChangeSet.HasUncommitted`.
 - **The breakdown says "never writes anywhere outside `.xping/`".** Local mode writes nothing at all except `--output` (§5). Breakdown updated.
