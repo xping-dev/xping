@@ -7,7 +7,7 @@ depends_on: ["001", "002", "008"]
 # Spec 022: SDK Session Input & Local Store Discovery
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-022-sdk-session-input--local-store-discovery) (R4, Q13, Q21). This file says exactly what to build.
-> Contract: `IEvidenceImporter` (Spec 001 §7). Projects: `Xping.Evidence` (`Sessions/`), `Xping.Session` (store path resolution), `Xping.Core` (two diagnostic codes). No schema change.
+> Contract: `IEvidenceImporter` (Spec 001 §7). Projects: `Xping.Evidence` (`Sessions/`), `Xping.Session` (store path resolution), `Xping.Core` (three diagnostic codes). No schema change.
 
 ## 1. Summary
 
