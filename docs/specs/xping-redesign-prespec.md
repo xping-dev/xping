@@ -240,7 +240,7 @@ Restrict writes **by branch, not by identity**: on GitHub and ADO the PR job and
 | Output | PR comment + job summary (primary), JSON, SARIF (secondary), exit code | SARIF display is gated: GitHub Code Security for private repos, GitLab Ultimate |
 | PR comments | Reuse multi-provider code from Xping.Analytics | GitHub REST, GitLab Notes, ADO PR Threads |
 | Distribution | GitHub Action (composite, pinned by digest), GitLab CI/CD Catalog component, ADO Marketplace task + YAML template, `dotnet tool` | One binary, thin adapters, no logic in wrappers |
-| Agents | `--format json` + `xping-dev/skills`; MCP later if at all | |
+| Agents | `--format json` + skills bundled in the CLI (`xping skills install`, Spec 044); MCP later if at all | |
 | Supply chain | cosign, CycloneDX SBOM, SLSA provenance | Answers compliance |
 | License | MIT | .NET ecosystem norm (runtime, Roslyn), consistent with existing repos; protect the "Xping" name via trademark registration + policy. Switch to Apache 2.0 only if an enterprise adopter requires the patent grant |
 
