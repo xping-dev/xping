@@ -90,7 +90,7 @@ Still in `git`: `BaseFreshness.Read` (§7.1) for `inputs.base.fetchedAt`. A fail
 
 Store selection runs in local mode (Spec 022 §7.2): `ImportContext.Run` is `null`, so only the latest run is read, newest session per project.
 
-`.xping/capture/` (Spec 080) is a second local source. Step 2 reads one of the two, never both (Spec 080 §6.3): the newest non-empty capture group on HEAD's line of history (Spec 080 §6.2) when it ended at or after the store's latest run started (it wrapped that run, or came later) or the store has no run, else the store's latest run.
+`.xping/capture/` (Spec 080) is a second local source. Step 2 reads one of the two, never both (Spec 080 §6.3): the capture groups Spec 080 §6.2 selects locally (chained, on HEAD's line of history) when the newest ended at or after the store's latest run started (it wrapped that run, or came later) or the store has no run, else the store's latest run.
 
 **Import.** As Spec 038 §4.4: `ListAsync`, the identity scan only for JUnit or TRX (`TestFiles.List` reads the working tree, Spec 012 §9.2), `ImportAsync`, `RunAssembler.Assemble`. The `ImportContext`:
 
