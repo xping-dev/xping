@@ -97,7 +97,8 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Mocks/mocks.json`), loaded 
 - A library's rows apply when its `when` holds: the file has `using <ns>;` or a `using` of a sub-namespace (`global using` too), as Spec 013 §4.2 gates Moq and NSubstitute. FakeItEasy's `A.Fake` and `A.CallTo` are distinctive, so it always applies. A `using` in another file is not seen (§15, Spec 009 C2).
 - A row matches by its form and name, as Spec 013 §4.3 matches entry points: type names (Spec 013 §2) for `new` and `static`, the member name for calls. An `await`, a `.ConfigureAwait(…)` and a `!` are ignored.
 - A `wrapperCall`, `handleCall` or `receiverCall` matches only when its receiver resolves (§5.3, §8.2) to a mock of the row's library. `signature.Returns(x)` on an unknown receiver is nothing.
-- AutoFixture's `Create<Mock<T>>` and `Freeze<Mock<T>>` match both a creation row and a factory row: the creation row wins (§7.2). No other call may match two rows; the coverage fixtures check it.
+- AutoFixture's `Create<Mock<T>>` and `Freeze<Mock<T>>` match both a creation row and a factory row: the creation row wins (§7.2). The creation row is AutoFixture's (gated by `using AutoFixture`), but the mock it makes is a Moq mock (`library: moq`), so Moq's setup rows read it when Moq is in play too. No other call may match two rows; the coverage fixtures check it.
+- Moq's `MockRepository` is out of scope in v1: a `Create<T>()` whose receiver resolves to a holder of `new MockRepository(…)` is nothing, neither a mock nor a factory construction (§15).
 - A call no row matches is nothing. There is no "unrecognized mock": a missed setup only makes a value origin `unknown`.
 
 ### 4.4 Validation
@@ -116,7 +117,7 @@ The loader refuses the table (a test failure; the table is embedded) when: a fie
 | `nsubstitute` | `Substitute.ForPartsOf<T>(…)`, `Substitute.ForTypeForwardingTo<TI, TC>(…)` (type `TI`) | self | always |
 | `fakeiteasy` | `A.Fake<T>()`, `A.Fake<T>(options)` | self | options lambda calls `CallsBaseMethods()` or `Wrapping(…)` |
 | `fakeiteasy` | `new Fake<T>(…)` | wrapper (`f.FakedObject`) | as `A.Fake` |
-| `autofixture` | `fixture.Freeze<Mock<T>>()`, `fixture.Create<Mock<T>>()` | wrapper | as `new Mock<T>` (no initializer) |
+| `moq` (row in `autofixture`) | `fixture.Freeze<Mock<T>>()`, `fixture.Create<Mock<T>>()` | wrapper | as `new Mock<T>` (no initializer) |
 
 A mock is a fact only when it has a **variable**: the local it initializes, the simple name or `this.` member it is assigned to, or the member or parameter it is declared as (§5.3). A mock created inline as an argument (`new FeeCalculator(Mock.Of<IRepo>())`) has no handle the test can call again, so no setup or value can be traced to it: it is not written (§15).
 
@@ -194,7 +195,9 @@ With AutoFixture in play (§4.3): `<receiver>.Create<T>()`, `<receiver>.Freeze<T
 A local, a test parameter or a used member (§5.3) **named** `sut`, `subject` or `systemUnderTest` (ignoring case and one leading `_`) with a **declared type** is a construction of that type with `via: declared`, unless:
 
 - its declared type is `var`, `Mock<…>` or `Fake<…>`;
-- its initializer is already a construction (`via: new` or `factory`) or a mock: that fact wins.
+- its initializer is already a construction (`via: new` or `factory`) or a mock: that fact wins;
+- its initializer traces (§8.2) to a mock's `wrapper` or `handle` (`IFeeCalculator sut = mock.Object;`): it is the mock;
+- it is a test parameter whose declared type's last name is an interface name: AutoFixture's auto-mocking fills it with a mock, as §7.2 says.
 
 The name is the author saying "this is the real object under test", so `private readonly IFeeCalculator _sut;` set in a constructor counts. It is the one case where a value set outside the test is trusted, and only by name.
 
@@ -226,8 +229,9 @@ The trace gives each expression one **state**; the first row that applies decide
 | A name: anything else found by lookup (a local written again, an `out var`, a `catch` variable, a lambda parameter, a test parameter that holds no construction or mock, any other member) | `unknown` |
 | A name not found in this file | `static`: a type, or a member declared in another file |
 | `w.Object` / `w.FakedObject` with `w` in state `wrapper(m)` | `handle(m)` |
+| `Mock.Get(h)` (Moq in play) with `h` in state `handle(m)` | `wrapper(m)` |
 | `x.Object` / `x.FakedObject` with `x` in any other state | `unknown`: it looks like a mock the analyzer can't see |
-| `h.P` or `h.M(…)` with `h` in state `handle(m)` | `mockReturn(m)` when `m` has a setup (§6) of member path `P`/`M`, else `unknown` |
+| A member chain from a handle, `h.P1.….Pn` or `h.P1.….Pn(…)`, with `h` in state `handle(m)` | `mockReturn(m)` for the shortest prefix `h.P1.….Pk` whose path `P1.….Pk` is a setup's member path (§6.2) on `m`, the rest of the chain read by the rows below (`c.Inner.Rate` set up reads `calc.Object.Inner.Rate` as `mockReturn`); `unknown` when no prefix is set up |
 | `r.P` (no call) with `r` in state `mockReturn(m)` | `mockReturn(m)`: a member of the configured return |
 | `r.M(…)` with `r` in state `mockReturn(m)` | `unknown`: a method on the returned object may be real code |
 | `r.P`, `r[i]` with `r` in state `real` | `real` |
@@ -238,6 +242,8 @@ The trace gives each expression one **state**; the first row that applies decide
 | `M(…)` without a receiver (a method of the test class, a local function, a `using static` import) | `unknown` |
 | `?.` | as `.` |
 | Anything else (arithmetic, interpolation, `?:`, `switch`, a lambda, a tuple, a collection expression) | `unknown` |
+
+`literal` comes only from the first row, so it agrees with Spec 013's trivial level (§7.3 there). A constant reached through a `foreach`, pattern or deconstruction row (`var (a, b) = (1, 2)`, `foreach (var c in "abc")`) is `unknown`: Spec 013 doesn't call such a name constant.
 
 A setup counts wherever it is in the test or a followed helper, before or after the call: either way the value never came from real code. A name may lead through at most 8 names (Spec 014 §5.2's limit); a cycle or a ninth name is `unknown`.
 
@@ -280,7 +286,7 @@ Candidates are grouped by type text without generic arguments (`Repository<Order
 
 The test's declaring class, or the nearest enclosing class, whose name ends with `Tests`, `Test`, `Specs`, `Spec`, `Should` or `Fixture` (ordinal, longest first) gives the name `N`: the class name without the suffix (`FeeCalculatorTests` → `FeeCalculator`). No name when `N` is empty, when that class is generic (`PriceRuleTests<TRule>` names a family; the class under test is its type argument), or when neither `N` nor `I` + `N` is a token of the test's body (Spec 012 §8.2 tokens, so a local named `N` doesn't count): `SiteTests` with no `Site` in its body names nothing.
 
-`N` gets the `name` signal; when no construction or partial mock has that type, `N` is a candidate of its own.
+`N` gets the `name` signal on every candidate whose type matches it by `TypeNames.Matches` (§9.5) after `WithoutTypeArguments`, so a `declared` `IFeeCalculator _sut` in `FeeCalculatorTests` gets it. When none does, `N` is a candidate of its own.
 
 ### 9.3 Acting calls
 
@@ -334,13 +340,13 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 
 | Folder | Shows |
 |---|---|
-| `moq` | Every Moq row: `new Mock<T>` with and without `CallBase = true`, `m.CallBase = true;`, `Mock.Of<T>` with a predicate, `MockRepository.Create`; `Setup`, `SetupGet`, `SetupSequence`, `SetupProperty`, `Mock.Get(h).Setup`; `Returns(literal)`, `Returns(local)`, `Returns(lambda)` (no returns), `ReturnsAsync`, `Throws`, `Callback(…).Returns(…)`; `.CallBase()` (no setup, partial); `SetupSet` (nothing). |
+| `moq` | Every Moq row: `new Mock<T>` with and without `CallBase = true`, `m.CallBase = true;`, `Mock.Of<T>` with a predicate (and a nested `m.A.B == x` part), `Mock.Get(h).Setup`, `repository.Create<T>()` on a `MockRepository` (nothing); a nested setup `c => c.Inner.Rate`; `Setup`, `SetupGet`, `SetupSequence`, `SetupProperty`, `Mock.Get(h).Setup`; `Returns(literal)`, `Returns(local)`, `Returns(lambda)` (no returns), `ReturnsAsync`, `Throws`, `Callback(…).Returns(…)`; `.CallBase()` (no setup, partial); `SetupSet` (nothing). |
 | `nsubstitute` | `For`, `For<T1, T2>`, `ForPartsOf`, `ForTypeForwardingTo`; `Returns`, `ReturnsForAnyArgs`, `ReturnsNull`, `Returns(a, b)` (no returns), `Returns(lambda)`, a property setup, `Configure()`, `When(…).Do(…)`, `Throws`; `Received()` (not a setup). |
 | `fakeiteasy` | `A.Fake<T>()`, with `CallsBaseMethods()` and `Wrapping(…)`; `new Fake<T>()` with `CallsTo`; `A.CallTo(…)` with each link; `CallsBaseMethod()` (no setup, partial); `MustHaveHappened()` (not a setup). |
-| `autofixture` | `Create<T>`, `Freeze<T>`, `Build<T>()…Create()`, `Create<Mock<T>>`, `Freeze<Mock<T>>`, `Create<IFoo>` (nothing), `CreateMany<T>` (nothing), the same calls without `using AutoFixture` (nothing). |
-| `constructions` | `new` with arguments and an initializer, nested (no variable), target-typed with and without a written type; arrays, anonymous objects, `with` (nothing); a mock creation (a mock, not a construction); `declared` for a local, a parameter and a field named `sut`, `_sut`, `Subject`, `systemUnderTest`; `var sut = CreateSut();` (nothing). |
+| `autofixture` | `Create<T>`, `Freeze<T>`, `Build<T>()…Create()`, `Create<Mock<T>>`, `Freeze<Mock<T>>`, `Create<IFoo>` (nothing), `CreateMany<T>` (nothing), a `Setup` on a frozen `Mock<T>` (a Moq setup), the same calls without `using AutoFixture` (nothing). |
+| `constructions` | `new` with arguments and an initializer, nested (no variable), target-typed with and without a written type; arrays, anonymous objects, `with` (nothing); a mock creation (a mock, not a construction); `declared` for a local, a parameter and a field named `sut`, `_sut`, `Subject`, `systemUnderTest`; `var sut = CreateSut();` (nothing); `IFoo sut = mock.Object;` and an `IFoo sut` test parameter (nothing). |
 | `members` | A `Mock<T>` field assigned in the constructor; a field with a `Substitute.For` initializer; one also assigned in a method (not a mock); a construction initializer; a member of a same-file base; a `Mock<T>` test parameter (AutoFixture `[Frozen]`); a member the test doesn't use (not listed). |
-| `value-origin` | Every row of §8.2 and each example of §8.4: literal and constant local; a mock return through zero, one and two locals; `var h = m.Object;` then `h.M()`; a property setup; `Mock.Of`; a full and a partial mock without a setup for the member (`unknown`); a property and a method on a mock return; a static call and a static property; a construction asserted itself; `foreach`, a pattern variable, deconstruction, `out var`; a local written again; a ninth name; a test parameter; arithmetic; a helper with substitution; a setup in a same-file helper; a count subject; `throws` and `calls` assertions (no `valueOrigin`). |
+| `value-origin` | Every row of §8.2 and each example of §8.4: literal and constant local; a mock return through zero, one and two locals; `var h = m.Object;` then `h.M()`; a property setup; `Mock.Of`; a full and a partial mock without a setup for the member (`unknown`); a property and a method on a mock return; a static call and a static property; a construction asserted itself; `foreach`, a pattern variable, deconstruction, `out var`; a local written again; a constant through deconstruction, `foreach` and a pattern (`unknown`); a ninth name; a test parameter; arithmetic; a helper with substitution; a setup in a same-file helper; a count subject; `throws` and `calls` assertions (no `valueOrigin`). |
 | `class-under-test` | Each row of §9.4's table; every suffix; a nested test class; a generic test class; a name not in the body; a construction alone (no guess); a tie (no guess); a tie broken by the name; a type parameter; the fallback acting call; a static acting call (no signal). |
 | `imports` | Moq and NSubstitute without their `using` (nothing); a `using` of a sub-namespace; FakeItEasy without one (read). |
 | `negative` | The breakdown's negative cases: `FeeCalculatorTests` mocking `IFeeCalculatorRepository` (a mock, no type match with the guessed `FeeCalculator`); a mocked dependency of a real `FeeCalculator` (`realCall`, high guess); a partial mock of the class (`partial: true`, medium guess). |
@@ -386,7 +392,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 | `samples/facts/` | The §11.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests`, `tests/Xping.Core.Tests` | §12. |
 
-No new package. No new diagnostic: a missed pattern only makes an origin `unknown`, and a broken table is a bug. No config key (Spec 005 §6.7). Spec 003's model gains one closed enum value (`via: declared`), which doesn't bump `factsVersion` (Spec 003 §5: it renames and removes nothing).
+No new package. No new diagnostic: a missed pattern only makes an origin `unknown`, and a broken table is a bug. No config key (Spec 005 §6.7). Spec 003's model gains one closed enum value (`via: declared`), which doesn't bump `factsVersion`. Spec 003's text for `realCall`, `mocks`, `constructions` and when `valueOrigin` is written is made precise here (§16), which Spec 003 §5 would count as a change of meaning. No bump all the same: no analyzer has written these fields yet, and the only files that hold them are the hand-written fixtures, which already follow these meanings apart from the §11.2 corrections made in the same phase. A bump protects readers of files written under the old meaning; there are none.
 
 ## 14. Decisions
 
@@ -396,7 +402,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 | Pattern catalogue | One reviewable JSON table (§4), as Specs 013–015. The trace (§8) and the guess (§9) are code. |
 | Library gating | Moq, NSubstitute and AutoFixture by a `using` in the file, as Spec 013 §4.2; FakeItEasy always. |
 | How far the data flow goes | Through the test's names by Spec 014 §5.2's lookup: locals never written again, `foreach`, pattern and deconstruction variables, at most 8 names; member access on a known value. Calls stop it: a call on a real object is `realCall`, a method on a mock's return is `unknown`. Never across methods, except same-file helpers with substitution (Spec 013 §12). The breakdown proposed one level of locals; Spec 003's own fixture (`price` → `catalog` → `Catalog.Load()`) needs two, and 8 is the limit Spec 014 already uses. |
-| When `mockReturn` | Only on a member the test configures with a setup the analyzer sees (§6), on a mock it can see. A full mock without that setup, a partial mock, and a mock from a constructor or another file give `unknown`. |
+| When `mockReturn` | Only on a member the test configures with a setup the analyzer sees (§6), on a mock it can see. A full or partial mock without a setup for that member, and a mock from a constructor or another file, give `unknown`. |
 | `literal` | Spec 013's `ConstantValues`, so a trivial assertion and a literal origin can't disagree. |
 | Members and fields | Declarations only: a `Mock<T>`/`Fake<T>`-typed member is a mock however assigned; a member with a creation initializer that is never assigned elsewhere is that creation; a `sut`-named one with a declared type is a `declared` construction. Constructors and setup methods are never read. |
 | `_sut` and `subject` | A construction with a new `via: declared` (§7.3), so a test class with a `_sut` field and a test that then mocks that type can fire XP004's first signal. |
@@ -407,6 +413,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 ## 15. Risks
 
 - **Mocks set up outside the test** (constructor, `[SetUp]`, base class in another file) give `unknown`, not `mockReturn`: XP004's second signal stays silent for them (Spec 031's risk). The constructor style is common in xUnit; Spec 065's dataset study measures how much is missed. Following the test class's constructor is the next step if it matters, not a v1 change.
+- **`MockRepository`** mocks are not read (§4.3). Rare in current code; a row when Spec 065 finds them.
 - **Inline mocks** (`Assert.Equal(5, Mock.Of<ICalc>(c => c.Get() == 5).Get())`) have no variable and are not written. Rare in practice.
 - **Overloads share a member path** (§6.2): a setup of `Calculate(Order)` makes `Calculate(Order, Currency)` on the same mock a `mockReturn` too. It is still a mock's value either way, never real code.
 - **A property on a mock's return** is `mockReturn` (§8.2). A computed getter on a real object returned by the mock runs real code. Judged rare next to `result.Total` on a configured DTO; Spec 065 measures it.

@@ -119,7 +119,7 @@ mock:  variable, library, type, partial?, setups[], span, text
 setup: member, returns?, span
 ```
 
-- One entry per mock the test creates, and per mock held in a member or parameter the test uses, read from its declaration only (Spec 016 §5.3). `variable` is the local, member or parameter name.
+- One entry per mock the test creates and holds in a variable (an inline mock with no variable is not written, Spec 016 §5.1), and per mock held in a member or parameter the test uses, read from its declaration only (Spec 016 §5.3). `variable` is the local, member or parameter name.
 - `library`: `moq | nsubstitute | fakeiteasy | jest | unittest.mock | mockito`. Open set.
 - `type`: the mocked type as written, namespace and `global::` dropped, generic arguments kept (`IFeeCalculator`, `IRepository<Order>`). Matching against a construction is exact, with an optional `I` prefix, never a substring: `TypeNames.Matches` (Q10, Spec 016 §9.5).
 - `partial: true` for `CallBase = true`, `Substitute.ForPartsOf<T>()`, `jest.spyOn` on a real object.
