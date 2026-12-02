@@ -1183,11 +1183,11 @@ Flag raised or removed time limits and, with history, say whether the runner was
 - Detailed spec: [`user-facing/029-xp002-timeout-loosened.md`](user-facing/029-xp002-timeout-loosened.md). `TimeoutLoosenedRule` in `Xping.Core/Rules/TimeoutLoosened`, on Spec 028's `ChangeGroups`. Three signals (raised, unbounded, removed), one finding per test. Verdicts `rerun`, `suiteSlowdown`, `limitHeld`, `limitTight` as a `timeoutVerdict` item. XP002 also declares `changedFiles` (optional). No new diagnostic.
 
 ### Dependencies
-003, 004, 014, 017, 018 (rule list, class-under-test flag), 028 (`ChangeGroups`); verdict: 006, 023 (`TestRun`), 024 (`RunnerSlowdown`), 025.
+002, 003, 004, 013 (`helperCalls`), 014, 017, 018 (rule list, class-under-test flag), 028 (`ChangeGroups`); verdict: 006, 023 (`TestRun`), 024 (`RunnerSlowdown`), 025; batch fixtures: 027.
 
 ### Architectural decisions
 - Decided: fires from 2× (`RaisedRatio`, as XP001's `LooserRatio`; tuned by Spec 065), on any raise from 0, and always on declared → infinite ("unbounded") or a removed `declared` or `unresolved` limit. An `unresolved` value is never compared.
-- Decided: pairing per old and new version (a split's parent against each piece, each merge source against the merged test), in five passes: `elapsedAssertion` by `subject` (XP001 leaves those bounds to XP002, Spec 028), unchanged limits by `source` and `text`, then by `source` (known values first, then `unresolved`), then any source between known values.
+- Decided: pairing per old and new version (a split's parent against each piece, each merge source against the merged test), in five passes: `elapsedAssertion` by `subject` (XP001 leaves those bounds to XP002, Spec 028), unchanged limits by `source`, value and `text`, then by `source` (known values first, then `unresolved`), then any source between known values.
 - Decided: a removal next to a new helper call may have moved out of sight (Spec 014 §16), and a removed `unresolved` limit may not have been a limit: both `medium`, ceiling `info`.
 - Decided: the verdict compares the old limit `L` with p99 `P` and the factor `f`: `P × f > L` with `f ≥ 1.2` is a slow runner (`rerun`); with production changed it is "suite-wide slowdown: slow runner or shared code changed", never "re-run" (Spec 024). `P ≤ L` otherwise is `limitHeld`; `P > L` on a whole-test limit is `limitTight`.
 - Decided: XP002 compares with the environments the PR ran in, else all; one environment cited, the verdict's. `runnerSpeed` confidence is `ForRuns(tests)` (Spec 025 §7).

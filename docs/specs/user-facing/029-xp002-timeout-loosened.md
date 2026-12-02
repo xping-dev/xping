@@ -52,22 +52,22 @@ XP002 walks `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4) and skips a gr
 
 Limits are paired per **version pair**: each old version of the group against each new version (a pair or move: one; a split: the parent against each piece; a merge: each source against the merged test). Each version's limits are its `timeouts` in fact order (by span).
 
-- A raise or an unbounded limit found in any version pair is a signal. Signals from **different** version pairs are one signal when they share the old limit (same old version and span: a split that raises the parent's limit in two pieces), or when their old limits are equal in `source`, value and `text` and they share the new limit or are both removals (a merge of two sources with the same limit, raised once or removed). Signals within one version pair are never merged: two equal `WaitAsync(1 s)` calls raised to 5 s are two signals.
+- A raise or an unbounded limit found in any version pair is a signal. Signals from **different** version pairs are one signal when they share the old limit (same old version and position in its fact order; a span isn't unique, since a helper's limits keep the helper's span: a split that raises the parent's limit in two pieces), or when their old limits are equal in `source`, value and `text` and they share the new limit or are both removals (a merge of two sources with the same limit, raised once or removed). Signals within one version pair are never merged: two equal `WaitAsync(1 s)` calls raised to 5 s are two signals. A merged signal reports the highest-priority one of its parts (§6), with its new limit; its old limit is the first in group order.
 - An old limit is **removed** only when it is left unpaired in every version pair it takes part in: a split piece that never had the parent's limit doesn't make it removed while another piece kept it.
 
 So a split that repeats the parent's `CancellationTokenSource(250)` in one piece and raises it to 2 s in another reports the raise, and a merge that keeps one of two equal limits is silent: each source pairs with the merged test's copy.
 
 ## 5. Pairing
 
-Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Five passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side:
+Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Five passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side. Passes 1–2 run over **every** version pair of the group before passes 3–5 run over any: an old limit they paired anywhere (a split piece kept it) is not offered to passes 3–5 in the other version pairs, so it can't be paired with an unrelated limit of another piece and read as raised.
 
 1. `elapsedAssertion` limits with a `subject`, against a new `elapsedAssertion` with an equal `subject` (ordinal). This keeps XP001's hand-off (Spec 028 §8, Spec 014 §8.4): the bound XP001 skipped is the one XP002 compares;
-2. same `source` and same `text`: an unchanged limit. It runs before pass 3, so when one of two cancellation sources goes, the one that stayed is paired with itself and the other reads as removed, not as "raised";
+2. same `source`, value and `text`: an unchanged limit. Value too, because two calls of one same-file helper give facts with the helper's text and different values (Spec 014 §10). It runs before pass 3, so when one of two cancellation sources goes, the one that stayed is paired with itself and the other reads as removed, not as "raised";
 3. same `source`, both values `declared` or `infinite`;
 4. same `source`, the rest (an `unresolved` side): a literal moved to a constant in another file (`250` → `Settings.Timeout`) pairs here, after pass 3, so an unrelated new `unresolved` limit of the same source can't take the old limit from its real raise;
 5. any source, only between limits whose values are `declared` or `infinite` on both sides, and never an old `infinite`: a limit moved to another form (`new CancellationTokenSource(250)` → `[Fact(Timeout = 2000)]`) is compared, not read as one removal and one addition. An unrelated new `unresolved` limit (`WaitAsync(cancel)`) must not hide a removed one, and an old "no limit" must not use up a new limit that replaced a real one.
 
-In passes 2–5, two `elapsedAssertion` limits whose `subject`s are both present and differ never pair: a bound on `sw` and a bound on `total` time different things.
+In passes 2–5, two `elapsedAssertion` limits whose `subject`s are both present and differ pair only when each is the only `elapsedAssertion` with a `subject` on its side of the version pair: a renamed stopwatch (`sw` → `stopwatch`) is still compared, while with several timers a bound on `sw` and a bound on `total` never pair.
 
 Old limits left after pass 5 are **removed**. New limits left are **added**: a tighter test, never reported.
 
@@ -106,14 +106,15 @@ Each fired pair or removed limit is one **signal** and one `timeoutChange` item 
 
 1. `high` before `medium`;
 2. removed, then unbounded, then raised;
-3. raised: no ratio (from 0) first, then the larger ratio;
-4. old-side order (old versions in group order, then fact order).
+3. a `declared` old limit before an `unresolved` one;
+4. raised: no ratio (from 0) first, then the larger ratio;
+5. old-side order (old versions in group order, then fact order).
 
 The first signal is the **primary signal**: the message (§9.3), the primary location and the verdict (§7) are built from it.
 
 ## 7. Verdict (history)
 
-Only when `context.Baselines` is not null. The **history version** is the old version that holds the old limit of the verdict's signal (§7.3), or of the primary signal when there is none. Everything here is `source: history` or `verdict` (Spec 004 §4.4), so it changes text only (§10).
+Only when `context.Baselines` is not null. The **history version** is the old version that holds the old limit of the verdict's signal (§7.3), or of the primary signal when there is none; for a signal merged from several merge sources (§4), the first of them in group order. Everything here is `source: history` or `verdict` (Spec 004 §4.4), so it changes text only (§10).
 
 ### 7.1 Candidates
 
@@ -177,7 +178,7 @@ A shared limit (a `const` field, an NUnit class `[Timeout]`) raised once gives e
 
 ### 9.1 Numbers
 
-- **Durations**: Spec 025 §8.4 below 10 000 ms ("250 ms", "2000 ms", "4.2 ms"); from 10 000 ms, seconds rounded half away from zero to 0.1, a trailing `.0` dropped ("30 s", "12.5 s"). One unit per text: XP002's message and each `timeoutChange`, `runnerSpeed` and `timeoutVerdict` text use seconds for all their durations, the p99 included, when any of them is 10 000 ms or more, and the ms form otherwise ("5 s → 10 s", not "5000 ms → 10 s"). `durationBaseline` keeps Spec 025's text, which is shared with other rules. `data` keeps milliseconds.
+- **Durations**: Spec 025 §8.4 below 10 000 ms ("250 ms", "2000 ms", "4.2 ms"); from 10 000 ms, seconds rounded half away from zero to 0.1, a trailing `.0` dropped ("30 s", "12.5 s"). One unit per text: XP002's message and each `timeoutChange`, `runnerSpeed` and `timeoutVerdict` text use seconds for all their durations when any of them is 10 000 ms or more **and** every one is at least 1 000 ms, the p99 included; otherwise the ms form for all ("5 s → 10 s", not "5000 ms → 10 s"; "10000 ms → 30000 ms; p99 40 ms", not "p99 0 s"). `durationBaseline` keeps Spec 025's text, which is shared with other rules. `data` keeps milliseconds.
 - **Ratios**: three significant digits, as Spec 028 §9.2 ("8×", "2.5×", "120×").
 - **Factor**: one decimal, a trailing `.0` dropped ("1.7×", "2×"); `data` rounded to 0.01. Comparisons use the unrounded factor.
 - Invariant culture throughout.
@@ -193,7 +194,7 @@ A shared limit (a `const` field, an NUnit class `[Timeout]`) raised once gives e
 | `runnerSpeed` | `history` | §7.4 | `factor`, `tests`, `environmentKey`, `target`? |
 | `timeoutVerdict` | `verdict` | §7.3 gives a verdict | `verdict`, `oldMs`, `p99Ms`, `environmentKey`, `target`?, `factor`?, `productionChanged` |
 
-- `?` keys are left out when there is no value: `newMs`, `newText`, `newLine` for a removal; `newSource` for a removal and when the source didn't change; `oldMs` for an `unresolved` removal; `ratio` from 0 and for `unbounded` and `removed`; `subject` when the old limit has none; `factor` for `limitHeld`, `limitTight` and no factor.
+- `?` keys are left out when there is no value: `newMs`, `newText`, `newLine` for a removal; `newMs` for `unbounded`; `newSource` for a removal and when the source didn't change; `oldMs` for an `unresolved` removal; `ratio` from 0 and for `unbounded` and `removed`; `subject` when the old limit has none; `factor` for `limitHeld`, `limitTight` and no factor.
 - Durations in `data` are rounded as Spec 025 §2 (0.01 ms); `ratio` keeps full precision.
 - Texts and source quotes go through `FindingText` (Spec 004 §4.3): source text with `Quote`, the branch and type with `Name`.
 
@@ -204,7 +205,7 @@ Item texts:
 | `timeoutChange` raised | "Timeout raised from 250 ms to 2000 ms (8×)." / from 0: "Timeout raised from 0 ms to 100 ms." When the source changed: "… (`new CancellationTokenSource(…)` → `Timeout = 2000`)." |
 | `timeoutChange` unbounded | "Timeout of 250 ms made unbounded: `Timeout = Timeout.Infinite`." |
 | `timeoutChange` removed | "Timeout of 250 ms removed: `new CancellationTokenSource(…)`." / unresolved: "Timeout removed: `WaitAsync(Settings.ImportTimeout)`." |
-| `unseenLimit` | "The test now calls `RunWithin`, which may set the limit." (first name; ` and 2 more` when more) |
+| `unseenLimit` | "The test now calls `AssertCompletesWithin`, which may set the limit." (first name; ` and 2 more` when more) |
 | `runnerSpeed` | "This run's runner was 1.7× slower than usual (median of 120 tests)." / "… 0.9× as slow as usual …" below 1 |
 | `timeoutVerdict` `rerun` | "The old limit cleared p99 on `main`, and this runner was 1.7× slower: re-run, don't change the test." |
 | `timeoutVerdict` `suiteSlowdown` | "The old limit cleared p99 on `main`, but the suite ran 1.7× slower and production code changed: slow runner or shared code changed." |
@@ -290,7 +291,7 @@ Spec 027 §12's `samples/batch/` gets `xp002-problem1` and `xp002-timeouts` (one
 ## 13. Tests
 
 - Groups: `AnUnchangedTestIsNotCompared` / `ADisabledVersionSkipsTheGroup` / `ASkippedTestIsStillCompared` / `ASplitThatRepeatsTheLimitInEachPieceIsSilent` / `ASplitPieceThatRaisesTheLimitFiresWhileAnotherKeepsIt` / `ALimitKeptInOnePieceIsNotRemoved` / `AMergeThatKeepsOneOfTwoEqualLimitsIsSilent` / `TheSameRaiseInTwoPiecesIsOneSignal`
-- Pairing: `ElapsedLimitsPairBySubjectFirst` / `AnUnchangedLimitPairsWithItself` (two sources, one removed: one removal, no raise) / `ALimitMovedToAnotherSourceIsCompared` / `AnUnrelatedUnresolvedLimitDoesNotHideARemoval` / `AnUnresolvedLimitOfTheSameSourceDoesNotHideARaise` / `ElapsedBoundsOnDifferentTimersNeverPair` / `TwoEqualLimitsInOneTestAreTwoSignals` / `AMergeRemovingTwoEqualLimitsIsOneSignal` / `AnOldInfiniteLimitDoesNotTakeANewLimit` / `AnAddedLimitIsSilent` / `PairingDoesNotDependOnInputOrder`
+- Pairing: `ElapsedLimitsPairBySubjectFirst` / `AnUnchangedLimitPairsWithItself` (two sources, one removed: one removal, no raise) / `ALimitMovedToAnotherSourceIsCompared` / `AnUnrelatedUnresolvedLimitDoesNotHideARemoval` / `AnUnresolvedLimitOfTheSameSourceDoesNotHideARaise` / `ElapsedBoundsOnDifferentTimersNeverPair` / `ARenamedStopwatchIsCompared` / `HelperCallSitesPairByValue` / `ALimitKeptByOnePieceIsNotPairedInAnother` / `AMergedSignalReportsItsHighestPriorityPart` / `LongAndShortDurationsShareOneUnit` / `TwoEqualLimitsInOneTestAreTwoSignals` / `AMergeRemovingTwoEqualLimitsIsOneSignal` / `AnOldInfiniteLimitDoesNotTakeANewLimit` / `AnAddedLimitIsSilent` / `PairingDoesNotDependOnInputOrder`
 - Values: `ARaiseOfTwiceFires` (2× fires, 1.9× doesn't) / `ARaiseFromZeroFires` / `ATighterLimitIsSilent` / `DeclaredToInfiniteIsUnbounded` / `InfiniteToDeclaredIsSilent` / `UnresolvedIsNeverCompared` (either side) / `ALiteralMovedToAnotherFilesConstantIsSilent` / `ARemovedDeclaredLimitFires` / `ARemovedUnresolvedLimitIsMediumWithoutAValue` / `ARemovedInfiniteLimitIsSilent` / `AnElapsedBoundRaisedUnderTwiceIsSilent`
 - Unseen: `ARemovalNextToANewHelperCallIsMediumWithCeilingInfo` / `ARaiseNextToANewHelperCallIsHigh` / `ARepeatedHelperCallInASplitIsNotNew`
 - Finding: `OneFindingPerTestWithOneItemPerSignal` / `SignalsFollowThePriority` / `ThePrimaryLocationIsTheNewLimit` / `ARemovalPointsAtTheTestAndTheOldLimit` / `TheClassUnderTestIsContextOnly` / `SourceTextIsQuoted` / `LongDurationsReadInSeconds`
@@ -348,7 +349,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 025 §6.2** recommended one `durationBaseline` per environment the run has. One verdict per finding (Spec 004 §4.4) cites one candidate, so XP002 cites one (§7.1). Spec 025 §6.2 and §7 updated.
 - **Spec 014 §5.2** said Spec 029 groups the findings of a shared constant. They stay one per test, for suppressions; grouping is display (§8). Spec 014 updated.
 - **Spec 004 §4.4's XP002 example** showed `timeoutChange` without `change`, `source` or lines. It now matches §9.2; Spec 007's golden row lists `timeoutVerdict` too.
-- **Breakdown dependencies** listed 003, 004, 014, 017, 025, 006. XP002 also needs 018 (rule list, class-under-test flag), 023 (`TestRun`), 024 (`RunnerSlowdown`) and 028 (`ChangeGroups`). Updated.
+- **Breakdown dependencies** listed 003, 004, 014, 017, 025, 006. XP002 also needs 002 (`IdentityKeys`), 013 (`helperCalls`), 018 (rule list, class-under-test flag), 023 (`TestRun`), 024 (`RunnerSlowdown`), 027 (batch fixtures, phase 3) and 028 (`ChangeGroups`). Updated.
 
 ## 18. Implementation phases
 
