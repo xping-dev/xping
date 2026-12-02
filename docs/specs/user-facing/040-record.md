@@ -144,7 +144,7 @@ Recorded runs/3f2b…e1-12345-1-a1b2c3d4.json (linux-x64/test): 812 tests, 3 fla
 
 The full path (shortened here), the environment key, the test count and the `flaky` and `fail` counts when not zero. Values go through Spec 036 §8's printable-text rule, as diagnostics do. With nothing added, stdout is empty.
 
-Diagnostics go to stderr through `DiagnosticPrinter`, once each, as they are raised (Spec 034 §3). XPD058's messages: ``Nothing recorded: no result files.`` / ``Nothing recorded: no test in the results has an outcome to record for this run attempt.``
+Diagnostics go to stderr through `DiagnosticPrinter`, once each, as they are raised (Spec 034 §3). XPD058's messages: ``Nothing recorded: no result files.`` / ``Nothing recorded: every result belongs to another job (XPD060).`` / ``Nothing recorded: no test in the results has an outcome to record for this run attempt.``
 
 ## 5. Which runs write
 
@@ -189,7 +189,7 @@ The git messages are scrubbed by the store (Spec 026 §4.4) and again by `Messag
 | Nothing to record (§4.5, §4.7) | XPD058 |
 | A run file already exists (§4.8) | XPD057 |
 | Other jobs' results left out (§4.5) | XPD060 |
-| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race>; this run is not in history.`` |
+| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; this run is not in history.`` After a split append (§4.8) whose earlier calls landed: ``…; <n> of <m> run files are not in history: <paths>.`` |
 | A base report not written (§4.4) | XPD051, XPD052 |
 | Indistinct tests, partial runs, skipped scan files | XPD038, XPD039, XPD027 |
 
@@ -216,7 +216,9 @@ A run file is named per job (Spec 006 §5.4): commit, run id, the job attempt of
 
 ### 7.1 Its own job, or a fan-in
 
-By default `record` writes only its own job's environments (§4.5): one file per key, usually one. Sessions of other jobs of the same run (a self-hosted workspace that keeps `.xping/` between jobs, Spec 022 §7.1) are left out with XPD060. Recording them here would write a sibling's file from whatever is on disk, maybe before the sibling's own `record` and from partial files, and on GitLab under this job's `CI_JOB_ID`, so a second time.
+By default `record` writes only its own job's environments (§4.5): one file per key, usually one. Sessions of other jobs of the same run with another job name (a self-hosted workspace that keeps `.xping/` between jobs, Spec 022 §7.1) are left out with XPD060. Recording them here would write a sibling's file from whatever is on disk, maybe before the sibling's own `record` and from partial files, and on GitLab under this job's `CI_JOB_ID`, so a second time.
+
+The filter can't tell apart siblings that share the job name and leg: GitHub matrix legs without `--env`, shards on every provider (Spec 024 §5 drops the shard index), and with `--env` a sibling leg on the same runner (Spec 024 §7 relabels by job name and runner). Their leftover sessions pass it. Sessions carry no job id to do better. Hosted runners start clean, and GitHub and GitLab clean ignored files by default (`actions/checkout` `clean`, GitLab `GIT_CLEAN_FLAGS`); on a kept workspace, pass `--results` with the job's own folder (§13).
 
 `--fan-in` keeps every selected environment, one file each (Spec 006 §5.1). That is for one `record` job over sessions uploaded by other jobs (`xping capture`, the SDK; Spec 008 §9: a session's own environment wins). It is needed for shards on GitHub and Azure DevOps: shards share job name, leg and attempt, so per-shard `record`s write the same path and every shard after the first is lost (XPD057).
 
@@ -282,8 +284,10 @@ internal sealed record ProviderStageResult(ProviderContext? Context, ProviderSec
 
 internal sealed class ResultStage
 {
-    public Task<ResultStageResult> RunAsync(IReadOnlyList<string> patterns, ImportContext import,
-        ClassificationOptions classification, StageClock clock, CancellationToken ct);
+    // ResultPatterns from ConfigPrecedence.Results (config globs from the repo root, --results from the
+    // current directory, Spec 005 §9); the start directory and explicit store as ResultReader.ListAsync takes them.
+    public Task<ResultStageResult> RunAsync(ResultPatterns patterns, string startDirectory, string? explicitStore,
+        ImportContext import, ClassificationOptions classification, StageClock clock, CancellationToken ct);
 }
 internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnlyList<Diagnostic> Diagnostics);
 ```
@@ -338,7 +342,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 `TempGitRepo` (Spec 011), results from `samples/`, Spec 008's `FakeProviderAdapter` for a default-branch push, and a local bare repo as the history remote through a test `IHistoryStoreFactory` (Spec 038 §12.2). No network, no sleeps.
 
-- **Breakdown acceptance:** `TwoParallelRecordsBothLand` (two processes, two jobs of one run, one bare remote: both files on the tip) / `APullRequestRefusesWithXPD056AndExit2`.
+- **Breakdown acceptance:** `TwoParallelRecordsBothLand` (two concurrent `RecordPipeline.RunAsync` calls in-process, two jobs of one run through two `FakeProviderAdapter` contexts, each with its own store instance over one bare remote, as Spec 026 §2 says concurrent writers are: both files on the tip) / `APullRequestRefusesWithXPD056AndExit2`.
 - Refusals, one per row of §5: `NoContextRefuses` / `ProviderNoneRefuses` / `APushToAnotherBranchRefuses` / `ATagRunRefuses` / `AnUnknownDefaultBranchRefuses` / `NoWriterTokenRefusesAndNeverUsesTheJobToken` / `ANewerHistoryRefuses` / `ARunWithoutAStartTimeRefuses` / `ABranchWithoutMetaIsNeverWritten`.
 - `ARefusedRunReadsNoConfigAndWritesNoBaseReport` (an invalid `.xping.yml` and a PR context: XPD056, no XPD009, no Code Quality file).
 - `ConfigComesFromHeadNotTheWorkingTree` (an uncommitted `.xping.yml` with `history.ref: other` is ignored).
@@ -369,7 +373,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 | `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. |
 | `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
-| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD059; XPD014's row. |
+| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
 | `docs/reference/exit-codes.md` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). |
 | `docs/reference/history.md` | "Recording": §7's layouts, running when tests fail, `--fan-in` and its backfill caveat, the writer credential in the `record` step only. |
 | `tests/Xping.Cli.IntegrationTests/ConfigWiringTests.cs`, `tests/Xping.Cli.Tests/XpingAppTests.cs` | §11.2's last list. |
@@ -387,6 +391,7 @@ No new exit code, config key or package.
 ## 13. Risks
 
 - **A fan-in on GitLab or Azure DevOps doubles a run** when the `record` job is retried alone (§7.3) or the run is later backfilled (§7.1). The job attempt and start time come from the job `record` runs in, and sessions carry none of the leg's. A session field with the leg's job attempt and start (Spec 001, additive) would fix both; left until a team hits it. Spec 052 should say that backfill and a GitLab or Azure DevOps fan-in don't mix.
+- **Same-name siblings pass the own-job filter** (§7.1): on a self-hosted runner that keeps `.xping/`, a shard's or leg's leftover sessions are recorded by the next one, and counted twice. `--results` with the job's own folder avoids it; a job id in sessions (Spec 001, additive) would fix it.
 - **A `record` skipped on failure** leaves history all green (§7.2). `init` writes the conditions; hand-written pipelines may miss them.
 - **No job start time on GitHub until Spec 047.** `startedAt` falls back to the earliest session start (Spec 006 §5.1). JUnit files without timestamps then give no start time and `record` refuses (§5). TRX and session files always have one.
 - **Azure DevOps refuses until Spec 048** (no default branch without the API; Spec 008 §15). Refusing is the safe failure.
@@ -400,7 +405,8 @@ No new exit code, config key or package.
 - **The `RecordCommand` stub had `--no-push`**, which Spec 026's store can't honour (no local ref). Removed (§3).
 - **The stub loaded `.xping.yml` from the working tree** (`RepoConfig.TryLoad`). `record` reads it at `HEAD`, as `check` (§4.3). Spec 005 §15's table row updated.
 - **Spec 006 §5 says "one file per `record` call: one job".** With `--fan-in` one call writes one file per leg (Spec 006 §5.1 already says "one file per key"). Spec 006 §5 reworded.
-- **Spec 005 §10 and §13 had `record` load the working-tree config first.** Updated (§4.3).
+- **Spec 005 §10, §14 and §15 had `record` load the working-tree config first.** Updated (§4.3).
+- **Spec 006 §5.1 and §5.4 promise the same `startedAt` and path for `record` and backfill.** The fan-in exception is noted there (§7.1).
 - **The breakdown's `--strict`** is not added (§3, §9).
 - **Spec 038 §4.2 and §4.4 were private to `CheckPipeline`.** They move to `Xping.Cli/Pipeline` so `record` runs the same code (§8). Spec 038 §9 and §13 updated.
 - **Breakdown dependencies** missed 005, 007, 022, 034 and 038. Updated.
