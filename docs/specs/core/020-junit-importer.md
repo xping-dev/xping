@@ -215,7 +215,7 @@ Within an attempt group, attempts are numbered from 1 in order. Attempt 1 has or
 | `producer` | `{ name: "xping-import-junit", version: producerVersion }` (§3). |
 | `sessionId` | `SessionIds.Derive(bytes, 0, context)` (Spec 001 §7). JUnit `id` attributes are not UUIDs and are not read. |
 | `startedAt`, `endedAt` | §8. |
-| `state` | `complete`. A JUnit file can't say it is partial; a truncated one is an error (§4.3). Spec 023 finds missing shards. |
+| `state` | `complete`. A JUnit file can't say it is partial; a truncated one is an error (§4.3). A shard that wrote no file is not detected (Spec 023 §5.7). |
 | `run`, `environment` | None from the file. `SessionStamping.Stamp` takes both from the context (Spec 008 §9: a file environment would win whole, and JUnit has none worth keeping; `hostname` is never read, §5.5). |
 | `executions` | In document order, attempts of one testcase in §7.1 order. |
 

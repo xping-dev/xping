@@ -75,7 +75,7 @@ Freeze the canonical data model that importers write, history stores and rules r
 - In: **`environment`**: `key` (stored, opaque here; built by Spec 024), `keySource` (`auto | override`), `runnerClass { os, arch, image, pool, tags }`, `job { name, matrixLeg }`, `runner { name, type, cpuCount }`. Only `runnerClass` and `job` go into the key (Q4); `runner` is information. Replaces `environmentInfo`.
 - In: **`identity`**: `key`, `keyKind` (`fingerprint | fqn`), `fingerprint`, `fullyQualifiedName`, `concreteClass`, `caseId`, `caseIdSource` (`producer | displayName`), `displayName` (raw, Q13), `assembly`, `source { file, line }`. All values are opaque strings here; Spec 002 defines how `key`, `keyKind` and `caseId` are built. `key` is stored, because history is grouped by it.
 - In: **`target`** (optional): the build target of the test binary when one runner runs a test project for several targets (e.g. `net8.0`). Language-neutral and never required; a Python matrix needs nothing here, its interpreter is in `job.matrixLeg`. Spec 024 adds it to the baseline key when present.
-- In: **`attempt`** on each execution: `{ number, origin, retryAttribute? }`. `number` is 1-based, counting this test's runs in this job. `origin` is `initial | frameworkRetry | xpingRerun`. SDK-observed retries are `frameworkRetry`; `producer` says who saw them. `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent". A CI-level re-run is not an origin: it is a new job, recorded as `run.runAttempt`. XP005 orders evidence by run attempt → origin → number.
+- In: **`attempt`** on each execution: `{ number, origin, retryAttribute? }`. `number` is 1-based, counting this test's runs in this job. `origin` is `initial | frameworkRetry | xpingRerun`. SDK-observed retries are `frameworkRetry`; `producer` says who saw them. `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent". A CI-level re-run is not an origin: it is a new job, recorded as `run.runAttempt`. Evidence is ordered by run attempt → session → origin → number and numbered across a job's sessions (Spec 023 §5.6).
 - In: **`timeoutBudget`**: `{ kind: declared, ms }` or `{ kind: infinite }`; absent means unknown.
 - In: **failure signature** (owned here; XP005 and Spec 080 consume it): `failure.signature = { version, dialect, hash, quality, exceptionType, site }`, written once when the session is built and never recomputed.
   - `hash`, version 1: what `Xping.Core/Signatures/FailureSignatureFactory` does today, with frames read per stack-trace dialect (`dotnet`, `jvm`, `python`, `javascript`), so JUnit from any language gets a full signature (details in the spec file). Inputs are timeout-or-not, exception type, the normalized message (`MessageNormaliser`) and the stack frames (method signatures only, no paths or line numbers). SHA-256, first 16 hex characters. The spec writes the algorithm down in prose, with golden fixtures.
@@ -910,24 +910,30 @@ Mostly existing code; different selection logic from the file importers.
 Combine results from shards, matrix jobs and multiple files into one logical run per environment (pre-spec §11.8).
 
 ### Scope
-- In: merge multiple sessions; read a session given twice (same `sessionId`, e.g. a store and a glob over one file, Spec 022 §8) once; de-duplicate repeated executions; collapse retries into attempts; tag each execution with its environment key; detect partial runs (shard missing).
+- In: merge multiple sessions; read a session given twice (same `sessionId`, e.g. a store and a glob over one file, Spec 022 §8) once; de-duplicate repeated executions; collapse retries into attempts; tag each execution with its environment key; detect partial runs (`state: partial`; a shard that wrote no file is not detected).
+- In: expanding `--results` patterns and directories into files, and picking each file's importer (Spec 005 §7 and §9 leave command-line patterns here; Spec 022 §8 leaves non-store directories here).
 - Out: how shards are collected in CI (provider docs).
+- Detailed spec: [`core/023-run-assembly.md`](core/023-run-assembly.md). `ResultReader` (`Xping.Evidence/Results`) expands patterns: config globs from the repo root; command-line patterns as a free path prefix plus Spec 005's glob dialect (bad syntax is XPD009, exit 64); a literal directory is walked (`.git` skipped, a nested `.xping` through store selection, regular files only), a store goes through Spec 022's selection; no patterns reads the store. Importers are picked by `CanRead` (session, TRX, JUnit); an unrecognized literal file is XPD001, an unrecognized glob match is skipped (XPD037), an unreadable one is XPD041. `RunAssembler` (`Xping.Core/Runs`, pure) builds the new `TestRun`: one environment per stored key, one test per (key, target, assembly), a session id read once. Two same-slot executions from different sessions are a duplicate when the outcome class matches and either the writers differ (times not disjoint) or one writer's timing is equal for a test with an assembly or fingerprint; a report with no target joins the same key and assembly with one, and a last-attempt-only report joins the other writer's last attempt (the target-bearing, then the more specific producer's execution kept, XPD040); a rerun only when one test is proven (target plus assembly or fingerprint), the runners don't differ and both sessions' times are known and disjoint; otherwise the test's attempts in that run attempt are indistinct (XPD038, no history). Attempts ordered run attempt → session → origin → number, numbered per run attempt beside the producer's number. `state: partial` makes an environment partial (XPD039); a shard with no file isn't detected. History projects only the run file's own run attempt. New codes XPD036–XPD041.
 
 ### Dependencies
-001, 002, 024.
+001, 002, 005 (globs, `ResultPatterns`), 020–022 (importers, store selection). 024 only through the stored key: assembly compares keys, never builds them.
 
 ### Architectural decisions
-- Rule for duplicates across files (same test twice: retry, shard overlap, or two environments). The same identity key with a different `target` (e.g. `net8.0` and `net10.0` in one job) is two executions, not a duplicate or a retry.
+- Rule for duplicates across files (same test twice: retry, shard overlap, or two environments): duplicate, rerun or collision, decided on positive signs only; a collision is safer than a false retry. The same identity key with a different `target` (e.g. `net8.0` and `net10.0` in one job) or `assembly` is two tests, not a duplicate or a retry.
 - Attempts come from `attempt { number, origin }` and `run.runAttempt` (Spec 001); `state: partial` marks a crashed shard.
+- Sessions are never changed; the assembled number sits beside the producer's. Model and assembler live in `Xping.Core`, so `Xping.History` and the rule test kit use them.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - Fixtures: 3 shards, a matrix of 2 OSes, a retried test, a missing shard → expected run.
+- A TRX and a JUnit report of one run give each test one attempt; two same-named tests without an assembly in two files are indistinct, never a retry.
+- The same sessions in any order assemble to the same run.
 
 ### Risks
-- Matrix identity is not visible in result files (Q4).
+- Matrix identity is not visible in result files (Q4). Legs sharing a key are kept apart by runner name or time where possible (indistinct, XPD038), never read as retries on a guess.
+- A shard that wrote no file is not detected; a shard index and total in the session would fix it later (additive).
 
 ### Why separate
 Needed by both `check` and `record`; tricky enough to test on its own.
@@ -942,6 +948,7 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
   - Runner class: the kind of machine, not the machine. Hosted image or label (e.g. `ImageOS` on GitHub-hosted runners), ADO agent pool, GitLab runner tags, plus OS and architecture.
   - Job identity: job name plus matrix leg. It captures whatever the matrix varies (runtime, database, anything) without Xping knowing what it means. GitLab and ADO expose the leg in job names or variables. GitHub doesn't, so the workflow written by `init` passes it: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
   - An explicit `--env` always wins over the automatic key. There is no config key for it (Spec 005 §6.7): one key in the root file would merge every job.
+  - Shards of one job are not legs: the shard index (GitLab `parallel` job names `test 1/3`, `CI_NODE_INDEX`; Azure DevOps `System.JobPositionInPhase`) stays out of the key, so Spec 023 merges the shards into one environment. The `--env` value `init` writes leaves the shard dimension out too.
 - In: stored with every run but **not** part of the key: runner type (hosted/self-hosted), CPU count. The runner name stays in the session only: Spec 001 marks it sensitive, so history never has it (Spec 006 §5.1).
 - In: the key's string format, written once into the session's `environment.key` with `keySource` (Spec 001). Unknown parts are left out of the key, never filled with placeholders. A change to the algorithm never rewrites stored keys.
 - In: multi-targeting. When an execution has a `target` (e.g. `net8.0`), baselines are keyed on environment key + target. Optional: JUnit and non-.NET stacks don't have one, and a Python matrix varies the interpreter per job leg instead.
