@@ -261,7 +261,7 @@ Existing codes only:
 
 | Code | When |
 |---|---|
-| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite` (`ImportDiagnostics.WrongRoot`, Spec 021 §11). |
+| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite` (`ImportDiagnostics.WrongRoot`, §15: `The file's root is TestRun; this importer reads testsuites or testsuite.` `FormatUnknown` would say no importer reads the file, which is wrong when only this one doesn't). |
 | XPD002 | Malformed XML (§4.3), an undefined entity, a file that can't be opened. File, line and column from `XmlException`. No session. |
 | XPD004 | A `testcase` with no `name` (§5.1). File, line and testcase index. The rest is read. |
 | XPD005 | Once per file: tests with no fingerprint (Spec 002 §9). |
@@ -298,7 +298,7 @@ Update `samples/README.md`.
 **Reading**
 - `TestsuitesAndTestsuiteRootsAreRecognized` / `TrxSessionsAndOtherXmlAreNotJUnit`
 - `CanReadNeverThrows` (empty, binary, a head cut inside a comment)
-- `MalformedXmlGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`)
+- `MalformedXmlGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`) / `AnotherRootGivesWrongRootXPD001`
 - `AnExternalEntityIsNeverResolved`
 - `DeeplyNestedSuitesAreReadWithoutRecursion` (10 000 levels)
 - `PropertiesOutputAndHostnameNeverReachTheSession` (planted secrets absent from the serialized session)
@@ -346,7 +346,7 @@ Update `samples/README.md`.
 | `Xping.Evidence/Results` (new) | §11 helpers. |
 | `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
 | `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
-| `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
+| `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `WrongRoot(path, expected, found)` (XPD001, §12; Spec 021 reuses it); `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
 | `Xping.Evidence/EvidenceFormat` | `TODO(spec 020-022)` becomes `TODO(spec 021-022)`. |
 | `samples/results/` | §13; `basic.junit.xml` moved, and `basic.trx`'s header comment points at its new path. `samples/README.md`. |
 | `samples/signatures/{jvm,python,javascript}` | Phase 2, FU-001-0002 (§13). |
