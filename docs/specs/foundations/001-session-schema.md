@@ -253,7 +253,7 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD001 | `InputFormatUnknown` | error | No importer can read the file. |
+| XPD001 | `InputFormatUnknown` | error | No importer can read the file, or the importer called doesn't read its format (a wrong root, Spec 020 §12). |
 | XPD002 | `InputUnreadable` | error | Malformed or truncated XML/JSON, or an invalid `schemaVersion`. |
 | XPD003 | `SchemaVersionUnsupported` | error | The file's major version is newer than this Xping. The message names both versions. |
 | XPD004 | `ExecutionSkipped` | warning | One execution is unusable (e.g. no test name). The rest of the file is read. |
