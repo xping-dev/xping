@@ -176,14 +176,14 @@ The 2-minute gap is measured from one session's end to the run's earliest start 
 
 No XPD034 in local mode: not reading older runs is the point. Spec 039 §6 compares the ends of the sessions it read with the modification times of the changed files.
 
-`.xping/capture/` is not a store and is never selected this way. Its attempt groups are Spec 080's, and Spec 039 §4.4 decides between the newest capture group and the store.
+`.xping/capture/` is not a store and is never selected this way. Its groups are selected by Spec 080 §6.2, which reuses §7.1's rules on each group's `summary.json` and widens XPD034 and XPD035 to the capture folder; Spec 080 §6.3 decides when a group replaces the store.
 
 ## 8. `--results` and stores
 
 - **A file** given in `--results` or matched by a glob (`.xping/sessions/*.json.gz`) is read with the importer, without selection. Its errors are errors (XPD002, XPD003; exit 2, Spec 001 §7). That is the way to read sessions §7 doesn't select.
-- **A directory** that `SessionStores.TryGetSessionsDirectory` accepts is a store and goes through §7: a directory named `.xping` with a `sessions/` subdirectory, even an empty one, or a directory named `sessions` holding at least one `session-*.json.gz`. `.xping/capture/` is neither, so passing `.xping` reads its `sessions/` only, never `capture/`; an empty `sessions/` gives an empty selection. A directory with other names (`results/` holding `junit.xml` and a `sessions/` folder) is not a store: Spec 023 expands it, and the session files in it are read as files, without selection, so nothing in it is silently skipped.
+- **A directory** that `SessionStores.TryGetSessionsDirectory` accepts is a store and goes through §7: a directory named `.xping` with a `sessions/` subdirectory, even an empty one, or a directory named `sessions` holding at least one `session-*.json.gz`. `.xping/capture/` is neither. Passing `.xping` reads its `sessions/` through this selection and its `capture/` through Spec 080 §6.2's group selection, both; an empty `sessions/` gives an empty store selection. A directory with other names (`results/` holding `junit.xml` and a `sessions/` folder) is not a store: Spec 023 expands it, and the session files in it are read as files, without selection, so nothing in it is silently skipped.
 - **Any other directory** is expanded by Spec 023 like any other result path.
-- **No `--results` and no config `results`:** the commands read the store `SessionStores.Find` gives, through §7 (Spec 005 §6.3's default discovery). JUnit and TRX files are never discovered; they must be named.
+- **No `--results` and no config `results`:** the commands read the store `SessionStores.Find` gives, through §7 (Spec 005 §6.3's default discovery). In CI, this run's capture groups replace both config `results` and the store when there are any (Spec 080 §6.3). JUnit and TRX files are never discovered; they must be named.
 
 The same session read twice (a store and a glob over the same file) has one `sessionId`; Spec 023 keeps it once.
 
@@ -238,7 +238,7 @@ Update `samples/README.md`.
 | Unreadable store files | XPD033 warning, skipped (§7). An explicit file is still an error (§8). |
 | Store root | Nearest `.git` beats a solution file (§6), so the SDK and the CLI agree. |
 | Discovery default | Only the store is discovered; result files must be named (§8). |
-| `.xping/capture/` | Not a store; Spec 080 and Spec 039 (§4.4). |
+| `.xping/capture/` | Not a store; Spec 080 §6. |
 | New codes | XPD033, XPD034, XPD035 (§10). |
 | CI attempts | Same run id, attempt at most the context's, a later attempt supersedes an earlier one only for the same environment key and (assembly, target); the file's attempt is kept for this run (§7.1, §5). |
 | Run-less sessions in CI | Read by the local rule only when nothing matches the run, with XPD035 (§7.1). |
@@ -298,7 +298,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - SDK changes, the public writer API (Spec 061).
 - Merging sessions across inputs, duplicates and retries across files (Spec 023).
-- `.xping/capture/` attempt groups (Spec 080); choosing between them and the store in `--local` (Spec 039).
+- `.xping/capture/` groups and choosing between them and the store (Spec 080 §6).
 - The "results predate your changes" warning itself (Spec 039).
 - Expanding `--results` globs and non-store directories (Spec 023).
 

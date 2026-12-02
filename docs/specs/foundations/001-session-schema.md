@@ -12,7 +12,7 @@ depends_on: []
 
 ## 1. Summary
 
-A session is one producer's record of one test run: one input file, one SDK run, or one `xping capture` attempt. Importers write it, history projects it (Spec 006) and rules read it. This spec fixes:
+A session is one producer's record of one test run: one input file, one SDK run, or one `xping capture` re-run attempt. Importers write it, history projects it (Spec 006) and rules read it. This spec fixes:
 
 - the v1 JSON shape and the C# model behind it;
 - the failure signature algorithm (version 1);
@@ -41,7 +41,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 | Property | Type | Req. | Notes |
 |---|---|---|---|
 | `schemaVersion` | string `"major.minor"` | yes | `"1.0"`. See §5. Written first. |
-| `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-session` (this library's default). |
+| `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-capture` (re-run attempts, Spec 080 §4.7), `xping-session` (this library's default). |
 | `sessionId` | string (uuid) | yes | Importers of JUnit and TRX derive it deterministically (§7); TRX's own `TestRun id` is not read (Spec 021 §9). The session importer keeps the file's (Spec 022 §5). Never random at import. |
 | `startedAt` | timestamp | | Absent when the input doesn't say (JUnit without a `timestamp`). Never the import time. |
 | `endedAt` | timestamp | | |
@@ -234,7 +234,7 @@ public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnly
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
 - **`RepositoryRoot`** is the checkout root (the git work tree), used for path normalization in signatures (§4 step 3.3) and, by importers that read a test's file path, to make `identity.source.file` repo-relative (Spec 020 §5.4). The SDK passes its own `RepositoryRoot` lookup.
 - **Deterministic.** The same file and context always give the same sessions. A `sessionId` the importer derives (`SessionIds.Derive`; JUnit and TRX always, Spec 021 §9) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after `--env` is applied (Spec 024 §7). Two matrix legs with different keys and byte-identical files still get different ids. Legs or shards that share a key (shards always, Spec 024; GitHub legs without `--env`) get one id for byte-identical files; Spec 023 §5.1 keeps both when their runner names differ. A missing `startedAt` stays absent.
-- **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
+- **One session per producer invocation:** one per input file. `capture` keeps the first run's sessions as imported, one per file, and writes one session per re-run attempt (Spec 080 §4.3, §4.7). Spec 023 assembles the logical run.
 - **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. `ImportDiagnostics` holds one wording per code and maps input exceptions (malformed JSON or XML, a missing or unreadable file, a newer major) to their diagnostic; anything else is rethrown. The command maps an `error` on an input to exit code 2 (`ImportResult.HasErrors`).
 - Stryker (Spec 068) is not covered; it gets its own contract.
 

@@ -11,7 +11,7 @@ depends_on: ["001", "002", "005", "020", "021", "022"]
 
 ## 1. Summary
 
-Importers write one session per producer invocation (Spec 001 §7): one per file, one per `capture` attempt. A CI run is more than one: shards, matrix legs, a TRX and a JUnit report of the same tests, a retry tool that writes one file per attempt. This spec turns `--results` into files, files into sessions, and sessions into one **logical run per environment**:
+Importers write one session per producer invocation (Spec 001 §7): one per file, one per `capture` re-run attempt. A CI run is more than one: shards, matrix legs, a TRX and a JUnit report of the same tests, a retry tool that writes one file per attempt. This spec turns `--results` into files, files into sessions, and sessions into one **logical run per environment**:
 
 - how `--results` patterns and the default discovery become files, and how each file finds its importer (§4);
 - how sessions are merged: a session given twice is read once, a test reported twice is read once, a test run twice is two attempts, and two tests that can't be told apart are never read as one test's attempts (§5);
@@ -124,7 +124,7 @@ public static class ResultPatternSyntax
 
 - **Patterns given** (`--results`, else config `results`; Spec 005 §9): each pattern is expanded (§4.2). The files of all patterns are one set.
 - **No patterns** (no `--results` and config `results: []`): the store `SessionStores.Find(startDirectory, explicitStore)` gives, through `SessionStoreReader.SelectAsync` (Spec 022 §8). No store: no results and no diagnostic; what a command does without results is its own (Specs 038, 039). JUnit and TRX files are never discovered.
-- `.xping/capture/` attempt groups are not a source here. Spec 080 adds them and Spec 039 chooses between them and the store; their sessions are assembled like any other.
+- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
 
 ### 4.2 Patterns
 
@@ -153,7 +153,7 @@ A glob or a config pattern that matches no file gives one XPD036 warning naming 
 A literal directory is walked with these rules. A walk reads every report in the folder, old ones included (a local `TestResults/` keeps earlier runs' TRX files): pass the folder of this run's results.
 
 - A directory named `.git` is not entered.
-- A directory named `.xping` is not entered as files. Its `sessions/`, when present, goes through store selection (Spec 022 §7) as if passed by itself; `capture/` is skipped (Spec 080's). Without this, a walk would read every old run in a local store. A `sessions/` folder under any other name is read as files, as Spec 022 §8 says.
+- A directory named `.xping` is not entered as files. Its `sessions/`, when present, goes through store selection (Spec 022 §7) as if passed by itself; its `capture/` goes through Spec 080 §6.2's group selection. A directory holding a capture `summary.json` (Spec 080 §6.1), anywhere else, is read as one group and not entered as files. Without this, a walk would read every old run in a local store. A `sessions/` folder under any other name is read as files, as Spec 022 §8 says.
 - Only regular files are read: no device, pipe or socket, so a head read can't block.
 - A symbolic link to a directory is not followed, so a link loop can't hang the import.
 
@@ -353,7 +353,7 @@ Update `samples/README.md`.
 - `AnEmptyGlobbedFileIsXPD002` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
-- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSkipsCapture` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
+- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
 - `AGlobMatchingNothingIsXPD036` / `UnrecognizedGlobMatchesAreSkippedWithXPD037`
 - `ConfigPatternsAreAnchoredAtTheRepoRoot` / `CommandLinePatternsAreRelativeToTheCurrentDirectory` / `AnAbsolutePatternIsAllowedOnTheCommandLine`
 - `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, empty, `\` off Windows)
@@ -384,7 +384,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - How shards and legs reach one job in CI (provider docs, `init`, Spec 043).
 - The environment key and which job parts it holds (Spec 024).
-- Earlier CI attempts' sessions (Spec 082); `capture`'s attempt groups (Spec 080). Both are assembled here once loaded.
+- Earlier CI attempts' sessions (Spec 082). Assembled here once loaded. Capture groups are read as §4.1 says (Spec 080 §6).
 
 ## 12. Risks
 

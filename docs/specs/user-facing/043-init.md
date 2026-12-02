@@ -139,7 +139,7 @@ Why three jobs and not one:
 - **One `check` per PR** (Spec 038 §8).
 - **`check` and `record` run when tests fail**, or history counts no failures (Spec 040 §7.2) and the PR gets no report.
 
-The artifact is downloaded into a fresh folder outside the workspace (GitHub `$RUNNER_TEMP/xping-sessions`, Azure DevOps `$(Agent.TempDirectory)/xping-sessions`; GitLab restores artifacts to their path, and its default `GIT_CLEAN_FLAGS` remove ignored leftovers). A self-hosted agent that keeps `.xping/` between runs would otherwise hand an earlier run's sessions to the fan-in (Spec 040 §7.3). `<sessions>` is the pattern for the session files in that download, which differs per provider: `actions/upload-artifact` and `PublishPipelineArtifact` upload the capture folder's contents, so on GitHub and Azure DevOps the files sit at the download folder's root (`$RUNNER_TEMP/xping-sessions/**`); GitLab restores the full path (`.xping/capture/**`). `TODO(spec)`: Spec 080 fixes the folder layout and the session file names; until then the templates upload `.xping/capture/`. A template test downloads a fixture artifact layout per provider and checks the pattern matches (§14). `init` passes `--results` explicitly so `check` and `record` don't depend on how `results` in `.xping.yml` and the capture folder combine (§8).
+The artifact is downloaded into a fresh folder outside the workspace (GitHub `$RUNNER_TEMP/xping-sessions`, Azure DevOps `$(Agent.TempDirectory)/xping-sessions`; GitLab restores artifacts to their path, and its default `GIT_CLEAN_FLAGS` remove ignored leftovers). A self-hosted agent that keeps `.xping/` between runs would otherwise hand an earlier run's sessions to the fan-in (Spec 040 §7.3). The test job uploads `.xping/capture/`, which holds one folder per `capture` call (a group: `summary.json` and its session files, Spec 080 §5.1). `<sessions>` is the downloaded folder itself, not a glob, so `ResultReader` reads each group whole and never reads `summary.json` as a result file (Spec 080 §6.3). It differs per provider: `actions/upload-artifact` and `PublishPipelineArtifact` upload the capture folder's contents, so on GitHub and Azure DevOps the groups sit at the download folder's root (`$RUNNER_TEMP/xping-sessions`, `$(Agent.TempDirectory)/xping-sessions`); GitLab restores the full path (`.xping/capture`, read with Spec 080 §6.2's selection of this pipeline's groups). A template test downloads a fixture artifact layout per provider and checks the path reads every group (§14). `init` passes `--results` explicitly; it replaces config `results` and any default discovery (Spec 080 §6.3).
 
 ### 7.2 GitHub
 
@@ -451,7 +451,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 057:** an install job that hands the verified binary to a job on another image (the `xping-test` job runs on the toolchain image), and `compact.yml`'s rule takes `$XPING_COMPACT` (§7.3). Breakdown entry updated.
 - **Spec 058:** the task installs only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps. Breakdown entry updated.
 - **Spec 024 §7:** the shard-dimension rule is §7.7 here.
-- **Spec 080:** `init` passes `--results` with the capture folder to fan-in jobs (§7.1); Spec 080 fixes the folder and pattern.
+- **Spec 080:** `init` passes `--results` with the downloaded capture folder to fan-in jobs (§7.1); Spec 080 §5 fixes the layout and §6.3 how the folder is read.
 - **Specs 036, 038 (via Spec 046):** `docs/reference/ci.md` also says: on Azure DevOps with `failOnStderr: true`, use `--output` with `--format json` (Spec 036 §15); one `check` per GitLab job (Spec 036 §15); matrix legs use a fan-in `check` or `--no-comment` on all legs but one (Spec 038).
 
 ## 16. Decisions
@@ -483,7 +483,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Pins go stale.** `pins.json` is updated per release; between releases a pinned action may get a security fix. Dependabot updates the team's copy once committed.
 - **The GitLab compact schedule runs the team's default-branch jobs** too, unless they exclude `$XPING_COMPACT` (§10.2 step 4). `init` can't edit their jobs.
 - **GitLab `stage: test`** fails on a project whose `stages:` omit it; the template comment says what to change.
-- **The test command may not write TRX where `results` looks** (a custom `--results-directory` in a `.runsettings`). `capture` then finds nothing and says so (Spec 080).
+- **The test command may not write TRX where `results` looks** (a custom `--results-directory` in a `.runsettings`). `capture` then finds nothing and says so (XPD067, Spec 080 §4.3).
 - **The GitLab install job** needs a binary that runs on the toolchain image (glibc vs musl). Spec 057 owns it.
 - **A required check can't stop an edit that keeps the job's name but neuters it.** The edit is visible in the PR's diff; code owners on the workflow file (§10.1 step 6) make it need an owner's review. XP010 (Spec 086) can't see it when Xping no longer runs.
 - **Fan-in on GitLab and Azure DevOps** gives each leg's run file the `record` job's attempt (Spec 040 §7.1, §7.3): retrying the `record` job alone, or a later backfill of the same runs (Spec 052), counts those runs twice. The docs say not to do either.
@@ -500,7 +500,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **The action README's `record` example** gives the default-branch job `contents: write` with `GITHUB_TOKEN`. That is the job token Q7 forbids; the templates use the writer credential. Spec 056 rewrites the README.
 - **`--force` in the stub** overwrote "files Xping created before", `.xping.yml` included. Narrowed (§3).
 - **Spec 008 §8 says `init` keeps its own `--provider` without `auto`/`none`.** Kept.
-- **`results` in `.xping.yml` serves both `capture`'s first-run input and `check`'s input** (Spec 005 §6.3, Spec 080). `init` passes `--results` to fan-in jobs so it doesn't depend on how they combine (§7.1); Spec 080 settles it.
+- **`results` in `.xping.yml` serves both `capture`'s first-run input and `check`'s input** (Spec 005 §6.3, Spec 080). `init` passes `--results` to fan-in jobs (§7.1). Spec 080 §6.3 settles the rest: in CI with no `--results`, this run's capture groups replace config `results`.
 - **Breakdown dependencies** missed 002, 008, 011, 024, 026, 036, 038, 040, 041. Updated.
 
 ## 19. Implementation phases

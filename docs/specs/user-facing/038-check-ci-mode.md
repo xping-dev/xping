@@ -402,7 +402,7 @@ No new exit code, option or package in a shipped project.
 
 - `check --local` (Spec 039), `--agent` (Spec 039).
 - Authorship detection (Spec 050). `check` passes `Unknown` until then.
-- Reading `.xping/capture/` attempt groups (Spec 080 adds them to `ResultReader`).
+- Reading `.xping/capture/` groups: Spec 080 §6 adds them to `ResultReader`; with no `--results`, this run's groups replace config `results`.
 - The comment relay for fork PRs (Spec 051).
 - Real provider API calls (Specs 047–049).
 
