@@ -70,7 +70,8 @@ One `FingerprintAddPipeline.RunAsync` call, in this order. The first stage that 
 
 - **Paths.** With `<paths>`, a file is kept when its path equals a given file or lies under a given directory. A given file that isn't in the list is named in the output (§9: "not a test file") and changes nothing.
 - **Raw bytes.** Each kept file is read again from disk as bytes. `TestFiles.List` decodes to LF; the writer needs the file as it is (§11.1).
-- **Encoding.** Decoded as Spec 011 §7.4 picks (BOM, else UTF-8), **without** turning CRLF into LF. A file whose decoded text doesn't encode back to the same bytes (invalid UTF-8, a lone surrogate) is left alone: XPD062 (`encoding`).
+- **Encoding.** Decoded as Spec 011 §7.4 picks (BOM, else UTF-8), **without** turning CRLF into LF. A file whose decoded text doesn't encode back to the same bytes (invalid UTF-8, a lone surrogate) can't be written back unchanged. It is still planned, on Spec 011's lossy decode (as discovery reads it), so `--check` sees its tests and values; `add` writes nothing to it, gives XPD062 (`encoding`) and lists its tests to mark as not added.
+- **Read-only files** (no write permission for the user) are planned too; `add` leaves them alone with XPD062 (`readOnly`). Replacing a file by rename needs only the directory's permission, so the codemod checks the file's own.
 - **Generated files** are left alone and counted (§5.2).
 
 ### 4.4 Projects and attribute classes
@@ -108,11 +109,11 @@ Every test without a fingerprint and without a marker problem (§5.3) gets one m
 - tests in a `[TestMethod]` class without `[TestClass]` (Spec 012 §7.2): still a declaration XP008 judges;
 - tests under `#if` (Spec 012 §3.2), with the twin rule below.
 
-**Twins.** One method written once per `#if` branch (`#if NET8_0 [Fact] void A() … #else [Fact] void A() … #endif`, or `#if NET8_0_OR_GREATER … #endif` next to `#if NETFRAMEWORK … #endif`) is one test in several builds (Spec 033 §5.1). Two or more declarations in one file are **twins** when they have the same declaring name and the same parameter list (types as written, whitespace dropped). No build can compile two of them at once (CS0111), so they are one test whatever the P4 trees say: P4's second tree defines `NET8_0_OR_GREATER` and `NETFRAMEWORK` together. Twins share **one** value:
+**Twins.** One method written once per `#if` branch (`#if NET8_0 [Fact] void A() … #else [Fact] void A() … #endif`, or `#if NET8_0_OR_GREATER … #endif` next to `#if NETFRAMEWORK … #endif`) is one test in several builds (Spec 033 §5.1). Two or more declarations in one file are **twins** when they have the same declaring name and the same parameter list (types as written, whitespace dropped). No build can compile two of them at once (CS0111), so they are one test whatever the P4 trees say: P4's second tree defines `NET8_0_OR_GREATER` and `NETFRAMEWORK` together. Two overloads that differ only in generic arity or parameter modifiers (`A<T>(int x)` and `A(int x)`, `A(int x)` and `A(ref int x)`) compile together, so the parameter list compared includes each parameter's modifiers (`ref`, `out`, `in`, `params`, `this`) and the method's generic arity. Twins share **one** value:
 
 - none has a fingerprint: one new value for all;
 - exactly one distinct value among them: the others get that value. This is the only case where the codemod writes a value another declaration already has. It is the same test, so it is no copy (Spec 033 keys it by path and name);
-- two or more distinct values: left alone; `--check` doesn't report them either (one path and name, Spec 033 §2).
+- two or more distinct values: those with a value keep it; those without get none (`twinsDisagree`, §5.3), since picking one would guess. Twins with values only aren't a duplicate (one path and name, Spec 033 §2).
 
 Overloads (same name, other parameter lists) are two tests and get two values.
 
@@ -133,6 +134,7 @@ A test without a fingerprint whose markers say why is reported, not marked. A se
 | `notLiteral` | A native marker whose first argument isn't a plain string literal (Spec 012 §6.1, XPD026) | A non-literal native leaves the test with no fingerprint whatever else it carries. |
 | `conflict` | Markers that disagree and leave no fingerprint (Spec 012 §6.3, XPD007) | One of the values may hold history; a person picks. |
 | `noPlace` | No anchor for the marker (§6.4) | Writing it elsewhere wouldn't attach. |
+| `twinsDisagree` | A twin without a value whose twins carry two or more values (§5.1) | Either value would be a guess. |
 
 **Blank literal.** A test whose only native marker is a plain literal holding nothing but whitespace (`[TestFingerprint("")]`) has no fingerprint (Spec 002 §6.1). The codemod writes the value **inside** that literal: the attribute is already there and compiles. No other marker is added.
 
@@ -146,8 +148,8 @@ A test without a fingerprint whose markers say why is reported, not marked. A se
 
 For each file, the first that applies:
 
-1. **The project attribute** (§7.2), written fully qualified: `global::<namespace>.<name>`, or just `<name>` for a class in the global namespace. A qualified name binds to that class wherever the test is, so no `using` is added: a `using` would import every type of the namespace and could make an existing name ambiguous (CS0104). Spec 012 §6.1 drops the qualifier before matching.
-2. **The file's own spelling**, for tests it is sure to compile for. Some test in the file has a literal native marker (the **source** marker). A test may copy its attribute name exactly as written (`XpingFingerprint`, `Xping.Sdk.TestFingerprint`) when it sits in the same innermost namespace declaration as the source (so the same `using` directives and enclosing namespaces apply) and no `using` directive in the file is inside an `#if`. The first source in the file that qualifies is used. Other tests in the file fall to rule 3.
+1. **The project attribute** (§7.2), written fully qualified: `global::<namespace>.<name>`, or `global::<name>` for a class in the global namespace (a bare name would look in enclosing namespaces and `using`s first). A `global::` name binds to that class wherever the test is, so no `using` is added: a `using` would import every type of the namespace and could make an existing name ambiguous (CS0104). Spec 012 §6.1 drops the qualifier before matching.
+2. **The file's own spelling**, for tests it is sure to compile for. Some test in the file has a literal native marker that is under no `#if` (the **source** marker; one under `#if` may compile in one target only). A test may copy its attribute name exactly as written (`XpingFingerprint`, `Xping.Sdk.TestFingerprint`) when it sits in the same innermost namespace declaration as the source (so the same `using` directives and enclosing namespaces apply) and no `using` directive in the file is inside an `#if`. The first source in the file that qualifies is used. Other tests in the file fall to rule 3.
 3. **The comment marker.**
 
 Tests in one file may get different kinds only when rule 2 covers some of them. Existing markers are never converted.
@@ -200,12 +202,12 @@ A file with no project gets comment markers unless rule 2 applies.
 
 ### 7.2 Project attribute
 
-The `.cs` files of the project: tracked and untracked-not-ignored files under its directory, any role, minus files of a nested project (one whose own project directory is deeper). One `git grep --untracked -l -I -E -e '(TestFingerprint|XpingFingerprint)(Attribute)?'` over the `.cs` files of those directories picks the candidates; each is parsed with `IFingerprintWriter.FindAttributeClasses`:
+The `.cs` files of the project: tracked and untracked-not-ignored files under its directory, any role, minus files of a nested project (one whose own project directory is deeper). One `git grep --untracked -l -I -E -e '(TestFingerprint|XpingFingerprint)(Attribute)?'` over the `.cs` files of those directories picks the candidates (git's exit 1 means none, not an error); each is parsed with `IFingerprintWriter.FindAttributeClasses`:
 
-- a class declared directly in a namespace or at top level (not nested, not generic, not `abstract`, `static` or `file`);
+- a class declared directly in a namespace or at top level (not nested, not generic, not `abstract`, `static` or `file`), and under no `#if` (it may exist in one target only);
 - whose name passes `FingerprintAttributes.IsMatch` (Spec 002 §6.2);
 - whose base list's first entry is `Attribute`, `System.Attribute` or `global::System.Attribute`;
-- with a non-private, non-protected constructor taking exactly one parameter of type `string`, `String`, `System.String` or `global::System.String` (in every part, if partial; no other constructor is needed);
+- with a non-private, non-protected constructor taking exactly one parameter of type `string`, `String`, `System.String` or `global::System.String`, `?` allowed (in every part, if partial; no other constructor is needed);
 - and no `AttributeUsage` attribute, or one whose first argument's text names `Method` or `All`.
 
 A class that fails any of these is not a fingerprint attribute: writing `[TestFingerprint("…")]` against it wouldn't compile (CS0616, CS1729, CS0592). Exactly one distinct (namespace, name) in the project: that is its attribute, spelled as its name without a trailing `Attribute` (`TestFingerprintAttribute` → `TestFingerprint`). None: no project attribute. More than one: none, and XPD063 (`several`).
@@ -243,8 +245,8 @@ The class goes in only when the project can compile it without other changes. Ot
 |---|---|
 | `noProject` | Files in scope with no project (§7.1). One XPD063 per command, up to five paths. |
 | `notSdkStyle` | The `.csproj` root `<Project>` has no `Sdk` attribute and no `<Sdk>` child: old-style projects compile only listed files. |
-| `noDefaultCompileItems` | The `.csproj` sets `EnableDefaultCompileItems` to `false`. |
-| `fileExists` | `TestFingerprintAttribute.cs` exists in the project directory and declares no attribute class. Never overwritten. |
+| `noDefaultCompileItems` | The `.csproj` sets `EnableDefaultCompileItems` or `EnableDefaultItems` to `false`. |
+| `typeExists` | `TestFingerprintAttribute.cs` exists in the project directory, or a project file (§7.2's grep and parse) declares `Xping.TestFingerprintAttribute` or `Xping.TestFingerprint` that §7.2 didn't accept: a second declaration would be CS0101. Never overwritten. |
 | `several` | §7.2. |
 
 The `.csproj` is read with `XmlReader`, DTD processing prohibited. `Directory.Build.props` is not read (§15).
@@ -257,7 +259,7 @@ Reads what `add` reads (§4.1–§4.5) and writes nothing. With `<paths>` it als
 
 ### 8.1 Missing
 
-Every test the plan would mark (§5.1), and every test with a marker problem (§5.3), with its reason. The same plan as `add`, so `add` followed by `--check` reports only marker problems and duplicates.
+Every test the plan would mark (§5.1), and every test with a marker problem (§5.3, `twinsDisagree` included), with its reason. Files `add` wouldn't write (§4.3: `encoding`, `readOnly`) are checked like any other. The same plan as `add`, so `add` followed by `--check` reports only marker problems and duplicates.
 
 ### 8.2 Duplicates
 
@@ -294,6 +296,7 @@ Skipped 2 generated files.
 - `--dry-run` says "Would add" and "Would add the attribute class". No values: the next run draws new ones.
 - Nothing to add: `Every test has a fingerprint.` (plus the "Not added" and "Skipped" lines when there are any).
 - `noPlace` text: "no place for a marker that Xping would read; add one by hand."
+- `twinsDisagree` text: "its `#if` twins carry different fingerprints; give it the one that holds its history." A test in a file `add` won't write: "the file can't be written back unchanged (encoding)" or "the file is read-only".
 - A given file that isn't a test file: `Not a test file: <path>`. A given directory with no test file in it: `No test files in: <path>`.
 - `--verbose` adds one line per marked test (`path:line name`) to the verbose log.
 
@@ -333,7 +336,7 @@ Precedence as Spec 038: 130 > 64 > XPD046 (2) > 70 > 2 > the outcome.
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD062 | `FileNotRewritten` | warning | A file with tests to mark is left unchanged: `encoding` (its text doesn't encode back to its bytes, §4.3) or `changed` (it changed on disk between reading and writing, §11.2). Names the file and the reason. Its tests count as not added. |
+| XPD062 | `FileNotRewritten` | warning | A file with tests to mark is left unchanged: `encoding` (its text doesn't encode back to its bytes, §4.3), `readOnly` (§4.3) or `changed` (it changed on disk between reading and writing, §11.2). Names the file and the reason. Its tests count as not added. |
 | XPD063 | `FingerprintAttributeUnavailable` | warning | A project gets comment markers although an attribute was asked for or expected: §7.3's reasons with `--attribute`, and `several` (§7.2) always. Names the project file and the reason; for `noProject`, one per command with up to five paths. |
 
 Reused, with the meaning they have: XPD017, XPD009, XPD018, XPD027 (skipped and unparsed test files, as the identity scan reports them), XPD046 (a file can't be written: the path and the OS error). XPD007 and XPD026 are not emitted: their tests are listed in the output with the reason (§9).
@@ -408,6 +411,7 @@ public sealed record FingerprintPlan(
 public enum MarkerKind { Attribute, Comment }
 
 public enum TestAction { HasFingerprint, Add, FillLiteral, CopyFromTwin, NotLiteral, Conflict, NoPlace, TwinsDisagree }
+// The CLI, not the writer, turns Add/FillLiteral/CopyFromTwin into "not added" for a file it won't write (§4.3).
 
 public sealed record PlannedTest(
     string Name,                        // declaring name (Spec 012 §5)
@@ -460,10 +464,10 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 | `project-attribute` | A class `Acme.Testing.TestFingerprintAttribute` in the project: every file gets `[global::Acme.Testing.TestFingerprint("…")]`, no `using`, even where `Acme.Testing` also declares an `Assert`. Classes that aren't attributes (no `Attribute` base, a two-argument constructor, `AttributeUsage(AttributeTargets.Class)`) are ignored. |
 | `comment-fallback` | No attribute anywhere: comments above the first attribute, below a doc comment. |
 | `attribute-option` | `--attribute`: the class file appears with the `.csproj`'s CRLF; tests get `[global::Xping.TestFingerprint("…")]`. |
-| `attribute-refused` | `--attribute` on an old-style `.csproj`, one with `EnableDefaultCompileItems` false, one with an unrelated `TestFingerprintAttribute.cs`, two `.csproj` in one folder, a `.projitems` folder, two attribute classes: XPD063 each, comments. |
+| `attribute-refused` | `--attribute` on an old-style `.csproj`, one with `EnableDefaultCompileItems` false, one with `EnableDefaultItems` false, one with an unrelated `TestFingerprintAttribute.cs`, one declaring `Xping.TestFingerprintAttribute` with a two-argument constructor elsewhere, two `.csproj` in one folder, a `.projitems` folder, two attribute classes: XPD063 each, comments. |
 | `placement` | Several attribute lists; `[Fact] public void A()` on one line (attribute inline; comment above); `class C { [Fact] void A() {} }` on one line (`noPlace` for a comment); an attribute under `#if` (comment above the modifier); tabs; a method with no modifiers. |
-| `encodings` | CRLF, LF, mixed line ends, a lone CR, UTF-8 with and without BOM, UTF-16 LE with BOM, no final line end: only inserted bytes differ. Invalid UTF-8: XPD062, unchanged. |
-| `twins` | `#if`/`#else` twins and `#if NET8_0_OR_GREATER` / `#if NETFRAMEWORK` twins without values (one value), with one value (copied), with two values (left alone); overloads (two values). |
+| `encodings` | CRLF, LF, mixed line ends, a lone CR, UTF-8 with and without BOM, UTF-16 LE with BOM, no final line end: only inserted bytes differ. Invalid UTF-8: XPD062, unchanged, its tests listed as not added and still checked by `--check`. |
+| `twins` | `A<T>(int)` next to `A(int)` and `A(int)` next to `A(ref int)` (overloads, two values); twins with two values and one without (`twinsDisagree`, listed by `--check`); `#if`/`#else` twins and `#if NET8_0_OR_GREATER` / `#if NETFRAMEWORK` twins without values (one value), with one value (copied), with two values (left alone); overloads (two values). |
 | `problems` | Blank literal (filled); whitespace literal (filled); constant argument (`notLiteral`); two disagreeing comments (`conflict`); a native next to a different comment (kept, not listed). |
 | `left-alone` | A commented-out test, an `#if false` test, a `.g.cs` file, an `<auto-generated>` file, a file with a syntax error (XPD027), a production file given as a path ("Not a test file"). |
 | `paths` | Two folders, one given: only its files change. |
@@ -483,7 +487,8 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 - `ABlankLiteralIsFilledInPlace` / `NonLiteralAndConflictingMarkersAreReported`
 - `DiscoveryReadsEveryWrittenMarker` (Spec 012's `Discover` on every `after` file: each marked test has its value) / `ASecondPlanAddsNothing`
 - `EveryRewrittenFixtureCompiles` (a `CSharpCompilation` of each `after` project with stub `Fact`/`Test`/`TestMethod` attributes: no errors; the generated class included)
-- `FindAttributeClassesSkipsNestedGenericAndAbstractClasses`
+- `FindAttributeClassesSkipsNestedGenericAbstractAndIfGuardedClasses` / `ANullableStringConstructorIsAccepted`
+- `AMarkerUnderAnIfDonatesNoSpelling` / `AGlobalNamespaceAttributeIsWrittenWithGlobal`
 
 **`Xping.Cli.Tests/Fingerprints`**
 
@@ -495,9 +500,9 @@ One folder per case: `before/` (a small tree: `.cs` files, `.csproj` files where
 **`Xping.Cli.IntegrationTests/Fingerprints`** (`TempGitRepo`, Spec 011; a sequential generator)
 
 - **Breakdown acceptance:** `EveryFixtureGivesItsAfterTree` (each `samples/fingerprint-add/` case: `before` committed, the command run, the tree equals `after`, stdout and exit code match) / `RunningTwiceChangesNothing` (each `after` again: no file written, modification times kept, exit 0).
-- `CheckExitsOneOnProblemsAndZeroWhenClean` / `CheckWritesNothing`
+- `CheckExitsThreeOnProblemsAndZeroWhenClean` / `CheckWritesNothing`
 - `UntrackedTestFilesAreMarkedAndIgnoredOnesAreNot`
-- `AFileChangedBeforeTheMoveIsLeftAlone` (a hook between verify and write changes it: XPD062, unchanged) / `AWriteFailureIsXPD046AndExit2` (a read-only file) / `AClassFileWriteFailureWritesNoSourceFile`
+- `AFileChangedBeforeTheMoveIsLeftAlone` (a hook between verify and write changes it: XPD062, unchanged) / `AWriteFailureIsXPD046AndExit2` (a read-only directory) / `AReadOnlyFileIsXPD062AndUnchanged` / `AClassFileWriteFailureWritesNoSourceFile`
 - `AFailedVerificationWritesNothing` (a writer double that drops one marker: exit 70)
 - `CancellationLeavesEveryFileWhole`
 - `NotARepositoryIsXPD017` / `AnInvalidConfigIsXPD009` / `TestGlobsFromTheWorkingTreeConfigApply`
