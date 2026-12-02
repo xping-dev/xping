@@ -2196,19 +2196,19 @@ As 053.
 The install path for GitHub users.
 
 ### Scope
-- In: finalize `docs/specs/followups/action/` into `xping-dev/action`: `capture`/`check`/`record`/`compact`, binary download + checksum + attestation verify, inputs via env, history fetch step, permissions per job in docs.
-- In: an install mode (`command: install`): download, verify, put `xping` on `PATH`, run nothing. `init`'s templates use it and run `xping` in plain steps (Spec 043 §7.2). The README's `record` example drops `contents: write` with `GITHUB_TOKEN` for the writer credential (Q7).
+- In: finalize `docs/specs/followups/action/` into `xping-dev/action`: an install-only composite action (download, checksum, attestation verify, put `xping` on `PATH`, run nothing), inputs via env. `init`'s templates and Spec 051's relay use it and run `xping` in plain steps (Spec 043 §7.2). No run modes and no history fetch step: commands are plain steps, and the CLI fetches history itself (Spec 026 §5). The README's `record` example drops `contents: write` with `GITHUB_TOKEN` for the writer credential (Q7); permissions per job live in `docs/reference/ci.md` (Spec 043).
 - No logic in the wrapper (pre-spec §9).
 - Out: uploading SARIF. The user's workflow adds `github/codeql-action/upload-sarif` with `security-events: write`; the docs show it (Spec 037 §10).
+- Detailed spec: [`integrations/056-github-action.md`](integrations/056-github-action.md). Composite bash, inputs `version` (exact SemVer, no `latest`) and `token`, outputs `version` and `path`. The install contract Specs 057 and 058 mirror (§4): fresh `$RUNNER_TEMP` folder, no cache; `gh release download` from `xping-dev/xping`'s `v<version>` release only; `SHA256SUMS` check; `gh attestation verify` bound to `release.yml`, `refs/tags/v<version>` and a GitHub-hosted runner; only the binary entry extracted; `xping --version` must equal the input. No off switch for verification. Failures are failed steps with an annotation, not Xping exit codes. Own repository with SHA-pinned workflows, immutable `vX.Y.Z` releases and no moving major tag; immutable releases also on `xping-dev/xping`. No new diagnostic, exit code or CLI change. Open points: O1 whether AGENTS.md's outbound rule covers the install step (github.com release assets, Sigstore's trust-root CDN); O2 no one-step run mode; O3 Marketplace name. Updates Specs 035 §17, 039 §13, 047 §12, 057, 058.
 
 ### Dependencies
-038, 040, 041 working; first release tag.
+None among specs; the first release tag (migration plan Phase 4) for the smoke test. Specs 043 and 051 consume its inputs.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Smoke workflow green on 4 OSes against a real release; actionlint + zizmor clean.
+- Smoke workflow green on 4 OSes against a real release; tampered archives fail; actionlint + zizmor + shellcheck clean.
 
 ### Risks
 - Low; skeleton exists.
@@ -2223,7 +2223,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
-- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3). `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
+- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3); it follows Spec 056 §4's install contract with cosign and the release's `.sigstore.json` bundle (no `gh` on GitLab images), and downloads from github.com, so Spec 056 O1 applies. `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
 - In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
@@ -2249,7 +2249,7 @@ As 056.
 The install path for ADO users.
 
 ### Scope
-- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing.
+- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, following Spec 056 §4's install contract; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing. It downloads from github.com, so Spec 056 O1 applies.
 
 ### Dependencies
 038, 040, 041, 048.

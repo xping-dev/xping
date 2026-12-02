@@ -337,7 +337,7 @@ Then:
 | `Xping.Reporters/Text` | Line 1's age (§7.2). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD054, XPD055. |
 | `docs/reference/exit-codes.md` | The local rows of §8 beside Spec 038's section. |
-| `docs/specs/followups/action/.github/workflows/test.yml`, `docs/specs/followups/gitlab-component/.gitlab-ci.yml` | Their smoke tests pass `--local` and expect 69 (not implemented). Changed to a parse error (`--no-such-option`, exit 64), which tests pass-through and stays stable. |
+| `docs/specs/followups/gitlab-component/.gitlab-ci.yml` | Its smoke test passes `--local` and expects 69 (not implemented). Changed to a parse error (`--no-such-option`, exit 64), which tests pass-through and stays stable. The action's smoke step goes with Spec 056 (install only). |
 
 No new package or exit code.
 
