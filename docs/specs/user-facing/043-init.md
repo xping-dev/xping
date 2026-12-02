@@ -8,7 +8,7 @@ depends_on: ["002", "005", "008", "010", "011", "024", "026", "036", "038", "040
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-043-xping-init) (pre-spec §5, §7, §8; Q7, Q15, Q27). This file says exactly what to build.
 > Contract: the command (§3), what it detects and how (§5), every file it writes and the rule for files that exist (§6–§9), the setup steps it prints (§10), its output and exit codes (§11, §12). Code: `InitPipeline` and its parts in `Xping.Cli/Init` (§13), templates as embedded resources.
-> Two new diagnostics: XPD064 `InitInputUnknown` (error) and XPD065 `InitFileKept` (warning). No new exit code, config key or package. Options added: `--default-branch`, `--test-command`, `--no-fingerprints`. `--force` narrowed: it never replaces `.xping.yml` (§6).
+> Two new diagnostics: XPD064 `InitInputUnknown` (error) and XPD065 `FileKept` (warning, shared with Spec 044). No new exit code, config key or package. Options added: `--default-branch`, `--test-command`, `--no-fingerprints`. `--force` narrowed: it never replaces `.xping.yml` (§6).
 
 ## 1. Summary
 
@@ -103,18 +103,18 @@ Each file `init` writes is one of:
 | Status | When | Without `--force` | With `--force` |
 |---|---|---|---|
 | `created` | absent | written | written |
-| `unchanged` | same bytes as rendered | nothing | nothing |
+| `unchanged` | same bytes as rendered, line ends ignored | nothing | nothing |
 | `kept` | different bytes | left alone, XPD065 | replaced (pipeline files), or left alone (`.xping.yml`) |
 
-"Same bytes" ignores nothing: a re-run after an upgrade that changes a template reports `kept` until `--force`. That is how a team picks up new templates.
+"Same bytes" ignores only line ends (CRLF equals LF: a Windows clone with `core.autocrlf=true` checks the LF files out with CRLF); nothing else: a re-run after an upgrade that changes a template reports `kept` until `--force`. That is how a team picks up new templates.
 
 ### 6.2 Appends
 
-AGENTS.md (§9.1) and `.gitignore` (§9.2) are edited in place, never replaced: the text `init` adds is appended or swapped between its own markers. Their status is `created`, `updated`, `unchanged` or `kept` (the block exists and differs, without `--force`).
+AGENTS.md (§9.1) and `.gitignore` (§9.2) are edited in place, never replaced: the text `init` adds is appended or swapped between its own markers. Their status is `created`, `updated`, `unchanged` or `kept` (the block exists and differs, without `--force`). The block and line are compared with line ends ignored, as §6.1.
 
 ### 6.3 Writing
 
-As Spec 042 §11.2: each file goes to a temporary file in its own directory, then is moved over the target, so a crash leaves the old file or the new one. A new file is created with `FileMode.CreateNew` and replaces nothing that appeared since §4.5. An appended file is read again just before the move; if its bytes changed since §4.5 it is left alone (XPD065, `changed`). New files are UTF-8 without BOM, LF line ends. Appends keep the file's own encoding (BOM or not) and its first line end. Folders are created as needed. A write error is XPD046, exit 2; files written before it stay and are listed (§11).
+As Spec 042 §11.2: each file goes to a temporary file in its own directory, then is moved over the target, so a crash leaves the old file or the new one. A new file is created with `FileMode.CreateNew` and replaces nothing that appeared since §4.5. A file to replace or append to is read again just before the move; if its bytes changed since §4.5 it is left alone (XPD065, `changed`). New files are UTF-8 without BOM, LF line ends. Appends keep the file's own encoding (BOM or not) and its first line end. Folders are created as needed. A write error is XPD046, exit 2; files written before it stay and are listed (§11).
 
 The writer is the one Spec 042 uses for source files. If Spec 042 keeps it inside `Xping.Cli/Fingerprints`, phase 1 moves it to `Xping.Cli/Files/AtomicFileWriter`.
 
@@ -240,7 +240,7 @@ results:
 
 ### 9.1 AGENTS.md block
 
-`<repo>/AGENTS.md`. Created when absent; otherwise the block is appended after one blank line, or replaced between its markers with `--force`. The text (this spec owns it; Spec 044's skills say the same, §15):
+`<repo>/AGENTS.md`. Created when absent; otherwise the block is appended after one blank line, or replaced between its markers with `--force`. The text (this spec owns it; Spec 044's skill inserts the bullets from the same template, Spec 044 §7.2):
 
 ```markdown
 <!-- xping:begin -->
@@ -250,11 +250,12 @@ results:
 - If a test seems wrong, leave it and say why in your report.
 - Before you finish, run `xping check --local --agent` and report what it finds.
 - Never change, copy or remove a test fingerprint (`[TestFingerprint("…")]` or `// xping:fp …`). For a new test, run `xping fingerprint add <file>`; never write a fingerprint by hand.
+- Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or remove or change the `xping` steps in CI files. A new suppression is shown to the reviewer as added in this change.
 <!-- xping:end -->
 ```
 
 - Markers are whole lines. A file with a begin marker and no end marker, or two blocks, is `kept` with XPD065 (`markers`): `init` doesn't guess where the block ends.
-- Only AGENTS.md. Agent-specific files (`CLAUDE.md`, `.github/copilot-instructions.md`, skills) are `xping skills install`'s (Spec 044); the report suggests it (§11).
+- Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the setup steps suggest it (§10.4).
 
 ### 9.2 `.gitignore`
 
@@ -313,7 +314,7 @@ Printed after the files, per provider, numbered. `init` can't do them: they are 
     - Everywhere: without branch protection and the required check, any pipeline that can push may write history and a change can remove Xping's check unseen. Spec 084's verification still detects edits to history after the fact.
 - **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
-- **Coding agents**: `xping skills install` (Spec 044).
+- **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4); `init` ships in M2.
 
 ## 11. Output
 
@@ -336,7 +337,7 @@ Next: commit these files, then do the one-time setup.
 ```
 
 - The provider line names its source: `--provider`, `CI files`, or `origin <host>`.
-- One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
+- One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`; the text names the running command, as `skills install` shares it, Spec 044), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
 - GitLab with an existing `.gitlab-ci.yml`: a line `Add to .gitlab-ci.yml: include: [{ local: .gitlab/xping.yml }]`, and, unless its `workflow:` already selects MR pipelines, the `workflow: rules` snippet with the note that the team's test jobs need rules for MR pipelines first (§7.3).
 - With `--no-fingerprints`: `Fingerprints: skipped; run xping fingerprint add --attribute when ready.`
 - A failure after some writes lists what was written, then the error.
@@ -360,7 +361,7 @@ Precedence as Spec 042 §10.1: 130 > 64 > XPD046 (2) > 70 > 2 > 0. No new code: 
 | Code | Name | Severity | When |
 |---|---|---|---|
 | XPD064 | `InitInputUnknown` | error | `init` can't decide the provider (§5.1), the default branch (§5.2) or the test command (§5.3). One per unknown, each naming the option to pass. Exit 2. |
-| XPD065 | `InitFileKept` | warning | A file exists and differs from what `init` would write and `--force` doesn't apply (§6.1): `differs`, `config` (`.xping.yml`, never replaced), `markers` (§9.1), `changed` (changed on disk during the run, §6.3). Names the file and the reason. |
+| XPD065 | `FileKept` | warning | A file exists and differs from what the command (`init`, or `skills install`, Spec 044) would write and `--force` doesn't apply (§6.1): `differs`, `config` (`.xping.yml`, never replaced), `markers` (§9.1), `changed` (changed on disk during the run, §6.3). Names the file and the reason. |
 
 Reused, with the meaning they have: XPD017, XPD009, XPD018, XPD046, and the codemod's (Spec 042 §10.2). Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD063 is Spec 042's; these are the next free codes.
 
@@ -377,13 +378,14 @@ internal sealed record TestSetup(string Command, Toolchain? Toolchain, string? R
 internal sealed record Toolchain(string Kind, string? GlobalJson, string? SdkImageTag);   // Kind: "dotnet"
 
 internal enum FileStatus { Created, Unchanged, Kept, Replaced, Updated }
-internal sealed record PlannedFile(string Path, byte[] Content, FileStatus Status, string? KeptReason);
+internal sealed record PlannedFile(string Path, byte[] Content, FileStatus Status, string? KeptReason,
+                                   byte[]? OnDisk);   // the bytes compared in §4.5; re-checked before a replace or append (§6.3)
 ```
 
 - `InitPipeline`: §4, §12. Returns the exit code; never throws except `OperationCanceledException`.
 - `InitDetection`: §5. Reads the working tree and `GitRunner` only. Pure given a file-system and git double.
 - `InitTemplates`: §7, §8, §9.1 from embedded resources and `pins.json`; `Render(InitInputs) → IReadOnlyList<(string Path, string Text)>`. Pure.
-- `ComparePlan`: §6.1, §6.2 (`AgentsBlock`, `GitignoreLine` for appends).
+- `ComparePlan`: §6.1, §6.2 (`AgentsBlock`, `GitignoreLine` for appends). `ComparePlan`, `PlannedFile` and `FileStatus` live in `Xping.Cli/Files` beside `AtomicFileWriter`: Spec 044 uses them too.
 - `CompactSchedule.For(string? originUrl) → (int Minute, int Hour)`: §7.5.
 - `SetupSteps.For(CiProvider, InitInputs) → string`: §10, from embedded text.
 - `InitReport`: §11.
@@ -430,7 +432,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `MtpNeedsTheTrxExtensionInEveryTestProject` (one MSTest.Sdk and one xUnit v3 project: XPD064) / `UncommittedProjectsCount`
 - `TheSessionsPatternMatchesEachProvidersDownload` / `OnlyTheCheckJobPersistsCredentials`
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
-- `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds`
+- `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds` / `ACrlfCheckoutIsUnchanged` (every file of `github-dotnet`'s `after/`, and AGENTS.md, with CRLF line ends: all `Unchanged`)
 - `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
 - `InitOptionsParse` (`XpingAppTests`' `init` rows move from not-implemented to parsing)
 
@@ -444,7 +446,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 
 ## 15. Changes to other specs
 
-- **Spec 044:** the AGENTS.md text is this spec's (§9.1); Spec 044's skills repeat its rules and add how to read the JSON. Spec 044's breakdown entry updated. `init` doesn't install skills; it suggests `xping skills install`.
+- **Spec 044:** the AGENTS.md text is this spec's (§9.1); Spec 044's skill inserts its bullets from the same template and adds how to read the JSON. Spec 044 added the fifth bullet (no suppressions) and renamed XPD065 `FileKept`. Spec 044's breakdown entry updated. `init` doesn't install skills; it suggests `xping skills install`.
 - **Spec 056:** the action gets an install mode (`command: install`: download, verify, put `xping` on `PATH`, run nothing), which `init`'s templates use. Breakdown entry updated.
 - **Spec 057:** an install job that hands the verified binary to a job on another image (the `xping-test` job runs on the toolchain image), and `compact.yml`'s rule takes `$XPING_COMPACT` (§7.3). Breakdown entry updated.
 - **Spec 058:** the task installs only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps. Breakdown entry updated.

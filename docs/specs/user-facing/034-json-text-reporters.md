@@ -197,7 +197,7 @@ One block per section of §4.1 that has findings, in §4.1's order:
 - **Location**: the primary location, `path:line` (the span's start line), `path` without a span. A `base` location adds ` (base)`, and ` (base, now <headPath>)` when it has a `headPath`. Nothing when `locations` is empty. Two spaces between subject and location.
 - **Message** as is. **Evidence**: one line per item, the item's `text`, in the result's order. An item with an empty `text` is left out.
 - **History confidence** isn't printed separately: the rules already say "(low confidence)" in the message when it matters (Spec 029, 030, 032). `confidence: medium` and `ceiling` are in the JSON only.
-- **Hint** (§4.3), for findings at `warn` or `block` only: 200 `info` XP008 findings with a hint each would bury the report (Spec 033 §14).
+- **Hint** (§4.3), for findings at `warn` or `block` only: 200 `info` XP008 findings with a hint each would bury the report (Spec 033 §14). None when `policy.authorship` is `agent`: AGENTS.md tells agents never to suppress (Spec 043 §9.1), and a printed hint would invite it (Spec 044 §7.2).
   - Inline: ``To suppress: add `xping:ignore XP001: <why>` to the test.``
   - Config test: ``To suppress: add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged).`` The `test` value is a YAML double-quoted string with `\` and `"` escaped, so a name with `: ` or `#` stays one value. The code span's fence follows `FindingText`'s rule, so a name with backticks keeps it whole.
   - Config path: the same with `path: "<path>"`. No line when §4.3 gives no hint.
@@ -331,7 +331,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 - `TheHostileClaimPrintsAsPlainText` (the message line holds the code span exactly as the JSON, no byte < 0x20 but `\n`, no ESC, no U+2028)
 - `EveryValueIsMadePrintable` (a result with ESC, U+202E and U+2028 in a name, a path, a branch, a reason, a signal and an evidence text: each becomes `?`)
 - `SectionsFollowTheLevelOrder` / `Xp005AtInfoIsFailingTests` / `Xp005ReadAtWarnIsAWarning` / `Xp009AtInfoIsExpectationsChanged` / `Xp009RaisedToBlockIsBlocking` / `TheSummaryAlwaysAgreesWithTheOutcome` / `AnUnknownRuleIsShownByItsTitle` (XP099 from `future-minor.json` via the reader)
-- `HintsAreInlineForATestOnHead` / `HintsUseConfigForADeletedTest` (fingerprint → `fp:`, else name) / `HintsUseConfigForXp005` / `FileSubjectsGetAPathHint` / `AFileFindingWithoutALocationHasNoHint` / `AValuePrintableChangesHasNoHint` (a ZWJ in a name, a tab in a path) / `InfoFindingsHaveNoHint` / `HintsNeverHoldAReason`
+- `HintsAreInlineForATestOnHead` / `HintsUseConfigForADeletedTest` (fingerprint → `fp:`, else name) / `HintsUseConfigForXp005` / `FileSubjectsGetAPathHint` / `AFileFindingWithoutALocationHasNoHint` / `AValuePrintableChangesHasNoHint` (a ZWJ in a name, a tab in a path) / `InfoFindingsHaveNoHint` / `AgentRunsHaveNoHint` / `HintsNeverHoldAReason`
 - `ConfigHintTestValuesAreQuoted` (a name with `"`, `\`, `: ` and `#`)
 - `HintValuesKeepNonAscii` (ASCII glyphs, a name with `ö`: the hint keeps it, the subject line shows `?`) / `NoPathHintForGlobCharacters` / `ThePathHintUsesThePolicyPath` (`headPath`)
 - `NamesAreNotCut` (a 120-unit name prints whole)

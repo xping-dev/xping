@@ -1679,15 +1679,17 @@ Templates and onboarding UX change often and depend on integrations being final.
 Give coding agents the evidence and the rule "don't weaken tests; run `xping check --local`" (pre-spec §8).
 
 ### Scope
-- In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Skills declare the JSON major they read and stop with a clear message on an unknown major; they show unknown rules from the generic fields (Q22). Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
-- In: skills that repeat the AGENTS.md rules `init` writes (Spec 043 §9.1 owns that text: never weaken a test, run `xping check --local --agent`, never change, copy or remove a fingerprint, `xping fingerprint add <file>` for a new test) and add how to read the JSON. `init` doesn't install skills; it suggests `xping skills install`.
+- In: skill content, bundled in the CLI (`Xping.Cli/Skills/skill.md`, an embedded resource; not fetched, not a separate `xping-dev/skills` repo): when to run Xping, how to read JSON, what not to do. Skills declare the JSON major they read and stop with a clear message on an unknown major; they show unknown rules from the generic fields (Q22). Versioned with the CLI's JSON schema.
+- In: install locations per agent: Claude Code (`.claude/skills/xping/SKILL.md`), Copilot (`.github/skills/xping/SKILL.md`), Cursor (`.cursor/rules/xping.mdc`), and `--path` for any other Agent Skills reader. Tools that read only AGENTS.md get `init`'s block (Spec 043); `skills install` never writes AGENTS.md or other instruction files.
+- In: skills that repeat the AGENTS.md rules `init` writes (Spec 043 §9.1 owns that text: never weaken a test, run `xping check --local --agent`, never change, copy or remove a fingerprint, `xping fingerprint add <file>` for a new test, never silence Xping with suppressions or config) and add how to read the JSON. `init` doesn't install skills; it suggests `xping skills install`.
 - In: skills run `xping check --local --agent --format json`, so agents see the stricter verdict while they work (Q18).
+- Detailed spec: [`user-facing/044-agent-skills.md`](user-facing/044-agent-skills.md). `SkillsPipeline` in `Xping.Cli/Skills`: repository → targets (`--target`, else detected from files git sees; none is new XPD066 `SkillTargetUnknown`, exit 2) → render (one body, a wrapper per target) → compare → write, with Spec 043's file rule and writer (kept with XPD065, renamed `FileKept`; `--force` replaces). The Rules section is inserted from Spec 043's AGENTS.md template, so the two can't drift; Spec 043 §9.1 gains a fifth rule against suppressions. The skill names only stable Spec 007 fields, checked against the schema by a test. No CLI version in the files. No new exit code.
 
 ### Dependencies
-007, 039.
+005, 007, 019, 039, 042, 043, 080.
 
 ### Architectural decisions
-- Bundle skills in the binary vs fetch from repo. Proposed: bundle (no outbound calls).
+- Bundle skills in the binary vs fetch from repo. **Decided: bundle** (no outbound calls), with the text in this repository so a field change and the skill change land in one PR.
 
 ### Complexity
 S
@@ -1696,10 +1698,10 @@ S
 - Install writes expected files per agent target; content references only stable JSON fields.
 
 ### Risks
-- Agent skill formats change quickly.
+- Agent skill formats change quickly. Targets are data (`targets.json`).
 
 ### Why separate
-Content work with its own repo and audience.
+Content work with its own audience.
 
 ## Spec 045: ~~Baseline Mode~~ — Dropped
 
@@ -2435,8 +2437,8 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** precision above the bar for the rules that will default to `warn`. Rules below it ship disabled.
 
 ### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
-- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 044, 046, first release `v2.0.0-alpha.1`.
-- **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions; agents get the skill.
+- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046, first release `v2.0.0-alpha.1`.
+- **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions.
 - **Exit:** first external teams running it (kill criterion 2 starts counting).
 
 ### M3 — History (weeks 8–11)
@@ -2445,8 +2447,8 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** the "moat" verdicts show up in real PRs.
 
 ### M4 — Triage & Local (weeks 10–13)
-- **Specs:** 081, 080, 060, 032, 022, 039, 042, 086, 067.
-- **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agent experiment results.
+- **Specs:** 081, 080, 060, 032, 022, 039, 042, 044, 086, 067.
+- **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agents get the skill (`xping skills install`, after 039, 042, 043, 080); agent experiment results.
 - **Exit:** all five core rules live; experiment write-up.
 
 ### M5 — All Providers (after kill-criteria check, or earlier by demand)
