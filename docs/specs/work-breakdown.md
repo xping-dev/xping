@@ -748,21 +748,24 @@ Run all enabled rules over the inputs, safely and deterministically, within the 
 - In: a per-test-change **class-under-test changed** flag (Q17): the class guessed from names and constructions (Spec 016 facts) is in the change set (Spec 011). Computed once, used by XP001–XP004 for message context and by XP009 (Spec 085).
 - In: rule registry (static list, no reflection scanning). The engine takes its rule list from the caller; the list is built in one place in `Xping.Cli` (the composition root). That is the only extension point: a paid build adds rules there (Q26). No plugin loading, no `IRule` discovery. input availability check (skip a rule with a diagnostic when one of its *required* inputs is missing; optional inputs such as history are passed as absent), isolation (a rule exception becomes a diagnostic, not a crash), per-rule timing, deterministic output order.
 - Out: policy (Spec 019), individual rules.
+- Detailed spec: [`core/018-rules-engine.md`](core/018-rules-engine.md). Rules run sequentially in list order; findings sorted with `FindingOrder`. No per-rule timeout (determinism; over budget only prints timings, Q24). A rule that throws or returns malformed findings (Spec 004 §8's checks, moved into `Xping.Core` as `FindingChecks`) loses its findings with XPD030 (warning, exception type only, exit code unchanged); a rule that fails only with history is re-run without it, so history can't remove a finding (Q7); a missing required input gives one XPD029 (info) per input. Rules policy turns off everywhere don't run: Spec 019 passes the set. Per-rule timings go to the verbose log, not the check result. The flag becomes `TestChange.ClassUnderTest { type, changed (true | false | null), paths }`, so messages can name the class: a changed production file of the test's language declares a type matching either version's guess (`TypeNames`, simple names). `null` (unknown) when a changed production file of that language wasn't fully read or has no declared-type reader; never read as `false`. Declared types come from a new per-language `IDeclaredTypeReader` (C# one in `Xping.Analyzers.CSharp`), run in the analysis stage; a reader failure is XPD031.
 
 ### Dependencies
-004.
+004, 011, 016 (class-under-test guess, `TypeNames`), 017 (`TestChange`). The C# reader needs Spec 012's `CSharpParser`.
 
 ### Architectural decisions
-- Sequential vs parallel rule execution (determinism first).
+- Sequential vs parallel rule execution (decided in the spec file): sequential. Rules are small, and one order keeps diagnostics and timings stable without thread-safe inputs.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
 - A throwing rule yields a diagnostic and exit code is unaffected; a rule whose required input is missing is skipped with a diagnostic; a rule with history as an optional input runs diff-only.
+- Same inputs give byte-identical findings, whatever the rule list order or input order.
+- The Q17 `FeeCalculator` fixture: the flag is `changed: true` with the production path when `FeeCalculator.cs` changed, `false` when it didn't, `null` when it was over the file cap.
 
 ### Risks
-- Low.
+- A crafted input that makes a rule throw hides that rule's findings (XPD030 instead of a block). Accepted for v1; the PR comment shows XPD030.
 
 ### Why separate
 Small, generic, needed before any rule can be wired end to end.
@@ -780,6 +783,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored; checked at load by Spec 005 (§6.1, §8), and applied as `max(base, overlay)` here. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
+- In: the set of rules that resolve to `off` for every finding they could make (base policy, every path override, and the agent overlay whether or not it applies, so the set doesn't depend on authorship; on a PR, off on both base and head sides, Spec 005 §10, so a PR can't switch a rule off for itself), passed to the engine so it doesn't run them (Spec 018 §3.2). Never a locked rule.
 - In: returns Spec 007's `ResolvedFinding`s and `PolicySummary` (Spec 007 §5); defines no output shape of its own.
 - Out: authorship detection (Spec 050) — consumes its output.
 
@@ -1401,7 +1405,7 @@ Independent format, low priority — keeps it off the critical path.
 Wire everything into the PR command and keep it under the 30 s budget (R10).
 
 ### Scope
-- In: orchestration: provider context → change set → analyzers → importers + merge → history read (if available) → engine → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Reads the base `.xping.yml` for `ConfigSides.ForPullRequest` (Spec 005 §10): a base commit that isn't present after deepening is exit 2, never read as "no file". Time budget tracking per stage.
+- In: orchestration: provider context → change set → analyzers → test change matcher (Spec 017) → declared types and class-under-test flag (Spec 018 §5.5) → importers + merge → history read (if available) → engine (Spec 018, with `CheckRules.All`; per-rule timings to the verbose log) → policy → reporters → exit code. Degraded modes (no results, no history, no token, fork PR) with clear diagnostics; a missing token is a note, never an error (Q8). Reads the base `.xping.yml` for `ConfigSides.ForPullRequest` (Spec 005 §10): a base commit that isn't present after deepening is exit 2, never read as "no file". Time budget tracking per stage.
 - In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
 - In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012, which runs only when TRX or JUnit inputs are present), rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
@@ -1741,6 +1745,7 @@ Show reviewers every changed expected value and snapshot, so "the code changed a
 - In: two messages, by whether the class under test changed in the same PR:
   - Only the test changed: "Expectation changed with no change to `FeeCalculator`: was the old value wrong?"
   - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
+  - Unknown (Spec 018 flag `changed: null`, e.g. the production file was over the file cap) or no guess: a neutral "Expected value changed: 42.50 → 40.00." Never the "only the test changed" wording.
 - In: info by default; teams can raise it to warn or block in `.xping.yml`.
 - Out: judging whether the new value is right (no deterministic way).
 

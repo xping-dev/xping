@@ -223,8 +223,11 @@ public sealed record TestChange(
     TestPairing? PairedBy,            // how §4 or §5 found the pair; absent for added and deleted
     double? Score,                    // the Dice or containment score, when PairedBy is body or containment
     IReadOnlyList<TestVersion> AmbiguousWith, // added and deleted only: the other side's tests it was ambiguous with
-    bool? ClassUnderTestChanged,      // Spec 018's flag (Q17); the matcher leaves it absent
-    bool IsPrimary);                  // true for every change but the non-primary pieces of a split (below)
+    bool IsPrimary)                   // true for every change but the non-primary pieces of a split (below)
+{
+    // Added by Spec 018 phase 2 (§5.1), not by this spec; the matcher leaves it absent.
+    public ClassUnderTestChange? ClassUnderTest { get; init; }
+}
 
 public enum TestPairing { Fingerprint, Name, Body, Containment }
 ```
@@ -232,7 +235,7 @@ public enum TestPairing { Fingerprint, Name, Body, Containment }
 - Replaces Spec 004's `double? Similarity` with `PairedBy` and `Score`. Spec 033 needs to know *how* a pair was made: XP007 fires on a pair whose fingerprint changed when `PairedBy` is `name` (same name, Q11, or same member name after a class rename, §4.2 step 4) or `body` (Q11). Never on `containment`: a split part or merge source with a new fingerprint is correct, since a new test gets a new fingerprint. An ambiguous candidate is not a pair, so no XP007 (Q11).
 - `Score` for `body` is the pair's Dice score; for `containment`, `cont(n in o)` for a split part and `cont(o in n)` for a merge source. For a split's `o → s` and a merge's `p → n`, `PairedBy` stays what §4 found and `Score` with it.
 - `AmbiguousWith`: for a `deleted` or `added` test, the tests on the other side it had an `ambiguous` candidate with (§4.3), in path then span order. XP003 can then say "deleted, or renamed to one of `A`, `B`" instead of a bare deletion. Empty for every other kind.
-- `ClassUnderTestChanged`: Spec 018 sets it (Q17: the class under test is in the change set). The breakdown's "by file set" variant is dropped: Q17 defines "together" by the class under test only.
+- `ClassUnderTest`: Spec 018 §5 sets it after matching (Q17: the class under test is in the change set), with the class name and the production files, not a bare `bool`. The breakdown's "by file set" variant is dropped: Q17 defines "together" by the class under test only.
 - `TestChange` keeps its checks (Spec 004 §7.1) and adds: `PairedBy` is absent exactly for `added` and `deleted`; `Score` is present exactly for `body` and `containment` and lies in `(0, 1]`; `AmbiguousWith` is empty except for `added` (all on base) and `deleted` (all on head).
 
 What the rules do with a split or merge (Specs 028–031, 033, 085):
@@ -303,7 +306,7 @@ Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one
 | Where | Change |
 |---|---|
 | `Xping.Core/Matching` | New: `TestChangeMatcher`, `TestMatch`, `PairingCandidate`, `PairingMeasure`, `CandidateOutcome`, the thresholds (§2), the shingle index (§8). |
-| `Xping.Core/Rules/Inputs/TestChange.cs` | §9: `PairedBy`, `Score`, `AmbiguousWith` replace `Similarity`; `TestPairing`; the new shape checks; the `TestChangeKind` doc comments follow §6 (`unchanged` is equal facts, not just an equal body; `modified` includes a new skip or timeout on the same body). Its tests change to match. |
+| `Xping.Core/Rules/Inputs/TestChange.cs` | §9: `PairedBy`, `Score`, `AmbiguousWith` replace `Similarity`; `TestPairing`; the new shape checks; the `TestChangeKind` doc comments follow §6 (`unchanged` is equal facts, not just an equal body; `modified` includes a new skip or timeout on the same body). Its tests change to match. It drops `ClassUnderTestChanged` (parameter and property); Spec 018 phase 2 adds `ClassUnderTest` and its record. |
 | `Xping.Core/Facts/BodySimilarity.cs` | Add `Containment(a, b)` and `Coverage(a, IReadOnlyList<…> b)` on token lists, and an exact-fraction form of all three for the matcher. `Score` is unchanged. Spec 003 §6.1 lists them. |
 | `Xping.Core/Diagnostics` | XPD028; `docs/reference/diagnostics.md`. |
 | `samples/matching/` | §11.2 (phase 2); `samples/README.md` lists it. |
