@@ -60,7 +60,7 @@ xping analyze --manifest <file> --output <dir> [--facts <dir>] [--skip-existing]
 | `--facts <dir>` | both | Also write the facts and pairs dump (§7) into this directory, created if missing. Manifest form: not the `--output` directory. |
 | `--skip-existing` | manifest | Don't run a tuple whose result file already exists (§6.2), so a stopped run can resume. |
 
-Without `--manifest`, a missing `--base` or `--head` is exit 64, as any parse error (AGENTS.md: parse errors exit 64). So is `--manifest` without `--output`, and `--facts` naming the same directory as `--output` (compared after resolving both), so dump and result names can never meet.
+Without `--manifest`, a missing `--base` or `--head` is exit 64, as any parse error (AGENTS.md: parse errors exit 64). So is `--manifest` without `--output`. Dump and result names must never meet: in the manifest form `--facts` must not be the `--output` directory, and in the single form `--output` must not be `<facts>/facts.json` or `<facts>/pairs.json`. Paths are compared after resolving, ignoring case, since macOS and Windows file systems do. A clash is exit 64.
 
 ## 4. Manifest
 
@@ -113,7 +113,9 @@ Spec 011 `Commits` mode with `ChangeRequest(RepoRoot, Commits, ExplicitBase: bas
 
 ### 5.3 Config
 
-Both sides come from commits, never from the working tree: base from M, head from H, read with `GitChangeSource.ReadFile` and passed to `ConfigSides.ForPullRequest` (Spec 005 §10). So the head side is what the PR's own commit says, as in CI. A missing file is the defaults (public repos have none). An invalid base file is XPD012 and the defaults; an invalid head file is that tuple's input error (exit 2), as for `check`.
+In batch (`Commits` mode) both sides come from commits, never from the working tree: base from M, head from H, read with `GitChangeSource.ReadFile` and passed to `ConfigSides.ForPullRequest` (Spec 005 §10). So the head side is what the PR's own commit says, as in CI. A missing file is the defaults (public repos have none). An invalid base file is XPD012 and the defaults; an invalid head file is that tuple's input error (exit 2), as for `check`.
+
+In `WorkingTree` mode (`check --local`, Spec 039) `DiffPipeline` reads the head side from the working tree instead, as Spec 005 §10 says; the base side still comes from M. `check` in CI reads head from H, as batch does.
 
 The analysis config (test globs, `analysis.production`) comes from base, as Spec 005 §10 says, and feeds Spec 011's `ClassificationOptions`. So step order: range (§5.2) → config → change set load.
 
@@ -127,9 +129,9 @@ The analysis config (test globs, `analysis.production`) comes from base, as Spec
    - `PullRequestText(title, description, commitMessages)`; title and description from the manifest, `null` in the single form;
    - `Results` and `Baselines`: `null`. Rules that require them are skipped with XPD029 (Spec 018 §3.3); rules with optional history run diff-only. "Diff-only rules" needs no separate list;
    - `FingerprintSearch`: Spec 033's lookup over the head **commit** (`git grep -F -l <value> <H> --`, then the matched blobs), not the checkout. Until Spec 033 ships, `null`.
-5. `RuleEngine.Run(CheckRules.All, inputs, PolicyEngine.OffRuleIds(sides), time, ct)` (Spec 018). The same list as `check`; no batch-only rules, no batch-only off switch.
+5. `RuleEngine.Run(CheckRules.All, inputs, PolicyEngine.OffRuleIds(sides), time, ct)` (Spec 018), called inside `CheckEvaluation` (§9). The same list as `check`; no batch-only rules, no batch-only off switch.
 6. `PolicyEngine.Resolve(findings, sides, hasDiffBase: true, testChanges, authorship)` (Spec 019). Authorship: `--agent` or `agent: true` gives `agent` with one signal, kind `declared`, text `Marked as agent-authored by the caller.`; otherwise Spec 050's detection over the range's commits (git signals only: there is no provider), and `AuthorshipVerdict.Unknown` until Spec 050 ships. The agent overlay then applies as in CI. Spec 039's `--agent` uses the same signal.
-7. `CheckResults.Build(CheckMode.Batch, …)` (Spec 007 §12).
+7. `CheckResults.Build(CheckMode.Batch, …)` (Spec 007 §12), called by the command with the evaluation's findings, diagnostics and stages (§9).
 
 Stage timings use Spec 038's names, as far as they apply: `git` (§5.1–§5.2 and the config read), `analysis` (steps 1–3), `rules`, `policy`. The single form adds `startup`.
 
@@ -144,7 +146,7 @@ Batch never reads CI variables: no Spec 008 detection, no provider adapter, no t
 One Spec 007 check result per tuple, with:
 
 - `mode: batch` (a new value, §14);
-- `inputs.base` `{ sha: M, ref? }` and `inputs.head` `{ sha: H, ref? }`; `ref` is the revision as the tuple gave it, when it isn't the full SHA it resolved to;
+- `inputs.base` `{ sha: M, ref }` and `inputs.head` `{ sha: H, ref }`. `sha` is the merge base (Spec 011 §10), as in every mode. `ref` is always written in batch: the base or head **input** exactly as the tuple gave it, a full SHA included. So `base.ref` names B, not `sha`, and B stays in the result when it differs from M;
 - `inputs.changes` `{ files, testFiles }` (new, §14): changed files in the change set, and those with role `Test`. Spec 065 measures the p90 PR size from it (Q24);
 - `inputs.results: []`; no `history`;
 - `exitCode`: what `check` would exit for these findings (Spec 007 §6), so a precision test can assert it.
@@ -194,7 +196,7 @@ classUnderTest: type, changed?, paths[]
 - `changes` and `candidates` in Spec 017 §7's order; `ambiguousWith` in its order. Enum values camelCase. `test.name` is the facts' fully qualified name (Spec 003 §3.2), `span` the test's span. `classUnderTest.changed` is absent when unknown (Spec 018 §5.4).
 - `diagnostics`: the matcher's (XPD028), as in Spec 007 §3.3.
 - Scores are written as Spec 007 §4.2 writes doubles: shortest round-trip form, always with a fraction or exponent.
-- Same writer rules as `FactsJson`: fixed property order, two-space indent, `\n`, a trailing newline, no `null`, empty arrays written.
+- Writer rules, stated here because they differ from `FactsJson`'s: fixed property order (as listed above), two-space indent, `\n` line ends and a trailing newline, no `null` (absent instead), and empty arrays and `false` (`isPrimary`) **written**, so "none" is explicit.
 
 `MatchJson.Write(TestMatch, IReadOnlyList<TestChange>, Stream)` in `Xping.Core/Matching` writes it; no reader.
 
@@ -204,12 +206,14 @@ classUnderTest: type, changed?, paths[]
 |---|---|---|
 | 0 | `pass` or `warn` | Every tuple ran or was skipped, none with an internal error. Tuple input errors don't count: a study manifest has PRs whose commits are gone. |
 | 1 | `block` | never |
-| 2 | Input error (§6.3) or an output file that can't be written (XPD046) | XPD045, or XPD046; the run stops at the first unwritable file. |
+| 2 | Input error (§6.3) or an output file that can't be written (XPD046) | XPD045, or XPD046; the run stops at the first unwritable file. Wins over 70: a run that stopped is reported as stopped. |
 | 64 | Parse error | Parse error |
 | 70 | Internal error | At least one tuple had one (§6.3). All tuples still run first. |
 | 130 | Cancelled | Cancelled: the running tuple stops and its temp files are deleted (§6.2). |
 
-No new codes (AGENTS.md). The single form follows `check` so a precision test asserts `check`'s exit code. Exit 2 for an output that can't be written is Spec 007 §11's meaning for `check --output` already; `ExitCodes.InputError` and `docs/reference/exit-codes.md` say so in this spec's phase 1 (§13), since today they name inputs only.
+Batch-level diagnostics (XPD045, XPD046) go to stderr as text; they belong to no tuple, so no result holds them.
+
+No new codes (AGENTS.md). The single form follows `check` so a precision test asserts `check`'s exit code. Exit 2 for an output that can't be written is not a new meaning: Spec 007 §11 already gives it to `check --output`. Only the wording of `ExitCodes.InputError` and `docs/reference/exit-codes.md` lagged; this spec's phase 1 widens it (§13).
 
 ## 9. C# API (`Xping.Cli/Analysis`)
 
@@ -241,13 +245,22 @@ internal sealed class DiffInputException : Exception { public IReadOnlyList<Diag
 
 internal static class CheckEvaluation
 {
-    // §5.4 steps 4–7. check passes results and baselines; analyze passes null.
-    public static CheckResult Evaluate(
-        DiffAnalysis diff, CheckMode mode, CheckInputs inputs,
-        IReadOnlyList<TestRun>? results, IBaselineSource? baselines, IFingerprintSearch? fingerprints,
-        AuthorshipVerdict authorship, IReadOnlyList<IRule> rules,
-        MessageScrubber scrubber, ProducerInfo producer, TimeProvider time, CancellationToken cancellationToken);
+    // §5.4 steps 4–6 with CheckRules.All. diff is null for a check without a diff base (Spec 011 §3:
+    // a push or scheduled run); then hasDiffBase is false and TestChanges, ChangedFiles are null.
+    // check passes its assembled run (Spec 023) and baselines; analyze passes null for both.
+    public static Evaluation Evaluate(
+        DiffAnalysis? diff, ConfigSides sides, TestRun? results, IBaselineSource? baselines,
+        IFingerprintSearch? fingerprints, AuthorshipVerdict authorship,
+        TimeProvider time, CancellationToken cancellationToken);
+
+    // The same with another rule list: tests only (InternalsVisibleTo the test project).
+    internal static Evaluation Evaluate(IReadOnlyList<IRule> rules, /* the same parameters */ …);
 }
+
+internal sealed record Evaluation(
+    PolicyResult Policy,                        // Spec 019: resolved findings and summary
+    IReadOnlyList<Diagnostic> Diagnostics,      // diff's, then the engine's (XPD029, XPD030), then policy's
+    IReadOnlyList<StageTiming> Stages);         // diff's stages, then rules, policy
 
 internal static class BatchManifest
 {
@@ -256,13 +269,15 @@ internal static class BatchManifest
 }
 
 internal sealed record BatchTuple(int Line, string Id, string Repo, string Base, string Head,
-    bool Agent, string? Title, string? Description);   // Repo already absolute
+    bool Agent, string? Title, string? Description,
+    string RepoAsWritten);   // Repo is absolute; RepoAsWritten is the manifest's value, for XPD017 (§5.1)
 ```
 
 - `RepoRoot` is already resolved (§5.1); `AnalyzeCommand` gives XPD017 itself when it can't be.
 - `DiffInputException` maps to an error result with exit 2 (§6.3), in `analyze` and in `check`.
 - Internal to the CLI: Spec 038 and Spec 039 call `DiffPipeline` and `CheckEvaluation`; nothing outside `Xping.Cli` does.
-- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, writes the result (§6) and the dump (§7).
+- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, then calls `CheckResults.Build(CheckMode.Batch, inputs, evaluation.Policy.Summary, evaluation.Policy.Findings, diagnostics, timing, …)` itself, and writes the result (§6) and the dump (§7). The caller builds the result, so `check` adds its own diagnostics (provider, import, history, reporters) and stages (`startup`, `history`, `import`, `posting`) to the evaluation's before `Build`.
+- Only `CheckEvaluation` references `CheckRules.All` (Spec 018 §4), so `check` and `analyze` can't run different lists.
 
 ## 10. Decisions
 
@@ -272,6 +287,7 @@ internal sealed record BatchTuple(int Line, string Id, string Repo, string Base,
 | One tuple or a manifest | Both. The single form is what precision tests and a human debugging one PR use; the manifest is what the study runs. |
 | Manifest format | JSON Lines. One tuple per line splits with `split -l` for parallel processes, and a bad line is easy to name. |
 | Parallel tuples | No: one at a time. Roslyn analysis of a large PR takes hundreds of MB; several at once in one process make memory, not time, the limit, and add nothing a second process can't. Sharding the manifest (§4) gives the same speed-up. |
+| Who builds the result | The command calls `CheckResults.Build`; `CheckEvaluation` returns findings, diagnostics and stages. `check` has diagnostics and stages of its own to add. |
 | Output shape | Spec 007's check result per tuple. No second findings format to keep in sync; the study reads what agents read. `mode: batch` tells it apart. |
 | PR size for Q24 | `inputs.changes` on the result (§6.1), filled by `check` too, rather than a batch-only index file. An index would need rebuilding on `--skip-existing` and would duplicate the results. |
 | Policy | Applied, from the tuple's own `.xping.yml` on both sides (defaults when absent). Levels are part of what the study reports ("rules that default to `warn`"). |
@@ -298,7 +314,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `AValidManifestReads` / `RelativeRepoPathsAreRelativeToTheManifest` / `BlankLinesAreSkipped`
 - `AnUnknownPropertyIsInvalid` / `AMissingHeadIsInvalid` / `ABadIdIsInvalid` (`../x`, `.x`, 101 characters) / `IdsThatDifferOnlyInCaseClash` / `EveryProblemIsReportedWithItsLine` / `ATooLargeManifestIsInvalid`
 - `TitleAndDescriptionAreCutLikeSpec008`
-- `ManifestAndSingleFormOptionsDontMix` (exit 64) / `ManifestNeedsAnOutputDirectory` / `FactsAndOutputMustDiffer` / `TheSingleFormNeedsBaseAndHead`
+- `ManifestAndSingleFormOptionsDontMix` (exit 64) / `ManifestNeedsAnOutputDirectory` / `FactsAndOutputMustDiffer` (also by case only, and the single form's `--output <facts>/facts.json`) / `TheSingleFormNeedsBaseAndHead`
 
 `Xping.Cli.IntegrationTests/Analyze` (`TempGitRepo`, Spec 011):
 
@@ -312,7 +328,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `TheFactsDumpRoundTrips` (`FactsJson.Read` of `facts.json` equals the pipeline's facts) / `PairsListChangesAndCandidates` (Spec 017's `renamed-reformatted` source)
 - `AnUnwritableOutputIsXPD046`
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
-- `ThePipelineIsCheckOwn`: a guard that `CheckCommand` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
+- `ThePipelineIsCheckOwn`: a guard that `CheckCommand` and `AnalyzeCommand` both call `CheckEvaluation`, and `DiffPipeline` whenever there is a diff base (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
 **Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 

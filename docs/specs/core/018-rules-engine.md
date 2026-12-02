@@ -133,7 +133,7 @@ internal static class CheckRules
 - Empty until the first rule spec ships. Each rule spec adds one line.
 - Rules are stateless singletons: `Evaluate` keeps nothing between calls.
 - Test (`Xping.Cli.Tests`): `TheRuleListMatchesTheCatalog`: IDs unique and in ID order, and each rule's `Descriptor` is the `RuleCatalog.All` entry for its ID (same reference). Once all ten rules are in, Spec 038 adds that every catalog entry is listed.
-- Spec 027's `CheckEvaluation` passes `CheckRules.All` to the engine, for `check` (Spec 038) and batch mode (`analyze`) alike. Nothing else references it.
+- Spec 027's `CheckEvaluation` passes `CheckRules.All` to the engine, for `check` (Spec 038) and batch mode (`analyze`) alike. Nothing else references it; the commands call `CheckEvaluation`.
 
 ## 5. Class-under-test flag (Q17)
 
