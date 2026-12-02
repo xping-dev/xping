@@ -165,7 +165,7 @@ The same runs that may `record` (Spec 040 §5): a default-branch run of any even
 
 ### 6.2 Verification failed
 
-XPD061 with Spec 084's report, or for a ref deleted during the run (§4.5): Spec 084's mismatch exit code, the same one `xping history verify` gives. One code for "history failed verification", whichever command found it, so a scheduled job and an ad-hoc `history verify` read the same.
+XPD061 with Spec 084's report, or for a ref deleted during the run (§4.5): exit 4 `HistoryVerificationFailed` (Spec 084 §8), the same one `xping history verify` gives. One code for "history failed verification", whichever command found it, so a scheduled job and an ad-hoc `history verify` read the same.
 
 ### 6.3 Not failures (exit 0)
 
@@ -212,16 +212,14 @@ internal sealed class CompactPipeline
 // The seam to Spec 084, so tests can fail a verification without building a tampered history.
 internal interface IHistoryVerifier
 {
-    // FetchFullAsync on the store, then Spec 084's checks up to upTo.Version. null: the ref is gone (§4.5).
+    // FetchFullAsync on the store, then Spec 084's HistoryVerifier up to upTo.Version. null: the ref is gone (§4.5).
     // The real one needs a GitHistoryStore (anything else is InvalidOperationException); test fakes skip the fetch,
     // so tests can wrap the store.
     Task<HistoryVerification?> VerifyAsync(IHistoryStore store, IHistorySnapshot upTo, CancellationToken ct);
 }
-// NewerMajor: a file of a newer major was found; Passed is then false and compact says "upgrade" (§4.5).
-internal sealed record HistoryVerification(bool Passed, bool NewerMajor, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
-What `compact` needs from Spec 084 (its spec fixes the names): a library call that verifies a full clone up to a given commit and returns pass or fail with diagnostics, the same call `history verify` uses at the clone's tip, and an exit code for "failed". The CLI's `IHistoryVerifier` wraps it.
+`HistoryVerification` is Spec 084 §11's (`Xping.History/Verification`): `Passed`, `NewerMajor` (a file of a newer major; `compact` then says "upgrade", §4.5), `Diagnostics` and the report. The real `IHistoryVerifier` runs `HistoryVerifier.VerifyAsync(new GitHistoryLog(git, clone), clone.Tip, upTo.Version, now, ct)`; exit 4 is `ExitCodes.HistoryVerificationFailed`.
 
 ```csharp
 // Xping.Cli/Pipeline: Spec 040's shared parts, moved out of RecordRefusals and RecordPipeline §4.2.
@@ -273,7 +271,7 @@ internal static class WriteRefusals
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD061 | `HistoryNotVerified` | error | `compact` couldn't verify the history up to the snapshot and wrote nothing (§4.5). Failed verification: ``History on `<ref>` failed verification; compact writes nothing until it is repaired.`` with the hint ``see docs/reference/history.md#repairing-history``, or the ref deleted during the run; both exit with Spec 084's code. The full fetch failed: §4.5's message, exit 2. |
+| XPD061 | `HistoryNotVerified` | error | Shared with `history verify` and `history repair` (Spec 084 §9); messages name the command. `compact` couldn't verify the history up to the snapshot and wrote nothing (§4.5). Failed verification: ``History on `<ref>` failed verification; compact writes nothing until it is repaired.`` with the hint ``see docs/reference/history.md#repairing-history``, or the ref deleted during the run; both exit with Spec 084's code. The full fetch failed: §4.5's message, exit 2. |
 
 Changed:
 

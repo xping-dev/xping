@@ -1826,35 +1826,43 @@ New command with a privacy contract of its own, and a small extension to `record
 ## Spec 084: `xping history verify`
 
 ### Purpose
-Detect tampering with history after the fact (Q7, part C). `compact` runs it first, in process, up to the commit it compacts (Spec 041 §4.5); the command is for ad-hoc checks.
+Detect tampering with history after the fact (Q7, part C), and repair it. `compact` runs the verification first, in process, up to the commit it compacts (Spec 041 §4.5); `xping history verify` is for ad-hoc checks; `xping history repair` rolls a failed history back.
 
 ### Scope
-- In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and check:
-  - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning. Change files (`changes/`, Spec 083 §5) are added only by `record`, never edited, and removed only by a compaction that folds them into `state.changeTotals`.
-  - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ, and a `state.prunedRuns` or `state.changeTotals` (Spec 083 §6) that differs.
-  - **Format:** every file validates against the history schema. An invalid file fails verification, so `compact` never folds around one (Spec 041 §4.5).
-- In: a non-zero exit code and a readable report on any mismatch, so the scheduled pipeline fails and the team is notified.
-- Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
+- In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and walk its first-parent chain, judging each commit against its parent as stored, by content, never by message:
+  - **Append-only:** run and change files (`changes/`, Spec 083 §5) are only added; a valid one is removed only by a compaction; `meta.json` never changes. Deleting an invalid file is allowed.
+  - **Stats match runs:** every commit that changes `stats/state.json` is a compaction; replay `HistoryCompaction.Plan` on its parent with its own `compactedAt`, window, retention and producer, and compare blob IDs, so shards, `state.folded`, aliases, `prunedRuns`, `changeTotals` and the deleted files are all covered. A compaction rebuilt on a newer tip is replayed from the earlier commits back to the previous compaction. A `compactedAt` in the future is a mismatch.
+  - **Format:** every file at the verified commit validates against the history schema. An invalid file fails verification, so `compact` never folds around one (Spec 041 §4.5).
+  - **Rollback:** a commit that restores a good earlier commit's `meta.json`, `stats/` and files, and keeps every valid run and change file added since, clears the mismatches it undoes.
+- In: exit 4 and a readable report (one XPD073 per mismatch, capped) on any mismatch, so the scheduled pipeline fails and the team is notified.
+- In: `xping history repair`: in a default-branch run with the writer credential, build the rollback to the last good commit, verify it, and push it fast-forward. No force push. Documented in `docs/reference/history.md#repairing-history`, with a reset as the last resort.
+- In: measure the daily replay on a year of Spec 006 §12's generated history; target 10 minutes, fetch excluded.
+- Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned); verifying a developer's local copy.
+- Detailed spec: [`user-facing/084-history-verify.md`](user-facing/084-history-verify.md). Verifier in `Xping.History/Verification` over an `IHistoryLog` (git and in-memory); `Xping.Cli/History` with `verify` and `repair`. New exit code 4 `HistoryVerificationFailed` (1 is "blocked", 3 is Spec 042's); `compact` uses it too. New XPD073 `HistoryMismatch`, XPD074 `HistoryNotRepaired`; XPD061 shared with `compact`. `Plan` truncates `now` to milliseconds so `compactedAt` replays exactly. The fold's output is part of the history format within a major (Spec 006 §4). Store gains `RefreshFullAsync` and `PushFromCloneAsync` (Spec 026). If the cost target is missed, the fallback is replaying only the last `retainDays` of compactions where force pushes are blocked (Spec 010 T2).
 
 ### Dependencies
-006, 026. (Spec 041 depends on this one, not the reverse: the replay uses Spec 006's fold.)
+005, 006, 008, 026; phase 3 (repair) also Spec 041 phase 1 (shared `WriteGate`). Spec 041 phase 2 depends on this spec's phase 2, not the reverse.
 
 ### Architectural decisions
-- Replay the history ref (Q14): for each `compact` commit, previous stats folded with the runs it consumed must equal the new stats. Pruned run files are still in git history, so the check is exact for counters and window.
-- Exit code for "tampering found" (a new code; never reuse one). `compact` exits with the same code when its verification fails (Spec 041 §6.2). A library call that verifies a full clone up to a given commit, for `compact` (Spec 041 §8).
+- Replay the history ref (Q14): for each compaction, the previous stats folded with the runs it consumed must equal the new stats, byte for byte. Pruned run files are still in git history, so the check is exact for counters and window.
+- Exit code 4 for "failed verification" (a new code; never reuse one). `compact` exits with the same code when its verification fails (Spec 041 §6.2). A library call that verifies a full clone up to a given commit, for `compact` (Spec 041 §8).
+- Repair forward with a rollback commit, never a rewrite, so branch protection stays on.
 
 ### Complexity
-S
+M
 
 ### Acceptance Criteria
-- Fixtures: a commit editing an old run file, a hand-edited p99 in `stats/`, a malformed file — each reported; an untouched history passes.
+- Fixtures: a commit editing an old run file, a hand-edited window duration in a shard (shards hold no p99; Spec 025 derives it), a malformed file — each reported; an untouched history passes.
 - Deterministic: the same history gives the same report.
+- A repaired history verifies, and the next `compact` folds it.
 
 ### Risks
 - A forged *new* run file pushed with the writer credential passes; only part A (provider setup) prevents that.
+- Without Spec 010 T2, a careful rewrite of the ref passes too.
+- The replay grows with the history's age; measured, with a fallback.
 
 ### Why separate
-New command with its own exit code; the detection half of history trust, independent of the write path.
+New commands with their own exit code; the detection half of history trust, independent of the write path.
 
 ## Spec 085: Rule XP009 — Expectation Changed
 

@@ -71,7 +71,7 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 | Job | Credential | Source |
 |---|---|---|
 | Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none on a fork MR pipeline (`PullRequest.IsFork == true`), where the fork's job token may not read the target and anonymous works for a public one; Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
-| Write (`record`, `compact`, `backfill`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
+| Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
 
 `ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`: it reads, never pushes or comments.
 
@@ -222,7 +222,7 @@ A rejection means the tip moved, so the retry rebuilds on it: a run file another
 
 ### 6.6 Append-only
 
-No method edits a run file: appends add new paths only, and only `CommitCompactionAsync` deletes them. `history verify` (Spec 084) relies on it, and so does the branch protection that blocks force pushes (Spec 010 T2).
+No method edits a run file: appends add new paths only, and only `CommitCompactionAsync` deletes them. One exception: `PushFromCloneAsync` pushes Spec 084's rollback commit, which only restores bytes a path held before and is verified before the push (Spec 084 §6). `history verify` (Spec 084) relies on this, and so does the branch protection that blocks force pushes (Spec 010 T2).
 
 ## 7. Who may write
 
@@ -266,6 +266,8 @@ public sealed class GitHistoryStore : IHistoryStore, IAsyncDisposable
     public static GitHistoryStore Remote(GitRunner git, GitHistoryStoreOptions options);
     public static GitHistoryStore LocalRef(GitRunner git, string repoRoot, string historyRef);
     public Task<GitHistoryClone?> FetchFullAsync(CancellationToken cancellationToken);   // null: no ref
+    public Task<GitHistoryClone?> RefreshFullAsync(GitHistoryClone clone, CancellationToken cancellationToken);   // Spec 084 §11: new commits into the same clone; null: ref gone
+    public Task<bool> PushFromCloneAsync(GitHistoryClone clone, string commit, CancellationToken cancellationToken); // Spec 084 §11: one fast-forward push from clone.Tip, writable stores only; false: rejected
     public IReadOnlyList<Diagnostic> Diagnostics { get; }                                // XPD044
 }
 
@@ -311,7 +313,7 @@ The adapter maps `VcsCredential` to `GitCredential` with its provider's user nam
 
 "No history" (ref missing) is not a diagnostic, except in `check --local`, which adds info XPD055 with the fetch command (Spec 039 §4.5): it is the normal state before the first `record`, and Spec 038 notes it.
 
-Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9), except `FetchFullAsync`, which gets 30 min (it grows with the history and runs only in the scheduled `compact` and `history verify`, Spec 041 §4.5), and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
+Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 084) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9), except `FetchFullAsync`, which gets 30 min (it grows with the history and runs only in `compact`, `history verify` and `history repair`, Spec 041 §4.5; `RefreshFullAsync` too), and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
 
 ## 10. Performance
 
