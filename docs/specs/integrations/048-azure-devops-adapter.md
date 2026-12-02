@@ -280,6 +280,7 @@ Filled in by phase 3 (§10). Until then every check is open.
 - **Spec 008 §4** read the Azure DevOps PR number from `SYSTEM_PULLREQUEST_PULLREQUESTID` for every repository; on a GitHub repo that is GitHub's internal id. Updated (§9).
 - **Spec 008 §4 and §5** gave builds of external repos `UnsupportedRepository`, and **Spec 026 §3.1** gave them no history remote, from `BUILD_REPOSITORY_PROVIDER`, which the context didn't carry. `RepositoryOnProvider` added; Specs 008 and 026 updated.
 - **Spec 008 §4** had the job start as API but nothing in the context to find the job by. `JobId` added; Spec 008 §3, §4 updated. Its run start had no fallback when the undocumented variable is missing: the build's `startTime` (§4.1), added to Spec 008 §4 and §6.
+- **Spec 008 §4** built `Repository` from `SYSTEM_TEAMPROJECT`, the pipeline's project, so a pipeline building another project's repo addressed the wrong repo in every lookup, the thread client and Spec 026's remote. The project now comes from `BUILD_REPOSITORY_URI` (§9); Spec 008 updated.
 - **Spec 035's `AzureDevOpsApi.Request`** always sent `Basic`; Spec 026 §4.2 sends `System.AccessToken` to git as `Bearer`. One rule now (§7); Spec 035 §9.3 updated with it and `User-Agent`.
 
 ## 18. Implementation phases
