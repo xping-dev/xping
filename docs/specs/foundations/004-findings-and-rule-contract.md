@@ -117,7 +117,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 
 - **Fold.** A rule returns at most one finding per subject and discriminator. Changes that lead to the same test version (a merge) become one finding, with evidence from each.
 - **Shared key.** Each `TestChange` has one subject version (§4.1: `New`, or `Old` for a deleted test). When a declaration key belongs to more than one distinct subject version among the context's `TestChange`s, `FindingIds.ForTest` (§5) adds `side|path|name|n` to the discriminator. `side` and `path` are the version's (`TestVersion.Side`, `TestVersion.Path`, §7.1), and `n` is the 1-based position among declarations on that side with that path and name, in source order. A modified test isn't shared with its own old version (one subject version), a merge isn't either (one `New`), but a deleted test and an unpaired added test with one fingerprint are, so a rule that reports both gets two IDs. Only tests in the change set are seen: a fingerprint shared with an unchanged file doesn't count, and doesn't need to, because only two findings in one result can collide. The ID of the original test's finding changes when a copy appears or goes away; accepted.
-- **Environment (XP005).** One finding per execution key **per environment key and target**. A test that fails on linux and on windows, or on `net8.0` and `net10.0`, gets one finding each, each with its own verdict, because baselines are kept per environment key and target (Spec 024). Spec 032 may group them in output. Executions marked `indistinct` (Spec 002 §7) share a key though they are different tests: XP005 folds them into one finding, with evidence from each.
+- **Environment (XP005).** One finding per execution key **per environment key and target**. A test that fails on linux and on windows, or on `net8.0` and `net10.0`, gets one finding each, each with its own verdict, because baselines are kept per environment key and target (Spec 024). Spec 032 may group them in output. Executions marked `indistinct` (Spec 002 §7) share a key though they are different tests: XP005 folds them into one finding, with evidence from each. Two failing assemblies with one key and target fold the same way; one failing assembly beside a passing one is that test's finding, without history (Spec 032 §4.2).
 
 ### 4.2 Locations
 
@@ -131,7 +131,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
 
 ### 4.3 Message
 
-`message` is the headline: what happened, in one sentence, derived from the evidence data ("Timeout raised 8× on `OrderService_ProcessesBatch_Under250ms`"). The rule title comes from the descriptor, not the finding. For XP005 the message is the verdict ("Flaky on main (6.1 %), unrelated to this change: re-run"). There is no separate `verdict` field: one pipeline, one shape (§9).
+`message` is the headline: what happened, in one sentence, derived from the evidence data ("Timeout raised 8× on `OrderService_ProcessesBatch_Under250ms`"). The rule title comes from the descriptor, not the finding. For XP005 the message is the verdict ("Flaky on `main` (6.1 %), not linked to this change: re-run.", Spec 032 §10.3). There is no separate `verdict` field: one pipeline, one shape (§9).
 
 `FindingText` builds every `message` and `text`:
 
@@ -327,7 +327,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - Ambiguous tests stay `deleted` and `added`, each listing in `AmbiguousWith` every test on the other side it was ambiguous with; there can be several (Spec 017 §4.3).
 - A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
 - Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
-- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only.
+- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only. XP005's verdict counts as wording: it is locked at `info` and never gates (Spec 032 §7).
 
 ### 7.2 `TestRun` (owner: Spec 023)
 

@@ -125,7 +125,7 @@ From the counters, for one baseline, after §9's clean-up of bad values:
 - `Runs` = `Trials` = `baseline.Runs` (raised to the failure count when that is larger, §9).
 - `FirstAttemptFailures` = `FlakyRuns + FinalFailures` (Q16; no separate counter, Spec 006 §13). This is the flakiness measure.
 - `FinalFailureRate` = `FinalFailures / Runs`: how often the test was still failing after its retries, "main is broken" rather than flaky.
-- `RecoveryRate` = `FlakyRuns / FirstAttemptFailures`: of the runs that failed first time, how many passed on retry (Spec 032's "how often those failures recovered").
+- `RecoveryRate` = `FlakyRuns / FirstAttemptFailures`: of the runs that failed first time, how many passed on retry. Spec 032 reads recovery as `flaky` runs in the window (§6.2 there), not this rate.
 - Each rate is a `RateEstimate`: the point estimate and the Wilson 95 % interval (`WilsonInterval`, z = 1.96). Wilson, not Wald, because the interesting rates sit at 0 and 1, where Wald has zero width.
 - `RunsSinceLastFailure`, `LastFailure`: copied. This is the **failure-free streak**: "no failure in the last 300 runs" holds even when the test failed once a year ago. It is exact for in-order runs and a lower bound after late runs (Spec 006 §7.3), which only makes a claim weaker.
 
@@ -173,7 +173,7 @@ Never combined (pre-spec §5: baselines are per environment key, never mixed). A
 
 - **XP002** (Spec 029 §7): the groups the PR's run has, or every group when it ran in none; one `durationBaseline`, from the group its verdict comes from (the highest p99, or the slowest runner that explains a timeout).
 - **XP003** (Spec 030 §7.2): "0 failures" only when every group has none, below the floor included, citing the group with a confidence and the most runs; otherwise cite the group with a confidence and the most first-attempt failures, then the highest rate, so a claim never hides flakiness in another environment. When only groups below the floor failed, nothing is cited. Ties go to `Group` order.
-- **XP005** (Spec 032): no combining at all; the failing execution's own key, environment and target (`Find`).
+- **XP005** (Spec 032 §6.1): no combining at all; the failing execution's own key, environment and target (`Find`). When that has no confidence, Spec 032 §6.1 picks one baseline of the same key (same target, or any when the test has none) across every environment, own included, as XP003 picks a group; the message says so. A local run's key never equals a CI key (Spec 024 §4.3).
 
 ## 7. Confidence
 
