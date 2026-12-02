@@ -488,7 +488,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **A required check can't stop an edit that keeps the job's name but neuters it.** The edit is visible in the PR's diff; code owners on the workflow file (§10.1 step 6) make it need an owner's review. XP010 (Spec 086) can't see it when Xping no longer runs.
 - **Fan-in on GitLab and Azure DevOps** gives each leg's run file the `record` job's attempt (Spec 040 §7.1, §7.3): retrying the `record` job alone, or a later backfill of the same runs (Spec 052), counts those runs twice. The docs say not to do either.
 - **GitLab branch and MR pipelines** (§7.3). Until the team switches to MR pipelines, an MR may show Xping's pipeline as the latest one while its own tests ran in the branch pipeline. `init` can't switch safely: jobs without `rules` would drop out. The report says so.
-- **The GitLab comment token** is reachable by any same-project MR author who edits `.gitlab/xping.yml` to declare `xping-comment` (it can't be protected). Its scope is `api` on this project; teams that can't accept that skip it and keep Code Quality.
+- **The GitLab comment token** is reachable by any same-project MR author who edits `.gitlab/xping.yml` to declare `xping-comment` (it can't be protected), and by a fork MR author whose pipeline a member runs in the parent project (GitLab warns the member first; Spec 049 §15). Its scope is `api` on this project; teams that can't accept that skip it and keep Code Quality.
 - **`origin/HEAD` is often unset** in clones made before it existed; the XPD064 message gives the fix.
 
 ## 18. Conflicts found while writing this spec

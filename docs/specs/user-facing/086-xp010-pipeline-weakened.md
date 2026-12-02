@@ -172,7 +172,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 
 | Construct | Matches |
 |---|---|
-| `piped` | The test segment followed by `\|` (`dotnet test \| tee log`), in a shell step (`run`, `script`, `bash`), when nothing earlier in the step sets `pipefail` (`set -o pipefail`, `set -eo pipefail`) and the shell doesn't: GitHub's default `bash -e {0}` and Azure `bash` and `script` don't; GitHub `shell: bash` (`-eo pipefail`) does. GitLab steps are left out: its shell executor runs with `pipefail` (to confirm with a real runner, Spec 049). PowerShell and cmd steps are left out. |
+| `piped` | The test segment followed by `\|` (`dotnet test \| tee log`), in a shell step (`run`, `script`, `bash`), when nothing earlier in the step sets `pipefail` (`set -o pipefail`, `set -eo pipefail`) and the shell doesn't: GitHub's default `bash -e {0}` and Azure `bash` and `script` don't; GitHub `shell: bash` (`-eo pipefail`) does. GitLab steps are left out: the runner starts every bash and sh script, on every executor, with `set -o pipefail` when the shell supports it (bash, BusyBox ash; Spec 049 §4.5). The job's shell is runner configuration, not in the YAML, so the exceptions can't be told apart (§15). PowerShell and cmd steps are left out. |
 
 **Flags per runner.** A flag's value is the next word, or the text after `=` or `:` in the same word. A skip or ignore flag whose value is literal false (`-DskipTests=false`) doesn't count: it turns skipping off.
 
@@ -420,6 +420,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Telling a test step from others** (breakdown): only listed runners count. A test command in a script file or `make test` is invisible, so weakening it is missed. The runner table grows by evidence from Spec 065.
 - **Parents in other files.** A GitLab job extending a template from an `include`, or an Azure job using a step template, has no gate step in its own file; `allow_failure` added to it is missed. The template's own changes are seen when its file changes.
 - **Conditions.** Only literal-false conditions are read. `if: github.event_name == 'push'` on a test step removes it from PRs unseen. Trigger filters (`paths-ignore: ['tests/**']`) likewise.
+- **GitLab jobs whose shell has no `pipefail`**: PowerShell (Windows runners) and images whose only shell is an older `dash`. A pipe (`|`) after the test command there can hide its failure, unseen: the shell isn't in the YAML (Spec 049 §4.5, its §10 item 7 checks PowerShell).
 - **Shells without errexit.** Azure `bash` steps and `shell: bash {0}` return the last command's code, so any command after the test line hides a failure; XP010 reads only `exitZero`. A broader rule ("anything after the test line") would fire on every upload step.
 - **Legitimate changes fire as warn** (breakdown): moving slow tests to a nightly job adds a filter; marking an experimental matrix leg `continue-on-error`. Teams suppress with a `path` entry and a reason, which applies once merged, so the PR that makes the change sees the warning once.
 - **A step moved to an unchanged file** reads as removed: pass 4 sees only changed files. Rare; the warning is visible and the move is in the diff.

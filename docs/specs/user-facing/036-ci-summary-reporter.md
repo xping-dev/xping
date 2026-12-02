@@ -360,7 +360,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 15. Risks
 
-- **GitLab tiers.** The MR widget shows Code Quality on every tier; inline annotations in the diff need a paid tier on some versions. Spec 049 records which, per version, in the provider docs.
+- **GitLab tiers.** From GitLab's docs (19.x): the MR shows the Code Quality report on every tier (the **Reports** tab on newer versions, the widget on older ones), the pipeline's Code Quality tab needs Premium, and markers in the MR's diff need Ultimate. Spec 049 §10 item 1 confirms it on a real MR per tier and records the oldest supported self-managed version's behaviour.
 - **No base report, no widget.** If `record` doesn't run on the target branch's merge-base pipeline (skipped, failed before writing), the widget has nothing to compare with and shows no findings. The log and the comment still do. `record` writes `[]` early, before history is pushed, to make this rare. An MR into a branch `record` never runs on (a release branch, a stacked MR) never has a base report; accepted for v1, the log and the comment cover it.
 - **The short Code Quality text loses the evidence.** Reviewers open the job log or the comment for it. The rule page link (Spec 046) says what the rule means.
 - **Azure DevOps summary rendering.** `<details>`, `<summary>` and `<sub>` are untested in build summaries, and logging commands on stderr (the `--format json` case) are not verified on every agent version. Spec 048 checks both with a real pipeline. Fallback for the HTML: drop it in the Azure DevOps dialect. With `--format json`, `failOnStderr: true` fails the step; `docs/reference/ci.md` (Spec 043) says to use `--output` there.
