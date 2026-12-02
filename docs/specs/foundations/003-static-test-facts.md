@@ -215,7 +215,7 @@ public sealed record SourceFilePair(
 
 **`BodySimilarity.Score(a, b)`**: Dice score of the **sets** of 4-token shingles (overlapping runs of four consecutive tokens): `2·|A∩B| / (|A| + |B|)`, from 0 to 1. A body of 1–3 tokens is one shingle of all its tokens. A body with no tokens scores 0 against anything (nothing to pair on). Symmetric. Spec 017 owns the thresholds (0.8, 0.1 lead).
 
-**`BodySimilarity.Containment(a, b)`** and **`BodySimilarity.Coverage(a, bs)`** (added by Spec 017 §2 for split and merge): `|A∩B| / |A|`, and `|A ∩ ⋃Bᵢ| / |A|` over the same shingle sets; 0 when `a` has no tokens. Not symmetric.
+**`BodySimilarity.Containment(a, b)`** and **`BodySimilarity.Coverage(a, bs)`** (added by Spec 017 for split and merge, §2 and §13 there, with an exact-fraction form of all three for its threshold checks): `|A∩B| / |A|`, and `|A ∩ ⋃Bᵢ| / |A|` over the same shingle sets; 0 when `a` has no tokens. Not symmetric.
 
 ### 6.2 Numeric parameter direction
 
