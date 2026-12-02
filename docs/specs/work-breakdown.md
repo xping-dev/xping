@@ -880,21 +880,26 @@ Use Xping SDK sessions as the richest input in CI and as the only input for `--l
 - In: `--results` accepts `.xping/sessions` files and directories; discovery of the local store from the repo root; selection of the sessions belonging to the current run (by time window or tag); the SDK's exact case ID, when present, is used as is (Q13).
 - Out: SDK changes (Spec 061).
 - Starting point: `Xping.Session/Store`, `LocalSessionStoreFactory`, the `IEvidenceImporter` contract (Spec 001).
+- Detailed spec: [`core/022-sdk-session-input.md`](core/022-sdk-session-input.md). `SessionImporter` reads one session v1 file, plain or gzipped (recognized by top-level `schemaVersion` and `sessionId`); no pilot reader. Everything stored is kept as written: identity keys, the producer's case ID, fingerprints, signatures and the file's `sessionId`; no case resolution or fingerprint lookup runs again. Stamping as Spec 008 §9 (the file's environment wins). The store is found at `XPING_LOCAL_STORE`, else `<repo root>/.xping/sessions`, else the SDK's profile fallback, never created; the nearest `.git` now beats a nested solution file, so the SDK and the CLI agree on the root. Selection reads each file's own `run` before stamping. CI: only sessions whose `run` (provider, run id) matches the context (the "tag"), attempt at most the context's, a later attempt superseding an earlier one only for the same environment key and project (the file's attempt is kept); other jobs of the run are read, kept apart by their own environment; others give one XPD034; when nothing matches, run-less sessions are read by the local rule with an XPD035 warning. Local: the latest run is the sessions chained to the newest by at most a 2-minute gap (order-independent), newest session per (assembly, target). A store directory in `--results` goes through selection; a file is read as is. Unreadable store files are an XPD033 warning, not an error. New codes XPD033, XPD034, XPD035.
 
 ### Dependencies
-001.
+001, 002, 008 (stamping: the file's environment wins).
 
 ### Architectural decisions
 - `--local` reads only the latest run as current results; local sessions are never history (Q21, Spec 039).
+- A session is selected only on a positive sign that it is from this run: in CI its recorded run and attempt; locally its place in the newest chain of sessions.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- A store with several sessions yields the right one(s).
+- A store with several sessions yields the right one(s): fixture stores for a solution run, sequential projects, a gap, a quick re-run of one project, two targets, and CI stores with other runs, attempts and jobs.
+- The producer's case ID and stored keys survive import unchanged.
+- The CLI finds the store the SDK wrote, including under a nested solution file and in the profile fallback, without creating anything.
 
 ### Risks
-- Local store holds sessions from other branches; mixing them pollutes local baselines.
+- Local store holds sessions from other branches; mixing them pollutes local baselines. Mitigated: the 2-minute chain and newest-per-project rule; local sessions are never history.
+- The SDK's own CI detection may drift from Spec 008's; then nothing is selected, visibly (XPD034).
 
 ### Why separate
 Mostly existing code; different selection logic from the file importers.
@@ -905,7 +910,7 @@ Mostly existing code; different selection logic from the file importers.
 Combine results from shards, matrix jobs and multiple files into one logical run per environment (pre-spec §11.8).
 
 ### Scope
-- In: merge multiple sessions; de-duplicate repeated executions; collapse retries into attempts; tag each execution with its environment key; detect partial runs (shard missing).
+- In: merge multiple sessions; read a session given twice (same `sessionId`, e.g. a store and a glob over one file, Spec 022 §8) once; de-duplicate repeated executions; collapse retries into attempts; tag each execution with its environment key; detect partial runs (shard missing).
 - Out: how shards are collected in CI (provider docs).
 
 ### Dependencies
@@ -1448,7 +1453,7 @@ Same verdict for agents and developers on their machine, from the working tree a
 - In: inputs (Q21, decided):
   - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
   - **Changes:** every tracked change since the merge base (committed, staged, unstaged), plus untracked files classified as tests; gitignored files excluded (Spec 011 §5).
-  - **Current results:** the latest run only (newest session or newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
+  - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
   - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`. Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
 - In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
@@ -2187,6 +2192,8 @@ Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `
 ### Scope
 - In: public writer API in `Xping.Session` with API-compat checks; sdk-dotnet replaces its model/store copies.
 - In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
+- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner); it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
+- In: the SDK finds its store through `LocalStorePathResolver`, with the nearest `.git` beating a nested solution file (Spec 022 §6).
 
 ### Dependencies
 001, 002.
@@ -2196,6 +2203,7 @@ M
 
 ### Acceptance Criteria
 - SDK writes v1 files that this repo's tests read; package API baseline file checked in.
+- On the same CI environment variables, the SDK's `run` equals Spec 008's `ProviderStamping.Run`. Real SDK files replace the hand-written `samples/sessions/sdk/` fixtures of Spec 022.
 
 ### Risks
 - Cross-repo coordination; netstandard2.0 limits.

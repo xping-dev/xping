@@ -17,6 +17,8 @@
    - add API compatibility checks (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or package validation against the previous version) to `Xping.Session` only;
    - add a test that a session written through the facade validates against `schema/session.schema.json`.
 3. **Producer:** let the writer pass `SessionProducer` (`xping-sdk-dotnet`, SDK version), so files say who wrote them. Today the default is `xping-session`.
+3a. **What the SDK writes for the CLI (Spec 022):** in CI, `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment variables) and `environment` (job, runner); `target` when the test binary's target framework is known; the producer's case ID (Spec 002 §5.2). Spec 022 §7 selects CI sessions by `run`; a session without one is not read in CI.
+3b. **Store location:** the SDK finds its store through `LocalStorePathResolver`, where the nearest `.git` beats a nested solution file (Spec 022 §6), so the CLI finds the same folder.
 4. **Publish** `Xping.Session` 2.0.0-alpha.N.
 
 ### In xping-dev/sdk-dotnet
