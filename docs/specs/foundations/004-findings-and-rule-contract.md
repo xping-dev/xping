@@ -451,7 +451,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | "Needs history" | Per-input required/optional (§6.2). Spec 018 skips a rule only for a missing *required* input. |
 | Per-finding level | `ceiling` (§4.5). Replaces the "severity hint". |
 | "Verdict text vs evidence data" | `message` + `evidence[].text` vs `evidence[].data`. |
-| Gating `medium` findings (XP004, Spec 031) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
+| Gating `medium` findings (XP004, XP001; Specs 031, 028) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
 | Finding order | Rules return findings in any order; `FindingOrder` (§5.1) sorts them. Rules must not depend on input order (§6.1, checked by §8). |
 | File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it, for the roles a stage reads (Spec 011 §7.1); other files carry `Omitted`. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
 

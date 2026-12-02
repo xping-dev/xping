@@ -1153,7 +1153,7 @@ The headline rule: flag tests that check less than before.
 
 ### Architectural decisions
 - Decided: assertions moved to a new helper are not a weakening. Any new helper call on the new side makes the count unknown (Spec 003 §3.3), whether or not the helper is in the diff: facts can't see into it. Level drops and loosened parameters next to it are `medium`, ceiling `info`.
-- Decided: levels compare per root; aspect picks which assertions on the root, with the whole root as fallback. The strongest kept assertion of each side is compared; a removed or swallowed one is reported once, as such. Next to a new helper call or a new unrecognized assertion (it has no root), level drops and loosened parameters are `medium`, ceiling `info`.
+- Decided: levels compare per root; aspect picks which assertions on the root, with the whole root as fallback. The strongest kept old assertion is compared with the strongest live new one on the same root; a removed or swallowed one is reported once, as such. Next to a new helper call or a new unrecognized assertion (it has no root), level drops and loosened parameters are `medium`, ceiling `info`.
 - Decided: tolerance, precision and call counts fire from 2× looser (`LooserRatio`, tuned by Spec 065); any looser bound fires; a changed exact count is XP009.
 - An `upperBound` on an assertion whose span and `subject.root` equal an `elapsedAssertion` timeout's span and `subject` (Spec 014 §8.4) is XP002's when that timeout is `declared` or `infinite` on both sides: XP001 doesn't report its change. Other bounds in the same call stay XP001's; the assertion still counts for "assertions removed".
 
