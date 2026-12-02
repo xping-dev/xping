@@ -169,13 +169,14 @@ Example (XP002):
 
 Two different things, kept apart:
 
-- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's guessed-class signals are `medium` (Q10). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
+- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's guessed-class signals are `medium` (Q10), and so are XP001's level drops and loosened parameters next to a check XP001 can't see (Spec 028 §7). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
 - **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 §7 owns the thresholds and the floor below which history isn't cited; a finding citing several history items takes the weakest. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
 
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
 
 - XP004 `medium` findings: ceiling `info` (Q10).
 - XP007 when the old fingerprint is still in use elsewhere (a duplicate fix): ceiling `info` (Spec 033).
+- XP001 `medium` findings: ceiling `info` (Spec 028 §7).
 
 A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message.
 
@@ -450,7 +451,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | "Needs history" | Per-input required/optional (§6.2). Spec 018 skips a rule only for a missing *required* input. |
 | Per-finding level | `ceiling` (§4.5). Replaces the "severity hint". |
 | "Verdict text vs evidence data" | `message` + `evidence[].text` vs `evidence[].data`. |
-| Gating `medium` findings (XP004, Spec 031) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
+| Gating `medium` findings (XP004, XP001; Specs 031, 028) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
 | Finding order | Rules return findings in any order; `FindingOrder` (§5.1) sorts them. Rules must not depend on input order (§6.1, checked by §8). |
 | File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it, for the roles a stage reads (Spec 011 §7.1); other files carry `Omitted`. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
 

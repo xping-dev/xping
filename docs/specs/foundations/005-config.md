@@ -240,7 +240,7 @@ Each can be added later as an optional key (minor bump, §5).
 | `--policy` / policy on the command line (G11) | Policy comes from the file only, so XP010 has one place to watch. |
 | Extra test attribute names (Spec 012), custom assertion libraries (Spec 013), extra agent patterns (Spec 050) | Not needed for the first rules; add when a team asks. |
 | Baseline confidence thresholds (Spec 025) | Fixed in code and documented, so verdicts mean the same everywhere. |
-| Gating XP004 `medium` findings (Spec 004 §4.5) | The ceiling stays hard. |
+| Gating `medium` findings (XP004, XP001; Spec 004 §4.5) | The ceiling stays hard. |
 | Similarity thresholds (Spec 017) | Constants in code. |
 
 ## 7. Globs
