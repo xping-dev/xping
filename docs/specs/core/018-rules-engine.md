@@ -52,7 +52,8 @@ public sealed record RuleEngineResult(
     IReadOnlyList<Diagnostic> Diagnostics,    // XPD029, XPD030, in the order of §3.6
     IReadOnlyList<RuleRun> Runs);             // one per rule, in list order
 
-public sealed record RuleRun(string RuleId, RuleRunState State, TimeSpan Elapsed, int Findings);
+public sealed record RuleRun(string RuleId, RuleRunState State, TimeSpan Elapsed, int Findings, Exception? Error);
+// Error: the exception of a Failed rule that threw, for the verbose log (§3.4); null otherwise.
 public enum RuleRunState { Ran, Off, Skipped, Failed }
 ```
 
@@ -62,7 +63,7 @@ public enum RuleRunState { Ran, Off, Skipped, Failed }
 
 ### 3.2 Off rules
 
-`offRuleIds` names rules policy turns off for every finding they could make: `off` in the resolved base policy, in every path override and in the agent overlay when it applies. Spec 019 computes the set from the loaded `.xping.yml`; until it ships, the caller passes an empty set.
+`offRuleIds` names rules policy turns off for every finding they could make: `off` in the resolved base policy, in every path override, and in the agent overlay whether or not it applies. So the set doesn't depend on authorship (Spec 050), which may not be known yet when the engine runs: a rule off for humans but raised for agents always runs. Spec 019 computes the set from the loaded `.xping.yml`; until it ships, the caller passes an empty set.
 
 - An off rule doesn't run, gets no diagnostic (the team asked for it) and gets `RuleRunState.Off`.
 - A rule that is off for some paths only still runs. Spec 019 drops its findings on those paths.
@@ -82,10 +83,10 @@ Skips are reported as one **XPD029** (info) per missing input, naming the rules 
 
 Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 
-- Any exception → `RuleRunState.Failed`, the rule's findings are dropped, and one **XPD030** (warning) names the rule and the exception's type and message: "XP001 failed (InvalidOperationException: Sequence contains no elements); its findings are left out." The message is cut at 200 UTF-16 code units. No stack trace: it goes to the verbose log only. Spec 007's builder scrubs secrets and paths from the diagnostic.
+- Any exception → `RuleRunState.Failed`, the rule's findings are dropped, and one **XPD030** (warning) names the rule and the exception's type and message: "XP001 failed (InvalidOperationException: Sequence contains no elements); its findings are left out." The engine doesn't cut the message: Spec 007's builder scrubs secrets and paths from whole values, and a cut could leave half a secret it no longer sees. No stack trace in the diagnostic: the exception goes in `RuleRun.Error`, and the CLI writes it to the verbose log (§3.7).
 - `UndeclaredRuleInputException` is a rule bug like any other (Spec 004 §6.2).
 - `OperationCanceledException` when `cancellationToken` is cancelled propagates: the run stops (Spec 004 §6.1). One thrown while the token is not cancelled is a rule failure.
-- The next rule runs either way. XPD030 is a warning, so the exit code is unchanged (Spec 007 §6: only `error` diagnostics give exit 2).
+- The next rule runs either way. XPD030 is a warning, so the exit code is unchanged: Spec 007 §6 takes the outcome from findings, and only an input error or an internal error makes it `error`.
 - A failing input implementation (`IFingerprintSearch` reads the checkout) surfaces inside the rule that called it, and is that rule's failure.
 
 ### 3.5 Output check
@@ -109,7 +110,7 @@ Why drop the whole output and not just the bad finding: a rule that breaks its c
 
 - **No per-rule timeout.** A timeout would make findings depend on machine speed, which breaks §3.6. Going over budget never fails the check (Q24); Spec 038 prints the stage timings instead.
 - The whole engine run is Spec 038's `rules` stage (2 s target). Spec 038's benchmark fails past 1.5× that.
-- The CLI writes `Runs` to the verbose log, one line per rule: `XP001 ran 14 ms, 2 findings`. They are not in the check result: Spec 007's `timing.stages[]` has the stage only. A per-rule array can be added later as a minor (Q22) if someone needs it.
+- The CLI writes `Runs` to the verbose log, one line per rule: `XP001 ran 14 ms, 2 findings`, plus the stack trace of `Error` for a failed rule. They are not in the check result: Spec 007's `timing.stages[]` has the stage only. A per-rule array can be added later as a minor (Q22) if someone needs it.
 
 ## 4. Rule list (`Xping.Cli/Rules/CheckRules.cs`)
 
@@ -172,11 +173,12 @@ public static class DeclaredTypes
 }
 ```
 
-`DeclaredTypes.Read` takes every `ChangedFile` with `Role: Production`, in path order:
+`DeclaredTypes.Read` takes every `ChangedFile` with `Role: Production`, and every `Other` file in an analyzed language, in path order:
 
 - It reads each side that has text and unions the names. A deleted file still declares what it declared: deleting `FeeCalculator.cs` changed `FeeCalculator`.
 - `Complete` is false when a side that exists has no text (`FileCap`, `TooLarge`, `Binary`, Spec 011 §7.2) or the reader threw on it.
 - A reader exception: that side counts as unread, one **XPD031** (warning) names the file, and the next file goes on. `OperationCanceledException` for the token propagates.
+- An `Other` file in an analyzed language has no text (Spec 011 §7.1: it falls outside `analysis.production`) and may still declare the class, so it is listed with no types and `Complete: false`.
 - A file in a language no reader reads is listed with no types and `Complete: false`. It only touches tests of its own language (§5.3 step 3), so a TypeScript file changes nothing for C# tests, and a language with an analyzer but no reader yet gets `null`, never a false `false`.
 
 It runs in the analysis stage (Spec 038), as Spec 009 measured ("production files' declared types").
@@ -188,11 +190,11 @@ It runs in the analysis stage (Spec 038), as Spec 009 measured ("production file
 `ClassUnderTestFlags.Apply(IReadOnlyList<TestChange> changes, IReadOnlyList<ProductionTypes> production)` returns the list with `ClassUnderTest` set on each change, same order. Pure. For each change:
 
 1. **Guesses**: the subject version's `ClassUnderTest` (Spec 004 §4.1: `New`, or `Old` for a deleted test), then the other version's when its name (step 2) differs. Any confidence counts: the flag is context, and a `low` guess is often just the test class name, which is what a reviewer reads too. No guess on either side → `ClassUnderTest` absent.
-2. **Name** of a guess: its `Type` without type arguments (`TypeNames.WithoutTypeArguments`, Spec 016 §9.5), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`).
+2. **Name** of a guess: its `Type` with every `<…>` group removed (nesting counted, so `Cache<Dictionary<K, V>>.Entry` → `Cache.Entry`), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`, `Cache<TKey>.Entry` → `Entry`).
 3. **Match**: a production file of the test's language (`TestVersion.File.Language`) whose `Types` holds a type `t` with `TypeNames.Matches(name, t)`. So a changed `IFeeCalculator` counts for `FeeCalculator` (Q10's interface prefix). Namespaces are ignored (Spec 003 §12).
 4. **Result**:
    - Some guess matches → `Changed: true`, `Type` the first guess that matches, `Paths` every matching file.
-   - None matches, and some production file of the test's language is not `Complete` → `Changed: null`. The class may be in the file that wasn't read (Spec 011 §7.3: capped production files are unknown).
+   - None matches, and some listed file of the test's language is not `Complete` → `Changed: null`, `Type` the first guess. The class may be in the file that wasn't read (Spec 011 §7.3: capped production files are unknown).
    - Otherwise → `Changed: false`, `Type` the first guess.
 
 Every change gets it, `unchanged` included, so XP009 and the fingerprint rules read one field. The cost is one set lookup per guess.
@@ -219,13 +221,13 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 
 `Xping.Core.Tests/Rules/Engine` (test-only rules from Spec 004 §10 and a few new ones: `ThrowingRule`, `CancellingRule`, `CountingRule`):
 
-- `AThrowingRuleBecomesADiagnostic` (XPD030, state `Failed`, other rules' findings kept) / `AThrowingRuleLeavesTheExitCodeAlone` (XPD030 is a warning)
+- `AThrowingRuleBecomesADiagnostic` (XPD030, state `Failed`, `Error` set, other rules' findings kept) / `ARuleFailureIsOnlyAWarning` (XPD030's severity is `warning`, so Spec 007 §6 can't turn it into `error`) / `TheExceptionMessageIsNotCut`
 - `AMalformedOutputIsARuleFailure` (`DuplicateIdRule`, `UngatedMediumRule`, a `null` list) / `AnUndeclaredInputReadIsARuleFailure`
 - `CancellationPropagates` / `AnOperationCanceledWithoutCancellationIsARuleFailure`
 - `AMissingRequiredInputSkipsTheRule` (XPD029, state `Skipped`, the rule never called) / `OneSkipDiagnosticPerMissingInput` (two rules, one input) / `AnEmptyListIsNotMissing`
 - `AMissingOptionalInputRunsTheRuleWithNull` (a rule with optional baselines runs diff-only)
 - `AnOffRuleDoesNotRunAndIsNotReported` / `ALockedRuleRunsEvenWhenListedOff`
-- `FindingsAreInFindingOrder` / `TheSameInputsGiveTheSameFindingsWhateverTheRuleOrder` (list reversed, inputs shuffled; serialized with Spec 007's writer, bytes equal)
+- `FindingsAreInFindingOrder` / `TheSameInputsGiveTheSameFindingsWhateverTheRuleOrder` (list reversed, inputs shuffled; the finding lists are equal element by element, `Finding` equality, evidence order included)
 - `RunsAreInListOrderWithTheirState` / `ElapsedComesFromTheTimeProvider` (`FakeTimeProvider`)
 - `TwoRulesWithOneIdAreRefused`
 - `TheEngineIsHistoryInvariant` (`EchoRule` and `HistoryVerdictRule` through the engine with each adversarial source of Spec 004 §8: same IDs, levels and non-history evidence)
@@ -235,7 +237,8 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 
 - `AChangedProductionFileDeclaringTheGuessSetsChanged` (Q17 `FeeCalculator` fixture) / `NoMatchingFileIsFalse` / `AnIncompleteFileOfTheLanguageMakesItUnknown` / `AnIncompleteFileOfAnotherLanguageDoesNot`
 - `TheInterfacePrefixMatches` / `ASubstringDoesNotMatch` (`FeeCalculatorRepository`) / `QualifiedAndGenericGuessesMatchBySimpleName`
-- `ADeletedProductionFileCounts` / `ADeletedTestUsesItsOldGuess` / `TheOtherVersionsGuessIsTried` (Q10: old real `FeeCalculator`, new `Mock<IFeeCalculator>` with a weaker guess)
+- `ADeletedProductionFileCounts` / `ADeletedTestUsesItsOldGuess` / `TheOtherVersionsGuessIsTried` (old version guesses `FeeCalculator`, the new one, moved to `PricingTests`, guesses `PricingService`; only `FeeCalculator.cs` changed: `true`, `Type` `FeeCalculator`)
+- `AnOtherFileInTheLanguageMakesItUnknown` (`analysis.production` set, the class in a changed `Other` file) / `NestedTypesInGenericOuterTypesMatchByTheirOwnName` (`Cache<TKey>.Entry` ↔ `Entry`)
 - `NoGuessLeavesItAbsent` / `UnchangedTestsGetItToo` / `TheListOrderIsKept`
 - `AReaderExceptionIsXPD031AndTheFileIsIncomplete`
 
@@ -279,7 +282,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Sequential vs parallel (breakdown) | Sequential, in list order. Rules are small (2 s stage target for all of them), so parallel buys little. Sequential keeps `Runs`, diagnostics and the verbose log in one order, and inputs such as `IFingerprintSearch` don't have to be thread-safe. Findings would be sorted either way; revisit only if Spec 038's benchmark shows the rules stage over target. |
 | Per-rule timeout | None (§3.7). Determinism first; going over budget prints timings, never fails (Q24). |
 | Broken output | Same as an exception: the whole rule's output is dropped with XPD030 (§3.5). The checks are one list, shared with the test harness. |
-| "Enabled rules" | The caller passes the set of rules that are off everywhere (§3.2). The engine doesn't read config. A rule off on some paths still runs. |
+| "Enabled rules" | The caller passes the set of rules that are off everywhere, agent overlay included whether or not it applies (§3.2). The engine doesn't read config or authorship. A rule off on some paths still runs. |
 | Skip diagnostics | One XPD029 per missing input, not per rule, so a run without results gives one line, not one per results rule. |
 | Per-rule timing in output | Verbose log only (§3.7). The check result keeps stage timings (Spec 007 §3.4). |
 | Class-under-test flag shape | A record with the type and the files, not a `bool?` (§5.1): XP009's messages need the name. |
@@ -292,6 +295,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **A crafted input that crashes a rule hides its findings.** A PR author who finds an input that makes XP001 throw gets XPD030 instead of a block. The exit code doesn't change by design (breakdown acceptance criterion). Mitigation: Spec 035 shows XPD030 in the PR comment, rule specs fuzz their rules over the facts fixtures, and analyzers already isolate per file the same way (XPD008). Revisit if a fail-closed option is asked for.
 - **Simple-name matching** joins same-named types in different namespaces or projects: `Order` in `Shop` and in `Billing`. The flag then says "changed" wrongly; only wording changes. Accepted, as in Spec 003 §12.
+- **A stack overflow or out-of-memory in a rule ends the process** (exit 70), as anywhere in .NET; `catch` can't contain them. Rules must not recurse over input depth without a bound; the rule specs' fuzz fixtures include deep nesting.
 - **A guess that is wrong** (a helper class named like the test class) gives wrong context. Same: wording only.
 - **Languages without a reader** get `null` for every test (§5.2). XP009 then never says "only the test changed" for them until Specs 072–074 add a reader.
 
