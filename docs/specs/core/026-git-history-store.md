@@ -222,7 +222,7 @@ A rejection means the tip moved, so the retry rebuilds on it: a run file another
 
 ### 6.6 Append-only
 
-No method edits a run file: appends add new paths only, and only `CommitCompactionAsync` deletes them. One exception: `PushFromCloneAsync` pushes Spec 084's rollback commit, which only restores bytes a path held before and is verified before the push (Spec 084 §6). `history verify` (Spec 084) relies on this, and so does the branch protection that blocks force pushes (Spec 010 T2).
+No method edits a run file: appends add new paths only, and only `CommitCompactionAsync` deletes them. One exception: `PushFromCloneAsync` pushes Spec 084's rollback commit, which restores earlier bytes of `meta.json`, `stats/`, run and change files, deletes invalid run and change files, and is verified before every push (Spec 084 §4.5, §6). `history verify` (Spec 084) relies on this, and so does the branch protection that blocks force pushes (Spec 010 T2).
 
 ## 7. Who may write
 

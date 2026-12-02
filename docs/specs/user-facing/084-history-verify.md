@@ -1,7 +1,7 @@
 ---
 spec: "084"
 status: ready
-depends_on: ["005", "006", "008", "026", "041"]
+depends_on: ["005", "006", "008", "026"]
 ---
 
 # Spec 084: `xping history verify`
@@ -77,7 +77,8 @@ For a compaction commit C with parent P:
 2. `compactedAt` later than the verification's start plus one hour → mismatch (`future`). A forged future time would move `prunedBefore` ahead and make the fold drop every run recorded after it (Spec 006 §7.6 step 1). The hour allows for clock skew between runners.
 3. Plan the compaction as `compact` did: `HistoryCompaction.Plan` (Spec 006 §7.6) over P's files, with `now = compactedAt`, and `Window`, `RetainDays` and `Producer` from C's `state.json`. Spec 006 §7.6 now truncates `now` to whole milliseconds before planning (§14), so the stored `compactedAt` is exactly the time the plan used.
 4. Apply the plan's `Changes()` to P's tree. The result must equal C's tree, path for path and blob ID for blob ID. Blob IDs of the replay's bytes are computed in process (`blob <length>\0<bytes>`, SHA-1 or SHA-256 by the repo's object format), so stored shards are never read for the comparison.
-5. No match from P: the plan may have been made on an earlier commit S and rebuilt on a newer tip (Spec 026 §6.5 step 4), with only appends between S and P. A late run that landed in between can change what the fold sees. So the verifier replays from each earlier commit back to the last commit that changed `stats/` (or the root), newest first, applying the changes to P's tree each time. The first match passes. None → mismatch, reported against the replay from P.
+   **Other minors.** That is the rule when C's `state.json` has this CLI's `schemaVersion`. When its minor differs, a stats file whose blob ID differs is read with this CLI's reader and compared as a model with the replay's: properties of a minor newer than the stored file's are left out of the replay's side, and properties this CLI doesn't know are ignored on the stored side. So a newer minor's additions to `stats/` are not verified by an older CLI, and a mixed-minor setup (`record` and `compact` pinned apart) still verifies. Spec 006 §4 now says a minor may add to stats files only properties the fold can leave out for an older minor.
+5. No match from P: the plan may have been made on an earlier commit S and rebuilt on a newer tip (Spec 026 §6.5 step 4), with only appends between S and P. A run that landed in between changes the plan only if it is eligible at `compactedAt` (Spec 006 §7.6 step 2) or lists aliases (§8.2). So the candidates for S are the parents of such appends, back to the last commit that changed `stats/` (or the root), newest first; the changes are applied to P's tree each time. The first match passes. None → mismatch, reported against the replay from P. A normal race adds only fresh runs without aliases, so it has no candidate and costs no extra fold.
 
 Everything a compaction writes is covered: shards, `state.folded`, `aliases`, `prunedBefore`, `prunedRuns`, `changeTotals` (Spec 083 §6), the run files folded and pruned, the change files folded and deleted (Spec 083 §5.4). The replay is exact for the late-run lower bounds too (Spec 006 §7.3): it runs the same code on the same input.
 
@@ -119,7 +120,7 @@ The report depends only on the history and the clock of step 2 of §4.3: the sam
 2. **Config and ref.** Repo root, `.xping.yml` from the working tree as Spec 005 §10 loads it for read commands (XPD017, XPD009, XPD003, XPD011 → exit 2), `history.ref` from `--history-ref` or the config, `HistoryRefGuard.Check` (XPD043, exit 2).
 3. **Fetch.** `HistoryStores.OpenForVerify` (Spec 026 §7), then `FetchFullAsync` (Spec 026 §5.6). No remote → XPD042's reason in XPD061, exit 2. `null` → stdout ``No history on `<ref>` yet; nothing to verify.``, exit 0. A `HistoryStoreException` → XPD061 (``History on `<ref>` couldn't be verified: <reason>.``), exit 2.
 4. **Verify** at the clone's tip (§4), with the clock's time.
-5. **Report** (§7). Passed → exit 0. `NewerMajor` → XPD014 and XPD061 (``History on `<ref>` was written by a newer Xping; upgrade to verify.``), exit 2. Failed → XPD073 per mismatch and XPD061 (``History on `<ref>` failed verification; last good commit <short sha>.`` with the hint ``see docs/reference/history.md#repairing-history``), exit 4.
+5. **Report** (§7). Passed → exit 0. `NewerMajor` → XPD014 and XPD061 (``History on `<ref>` was written by a newer Xping; upgrade to verify.``), exit 2. Failed → XPD073 per mismatch and XPD061 (``History on `<ref>` failed verification; last good commit <short sha>.``, or with no `LastGood` ``History on `<ref>` failed verification and has no good commit; reset it.``, each with the hint ``see docs/reference/history.md#repairing-history``), exit 4.
 
 ## 6. `history repair` pipeline
 
@@ -127,10 +128,10 @@ The report depends only on the history and the clock of step 2 of §4.3: the sam
 2. **Config and ref.** As Spec 041 §4.3: `.xping.yml` at `HEAD`, the ref guard.
 3. **Fetch.** `HistoryStores.OpenForWrite`, then `FetchFullAsync` with the writer credential. No remote → XPD056, exit 2. `null` → ``No history on `<ref>` yet; nothing to repair.``, exit 0. A `HistoryStoreException` → XPD074 with the reason, exit 2.
 4. **Verify** at the tip. `NewerMajor` → as §5 step 5 with "upgrade to repair", exit 2. Passed → ``History on `<ref>` verifies; nothing to repair.``, exit 0.
-5. **Plan.** `HistoryRollback.Plan(verification)` (§11): the rollback tree of `LastGood` as seen from a new commit on the tip. No `LastGood`, or an invalid `meta.json` or stats file at it → XPD074 (``History on `<ref>` can't be rolled back: <reason>; reset it (see docs/reference/history.md#repairing-history).``), exit 4.
+5. **Plan.** `HistoryRollback.PlanAsync(log, verification, ct)` (§11): the rollback tree of `LastGood` as seen from a new commit on the tip. No `LastGood`, or an invalid `meta.json` at it (added invalid by the root commit) → a refusal reason, XPD074 (``History on `<ref>` can't be rolled back: <reason>; reset it (see docs/reference/history.md#repairing-history).``), exit 4.
 6. **Build.** In the full clone: a temporary index (`GIT_INDEX_FILE`) read from the tip, the plan's paths updated, `write-tree`, `commit-tree -p <tip>` with Spec 026 §6.1's identity and the message `xping history repair: roll back to <short sha> [skip ci]`. Every blob is already in the clone.
-7. **Check.** Verify with the new commit as the tip (§4). It must pass; otherwise it is a bug: XPD018, exit 70, nothing pushed.
-8. **Push.** `--dry-run`: print §7.3's lines with "Would", then `Dry run: nothing written.`, exit 0. Otherwise `PushFromCloneAsync` (§11). Rejected (the tip moved): `RefreshFullAsync`, and if every new commit is an append, add its valid files to the plan and rebuild on the new tip (steps 6–8, without step 7); any other new commit → start again at step 4. Up to 10 pushes, as Spec 026 §6.4. Exhausted, or a `HistoryStoreException` → XPD074 with the reason, exit 2. `AuthenticationFailed` and `RefProtected` → XPD056 with Spec 040 §6.1's messages, exit 2.
+7. **Check.** Verify with the new commit as the tip (§4). It must pass; otherwise it is a bug: XPD018, exit 70, nothing pushed. Every commit `repair` pushes passes this step first.
+8. **Push.** `--dry-run`: print §7.3's lines with "Would", then `Dry run: nothing written.`, exit 0. Otherwise `PushFromCloneAsync` (§11). Rejected (the tip moved): wait with Spec 026 §6.4's capped, jittered back-off, then `RefreshFullAsync`. `null` (the ref was deleted meanwhile) → XPD074 (``History on `<ref>` was deleted while repair ran.``), exit 2. If every new commit is an append, add its valid files to the plan, delete the invalid files it added, and rebuild on the new tip (steps 6–8, step 7 included: the walk then covers only the new commits, since the earlier ones are unchanged); any other new commit → start again at step 4. Up to 10 pushes, as Spec 026 §6.4. Exhausted, or a `HistoryStoreException` → XPD074 with the reason, exit 2. `AuthenticationFailed` and `RefProtected` → XPD056 with Spec 040 §6.1's messages, exit 2.
 
 After a repair, the next `compact` verifies and folds as usual. Repair never runs `compact` itself.
 
@@ -203,7 +204,7 @@ Verification replays every compaction on every `compact` run. The cost grows wit
 
 - **Fetch.** Spec 026 §5.6's full fetch, 30 min timeout. A year of Spec 006 §12's scenario is up to 2.75 GB (upper bound). Spec 010 M5 measures it per provider.
 - **Parse.** Each blob is parsed at most once: the verifier caches parsed files by blob ID, keeps only those in the current tree, and seeds the cache with the replay's own output, which equals the stored files when they match. Every run file is parsed once in its life: about 4.6 GB a year in that scenario.
-- **Replay.** One fold and one serialization of the changed shards per compaction (about 52 MB in that scenario, every shard changing daily), hashed in process. No shard is read back from git.
+- **Replay.** One fold and one serialization of the changed shards per compaction (about 52 MB in that scenario, every shard changing daily), hashed in process. No shard is read back from git. Extra folds only for a compaction rebuilt over an eligible or aliased run, or a bad one (§4.3 step 5): one per candidate. Phase 4's generator includes rebuilt compactions with late runs so the measurement counts them.
 - **Memory.** One tree's shards and pending runs, as `compact` already holds (Spec 006 §12).
 
 **Target:** the one-year scenario verifies in at most 10 minutes on the measurement machine, fetch excluded, so fetch, verify and compact fit a 60-minute job (GitLab's default job timeout). Phase 4 measures it with Spec 006 §12's generator and records the result here.
@@ -246,9 +247,11 @@ public sealed record HistoryRollbackSeen(string Commit, string Target, string Fi
 
 public static class HistoryRollback
 {
-    // §4.5 for LastGood, seen from a new commit on Verified. null: no rollback is possible, with the reason.
-    public static Task<HistoryRollbackPlan?> PlanAsync(IHistoryLog log, HistoryVerification verification, CancellationToken ct);
+    // §4.5 for LastGood, seen from a new commit on Verified. Plan null: no rollback is possible; Refusal says why.
+    public static Task<HistoryRollbackResult> PlanAsync(IHistoryLog log, HistoryVerification verification, CancellationToken ct);
 }
+
+public sealed record HistoryRollbackResult(HistoryRollbackPlan? Plan, string? Refusal);
 
 public sealed record HistoryRollbackPlan(
     string Target, IReadOnlyDictionary<string, string?> Paths,   // path → blob ID to write, null = delete
@@ -281,7 +284,7 @@ A new section, "Repairing history", that Spec 041's hint and XPD061 point at. It
 2. **Find the cause** before repairing: who pushed the bad commit (the provider's audit log), and whether the writer credential leaked. Rotate it if so (Spec 043's setup steps).
 3. **Roll back.** Run `xping history repair` on the default branch with the credential `compact` uses: a manual job beside the scheduled one, `--dry-run` first. The page shows the job for each provider. It pushes one commit; nothing is force-pushed and branch protection stays on.
 4. **Compact.** The next scheduled `compact` verifies and folds the restored runs. Run it by hand to unblock at once.
-5. **When repair exits 4** (no good commit: the root commit is bad, or `meta.json` is invalid), reset: delete the history ref (this needs Spec 010 T2's protection lifted for a moment) and let the next `record` start it again, or backfill (Spec 052). Baselines start over.
+5. **When repair exits 4** (no good commit: the root commit is bad, or added an invalid `meta.json`), reset: delete the history ref (this needs Spec 010 T2's protection lifted for a moment) and let the next `record` start it again, or backfill (Spec 052). Baselines start over.
 
 It also says what a rollback costs: the undone compactions' work is redone by the next `compact`, and a rollback far back restores every run pruned since, which the next `compact` must read (Spec 026 §5.3's 512 MiB read cap); past that, reset.
 
@@ -347,7 +350,8 @@ No new config key or package.
 | Exit code for "failed verification" | New 4 `HistoryVerificationFailed`. 1 is "blocked", 2 "unreadable input", 3 Spec 042's. `compact` uses it too (§8). |
 | How compactions are recognised | By content: `state.json` changes. Messages are untrusted (Spec 026 §6.1). |
 | How a compaction is checked | Replay `Plan` with the commit's own `compactedAt`, window, retention and producer, compare blob IDs (§4.3). Exact, and no stored shard is read. |
-| Which commit a compaction was planned on | Its parent, or an earlier commit with only appends in between, newest first (§4.3 step 5). No new field in `state.json`. |
+| Which commit a compaction was planned on | Its parent, or an earlier commit with only appends in between, before an eligible or aliased run, newest first (§4.3 step 5). No new field in `state.json`. |
+| Stats files of another minor | Compared as models, not bytes (§4.3 step 4), so `record` and `compact` on different minors of one major verify. |
 | `now` with sub-millisecond precision | `Plan` truncates it, so the stored `compactedAt` replays exactly (§14). |
 | A forged `compactedAt` | Later than the run plus one hour is a mismatch (§4.3 step 2). Earlier is harmless: it only folds and prunes less. |
 | After the first mismatch | Keep walking, judging each commit against its parent as stored, so the report lists every bad commit, not one (§4.1). |
@@ -381,6 +385,8 @@ No new config key or package.
 - **Spec 006 §4 didn't say the fold is part of the format.** It does now (§16).
 - **Spec 026 had no push of a prebuilt commit.** `RefreshFullAsync` and `PushFromCloneAsync` added (§11). Spec 026 updated; the write credential row names `history repair`.
 - **Specs 005 §9–§10 and 008 §5 listed only `record` and `compact` as writers.** `history repair` added: `--history-ref`, `.xping.yml` at `HEAD`, `HistoryWrite`.
+- **Spec 041 §4.4 refused an invalid `meta.json` with XPD056, exit 2.** A later edit to `meta.json` is a `meta` mismatch here (exit 4) that `repair` rolls back. `compact` now lets an invalid `meta.json` through to verification, so both commands give exit 4 and the repair hint. Spec 041 updated.
+- **Spec 006 §4 allows additive minors, but the replay compares bytes.** Stats files of another minor are compared as models (§4.3 step 4); a minor may add to stats files only what the fold can leave out. Spec 006 updated.
 - **The breakdown said complexity S and one command.** The repair command and the rollback rule make it M.
 - **The breakdown's dependencies** missed 005 and 008, and phase 3 needs Spec 041 phase 1's shared `WriteGate`. Updated.
 
@@ -395,6 +401,6 @@ Built on `feat/spec-084-history-verify` off `main`, one branch per phase (`phase
 | 3. Repair | `3-repair` | §6, §7.3, `HistoryRollback`, the store methods, XPD074, "Repairing history". | The rest of §13.2 and §13.3. | 2, Spec 041 phase 1 |
 | 4. Cost | `4-cost` | §10's measurement, recorded here; the replay window only if the target is missed. | §13.4. | 2 |
 
-Spec 041 phase 2 needs phase 2 of this spec. The feature branch merges into `main` after phase 4.
+Spec 041 phase 2 needs phase 2 of this spec; phase 3 needs Spec 041 phase 1. `depends_on` lists only whole-spec dependencies, so it leaves 041 out. The feature branch merges into `main` after phase 4.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

@@ -75,7 +75,7 @@ The job checks out the default branch, so `HEAD` is its tip. A shallow checkout 
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`, as Spec 040 §4.6:
    - `NewerMajor` in either → XPD014 and XPD056 (``History on `<ref>` was written by a newer Xping; upgrade to compact.``), exit 2.
    - `meta.json` missing → XPD056 (``Branch `<ref>` exists and isn't Xping history (no meta.json); compact never writes into it.``), exit 2. The store would refuse the commit anyway (`NotHistory`, Spec 026 §3.2); checking here refuses before the full fetch.
-   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; compact writes nothing into it.``), exit 2.
+   - `meta.json` invalid → left to verification (§4.5), which fails on it: a `meta` mismatch that `history repair` can roll back (Spec 084 §4.2), so exit 4 with XPD061, as any other tampering.
    - `state.json` missing → fine: nothing compacted yet.
    - `state.json` invalid → left to verification (§4.5), which fails on it.
 
@@ -156,7 +156,7 @@ The same runs that may `record` (Spec 040 §5): a default-branch run of any even
 
 | Code | Cause | Owner |
 |---|---|---|
-| XPD056 | §5's refusals; a newer, invalid or missing `meta.json` (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
+| XPD056 | §5's refusals; a newer or missing `meta.json` (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
 | XPD009, XPD003 | `.xping.yml` at `HEAD` invalid, or of another major | 005 |
 | XPD017 | Not a git repository | 007 |
 | XPD019 | Several CI providers with `auto` | 008 |
@@ -215,7 +215,8 @@ internal interface IHistoryVerifier
     // FetchFullAsync on the store, then Spec 084's HistoryVerifier up to upTo.Version. null: the ref is gone (§4.5).
     // The real one needs a GitHistoryStore (anything else is InvalidOperationException); test fakes skip the fetch,
     // so tests can wrap the store.
-    Task<HistoryVerification?> VerifyAsync(IHistoryStore store, IHistorySnapshot upTo, CancellationToken ct);
+    // now: the pipeline's TimeProvider, so a fixed test clock reaches Spec 084 §4.3 step 2.
+    Task<HistoryVerification?> VerifyAsync(IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken ct);
 }
 ```
 
@@ -236,7 +237,6 @@ internal static class WriteRefusals
     public static Diagnostic For(CapabilityReason reason, ProviderContext context, string command);
     public static Diagnostic NoRemote(string reason);
     public static Diagnostic NewerHistory(string historyRef, string command);
-    public static Diagnostic InvalidMeta(string historyRef, string command);
     public static Diagnostic NotHistory(string historyRef, string command);
     public static Diagnostic? For(HistoryStoreException exception, string historyRef, string command);   // null: transient
 }
@@ -303,7 +303,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `OldChangeFilesAreFoldedEvenWithNoRunToFold` (Spec 083: a plan with only change files to fold is not empty) / `RunsInsideTheSettleTimeStayPending` / `RetentionDeletesOnlyFoldedRuns` / `ARunAlreadyPassedByRetentionIsDropped` (the stdout line names it).
 - `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
-- `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaIsRefused`.
+- `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaFailsVerification` **(real verifier)** (XPD061, exit 4).
 - **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged) / `AVerificationWarningDoesNotBlock`.
 - `VerificationStopsAtTheSnapshot` (a recording fake verifier gets the snapshot; a run appended after it is outside it) / `VerificationRunsWhenThePlanIsEmpty`.
 - `AnInvalidRunFileBlocksTheCompaction` **(real verifier)** (XPD061, the tip unchanged) / `ThePlanGuardsAnInvalidRunFile` (fake verifier passing: the plan's XPD013 warning, the file still on the tip, the rest folded) / `ThePlanGuardsADamagedState` (fake verifier passing, invalid `state.json`: XPD056, exit 2).
