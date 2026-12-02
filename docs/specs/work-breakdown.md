@@ -2065,8 +2065,9 @@ Post the PR comment on GitHub fork PRs without `pull_request_target` ("pwn reque
   - The target PR comes **only from the trusted event payload**, or for fork PRs from a provider API lookup by the payload's head SHA and head repository (Spec 008 §6); never from the file.
   - The file is untrusted input: the fork author can edit stage 1 and upload anything. Read it with `CheckResultReader` (Spec 007 §9: size and depth limits, tolerant of a later minor), cap its size, and render it with Spec 035's `CommentReport`, which escapes all text and neutralizes mentions (`@team`) and links for every comment (Spec 035 §7).
 - In (option, behind a security review): stage 2 re-runs the diff rules itself on the PR diff, parsing the code without running it, so weakening findings can't be forged. Evidence from test results stays marked as coming from the untrusted job.
-- In: workflow templates for both stages (Spec 056).
+- In: workflow templates for both stages, written by `init` (Spec 043).
 - Out: GitLab and Azure DevOps. Their fork pipelines get the CI-native summary only (Spec 036); no relay.
+- Detailed spec: [`integrations/051-fork-safe-comment.md`](integrations/051-fork-safe-comment.md). `CommentRelayPipeline` in `Xping.Cli/Comments`. Stage 1 is `init`'s `xping.yml` (`name: Xping`), whose `check` writes the result with `--output` and uploads it on fork PRs only; stage 2 is a new `xping-comment.yml` on `workflow_run` with no checkout, no cache and no payload string in a step, where GitHub's `actions/download-artifact` (pinned ≥ 4.1.7) fetches the file, so Xping makes no download (open point: whether Xping may download from blob storage itself stays undecided). The PR comes from the payload or Spec 047's lookup by current head; the file must name the same provider, repository and PR number (new XPD076 `RelayedResultMismatch`). Read with Spec 007's reader (8 MiB, a regular file only), rendered by Spec 035 with a fixed relay notice line (`CommentRelay`, trusted head SHA). Wiring errors (not a GitHub `workflow_run`, no token) are new XPD075 `CommentRelayUnavailable`, exit 2; every per-run outcome is exit 0, never the result's outcome. The trusted re-run option is deferred to its own spec. No new exit code. Updates Specs 035 §12, 038 §5.2, 043 §7.2.
 
 ### Dependencies
 007, 035, 047, 056.
@@ -2081,7 +2082,7 @@ L
 ### Acceptance Criteria
 - Both workflow templates pass actionlint and zizmor (or carry a documented, reviewed exception for the re-run option).
 - Malicious artifact fixtures (wrong PR number, oversized body, injected Markdown, mass mentions, schema violations) are rejected or escaped, and a test proves the PR number comes from the event payload.
-- `xping comment` makes no call other than the comment API.
+- `xping comment` calls only `ApiUrl`: Spec 047's PR lookup and Spec 035's identity and comment calls.
 
 ### Risks
 - A security design error means repo compromise at customers. Needs a separate security review before release.

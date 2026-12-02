@@ -338,8 +338,9 @@ public static class CommentReport
     public const string Marker = "<!-- xping:check -->";
     public const string FeedbackUrl = "https://github.com/xping-dev/xping/discussions";
     public const int BodyBudget = 60_000;
-    public static CommentBody Render(CheckResult result, CiProvider provider);   // §4–§8, pure
+    public static CommentBody Render(CheckResult result, CiProvider provider, CommentRelay? relay);   // §4–§8, pure; check passes null
 }
+public sealed record CommentRelay(string HeadSha);   // Spec 051 §6: the relay notice line in the frame
 ```
 
 `Xping.Reporters/Markdown`: `MarkdownText.Inline`, `MarkdownText.Code`, `MarkdownText.Escape` (§7); the internal dialects (§11).
@@ -432,7 +433,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ### Out of scope
 
-- Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` and `CommentPublisher` with the PR from the trusted event; how the comment marks results from the untrusted stage is 051's.
+- Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` with a `CommentRelay` (a notice line in the frame, Spec 051 §6) and `CommentPublisher` with the PR from the trusted event; it shares §3's table through `CommentPlan` (Spec 051 §4.3).
 - The CI-native summary (Spec 036). It reuses `MarkdownText`, the dialects and this body: Spec 036 moves the builder to an internal `MarkdownReport` with a `Comment`/`Summary` medium, and `CommentReport.Render` keeps its bytes.
 - The capability note when no comment is possible (Spec 038, from Spec 008 §5).
 - Links to files on the provider (no server URL in the result).
