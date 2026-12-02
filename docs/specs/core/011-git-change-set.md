@@ -17,7 +17,7 @@ depends_on: ["003", "004", "005", "008"]
 - the list of changed files with their status, from one `git diff` (§5);
 - each file's role and language, in Spec 005's role order (§6);
 - the text of both versions, only for files a later stage reads (§7);
-- the commit messages in the range, for Spec 004's `PullRequestText` (§8);
+- the commits in the range, for Spec 004's `PullRequestText` and Spec 050's authorship (§8);
 - how Xping runs git: safe arguments, fixed config, no prompts, timeouts (§9).
 
 Rules of thumb: **git is the only source** (no libgit2, no reading `.git` files); **the merge base is the base side of everything** (files, base config, `inputs.base.sha`); **a missing base is an error, never an empty diff**; **only CI fetches**, and only from `origin`.
@@ -209,18 +209,22 @@ Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`Not
 
 `ChangedFile.File` holds the text up front (Spec 004 §9). Loading is the git stage's cost; making it lazy stays possible without changing the rule-facing shape.
 
-## 8. Commit messages
+## 8. Commits
 
 ```
-git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
+git log --no-merges -n 250 --reverse -z
+        --format=%ae%x00%ce%x00%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x1f)%x00%B
+        <M>..<H> --
 ```
+
+Each commit gives author email, committer email, co-author addresses and message: Spec 050 §3.1 says how they are parsed and why.
 
 - Oldest first, at most the 250 newest commits. Merge commits are left out: their text is generated, and the provider's merge commit isn't the author's.
-- Each message is trimmed at the end, cut to 8 192 UTF-16 code units (never inside a surrogate pair), and dropped when empty.
+- Each message is trimmed at the end and cut to 8 192 UTF-16 code units (never inside a surrogate pair). A commit with an empty message stays in `Commits`; `PullRequestText` leaves empty messages out.
 - `WorkingTree`: `M..HEAD`. Uncommitted changes have no message.
-- Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `CommitMessages` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) is lost.
+- Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `Commits` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) and the authorship signals (Spec 050) are lost.
 - Other rules: `git merge-base B H` succeeding means the walk from H reaches M on its first-parent line; a merge commit inside the range whose other parent is cut off by the shallow boundary can add older commits. Accepted: messages are evidence only, never a level (Q28).
-- The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
+- The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and the non-empty messages of this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
 
 ## 9. Running git
 
@@ -268,7 +272,7 @@ public sealed record ChangeRange(
 public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
-    IReadOnlyList<string> CommitMessages,    // §8
+    IReadOnlyList<CommitInfo> Commits,       // §8; CommitInfo is Spec 050 §8's
     IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
     bool HasUncommitted);                    // WorkingTree: an untracked test file in Files, or a Files path `git status` lists as changed (Spec 039 §4.3); Commits: false
 
@@ -342,7 +346,7 @@ The git stage target is 3 s (Q24, Spec 038), for a checkout that needs no deepen
 | Which files get text | Tests, production in analyzed languages, pipeline, test config, build (§7.1). |
 | Binary, large and capped files | `SourceFilePair.Omitted` and `OmittedSides`, per side; analysis maps them to Spec 003 reasons (§7.2). |
 | Encodings and line ends | BOM sniffing, UTF-8 otherwise, CRLF to LF (§7.4). |
-| Commit messages | Up to 250, no merges, oldest first, 8 192 code units each; the PR's own commits under rule 2 (§8). |
+| Commits | Up to 250, no merges, oldest first, with emails and co-authors for Spec 050; messages 8 192 code units each; the PR's own commits under rule 2 (§8). |
 | PR run without a base | XPD024, never an empty diff (§3). |
 | Fetching from `origin` | Allowed in CI; AGENTS.md's hard rule amended to say so (§4.3). |
 | Fetch in `--local` and batch mode | Never (Q21; Spec 027 has no network). |
@@ -357,7 +361,7 @@ Pure:
 - Raw diff parsing: `EveryRawStatusMaps` / `AModeOnlyChangeIsDropped` / `AnExactRenameIsKept` (`R100`, same blob ids, `SameContent` true) / `ARenameWithChangesIsNotSameContent` / `AStatDirtySnapshotIsDropped` / `AnExactRenameInTheWorkingTreeIsSameContent` / `ABinaryStatDirtyFileIsDroppedByBlobId` / `ACrlfCheckoutOfAnUnloadedFileIsNotAChange` (also for an exact rename) / `AStatDirtyTooLargeFileIsDropped` / `SymlinksAndGitlinksAreDropped` / `ARenameAcrossLanguagesIsSplit` / `AnUnusablePathIsXPD022` / `ARenameToAnUnusablePathKeepsTheDeletion` / `ASymlinkAddOrDeleteIsDropped` / `TheRoleOfAMovedFileIsTheStricterSide` / `ATestGlobFileRenamedIntoASnapshotPathStaysATest` / `AVerifiedCsFileIsASnapshot`
 - Decoding: `BomsPickTheEncoding` / `ANulByteIsBinary` / `AUtf16FileIsNotBinary` / `CrlfBecomesLfAndKeepsLines` / `InvalidUtf8IsReplaced`
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
-- Commit messages: `MessagesAreCutAtACodePointBoundary` / `EmptyMessagesAreDropped`
+- Commits: `MessagesAreCutAtACodePointBoundary` / `AnEmptyMessageKeepsItsCommit` (Spec 050 §9 adds the email and trailer cases)
 
 Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 

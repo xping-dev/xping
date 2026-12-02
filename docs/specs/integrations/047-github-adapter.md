@@ -76,7 +76,7 @@ SHAs are kept: they are commits of the deleted repo and its deleted fork, which 
 ### 3.3 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` and `event.json` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders; no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders, or a login in Spec 050's agent catalog (the `pr-copilot` fixture, Spec 050 §7.3); no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
 
 Spec 008 §13's GitHub reader tests stay; those whose case is now recorded read the recorded fixture.
 

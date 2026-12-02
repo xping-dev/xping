@@ -71,7 +71,7 @@ Freeze the canonical data model that importers write, history stores and rules r
 - In: **versioning** as in Q22: `schemaVersion` is `major.minor` (`"1.0"`), additive only within a major. Readers refuse a newer major and read a newer minor, ignoring unknown fields and enum values.
 - In: durations as `…Ms` numbers, not .NET `TimeSpan` strings; camelCase enum values.
 - In: **`state`**: `complete | partial`. Spec 023 uses `partial` to spot a crashed shard.
-- In: **`run`**: `provider` (`gitHub | gitLab | azureDevOps`), `repository`, `runId`, `runAttempt`, `commitSha` (the commit actually checked out and tested; on GitHub PRs the merge commit), `branch`, `pullRequest { number, baseBranch, headBranch }`. Replaces `pullRequestContext`; no PR author (authorship comes from the provider API at check time, Q18). Absent for local runs. No job fields: the job is part of the environment.
+- In: **`run`**: `provider` (`gitHub | gitLab | azureDevOps`), `repository`, `runId`, `runAttempt`, `commitSha` (the commit actually checked out and tested; on GitHub PRs the merge commit), `branch`, `pullRequest { number, baseBranch, headBranch }`. Replaces `pullRequestContext`; no PR author (authorship is detected at check time, Q18, Spec 050). Absent for local runs. No job fields: the job is part of the environment.
 - In: **`environment`**: `key` (stored, opaque here; built by Spec 024), `keySource` (`auto | override`), `runnerClass { os, arch, image, pool, tags }`, `job { name, matrixLeg }`, `runner { name, type, cpuCount }`. Only `runnerClass` and `job` go into the key (Q4); `runner` is information. Replaces `environmentInfo`.
 - In: **`identity`**: `key`, `keyKind` (`fingerprint | fqn`), `fingerprint`, `fullyQualifiedName`, `concreteClass`, `caseId`, `caseIdSource` (`producer | displayName`), `displayName` (raw, Q13), `assembly`, `source { file, line }`. All values are opaque strings here; Spec 002 defines how `key`, `keyKind` and `caseId` are built. `key` is stored, because history is grouped by it.
 - In: **`target`** (optional): the build target of the test binary when one runner runs a test project for several targets (e.g. `net8.0`). Language-neutral and never required; a Python matrix needs nothing here, its interpreter is in `job.matrixLeg`. Spec 024 adds it to the baseline key when present.
@@ -2034,12 +2034,13 @@ As 047.
 Know whether a PR came from a coding agent, so policy can differ (pre-spec §11.3).
 
 ### Scope
-- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent (name) / unknown with the signals that matched. Extra patterns from config are not in config v1 (Spec 005 §6.7).
+- In: signals: `Co-authored-by` trailers, bot accounts, branch prefixes, commit metadata; output: human / agent / unknown with the signals that matched (they name the agent). Extra patterns from config are not in config v1 (Spec 005 §6.7).
 - In: a PR is `agent` if any commit in it carries an agent signal (Q18), including a human finishing an agent's branch.
-- Out: provider API calls beyond what the PR context already has (keep to git metadata where possible).
+- Out: provider API calls. Inputs are git and the context Spec 008 already read.
+- Detailed spec: [`integrations/050-pr-authorship.md`](integrations/050-pr-authorship.md). `AuthorshipDetector.Detect(commits, pullRequestFacts)` in `Xping.Core/Authorship` over a data catalog of agents (emails, bot logins, branch prefixes, a marker line), verified row by row against recorded public PRs. Spec 011's one `git log` also reads author and committer emails and git-parsed `Co-authored-by` trailers (`ChangeSet.Commits` replaces `CommitMessages`); Spec 008 adds `PullRequest.Author` from GitHub's event file only. Identities only, never names; output quotes catalog values only. `agent` on any signal, `human` when commits were read, `unknown` otherwise. Dependency and automation bots are `human`. Signal kinds `pullRequestAuthor`, `commitAuthor`, `coAuthoredBy`, `generatedMarker`, `branchPrefix`. No new diagnostic. Updates Specs 001, 008, 011, 019, 047.
 
 ### Dependencies
-008, 011.
+008, 011, 019; 047 (fixture recorder); 027, 038, 039 for the wiring (phase 2).
 
 ### Complexity
 S
