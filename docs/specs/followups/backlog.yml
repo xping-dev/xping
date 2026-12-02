@@ -23,7 +23,7 @@
     pr: 17
     finding: null
   target_spec: '020'
-  target_phase: 2
+  target_phase: null
   depends_on: []
   status: open
   needs_human: false
