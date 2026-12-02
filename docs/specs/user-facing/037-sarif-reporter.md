@@ -85,8 +85,12 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
   "id": "XP001",
   "name": "assertion-removed",
   "shortDescription": { "text": "Assertion removed or weakened" },
-  "fullDescription": { "text": "Assertion removed or weakened" },
-  "help": { "text": "Suppress with an `xping:ignore XP001: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)." },
+  "fullDescription": { "text": "A test checks less than before: an assertion was removed, made weaker or looser, or moved where its failure is caught." },
+  "help": {
+    "text": "A test checks less than before: … Suppress with an `xping:ignore XP001: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+    "markdown": "<the guide's Why it matters and How to fix, then the same suppression sentence>"
+  },
+  "helpUri": "https://docs.xping.io/reference/rules/xp001.html",
   "defaultConfiguration": { "level": "warning" },
   "properties": { "tags": [ "weakening" ] }
 }
@@ -98,7 +102,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 | `name` | Slug (Q19). |
 | `shortDescription.text` | `title`. |
 | `fullDescription.text` | The descriptor's `Summary` (Spec 046 §3.1). |
-| `help.text` | `Summary`, a space, then how to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules whose descriptor has `InlineSuppressible: false` (XP005, XP010; Spec 046 §3.1): ``Suppress with a `suppressions` entry in .xping.yml (`<key>`).`` without the inline form, which only gives XPD032 there; `<key>` is `test` or `path` from the descriptor's `SuppressionTargets`. |
+| `help.text` | `Summary`, a space, then how to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules whose descriptor has `InlineSuppressible: false` (XP005, XP010; Spec 046 §3.1): ``Suppress with a `suppressions` entry in .xping.yml (`<key>`).`` without the inline form, which only gives XPD032 there; `<key>` is `test` or `path` from the descriptor's `SuggestedSuppressionKey`. |
 | `defaultConfiguration.level` | The descriptor's default level, mapped by §6.2. |
 | `properties.tags` | `[category]`, the camelCase value Spec 007 writes. One tag: GitHub shows up to 10, GitLab reads up to 10. |
 

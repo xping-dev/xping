@@ -61,7 +61,7 @@ public sealed record RuleDescriptor(
 - `Id` matches `^XP\d{3}$`. It is the only key in config and suppressions (Q19). Never reused or renumbered. A dropped rule leaves a gap.
 - `Slug` is lowercase kebab-case. It shows up in output and docs only, never as a key.
 - `LevelLocked` means config can't set the level. Loading `.xping.yml` (Spec 005 §8) turns any entry that names the rule or its category into exit 2: per rule, per category, agent overlay and path overrides (Q20, Q25). Entries that don't name it (`policy.default`, an override's `default`) don't apply to it either: a locked rule always resolves to its `DefaultLevel`.
-- Docs fields are added by Spec 046 (§3): `Summary` (plain, one or two sentences), `InlineSuppressible`, `SuppressionTargets`, `RuleCatalog.HelpUri`, and a Markdown guide per rule with the rationale and examples.
+- Docs fields are added by Spec 046 (§3): `Summary` (plain, one or two sentences), `InlineSuppressible`, `SuggestedSuppressionKey`, `RuleCatalog.HelpUri`, and a Markdown guide per rule with the rationale and examples.
 
 ### 3.3 The catalog
 

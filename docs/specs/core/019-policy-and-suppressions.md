@@ -185,7 +185,7 @@ Config errors stop the check (exit 2). A bad inline comment doesn't: it is a war
 |---|---|
 | No reason | `` `xping:ignore` has no reason, so it suppresses nothing; add one after ':' `` |
 | A rule ID the catalog doesn't know | `` `xping:ignore` names XP099, which this Xping doesn't know; that ID is ignored `` (the first unknown ID) |
-| A rule inline comments can't reach (§6.1) | `` `xping:ignore` can't suppress XP005: its findings aren't tied to a test's source; add a `test` entry to `.xping.yml` `` (XP010: `` … not tied to a test; add a `path` entry … ``) |
+| A rule inline comments can't reach (§6.1) | `` `xping:ignore` can't suppress XP005: its findings aren't tied to a test's source; add a `test` entry to `.xping.yml` `` (XP010: `` … not tied to a test; add a `path` entry … ``). The key is the descriptor's `SuggestedSuppressionKey` (Spec 046 §3.1), not chosen by ID. |
 
 Which comments are checked: only comments on **head** versions in `testChanges` (a deleted test's base comments are never read, §6.1), and of those, the ones that are **new in the change** (no paired base version has a comment naming the same rule IDs, as a set; the reason doesn't matter, as for the suppression key of Spec 005 §6.2), or that name the rule of a finding whose subject version carries them and that resolves above `off` (§4.2). A comment on a rule policy has turned off there can't matter, so it isn't reported. An old, untouched broken comment in a file the PR edits isn't reported on every PR; one that would have mattered is. Each comment is reported once, by path and span: the versions of a merge share one `New`.
 
