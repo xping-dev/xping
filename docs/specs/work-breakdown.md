@@ -1391,18 +1391,19 @@ First reporters; unblock end-to-end tests and agents.
 The primary output: one comment per PR, updated in place, readable by reviewers.
 
 ### Scope
-- In: content layout for findings (summary line, blocked/warn, per-finding evidence, suppression syntax, feedback link per pre-spec §11.10), provider dialects (existing), body-size budget with truncation, upsert by hidden marker, delete/resolve when clean.
+- In: content layout for findings (summary line, blocked/warn, per-finding evidence, suppression syntax, feedback link per pre-spec §11.10), provider dialects (existing), body-size budget with truncation, upsert by hidden marker; when clean, update an existing comment to "no findings" (never delete).
 - In: XP005 verdicts in their own "Failing tests" section, never counted as blocked or warnings (Q20).
 - In: XP009 findings in their own "Expectations changed" section, grouped by class under test and capped (Q17).
 - In: no token, or a fork PR → skip posting with a note in the summary and log; never an error (Q8).
 - Out: fork-safe posting on GitHub (Spec 051), provider HTTP clients (exist).
-- Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only. Sections, counts and suppression hints from Spec 034 §4 (`Xping.Reporters/Layout`), so the comment and the log agree; Markdown escaping of code spans (`CodeSpans`) is added next to them.
+- Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only. Sections, counts and suppression hints from Spec 034 §4 (`Xping.Reporters/Layout`), so the comment and the log agree; Markdown escaping of code spans (`MarkdownText`) is added next to them.
+- Detailed spec: [`user-facing/035-pr-comment-reporter.md`](user-facing/035-pr-comment-reporter.md). `CommentReport.Render(result, provider)` in `Xping.Reporters/Comment` is pure: marker, title, summary counts, header, check notes (warnings and errors, so XPD030 shows), then Spec 034's sections with evidence and hints for `warn`/`block`, suppressions added in this change open, a feedback footer. No timing, so a same-commit re-run skips the update. `MarkdownText` keeps code spans and escapes the rest; U+2060 after `@ # ! ~ $ % :` breaks mentions, references and autolinks; no tables, no values in `<summary>`. One 60 000-unit budget; caps for failing tests (20), expectations (5 per class, 25), info (20), older suppressions (20); truncation keeps order and says what's missing. Dialects move to `Xping.Reporters/Markdown`. `CommentPublisher` in `Xping.Providers.Abstractions` updates or creates by a marker at the start of the body, written by the token's own identity only; clean and error results only update. The PR comes from the provider context, never the result. Clients take Spec 008's `HttpClient` and call only `ApiUrl`; `DeleteCommentAsync` goes. A failed post is XPD050 `CommentNotPosted` (warning), exit code unchanged. `check --no-comment` opts out.
 
 ### Dependencies
 007, 008, 034 (layout); providers 047–049 to post for real.
 
 ### Architectural decisions
-- Comment vs check-run annotations on GitHub. Proposed: comment first (works on all three providers).
+- Comment vs check-run annotations on GitHub. Decided: comment only (works on all three providers); code scanning gets SARIF (Spec 037).
 
 ### Complexity
 M
@@ -1412,7 +1413,7 @@ M
 - Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, with no live mention or link.
 
 ### Risks
-- Noise: comment on every PR even when clean. Proposed: no comment when clean and none existed.
+- Noise: comment on every PR even when clean. Decided: no comment when clean and none existed.
 
 ### Why separate
 Largest reporter, provider-touching, user-visible design work.
@@ -1430,6 +1431,7 @@ Show results on the CI run or MR page without a write token, so they are visible
 - In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), written only with `--output` (Spec 034 §10): otherwise stdout already carries the text report, or must carry only the JSON. Its body is Spec 034's `TextReport.Write`.
 - In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
+- Starting point: the Markdown dialects and `MarkdownText` (escaping, mention and link neutralization) in `Xping.Reporters/Markdown`, from Spec 035 §7 and §11.
 
 ### Dependencies
 004, 007, 008, 034 (log text).
@@ -1489,6 +1491,7 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012, which runs only when TRX or JUnit inputs are present), rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
 - Starting point: `CheckCommand` stub (options exist), and Spec 027's `DiffPipeline` and `CheckEvaluation` (`Xping.Cli/Analysis`): `check` adds provider context, identity scan, import, history and side reporters around them, and does not rebuild those steps.
+- In: the PR comment (Spec 035's `PrCommentReporter`) runs in the `posting` stage when the `Comment` capability is available and `--no-comment` isn't set; its XPD050 goes into the result.
 
 ### Dependencies
 008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional.
@@ -1827,6 +1830,7 @@ Show reviewers every changed expected value and snapshot, so "the code changed a
   - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
   - Unknown (Spec 018 flag `changed: null`, e.g. the production file was over the file cap) or no guess: a neutral "Expected value changed: 42.50 → 40.00." Never the "only the test changed" wording.
 - In: info by default; teams can raise it to warn or block in `.xping.yml`.
+- In: each finding carries the class under test, when there is a guess, as a `classUnderTest` string in its first evidence item's `data`. The PR comment groups by it (Spec 035 §5.3).
 - Out: judging whether the new value is right (no deterministic way).
 
 ### Dependencies
@@ -1996,7 +2000,7 @@ Post the PR comment on GitHub fork PRs without `pull_request_target` ("pwn reque
 - In: two-stage flow. Stage 1, untrusted (`pull_request`, read-only token): tests, `xping check`, upload `CheckResult` JSON as an artifact. Stage 2, trusted (`workflow_run`, defined on the default branch, write token): download the artifact and run `xping comment --from <file>`. Stage 2 never runs PR code.
 - In: `xping comment --from <file>`: posts or updates the comment through Spec 035.
   - The target PR comes **only from the trusted event payload**, or for fork PRs from a provider API lookup by the payload's head SHA and head repository (Spec 008 §6); never from the file.
-  - The file is untrusted input: the fork author can edit stage 1 and upload anything. Read it with `CheckResultReader` (Spec 007 §9: size and depth limits, tolerant of a later minor), cap its size, escape all text, and neutralize mentions (`@team`) and links.
+  - The file is untrusted input: the fork author can edit stage 1 and upload anything. Read it with `CheckResultReader` (Spec 007 §9: size and depth limits, tolerant of a later minor), cap its size, and render it with Spec 035's `CommentReport`, which escapes all text and neutralizes mentions (`@team`) and links for every comment (Spec 035 §7).
 - In (option, behind a security review): stage 2 re-runs the diff rules itself on the PR diff, parsing the code without running it, so weakening findings can't be forged. Evidence from test results stays marked as coming from the untrusted job.
 - In: workflow templates for both stages (Spec 056).
 - Out: GitLab and Azure DevOps. Their fork pipelines get the CI-native summary only (Spec 036); no relay.
