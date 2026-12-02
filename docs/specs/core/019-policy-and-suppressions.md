@@ -100,7 +100,7 @@ return L
 
 - The overlay is `max`, never a replacement. Spec 005 §8 refuses an overlay entry below the root, but `max` holds even for a config built in code that skipped that check: the overlay can't lower a level at run time.
 - On a run that isn't an agent run, `agents` is never read.
-- `Decide` walks the same steps and returns, with the level, the **entry path** of the last step that set it: `policy.default`, `policy.categories.<c>`, `policy.rules.<r>`, `overrides[<i>].policy.…` (the matching override's zero-based index in head order of that side's file), or `policy.agents.…` when the overlay raised the level (strictly; a tie keeps the base entry). Null when no key set it (the catalog default) and for a locked rule. `LevelOn` is `Decide(…).Level`.
+- `Decide` walks the same steps and returns, with the level, the **entry path** of the last step that set it: `policy.default`, `policy.categories.<c>`, `policy.rules.<r>`, `overrides[<i>].policy.…` (the matching override's zero-based index in document order of that side's file), or `policy.agents.…` when the overlay raised the level (strictly; a tie keeps the base entry). Null when no key set it (the catalog default) and for a locked rule. `LevelOn` is `Decide(…).Level`.
 
 ### 4.2 Both sides
 
