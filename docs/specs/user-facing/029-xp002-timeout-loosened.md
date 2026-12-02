@@ -1,7 +1,7 @@
 ---
 spec: "029"
 status: ready
-depends_on: ["003", "004", "006", "014", "017", "018", "023", "024", "025", "028"]
+depends_on: ["002", "003", "004", "006", "013", "014", "017", "018", "023", "024", "025", "027", "028"]
 ---
 
 # Spec 029: Rule XP002 — Timeout Loosened
@@ -52,21 +52,24 @@ XP002 walks `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4) and skips a gr
 
 Limits are paired per **version pair**: each old version of the group against each new version (a pair or move: one; a split: the parent against each piece; a merge: each source against the merged test). Each version's limits are its `timeouts` in fact order (by span).
 
-- A raise or an unbounded limit found in any version pair is a signal. Signals equal in old `source`, value and `text` and new value and `text` are one signal: a split that raises the parent's limit the same way in two pieces, or a merge of two sources with the same limit raised once, is reported once.
+- A raise or an unbounded limit found in any version pair is a signal. Signals from **different** version pairs are one signal when they share the old limit (same old version and span: a split that raises the parent's limit in two pieces), or when their old limits are equal in `source`, value and `text` and they share the new limit or are both removals (a merge of two sources with the same limit, raised once or removed). Signals within one version pair are never merged: two equal `WaitAsync(1 s)` calls raised to 5 s are two signals.
 - An old limit is **removed** only when it is left unpaired in every version pair it takes part in: a split piece that never had the parent's limit doesn't make it removed while another piece kept it.
 
 So a split that repeats the parent's `CancellationTokenSource(250)` in one piece and raises it to 2 s in another reports the raise, and a merge that keeps one of two equal limits is silent: each source pairs with the merged test's copy.
 
 ## 5. Pairing
 
-Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Four passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side:
+Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Five passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side:
 
 1. `elapsedAssertion` limits with a `subject`, against a new `elapsedAssertion` with an equal `subject` (ordinal). This keeps XP001's hand-off (Spec 028 §8, Spec 014 §8.4): the bound XP001 skipped is the one XP002 compares;
 2. same `source` and same `text`: an unchanged limit. It runs before pass 3, so when one of two cancellation sources goes, the one that stayed is paired with itself and the other reads as removed, not as "raised";
-3. same `source`;
-4. any source, only between limits whose values are `declared` or `infinite` on both sides, and never an old `infinite`: a limit moved to another form (`new CancellationTokenSource(250)` → `[Fact(Timeout = 2000)]`) is compared, not read as one removal and one addition. An unrelated new `unresolved` limit (`WaitAsync(cancel)`) must not hide a removed one, and an old "no limit" must not use up a new limit that replaced a real one.
+3. same `source`, both values `declared` or `infinite`;
+4. same `source`, the rest (an `unresolved` side): a literal moved to a constant in another file (`250` → `Settings.Timeout`) pairs here, after pass 3, so an unrelated new `unresolved` limit of the same source can't take the old limit from its real raise;
+5. any source, only between limits whose values are `declared` or `infinite` on both sides, and never an old `infinite`: a limit moved to another form (`new CancellationTokenSource(250)` → `[Fact(Timeout = 2000)]`) is compared, not read as one removal and one addition. An unrelated new `unresolved` limit (`WaitAsync(cancel)`) must not hide a removed one, and an old "no limit" must not use up a new limit that replaced a real one.
 
-Old limits left after pass 4 are **removed**. New limits left are **added**: a tighter test, never reported.
+In passes 2–5, two `elapsedAssertion` limits whose `subject`s are both present and differ never pair: a bound on `sw` and a bound on `total` time different things.
+
+Old limits left after pass 5 are **removed**. New limits left are **added**: a tighter test, never reported.
 
 ### 5.1 Comparing a pair
 
@@ -86,7 +89,7 @@ And for an old limit left unpaired:
 
 - `RaisedRatio` is a code constant, `TimeoutLoosenedRule.RaisedRatio = 2`, not config (Spec 005 §6.7). The same value as XP001's `LooserRatio` (Spec 028 §8), for the same reason: below it is tuning more often than weakening. Spec 065 tunes both. Problem 1's 8× fires, and so do the usual agent raises (5 s → 10 s, 250 ms → 1 s).
 - The ratio is `n / o`, as Spec 003 §6.2's `tolerance`. From 0 (`WaitOne(0)` → `WaitOne(100)`) it has no ratio and any raise fires, as Spec 028 §8 does for a tolerance from 0.
-- **Not compared** means silent. An old literal replaced by a constant from another file (`250` → `Settings.Timeout`) is `unresolved` on the new side, and pass 3 pairs it (same source): no "removed". That is Spec 014 §16's risk, accepted: a guess would be wrong more often.
+- **Not compared** means silent. An old literal replaced by a constant from another file (`250` → `Settings.Timeout`) is `unresolved` on the new side, and pass 4 pairs it (same source): no "removed". That is Spec 014 §16's risk, accepted: a guess would be wrong more often.
 - An elapsed upper bound raised less than 2× (`< 250` → `< 400`) is silent. XP001 fires on any looser bound, but this bound is XP002's (Spec 028 §8), and a time limit follows the time threshold (§15).
 
 ### 5.2 Unseen limits
@@ -110,13 +113,14 @@ The first signal is the **primary signal**: the message (§9.3), the primary loc
 
 ## 7. Verdict (history)
 
-Only when `context.Baselines` is not null and the verdict's signal (§7.3) has an old version with history. Everything here is `source: history` or `verdict` (Spec 004 §4.4), so it changes text only (§10).
+Only when `context.Baselines` is not null. The **history version** is the old version that holds the old limit of the verdict's signal (§7.3), or of the primary signal when there is none. Everything here is `source: history` or `verdict` (Spec 004 §4.4), so it changes text only (§10).
 
 ### 7.1 Candidates
 
-1. **Baselines**: `Baselines.ForDeclaration(DeclarationKeys.Of(v.Test))`, where `v` is the old version that holds the verdict's signal's old limit (§7.3). History was recorded on the base branch under the old test's keys, so a renamed test without a fingerprint still finds it.
-2. **Stats**: `BaselineStatistics.Group`, then `Combine` per group (Spec 025 §6.1: cases combined, durations from the slowest case). Groups whose `Durations` is null (below the floor of 5 passing samples) are dropped. The rest are the candidates.
-3. **In the run**: a candidate is in the run when `context.Results` has an `EnvironmentRun` with its key and, in it, an `AssembledTest` with its target whose `IdentityKeys.DeclarationKey(Key)` is in `DeclarationKeys.Of` of a new version of the group. When at least one candidate is in the run, only those are kept. This settles Spec 025 §6.2: XP002 compares with the environments the PR ran in, and with all of them when it ran in none (`check` without results, `check --local` on a laptop key, Spec 039).
+1. **Baselines**: `Baselines.ForDeclaration(DeclarationKeys.Of(v.Test))`, where `v` is the history version. History was recorded on the base branch under the old test's keys, so a renamed test without a fingerprint still finds it.
+2. **Stats**: `BaselineStatistics.Group`, then `Combine` per group (Spec 025 §6.1: cases combined, durations from the slowest case).
+3. **In the run**: a group is in the run when `context.Results` has an `EnvironmentRun` with its key and, in it, an `AssembledTest` with its target whose `IdentityKeys.DeclarationKey(Key)` is in `DeclarationKeys.Of` of a new version of the group. When at least one group is in the run, only those are kept.
+4. **Floor**: groups whose `Durations` is null (below 5 passing samples) are dropped after step 3, so a PR that ran only where history is thin gets no verdict rather than one from an environment it didn't run in. The rest are the candidates. This settles Spec 025 §6.2: XP002 compares with the environments the PR ran in, and with all of them when it ran in none (`check` without results, `check --local` on a laptop key, Spec 039).
 
 No candidate: no history evidence and no verdict. The finding reads as diff-only.
 
@@ -173,7 +177,7 @@ A shared limit (a `const` field, an NUnit class `[Timeout]`) raised once gives e
 
 ### 9.1 Numbers
 
-- **Durations**: Spec 025 §8.4 below 10 000 ms ("250 ms", "2000 ms", "4.2 ms"); from 10 000 ms, seconds rounded half away from zero to 0.1, a trailing `.0` dropped ("30 s", "12.5 s"). Every duration in XP002's message and in `timeoutChange`, `runnerSpeed` and `timeoutVerdict` texts uses this format, the p99 included, so one message never mixes units. `durationBaseline` keeps Spec 025's text, which is shared with other rules. `data` keeps milliseconds.
+- **Durations**: Spec 025 §8.4 below 10 000 ms ("250 ms", "2000 ms", "4.2 ms"); from 10 000 ms, seconds rounded half away from zero to 0.1, a trailing `.0` dropped ("30 s", "12.5 s"). One unit per text: XP002's message and each `timeoutChange`, `runnerSpeed` and `timeoutVerdict` text use seconds for all their durations, the p99 included, when any of them is 10 000 ms or more, and the ms form otherwise ("5 s → 10 s", not "5000 ms → 10 s"). `durationBaseline` keeps Spec 025's text, which is shared with other rules. `data` keeps milliseconds.
 - **Ratios**: three significant digits, as Spec 028 §9.2 ("8×", "2.5×", "120×").
 - **Factor**: one decimal, a trailing `.0` dropped ("1.7×", "2×"); `data` rounded to 0.01. Comparisons use the unrounded factor.
 - Invariant culture throughout.
@@ -183,7 +187,7 @@ A shared limit (a `const` field, an NUnit class `[Timeout]`) raised once gives e
 | Kind | Source | When | `data` keys |
 |---|---|---|---|
 | `timeoutChange` | `diff` | each signal | `change` (`raised`, `unbounded`, `removed`), `source` (old), `newSource`? (only when it differs from `source`), `oldMs`?, `newMs`?, `ratio`?, `subject`?, `oldText`, `newText`?, `oldLine`, `newLine`? |
-| `unseenLimit` | `diff` | a `medium` removal is reported | `helperNames` (the new helper call names, ordinal, distinct) |
+| `unseenLimit` | `diff` | a removal is `medium` because of a new helper call (§5.2) | `helperNames` (the new helper call names, ordinal, distinct) |
 | `classUnderTestChanged` | `diff` | as Spec 028 §9.2 | `type`, `paths` |
 | `durationBaseline` | `history` | §7.4 | Spec 025 §8.3 |
 | `runnerSpeed` | `history` | §7.4 | `factor`, `tests`, `environmentKey`, `target`? |
@@ -286,13 +290,13 @@ Spec 027 §12's `samples/batch/` gets `xp002-problem1` and `xp002-timeouts` (one
 ## 13. Tests
 
 - Groups: `AnUnchangedTestIsNotCompared` / `ADisabledVersionSkipsTheGroup` / `ASkippedTestIsStillCompared` / `ASplitThatRepeatsTheLimitInEachPieceIsSilent` / `ASplitPieceThatRaisesTheLimitFiresWhileAnotherKeepsIt` / `ALimitKeptInOnePieceIsNotRemoved` / `AMergeThatKeepsOneOfTwoEqualLimitsIsSilent` / `TheSameRaiseInTwoPiecesIsOneSignal`
-- Pairing: `ElapsedLimitsPairBySubjectFirst` / `AnUnchangedLimitPairsWithItself` (two sources, one removed: one removal, no raise) / `ALimitMovedToAnotherSourceIsCompared` / `AnUnrelatedUnresolvedLimitDoesNotHideARemoval` / `AnOldInfiniteLimitDoesNotTakeANewLimit` / `AnAddedLimitIsSilent` / `PairingDoesNotDependOnInputOrder`
+- Pairing: `ElapsedLimitsPairBySubjectFirst` / `AnUnchangedLimitPairsWithItself` (two sources, one removed: one removal, no raise) / `ALimitMovedToAnotherSourceIsCompared` / `AnUnrelatedUnresolvedLimitDoesNotHideARemoval` / `AnUnresolvedLimitOfTheSameSourceDoesNotHideARaise` / `ElapsedBoundsOnDifferentTimersNeverPair` / `TwoEqualLimitsInOneTestAreTwoSignals` / `AMergeRemovingTwoEqualLimitsIsOneSignal` / `AnOldInfiniteLimitDoesNotTakeANewLimit` / `AnAddedLimitIsSilent` / `PairingDoesNotDependOnInputOrder`
 - Values: `ARaiseOfTwiceFires` (2× fires, 1.9× doesn't) / `ARaiseFromZeroFires` / `ATighterLimitIsSilent` / `DeclaredToInfiniteIsUnbounded` / `InfiniteToDeclaredIsSilent` / `UnresolvedIsNeverCompared` (either side) / `ALiteralMovedToAnotherFilesConstantIsSilent` / `ARemovedDeclaredLimitFires` / `ARemovedUnresolvedLimitIsMediumWithoutAValue` / `ARemovedInfiniteLimitIsSilent` / `AnElapsedBoundRaisedUnderTwiceIsSilent`
 - Unseen: `ARemovalNextToANewHelperCallIsMediumWithCeilingInfo` / `ARaiseNextToANewHelperCallIsHigh` / `ARepeatedHelperCallInASplitIsNotNew`
 - Finding: `OneFindingPerTestWithOneItemPerSignal` / `SignalsFollowThePriority` / `ThePrimaryLocationIsTheNewLimit` / `ARemovalPointsAtTheTestAndTheOldLimit` / `TheClassUnderTestIsContextOnly` / `SourceTextIsQuoted` / `LongDurationsReadInSeconds`
-- Verdict: `TheProblem1VerdictIsRerun` (§12.2) / `TheCitedCandidateExplainsTheVerdict` (one candidate explains, another has a higher `f` but doesn't: the first is cited) / `AnUnresolvedRemovalDoesNotTakeTheVerdict` / `ProductionChangesGiveSuiteSlowdown` / `ASlowRunnerThatCantExplainATimeoutIsLimitHeld` (p99 50 ms, 1.7×) / `AFactorUnderTheThresholdIsNotASlowRunner` / `APartialLimitBelowP99HasNoVerdict` / `AWholeTestLimitBelowP99IsLimitTight` / `CandidatesInTheRunWin` / `WithoutARunTheHighestP99IsCited` / `AnUnknownDiffGivesNoFactor` / `ARenamedTestFindsItsOldHistory` / `CasesCombineToTheSlowestCase` / `AnUnresolvedRemovalCitesTheBaselineWithoutAVerdict` / `BelowTheFloorTheMessageIsDiffOnly` / `LowConfidenceIsWorded` / `HistoryConfidenceIsTheWeakestCited`
+- Verdict: `TheProblem1VerdictIsRerun` (§12.2) / `TheCitedCandidateExplainsTheVerdict` (one candidate explains, another has a higher `f` but doesn't: the first is cited) / `AnUnresolvedRemovalDoesNotTakeTheVerdict` / `ProductionChangesGiveSuiteSlowdown` / `ASlowRunnerThatCantExplainATimeoutIsLimitHeld` (p99 50 ms, 1.7×) / `AFactorUnderTheThresholdIsNotASlowRunner` / `APartialLimitBelowP99HasNoVerdict` / `AWholeTestLimitBelowP99IsLimitTight` / `CandidatesInTheRunWin` / `ThinHistoryInTheRunGivesNoVerdict` / `WithoutARunTheHighestP99IsCited` / `AnUnknownDiffGivesNoFactor` / `ARenamedTestFindsItsOldHistory` / `CasesCombineToTheSlowestCase` / `AnUnresolvedRemovalCitesTheBaselineWithoutAVerdict` / `BelowTheFloorTheMessageIsDiffOnly` / `LowConfidenceIsWorded` / `HistoryConfidenceIsTheWeakestCited`
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §12 fixture and unit case.
-- `Xping.Core.Tests`: the existing catalog tests cover the new `changedFiles` input; `Xping.Cli.Tests`: `TheRuleListMatchesTheCatalog` covers the new entry.
+- `Xping.Core.Tests`: `RuleCatalogTests.TheCatalogMatchesTheBreakdownTable`'s XP002 row gains `changedFiles`; `Xping.Cli.Tests`: `TheRuleListMatchesTheCatalog` covers the new entry.
 
 ## 14. Code changes
 
@@ -302,6 +306,7 @@ Spec 027 §12's `samples/batch/` gets `xp002-problem1` and `xp002-timeouts` (one
 | `Xping.Core/Rules/TimeoutLoosened/` | New: `TimeoutLoosenedRule` (`IRule`, descriptor from `RuleCatalog`), `RaisedRatio`, `SlowRunnerFactor`; internal `TimeoutPairing` (§4, §5), `TimeoutVerdicts` (§7), `TimeoutText` (§9). |
 | `Xping.Core/Statistics/Baselines/` | `BaselineText`'s duration phrase is reachable from the rule (internal, same assembly) for §9.3's baseline part. |
 | `Xping.Core/Facts/TimeoutFact.cs` | `Subject`, if Spec 014 or 028 hasn't added it yet (Spec 014 §14). |
+| `tests/Xping.Core.Tests/Rules/RuleCatalogTests.cs` | XP002's row: `baselines, results, changedFiles`. |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `TimeoutLoosenedRule` (Spec 018 §4). |
 | `tests/Xping.Core.Tests/Rules/TimeoutLoosened/` | §13. |
 | `samples/batch/`, `samples/README.md` | §12.4 (phase 3). |
@@ -314,7 +319,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Question | Decision |
 |---|---|
 | Ratio to fire (breakdown) | `RaisedRatio = 2`, as XP001's `LooserRatio`; any raise from 0; unbounded and removed always (§5.1). Spec 065 tunes it. |
-| Pairing (breakdown) | Elapsed by subject, then unchanged by source and text, then by source, then any source between known values (§5). |
+| Pairing (breakdown) | Elapsed by subject, then unchanged by source and text, then by source (known values first), then any source between known values (§5). |
 | Removed limit | Fires for `declared` and `unresolved`, not `infinite`. `medium`, ceiling `info`, next to a new helper call, and always for `unresolved` (§5.2). |
 | Splits and merges | Paired per version pair, so one piece can't hide another's raise (§4). |
 | Which environment XP002 cites (Spec 025 §6.2) | The candidates the PR's run has, else all; one candidate cited, the one the verdict came from (§7.1, §7.3). Not one item per environment: one verdict per finding (Spec 004 §4.4), and the verdict's own candidate is what explains it. |
