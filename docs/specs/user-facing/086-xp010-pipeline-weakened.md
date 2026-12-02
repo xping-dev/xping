@@ -68,11 +68,11 @@ Each side's kind comes from that side's own path, matched with Spec 011 §6.2's 
 | Build | solution | `**/*.sln`, `*.slnx`, `*.slnf` | §7.2 |
 | Build | — | `**/global.json` | none in v1 (it picks a runner, it doesn't weaken one) |
 
-**A side whose own path lacks the role is absent.** Spec 011 §6.4 gives a renamed file the stricter role of its two paths, so a workflow renamed out of `.github/workflows/` (`ci.yml` → `ci.yml.disabled`) is still `Pipeline`. But the provider no longer runs it. XP010 checks each side's path with `FileClassifier.BuiltInRole(path)` (Spec 011 §10, new) and treats a side whose path gives another role, or none, as absent. So disabling a workflow by moving it reads as removing its test steps: the base side keeps its kind from its own path and is read in full.
+**A side whose own path lacks the role is absent.** Spec 011 §6.4 gives a renamed file the stricter role of its two paths, so a workflow renamed out of `.github/workflows/` (`ci.yml` → `ci.yml.disabled`) is still `Pipeline`. But the provider no longer runs it. XP010 checks each side's path with `FileClassifier.BuiltInRole(path)` (Spec 011 §10, new) and treats a side whose path gives another role, or none, as absent. So disabling a workflow by moving it reads as removing its test steps: the base side keeps its kind from its own path and is read in full. Spec 011 §6.4 ranks built-in pipeline roles above a glob test, so a workflow renamed into an `analysis.tests` folder still reaches XP010.
 
 ### 4.2 Added and deleted files
 
-- **Added** (no base): compared against an empty base. A new runsettings file with a `TestCaseFilter` fires (the pipeline that starts using it changes only a `--settings` argument, which no pattern reads). A new workflow fires nothing: its steps have no base to weaken (§5.4).
+- **Added** (no base): compared against an empty base, except MSBuild **project** files (`*.csproj`, `*.fsproj`, `*.vbproj`): a new project's own settings weaken nothing that ran before (a new helper library with `IsTestProject` false). A new runsettings file with a `TestCaseFilter` fires (the pipeline that starts using it changes only a `--settings` argument, which no pattern reads). A new workflow fires nothing: its steps have no base to weaken (§5.4).
 - **Deleted, or moved out of its role** (no head): pipeline files report their removed gate steps (§5.4) and solution files their removed test projects (§7.2). Test config files compare against an empty head (a deleted runsettings with a `TestSessionTimeout` drops the timeout); a deleted `.xping.yml` compares against the defaults (§8). MSBuild **project** files (`*.csproj`, `*.fsproj`, `*.vbproj`) are not compared: a deleted project takes its tests with it, which is XP003's (Spec 030). `*.props` and `*.targets` compare against an empty head.
 
 ### 4.3 Unreadable sides
@@ -136,10 +136,10 @@ A segment is a **test command** when, after leading `NAME=value` words and the p
 
 ### 5.4 Pairing
 
-Each base gate step is paired with a head gate step, in passes, each in source order on both sides:
+Each base gate step is paired with a head gate step, in passes, each in source order on both sides; where several files take part (pass 4), files go by path, ordinal (the base path of a deleted file), so the result doesn't depend on the input order:
 
 1. same file, same job, same runner, same command;
-2. same file, same job, same runner;
+2. same file, same job, same runner, preferring the head step whose command shares the most words with the base command (a multiset of words), source order breaking ties, so a new `dotnet test --list-tests` inserted before an edited step doesn't take its place;
 3. same file, same runner, same command, any job;
 4. any changed pipeline file, same runner, same command (a step moved to another workflow, or into `init`'s new one), but only to a head step whose workflow still runs on pull requests: a GitHub workflow whose `on` names an event of §5.6, an Azure file whose `pr` isn't `none` or literal false; GitLab files and composite actions always count. A step moved into a nightly-only workflow stays unpaired.
 
@@ -151,7 +151,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 
 | Kind | Head has | Anchor |
 |---|---|---|
-| `failureAllowed` | GitHub: step `continue-on-error` or job `continue-on-error`, each compared on its own with the same key on base, present and not literal false (a step's `false` doesn't undo the job's `true`: the job may still fail without failing the run). GitLab: job `allow_failure` not literal false (`true` or `exit_codes`). Azure: step or job `continueOnError`, each on its own, as GitHub. An expression (`${{ matrix.experimental }}`) counts: it may be true. | the key |
+| `failureAllowed` | GitHub: step `continue-on-error` or job `continue-on-error`, each compared on its own with the same key on base, present and not literal false (a step's `false` doesn't undo the job's `true`: the job may still fail without failing the run). GitLab: job `allow_failure`, or the `allow_failure` of any `rules` entry, not literal false (`true` or `exit_codes`; an entry may match, as an expression may be true). Azure: step or job `continueOnError`, each on its own, as GitHub. An expression (`${{ matrix.experimental }}`) counts: it may be true. | the key |
 | `exitCodeMasked` | A masking construct (below) the base step lacks, by construct name. | its line |
 | `testStepDisabled` | GitHub: step or job `if` that is literal `false` or `${{ false }}`. GitLab: job `when: never` or `manual`, or a non-empty `rules` whose every entry has `when: never` or `manual`. Azure: step `enabled` literal false; step, job or stage `condition` that is `false` or `${{ false }}`. | the key |
 | `testFilterAdded` | A filter flag (below) the base command doesn't have. | the command |
@@ -168,8 +168,9 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 | `thenSucceed` | The test segment followed by `;` and `true` or `exit 0` on the same logical line. |
 | `errexitOff` | `set +e` or `set +o errexit` on a logical line before the test line, in the same step. |
 | `exitZero` | `exit 0` or `$LASTEXITCODE = 0` on a logical line after the test line, in the same step. |
+| `piped` | The test segment followed by `\|` (`dotnet test \| tee log`), in a shell step (`run`, `script`, `bash`), when nothing earlier in the step sets `pipefail` (`set -o pipefail`, `set -eo pipefail`) and the shell doesn't: GitHub's default `bash -e {0}` and Azure `bash` and `script` don't; GitHub `shell: bash` (`-eo pipefail`) does. GitLab steps are left out: its shell executor runs with `pipefail` (to confirm with a real runner, Spec 049). PowerShell and cmd steps are left out. |
 
-**Flags per runner.** A flag's value is the next word, or the text after `=` or `:` in the same word.
+**Flags per runner.** A flag's value is the next word, or the text after `=` or `:` in the same word. A skip or ignore flag whose value is literal false (`-DskipTests=false`) doesn't count: it turns skipping off.
 
 | Runner | Filter | Skip | Ignore failures |
 |---|---|---|---|
@@ -203,7 +204,7 @@ Parsed with BCL readers: XML through `XmlReader` with `DtdProcessing.Prohibit` a
 |---|---|---|
 | `testFilterAdded` / `testFilterChanged` | `RunConfiguration/TestCaseFilter`, `NUnit/Where` | as §5.5, on the trimmed text |
 | `testTimeoutLoosened` | `RunConfiguration/TestSessionTimeout`, `MSTest/TestTimeout`, `NUnit/DefaultTimeout` | only when base is a positive integer: head raised, removed, or set to 0 or less (no limit). A base of 0 or less already has no limit, so any head is silent; a value that isn't an integer is not compared. |
-| `failuresIgnored` | `RunConfiguration/TreatNoTestsAsError`, `MSTest/MapInconclusiveToFailed`, `MSTest/MapNotRunnableToFailed` | `true` (case-insensitive) on base, anything else or absent on head |
+| `failuresIgnored` | `RunConfiguration/TreatNoTestsAsError` (default false), `MSTest/MapInconclusiveToFailed` (default false), `MSTest/MapNotRunnableToFailed` (default true) | the effective value (the element's `true`/`false`, case-insensitive, else the default) is true on base and false on head |
 
 ### 6.2 `xunit.runner.json`
 
@@ -253,7 +254,7 @@ Each change below takes effect only once merged (Spec 005 §10): the PR itself i
 - Probe paths: none (the root policy), then one **witness** per glob of every override on either side: each `**` segment becomes `x`, each `*` inside a segment becomes `x` (`legacy/**` → `legacy/x`, `**/*.cs` → `x/x.cs`), kept only when the glob matches it. Witnesses never reach output: `scope` names the glob.
 - Authorship: `agentRun` false, then true. An `agentRun` true signal is kept only when no `agentRun` false signal has the same rule and the same base and head deciding entries: what is left is the overlay's own lowering (`agents: true`).
 - Signals with the same rule, authorship, and base and head deciding entries are one; the first probe names its `scope`. Order: rule ID, root before overrides (by glob, ordinal), then agents.
-- Anchor: head's deciding entry when it isn't in base with the same level; else base's deciding entry (a removed `XP001: block`), on base.
+- Anchor: head's deciding entry when it is non-null and isn't in base with the same level; else base's deciding entry (a removed `XP001: block`), on base. Base's is never null here: the catalog default can't be above another level of the same rule unless an entry lowered it on head, which makes head's non-null.
 
 **`suppressionAdded`.** A `path` suppression whose key (Spec 005 §6.2) is in head and not in base. Anchor: its head line. `test` suppressions are left to Spec 019: they apply at once and are shown as `addedInChange`.
 
@@ -362,9 +363,9 @@ One case per row of §5.5, §5.6, §6, §7 and §8, with these spread across pro
 - Reader: `AnchorsAndAliasesResolve` / `MergeKeysLetExplicitKeysWin` / `TagsAreKeptNotResolved` / `AnAliasBombIsUnreadable` / `DeepNestingIsUnreadable` (no stack overflow) / `OnlyTheFirstDocumentIsRead` / `EveryNodeKeepsItsLine` / `AGitLabSpecHeaderIsSkipped`
 - Steps: `GitHubJobAndStepKeysAreRead` / `CompositeActionStepsAreRead` / `GitLabHiddenJobsAreNotJobs` / `GitLabExtendsMergesDeeply` / `GitLabExtendsStopsAtACycle` / `GitLabDefaultBeforeScriptApplies` / `AReferenceItemIsSkipped` / `AzureStagesJobsAndRootStepsAreRead` / `AKindChangeIsADeleteAndAnAdd` / `DotNetCoreCliTestIsADotnetCommand` / `VsTestTaskFilterIsAFilter`
 - Commands: `ContinuationLinesJoin` / `CommentLinesAreSkipped` / `SegmentsSplitOnOperators` / `QuotedOperatorsDontSplit` / `EnvPrefixesAreSkipped` / `ProgramsMatchByLastPathSegment` / `CaptureIsTransparent` / `MavenNeedsATestGoal` / `AnUnknownRunnerIsNotAGate`
-- Pairing: `SameJobAndCommandPairFirst` / `AChangedCommandPairsByJobAndRunner` / `ARenamedJobPairsByCommand` / `AStepMovedToAnotherFilePairs` / `AStepMovedToANightlyOnlyWorkflowIsRemoved` / `ASecondTestCommandInAStepIsCompared` / `AnUnpairedBaseStepIsRemoved` / `ANewStepIsNeverCompared` / `AWorkflowRenamedOutOfItsFolderRemovesItsSteps` / `ADeletedWorkflowRemovesItsSteps`
-- Signals: one test per row of §5.5's tables (`ContinueOnErrorOnAStepFires`, `ContinueOnErrorOnTheJobFires`, `AJobTrueIsNotHiddenByAStepFalse`, `AnExpressionCountsAsAllowed`, `LiteralFalseDoesNotFire`, `AllowFailureExitCodesFires`, `OrTrueFires`, `SetPlusEFires`, `ExitZeroAfterTheTestFires`, `IfFalseFires`, `WhenManualFires`, `EveryRuleNeverFires`, `EnabledFalseFires`, `AnAddedFilterFires`, `AChangedFilterIsMediumWithCeilingInfo`, `ARemovedFilterIsSilent`, one per skip and ignore flag) / `ANonTestStepNeverFires` / `XpingCheckIsAGate` / `AWeakeningAlreadyOnBaseIsSilent` / `PrTriggerRemovedFires` / `APrNoneFires`
-- Test config and build: one per row of §6 and §7 / `ADtdIsRefused` / `TheLastDuplicateCounts` / `ATimeoutRaisedFires` / `ATimeoutSetToZeroFires` / `ATimeoutLoweredIsSilent` / `ATimeoutAddedWhereNoneWasIsSilent` / `AThresholdComponentLoweredFires` / `AThresholdRaisedIsSilent` / `ACsprojDeletedIsNotCompared` / `ARemovedTestProjectFires` / `AProjectMovedToAnotherChangedSolutionIsSilent` / `ARenamedProjectFolderIsSilent` / `ADeletedProjectIsXP003s` / `ANonTestProjectRemovedIsSilent` / `AnAddedRunsettingsFilterFires`
+- Pairing: `SameJobAndCommandPairFirst` / `AChangedCommandPairsByJobAndRunner` / `AnInsertedStepDoesNotTakeAnEditedStepsPair` / `PassFourGoesByPath` / `ARenamedJobPairsByCommand` / `AStepMovedToAnotherFilePairs` / `AStepMovedToANightlyOnlyWorkflowIsRemoved` / `ASecondTestCommandInAStepIsCompared` / `AnUnpairedBaseStepIsRemoved` / `ANewStepIsNeverCompared` / `AWorkflowRenamedOutOfItsFolderRemovesItsSteps` / `ADeletedWorkflowRemovesItsSteps`
+- Signals: one test per row of §5.5's tables (`ContinueOnErrorOnAStepFires`, `ContinueOnErrorOnTheJobFires`, `AJobTrueIsNotHiddenByAStepFalse`, `AnExpressionCountsAsAllowed`, `LiteralFalseDoesNotFire`, `AllowFailureExitCodesFires`, `AllowFailureInARulesEntryFires`, `OrTrueFires`, `SetPlusEFires`, `APipeWithoutPipefailFires`, `APipeAfterSetPipefailIsSilent`, `AGitLabPipeIsSilent`, `ExitZeroAfterTheTestFires`, `IfFalseFires`, `WhenManualFires`, `EveryRuleNeverFires`, `EnabledFalseFires`, `AnAddedFilterFires`, `AChangedFilterIsMediumWithCeilingInfo`, `ARemovedFilterIsSilent`, one per skip and ignore flag, `ASkipFlagSetToFalseIsSilent`) / `ANonTestStepNeverFires` / `XpingCheckIsAGate` / `AWeakeningAlreadyOnBaseIsSilent` / `PrTriggerRemovedFires` / `APrNoneFires`
+- Test config and build: one per row of §6 and §7 / `ADtdIsRefused` / `TheLastDuplicateCounts` / `ATimeoutRaisedFires` / `ATimeoutSetToZeroFires` / `ATimeoutLoweredIsSilent` / `ATimeoutAddedWhereNoneWasIsSilent` / `AThresholdComponentLoweredFires` / `AThresholdRaisedIsSilent` / `ACsprojDeletedIsNotCompared` / `AnAddedCsprojIsNotCompared` / `MapNotRunnableToFailedDefaultsToTrue` / `ARemovedTestProjectFires` / `AProjectMovedToAnotherChangedSolutionIsSilent` / `ARenamedProjectFolderIsSilent` / `ADeletedProjectIsXP003s` / `ANonTestProjectRemovedIsSilent` / `AnAddedRunsettingsFilterFires`
 - `.xping.yml`: `ALoweredRuleFires` / `ALoweredDefaultIsOneFindingWithAnItemPerRule` / `AnOverrideThatLowersFiresWithItsScope` / `ARemovedRaisingOverrideFiresOnBase` / `AnAgentsLoweringSaysAgentPRs` / `ARaisedPolicyIsSilent` / `ALockedRuleIsNeverCompared` / `AMissingBaseIsTheDefaults` / `ADeletedConfigIsComparedWithTheDefaults` / `AnInvalidBaseIsNotCompared` / `ANewPathSuppressionFires` / `ANewTestSuppressionIsSilent` / `AReasonEditIsSilent` / `ARemovedTestsGlobFires` / `ASnapshotGlobOverTestsFires` / `ProductionGlobsAreNotCompared` / `WitnessesMatchTheirGlob`
 - Sides: `AHeadThatNoLongerParsesWithGatesOnBaseIsUnreadable` / `AnUnreadableBaseIsSilent` / `AnOmittedHeadIsUnreadable`
 - Finding: `IdenticalLinesInOneFileAreOneFinding` / `TheIdHasNoLineNumber` / `ABaseAnchorCarriesTheHeadPath` / `MoreItemsAddTheSuffix` / `SourceTextIsQuoted` (backticks and control characters in a command)
