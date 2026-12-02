@@ -89,7 +89,7 @@ public sealed record SlowdownExclusions(IReadOnlySet<string> DeclarationKeys, IR
 ```
 
 - **One capture for every writer.** The SDK (Spec 061), `capture` (Spec 080) and the CLI's provider readers (Spec 008) all call `EnvironmentCapture`. Spec 008 §9 lets a session file's own environment win, because its writer ran in the job. That only works if every writer builds the same key from the same variables. So the job and runner rules live in `Xping.Session`, which the SDK references, not in the provider projects. Every key part comes from provider variables where the provider has them (§4.2), so an x64 test host under emulation and a native CLI in one job agree.
-- **When the SDK and the CLI pick different providers** (several markers set and `--provider` chosen), the SDK's session has another `run.provider` or none, and Spec 022 §7.1 doesn't select it in CI (XPD034 or XPD035). So a key built for the wrong provider never reaches history.
+- **When the SDK and the CLI pick different providers** (several markers set and `--provider` chosen), the SDK's session has another `run.provider` or none. With another provider, Spec 022 §7.1 doesn't select it (XPD034). With none, its environment has no job and takes the context's (§7.1). Either way a key built without the job never reaches history. `DetectProvider` reads the marker variables of Spec 008 §4; a test keeps it in step with the adapters' `IsActive`.
 - `ProviderStamping.Environment` (Spec 008 §9) becomes `EnvironmentCapture.Build(context.Job, context.Runner, host)` plus `EnvironmentKey.WithOverride`; with no context, `Build(null, null, host)`. `ProviderContext.Job` and `.Runner` are filled by `ReadJob` and `ReadRunner`. `RunnerFacts` and `HostFacts` move to `Xping.Session` with it.
 - `EnvironmentKey.Rebuild` is deleted. Nothing rebuilds a stored key (Spec 001 §1). A key is built in `Capture`, and again only by `WithOverride` when `--env` sets the leg (§7).
 
@@ -128,7 +128,7 @@ Not captured, on purpose:
 
 ### 4.3 Local runs
 
-No CI provider (Spec 008 §3.2: no context): only host facts, so a laptop's key is `macos-arm64`. It never equals a CI key, so local runs never land in a CI baseline. Which CI environment `check --local` compares a local run with is Spec 039's.
+No CI provider (Spec 008 §3.2: no context): only host facts, so a laptop's key is `macos-arm64`. It never equals a CI key with a job, and a host-only session read in CI takes the context's environment (§7.1), so local runs never land in a CI baseline. Which CI environment `check --local` compares a local run with is Spec 039's.
 
 ## 5. Job identity
 
@@ -145,7 +145,7 @@ The job name says which job of which pipeline ran the tests; the leg says which 
 `CI_JOB_NAME` holds both the job and its place in a `parallel` set:
 
 1. **Shard suffix.** When `CI_NODE_INDEX` and `CI_NODE_TOTAL` are set and the name ends with ` <CI_NODE_INDEX>/<CI_NODE_TOTAL>` (`test 2/3`), that suffix is removed. Only that exact suffix: a job someone named `build 1/2` without `parallel` keeps its name.
-2. **Matrix suffix.** When the name ends with ` [<values>]`, optionally preceded by `:` (`rspec: [2.7, mysql]` †, the form `parallel: matrix` writes), the text inside the brackets is `job.matrixLeg` (`2.7, mysql`) and the rest, trimmed, is `job.name` (`rspec`). A job someone named `deploy [prod]` is read as job `deploy`, leg `prod`; both are in the key either way, so nothing merges.
+2. **Matrix suffix.** When the name ends with ` [<values>]`, optionally preceded by `:` (`rspec: [2.7, mysql]` †, the form `parallel: matrix` writes), the text inside the brackets is `job.matrixLeg` (`2.7, mysql`) and the rest, trimmed, is `job.name` (`rspec`). A job someone named `deploy [prod]` is read as job `deploy`, leg `prod`; both are in the key either way, so parsing merges nothing.
 3. Otherwise the name is `job.name` and there is no leg.
 
 One `.gitlab-ci.yml` per project, so the job name needs no pipeline prefix. Child pipelines that reuse a job name share a key; `--env` separates them.
@@ -182,8 +182,8 @@ The key is a list of segments joined by `/`, in this order, each present only wh
 | GitHub self-hosted Arm64 Linux, same job | `linux-arm64/job:ci.yml:test` |
 | GitLab, job `rspec: [2.7, mysql]` | `linux-x64/job:rspec/leg:2.7, mysql` |
 | GitLab shard `test 2/3` | `linux-x64/job:test` (every shard) |
-| GitHub matrix job with `--env "windows-pg16"` on `windows-latest` | `windows-x64/image:win22/job:ci.yml:test/leg:windows-pg16` |
-| Azure Pipelines, pipeline `CI`, no stages, job `Test`, matrix leg `windows_net8` | `windows-x64/image:win22/job:CI:Test/leg:windows_net8` |
+| GitHub matrix job with `--env "windows-pg16"` on `windows-2022` | `windows-x64/image:win22/job:ci.yml:test/leg:windows-pg16` |
+| Azure Pipelines, pipeline `CI`, no stages, job `Test`, matrix leg `windows_net8`, `windows-2022` agent | `windows-x64/image:win22/job:CI:Test/leg:windows_net8` |
 | A laptop | `macos-arm64` |
 
 - **The format is part of the stored value, not a parse target.** Readers compare keys ordinally (Spec 023 §5.2, Spec 006 §2) and never split them. A later change to this algorithm is a new key: the old one is never rewritten (Spec 001 §1), and that environment starts new baselines. The interim key of Spec 001 §3.3 is replaced outright; dev histories are reset, not migrated.
@@ -194,8 +194,14 @@ The key is a list of segments joined by `/`, in this order, each present only wh
 - Why the leg and not the whole key: a whole-key override drops the runner class. A job moved from `ubuntu-latest` to `windows-latest`, or to a new image, would keep its key and compare Windows durations with Linux baselines; two jobs passing the same matrix values would share one. With the leg, `--env` still always wins over the automatic leg (Q4), and nothing else is lost.
 - The value is trimmed. Blank is no override: the key is built as usual. A value longer than 256 UTF-16 code units or with a character below U+0020 or equal to U+007F is a usage error: XPD009, exit 64, checked before anything runs. Otherwise it is escaped like any part (§6).
 - The value `init` writes on a GitHub matrix job is every matrix dimension except a shard dimension, for example `--env "${{ matrix.os }}-${{ matrix.db }}"`. Spec 043 owns the template and how it recognizes a shard dimension.
-- `--env` applies to the context's environment (JUnit, TRX) and to a session file's own environment when its `job.name` equals the context's (absent equals absent): the sessions this job wrote, such as the SDK's, which can't see `--env`. A session from another job (legs uploading their `.xping/` to one fan-in job, Spec 008 §9) keeps its own leg and key, so one `--env` never relabels several legs. On GitHub, then, the leg must be passed in the job that ran the tests.
+- `--env` applies to the context's environment (JUnit, TRX) and to a session file's own environment when it was written in this job: its `job.name`, `job.matrixLeg` (as captured) and `runner.name` all equal the context's, absent equal to absent. That covers the SDK's sessions, which can't see `--env`. A session from another job or leg (legs uploading their `.xping/` to one fan-in job, Spec 008 §9; another leg's leftovers in an uncleaned self-hosted workspace) keeps its own leg and key, so one `--env` never relabels another leg. On GitHub, then, the leg must be passed in the job that ran the tests.
+- Stamping needs no extra input: `ImportContext.Environment` already carries the override. When its `keySource` is `override`, `SessionStamping` copies its `job.matrixLeg` into a matching file environment and rebuilds that file's key with `WithOverride`.
+- The same `--env` on two legs of one job (a shared template passing a constant) merges them: the user's explicit leg replaces the provider's. Accepted; it is what `--env` is for.
 - On GitHub, matrix legs without `--env` share a key. Spec 023 §5.5 keeps their same-slot results apart (XPD038, which names `--env`), and Spec 006 §5.4 makes the second leg's run file `AlreadyExists`, which Spec 040 reports. No extra warning here: the provider gives nothing to detect a matrix by.
+
+### 7.1 Session files without a job, in CI
+
+A session file whose environment has no `job.name` was written where its writer saw no provider: an SDK that found none or several markers (§3), or a container step without the job's variables (Spec 008 §15). Its key is host facts only (`linux-x64`), the same as a laptop's. When such a file is read in CI and selected (Spec 022 §7.1, including the run-less XPD035 case), its environment is replaced whole by the context's, `--env` included: it was read in this job, which is the best fact there is, and a host-only key must never reach CI history. Spec 008 §9's "the file's environment wins" applies only to files with a job.
 
 ## 8. Multi-targeting
 
@@ -226,7 +232,7 @@ Q4 counts only tests whose code isn't in the diff: a changed test may be slower 
 
 A test is excluded when `IdentityKeys.DeclarationKey(test.Key)` is in `DeclarationKeys`, or its first attempt's `identity.source.file` is in `Paths`. A test whose source file is unknown and that Spec 017 didn't match is eligible: one changed test among 30 or more barely moves a median.
 
-`From` returns `null` when either input is `null` (Spec 011 or 017 couldn't run), and `Compute` then gives no factor at all: without the diff, a PR's own slower tests would count as a slow runner. Runs without a diff base pass `SlowdownExclusions.None`.
+`From` returns `null` when either input is `null` (no diff base, or Spec 011 or 017 couldn't run), and `Compute` then gives no factor at all: without the diff, a PR's own slower tests would count as a slow runner. XP002 needs a diff to fire, so it loses nothing. `SlowdownExclusions.None` is for callers that know there is no diff (tests, later tools).
 
 Production code in the diff excludes nothing: which tests call it is unknown without coverage. A PR that slows shared code slows unrelated tests too and reads as a slow runner. Spec 029 words that case as "suite-wide slowdown: slow runner or shared code changed", never "re-run" (breakdown risk).
 
@@ -280,11 +286,11 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 - `GitHubJobsAreQualifiedByTheirWorkflowFile` / `APullRequestAndAPushShareTheJobName` / `ABranchWithAnAtSignKeepsTheJobName` / `WithoutAWorkflowRefTheWorkflowNameIsUsed`
 - `AGitLabShardSuffixIsDropped` / `ANameEndingLikeAShardWithoutParallelIsKept` / `AGitLabMatrixSuffixIsTheLeg`
 - `AnAzureMatrixJobNameIsTheLeg` / `AnAzureParallelSliceIsNoLeg` / `TheDefaultStageIsLeftOut`
-- `ABlankOverrideBuildsTheKey` / `EnvLeavesOtherJobsSessionsAlone` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
+- `ABlankOverrideBuildsTheKey` / `EnvLeavesOtherJobsSessionsAlone` / `EnvLeavesAnotherLegsLeftoversAlone` / `AJoblessFileInCiTakesTheContextsEnvironment` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
 - `HostFactsMapEveryKnownValue` (from injected OS and architecture values; unknown ones are absent)
 
 **`Xping.Core.Tests/Statistics`**
-- `AUniformly17TimesSlowerRunIs17` / `FewerThan30EligibleTestsGiveNoFactor`
+- `AUniformlySlowerRunGivesItsRatio` (every test 1.7× its median → 1.7) / `FewerThan30EligibleTestsGiveNoFactor`
 - `ChangedTestsAreExcluded` / `TestsInChangedFilesAreExcluded` / `ProductionChangesExcludeNothing`
 - `RetriedFailedAndIndistinctTestsAreNotEligible` / `FlakySamplesAreNotPartOfTheBaseline` / `TooFewSamplesOrATinyMedianAreNotEligible`
 - `OnlyTheNewestRunAttemptCounts` / `BaselinesAreLookedUpPerTarget`
@@ -340,6 +346,7 @@ No new package, no new exit code, no new diagnostic code.
 - **Spec 008** allowed the Azure DevOps pool from the API. Key parts never come from the API (§4.2); Spec 008 §4 updated.
 - **Spec 001 §3.3 and §7** described the interim key and rebuilt auto keys on stamping. §3.3 now points here, and §7's stamping and session-id bullets follow `Capture` and `WithOverride`; Spec 001 updated.
 - **Spec 025, Spec 004 §7.4 and Spec 006 §13** gave the slowdown factor to Spec 025; the breakdown gave it to Spec 024. It is this spec's (§9): it needs the diff and the assembled run, which Spec 025's per-test functions don't take. Specs 004, 006 and the breakdown's Spec 025 updated.
+- **Spec 022 §15** said the SDK's provider detection is separate code that may drift. It is `EnvironmentCapture.DetectProvider` now, shared with nothing in the CLI but kept in step by a test (§3); and a jobless file read in CI takes the context's environment (§7.1). Spec 022 updated.
 - **Spec 061** didn't say how the SDK builds its environment. It calls `EnvironmentCapture` (§3); the breakdown's Spec 061 scope and dependencies updated.
 - **Breakdown dependencies** listed 001, 008, 011. The factor also needs 004 (`IBaselineSource`), 006 (the window), 017 (changed tests) and 023 (`EnvironmentRun`). Updated.
 

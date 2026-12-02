@@ -956,7 +956,7 @@ Record where tests ran, so baselines are per environment and the slow-runner ver
 - In: the runner slowdown factor (Q4, decided), `RunnerSlowdown` in `Xping.Core`: the median, over this run's eligible tests, of duration ÷ the test's window median of `pass` samples in the same key and target. Per runner group (runner name) within the environment, so one slow shard isn't averaged away where runner names differ. Eligible: one passing attempt in the newest run attempt, not indistinct, at least 10 such samples with a median of at least 5 ms, not a changed test (Spec 017) and not in a changed file (Spec 011). At least 30 eligible tests, else no factor; no factor when the diff is unknown. No benchmark probe in v1. Owned here, not by Spec 025.
 - Detailed spec: [`core/024-environment-key.md`](core/024-environment-key.md).
 - Out: the other provider fields and verifying the unconfirmed variables (008, 047–049); other statistics (Spec 025); verdict wording (Spec 029); which CI environment `check --local` compares with (Spec 039); the `--env` template and shard-dimension detection in `init` (Spec 043).
-- Starting point: `Xping.Session/Models/Environments/EnvironmentKey`, `EnvironmentDetector`.
+- Starting point: `Xping.Session/Models/Environments/EnvironmentKey`; Spec 008's readers.
 
 ### Dependencies
 001, 004 (`IBaselineSource`), 006 (the window), 008, 011 (changed files), 017 (changed tests), 023 (`EnvironmentRun`).
@@ -980,6 +980,9 @@ M
 - A PR that slows shared code (a DB layer) slows unrelated tests too and looks like a slow runner. Spec 029 words this case as "suite-wide slowdown", not "re-run".
 - On GitHub, matrix jobs without `--env` merge legs. `init` must write it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
 - Two callers of one reusable GitHub workflow may share a key; `--env` separates them. Renaming a workflow, pipeline or job starts new baselines.
+
+### Why separate
+Shared by `capture`, `record`, `check`, backfill and the SDK; small and testable with env fixtures.
 
 ## Spec 025: Baseline Statistics & Confidence
 
