@@ -703,19 +703,24 @@ Heuristic-heavy extraction, tuned on its own; XP004 depends only on it and Spec 
 Pair old and new versions of each test across a diff so rules compare like with like, and moves/renames/splits don't read as removals (pre-spec §11.2).
 
 ### Scope
-- In: pair by fingerprint first, then by FQN, then by body similarity (Q11, decided); classify each pair: unchanged, modified, renamed, moved, split, merged, added, deleted. Flag "production code changed in the same diff" per test (by SUT and by file set).
-- In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the second-best candidate; otherwise the result is "ambiguous": no pair (the tests count as deleted + added) and no XP007. Tests in one class are often near-copies, so precision comes first.
-- In: every pair and every rejected candidate carries its score in the output, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
-- In: language-neutral — works only on Spec 003 facts.
-- In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is "disabled", not "deleted", and only XP003 reads a disabled test, paired or not.
-- Out: fingerprint integrity findings (Spec 033) — but it emits the facts they need (pairs with name and fingerprint changes, scores).
+- Detailed spec: [`core/017-test-change-matcher.md`](core/017-test-change-matcher.md).
+- In: pair by fingerprint first (one test per side with that value), then by FQN, then by body similarity (Q11, decided); classify each test: unchanged, modified, renamed, moved, split, merged, added, deleted. "Unchanged" means equal facts apart from spans and source text, so a new skip or timeout on the same body is "modified".
+- In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the runner-up on either side (runner-ups from every test of the language, paired or not); otherwise the result is "ambiguous": no pair (the tests count as deleted + added, each naming the other) and no XP007. Tests in one class are often near-copies, so precision comes first. Scores compare as exact fractions.
+- In: split and merge, after one-to-one pairing: by shingle containment, with the same 0.8 and 0.1, only when there are at least two pieces and the pieces account for the lost or gained content. One `TestChange` per piece; a group finding goes on the split's primary change. "Paired" in every diff rule means any change with both versions, split and merged included. Never a second way for two single tests to pair.
+- In: every pair carries how it was made (`fingerprint | name | body | containment`) and its score; the best candidate of every unpaired test is in the output with its score and runner-up, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
+- In: name stage includes the same method name in the same file (C# in v1, with a body score ≥ 0.8), so a class or namespace rename isn't left to body pairing. Disabled tests never take part in split or merge. No body pairing, split or merge in a language with an unanalyzed file.
+- In: language-neutral — works only on Spec 003 facts. Tests never pair across languages.
+- In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is a pair with `disabled` on its new side, never "deleted", and only XP003 reads a disabled test, paired or not.
+- In: a cap on candidate pairs per language; over it, the language is treated as unanalyzed: none of its tests gets a change (XPD028).
+- Out: the "class under test changed" flag (Spec 018, Q17); fingerprint integrity findings (Spec 033) — but it emits the facts they need (how each pair was made, scores, ambiguous candidates).
 
 ### Dependencies
-003, 011.
+003, 004, 011.
 
 ### Architectural decisions
 - Why shingles: immune to reformatting, unlike line diffs (git's rename detection); stricter than comparing syntax-tree shapes, which would make all arrange/act/assert tests look alike.
-- How split/merge are represented (one-to-many pairs).
+- Split/merge (decided in the spec file): one `TestChange` per piece, sharing `Old` (split) or `New` (merge); rules compare the group.
+- Disabled is a state of a version, not a kind (decided in the spec file).
 
 ### Complexity
 M
@@ -724,9 +729,12 @@ M
 - Fixtures: rename in place, move to another file, split one test into two, merge, delete + add with the same body; each classified correctly.
 - A class of near-copy tests where one is deleted and one renamed: the renamed one pairs, the deleted one stays deleted; when two candidates score within 0.1, the result is "ambiguous".
 - Reformatting a test (whitespace, line breaks, comments) leaves its score at 1.0.
+- A copy-pasted new test next to its unchanged original is not a split; a deleted near-copy next to a grown test is not a merge.
+- The result doesn't depend on the order of files or tests.
 
 ### Risks
 - Similarity heuristics on large refactors produce wrong pairs → false XP001. Measured in the dataset study (Spec 065).
+- Facts folded into a parameterized test read as deletions (XP003).
 
 ### Why separate
 Central to precision for all diff rules, and fully testable without Roslyn.
@@ -1086,7 +1094,7 @@ Knowledge per runner that grows over time. A pure function, tested with goldens 
 The headline rule: flag tests that check less than before.
 
 ### Scope
-- In: per paired test: assertion count drop, assertion weakened: on the same subject, a drop of one level or more (Spec 003), or a numeric parameter loosened past a ratio (tolerance, precision, call counts), assertion inside swallowed exception, whole-test assertion removal. Message names the removed assertion. History improvement: none required.
+- In: per paired test (a split or merge compared as a group, Spec 017 §9): assertion count drop, assertion weakened: on the same subject, a drop of one level or more (Spec 003), or a numeric parameter loosened past a ratio (tolerance, precision, call counts), assertion inside swallowed exception, whole-test assertion removal. Message names the removed assertion. History improvement: none required.
 - In: assertions on subjects that can't be paired fall back to counting per test.
 - Out: moves/renames (handled upstream by Spec 017).
 - Out: "expected value changed, same strength" (`Equal(42.50m, fee)` → `Equal(40.00m, fee)`) and updated snapshot files (`.verified.txt`). That is XP009 (Spec 085, Q17).
@@ -1147,7 +1155,7 @@ Independent rule; its history half can ship later than its detection half.
 Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
-- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
+- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017; merge sources are not deleted, and an ambiguous deletion names its candidates), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
 - In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
 - In: `--local` uses commit messages only; ADO without a token has no PR text.
 
@@ -1247,7 +1255,7 @@ Different input (results + history, little diff), different output (verdict), di
 Keep fingerprints trustworthy: duplicated, changed, missing (pre-spec §7).
 
 ### Scope
-- In: XP006 duplicate fingerprint, XP007 fingerprint changed (Q11): same name and a new fingerprint fires always; a renamed test with a new fingerprint fires when Spec 017 pairs it by body similarity. Exception: if the old fingerprint still exists elsewhere in the repo, it is a fix for a duplicate (XP006), reported as info. XP008 test without fingerprint (info level by default).
+- In: XP006 duplicate fingerprint, XP007 fingerprint changed (Q11): same name and a new fingerprint fires always; a renamed test with a new fingerprint fires when Spec 017 pairs it by body similarity or by method name after a class rename (`PairedBy: body` or `name`; never `containment`: a split part or merge source is new and may have a new fingerprint). Exception: if the old fingerprint still exists elsewhere in the repo, it is a fix for a duplicate (XP006), reported as info. XP008 test without fingerprint (info level by default).
 - In: diff scope (Q1). XP006 fires only when a test in the diff takes part in the duplicate. XP008 fires only for tests added or changed in the diff. Pre-existing problems in untouched tests stay silent in PRs.
 - In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the checked-out head (`--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a fingerprint marker (Spec 002 §6.2: a `[TestFingerprint]` attribute or an `// xping:fp` comment directly above a test), not in other comments or strings. The same lookup serves XP006 and the XP007 duplicate-fix exception.
 - Out: the codemod (Spec 042).
