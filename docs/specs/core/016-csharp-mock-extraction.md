@@ -294,9 +294,9 @@ The test's declaring class, or the nearest enclosing class, whose name ends with
 The calls the test acts through:
 
 1. For each assertion of §8.1, the first invocation its trace (§8.2) reaches; for each assertion with aspect `throws`, the throwing call (Spec 013 §8.3) when it is an invocation. So `var fee = calc.Calculate(order); Assert.Equal(42.50m, fee);` acts through `calc.Calculate(order)`, and `Assert.Throws<T>(() => sut.Pay(x))` through `sut.Pay(x)`.
-2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, construction or factory call. So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
+2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, or a bare construction or factory call (an invocation on one, `new FeeCalculator(t).Calculate(o);`, counts). So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
 
-The call's receiver chain is followed to its leftmost name, through the names of §8.2: `importer.ImportAsync(…).WaitAsync(…)` runs on `importer`. A chain that ends at an object creation runs on that construction: `new FeeCalculator(table).Calculate(order)`. Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
+The call's receiver chain is followed to its leftmost name, through the names of §8.2: `importer.ImportAsync(…).WaitAsync(…)` runs on `importer`. A chain that ends at a construction of §7 runs on it: `new FeeCalculator(table).Calculate(order)`, `fixture.Create<FeeCalculator>().Calculate(order)`. Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
 
 Every construction an acting call runs on, directly or through its holder, is written with `actedOn: true` (Spec 003 §3.5). Spec 031's "real replaced by mock" reads it (§7.1): the guess writes one winner or none, and that signal must not depend on it.
 
@@ -435,7 +435,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 - **Spec 003 didn't say which assertions get a `valueOrigin`.** Every one with a `value` or `count` subject; none for `throws`, `calls` or no subject (§8.1). Spec 003 §3.3 updated, and one `catalog` assertion corrected (§11.2).
 - **The hand-written class-under-test guesses disagreed with each other**: `Default_HasRules` guesses from the name alone, `ReceiptTests` and `TaxTableTests` don't, and `Find_KnownName_ReturnsTheRule` skips an acting call. One rule (§9), fixture corrections in §11.2.
 - **Dependencies.** The breakdown listed 003, 012, 013, 009. The trace reuses Spec 014's name lookup; breakdown dependencies and stream A updated (value origin needs Spec 013 merged, so it is phase 2).
-- **Spec 031 needs the construction an acting call runs on**, which the guess doesn't record (it writes one winner or none). Constructions gain `actedOn` (§9.3), and a receiver chain that ends at an object creation acts on it. Spec 003 §3.5 updated.
+- **Spec 031 needs the construction an acting call runs on**, which the guess doesn't record (it writes one winner or none). Constructions gain `actedOn` (§9.3), and a receiver chain that ends at a construction (`new` or factory) acts on it. Spec 003 §3.5 updated.
 - **Nobody owned the type-matching rule** Q10 decided. It is `TypeNames` in `Xping.Core` (§9.5), so Spec 031 and the tree-sitter analyzers use the same one; breakdown's Spec 031 entry points here.
 
 ## 17. Implementation phases

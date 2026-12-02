@@ -696,7 +696,7 @@ M
 - Without semantics, same-named types in different namespaces confuse type matching.
 
 ### Why separate
-Heuristic-heavy extraction, tuned on its own; XP004 depends only on it and Spec 017.
+Heuristic-heavy extraction, tuned on its own; XP004 reads only its facts, through Spec 017's pairs.
 
 ## Spec 017: Test Change Matcher
 
