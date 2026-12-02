@@ -1179,7 +1179,7 @@ Flag tests that stop testing the real class: it was replaced by a mock, or the t
 
 ### Scope
 - In, **high confidence** (fires at its policy level):
-  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and the new version mocks `X` or its interface instead.
+  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and acts on it (an acting call, Spec 016 §9.3), and the new version mocks `X` or its interface instead. A construction only passed into another is a dependency: mocking it doesn't fire.
   - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin).
 - In, **medium confidence** (info by default): a new test whose mocked type matches the class guessed from names or construction; partial mocks of that class.
 - In: every type comparison uses `TypeNames.Matches` (Spec 016 §9.5): exact, or with an `I` prefix, never a substring.
