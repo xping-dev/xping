@@ -1427,15 +1427,15 @@ Show results on the CI run or MR page without a write token, so they are visible
 - In, per provider (Q5, decided):
   - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
-  - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
+  - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), written on every MR pipeline except for an error result. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
 - In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), written only with `--output` (Spec 034 §10): otherwise stdout already carries the text report, or must carry only the JSON. Its body is Spec 034's `TextReport.Write`.
 - In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short; it links the rule page once Spec 046 has a URL. The full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 - Starting point: the Markdown dialects and `MarkdownText` (escaping, mention and link neutralization) in `Xping.Reporters/Markdown`, from Spec 035 §7 and §11.
-- Detailed spec: [`user-facing/036-ci-summary-reporter.md`](user-facing/036-ci-summary-reporter.md). `JobSummaryReporter` runs in the `posting` stage after the comment. GitHub and Azure DevOps get Spec 035's body (same builder, moved to an internal `MarkdownReport`), without the marker, naming the PR, always written (clean and error too). Targets come from env through `ICiProviderAdapter.ReadSummaryTarget`: `GITHUB_STEP_SUMMARY` (appended), `AGENT_TEMPDIRECTORY/xping/Xping.md` with `##vso[task.uploadsummary]` on stderr, `CI_PROJECT_DIR/xping-code-quality.json`. Code Quality: one entry per finding with a location (none on error, `[]` when clean), suppressed left out, `fingerprint` = finding ID, description as plain text with mentions broken. The log section is written after the `--format` reporter, collapsed on every provider. `TerminalText.Printable` breaks `##[` and `##vso[` in every value. A write failure is XPD051 `SummaryNotWritten` (warning).
+- Detailed spec: [`user-facing/036-ci-summary-reporter.md`](user-facing/036-ci-summary-reporter.md). `JobSummaryReporter` runs in the `posting` stage after the comment. GitHub and Azure DevOps get Spec 035's body (same builder, moved to an internal `MarkdownReport`), without the marker, naming the PR, always written (clean and error too). Targets come from env through `ICiProviderAdapter.ReadSummaryTarget`: `GITHUB_STEP_SUMMARY` (appended), `AGENT_TEMPDIRECTORY/xping/<pid>/Xping.md` with `##vso[task.uploadsummary]` on stderr, `CI_PROJECT_DIR/xping-code-quality.json`. Code Quality, on MR pipelines only: one entry per finding with a location (none on error, `[]` when clean), suppressed left out, `fingerprint` = finding ID, description as plain text with mentions broken. The log section is written after the `--format` reporter, collapsed on every provider. `TerminalText.Printable` breaks `##[`, `##vso[` and a leading `::` in every value, and every stderr line goes through one printer. A write failure is XPD051 `SummaryNotWritten` (warning).
 
 ### Dependencies
-004, 007, 008, 034 (log text).
+004, 007, 008, 034 (log text), 035 (Markdown body).
 
 ### Architectural decisions
 - Map Xping policy levels to Code Quality severities (block → `critical`, warn → `minor`, info → `info`).
@@ -1497,7 +1497,7 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - In: the CI summary (Spec 036's `JobSummaryReporter`) runs in the `posting` stage after the comment, whenever a provider context exists; its XPD051 goes into the result. With `--output`, Spec 036's log section is written after the `--format` reporter, from the final result.
 
 ### Dependencies
-008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional.
+008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional; summary 036.
 
 ### Architectural decisions
 - Failure of one input (e.g. history fetch) degrades, never fails the check. Only invalid user input → exit 2.
@@ -1562,7 +1562,7 @@ Append a default-branch run to history.
 - Starting point: `RecordCommand` stub.
 
 ### Dependencies
-006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026.
+006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026; 036 (empty Code Quality report on GitLab).
 
 ### Complexity
 S
