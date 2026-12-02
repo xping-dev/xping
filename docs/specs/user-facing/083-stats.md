@@ -69,9 +69,9 @@ One `StatsPipeline.RunAsync` call, in this order. The first stage that ends in a
 
 ### 4.3 Read
 
-1. `HistoryView.LoadAsync(snapshot, new HistoryReadOptions(window) { DeclarationKeys = null }, ct)`: every shard and every pending run, folded in memory (Spec 006 §9.1). This is the slow read Spec 006 §12.1 measured (8.5 s at 5 000 tests × 3 environments). There is no budget: `stats` is ad hoc.
+1. `HistoryView.LoadAsync(snapshot, new HistoryReadOptions { Window = window }, ct)` (`DeclarationKeys` left null): every shard and every pending run, folded in memory (Spec 006 §9.1). This is the slow read Spec 006 §12.1 measured (8.5 s at 5 000 tests × 3 environments). There is no budget: `stats` is ad hoc.
 2. The view's history-level diagnostics: XPD014 (a newer major), or XPD013 on `meta.json` or `state.json`, mean no history. They are printed, then XPD071 (``History on `origin/<ref>` can't be read; no totals printed.``), exit 2.
-3. Change files: `snapshot.List("changes/")`, then one `ReadManyAsync`, then `HistoryJson.ReadChange` on each (§5.3).
+3. Change files: `snapshot.List("changes/")` (every shard folder), then one `ReadManyAsync`, then `HistoryJson.ReadChange` on each (§5.3).
 4. A file skipped for bad content (an invalid run file, shard or change file) is one XPD013 warning, as Spec 006 §9.3. The totals leave it out and count it in `skippedFiles`.
 
 ### 4.4 Totals
@@ -107,17 +107,17 @@ Tests         5012 in 3 environments
 Changes       412 analyzed, 9 with findings (2026-03-10 to 2026-12-01)
 
 Findings on analyzed changes:
-  XP001  Assertion removed     6, 1 suppressed
-  XP003  Test skipped          4
-  XP009  Expectation changed  11
+  XP001  Assertion removed or weakened       6, 1 suppressed
+  XP003  Test skipped, disabled or deleted   4
+  XP009  Expected value changed             11
 
 xping 2.0.0. Totals only: no repository, branch, test, file or user names. Nothing was sent anywhere.
 ```
 
 - Labels are padded to 14 characters. In the findings table the rule title is padded to the longest title, and the count is right-aligned. `, <n> suppressed` is left out when zero.
-- The failed-first-time rate is `(flaky + failed) / test results` (Spec 025's first-attempt measure).
+- The failed-first-time rate is `(flaky + failed) / test results` (Spec 025's first-attempt measure). With zero test results the line is `Test results  0` with no counts and no rate.
 - The title is the catalog's (`RuleCatalog`). A rule ID the catalog doesn't know (written by a newer CLI) is shown without a title.
-- Empty states: `History       no runs recorded yet`; `, last compacted` left out when never compacted; `Changes       none analyzed yet` and no findings table; `Findings on analyzed changes: none.` when changes have none.
+- Empty states: `History       no runs recorded yet`; `Runs          0 recorded`; `Tests         0 in 0 environments`; `, last compacted` left out when never compacted; `Changes       none analyzed yet` and no findings table; `Findings on analyzed changes: none.` when changes have none.
 - With skipped files, one more line after `Changes`: `Skipped       2 unreadable history files (warnings on stderr)`.
 
 **JSON** (`schema/stats.schema.json`, `$id` `urn:xping:schema:stats:v1`, version 1.0), written as Spec 034 §3 writes JSON (UTF-8 to stdout's stream, or `--output`):
@@ -153,7 +153,7 @@ PR checks write no history, so their findings can't be counted. `record` runs on
 
 ### 5.1 Which change
 
-H's first-parent change: P → H. For a merge commit that is the whole merged PR; for a squash merge, the squashed PR. One change file per commit: its path is `changes/<H>.json`, so the first job to write it wins and every later job of the same commit (other legs, scheduled runs, re-runs) gets `AlreadyExists`. A change is counted once, however many jobs record it.
+H's first-parent change: P → H. For a merge commit that is the whole merged PR; for a squash merge, the squashed PR. One change file per commit: its path is `changes/<xx>/<H>.json`, where `xx` is H's first two hex characters, so the first job to write it wins and every later job of the same commit (other legs, scheduled runs, re-runs) gets `AlreadyExists`. A change is counted once, however many jobs record it.
 
 A push of several commits at once (a rebase merge, a direct push) records only its tip, so the commits before it are not counted. The counts are a lower bound. Push events' `before` SHA would cover them, but Azure DevOps has none and the diff would then span several changes; left out.
 
@@ -162,16 +162,16 @@ A push of several commits at once (a rebase merge, a direct push) records only i
 A new stage in Spec 040's pipeline, after the projection (Spec 040 §4.7) and only when at least one run file is left to append. In order:
 
 1. **H.** `git rev-parse HEAD`. When `context.CommitSha` is set and differs: XPD072 (``HEAD is not the run's commit``), skip.
-2. **Already counted.** The snapshot from Spec 040 §4.6 lists `changes/<H>.json`: skip, verbose line. A missing ref (first run) goes on.
+2. **Already counted.** The snapshot from Spec 040 §4.6 lists `changes/<xx>/<H>.json`: skip, verbose line. A missing ref (first run) goes on.
 3. **P.** The first `parent` line of `git cat-file commit H`, which lists parents in a depth-1 clone too. A root commit has none: skip, verbose line.
-4. **Analyze.** `DiffPipeline.Analyze` (Spec 027 §9) in Spec 011's `Commits` CI mode, with P as the explicit base (`ChangeRequest` built as `--base P`). On a shallow checkout Spec 011 §4.1 fetches P once from `origin`; its merge base with H is P. Then `CheckEvaluation.Evaluate(diff, sides: null, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, …)`, with the fingerprint search `check` uses (Spec 033). Same rules, same config sides (base at P, head at H), same policy as a PR check. No results and no history, so XP005 never fires here.
+4. **Analyze.** `DiffPipeline.Analyze` (Spec 027 §9) in Spec 011's `Commits` CI mode with `ChangeRequest.FirstParent` set (Spec 011 §4.1 rule 0): B is P and M is P, with no `merge-base` call and no deepening. A depth-1 clone lists H in `.git/shallow`, so git sees H without parents and a merge-base would fail and deepen; the diff and the config read need only P's and H's trees. P missing locally is fetched once with `--depth=1`, as Spec 011 §4.1 fetches a SHA base. Then `CheckEvaluation.Evaluate(diff, sides: null, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, …)`, with the fingerprint search `check` uses (Spec 033). Same rules, same config sides (base at P, head at H), same policy as a PR check. No results and no history, so XP005 never fires here.
 5. **Count.** Per `ruleId`: the resolved findings of `Evaluation.Policy` (levels `info`, `warn`, `block`; `off` is already dropped, Spec 019) and the suppressed ones.
 6. **Write.** `HistoryJson.Write(ChangeFile)`. The file goes into the same `AppendRunsAsync` call as the run files (Spec 040 §4.8): one commit. `Added` prints one stdout line after the run lines: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.`` (short SHA, Spec 034 §2). `AlreadyExists` (a sibling job won the race) is a verbose line, never XPD057.
 
 Failures never change `record`'s exit code:
 
 - `DiffInputException` (XPD024: P can't be fetched; XPD009 on P's `.xping.yml`; …): one XPD072 with the first error's message, e.g. ``Change 3f2b9c1 not analyzed: <message>. Its run is recorded; its findings are not counted.`` The run files are still appended.
-- An unexpected exception follows Spec 040 §6.3 (XPD018, exit 70): a bug is a bug.
+- Any other exception in the stage (a git call in steps 1–3 failing, a bug in a rule): also XPD072, with the exception type in the message and the stack trace in the verbose log. The run files are still appended. Unlike Spec 040 §6.3's "a bug is a bug", an optional count must never cost a run in history or turn the default branch red. Cancellation still propagates (exit 130).
 
 The stage logs its time as `change` through Spec 038's `StageClock`. It adds the diff pipeline's time to the default-branch job (seconds for a typical change, Spec 011 §12; Spec 009). `record` has no budget.
 
@@ -204,13 +204,14 @@ The authorship verdict is `unknown`: on a push there is no PR text, so the agent
 
 Never written: messages, paths, test names, levels, suppression reasons, PR or author data. Only rule IDs and counts.
 
-`HistoryJson.ReadChange` validates it as Spec 006 §9.3 does for other files (schema, size, duplicates, `kind`, major) and, beyond the schema, that the path is `changes/<commitSha>.json`. A file that fails is invalid (XPD013) and skipped.
+`HistoryJson.ReadChange` validates it as Spec 006 §9.3 does for other files (schema, size, duplicates, `kind`, major) and, beyond the schema, that the path is `changes/<xx>/<commitSha>.json` with `xx` the SHA's first two characters. A file that fails is invalid (XPD013) and skipped.
 
 ### 5.4 The history format (Spec 006)
 
-- A new file kind, `change`, in `schema/history.schema.json`, under a new folder `changes/`. Nothing is released, so it is added to version 1.0 without a bump.
-- `IHistoryStore.AppendRunAsync` and `AppendRunsAsync` accept paths under `runs/` and `changes/` (Spec 006 §11). Never edited; never deleted: compaction may delete only `runs/` files (unchanged), and retention doesn't apply. A change file is about 250 bytes, so 10 commits a day add under 1 MB a year.
-- `check` and `compact` never read `changes/`. Readers that don't know it ignore it (Spec 006 §3: "nothing else is read" until now).
+- A new file kind, `change`, in `schema/history.schema.json`, under a new folder `changes/`, sharded by the SHA's first two characters (256 folders, as `stats/tests/`), so a `record` append rewrites one small subtree, not one tree that grows forever. Nothing is released, so it is added to version 1.0 without a bump.
+- `IHistoryStore.AppendRunAsync` and `AppendRunsAsync` accept paths under `runs/` and `changes/` (Spec 006 §11). Never edited; never deleted: compaction may delete only `runs/` files (unchanged), and retention doesn't apply.
+- Size: a change file is about 250 bytes of blob and about 70 bytes of tree entry. `check`'s blobless fetch (Spec 006 §12) skips the blobs but downloads every tree, so the trees are what PRs pay: 10 commits a day add about 0.25 MB of tree a year; 30 a day for 3 years, about 2.3 MB before git's compression. Within Spec 006 §12's ~20 MB budget, but it never shrinks (§14).
+- Read by `stats` (all of it), `record` (whether H's file exists) and `history verify`; never by `check` or `compact`.
 - `history verify` (Spec 084) checks change files too: only added, never edited or deleted, and valid.
 
 ## 6. Lifetime run count: `state.prunedRuns`
@@ -307,8 +308,10 @@ internal sealed record ChangeStageResult(
 
 | Question (breakdown or review) | Decision |
 |---|---|
-| Where the findings counts live | A change file per commit (`changes/<H>.json`, §5), not a field in the run file as the breakdown proposed. There is one run file per job and environment, so per-run counts would count a change once per leg, and retention deletes run files after 90 days, so lifetime counts would be lost. A file named by commit deduplicates by path and is never pruned. |
-| Which change | First parent → H (§5.1). No new provider field; a multi-commit push counts only its tip (lower bound). |
+| Where the findings counts live | A change file per commit (`changes/<xx>/<H>.json`, §5), not a field in the run file as the breakdown proposed. There is one run file per job and environment, so per-run counts would count a change once per leg, and retention deletes run files after 90 days, so lifetime counts would be lost. A file named by commit deduplicates by path and is never pruned. |
+| Which change | First parent → H (§5.1), diffed directly without a merge base. No new provider field; a multi-commit push counts only its tip (lower bound). |
+| A failure in the change stage | Always XPD072, never exit 70 (§5.2). Counting is optional; the run is not. |
+| `changes/` layout | Sharded by SHA prefix (§5.4), as `stats/tests/`. |
 | Which findings | After policy, by rule: resolved findings (any level) and suppressed ones, separately (§5.2). No levels: they depend on the authorship verdict, which a push doesn't have. |
 | Where `stats` reads | The local ref only, never a fetch, no provider (§4.2). Meets the breakdown's "no network calls" test literally and works the same everywhere. A CI job that wants totals fetches the ref with git first. |
 | No history | XPD071, exit 2 (§4.2). Zeros would be pasted by mistake. |
@@ -342,7 +345,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 `Xping.Reporters.Tests/Stats`:
 
-- `TheTextReportMatchesTheGolden` / `TheJsonReportMatchesTheGolden` / `TheJsonValidatesAgainstTheSchema` / `EmptyStatesAreWorded` / `AnUnknownRuleIdHasNoTitle` / `SuppressedIsLeftOutWhenZero` / `TheRateUsesSpec025Format` (theory: `<0.1 %`, `>99.9 %`, `6.1 %`)
+- `TheTextReportMatchesTheGolden` / `TheJsonReportMatchesTheGolden` / `TheJsonValidatesAgainstTheSchema` / `EmptyStatesAreWorded` / `AnEmptyHistoryPrintsNoRate` / `AnUnknownRuleIdHasNoTitle` / `SuppressedIsLeftOutWhenZero` / `TheRateUsesSpec025Format` (theory: `<0.1 %`, `>99.9 %`, `6.1 %`)
 - `TheSchemaVersionsMatchTheCode` (Spec 007 §10) gains `stats.schema.json` and `StatsReport.CurrentSchemaVersion`.
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Stats`)
@@ -351,7 +354,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 - **Breakdown acceptance:**
   - `AFixtureHistoryGivesTheExpectedTotals` (text and JSON goldens).
-  - `TheOutputHasNoIdentifyingStrings`: the fixture's repository, history ref name, branch names, commit SHAs, run IDs, test keys and the class and method names inside them, environment keys, job names, paths and the user name are collected from its files; neither format's output contains any of them (ordinal, case-insensitive).
+  - `TheOutputHasNoIdentifyingStrings`: every identifying value in the fixture carries a unique marker (`zq7` in the repository, history ref, branch, job, environment, namespace, class and method names, paths and user; commit SHAs and run IDs are distinct hex and digit strings that can't occur in counts). Neither format's output contains `zq7` (case-insensitive), any SHA or its 7-character short form, or any run ID as a whole token. Markers, not the raw values, so a job named `test` can't match the fixed word "Tests".
   - `StatsMakesNoNetworkCall`: `origin`'s URL points at a path that doesn't exist; `stats` succeeds. A recording `GitRunner` shows no `fetch`, `ls-remote`, `push` or `remote` call, and every call has `GIT_NO_LAZY_FETCH=1`. The pipeline resolves no provider adapter or HTTP client: the test replaces them in DI with ones that throw.
 - `NoLocalRefIsXPD071AndExit2` (the message has the fetch command) / `ARefWithoutMetaIsXPD071` / `AMissingBlobIsXPD042AndXPD071` (a blobless clone) / `ANewerMajorIsXPD014AndXPD071`
 - `AnInvalidShardIsSkippedAndCounted` (XPD013, exit 0, `skippedFiles: 1`, the text's `Skipped` line)
@@ -361,7 +364,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 - `RecordWritesAChangeFileWithTheRunFiles` (one commit holds both; the fixture change removes an assertion and adds a suppressed skip: `XP001 1/0`, `XP003 0/1`)
 - `ASecondJobOfTheSameCommitDoesNotAnalyzeAgain` (the file is on the tip: no diff stage run, one change file) / `TwoLegsRacingWriteOneChangeFile` (`AlreadyExists` for the loser, no XPD057)
-- `AShallowCheckoutFetchesTheParentOnce` / `AParentThatCannotBeFetchedIsXPD072AndTheRunIsRecorded` (exit 0)
+- `AParentThatCannotBeFetchedIsXPD072AndTheRunIsRecorded` (exit 0)
+- `AShallowCheckoutNeverDeepens` (depth-1 clone: one `--depth=1` fetch of P, no `--deepen`) / `AnExceptionInTheChangeStageIsXPD072AndTheRunIsRecorded` (a throwing rule: exit 0, run file on the tip)
 - `ARootCommitWritesNoChangeFile` / `HeadDifferentFromTheRunCommitIsXPD072`
 - `AChangeWithNoFindingsWritesAnEmptyList`
 - `NothingRecordedMeansNoChangeFile` (XPD058: no analysis runs)
@@ -400,6 +404,7 @@ No new config key, package or exit code.
 
 - **Teams may not share.** The public signals of pre-spec §11.10 carry most of the measuring.
 - **Lower bound.** Multi-commit pushes count only the tip (§5.1); changes whose analysis failed (XPD072) aren't counted. The output says "analyzed", not "merged".
+- **`changes/` trees never shrink** (§5.4). If they outgrow the fetch budget, `compact` can fold old change files into a totals file in `stats/`; that needs a rule for a re-run of an already folded commit, so it waits for a measurement (Spec 006 §12, FU-006-0001).
 - **`record` gets slower.** The diff pipeline runs once per default-branch commit (the first job to reach it). A large merge can take tens of seconds; Spec 011 §12's targets apply. A team that objects has no switch yet; a config key is additive.
 - **Fetching P by SHA** on Azure Repos is unverified (Spec 011 §16). If refused, shallow Azure DevOps jobs give XPD072 on every commit until the checkout is deeper.
 - **Forged counts.** Anyone with the writer credential can write change files (Q7). The totals are the team's own and only shared by them, so a forgery fools only themselves.
@@ -413,6 +418,8 @@ No new config key, package or exit code.
 - **Spec 026 §4.1 listed `stats` among the commands that read history with the job's credential.** `stats` never fetches (§4.2). Spec 026 updated.
 - **Spec 005 §10 had `stats` read only `history.ref`.** It reads `history` (`ref` and `window`, which `HistoryView` needs). Spec 005 updated.
 - **Spec 040 left the counts out of scope.** It now runs the change stage (§5.2). Spec 040 updated.
+- **Spec 011 §4 always took a merge base,** which fails on a depth-1 clone when the base is H's own parent. `ChangeRequest.FirstParent` (rule 0) added for `record` (§5.2). Spec 011 updated.
+- **Spec 005 §10 said both config sides are one file on default-branch runs.** Not for `record`'s change stage, which reads P and H. Spec 005 updated.
 - **Spec 084's breakdown entry checked run files only.** Change files and `prunedRuns` added.
 - **Breakdown dependencies** missed 005, 007, 011, 025, 027, 034 and 039. Updated.
 

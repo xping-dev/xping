@@ -42,6 +42,7 @@ A CI run that isn't a PR or merge-queue run (a push, a scheduled run) and has no
 
 In this order, first match wins:
 
+0. `ChangeRequest.FirstParent` (`record`'s change stage, Spec 083 §5.2): B is H's first parent, read from `git cat-file commit H`, and M is B: no `merge-base` and no deepening (§4.3), since a depth-1 clone lists H as shallow and a merge base would fail. B missing locally is fetched once as below. H without a parent is XPD024.
 1. `--base <ref>`: resolved with `git rev-parse --verify --end-of-options <ref>^{commit}`. When that fails in CI and the value is a full SHA, it is fetched once as below; any other form (`origin/main`, a tag) must resolve locally. Not a commit → XPD024.
 2. **The provider's merge commit** (§4.2): B is H's first parent.
 3. Spec 008 `DiffBase.Sha`.
@@ -246,7 +247,8 @@ public sealed record ChangeRequest(
     string? PullRequestHeadSha,       // Spec 008 PullRequest.HeadSha (§4.2)
     bool DiffExpected,                // a PR or merge-queue run: no base is XPD024, not null (§3)
     bool ProviderMergeCommitPossible, // §4.2's run kinds; the CLI sets it from RunEvent and PullRequest
-    bool AllowFetch);                 // CI only
+    bool AllowFetch,                  // CI only
+    bool FirstParent = false);        // §4.1 rule 0 (Spec 083)
 
 public enum BaseSource { Explicit, ProviderMergeCommit, DiffBaseSha, DiffBaseRef, OriginDefault }
 

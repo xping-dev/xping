@@ -44,11 +44,11 @@ meta.json                                   written once, by the first append
 runs/<name>.json                            one immutable file per job (§5)
 stats/state.json                            compaction state (§6.1)
 stats/tests/<xx>.json                       stats shards, xx = 00…ff (§6.2)
-changes/<commitSha>.json                    findings counts of one default-branch commit, written by `record` (Spec 083 §5)
+changes/<xx>/<commitSha>.json               findings counts of one default-branch commit, xx = the SHA's first two characters, written by `record` (Spec 083 §5)
 ```
 
 - `meta.json`: `{ schemaVersion, kind: "meta", createdAt, producer: { name, version } }`. Marks the branch as Xping history. No settings: retention and window come from `.xping.yml` (Spec 005 §6.4) and the values used are recorded in `stats/state.json`.
-- Nothing else is read (`changes/` only by `stats`, Spec 083). Other files on the branch (a README a team adds) are ignored, never deleted.
+- Nothing else is read. `changes/` is read by `stats`, `record` (existence only) and `history verify`, never by `check` or `compact` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
 - No `stats/` yet (nothing compacted) is valid: readers fold every run (§9).
 
 One history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix.
@@ -295,7 +295,7 @@ Readers use the stored windows as they are; `state.window` says what the last co
 4. Cut windows if `options.Window` is smaller (§7.5).
 5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
 6. Retention (§10).
-7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `folded`, `aliases`).
+7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `folded`, `aliases`).
 
 Nothing eligible and nothing to prune → an empty plan; `compact` makes no commit.
 

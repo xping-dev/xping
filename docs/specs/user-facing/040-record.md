@@ -127,7 +127,7 @@ No run file left → XPD058, exit 0.
 
 ### 4.7.1 Change counts
 
-Then Spec 083 §5.2's change stage: when the commit's change file isn't on the history yet, `record` analyzes H's first-parent change with Spec 027's diff pipeline and adds `changes/<H>.json` (per-rule findings counts, for `xping stats`) to the append below. A failure is XPD072 (warning) and never changes the exit code. Its stdout line follows the run lines (§4.9).
+Then Spec 083 §5.2's change stage: when the commit's change file isn't on the history yet, `record` analyzes H's first-parent change with Spec 027's diff pipeline and adds `changes/<xx>/<H>.json` (per-rule findings counts, for `xping stats`) to the append below. A failure is XPD072 (warning) and never changes the exit code. Its stdout line follows the run lines (§4.9).
 
 ### 4.8 Append
 
