@@ -208,7 +208,7 @@ A reason is untrusted text from the PR (an inline comment, or head's `.xping.yml
 
 - `authorship`: the verdict's.
 - `applied`: `agent` when the run is an agent run and **any** policy side has `policy.agents`; else `base`. On an agent run without an overlay, the base policy applies and `applied` says so.
-- `signals`: the verdict's, as given. Spec 050 owns their kinds and builds each `text` with `FindingText` (they quote commit text). `--local --agent` passes one signal, kind `agentFlag` (Spec 039).
+- `signals`: the verdict's, as given. Spec 050 owns their kinds and builds each `text` with `FindingText` from catalog values only (Spec 050 §5.3). `--local --agent` passes one signal, kind `agentFlag` (Spec 039).
 
 Reporters render it: "agent policy: `Co-authored-by: Claude` in 3 commits" (Specs 034, 035).
 

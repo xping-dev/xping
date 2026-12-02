@@ -212,7 +212,7 @@ Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`Not
 ## 8. Commits
 
 ```
-git log --no-merges -n 250 --reverse -z
+git log --first-parent --no-merges -n 250 --reverse -z
         --format=%ae%x00%ce%x00%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x1f)%x00%B
         <M>..<H> --
 ```
@@ -220,10 +220,11 @@ git log --no-merges -n 250 --reverse -z
 Each commit gives author email, committer email, co-author addresses and message: Spec 050 §3.1 says how they are parsed and why.
 
 - Oldest first, at most the 250 newest commits. Merge commits are left out: their text is generated, and the provider's merge commit isn't the author's.
+- First parent only: the walk follows the head's own line and never enters a merge's other parent. A merge of the target branch into the PR branch would otherwise list the target's commits whenever the merge base sits beyond them or the shallow boundary cuts the walk, and Spec 050 reads authorship from these commits, which changes levels. Commits that reached the PR branch through a merge of another branch are missed: their claims (Q28) and authorship signals are lost, which only ever gives the base policy.
 - Each message is trimmed at the end and cut to 8 192 UTF-16 code units (never inside a surrogate pair). A commit with an empty message stays in `Commits`; `PullRequestText` leaves empty messages out.
 - `WorkingTree`: `M..HEAD`. Uncommitted changes have no message.
 - Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `Commits` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) and the authorship signals (Spec 050) are lost.
-- Other rules: `git merge-base B H` succeeding means the walk from H reaches M on its first-parent line; a merge commit inside the range whose other parent is cut off by the shallow boundary can add older commits. Accepted: messages are evidence only, never a level (Q28).
+- Other rules: `git merge-base B H` succeeding means the walk from H reaches M on its first-parent line, so the first-parent walk stops at M.
 - The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and the non-empty messages of this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
 
 ## 9. Running git
