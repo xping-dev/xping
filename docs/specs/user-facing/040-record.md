@@ -140,7 +140,7 @@ A `HistoryStoreException` is mapped by §6.
 
 ### 4.9 Output
 
-Stdout, one line per added file, then nothing else:
+Stdout, one line per added run file, then the change line if a change file was added (Spec 083 §5.2: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.``), then nothing else:
 
 ```
 Recorded runs/3f2b…e1-12345-1-a1b2c3d4.json (linux-x64/test): 812 tests, 3 flaky, 1 failed.
@@ -195,6 +195,7 @@ The git messages are scrubbed by the store (Spec 026 §4.4) and again by `Messag
 | Nothing to record (§4.5, §4.7) | XPD058 |
 | A run file already exists (§4.8) | XPD057 |
 | Other jobs' results left out (§4.5) | XPD060 |
+| The change couldn't be analyzed (§4.7.1, Spec 083 §5.2) | XPD072 |
 | The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; this run is not in history.`` After a split append (§4.8) whose earlier calls landed: ``…; <n> of <m> run files are not in history: <paths>.`` |
 | A base report not written (§4.4) | XPD051, XPD052 |
 | Indistinct tests, partial runs, skipped scan files | XPD038, XPD039, XPD027 |

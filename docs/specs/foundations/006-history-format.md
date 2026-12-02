@@ -48,7 +48,7 @@ changes/<xx>/<commitSha>.json               findings counts of one default-branc
 ```
 
 - `meta.json`: `{ schemaVersion, kind: "meta", createdAt, producer: { name, version } }`. Marks the branch as Xping history. No settings: retention and window come from `.xping.yml` (Spec 005 §6.4) and the values used are recorded in `stats/state.json`.
-- Nothing else is read. `changes/` is read by `stats`, `record` (existence only) and `history verify`, never by `check` or `compact` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
+- Nothing else is read. `changes/` is read by `stats`, `record` (existence only), `compact` (to fold it) and `history verify`, never by `check` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
 - No `stats/` yet (nothing compacted) is valid: readers fold every run (§9).
 
 One history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix.
@@ -198,6 +198,7 @@ Written only by `compact` (§7.6). `record` never touches `stats/`.
 - `folded`: every run file folded into the stats and still on the branch, sorted by path. It is the **compaction cursor**: a run file not listed is pending (§9). Retention removes entries with their files (§10).
 - `prunedBefore`: the latest retention cutoff that deleted a file (§10). Absent until retention first deletes one.
 - `prunedRuns`: how many folded run files retention has deleted over the history's life (§10), so `xping stats` can count runs after pruning (Spec 083 §6). Required, `0` until retention first deletes a file.
+- `changeTotals`: the per-rule findings counts of change files folded after `retainDays` (Spec 083 §5.4, §6). Absent until one is folded.
 - `aliases`: every alias whose first-seen run has been folded (§8.2), sorted by `from`, then `to`. `firstSeen` and `firstSeenAt` are that run's path and `startedAt`, kept after retention deletes the run, so the pair keeps its place in run order. `status`: `applied`, `ambiguous`, `superseded` or `late`.
 
 ### 6.2 Shards
@@ -294,8 +295,8 @@ Readers use the stored windows as they are; `state.window` says what the last co
 3. Invalid run files (§9.3) are left as they are and reported; they are never folded or deleted. `history verify` reports them too.
 4. Cut windows if `options.Window` is smaller (§7.5).
 5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
-6. Retention (§10).
-7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `folded`, `aliases`).
+6. Retention (§10). Then change files with `recordedAt` before `now − retainDays` are folded into `state.changeTotals` and deleted; invalid ones stay (Spec 083 §5.4).
+7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `changeTotals`, `folded`, `aliases`).
 
 Nothing eligible and nothing to prune → an empty plan; `compact` makes no commit.
 
@@ -370,7 +371,7 @@ public interface IHistoryStore
     Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
         IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
 
-    // Writes stats/ files (null content = delete) and deletes runs/ files, as one change.
+    // Writes stats/ files (null content = delete) and deletes runs/ and changes/ files, as one change.
     Task<CompactResult> CommitCompactionAsync(
         IHistorySnapshot basedOn, IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,
         CancellationToken cancellationToken);
@@ -397,7 +398,7 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 - **Batch read**: `ReadManyAsync` returns the same bytes as `ReadAsync` for each path. A store that fetches lazily (Spec 026's blobless fetch) fetches all missing paths in one request.
 - **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
 - **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
-- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
+- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` and `changes/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
 - **No method edits a run file.** Spec 084 relies on it.
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
