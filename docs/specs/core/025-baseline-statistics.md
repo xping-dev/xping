@@ -55,7 +55,7 @@ public static class BaselineStatistics
     public static BaselineStats Of(TestBaseline baseline);
 
     // The cases of one parameterized test in one environment and target (§6).
-    // Throws ArgumentException when the list is empty or mixes environment keys or targets.
+    // Throws ArgumentException when the list is empty, mixes environment keys or targets, or repeats a TestKey.
     public static BaselineStats Combine(IReadOnlyList<TestBaseline> cases);
 
     // ForDeclaration's result split per (environment key, target), sorted by environment key,
@@ -189,10 +189,10 @@ Why these numbers:
 
 - **The floor of 5** is pre-spec §11.9's "fall back to diff-only wording below threshold". Below it a rule cites no history and sets no `historyConfidence`; its message reads as if there were none. It matches the pilot's per-test reporting floor (`MinimumSessionsPerTestToReport`).
 - **Counts**: 0 failures in n runs bounds the failure rate below about 3/n at 95 % (rule of three). At 30 runs that is 10 %; at 100 runs, 3 %. A test that fails 5 % of the time shows at least one failure in 100 runs with over 99 % probability, so "0 failures in 100 runs" is a strong "not flaky". At 30 runs that probability is 79 %.
-- **Quantiles**: a quantile needs samples above it. p50 and p95 settle with tens of samples. p99 from a window of 100 is near the slowest run; it is `high` only when the window is nearly all passes (≥ 90), and a test that fails or retries more than 10 % of the time never gets a `high` p99. That is the breakdown's risk: confidence follows the window, not the lifetime count. A team with `history.window` below 90 never gets a `high` p99, below 50 never `medium`. Documented.
+- **Quantiles**: a quantile needs samples above it. p50 and p95 settle with tens of samples. p99 from a window of 100 is near the slowest run; it is `high` only when the window is nearly all passes (≥ 90), and a test that fails or retries more than 10 % of the time never gets a `high` p99. That is the breakdown's risk: confidence follows the window, not the lifetime count. With the default window; a larger `history.window` holds more passing samples and can reach `high` despite failures. A team with `history.window` below 90 never gets a `high` p99, below 50 never `medium`. Documented.
 - **Combined cases** use the largest case's `Runs` (§6.1), and the chosen case's samples for durations. Pooling never raises confidence above what one case has.
 
-A finding citing several history items sets `historyConfidence` to the weakest (`Weakest`: lowest level, then smallest `runs`). Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
+A finding citing several history items sets `historyConfidence` to the weakest of the items that have one (`Weakest`: lowest level, then smallest `runs`). Items without a §7 confidence, such as XP002's `runnerSpeed` (Spec 024 §9, which has its own 30-test floor), don't take part: they are only cited when their own spec's floor is met. Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
 
 ## 8. Evidence
 
@@ -204,7 +204,7 @@ Three `source: history` kinds that more than one rule cites. Their `data` keys a
 |---|---|---|
 | `runs` | integer | `Lifetime.Runs` (the confidence denominator; the largest case for cases) |
 | `caseRuns` | integer | `Lifetime.Trials`. Only when more than one case was combined. |
-| `firstAttemptFailures`, `finalFailures`, `flakyRuns` | integer | Lifetime counters (summed for cases) |
+| `firstAttemptFailures`, `finalFailures`, `flakyRuns` | integer | Lifetime counters. For cases they are summed, and their denominator is `caseRuns`, not `runs`. |
 | `rate`, `rateLow`, `rateHigh` | double | First-attempt failure rate and its 95 % interval. Absent with no trials. |
 | `runsSinceLastFailure` | integer | The streak |
 | `lastFailure` | string | ISO 8601 UTC, ms. Absent when none. |
@@ -213,12 +213,12 @@ Three `source: history` kinds that more than one rule cites. Their `data` keys a
 Text:
 
 - No failure: "0 failures in 380 runs on `main`."
-- Failures: "23 of 380 runs on `main` failed first time (6.1%); 20 passed on retry." When the streak is at least 5 and shorter than `runs`: "…; none in the last 300."
-- Cases: the counts are case runs, so the text counts `Trials`, not `Runs`: "23 of 1900 runs of 5 cases on `main` failed first time (1.2%)." and "0 failures in 1900 runs of 5 cases on `main`." The count and the rate always share a denominator. The streak clause is left out for cases.
+- Failures: "23 of 380 runs on `main` failed first time (6.1 %); 20 passed on retry." When the streak is at least 5 and shorter than `runs`: "…; none in the last 300."
+- Cases: the counts are case runs, so the text counts `Trials`, not `Runs`: "23 of 1900 runs of 5 cases on `main` failed first time (1.2 %)." and "0 failures in 1900 runs of 5 cases on `main`." The count and the rate always share a denominator. The streak clause is left out for cases.
 
 ### 8.2 `recentFailures` (window)
 
-Same keys as `failureHistory` without `runsSinceLastFailure` and `lastFailure`; `runs` is the window length (`caseRuns` the summed window lengths); plus `trailingFinalFailures`. Cases are worded as in §8.1. Text: "6 of the last 100 runs on `main` failed first time (6%); 5 passed on retry." With no failures: "0 failures in the last 100 runs on `main`." With two or more trailing final failures: "…; the last 3 failed."
+Same keys as `failureHistory` without `runsSinceLastFailure` and `lastFailure`; `runs` is the window length (`caseRuns` the summed window lengths); plus `trailingFinalFailures`. Cases are worded as in §8.1. Text: "6 of the last 100 runs on `main` failed first time (6 %); 5 passed on retry." With no failures: "0 failures in the last 100 runs on `main`." With two or more trailing final failures: "…; the last 3 failed."
 
 ### 8.3 `durationBaseline` (window)
 
@@ -236,7 +236,7 @@ Text: "p99 236 ms over the last 100 of 412 runs on `main`." When some window sam
 
 ### 8.4 Number format
 
-Invariant culture, no grouping separators. Durations: rounded to 0.1 ms first; then whole milliseconds (half away from zero) when the rounded value is 10 or more, one decimal below ("4.2 ms"; 9.97 ms reads "10 ms"). Rates as percentages with at most one decimal, a trailing `.0` dropped ("6%", "6.1%"); a non-zero rate below 0.05 % is "<0.1%" and one that would round to 100 % without being 100 % is ">99.9%", so text never says "0%" about a test that failed or "100%" about one that passed.
+Invariant culture, no grouping separators, half away from zero. Durations: when the value rounded to 0.1 ms is below 10, that value with one decimal, a trailing `.0` dropped ("4.2 ms", "5 ms"); otherwise the **original** value rounded once to whole milliseconds (236.46 → "236 ms"; 9.97 → "10 ms"). Never rounded twice. Rates as percentages with at most one decimal, a trailing `.0` dropped, and a space before `%` as in Specs 004 and 007 ("6 %", "6.1 %"); a non-zero rate below 0.05 % is "<0.1 %" and one that would round to 100 % without being 100 % is ">99.9 %", so text never says "0 %" about a test that failed or "100 %" about one that passed.
 
 ## 9. Untrusted baselines
 
@@ -249,8 +249,10 @@ History is untrusted (Q7, Spec 006 §9.3). The reader validates files, but rules
 - `double.MaxValue` durations: interpolation subtracts two non-negative finite values, so it stays finite. Dispersion can overflow; a non-finite dispersion is 0 (§5.3).
 - A `long` sample size passed to `HistoryConfidence` is clamped to `int.MaxValue` (§4).
 - A window longer than `Runs` is used as it is; the text leaves out "of N runs" (§8.3).
+- The streak is clamped to [0, `Runs`] and set to 0 when the newest window sample is a failure; `LastFailure` is dropped when there are no failures.
+- Two baselines with the same `TestKey` in one `Combine` call are a programming error and throw (`IBaselineSource` never returns them), so order can't decide which is used.
 
-Only programming errors throw: `null` arguments, an empty or mixed list in `Combine`.
+Only programming errors throw: `null` arguments, an empty or mixed list, or a duplicate `TestKey` in `Combine`.
 
 ## 10. Decisions
 
@@ -284,14 +286,14 @@ Only programming errors throw: `null` arguments, an empty or mixed list in `Comb
 - Combining:
   - `OneCaseCombinedEqualsOf` / `CasesSumCountersButRunsIsTheLargestCase` / `TheStreakIsTheSmallestAcrossCases`
   - `DurationsComeFromTheSlowestCase` / `ACaseBelowTheFloorIsNeverTheSlowest` / `ASlowestCaseTieGoesToTheFirstKey`
-  - `CombiningMixedEnvironmentsOrTargetsThrows` / `CombiningNothingThrows` / `InputOrderDoesNotMatter`
+  - `CombiningMixedEnvironmentsOrTargetsThrows` / `CombiningNothingThrows` / `CombiningADuplicateKeyThrows` / `InputOrderDoesNotMatter`
   - `GroupSplitsByEnvironmentAndTargetInOrder`
 - Confidence:
   - `RunThresholdsAreFiveThirtyAndOneHundred` (theory over 4, 5, 29, 30, 99, 100) / `DurationThresholdsDependOnTheQuantile` (theory)
   - `ConfidenceFollowsTheWindowNotTheLifetime` (5 000 runs, 40 passing samples → p99 `low`)
   - `CombinedCasesNeverRaiseConfidence` / `WeakestPicksTheLowestLevelThenTheSmallestSample`
 - Evidence:
-  - `Problem1DurationBaselineText` ("p99 236 ms over the last 100 of 412 runs on `main`.") / `Problem2FailureHistoryText` ("0 failures in 380 runs on `main`.") / `Problem3FailureHistoryText` (23 of 377 runs: "6.1%") / `RecentFailuresTextOverTheDefaultWindow` ("6 of the last 100 runs … (6%)")
+  - `Problem1DurationBaselineText` ("p99 236 ms over the last 100 of 412 runs on `main`.") / `Problem2FailureHistoryText` ("0 failures in 380 runs on `main`.") / `Problem3FailureHistoryText` (23 of 376 runs: "6.1 %"; 0 of 377 runs: "0 failures in 377 runs on `main`.") / `RecentFailuresTextOverTheDefaultWindow` ("6 of the last 100 runs … (6 %)")
   - `EveryBuilderReturnsNullBelowTheFloor` / `DataKeysAreTheDocumentedOnes` / `NumbersAreRoundedAsDocumented` / `RatesNeverReadZeroOrHundredWhenTheyArent`
   - `AWindowLongerThanRunsDropsOfNRuns` / `ALongBranchNameIsCut` / `CombinedCasesCountCaseRunsInText` / `CombinedDurationsCiteTheSlowestCasesWindow` / `ATinyNonZeroRateIsNotZeroInData` / `JustUnderTenMillisecondsReadsTen`
 - Hostile input:
