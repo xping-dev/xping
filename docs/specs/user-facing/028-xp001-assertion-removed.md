@@ -89,7 +89,7 @@ Each side's assertions are the `assertions` of its versions, concatenated in gro
 - **Swallowed and trivial assertions don't count.** Neither can fail the test, so replacing `Assert.Equal(42, fee)` with `Assert.True(true)` or with the same assertion inside `try { … } catch { }` reads as a removal.
 - `inLoop` changes nothing: the fact is counted once (Spec 003 §3.3). A helper's assertions count once per call site (`viaHelper`).
 - An assertion without a subject counts and is matched by matcher only (§6.1).
-- **Repeated checks across pieces count once.** On the side of a group that holds several tests (a split's new side, a merge's old side), live assertions that are equal across those tests (same matcher, root, aspect, expected fingerprint and parameters) count once. A merge usually keeps one `Assert.NotNull(result)` of two, and a split usually repeats it in each piece; neither is a change in what is checked. Helper calls the same way: on that side, a name's count is its highest count in any one of the tests, not their sum (§6.2).
+- **Repeated checks across pieces count once.** On the side of a group that holds several tests (a split's new side, a merge's old side), live assertions that are equal across those tests (same matcher, root, aspect, expected value (`fingerprint` and `resolved`) and parameters) count once. A merge usually keeps one `Assert.NotNull(result)` of two, and a split usually repeats it in each piece; neither is a change in what is checked. Helper calls the same way: on that side, a name's count is its highest count in any one of the tests, not their sum (§6.2).
 
 ## 6. Assertions removed
 

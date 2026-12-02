@@ -258,6 +258,10 @@ These are rows (§4), source `elapsedAssertion`. Spec 013 has no row for them, s
 
 `Assert.True(sw.ElapsedMilliseconds < 250)` is an assertion with `upperBound` 250 (Spec 013 §9) and a timeout here, with the **same span** (§11). Raising 250 to 2000 would otherwise give XP001 "bound loosened" and XP002 "timeout raised 8×" on one line. XP002 owns it: Spec 028 doesn't report an `upperBound` change on an assertion whose span **and** `subject.root` equal an `elapsedAssertion` timeout's span and `subject`, when that timeout is `declared` or `infinite` on both sides (breakdown updated). When either side is `unresolved` (`ElapsedTicks`, a unit mismatch), XP002 can't compare, so XP001 keeps the bound. Other bounds in the same call stay XP001's: the lower bound of `Assert.InRange(sw.ElapsedMilliseconds, 100, 250)`, and `result.Count <= 10` in `Assert.True(sw.ElapsedMilliseconds < 250 && result.Count <= 10)` (a separate fact on another root with the same span, Spec 013 §13). The assertion still counts for "assertions removed".
 
+### 8.5 Expected values (`expected.resolved`)
+
+For XP009 (Spec 085 §5.2), this spec also fills Spec 013's `expected.resolved` (Spec 003 §3.3), since it owns the name lookup. When an assertion's expected argument is a simple name or `T.N`, it is looked up by §5.2 (after helper substitution, in the caller's scope, §10). When the lookup ends at **one literal** (numeric, a negated numeric, string, char, `true`, `false`, `null`, `default`), `resolved` is that literal normalized as Spec 013 §10.2 normalizes it. A call, an operator, a parameter, a name in another file, a cycle or a ninth name leave it absent. No arithmetic folding: §5.1 folds time values, not expectations. Spec 013 exposes the expected argument's syntax and scope through the same internal hook as §8.2.
+
 ## 9. Polling (`polling`)
 
 A polling limit says how long to retry before failing. Spec 013 §6.3 leaves it here.
@@ -333,6 +337,8 @@ Golden output for the field this spec owns: for every C# fixture side, the analy
 - `ADelayIsARaceOnlyInsideWhenAny`
 - `AnElapsedUpperBoundIsATimeoutWithTheAssertionsSpanAndSubject` / `ANegatedOrOredElapsedBoundIsNotATimeout` / `ALowerBoundOnElapsedIsNotATimeout` / `ElapsedUnitsConvertToMilliseconds`
 - `PollingUnitLinksScaleTheLimit`
+- `AConstantLocalExpectedIsResolved` / `AConstFieldExpectedIsResolved` / `AHelperArgumentIsResolvedInTheCaller` / `AParameterExpectedIsNotResolved` / `ANonLiteralInitializerIsNotResolved` / `ALiteralHasNoResolved` (§8.5)
+- `TheAnalyzerReproducesTheResolvedValuesOfEveryFactsFixture` (`expected-local-changed`, Spec 085)
 - `AHelperTimeoutIsFoldedWithTheCallersArgument` / `AnUnmappedHelperParameterMakesTheTimeoutUnresolved`
 - `TheSameTextGivesTheSameFacts` (determinism, byte for byte)
 
@@ -343,6 +349,7 @@ Golden output for the field this spec owns: for every C# fixture side, the analy
 | `Xping.Analyzers.CSharp/Timeouts/` | New: `timeouts.json` (§4, §6–§9 rows) as an embedded resource; `TimeoutPatterns` (load, validate, index by kind and member); `TimeoutExtractor` (§3, §4.3, §7.3, §7.4, §11); `TimeValues` (§5); `ElapsedReader` (§8.1, §8.2, §9's NUnit chain). |
 | `Xping.Analyzers.CSharp/Assertions/` | Spec 013's extractor exposes the upper-bound operands (§8.2) and its `HelperResolver` (§10) to this spec. Internal. The "never written again" check is shared with Spec 013's `ConstantValues` (§5.2). |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `timeouts`; its `TODO(spec)` narrows to the specs still open. |
+| `Xping.Analyzers.CSharp/Assertions/` (§8.5) | Spec 013's extractor exposes each expected argument's syntax and scope; this spec writes `expected.resolved`. `ExpectedValue.Resolved` itself is added to `Xping.Core/Facts` by Spec 085. |
 | `Xping.Core/Facts/TimeoutFact.cs`, `FactsJson` | Optional `Subject` (§8.2), written after `value`; the `Source` doc lists `wait` and `polling` (§17). |
 | `samples/timeouts/`, `samples/README.md` | §12.1. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §13. |
@@ -390,7 +397,7 @@ Built on `feat/spec-014-csharp-timeouts` off `main`, one branch per phase (`phas
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
 | 1. Engine and calls | `1-engine` | §3–§7, §11: the table and loader, folding, same-file constants, framework attributes, cancellation, waits, delay races; the `slow-runner`, `framework-attributes`, `cancellation`, `waits`, `delay-race`, `values`, `not-limits`, `preprocessor` folders; §12.2. | All but elapsed, completion, polling and helpers. | Spec 012 |
-| 2. Assertions and helpers | `2-assertions` | §8–§10: elapsed subjects through Spec 013's hook, completion rows, NUnit and FluentAssertions polling, helpers; the `elapsed`, `completion`, `polling`, `helpers` folders. | The rest. | 1, Spec 013 merged into `main` |
+| 2. Assertions and helpers | `2-assertions` | §8–§10 (§8.5 once `ExpectedValue.Resolved` exists, Spec 085 phase 1; else a `TODO(spec)`): elapsed subjects through Spec 013's hook, completion rows, NUnit and FluentAssertions polling, helpers; the `elapsed`, `completion`, `polling`, `helpers` folders. | The rest. | 1, Spec 013 merged into `main` |
 
 If Spec 013 is merged before phase 1 starts, phase 1 reuses its "never written again" check; otherwise phase 1 builds it and Spec 013 reuses it. `EveryTimeoutFolderTheSpecListsExists` checks the folders of the phases merged so far, and `EveryPatternRowIsUsedByAFixture` runs over the rows and folders that exist, so each phase is green on its own (as Spec 013 §20). Phase 1 carries the slow-runner acceptance case, so its fixtures matter most.
 

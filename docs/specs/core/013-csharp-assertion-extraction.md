@@ -489,7 +489,7 @@ The `expected` argument (or a row's constant `expected`, or the type argument fo
 - `true`, `false`, `null`, `default`: the keyword, `literal: true`;
 - anything else: tokens joined with one space, locals kept, **not** resolved through constant locals (`Assert.Equal(want, fee)` has expected `want`; Spec 003's `expectation-unchanged` fixture). Only numeric parameters resolve constants: a rule compares them as numbers.
 
-**`resolved`** (Spec 003 §3.3, for XP009, Spec 085 §5.2): when the expected argument is a simple name or `T.N`, it is looked up by Spec 014 §5.2's rules (a local never written again, a same-file `const` or `readonly` field, a get-only property, at most 8 names; helper arguments in the caller's scope, §12.2). When it leads to one literal (as above: numeric, string, char, `true`, `false`, `null`, `default`; a negated numeric literal counts), `resolved` is that literal normalized as above. Anything else (a call, an operator, a parameter, a name in another file, a cycle) leaves it absent. The fingerprint stays the name: an unrelated local can't change it, and a changed initializer changes `resolved`.
+**`resolved`** (Spec 003 §3.3, for XP009, Spec 085 §5.2) is written by **Spec 014 §8.5**, which owns the name lookup and builds on this extractor; this spec leaves it absent. When the expected argument is a simple name or `T.N`, it is looked up by Spec 014 §5.2's rules (a local never written again, a same-file `const` or `readonly` field, a get-only property, at most 8 names; helper arguments in the caller's scope, §12.2). When it leads to one literal (as above: numeric, string, char, `true`, `false`, `null`, `default`; a negated numeric literal counts), `resolved` is that literal normalized as above. Anything else (a call, an operator, a parameter, a name in another file, a cycle) leaves it absent. The fingerprint stays the name: an unrelated local can't change it, and a changed initializer changes `resolved`.
 
 A type as expected value (`Throws<InvalidOperationException>`, `typeof(Foo)`) is its tokens, generic arguments kept, not a literal.
 
@@ -591,7 +591,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 - `suppressed`, `catalog`: a plain condition gains expected `true` (`Assert.True(result.Succeeded)`, `Is.True`) or `false` (`Assert.False(result.Succeeded)`), literal (§9).
 - The Jest fixture (`jest-weakened`) reads `expect(items.length).toBeGreaterThan(0)` as `bounded` with `lowerBound` 0. Under §7.2 rule 3 it is `shape` without a parameter. Spec 074 corrects it; nothing here reads it.
 
-Spec 085's `expected-local-changed` is golden output too, `resolved` included (§10.2).
+The golden check compares `expected` without `resolved` (Spec 014's, as `valueOrigin` is Spec 016's), so `expected-local-changed` (Spec 085) passes here with `fingerprint` `want`.
 
 ## 15. Tests (`Xping.Analyzers.CSharp.Tests`)
 
@@ -609,7 +609,6 @@ Spec 085's `expected-local-changed` is golden output too, `resolved` included (�
 - `ConditionFormsGiveTheirLevelRootAndBound` (every row of §9)
 - `CountMembersFoldIntoTheirCollection` / `ACountWithAPredicateIsNotFolded`
 - `ALocalDelegateIsResolvedOneLevel`
-- `AConstantLocalExpectedIsResolved` / `AConstFieldExpectedIsResolved` / `AHelperArgumentIsResolvedInTheCaller` / `AParameterExpectedIsNotResolved` / `ANonLiteralInitializerIsNotResolved` / `ALiteralHasNoResolved`
 - `AHelperIsFollowedOncePerCallSiteWithSubstitution` / `ANestedHelperIsAHelperCall` / `OverloadedHelpersAreAHelperCall` / `HelperWordsNeedAWordBoundary`
 - `ACatchAllSwallows` / `AFilterOrRethrowDoesNotSwallow` / `AnAssertionInTheCatchDoesNotSwallow`
 - `UsingStaticAndAliasesReachTheEntryPoint`
@@ -627,7 +626,7 @@ Spec 085's `expected-local-changed` is golden output too, `resolved` included (�
 | `samples/facts/` | The §14.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §15. |
 
-No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model beyond `expected.resolved` (§10.2, added by Spec 085).
+No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model (`expected.resolved` is Spec 014's, §10.2).
 
 ## 17. Decisions
 
@@ -643,7 +642,7 @@ No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognize
 | Subject normalization | Strict: trivia, `this.`, parentheses, `!` dropped; `?.` and local names kept; count folding by a fixed member list; one-level delegate locals for throws (§8). |
 | `try`/`catch` | Swallowed only by a filterless clause that catches the assertion's exception and neither throws nor asserts (§11.3). |
 | Helpers | Same file, one level, once per call site, parameters substituted by arguments; deeper or ambiguous ones are helper calls (§12). |
-| Expected values | `fingerprint` as written, locals not resolved; a name that folds to one literal also gets `resolved` (§10.2, Spec 085). Numeric parameters resolve constant locals (§10.1). |
+| Expected values | `fingerprint` as written, locals not resolved; a name that folds to one literal also gets `resolved`, written by Spec 014 §8.5 (§10.2, Spec 085). Numeric parameters resolve constant locals (§10.1). |
 | FluentAssertions vs AwesomeAssertions | One table (§4.2). |
 
 ## 18. Risks
