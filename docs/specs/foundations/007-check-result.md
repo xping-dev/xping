@@ -193,6 +193,7 @@ With `--format json`, stdout carries only the JSON (or nothing, with `--output`)
 - Absent values are left out, never written as `null`. Empty arrays are written (`"findings": []`), so a reader can tell "none" from an older writer.
 - **Order.** `findings` and `suppressed` by `FindingOrder` (Spec 004 §5.1), done by the builder (§12). `diagnostics` by code, then file (absent first), line, column, message, all ordinal, so config errors stay in line order. `results` by path.
 - **Deterministic.** The same `CheckResult` gives the same bytes on every OS. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
+- **Log commands.** Inside a string, every `#` in a run of two or more is written as `\u0023`, so `##vso[` and `##[` never appear in the bytes an Azure DevOps agent scans (Spec 036 §8). The value reads back the same.
 
 ## 9. Reader
 
