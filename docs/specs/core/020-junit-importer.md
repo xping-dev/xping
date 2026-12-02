@@ -92,7 +92,7 @@ The importer reads the file's bytes once: they feed the session id hash (Spec 00
 
 For each `testcase`:
 
-1. `name`, trimmed. Missing or blank: the execution is skipped with XPD004 (line of the `testcase`).
+1. `name`, trimmed. Missing or blank: the testcase is skipped with XPD004, at the line of the `testcase`; its index is the testcase's position among all `testcase` elements of the file, from 0.
 2. `classname`, trimmed. Missing or blank: the nearest suite name that is not a binary or a path (doesn't end in `.dll` or `.exe`, contains no `/` or `\`). If there is none, the class is absent.
 3. **In a .NET suite:** `TestNames.FromResult(class, name, escaping)` (Spec 002 §4.3) gives the run name, escaping per §5.2. Then `ResultIdentities.Builder(resultName, displayName: raw name attribute, escaping, context.Fingerprints)` (Spec 002 §6.3) parses the case (§5.1 there), joins the fingerprint lookup, and sets `fullyQualifiedName`, `concreteClass`, `fingerprint` and `displayName`.
 4. **Anywhere else:** the run name is `class + "." + name` (just `name` without a class), whitespace runs collapsed to one space. No case ID, no lookup (`ResultIdentities.Builder` gets a `parseCase: false` flag and a `ResultName` with `MethodRecovered: false`). `displayName` is the raw name.
@@ -113,7 +113,7 @@ The rule is per suite, not per file: a merged file can hold both writers. Phase 
 From the .NET suite's name, after `\` → `/`:
 
 - `assembly`: the last path segment without the extension (`Acme.Shop.Tests`).
-- `target`: the segment before it, or the one before that when the segment before it is a runtime identifier folder (`bin/Release/net8.0/win-x64/Tests.dll`; any segment shaped `<os>-<arch>`), when it is a .NET target framework moniker: `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Otherwise absent.
+- `target`: a .NET target framework moniker (TFM): `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Checked in order: the segment before the file name, if it is a TFM; else, if that segment is a runtime identifier (`<os>[-<qualifier>]-<arch>`, `arch` one of `x64`, `x86`, `arm64`, `arm`, `s390x`, `ppc64le`, `loongarch64`, `riscv64`: `win-x64`, `linux-musl-x64`), the segment before it, if it is a TFM. Otherwise absent. The TFM check comes first, so `net8.0-windows` is never taken for a runtime identifier.
 
 No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `storage` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree.
 
@@ -189,7 +189,7 @@ A skipped testcase is one skipped attempt; retry children on it are ignored. Wit
 
 Some writers repeat the `testcase` instead (Gradle's test-retry plugin, §10). Testcases are one test's attempts when they share the **attempt group**: the same `testsuite` **element** (not just its name), the `file` attribute, and the class and name as read in §5.1 steps 1–2 (trimmed, before any parsing). Their attempts are concatenated in document order.
 
-The group is the element, not the suite name, so that two tests that print alike in different suites are never read as attempts of one test: jest-junit writes one `<testsuite name="utils">` per file that has a top `describe('utils')`, and doesn't name the file. They then share a key with attempt 1 each, which Spec 002 §7 sees as a collision: the method is demoted or marked `indistinct`, with XPD006. Coarse, never mixed. The same text twice in one suite of one file is still read as retries (§17).
+The group is the element, not the suite name, so that two tests that print alike in different suites are never read as attempts of one test: jest-junit writes one `<testsuite name="utils">` per file that has a top `describe('utils')`, and doesn't name the file. They then share a key with attempt 1 each, which Spec 002 §7 sees as a collision when their assembly and target also match (outside .NET suites both are absent, so they always do): the method is demoted or marked `indistinct`, with XPD006. Coarse, never mixed. The same text twice in one suite of one file is still read as retries (§17).
 
 ### 7.3 Numbering
 
@@ -204,7 +204,7 @@ Within an attempt group, attempts are numbered from 1 in order. Attempt 1 has or
 - A testcase that expands into several attempts (§7.1) has one `time` for all of them, and writers don't say which run it measured. Every attempt's duration is then absent, unless the retry element carries its own `time`, which goes to that attempt. Coarse: durations come only from passing attempts anyway (Q16).
 - **Timestamps** (`testsuite timestamp`, and a `testcase timestamp` some writers add) are read only with an offset or `Z` (`2026-11-30T09:15:02Z`, `…+01:00`), via `ResultTimestamps.Parse`, and converted to UTC. Without an offset the time zone is unknown (Surefire writes local time, Gradle and jest-junit UTC, with the same shape), so the value is absent. Never the import time.
 - **Execution `startedAt`**: the `testcase timestamp`, when readable. Otherwise absent. On an expanded testcase (§7.1) it is absent for every attempt, as the duration is, unless a retry element carries its own `timestamp`.
-- **Session `startedAt`**: the earliest leaf-suite timestamp, only when every leaf suite has a readable one. **`endedAt`**: the maximum over leaf suites of timestamp + `time` (suites run in parallel, so the one that started last isn't always the one that ended last), only when every leaf suite has both. Otherwise absent: a bound over some suites only would be wrong.
+- **Session `startedAt`**: the earliest leaf-suite timestamp, only when every leaf suite has a readable one, there is at least one leaf suite, and no testcase sits outside a suite (directly under `testsuites`). **`endedAt`**: the maximum over leaf suites of timestamp + `time` (suites run in parallel, so the one that started last isn't always the one that ended last), under the same conditions, with every leaf suite having both. Otherwise absent: a bound over some tests only would be wrong.
 
 ## 9. Session
 
@@ -246,7 +246,7 @@ Spec 021 mirrors this spec. These helpers are written here, used by both, and te
 | `ResultXml` | `RootElement(head)` (§4.1), `CreateReader(stream)` (§4.2). |
 | `ResultImport` | The frame every XML importer shares: read the bytes once, derive the session id, build and stamp the session, add XPD005 and XPD006, and map exceptions through `ImportDiagnostics.FromException`. The format-specific part is a callback that adds executions to a `TestSessionBuilder` and reports XPD004s. |
 | `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3). |
-| `ResultSources.RepoRelative(file, root)` | §5.4. |
+| `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. |
 | `ResultTimestamps.Parse(text)` | Offset-required ISO 8601 → UTC (§8). |
 | `Attempts.Number(groups)` | Numbering and origins within attempt groups (§7.3). TRX inner results use it too. |
 
@@ -260,9 +260,9 @@ Existing codes only:
 |---|---|
 | XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite`. |
 | XPD002 | Malformed XML (§4.3), an undefined entity, a file that can't be opened. File, line and column from `XmlException`. No session. |
-| XPD004 | A `testcase` with no `name` (§5.1). File and line of the testcase. The rest is read. |
+| XPD004 | A `testcase` with no `name` (§5.1). File, line and testcase index. The rest is read. |
 | XPD005 | Once per file: tests with no fingerprint (Spec 002 §9). |
-| XPD006 | Per demoted or indistinct method (Spec 002 §7), including tests printed alike in two suites (§7.2). |
+| XPD006 | Per demoted or indistinct method (Spec 002 §7), including tests printed alike in two suite elements with the same assembly and target (§7.2). |
 
 `ImportDiagnostics.Unreadable` gains a `column` parameter, and `FromException` passes `XmlException.LinePosition` (Spec 001 §8 added `Column` to `Diagnostic`). Any `error` makes `ImportResult.HasErrors` true; the command maps that to exit code 2 (FU-001-0003, Spec 038).
 
@@ -321,7 +321,7 @@ Update `samples/README.md`.
 - `FlakyFailuresComeBeforeTheFinalPass` / `RerunFailuresComeAfterTheFirstFailure`
 - `RepeatedTestcasesAreAttemptsInFileOrder`
 - `TheSameNameInTwoSuitesIsNeverARetry` (two suites with the same name too; → XPD006)
-- `TwoTargetsInOneFileAreNotRetries`
+- `TwoTargetsInOneFileAreNotRetries` (xUnit's own writer, which names the path)
 - `TheFirstAttemptIsInitialAndLaterOnesFrameworkRetries`
 
 **Times**
@@ -339,6 +339,8 @@ Update `samples/README.md`.
 |---|---|
 | `Xping.Evidence/JUnit` (new) | `JUnitImporter` (§3); internal reader, testcase expansion (§7.1), writer rules (§5.2, §6.3). |
 | `Xping.Evidence/Results` (new) | §11 helpers. |
+| `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
+| `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
 | `Xping.Evidence/ImportDiagnostics` | `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
 | `Xping.Evidence/EvidenceFormat` | `TODO(spec 020-022)` becomes `TODO(spec 021-022)`. |
 | `samples/results/` | §13; `basic.junit.xml` moved. `samples/README.md`. |
@@ -383,7 +385,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Writers that keep only the last attempt** hide flakiness (§10). XP005 uses `capture` (Q3).
 - **JUnit and TRX of the same failure sign differently** when TRX says `timeout` (§6.1), and when the `type` or message differs between writers. Signatures compare within one producer's history in practice; a team that switches writers starts new failure modes once.
 - **xUnit escaping by suite path** (§5.2) may misfire on an unknown writer that also writes rooted `.dll` paths. It would only unescape `\"` and `\\` in display names: case IDs for that writer would be consistent across its runs.
-- **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Phase 1 checks whether the logger's full report names the framework elsewhere.
+- **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Worse, two such reports merged into one file hold two `Tests.dll` suites with the same tests: every test collides, theories are demoted and plain tests marked indistinct (kept out of history), with one XPD006 per method. Visible, never mixed. Phase 1 checks whether the logger's full report names the framework elsewhere.
+- **Dotted names outside .NET suites.** `test_total[1.5-2]` or `renders v1.2 header` hold dots, and helpers that split a run name at its last `.` (`ShortNames`, `IdentityKeys.ClassOf`) show fragments in reports. Display only; keys are whole. Reporters (Specs 034–036) shorten names; they should cut only outside brackets.
 - **Large files.** Reading the bytes once keeps the file in memory (a 100 MB report is 100 MB). Measured in phase 1 against Q24's import stage (3 s): 5 000 testcases must import in well under it.
 
 ## 18. Conflicts found while writing this spec
@@ -391,6 +394,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 002 §7** said a repeated testcase is read as retries. Narrowed to the same attempt group (§7.2); Spec 002 §7 and §13 updated.
 - **Spec 002 §4.5** left non-.NET JUnit names undefined until Specs 072–074. Until then they are whole names with no case (§5.1); Spec 002 §4.5 updated.
 - **Breakdown acceptance "malformed XML → exit code 2".** No command imports yet. This spec proves the importer side (XPD002 error with file, line and column, `HasErrors`); the exit code is Spec 038's (FU-001-0003). Breakdown updated.
+- **`RepositoryRoot` vs Spec 001 §7.** Spec 001 said it was used only for signatures. It now also makes `source.file` repo-relative (§5.4); Spec 001 §7 and the `ImportContext` doc updated.
+- **`ResultIdentities.Builder`** always parsed a case. It gains `parseCase` (§5.1); Spec 002 §6.3 updated.
 - **`hostname` vs Spec 008 §9.** Putting it into a file environment would make the file's environment win whole over the context. It is never read (§5.5, §9).
 
 ## 19. Implementation phases
