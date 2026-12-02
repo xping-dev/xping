@@ -264,7 +264,7 @@ Done:
 |---|---|
 | `Xping.Session` is **netstandard2.0 only** (not + net10.0) | The migrated code is netstandard2.0 code; a net10.0 build demands APIs (span overloads, `ThrowIfNull`, `HashData`) netstandard2.0 lacks. The CLI consumes netstandard2.0 fine. |
 | Environment and PR detection stay in `Providers.Abstractions`, not split per provider | `EnvironmentDetector` calls the concrete GitHub/GitLab/ADO detectors directly. Splitting needs the provider adapter design (TODO(spec)), not a file move. |
-| The comment clients use `IHttpClientFactory`; nothing registers the named clients yet | Registration belongs to the PrComment reporter (TODO(spec)). |
+| The comment clients use `IHttpClientFactory`; nothing registers the named clients yet | Spec 035 §9.3: the clients take Spec 008's one `HttpClient`; no registration. |
 | `Cli/Configuration` deleted rather than migrated | It held only `CloudUrl`, `ApiKey` and `ProjectId`. `.xping.yml` is a Core TODO(spec). |
 | `TestNames` (from `Contract/SubjectNames.cs`) and `Redaction` (from `Auth/Redaction.cs`) are **copied**, not moved with history | Their folders were purged from history in pass 2; one file each was still needed. Their headers name the source. |
 | Tests dropped with the code they tested | The report renderers, envelope and goldens; the `report`/`where`/`clear` commands and CTA throttle; SDK orchestrator, DI and attribute tests; `XpingModeValidation`; GitHub App credential tests; the live ADO content-limit probe. The triage provider tests that asserted through the envelope JSON (headlines, byte-identical output, sibling ordering) are removed too. Determinism of the triage engine has no test now: re-add one when XP005 defines its output. |

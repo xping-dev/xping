@@ -231,7 +231,7 @@ Unknown values of closed sets are read the cautious way:
 | `historyConfidence.level` | `historyConfidence` absent. |
 | diagnostic `severity` | `warning`. |
 
-The reader checks every value before it calls a Core constructor (`FindingLocation`, `Span`, `FileSubject`, `HistoryConfidence`, `EvidenceValue`, `Evidence`), so no constructor exception escapes: whatever the input, `Read` returns a result or XPD015. Unknown evidence `kind`s and rule IDs are ordinary strings and need no rule. The reader never sanitizes text for a medium: reporters escape (Spec 004 §2), and Spec 051 adds mention and link neutralization.
+The reader checks every value before it calls a Core constructor (`FindingLocation`, `Span`, `FileSubject`, `HistoryConfidence`, `EvidenceValue`, `Evidence`), so no constructor exception escapes: whatever the input, `Read` returns a result or XPD015. Unknown evidence `kind`s and rule IDs are ordinary strings and need no rule. The reader never sanitizes text for a medium: reporters escape (Spec 004 §2), and the PR comment neutralizes mentions and links for every comment, relayed or not (Spec 035 §7).
 
 ## 10. Versioning and the compatibility test
 

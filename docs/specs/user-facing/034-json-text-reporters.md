@@ -385,7 +385,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - Rule page links (Spec 046 has no URL yet).
 - Text output for other commands (`record`, `compact`, `capture`).
 - Colour, terminal width detection, paging.
-- SARIF (Spec 037), PR comment (035), CI summary (036). `CodeSpans` for Markdown escaping is Spec 035's, next to §4's helpers.
+- SARIF (Spec 037), PR comment (035), CI summary (036). Markdown escaping (`MarkdownText`) is Spec 035's, in `Xping.Reporters/Markdown`.
 
 ## 14. Risks
 
