@@ -36,7 +36,7 @@ providerContext: provider, serverUrl, apiUrl?, repository?, event, runId?, runAt
                  runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
                  pullRequest?, triggeringRun?, diffBase?, job, runner, tokens, capabilities
 pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?
-triggeringRun:   headSha?, headRepository?, isFork?
+triggeringRun:   headSha?, headRepository?, isFork?, isPullRequest
 diffBase:        sha?, ref?
 job:             name?, matrixLeg?
 runner:          os?, arch?, image?, pool?, tags?, type?, name?
@@ -63,7 +63,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `PullRequest.Number` | `int` | GitHub PR number, GitLab MR iid, Azure DevOps PR id. |
 | `PullRequest.HeadSha` | `string?` | The PR's own head commit (not the merge commit). Used by `comment` and the attempt store. |
 | `PullRequest.IsFork` | `bool?` | `null`: unknown. Spec 038 treats unknown like a fork for commenting: summary only. |
-| `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository` and `IsFork` from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
+| `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository`, `IsFork` and `IsPullRequest` (its `workflow_run.event` is `pull_request`; not `pull_request_target`, whose head is the base branch's) from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
 | `Job` | `JobIdentity` | Job name and matrix leg, read by Spec 024's `EnvironmentCapture.ReadJob` (`Xping.Session`, shared with the SDK): qualified by workflow or pipeline, shard suffixes dropped (Spec 024 §5). |
@@ -114,7 +114,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF`; on `workflow_run` (empty there), `workflow_run.pull_requests[0].base.ref` / `.head.ref` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
 | `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
-| `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`; else unset | — | — |
+| `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`, `IsPullRequest` from `.event`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
 | `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
@@ -173,6 +173,7 @@ public interface IProviderApi
     Task<ApiLookup<PullRequestDetails>> GetPullRequestTextAsync(CancellationToken ct);
     Task<ApiLookup<PullRequestRef>> GetPullRequestOfRunAsync(CancellationToken ct);   // GitHub workflow_run from a fork
 }
+// ApiLookup<T>, LookupGap, RunTimes: shapes in Spec 047 §10
 
 public sealed record PullRequestDetails(string? Title, string? Description);
 
@@ -184,10 +185,10 @@ public static class ProviderContextLookups
 ```
 
 - A command asks only for what it uses. `record`: `JobTimes | DefaultBranch`. `check`: `DefaultBranch | PullRequestText`. `comment`: `PullRequestOfRun`. `capture`: `None`. Spec 052's sources use the same API for past runs.
-- `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. `PullRequestOfRun` runs only when `TriggeringRun.HeadSha` and `.HeadRepository` are known; the API returns the PR whose head SHA and head repository match them, and `CompleteAsync` sets its `HeadSha` and `IsFork` from `TriggeringRun`, not from the response. `CreateApi` gets the whole context, so the lookup reads `TriggeringRun` from there. A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
-- `IProviderApi` calls only `ApiUrl`, with the provider's own token, over `https` (`http` only when `ApiUrl` is `http`, for self-hosted servers). That is the one outbound call AGENTS.md allows. One `HttpClient`, a 10-second timeout per call, no retry beyond one on 429 or 5xx.
+- `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. PR text counts as filled when `PullRequest.Title` is set: titles are required on every provider, so a `null` description next to a title is an empty one, not an unread one (Spec 047 §5.3). A lookup may fill part of its record (GitHub's run start without the job start); each field it leaves `null` carries its reason, reported as one XPD021 per field (Spec 047 §4.2). `PullRequestOfRun` runs only when `TriggeringRun.HeadSha` and `.HeadRepository` are known and `TriggeringRun.IsPullRequest` is `true` (a push-triggered run has no PR to find, Spec 047 §6); the API returns the PR whose head SHA and head repository match them, and `CompleteAsync` sets its `HeadSha` and `IsFork` from `TriggeringRun`, not from the response. `CreateApi` gets the whole context, so the lookup reads `TriggeringRun` from there. A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
+- `IProviderApi` calls only `ApiUrl`, with the provider's own token, over `https` (`http` only when `ApiUrl` is `http`, for self-hosted servers). That is the one outbound call AGENTS.md allows. One `HttpClient`, a 10-second timeout per call, no retry beyond one on 429, 5xx or a provider's rate-limit 403 (GitHub's, Spec 047 §7). Redirects are not followed (`AllowAutoRedirect = false` on the CLI's handler): a `3xx` is a failed lookup, so no other host is ever called (Spec 047 §7).
 - `PullRequestDetails` is title and description only; commit messages are Spec 011's (§3.1).
-- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start, default branch and PR text (`System.AccessToken`) in Spec 048. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up.
+- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, PR text on a `workflow_run` (`pull-requests: read`), and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start, default branch and PR text (`System.AccessToken`) in Spec 048. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up.
 
 GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the one with `runner_name == RUNNER_NAME` and status `in_progress`. A runner runs one job at a time, so that one is this job. Spec 047 confirms it.
 
