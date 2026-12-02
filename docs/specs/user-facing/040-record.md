@@ -8,7 +8,7 @@ depends_on: ["005", "006", "007", "008", "011", "012", "020", "021", "022", "023
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-040-xping-record) (pre-spec §5; Q7, Q15, Q16, Q23, Q25). This file says exactly what to build.
 > Contract: which runs may write (§5), the `record` pipeline (§4), its exit codes (§6), and where `record` must run so each run lands once (§7). Code: `RecordCommand` and `RecordPipeline` in `Xping.Cli/Record`; the provider and result stages move out of `CheckPipeline` so both commands share them (§8).
-> Five new diagnostics: XPD056 `RecordRefused` (error), XPD057 `RunAlreadyRecorded`, XPD058 `NothingRecorded`, XPD059 `HistoryNotWritten`, XPD060 `OtherJobsNotRecorded` (warnings). No new exit code, config key or package. One option removed (`--no-push`), one added (`--fan-in`), one from Spec 037 (`--sarif`).
+> Five new diagnostics: XPD056 `HistoryWriteRefused` (error; named `RecordRefused` until Spec 041 shared it with `compact`), XPD057 `RunAlreadyRecorded`, XPD058 `NothingRecorded`, XPD059 `HistoryNotWritten`, XPD060 `OtherJobsNotRecorded` (warnings). No new exit code, config key or package. One option removed (`--no-push`), one added (`--fan-in`), one from Spec 037 (`--sarif`).
 
 ## 1. Summary
 
@@ -262,6 +262,9 @@ internal sealed class RecordPipeline
     public Task<int> RunAsync(RecordOptions options, CancellationToken cancellationToken);
 }
 
+// The members shared with compact (NoContext, For(CapabilityReason), NoRemote, NewerHistory, InvalidMeta,
+// For(HistoryStoreException)) live in Xping.Cli/Pipeline's WriteRefusals with a command-name parameter,
+// and the §4.2 gate in WriteGate (Spec 041 §8). Shown here as record calls them.
 internal static class RecordRefusals
 {
     // §5: the XPD056 diagnostic for a capability reason, a projection refusal or a store failure.
@@ -332,7 +335,7 @@ internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnl
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD056 | `RecordRefused` | error | `record` can't write history from this run: §5's cases and the store's setup failures (§6.1). Exit 2. |
+| XPD056 | `HistoryWriteRefused` | error | `record` (or `compact`, Spec 041) can't write history from this run: §5's cases and the store's setup failures (§6.1). Messages name the command. Exit 2. |
 | XPD057 | `RunAlreadyRecorded` | warning | A run file's path already exists; nothing written for it (§4.8). Names the path; hints at `--env`. |
 | XPD058 | `NothingRecorded` | warning | No result files, or no test with an outcome to record (§4.5, §4.7). Exit 0. |
 | XPD059 | `HistoryNotWritten` | warning | The store gave up on a transient failure; this run (or the files of the failed call) is not in history (§6.2). Exit 0. |
@@ -372,8 +375,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 Existing tests that change, since `record` now refuses outside CI before reading config and `--no-push` is gone:
 
-- `ConfigWiringTests` (Spec 005): the `record` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` move to `compact`.
-- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `compact` instead of `record`; the `record` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed (`record` is built).
+- `ConfigWiringTests` (Spec 005): the `record` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` move to `backfill` (`compact` gates first too, Spec 041 §11.2).
+- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` instead of `record` (Spec 041 §11.2); the `record` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed (`record` is built).
 
 ## 12. Code changes
 
@@ -381,7 +384,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 |---|---|
 | `Xping.Cli/Commands/RecordCommand.cs` | Calls `RecordPipeline`; `--no-push` removed; `--env`, `--provider`, `--fan-in`, `--sarif` added. |
 | `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. |
-| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated). |
+| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated); `WriteGate` and `WriteRefusals`, shared with `compact` (Spec 041 §8). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
 | `docs/reference/exit-codes.md`, `Xping.Core/ExitCodes.cs` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). `InputError`'s meaning widens to "an input or the setup (results, history, configuration, CI environment) is missing, unreadable or refused": `check`'s XPD019 and XPD043 already use it that way. Same failure class, so not a new meaning. |
