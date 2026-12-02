@@ -2009,10 +2009,12 @@ As 047.
 Fill the provider contract for GitLab CI.
 
 ### Scope
-- In: verify Spec 008's GitLab reader (all fields from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION`, Q28) against recorded fixtures; MR notes (exists); token: job token vs project access token; fork MRs. Results go to the Code Quality report on MR pipelines (not on an error result) and, with `--output`, to a job-log section (Spec 036); MR notes only when a project access token is configured (Q5). Record which GitLab tiers and versions show Code Quality in the MR widget and inline in the diff (Spec 036 §15).
+- In: verify Spec 008's GitLab reader (all fields from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION`, Q28) against recorded, scrubbed fixtures of every pipeline kind (MR, merged results, merge train, fork MR in the fork and run in the parent, child pipelines, push, tag, schedule, manual); the token roles (`XPING_GITLAB_TOKEN` notes only, `CI_JOB_TOKEN` history reads only); recorded API responses for Spec 035's note client; real-run checks other specs left open (Spec 036's Code Quality per tier and log section, Spec 011's fetch by SHA and fast-forward merge trains, Spec 086's `pipefail`, Spec 024's names). Results go to the Code Quality report on MR pipelines (not on an error result) and, with `--output`, to a job-log section (Spec 036); MR notes only when a project access token is configured (Q5).
+- Out: the note client (Spec 035), Code Quality and the log section (Spec 036), the history remote and credentials (Spec 026, Spec 010).
+- Detailed spec: [`integrations/049-gitlab-adapter.md`](integrations/049-gitlab-adapter.md). No `IProviderApi`: `CreateApi` stays `NoProviderApi` (everything is in env; a description cut at 2 700 characters is used as is). Fixtures and recorder in `samples/providers/gitlab/`, multi-line values as JSON strings. No new diagnostic. Updates Spec 008 (child pipelines read by their MR and branch variables; `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` first for the diff base; description rules; a fork MR pipeline run in the parent reads history with the job token), Spec 026 §4.1, Spec 011 §16, Spec 024 §4.2, Spec 035 §9.3 (`User-Agent`, `PRIVATE-TOKEN`), Spec 036 §15 (tiers from GitLab's docs), Spec 043 §14 and Spec 086 (`pipefail` holds for bash and BusyBox sh, not PowerShell or dash-only images).
 
 ### Dependencies
-008, 010.
+008, 010; 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036 for the real-run checks (phase 3).
 
 ### Complexity
 S
@@ -2021,7 +2023,7 @@ S
 - Env fixtures for MR, fork MR, default branch, schedule.
 
 ### Risks
-- Job token cannot post notes on many versions → needs a PAT; documented by Spec 010.
+- The job token can't post notes on any version (GitLab documents only `GET` notes endpoints for it) → MR notes need a project access token (Premium on gitlab.com); Spec 010 T9 records the answer.
 
 ### Why separate
 As 047.

@@ -90,6 +90,8 @@ Commit messages are **not** here. They come from git over the diff range, also w
 | `WorkflowRun` | `workflow_run` | — | — | no | never |
 | `Other` | anything else, incl. a tag push | anything else, incl. a tag pipeline (`CI_COMMIT_TAG` set) | anything else, incl. a tag build | no | never |
 
+A GitLab child pipeline (`CI_PIPELINE_SOURCE=parent_pipeline`) takes its kind from the variables GitLab passes down (Spec 049 §4.1): `CI_MERGE_REQUEST_IID` set → `PullRequest`, or `MergeQueue` with `CI_MERGE_REQUEST_EVENT_TYPE=merge_train`; else `CI_COMMIT_TAG` → `Other`; else `CI_COMMIT_BRANCH` → `Push`; else `Other`.
+
 There is no `Local` value: outside a supported CI there is no context (`null`), and commands run their local path. `WorkflowRun` exists for `xping comment` (Spec 051). `CommitSha` is `null`, because that run tests nothing. The PR comes only from the trusted event payload: `workflow_run.pull_requests[0]` when it has exactly one entry, with `HeadSha` from `workflow_run.head_sha`. GitHub leaves that array empty for PRs from forks, the case the relay is for; then `PullRequest` is `null` here, `TriggeringRun` still holds the head SHA, head repository and fork flag, and Spec 047 finds the PR by them through the API (§6, `PullRequestOfRun`), which fills `PullRequest` with that same head SHA. Never from the uploaded artifact (Q8).
 
 `ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026, Spec 040 and Spec 041 write only on `true`.
@@ -121,8 +123,8 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`, `IsPullRequest` from `.event`; else unset | — | — |
-| `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab may cut it: `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED` †) | API |
-| `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
+| `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab cuts it at 2 700 characters; used as is. Empty or unset: `null`, no XPD020; Spec 049 §4.2) | API |
+| `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` when set (GitLab 19.7+, behind a flag), else `CI_MERGE_REQUEST_DIFF_BASE_SHA` (Spec 049 §4.6) | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
 | `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
 | `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
 | `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
@@ -133,7 +135,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
-| `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none on a fork MR pipeline | `SYSTEM_ACCESSTOKEN` |
+| `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID`; a fork MR pipeline run in the parent has the parent's token, Spec 049 §6) | `SYSTEM_ACCESSTOKEN` |
 
 Notes:
 
@@ -317,7 +319,7 @@ No new package. No new exit code.
 Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over `samples/providers/<provider>/`, with a fake `IEnvironmentVariableProvider` (no real CI variables, AGENTS.md):
 
 - GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / `AScheduleRunsOnTheDefaultBranch` (no `repository` in the payload, `DefaultBranch` from `GITHUB_REF_NAME`) / `AWorkflowRunTakesThePrAndHeadShaFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AForkWorkflowRunKeepsItsTriggeringRun` / `AWorkflowRunTakesPrBranchesFromThePayload` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
-- GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AForkPipelineNamesTheTargetProject` (pipeline in the fork: `Repository` is the target, `DefaultBranch` `null`) / `AMergeTrainIsAMergeQueueWithItsMergeRequest` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
+- GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AForkPipelineNamesTheTargetProject` (pipeline in the fork: `Repository` is the target, `DefaultBranch` `null`) / `AChildPipelineOfAnMrIsAPullRequest` / `AChildPipelineOfABranchIsAPush` / `AMergeTrainIsAMergeQueueWithItsMergeRequest` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
 - Azure DevOps: `APullRequestBuildHasARefOnlyDiffBase` / `AForkBuild` / `AnIndividualCiBuild` / `ATagBuildIsOtherWithNoBranch` / `TheOrgComesFromEveryCollectionUriShape` (`dev.azure.com`, `visualstudio.com`, Server incl. a percent-encoded collection; anything else XPD020) / `AGitHubRepoBuildIsUnsupportedForComments` / `TheDefaultBranchIsUnknownWithoutTheApi`.
 
 `Xping.Providers.Abstractions.Tests`:
