@@ -41,7 +41,7 @@ public static class PolicyEngine
     // §5. The rules the engine (Spec 018 §3.2) doesn't run.
     public static IReadOnlySet<string> OffRuleIds(ConfigSides sides);
 
-    // §6.1. Rules inline comments can't reach (XP005, XP010); Spec 037's SARIF help reads it.
+    // §6.1, phase 2. Rules inline comments can't reach (XP005, XP010); Spec 037's SARIF help reads it.
     public static IReadOnlySet<string> InlineUnreachableRuleIds { get; }
 
     // §4–§7. Pure: no IO, no clock, no environment.
