@@ -42,6 +42,9 @@ public static class EnvironmentCapture
     // The provider is the CLI's choice (Spec 008 §8) or, in the SDK, DetectProvider's.
     // null: no CI. Only host facts are used.
     public static SessionEnvironment Capture(CiProvider? provider, Func<string, string?> variables, HostFacts host);
+    // The same from parts already read: Capture is Build(ReadJob(…), ReadRunner(…), host). ProviderStamping
+    // calls this with ProviderContext.Job and .Runner, so the CLI and the SDK build the same key.
+    public static SessionEnvironment Build(JobIdentity? job, RunnerFacts? runner, HostFacts host);
 
     // The SDK's choice: the one provider whose marker variable is set (Spec 008 §4, "active when"); none or several: null.
     public static CiProvider? DetectProvider(Func<string, string?> variables);
@@ -50,6 +53,10 @@ public static class EnvironmentCapture
     public static JobIdentity? ReadJob(CiProvider provider, Func<string, string?> variables);    // §5
     public static RunnerFacts ReadRunner(CiProvider provider, Func<string, string?> variables);  // §4.2
 }
+
+// Spec 008's RunnerFacts, moved here and given the provider's OS and architecture (§4.2).
+public sealed record RunnerFacts(RunnerOs? Os, RunnerArch? Arch, string? Image, string? Pool,
+    IReadOnlyList<string>? Tags, RunnerType? Type, string? Name);
 
 public sealed record HostFacts(RunnerOs? Os, RunnerArch? Arch, int? CpuCount)   // moved from Spec 008 §9
 {
@@ -83,7 +90,7 @@ public sealed record SlowdownExclusions(IReadOnlySet<string> DeclarationKeys, IR
 
 - **One capture for every writer.** The SDK (Spec 061), `capture` (Spec 080) and the CLI's provider readers (Spec 008) all call `EnvironmentCapture`. Spec 008 §9 lets a session file's own environment win, because its writer ran in the job. That only works if every writer builds the same key from the same variables. So the job and runner rules live in `Xping.Session`, which the SDK references, not in the provider projects. Every key part comes from provider variables where the provider has them (§4.2), so an x64 test host under emulation and a native CLI in one job agree.
 - **When the SDK and the CLI pick different providers** (several markers set and `--provider` chosen), the SDK's session has another `run.provider` or none, and Spec 022 §7.1 doesn't select it in CI (XPD034 or XPD035). So a key built for the wrong provider never reaches history.
-- `ProviderStamping.Environment` (Spec 008 §9) becomes `EnvironmentCapture.Capture` plus `EnvironmentKey.WithOverride`. `ProviderContext.Job` and `.Runner` are filled by `ReadJob` and `ReadRunner`. `RunnerFacts` and `HostFacts` move to `Xping.Session` with it.
+- `ProviderStamping.Environment` (Spec 008 §9) becomes `EnvironmentCapture.Build(context.Job, context.Runner, host)` plus `EnvironmentKey.WithOverride`; with no context, `Build(null, null, host)`. `ProviderContext.Job` and `.Runner` are filled by `ReadJob` and `ReadRunner`. `RunnerFacts` and `HostFacts` move to `Xping.Session` with it.
 - `EnvironmentKey.Rebuild` is deleted. Nothing rebuilds a stored key (Spec 001 §1). A key is built in `Capture`, and again only by `WithOverride` when `--env` sets the leg (§7).
 
 ## 4. What is captured
@@ -92,7 +99,7 @@ public sealed record SlowdownExclusions(IReadOnlySet<string> DeclarationKeys, IR
 
 `HostFacts.Current`: `Os` from `RuntimeInformation.IsOSPlatform` (Linux, Windows, macOS; anything else absent); `Arch` from `RuntimeInformation.OSArchitecture` (X64, X86, Arm64, Arm; anything else absent), not `ProcessArchitecture`: the key names the machine, not how the test host was built; `CpuCount` from `Environment.ProcessorCount`, which .NET limits to a container's CPU quota.
 
-Host facts are the fallback for OS and architecture: provider variables win where they exist (§4.2). The SDK runs inside the test host, which may be an x64 process under emulation on an Arm64 runner, or a .NET Framework host that reports the emulated architecture. A provider variable is the same for every process of the job, so the SDK and the CLI build the same key. CPU count always comes from the process.
+Host facts are the fallback for OS and architecture: provider variables win where they exist (§4.2; none on GitLab, where the process is used, so an emulated SDK host there can still disagree, §14). The SDK runs inside the test host, which may be an x64 process under emulation on an Arm64 runner, or a .NET Framework host that reports the emulated architecture. A provider variable is the same for every process of the job, so the SDK and the CLI build the same key. CPU count always comes from the process.
 
 ### 4.2 From the provider
 
@@ -101,7 +108,7 @@ Host facts are the fallback for OS and architecture: provider variables win wher
 | Field | GitHub Actions | GitLab CI | Azure Pipelines | In the key |
 |---|---|---|---|---|
 | `runnerClass.os` | `RUNNER_OS` (`Linux`, `Windows`, `macOS`), else process | process | `AGENT_OS` (`Linux`, `Windows_NT`, `Darwin`), else process | yes |
-| `runnerClass.arch` | `RUNNER_ARCH` (`X86`, `X64`, `ARM`, `ARM64`), else process | the part after `/` of `CI_RUNNER_EXECUTABLE_ARCH` (`linux/amd64`: `amd64` → x64, `arm64`, `386` → x86, `arm`) †, else process | `AGENT_OSARCHITECTURE` (`X86`, `X64`, `ARM`, `ARM64` †), else process | yes |
+| `runnerClass.arch` | `RUNNER_ARCH` (`X86`, `X64`, `ARM`, `ARM64`), else process | process: `CI_RUNNER_EXECUTABLE_ARCH` is the runner manager's, and Kubernetes or autoscaling executors run jobs on other nodes | `AGENT_OSARCHITECTURE` (`X86`, `X64`, `ARM`, `ARM64` †), else process | yes |
 | `runnerClass.image` | `ImageOS` (hosted only) | — | `ImageOS` on Microsoft-hosted agents † | yes |
 | `runnerClass.pool` | — | — | a variable, if Spec 048 finds one †; never the API | yes |
 | `runnerClass.tags` | — | `CI_RUNNER_TAGS` (JSON array; sorted ordinal, duplicates and blanks dropped) | — | **no** (below) |
@@ -129,7 +136,7 @@ The job name says which job of which pipeline ran the tests; the leg says which 
 
 ### 5.1 GitHub Actions
 
-- `job.name` = `<workflow file>:<job id>`. The workflow file is the path in `GITHUB_WORKFLOW_REF` (`owner/repo/.github/workflows/ci.yml@refs/heads/main`) with the `owner/repo/` prefix, the `@<ref>` suffix and a leading `.github/workflows/` removed: `ci.yml`. The job id is `GITHUB_JOB`. Two workflows that each have a job `test` are two jobs. The ref is cut off because a PR runs the same workflow from another ref and must get the default branch's key. Without `GITHUB_WORKFLOW_REF` (older GitHub Enterprise Server), `GITHUB_WORKFLOW` (the workflow's name) is used instead.
+- `job.name` = `<workflow file>:<job id>`. The workflow file is the path in `GITHUB_WORKFLOW_REF` (`owner/repo/.github/workflows/ci.yml@refs/heads/main`) with the `owner/repo/` prefix, everything from the first `@` (branch names may contain `@`; workflow paths don't), and a leading `.github/workflows/` removed: `ci.yml`. The job id is `GITHUB_JOB`. Two workflows that each have a job `test` are two jobs. The ref is cut off because a PR runs the same workflow from another ref and must get the default branch's key. Without `GITHUB_WORKFLOW_REF` (older GitHub Enterprise Server), `GITHUB_WORKFLOW` (the workflow's name) is used instead.
 - `job.matrixLeg`: absent. GitHub exports no matrix values or leg name. Matrix jobs pass the leg with `--env` (§7); `init` writes it (Spec 043).
 - Shards are matrix legs on GitHub (`shard: [1, 2, 3]`), so they are left out of the `--env` value `init` writes (§7).
 
@@ -187,7 +194,7 @@ The key is a list of segments joined by `/`, in this order, each present only wh
 - Why the leg and not the whole key: a whole-key override drops the runner class. A job moved from `ubuntu-latest` to `windows-latest`, or to a new image, would keep its key and compare Windows durations with Linux baselines; two jobs passing the same matrix values would share one. With the leg, `--env` still always wins over the automatic leg (Q4), and nothing else is lost.
 - The value is trimmed. Blank is no override: the key is built as usual. A value longer than 256 UTF-16 code units or with a character below U+0020 or equal to U+007F is a usage error: XPD009, exit 64, checked before anything runs. Otherwise it is escaped like any part (§6).
 - The value `init` writes on a GitHub matrix job is every matrix dimension except a shard dimension, for example `--env "${{ matrix.os }}-${{ matrix.db }}"`. Spec 043 owns the template and how it recognizes a shard dimension.
-- `--env` applies to a session file's own environment too (Spec 008 §9): an SDK session gets the leg the command line names.
+- `--env` applies to the context's environment (JUnit, TRX) and to a session file's own environment when its `job.name` equals the context's (absent equals absent): the sessions this job wrote, such as the SDK's, which can't see `--env`. A session from another job (legs uploading their `.xping/` to one fan-in job, Spec 008 §9) keeps its own leg and key, so one `--env` never relabels several legs. On GitHub, then, the leg must be passed in the job that ran the tests.
 - On GitHub, matrix legs without `--env` share a key. Spec 023 §5.5 keeps their same-slot results apart (XPD038, which names `--env`), and Spec 006 §5.4 makes the second leg's run file `AlreadyExists`, which Spec 040 reports. No extra warning here: the provider gives nothing to detect a matrix by.
 
 ## 8. Multi-targeting
@@ -250,7 +257,7 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 | Job scope on GitHub | Workflow file + job id; the ref is dropped (§5.1). Two workflows with a job `test` don't merge. |
 | Job scope on Azure Pipelines | Pipeline + stage + job (§5.3). |
 | Shards | GitLab's ` i/n` suffix and Azure DevOps `parallel` slices are dropped (§5.2, §5.3). GitHub shards are matrix values `init` leaves out of `--env` (§7). |
-| Key format | Labelled segments, percent-escaping of `%`, `/`, controls and a tag's `,`; `default` when empty (§6). Unambiguous, still readable. |
+| Key format | Labelled segments, percent-escaping of `%`, `/` and controls; `default` when empty (§6). Unambiguous, still readable. |
 | Image | GitHub and Microsoft-hosted `ImageOS`; not `ImageVersion` or GitLab's job image (§4.2). |
 | Pool | Only from a variable, never the API: key parts must not depend on a token (§4.2). |
 | `--env` | Names the leg and always wins over the provider's; the runner class and job name stay in the key (§7). Max 256 code units, no controls. |
@@ -267,13 +274,13 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 - `HostedVmsOfOneImageShareAKey` / `MatrixLegsOnOneImageGetDifferentKeys` / `AnOverrideWinsOverBoth`
 - `ARunnerNameNeverEntersTheKey` / `CpuCountNeverEntersTheKey` / `ImageVersionNeverEntersTheKey`
 - `AMissingPartShiftsNoOtherPart` (job only, leg only, image only) / `NoKnownPartIsDefault`
-- `EscapedPartsAreUnambiguous` (`a[b]` vs job `a` leg `b`; a job `linux-x64/test` vs platform and job; a tag with `,`; a value with `%`; a job `x/leg:y` vs job `x` leg `y`) / `EveryKeyMapsBackToOneSetOfParts` (property test over random parts, with a test-only parser)
+- `EscapedPartsAreUnambiguous` (`a[b]` vs job `a` leg `b`; a job `linux-x64/test` vs platform and job; a value with `%`; a job `x/leg:y` vs job `x` leg `y`) / `EveryKeyMapsBackToOneSetOfParts` (property test over random parts, with a test-only parser)
 - `TagsAreSortedAndDeduplicated` / `RunnerTagsStayOutOfTheKey`
 - `ProviderOsAndArchitectureWinOverTheProcess` / `WithoutProviderVariablesTheProcessIsUsed` / `DetectProviderNeedsExactlyOneMarker`
-- `GitHubJobsAreQualifiedByTheirWorkflowFile` / `APullRequestAndAPushShareTheJobName` / `WithoutAWorkflowRefTheWorkflowNameIsUsed`
+- `GitHubJobsAreQualifiedByTheirWorkflowFile` / `APullRequestAndAPushShareTheJobName` / `ABranchWithAnAtSignKeepsTheJobName` / `WithoutAWorkflowRefTheWorkflowNameIsUsed`
 - `AGitLabShardSuffixIsDropped` / `ANameEndingLikeAShardWithoutParallelIsKept` / `AGitLabMatrixSuffixIsTheLeg`
 - `AnAzureMatrixJobNameIsTheLeg` / `AnAzureParallelSliceIsNoLeg` / `TheDefaultStageIsLeftOut`
-- `ABlankOverrideBuildsTheKey` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
+- `ABlankOverrideBuildsTheKey` / `EnvLeavesOtherJobsSessionsAlone` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
 - `HostFactsMapEveryKnownValue` (from injected OS and architecture values; unknown ones are absent)
 
 **`Xping.Core.Tests/Statistics`**
@@ -321,6 +328,8 @@ No new package, no new exit code, no new diagnostic code.
 - **Renaming a workflow file, pipeline or job starts new baselines.** Accepted: the name is all the provider gives, and a rename is rare.
 - **`†` variables may be wrong** (Azure DevOps job names, GitLab matrix naming). A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
 - **GitHub container jobs** may not see `ImageOS`. Their key then lacks the image, which is stable per job, so baselines still build.
+- **Runner groups can be coarse.** GitLab's `CI_RUNNER_DESCRIPTION` names a runner registration that autoscaled VMs share, and Azure DevOps hosted agents may all report one `AGENT_NAME` †. Shards there fall into one group, and one slow shard is averaged with the rest: XP002 then gets a factor near 1 and gives no "slow runner" hint. It never gives a false one. A per-job id in the session would fix it (additive, Spec 001 §5), left until needed.
+- **GitLab architecture under emulation.** GitLab has no variable for the job machine's architecture, so an SDK in an emulated x64 host on an Arm64 node keys as x64 while the CLI keys as arm64. Rare on Linux runners; visible as two environments.
 - **Few slow tests.** Suites with fewer than 30 tests above 5 ms with 10 passing samples never get a factor. XP002 then gives its verdict without one (Spec 029).
 
 ## 15. Conflicts found while writing this spec

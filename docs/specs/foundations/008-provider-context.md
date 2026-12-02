@@ -39,7 +39,7 @@ pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, de
 triggeringRun:   headSha?, headRepository?, isFork?
 diffBase:        sha?, ref?
 job:             name?, matrixLeg?
-runner:          image?, pool?, tags?, type?, name?
+runner:          os?, arch?, image?, pool?, tags?, type?, name?
 tokens:          api, historyWriter          (each: present | absent)
 ```
 
@@ -67,7 +67,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
 | `Job` | `JobIdentity` | Job name and matrix leg, read by Spec 024's `EnvironmentCapture.ReadJob` (`Xping.Session`, shared with the SDK): qualified by workflow or pipeline, shard suffixes dropped (Spec 024 §5). |
-| `Runner` | `RunnerFacts` | Runner values (§4), read by `EnvironmentCapture.ReadRunner` (Spec 024 §4.2). OS, architecture and CPU count are not here: they come from the process (§9), the same on every provider. |
+| `Runner` | `RunnerFacts` | Runner values (§4), read by `EnvironmentCapture.ReadRunner` (Spec 024 §4.2), including OS and architecture where the provider has variables for them; else they come from the process (§9). CPU count always comes from the process. |
 | `Tokens` | `TokenPresence` | Whether each credential is set. Never the value (§7). |
 | `Capabilities` | `ProviderCapabilities` | §5. Derived by `ProviderCapabilities.From(context, api)`; the readers don't set it. `ProviderContextSource` derives it once `CreateApi` has run, and `CompleteAsync` derives it again after a lookup fills a field (§6). |
 
@@ -121,7 +121,8 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
 | `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
 | `Runner.Pool` | — | — | a variable, if Spec 048 finds one †; never the API, since key parts must not depend on a token (Spec 024 §4.2) |
-| `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal) | — |
+| `Runner.Os`, `Runner.Arch` | `RUNNER_OS`, `RUNNER_ARCH` | — (process) | `AGENT_OS`, `AGENT_OSARCHITECTURE` |
+| `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal, duplicates and blanks dropped) | — |
 | `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | — † |
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
@@ -236,10 +237,10 @@ public static class ProviderStamping
 ```
 
 - `Run` maps §3 onto Spec 001 §3.2: `provider`, `repository`, `runId`, `runAttempt`, `commitSha`, `branch`, `pullRequest { number, baseBranch, headBranch }`. Nothing else goes into the session.
-- `Environment` is Spec 024's `EnvironmentCapture.Capture` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
+- `Environment` is Spec 024's `EnvironmentCapture.Build(context.Job, context.Runner, host)` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
 - The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
   - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
-  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` sets only the matrix leg, and so the key (`keySource: override`, Spec 024 §7), on either: it is explicit, and the runner class and job name stay those of the job that ran the tests.
+  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` sets only the matrix leg, and so the key (`keySource: override`, Spec 024 §7), on the context's environment and on files written by the context's job (same `job.name`): it is explicit, and the runner class and job name stay those of the job that ran the tests.
   - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.
 

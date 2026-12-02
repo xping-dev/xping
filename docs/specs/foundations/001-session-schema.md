@@ -77,7 +77,7 @@ No job fields: the job is part of the environment.
 | `runnerClass.arch` | enum | | `x64`, `x86`, `arm64`, `arm`. |
 | `runnerClass.image` | string | | Hosted image, e.g. `ubuntu24` (GitHub `ImageOS`). |
 | `runnerClass.pool` | string | | ADO agent pool. |
-| `runnerClass.tags` | string[] | | GitLab runner tags, sorted ordinal. |
+| `runnerClass.tags` | string[] | | GitLab runner tags, sorted ordinal, duplicates and blanks dropped (Spec 024 §4.2). |
 | `job` | object | | `{ name, matrixLeg }`. Part of the key. |
 | `runner` | object | | `{ name, type, cpuCount }`. Information only, not part of the key (Q4). |
 | `runner.name` | string | | **Sensitive.** |
