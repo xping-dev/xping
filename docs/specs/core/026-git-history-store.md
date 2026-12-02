@@ -57,7 +57,7 @@ The URL is `https` (or `http` when `ServerUrl` is `http`, for self-hosted server
 
 At run time, before any read or write, `HistoryRefGuard` refuses a `history.ref` equal (ordinal) to:
 
-- the default branch (`ProviderContext.DefaultBranch`; locally, the short name of `refs/remotes/origin/HEAD`);
+- the default branch (`ProviderContext.DefaultBranch`; locally, `<name>` from the target `refs/remotes/origin/<name>` of `refs/remotes/origin/HEAD`);
 - the current branch (`ProviderContext.Branch`; locally, `git symbolic-ref --short HEAD`). This also stops a pipeline that runs *on* the history branch (Spec 010 R3) from reading or writing it.
 
 An unknown value isn't checked. A refusal is XPD043 (error, exit 2): the config is wrong, and reading a code branch as history would give nonsense.
@@ -88,8 +88,9 @@ The user names are *provisional* (Spec 010 P3). A deploy key, if Spec 010 picks 
 
 ### 4.3 Passing it to git
 
-- The header goes in through the environment, never the command line: `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`, appended after any inherited entries (Spec 011 §9 keeps those). First `http.extraHeader` with an empty value, which clears headers inherited from system, global or environment config; then `http.extraHeader=Authorization: Basic <base64(user:secret)>` or `…: Bearer <secret>`.
-- `credential.helper` is set to empty on every call, so no helper is asked. A rejected writer token fails; it never falls back to a credential a helper has stored, such as the checkout's job token.
+- History calls drop the inherited environment config (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its `GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`), unlike Spec 011 §9, which keeps it for the checkout. Git applies `GIT_CONFIG_PARAMETERS` after `GIT_CONFIG_COUNT`, so an inherited `git -c http.extraHeader=…` or `credential.helper=…` would otherwise win over the store's entries. The temp repo is the store's own, so it needs no `safe.directory`; system and global config still apply (proxies, CAs).
+- The header goes in through the environment, never the command line: the store's own `GIT_CONFIG_COUNT` entries. Both are scoped to the exact history URL, the most specific match, so a URL-scoped header in global config (`http.https://github.com/.extraHeader`) loses to them: first `http.<URL>.extraHeader` with an empty value, which clears the headers collected so far; then `http.<URL>.extraHeader=Authorization: Basic <base64(user:secret)>` or `…: Bearer <secret>`.
+- `credential.helper` is set to empty, as the last entry git reads, so no helper from any config file is asked. A rejected writer token fails; it never falls back to a credential a helper has stored, such as the checkout's job token.
 - The temp repo is only ever pointed at the one history URL, so the header goes nowhere else.
 
 ### 4.4 Never logged
@@ -132,7 +133,7 @@ If stderr says the server ignored the filter (`filtering not recognized by serve
 - `ReadManyAsync(paths)`: blob IDs from the map; those not fetched yet in this snapshot go to one batch fetch, then one `git cat-file --batch` reads them all. Missing paths are left out (Spec 006 §11).
 - Batch fetch (*provisional*, Spec 010 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs.
 - `ReadAsync(path)` is `ReadManyAsync([path])`.
-- Size: `cat-file` reads at most 64 MiB + 1 byte of each blob and skips the rest. A larger blob comes back cut to that length, so `HistoryJson` rejects it as oversized (Spec 006 §9.3) and the store never holds more than the limit per file.
+- Size: `git cat-file --batch-check` gives each blob's size first; only blobs within 64 MiB go to `cat-file --batch`. A larger blob is never read: it comes back as empty content, which `HistoryJson` rejects as invalid (XPD013, Spec 006 §9.3), and the store logs its size at verbose level. So the store never buffers more than the limit per file, though `GitRunner` drains output whole (Spec 011 §9).
 
 `HistoryView` reads in two or three batches (Spec 006 §9.1), so a `check` makes one tip fetch plus two or three blob fetches.
 
@@ -142,11 +143,11 @@ A snapshot is pinned to its commit: later appends don't change what it lists or 
 
 ### 5.5 Local read
 
-`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1`, read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history". A blob missing from a partial clone (`cat-file` says `missing`) makes the history unavailable with XPD042 and a hint to run `git fetch origin <ref>`.
+`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1` (git ≥ 2.44; on older git a partial clone may still fetch a missing blob lazily from `origin`, as Spec 011 §9 accepts), read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history". A blob missing from a partial clone (`cat-file` says `missing`) makes the history unavailable with XPD042 and a hint to run `git fetch origin <ref>`.
 
 ### 5.6 Full fetch
 
-`FetchFullAsync` fetches the whole ref, all commits and blobs, into the temp repo and returns its path and tip (`GitHistoryClone`). Spec 084 replays it with `GitRunner`. Same remote, credential and flags as §5.2, without `--depth` and `--filter`.
+`FetchFullAsync` fetches the whole ref, all commits and blobs, into a second, fresh bare repo in the temp folder, not set up as a partial clone and never shallow, and returns its path and tip (`GitHistoryClone`). A fresh repo, because the snapshot repo is shallow and partial: a fetch into it would keep the shallow boundary and the default blob filter. Spec 084 replays it with `GitRunner`. Same remote, credential and flags as §5.2, without `--depth` and `--filter`.
 
 ## 6. Writing
 
@@ -179,6 +180,7 @@ On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.Pus
 
 `AppendRunsAsync(files)` adds run files in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
 
+- The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
 - Every path exists → no commit.
 - Limits: at most 500 files and 256 MiB per call (`ArgumentException`), so one push stays far below provider limits (GitHub: 2 GB). Backfill (Spec 052) splits into batches; each batch is one commit and one push, not one per file.
@@ -196,11 +198,11 @@ The porcelain status of the ref decides:
 | Status | Meaning | Action |
 |---|---|---|
 | `*` or ` ` | Created or updated | Done |
-| `!` with `[rejected]` (`fetch first`, `non-fast-forward`) | Another job pushed first | Back off, then from §6.1 step 1 on the new tip |
-| `!` with `[remote rejected]` | A server rule refused it (protected branch, ruleset, permissions) | `HistoryStoreFailure.RefProtected`, no retry. The message names the ref and points at the Spec 043 setup steps. |
-| No status (auth, network, timeout) | | `AuthenticationFailed` (HTTP 401/403 in stderr) or `Unreachable`; no retry |
+| `!` with `[rejected]` (`fetch first`, `non-fast-forward`), or `[remote rejected]` with a ref-update reason (`failed to update ref`, `cannot lock ref`, `incorrect old value`, `reference already exists`) | Another job pushed first, or won the server's ref lock, or created the branch meanwhile | Back off, then from §6.1 step 1 on the new tip |
+| `!` with any other `[remote rejected]` | A server rule refused it (protected branch, ruleset, hook, permissions) | `HistoryStoreFailure.RefProtected`, no retry. The message names the ref and points at the Spec 043 setup steps. |
+| No status | Auth, network or timeout | `AuthenticationFailed` (HTTP 401/403 in stderr), `Timeout` (the call's timeout fired) or `Unreachable`; no retry |
 
-At most 10 tries. Back-off before try *n* (n ≥ 2): a random delay in [0, min(4 s, 250 ms × 2^(n−2))]. Each rejection means another push landed, so a writer fails only when ten others won during its tries. After the tenth → `PushRetriesExhausted`. The jitter changes timing only, never content.
+At most 10 tries. Back-off before try *n* (n ≥ 2): min(4 s, 250 ms × 2^(n−2)) × a jitter factor in [0.5, 1] from the options' `Jitter` function (random by default; fixed in tests). Each rejection means another push landed, so a writer fails only when ten others won during its tries. After the tenth → `PushRetriesExhausted`. The jitter changes timing only, never content.
 
 A rejection means the tip moved, so the retry rebuilds on it: a run file another job added meanwhile is kept, and one that now has our path gives `AlreadyExists`.
 
@@ -243,7 +245,8 @@ public sealed class GitCredential
 // GitRunner (Spec 011 §9) gains per-call options:
 public sealed record GitRunOptions(
     ReadOnlyMemory<byte>? Stdin = null,
-    IReadOnlyList<KeyValuePair<string, string>>? ConfigEnvironment = null,   // appended GIT_CONFIG_KEY/VALUE pairs
+    IReadOnlyList<KeyValuePair<string, string>>? ConfigEnvironment = null,   // GIT_CONFIG_KEY/VALUE pairs, after inherited ones
+    bool DropInheritedConfigEnvironment = false,                            // history calls (§4.3)
     IReadOnlyDictionary<string, string>? Environment = null,                 // GIT_AUTHOR_*, GIT_NO_LAZY_FETCH
     TimeSpan? Timeout = null);
 ```
@@ -261,7 +264,7 @@ public sealed class GitHistoryStore : IHistoryStore, IAsyncDisposable
 
 public sealed record GitHistoryStoreOptions(
     GitHistoryRemote Remote, string HistoryRef, bool Writable, HistoryProducer Producer,
-    TimeProvider Time, Func<TimeSpan, CancellationToken, Task> Delay);
+    TimeProvider Time, Func<TimeSpan, CancellationToken, Task> Delay, Func<double> Jitter);
 
 public sealed record GitHistoryClone(string Path, string Tip);
 
@@ -301,7 +304,7 @@ The adapter maps `VcsCredential` to `GitCredential` with its provider's user nam
 
 "No history" (ref missing) is not a diagnostic: it is the normal state before the first `record`, and Spec 038 notes it.
 
-Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts are Spec 011's: 120 s per fetch and push, 30 s for other calls.
+Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9) and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
 
 ## 10. Performance
 
@@ -332,20 +335,20 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) m
 
 `Xping.History.Tests/Git` with throwaway bare repos as remotes over `file://` (Spec 011's `TempGitRepo`), configured with `uploadpack.allowFilter=true` and `uploadpack.allowAnySHA1InWant=true`, and `receive.denyNonFastForwards=true` and `receive.denyDeletes=true`, so a force push or delete fails as on a protected branch. No network, no sleeps (zero delay injected).
 
-- Contract: `GitHistoryStoreContract : HistoryStoreContract` runs every Spec 006 §14 store test against the git store, plus the new `ABatchAppendIsOneCommit` and `ABatchAppendReportsExistingPathsAsAlreadyExists` (also run against `InMemoryHistoryStore`).
+- Contract: `GitHistoryStoreContract : HistoryStoreContract` runs every Spec 006 §14 store test against the git store, plus the new `ABatchAppendIsOneCommit`, `ABatchAppendReportsExistingPathsAsAlreadyExists` and `ADuplicatePathInOneBatchIsRefused` (also run against `InMemoryHistoryStore`).
 - Reading:
   - `AMissingRefIsNoHistory` / `OpeningDownloadsNoBlobs` (object count after `OpenAsync`) / `ReadManyFetchesMissingBlobsInOneRequest` (fetch calls counted through `GitRunner`) / `ASecondReadOfTheSameBlobDoesNotFetch`
   - `AServerWithoutFilterSupportStillReadsWithXPD044` (remote with `uploadpack.allowFilter=false`)
   - `TheCheckoutIsNeverTouched` (status, refs and config of the customer repo unchanged)
   - `HistoryIsReadFromTheNamedRemoteNotOrigin` (`origin` points at a "fork" with a poisoned history branch; the store reads the target)
-  - `ABlobOverTheLimitIsCutAndRejected` / `ATreeOverTheEntryLimitIsUnavailable` / `NonRegularEntriesAreNotListed`
+  - `ABlobOverTheLimitIsNeverReadAndIsInvalid` / `ATreeOverTheEntryLimitIsUnavailable` / `NonRegularEntriesAreNotListed`
   - `ALocalReadNeverFetches` (remote URL unreachable) / `ALocalReadWithoutTheRemoteTrackingRefIsNoHistory` / `AMissingLocalBlobIsXPD042`
-  - `AFullFetchHasEveryCommit`
+  - `AFullFetchHasEveryCommitAndBlob` (after an `OpenAsync` on the same store)
 - Writing:
   - `TheFirstAppendCreatesAnOrphanWithMeta` / `TwoFirstAppendsBothLand`
   - `ConcurrentAppendsAllLand` (eight stores, each its own temp repo and git processes, appending different files at once; all land in one linear history)
   - `AnAppendAfterAnotherPushRebuildsOnTheNewTip` / `AnAppendOfAPathAddedMeanwhileIsAlreadyExists`
-  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped`
+  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
   - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (the remote's deny settings never fire) / `AppendNeverChangesAnExistingFile`
   - `ABranchWithoutMetaIsNeverWritten` (`NotHistory`)
   - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDeletingAMissingRunCommits`
@@ -353,18 +356,18 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) m
 - Credentials:
   - `TheTokenNeverAppearsInArgumentsUrlsOrMessages` (arguments captured through `GitRunner`; a failing push's message scrubbed of both secret forms)
   - `CredentialHelpersAreNotAsked` (a global helper that would answer writes a marker; it is never called)
-  - `InheritedExtraHeadersAreCleared`
+  - `InheritedExtraHeadersAreCleared` (unscoped and URL-scoped in global config, and in `GIT_CONFIG_PARAMETERS`) / `InheritedEnvironmentConfigIsDropped`
   - `TheCredentialFormFollowsTheProvider` (theory: GitHub, GitLab job and access tokens, Azure DevOps PAT and JWT)
 - Remote and guard (`Xping.Providers.*.Tests`, `Xping.Cli.Tests`):
   - `CloneUrlsPerProvider` (theory: GitHub, GitLab MR uses the target project, Azure DevOps with spaces and non-ASCII names) / `AzureDevOpsBuildingAGitHubRepoHasNoRemote`
   - `APullRequestContextRefusesToWrite` / `AnUnknownDefaultBranchRefusesToWrite` / `WritesNeverUseTheApiOrJobToken` / `AGitLabForkPipelineReadsAnonymously`
-  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites`
+  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` (CI and local, where `origin/HEAD` → `origin/main` compares as `main`) / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites`
 
 ## 13. Code changes
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Git` | `GitHistoryRemote`, `GitCredential`; `GitRunner` takes `GitRunOptions` (stdin, appended config entries, extra environment, timeout). |
+| `Xping.Core/Git` | `GitHistoryRemote`, `GitCredential`; `GitRunner` takes `GitRunOptions` (stdin, config entries through the environment, dropping inherited environment config, extra environment, timeout). |
 | `Xping.History/Git` | New: `GitHistoryStore`, `GitHistoryStoreOptions`, `GitHistoryClone`, `HistoryStoreException`, `HistoryStoreFailure`, `HistoryRefGuard`; internal temp repo, tree builder, push loop. |
 | `Xping.History/Stores` | `IHistoryStore.AppendRunsAsync`; `InMemoryHistoryStore` implements it; contract suite tests it. |
 | `Xping.Providers.Abstractions` | `ICiProviderAdapter.HistoryRemote`, `HistoryRemoteResult`; `ProviderSecrets.HistoryReader`. |
@@ -387,10 +390,10 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Provider behaviour.** The read credential, batch fetch, credential form, push options and `[skip ci]` are *provisional* until Spec 010 §11. A wrong guess fails visibly (XPD042, or a write error), never silently.
 - **History poisoning** by anyone with the writer credential (Q7). Out of reach here: Spec 010's protection, Spec 084's detection, and history never lowering a finding (Spec 004 §8).
-- **A forged huge blob** is downloaded before the size check, within the 120 s fetch timeout. Only the first 64 MiB + 1 byte is kept in memory.
+- **A forged huge blob** is downloaded before the size check, within the 120 s fetch timeout. It is never read into memory (§5.3).
 - **Commit rules on the server** (GitLab push rules on author email, GitHub rulesets on commit metadata) can refuse the fixed identity. That is `RefProtected` with the server's message; Spec 043 documents the exception to add.
 - **Clone growth.** A year may add up to 2.75 GB to a full clone (Spec 006 §12, upper bound). Follow-up FU-006-0001 targets this spec: phase 3 reruns the size estimate with a full repack and, if it still misses 1 GB, proposes the shrink as a Spec 006 change.
-- **Self-hosted runners** with proxies or private CAs need their git config. System and global config still apply; only extra headers, helpers and hooks are overridden.
+- **Self-hosted runners** with proxies or private CAs need their git config. System and global config still apply; only extra headers, helpers and hooks are overridden. Settings passed only through environment config (`GIT_CONFIG_*`) don't reach history calls (§4.3).
 
 ## 15. Conflicts found while writing this spec
 
