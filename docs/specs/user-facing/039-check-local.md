@@ -95,7 +95,7 @@ Store selection runs in local mode (Spec 022 §7.2): `ImportContext.Run` is `nul
 **Import.** As Spec 038 §4.4: `ListAsync`, the identity scan only for JUnit or TRX (`TestFiles.List` reads the working tree, Spec 012 §9.2), `ImportAsync`, `RunAssembler.Assemble`. The `ImportContext`:
 
 - `Run`: `null`.
-- `Environment`: `ProviderStamping.Environment(null, HostFacts.Current, null)`, a host-only key such as `macos-arm64` (Spec 024 §4.3). A session keeps its own environment (Spec 022 §5).
+- `Environment`: `EnvironmentCapture.Build(null, null, HostFacts.Current)` (Spec 024 §3), a host-only key such as `macos-arm64` (Spec 024 §4.3). A session keeps its own environment (Spec 022 §5).
 
 An import error (XPD001, XPD002, XPD003 on a literal file) is exit 2, as in CI. No results at all is not an error: rules that need results skip with XPD029, and the report says "Results: none."
 
@@ -163,12 +163,12 @@ Then the `--format` reporter, as Spec 038 §4.9. No posting stage, no comment, n
 
 An agent edits a test, then runs `check --local` without re-running the tests. The results then describe code that no longer exists. `ResultFreshness.Check` warns:
 
-1. **Edits**: each file in the change set with a head side, role `Test` or `Production`, in an analyzed language (Spec 011 §6.2), with its modification time on disk (`lstat`). A symlink, or a file missing on disk (a sparse checkout, deleted but not staged), is skipped, as in Spec 012 §9.2. A stat that fails for another reason skips the file with a verbose log line; it never stops the check. Production code counts too: a fix to the class under test after the run also makes XP005's failures stale. Other files (docs, config) don't.
+1. **Edits** (gathered by the pipeline, §10): each file in the change set with a head side, role `Test` or `Production`, in an analyzed language (Spec 011 §6.2), with its modification time on disk (`lstat`). A symlink, or a file missing on disk (a sparse checkout, deleted but not staged), is skipped, as in Spec 012 §9.2. A stat that fails for another reason skips the file with a verbose log line; it never stops the check. Production code counts too: a fix to the class under test after the run also makes XP005's failures stale. Other files (docs, config) don't.
 2. **The time each edit is compared with.** A session's end is its `endedAt`, else `startedAt`; sessions without either are left out.
-   - A `Test` file that some session ran tests from (an execution whose `identity.source.file` is the path): the newest end among those sessions. A quick re-run of that file's project (Spec 022 §7.2's chain) makes it fresh.
+   - A `Test` file that some session ran tests from (an execution whose `identity.source.file` is the path): the **oldest** end among those sessions. A re-run of that file's project makes it fresh; a re-run of one target only (`dotnet test -f net9.0`) doesn't, since Spec 022 §7.2 keeps the other target's older session.
    - Any other edited file (production code, a test file no session names, results without source paths such as most JUnit): the **oldest** end among the sessions. Every project may depend on it, and Spec 022 §7.2 keeps older sessions for projects a re-run didn't cover.
    - No session has a time (a JUnit file without timestamps): no check, and one verbose log line says so.
-3. Any edit later than its compared time → one XPD054 (warning), naming the edited file with the newest time, how many more there are, and the time it was compared with:
+3. An edit later than its compared time is **stale**. Any stale edit → one XPD054 (warning), naming the stale file with the newest modification time, the count of other stale files, and that file's own compared time:
 
    ``Results predate your changes: `tests/CartTests.cs` (and 2 other files) changed after the test run that covers it ended (2026-12-02T13:55:10Z). Re-run the tests, then check again.``
 
@@ -183,11 +183,9 @@ Modification times, not commit times, because uncommitted edits have no commit. 
 A stale `origin/<default>` widens the diff with commits other people have since merged. The output says how old the local copy is, so the user knows to fetch. `BaseFreshness.Read(git, repoRoot, baseInput)`:
 
 1. The base input's full ref name: `git rev-parse --verify --symbolic-full-name --end-of-options <input>` (without `--verify`, git echoes `--end-of-options` as a line of its own). Only a remote-tracking ref (`refs/remotes/<remote>/<branch>`) has an age; a SHA, a tag or a local branch gives none.
-2. **Reflog**: the time of the newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`) of the ref, and of `refs/remotes/<remote>/HEAD` when that points to it. Git writes an entry whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos). `git clone` logs only `origin/HEAD`, so the second ref gives a fresh clone its age.
-3. **`FETCH_HEAD`**: a fetch that found nothing new writes no reflog entry, but it rewrites `FETCH_HEAD` (`git rev-parse --git-path FETCH_HEAD`). Its modification time counts when one of its lines ends `branch '<branch>' of <url>` for the ref's branch. A later `git fetch origin xping-history` lists only that branch, so it doesn't make `main` look fresh.
+2. **Reflog**: the time of the ref's newest reflog entry (`git reflog show -n 1 --date=unix --format=%gd <ref>`). Git writes one whenever a fetch, pull or push moves the ref (`core.logAllRefUpdates`, on by default in non-bare repos). `git clone` logs only `refs/remotes/<remote>/HEAD`, so when that points to the ref, its entry whose subject (`%gs`) starts with `clone:` counts too. Its other entries don't: `git remote set-head` (XPD024's own hint) logs one each time it runs, even when nothing moved.
+3. **`FETCH_HEAD`**: a fetch that found nothing new writes no reflog entry, but it rewrites `FETCH_HEAD` (`git rev-parse --git-path FETCH_HEAD`). Its modification time counts when one of its lines ends `branch '<branch>' of <url>`, where `<branch>` is the ref's branch and `<url>` is the remote's `remote.<remote>.url`, both compared after dropping a trailing `/` and `.git` (git shortens the URL it writes that way). So a fork workflow's daily `git fetch upstream` doesn't make a stale `origin/main` look fresh, and a later `git fetch origin xping-history` lists only that branch. `<remote>` and `<branch>` come from the default mapping only: `<remote>` is the longest configured remote name (`git remote`) that, with a `/`, prefixes the part after `refs/remotes/`, and `refs/heads/*:refs/remotes/<remote>/*` must be among its fetch refspecs. Otherwise `FETCH_HEAD` isn't used.
 4. `fetchedAt` is the later of the two, UTC, ISO 8601 with `Z`, second precision. Neither → absent.
-
-`FETCH_HEAD` doesn't name the remote, only its URL, and the URL isn't compared: a fetch of a branch called `main` from another remote counts. Rare, and it only makes the age look younger.
 
 ### 7.2 Text
 
@@ -215,7 +213,7 @@ The precedence is Spec 038 §6.3's. Exit 2 locally:
 |---|---|
 | XPD009, XPD003 | The working-tree `.xping.yml` is invalid, or of another major `schemaVersion`. |
 | XPD017 | Not a git repository. |
-| XPD024 | No `origin/HEAD` and no `--base`; `--base` not a commit; no merge base (shallow or unrelated); the base commit missing for the config read. |
+| XPD024 | No `origin/HEAD` and no `--base`; `--base` not a commit; no merge base (shallow or unrelated); the base commit missing for the config read; a blob of a changed file missing from a partial clone (no lazy fetch, Spec 011 §9), with Spec 026 §5.5's `git fetch --refetch --no-filter origin` hint. |
 | XPD043 | `history.ref` is the default or current branch. |
 | An `error` from `ResultReader` | A `--results` file that can't be read or imported (Spec 023 §4.3). |
 | XPD046 | The `--format` output can't be written. |
@@ -228,7 +226,7 @@ The precedence is Spec 038 §6.3's. Exit 2 locally:
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD054 | `ResultsPredateChanges` | warning | §6: a changed test or production file was modified after the latest result ended. Names the newest file, the count of others, and the result time. |
+| XPD054 | `ResultsPredateChanges` | warning | §6: a changed test or production file was modified after the results it is compared with ended. Names the newest stale file, the count of other stale files, and that file's compared time. |
 | XPD055 | `LocalHistoryMissing` | info | §4.5: local mode found no `refs/remotes/origin/<history.ref>`. ``No local copy of the history branch `origin/xping-history`; verdicts use the diff only. To compare with CI history: `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history`.`` |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing sync test covers them. XPD053 is Spec 038's; these are the next free codes. XPD055 is info, not warning: a repo that never ran `record`, or a developer who doesn't want the branch, is a normal state.
@@ -280,7 +278,7 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 | Store vs capture group | One of them, the newer by the rule in §4.4; Spec 080 confirms. |
 | History refresh command | The full refspec (§4.5), which works with Q15's negative refspec. |
 | Missing local history | Info XPD055 with the fetch command (§9), not a warning. |
-| Staleness reference times | File modification times (§6). A test file against the newest end of the sessions that ran it; anything else against the oldest end. Tests and production code in analyzed languages count. |
+| Staleness reference times | File modification times (§6). A test file against the oldest end of the sessions that ran it; anything else against the oldest end of all. Tests and production code in analyzed languages count. |
 | Base age source | The ref's newest reflog entry or a `FETCH_HEAD` that lists its branch, whichever is later (§7.1). A new optional field `inputs.base.fetchedAt`, so agents see it too. |
 | CI-only options with `--local` | Parse errors (§3), not ignored. |
 | `--agent` in CI | Not allowed (§3): CI authorship is Spec 050's. |
@@ -290,7 +288,8 @@ public sealed record ChangeSet(…, bool HasUncommitted);   // new: §4.3; false
 
 ### 12.1 Unit (`Xping.Cli.Tests/Check`)
 
-- `ResultFreshness`: `AnEditAfterTheLatestEndWarns` / `AnEditBeforeTheLatestEndIsFresh` / `ARerunOfAnotherProjectDoesNotHideAStaleTest` / `ARerunOfTheTestsOwnProjectMakesItFresh` / `AProductionEditIsComparedWithTheOldestEnd` / `AFileMissingOnDiskIsSkipped` / `NoSessionTimeMeansNoCheck` / `NoResultsMeansNoWarning` / `OnlyTestAndProductionFilesInAnalyzedLanguagesCount` / `TheMessageNamesTheNewestFileAndTheCount`
+- `ResultFreshness`: `AnEditAfterTheLatestEndWarns` / `AnEditBeforeTheLatestEndIsFresh` / `ARerunOfAnotherProjectDoesNotHideAStaleTest` / `ARerunOfTheTestsOwnProjectMakesItFresh` / `ARerunOfOneTargetDoesNotHideTheOther` / `AProductionEditIsComparedWithTheOldestEnd` / `NoSessionTimeMeansNoCheck` / `NoResultsMeansNoWarning` / `TheMessageNamesTheNewestStaleFile` (a fresh newer test edit isn't named or counted)
+- In `Xping.Cli.IntegrationTests/Check/Local`: `OnlyTestAndProductionFilesInAnalyzedLanguagesAreTimed` / `AFileMissingOnDiskIsSkipped`
 - `CliCombinations`: `ProviderEnvAndNoCommentWithLocalExit64` / `AgentWithoutLocalExits64`
 - In `Xping.Reporters.Tests/Text`: `TheLocalLineShowsTheBaseAge` (each row of §7.2) / `NoFetchedAtLeavesTheAgeOut`
 
@@ -316,7 +315,7 @@ Then:
 - `AgentAppliesTheOverlay` (`policy.applied: agent`, signal `agentFlag`)
 - `Problem3Locally`: Spec 032 §13.2's fixture through the command → Spec 007's `problem3-triage.json` through `ForComparison`.
 - `ABlobMissingFromAPartialCloneIsXPD042`
-- `FetchedAtComesFromTheReflogOrFetchHead` (no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch only)
+- `FetchedAtComesFromTheReflogOrFetchHead` (no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, `remote set-head` after it doesn't count, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch or another remote's URL only)
 - `ADirtySubmoduleIsNotAnUncommittedChange`
 - `CheckLocalInACiJobReadsNoProvider` (GitHub variables set; the result has no `provider` and the fake adapter was never called)
 - `NothingIsWritten` (the repo's refs, index and `.xping/` are byte-for-byte the same after the run)
