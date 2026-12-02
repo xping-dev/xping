@@ -1365,10 +1365,12 @@ The agent output (`--format json`) and a readable terminal output for logs and `
 
 ### Scope
 - In: JSON reporter writing Spec 007 schema; text reporter (grouped by rule, evidence lines, suppression hint); `--output` file.
-- Starting point: `ReportGlyphs`, `TerminalText`.
+- In: shared layout in `Xping.Reporters/Layout` (`ReportSections`, `ReportCounts`, `SuppressionHints`) that Specs 035 and 036 reuse, so a finding sits in the same section and counts the same in every medium; the `hostile-claim.json` golden for Specs 034–037.
+- Starting point: `ReportGlyphs`, `TerminalText`: kept, moved to `Xping.Reporters/Text`, Cloud-era glyphs removed.
+- Detailed spec: [`user-facing/034-json-text-reporters.md`](user-facing/034-json-text-reporters.md). `JsonReporter` writes Spec 007's document unchanged, as raw UTF-8 to stdout's stream or to `--output`. `TextReporter` prints a header (what was checked, inputs, policy), then findings in sections (blocking, warnings, failing tests (XP005), expectations changed (XP009 at info), info), grouped by rule, with evidence lines and a suppression hint for `warn` and `block`. Suppressed findings follow, with those added in this change marked, then a summary line with the exit code and timing. Diagnostics stay on stderr; the text only counts them. No colour, no wrapping; every value goes through `TerminalText.Printable`. `--output` creates parent directories and writes atomically; a write failure is XPD046 (Spec 027), exit 2.
 
 ### Dependencies
-007.
+004, 007, 019 (`PolicyEngine.InlineUnreachable`).
 
 ### Complexity
 S
@@ -1394,10 +1396,10 @@ The primary output: one comment per PR, updated in place, readable by reviewers.
 - In: XP009 findings in their own "Expectations changed" section, grouped by class under test and capped (Q17).
 - In: no token, or a fork PR → skip posting with a note in the summary and log; never an error (Q8).
 - Out: fork-safe posting on GitHub (Spec 051), provider HTTP clients (exist).
-- Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only.
+- Starting point: `IVcsProvider`, `IMarkdownDialect`, dialects; old 845-line renderer as reference only. Sections, counts and suppression hints from Spec 034 §4 (`Xping.Reporters/Layout`), so the comment and the log agree; Markdown escaping of code spans (`CodeSpans`) is added next to them.
 
 ### Dependencies
-007, 008; providers 047–049 to post for real.
+007, 008, 034 (layout); providers 047–049 to post for real.
 
 ### Architectural decisions
 - Comment vs check-run annotations on GitHub. Proposed: comment first (works on all three providers).
@@ -1425,7 +1427,7 @@ Show results on the CI run or MR page without a write token, so they are visible
   - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
   - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
-- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written.
+- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written. Its body is Spec 034's `TextReport.Write`.
 - In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 
@@ -2282,10 +2284,10 @@ Spans two repos; not on the CLI critical path.
 Remove leftovers from the old product.
 
 ### Scope
-- In: reword Cloud-era comments; delete unused `ReportGlyphs`/`TerminalText` if Spec 034 doesn't use them; delete unused `Session/Diagnostics` stack-frame code; System.CommandLine 2.0 → current major; sdk-dotnet cleanup (`followups/sdk-dotnet-cleanup.md`) after the first release.
+- In: reword Cloud-era comments; delete unused `Session/Diagnostics` stack-frame code; System.CommandLine 2.0 → current major; sdk-dotnet cleanup (`followups/sdk-dotnet-cleanup.md`) after the first release.
 
 ### Dependencies
-034 (for glyph decision); first release for the sdk-dotnet part.
+First release for the sdk-dotnet part.
 
 ### Complexity
 S
@@ -2427,7 +2429,7 @@ After M0, five streams can run at the same time because each codes against a con
 | B. Rules & policy | 018, 019, then 028 phase 1 (`ChangeGroups`), then {028, 029, 030, 031} in parallel, 033; 032 after 023 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
-| E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
+| E. Output & providers | 034 (layout helpers), then {035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 
 Also parallel at any time: 046, 062, 063, 064, 066, 061.
 

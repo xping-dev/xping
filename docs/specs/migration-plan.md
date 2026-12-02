@@ -278,7 +278,7 @@ Done:
 
 Follow-ups:
 - Many migrated comments still explain choices in terms of Xping Cloud. They are harmless, but should be reworded as the code is touched.
-- `ReportGlyphs` / `TerminalText` are kept for the future text reporter and are unused today.
+- `ReportGlyphs` / `TerminalText` are kept for the text reporter and are unused today. Spec 034 moves them to `Xping.Reporters/Text` and removes the Cloud-era glyphs.
 
 ### Phase 4: CI, release, supply chain (branch `ci/release`)
 
