@@ -305,7 +305,7 @@ Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one
 | Where | Change |
 |---|---|
 | `Xping.Core/Matching` | New: `TestChangeMatcher`, `TestMatch`, `PairingCandidate`, `PairingMeasure`, `CandidateOutcome`, the thresholds (§2), the shingle index (§8). |
-| `Xping.Core/Rules/Inputs/TestChange.cs` | §9: `PairedBy`, `Score`, `AmbiguousWith` replace `Similarity`; `TestPairing`; the new shape checks; the `TestChangeKind` doc comments follow §6 (`unchanged` is equal facts, not just an equal body; `modified` includes a new skip or timeout on the same body). Its tests change to match. |
+| `Xping.Core/Rules/Inputs/TestChange.cs` | §9: `PairedBy`, `Score`, `AmbiguousWith` replace `Similarity`; `TestPairing`; the new shape checks; the `TestChangeKind` doc comments follow §6 (`unchanged` is equal facts, not just an equal body; `modified` includes a new skip or timeout on the same body). Its tests change to match. It drops `ClassUnderTestChanged` (parameter and property); Spec 018 phase 2 adds `ClassUnderTest` and its record. |
 | `Xping.Core/Facts/BodySimilarity.cs` | Add `Containment(a, b)` and `Coverage(a, IReadOnlyList<…> b)` on token lists, and an exact-fraction form of all three for the matcher. `Score` is unchanged. Spec 003 §6.1 lists them. |
 | `Xping.Core/Diagnostics` | XPD028; `docs/reference/diagnostics.md`. |
 | `samples/matching/` | §11.2 (phase 2); `samples/README.md` lists it. |
