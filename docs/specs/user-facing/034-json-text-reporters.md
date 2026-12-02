@@ -260,6 +260,7 @@ Every string from the result is untrusted. A fork can't reach the text reporter 
 
 - **Every value** from the result goes through `TerminalText.Printable(value, glyphs.Charset)`: names, paths, refs, messages, evidence texts, signals, reasons, the repository. Hint values use `TerminalCharset.Command` instead (§6.2). Each unsafe rune becomes `?` (Cc, Cf, Zl, Zp; non-ASCII too in the ASCII charset). Only the reporter's own wording and the glyphs skip it.
 - `FindingText` and Spec 019 already turn control characters into spaces, so this changes nothing for a result `check` built. It is the backstop for every other source and for later rules.
+- **Log commands.** `Printable` also turns a `[` directly after `##` or `##vso` into `?`, in every charset, so a value can't hold an Azure DevOps logging command (`##vso[` is matched anywhere in a line) or a `##[` command. Rule and reasons: Spec 036 §8, which adds it.
 - **The `hostile-claim` finding** (Spec 030 §12.3) prints as plain text: its message keeps the code span with `<script>`, `[x](http://…)`, `@team` and `**bold**` inside, exactly as in the JSON, and holds no control character, no ESC and no line break.
 
 ## 8. Glyphs
@@ -300,7 +301,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 ```
 
 - `TextReport.Write` is the whole layout; `TextReporter` adds the destination and picks `Count` for stdout, `List` for a file. Spec 036's collapsible log section calls `TextReport.Write` with `Count` inside its group markers rather than building its own layout.
-- **The log section is written only with `--output`.** Without it, stdout belongs to the `--format` reporter: the text report is already in the log (`text`, and `sarif` while it falls back to text), or stdout must carry only the JSON (Spec 007 §7), and group markers in front would break an agent's parse. With `--output`, stdout is empty and the log section gives the log its report. So the log never holds the report twice, and JSON on stdout is never mixed.
+- **The log section is written only with `--output`.** Without it, stdout belongs to the `--format` reporter: the text report is already in the log (`text`, and `sarif` while it falls back to text), or stdout must carry only the JSON (Spec 007 §7), and group markers in front would break an agent's parse. With `--output`, stdout is empty and the log section gives the log its report. The CLI writes it after the `--format` reporter, from the same final result (Spec 036 §7). So the log never holds the report twice, and JSON on stdout is never mixed.
 - `MessageScrubber` (Spec 007 §12) scrubs the XPD046 path and OS message, as every diagnostic.
 - Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2).
 

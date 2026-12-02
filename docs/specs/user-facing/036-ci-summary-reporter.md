@@ -1,0 +1,373 @@
+---
+spec: "036"
+status: ready
+depends_on: ["004", "007", "008", "034", "035"]
+---
+
+# Spec 036: CI-Native Summary Reporter
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-036-ci-native-summary-reporter) (pre-spec §4, §11.6; Q5, Q8, Q20). This file says exactly what to build.
+> Contract: the summary Markdown (§5), the GitLab Code Quality report (§6), the job-log section (§7), and the log-command rule in `TerminalText.Printable` (§8). Code: `SummaryReport`, `CodeQualityReport` and `LogSection` in `Xping.Reporters/Summary`; `SummaryTarget` and `ICiProviderAdapter.ReadSummaryTarget` in `Xping.Providers.*` (§4); `JobSummaryReporter` and the log-section step in `Xping.Cli`.
+> One new diagnostic, XPD051 `SummaryNotWritten` (warning). No new exit code, config key, option or package. The JSON contract is Spec 007's and doesn't change.
+
+## 1. Summary
+
+The PR comment (Spec 035) needs a write token, and fork PRs don't get one. This spec puts the results where every CI run can write them, with no token and no HTTP call:
+
+- **GitHub**: Markdown appended to the step summary (`GITHUB_STEP_SUMMARY`), shown on the run page.
+- **Azure DevOps**: a Markdown file attached to the build with `##vso[task.uploadsummary]`, shown on the build's summary tab.
+- **GitLab**: a Code Quality report (CodeClimate JSON), shown in the MR widget with file and line.
+- **Every provider, with `--output`**: a collapsible section in the job log holding Spec 034's text report.
+
+Rules of thumb: **the same body as the comment**. The Markdown summary is Spec 035's body with a few differences (§5), so a reviewer reads the same thing on the PR and on the run. **Never a call**: everything here is a file or a log line. **Never the exit code**: a summary that can't be written is a warning (§9).
+
+## 2. Conventions
+
+As Spec 034 §2 and Spec 035 §2 (numbers, short SHA, `\n` line ends, no BOM, values cut at 200 units in Markdown). Also:
+
+| Topic | Rule |
+|---|---|
+| Files | UTF-8, no BOM, a final `\n`. A file Xping owns (Azure DevOps summary, Code Quality) is written to `<file>.<pid>.tmp` and moved over the target, as Spec 034 §3. The GitHub step summary is appended to, not replaced: other steps write there too. |
+| JSON | `Utf8JsonWriter`, two-space indent, properties in §6.1's order. |
+| Time | Only the GitLab section markers hold a time (§7.2). It comes from the CLI's `TimeProvider`, so tests use a fake one. |
+
+## 3. When it runs
+
+`check` runs `JobSummaryReporter` as a side reporter (Spec 007 §11) when all of these hold:
+
+- A provider context exists (`ProviderContext` is not `null`). Its `Summary` capability is always available in CI (Spec 008 §5).
+- `mode` is `ci`. `--local` and `analyze` never write a summary.
+
+It runs **after** `PrCommentReporter` and **before** the `--format` reporter, in the `posting` stage (Spec 038). So the summary shows the comment's XPD050 as a check note, and the JSON holds the summary's XPD051.
+
+What it writes depends on the result:
+
+| Result | GitHub, Azure DevOps | GitLab |
+|---|---|---|
+| Findings, suppressed findings or check notes | The report (§5). | The findings (§6). |
+| Clean (Spec 035 §3: nothing to show) | The clean body. | `[]`. |
+| `outcome: error` | The error body. | Nothing. |
+
+- **Always written, clean or not.** Unlike the comment, a summary belongs to one run: there is nothing to keep up to date and no noise on the PR.
+- **No Code Quality file on an error.** `[]` would tell the MR widget "no issues" when nothing was checked. Without the file the widget shows no report, and the failed job says why.
+
+The job-log section (§7) is not a side reporter. The CLI writes it after the `--format` reporter, only with `--output`.
+
+## 4. Targets
+
+`ICiProviderAdapter` gains `SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env)` (Spec 008 §8 leaves it to this spec). Pure: env only, no file access.
+
+```csharp
+public abstract record SummaryTarget { private protected SummaryTarget() { } }
+public sealed record StepSummaryFile(string Path) : SummaryTarget;      // GitHub: append
+public sealed record UploadedSummaryFile(string Path) : SummaryTarget;  // Azure DevOps: write, then ##vso[task.uploadsummary]
+public sealed record CodeQualityFile(string Path) : SummaryTarget;      // GitLab: write
+public sealed record NoSummaryTarget(string Variable) : SummaryTarget;  // the variable is missing or not usable
+```
+
+In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private protected` constructor, as Spec 034's `ReportDestination`.
+
+| Provider | Target | Path |
+|---|---|---|
+| GitHub | `StepSummaryFile` | `GITHUB_STEP_SUMMARY`, as set by the runner. |
+| Azure DevOps | `UploadedSummaryFile` | `AGENT_TEMPDIRECTORY` + `/xping/Xping.md`. The file name is the section title on the summary tab. |
+| GitLab | `CodeQualityFile` | `CI_PROJECT_DIR` + `/xping-code-quality.json`. Artifact paths are relative to the project directory, so the job declares `artifacts:reports:codequality: xping-code-quality.json`. |
+
+- A variable that is unset, empty, not an absolute path, or holds CR, LF or `%` gives `NoSummaryTarget` naming it. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
+- The names are constants on each adapter (`GitLabAdapter.CodeQualityFileName`, `AzureDevOpsAdapter.SummaryFileName`): `Xping.Reporters` can't see the adapters, and the renderers don't need the names.
+- The GitLab name is fixed, not an option. Spec 057's component declares it; a hand-written `.gitlab-ci.yml` copies it from the docs (Spec 046).
+
+## 5. Markdown summary (GitHub, Azure DevOps)
+
+`SummaryReport.Render(CheckResult, CiProvider)` returns the body. It is Spec 035's body, built by the same code: Spec 035 §4–§8 apply as written (sections, caps, Markdown safety, 60 000-unit budget and truncation, dialects), except:
+
+| Part | Comment (Spec 035) | Summary |
+|---|---|---|
+| Marker | `<!-- xping:check -->` on line 1 | None. Nothing looks for it. |
+| Header, first sentence | ``Head `5d6e7f8` (`agent/refactor-fees`) against `main` `1a2b3c4`.`` | The same, after what was checked: ``Pull request #128 in `acme/shop`.`` The run page isn't the PR, so it names it. Without `pullRequest`, Spec 034 §6.1's event word: ``Push to `acme/shop`.``, ``Scheduled run in `acme/shop`.`` (`in` for every word but `Push`); no `repository`: ``Pull request #128.`` |
+| Clean | Written only to update an existing comment | Always written. |
+| Error | ``… The job log has the details. Earlier findings in this comment are out of date.`` | ``… The job log has the details.`` |
+| Truncation note | ``(comment size limit)`` | ``(summary size limit)`` |
+
+- The repository goes through `MarkdownText.Code` (Spec 035 §7); the PR number is digits.
+- **No timing**, as the comment: the result the summary gets has no `posting` stage yet, so a duration would be wrong. The log section has the final one (§7).
+- The Azure DevOps dialect (`\n` line breaks) for Azure DevOps; GFM for GitHub. GitLab gets no Markdown: it has no job summary.
+- The 60 000 budget is far under GitHub's 1 MiB per step. Azure DevOps documents no limit; 60 000 is what its PR threads take already.
+
+Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder to an internal `MarkdownReport.Render(result, provider, MarkdownMedium medium)` with `MarkdownMedium { Comment, Summary }`. `CommentReport.Render` calls it with `Comment` and keeps its bytes: Spec 035's goldens don't change.
+
+### 5.1 Writing
+
+- **GitHub**: append the body to `StepSummaryFile.Path`, with one empty line in front when the file isn't empty, so a summary written by an earlier step doesn't run into ours. Create the file if it is missing.
+- **Azure DevOps**: write the body to `UploadedSummaryFile.Path` (creating `xping/`), then write ``##vso[task.uploadsummary]<path>`` as one line to **stderr**. Stdout belongs to the `--format` reporter (Spec 034 §10): with `--format json` it must hold only the JSON. The agent reads logging commands on both streams.
+
+## 6. GitLab Code Quality report
+
+`CodeQualityReport.Write(CheckResult, Stream)` writes a JSON array, one object per finding of `findings[]`, in that order. The format is GitLab's documented Code Quality format (a subset of CodeClimate's).
+
+### 6.1 Fields
+
+```json
+[
+  {
+    "description": "XP001 Assertion removed or weakened: 3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more.",
+    "check_name": "XP001",
+    "fingerprint": "xf_7d1c9e2a4b6f8031",
+    "severity": "critical",
+    "location": { "path": "tests/Billing/FeeCalculatorTests.cs", "lines": { "begin": 42 } }
+  }
+]
+```
+
+| Field | Value |
+|---|---|
+| `description` | ``<ruleId> <title>: <message>``, through `CodeQualityText.Plain` (§6.3). |
+| `check_name` | `ruleId`. |
+| `fingerprint` | The finding `id` (Spec 004 §5). It survives re-runs of the same commit and line moves, so GitLab matches a finding across pipelines. |
+| `severity` | §6.2. |
+| `location.path` | The primary location's path on head (below). |
+| `location.lines.begin` | The span's `line` on a `head` location; else `1`. |
+
+- **Location.** A `head` location gives its `path` and line. A `base` location (a deleted test, a removed line) gives `headPath ?? path` and line 1: a base line number means nothing in head's file. GitLab shows the path even when the file is gone.
+- **No location, no entry.** GitLab requires a path. A finding without one (XP005 on a JUnit test without a source file, Spec 004 §4.2) is left out of the report; the log, the comment and the step summary still show it. The rule already falls back to the test's declaration when it can (Spec 032 §9); the reporter reads the result only and can't do better.
+- **Suppressed findings are left out.** They are handled, and GitLab has no "suppressed" state. The log and the comment show them, with those added in this change marked.
+- No `categories`, `type`, `content` or `other_locations`. GitLab doesn't need them, and `content` would carry the full evidence the widget can't render well.
+- The description links no rule page: Spec 046 has no URL yet. `TODO(spec)` in `CodeQualityReport`: add ``See <url>.`` when Spec 046 gives one.
+
+### 6.2 Severity
+
+| Level | Severity |
+|---|---|
+| `block` | `critical` |
+| `warn` | `minor` |
+| `info` | `info` |
+
+`major` and `blocker` are not used. `critical` sorts a blocking finding first in the widget; `blocker` reads as "this blocks the merge", which Xping's exit code decides, not the widget.
+
+### 6.3 Description text
+
+The widget shows the description as text, and on some tiers in the diff. It is untrusted: messages quote PR text and names.
+
+`CodeQualityText.Plain(string)`:
+
+1. Each Cc, Cf, Zl and Zp character becomes U+FFFD (Spec 035 §7 step 1). No line break, bidi control or zero-width character survives.
+2. Each value is cut at 200 units with `…` (Spec 035 §2) before it is joined.
+3. U+2060 WORD JOINER after every `@`, `#`, `!`, `~`, `$`, `%` and `&`, as Spec 035 §7 does outside code spans. GitLab escapes HTML in the widget, so no backslash or entity is added: they would show. The joiner renders as nothing in plain text, and if a GitLab version renders the description as Markdown, it still breaks mentions and references.
+
+Code spans keep their backticks, as in the text report (Spec 034 §2). JSON escaping is `Utf8JsonWriter`'s.
+
+### 6.4 GitLab needs a base report
+
+GitLab's MR widget compares the MR's report with the target branch's. With no report on the target branch it shows nothing. Xping's findings are about the diff only, so the right base report is empty:
+
+- `CodeQualityReport.WriteEmpty(Stream)` writes `[]`.
+- `record` (Spec 040) writes it to the same `CodeQualityFile` target on GitLab, on every run it accepts. It is a side output there too: a failure is XPD051, and `record`'s exit code doesn't change.
+- Spec 057's `check` and `record` jobs declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always`. A blocked check exits 1, and GitLab uploads artifacts only on success by default.
+
+## 7. Job-log section
+
+### 7.1 When
+
+When `--output` is set and a provider context exists (`mode: ci`), the CLI writes the text report to stdout inside the provider's collapsible group, **after** the `--format` reporter, from the same result. Without `--output`, stdout already carries the text report or must carry only the JSON (Spec 034 §10), so there is no section.
+
+After, not as a side reporter, because it is the log's copy of the `--output` file: it needs the final result, with every diagnostic and the `posting` stage in `timing`. It returns no diagnostics (a closed stdout is not an error, Spec 034 §3).
+
+### 7.2 Markers
+
+`LogSection.Write(CheckResult result, CiProvider provider, TextWriter writer, ReportGlyphs glyphs, TimeProvider time)`:
+
+| Provider | Start | End |
+|---|---|---|
+| GitHub | `::group::<title>` | `::endgroup::` |
+| GitLab | `ESC[0Ksection_start:<unix>:xping_report[collapsed=true]` `CR` `ESC[0K<title>` | `ESC[0Ksection_end:<unix>:xping_report` `CR` `ESC[0K` |
+| Azure DevOps | `##[group]<title>` | `##[endgroup]` |
+
+- Between the markers: `TextReport.Write(result, writer, glyphs, DiagnosticsForm.Count)` (Spec 034 §10). The diagnostics are on stderr beside it.
+- `<unix>` is seconds since the epoch from `time`, taken at start and at end.
+- Collapsed on every provider. GitHub and Azure DevOps groups always start collapsed; GitLab's are set to match. The title says what is inside.
+- `glyphs` are stdout's (`ConsoleIO.OutputGlyphs`), as for the text report.
+
+### 7.3 Title
+
+``Xping report: <outcome>, <counts>``. `<outcome>`: `blocked`, `passed with warnings`, `passed`, `check failed`. `<counts>`: Spec 034 §6.4's count list from `ReportCounts`, or `no findings`. Examples: ``Xping report: blocked, 3 blocking, 1 warning, 1 suppressed (1 added in this change)``, ``Xping report: passed, no findings``, ``Xping report: check failed, invalid input``. Only the reporter's words and digits: no value from the result reaches a marker line.
+
+## 8. Log commands in values
+
+CI runners act on commands printed to the log. Every log line Xping prints (the text report, the log section, stderr diagnostics) can hold untrusted values: test names, paths, branch names, quoted PR text.
+
+| Provider | Command | Where it's matched | Defence |
+|---|---|---|---|
+| GitHub | `::name::value` | At the start of a line, after leading spaces | Every report line starts with the reporter's words, a glyph, indentation then a glyph, or a catalog rule ID. Values never start a line: `Printable` removes line breaks. |
+| Azure DevOps | `##vso[…]` | **Anywhere in a line** | `Printable` breaks it (below). |
+| Azure DevOps, GitHub (legacy) | `##[…]` | At the start of a line; broken anyway, below | `Printable` breaks it. |
+| GitLab | `section_start` / `section_end` | Needs ESC and CR | `Printable` already removes both (Cc). |
+
+**`TerminalText.Printable` gains one rule**, in every charset, `Command` included: a `[` directly after `##` or `##vso` becomes `?`. So `##vso[task.setvariable variable=X]1` prints as `##vso?task.setvariable variable=X]1`. One `?` per rune, as for every other replacement, so widths hold (Spec 034 §2).
+
+- It applies on every provider and locally: goldens don't depend on where they run.
+- A hint value that changes this way gets no hint, by Spec 034 §4.3's rule (exact or absent).
+- The CLI's diagnostic printer passes the message, file and location through `Printable(…, Unicode)` before writing to stderr. Diagnostic messages quote paths and names too.
+- Narrow but real: a PR's test code already runs in the test job and can print any command there. The risk is a `check` job separate from the test job (results passed as artifacts), with variables or secrets the test job didn't have.
+
+## 9. Failures
+
+Any failure to write is one **XPD051 `SummaryNotWritten`** (warning). The exit code doesn't change (Spec 007 §11):
+
+- `NoSummaryTarget`: ``CI summary not written: GITHUB_STEP_SUMMARY is not set.`` (the variable's name; ``is not an absolute path`` or ``holds a character the summary can't use`` for the other cases).
+- An IO error: ``CI summary not written to <path>: <OS error>.`` The temp file is deleted if it exists.
+
+The message goes through `MessageScrubber` (Spec 007 §12). XPD051 reaches the JSON, the text report and stderr. One per run at most: the reporter writes one target.
+
+`record`'s empty report (§6.4) uses the same code and message.
+
+The log section never adds a diagnostic (§7.1).
+
+## 10. C# API
+
+`Xping.Reporters/Summary`:
+
+```csharp
+public static class SummaryReport
+{
+    public static string Render(CheckResult result, CiProvider provider);   // §5, pure; GitHub and Azure DevOps
+}
+
+public static class CodeQualityReport
+{
+    public static void Write(CheckResult result, Stream stream);   // §6; nothing for outcome error: the caller doesn't call it
+    public static void WriteEmpty(Stream stream);                  // §6.4
+}
+
+public static class LogSection
+{
+    public static void Write(CheckResult result, CiProvider provider, TextWriter writer, ReportGlyphs glyphs, TimeProvider time);   // §7
+}
+```
+
+`SummaryReport.Render` with `CiProvider.GitLab` throws `ArgumentOutOfRangeException`: GitLab has no Markdown summary. `CodeQualityText` and `MarkdownReport` are internal.
+
+`Xping.Providers.Abstractions/Summary`: `SummaryTarget` and its records (§4). `ICiProviderAdapter.ReadSummaryTarget`.
+
+`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stderr, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, or on success; else one XPD051. `LogSectionWriter` writes §7 after the `--format` reporter. Spec 038 builds both and runs them in that order.
+
+## 11. Goldens (`samples/check-results/`)
+
+- `<name>.summary.md`: every Spec 007 golden except `future-*`, and Spec 035's three new ones, rendered for GitHub. `problem2-hollowed.azure-devops.summary.md` and `hostile-claim.azure-devops.summary.md` for Azure DevOps.
+- `<name>.codequality.json`: every golden above whose outcome isn't `error`. A clean one is `[]`.
+- `problem2-hollowed.github.log.txt`, `.gitlab.log.txt`, `.azure-devops.log.txt`: the log section with a fixed time (`2026-01-01T00:00:00Z` at start and end).
+
+`samples/code-quality/gitlab-code-quality.schema.json`: GitLab's documented format as a JSON Schema, for the validation test. Its `$comment` names the GitLab docs page it was written from. GitLab publishes no schema of its own; this one is ours and only for tests.
+
+`samples/README.md` gets the rows.
+
+## 12. Decisions
+
+| Question | Decision |
+|---|---|
+| Markdown summary body | Spec 035's body, same builder, a few differences (§5). One layout to keep right. |
+| Clean and error runs | Summary always written; Code Quality `[]` when clean, nothing on error (§3). |
+| GitLab path | Fixed `xping-code-quality.json` in `CI_PROJECT_DIR` (§4). No option. |
+| Severity | `block` → `critical`, `warn` → `minor`, `info` → `info` (§6.2). |
+| Findings without a location | Left out of Code Quality; shown everywhere else (§6.1). |
+| Suppressed findings in Code Quality | Left out (§6.1). |
+| GitLab base report | `record` writes `[]` on GitLab; Spec 057 declares the artifact with `when: always` (§6.4). |
+| Azure DevOps command stream | stderr, so stdout stays the `--format` output (§5.1). |
+| Log section | Only with `--output`, after the `--format` reporter, collapsed on every provider (§7). |
+| Log commands in values | `Printable` breaks `##[` and `##vso[` everywhere (§8). |
+| Opting out | None. A summary needs no token and posts nothing. |
+
+## 13. Tests
+
+`Xping.Reporters.Tests/Summary`:
+
+- `EachGoldenHasItsSummaryTwin` (theory over §11's goldens, byte for byte, GitHub and the Azure DevOps twins) / `TheCommentGoldensDoNotChange` (Spec 035's twins after the builder moves)
+- `TheSummaryHasNoMarker` / `TheHeaderNamesThePullRequest` (one case per event word, with and without `repository`) / `ACleanSummaryIsWritten` / `TheErrorSummaryDoesNotMentionAComment` / `TruncationNamesTheSummaryLimit` (`oversized`)
+- `TheHostileClaimRendersInertInTheSummary` (Spec 035 §7's checks, both dialects)
+- `GitLabHasNoMarkdownSummary`
+
+`Xping.Reporters.Tests/CodeQuality`:
+
+- `EachGoldenHasItsCodeQualityTwin` / `EveryReportMatchesGitLabsFormat` (every twin and `[]` against `gitlab-code-quality.schema.json`)
+- `TheFingerprintIsTheFindingId` / `ARerunGivesTheSameFingerprints` (the same result built twice, `timing` different: same bytes)
+- `SeverityFollowsTheLevel` / `ABaseLocationPointsAtTheHeadPathLine1` / `AFindingWithoutALocationIsLeftOut` / `SuppressedFindingsAreLeftOut` / `TheEmptyReportIsAnEmptyArray`
+- `TheHostileClaimIsPlainAndInert` (valid JSON; the description keeps the code span's backticks; no Cc, Cf, Zl or Zp; every `@` followed by U+2060; no `\` added)
+- `DescriptionValuesAreCutAt200`
+
+`Xping.Reporters.Tests/Summary/LogSection`:
+
+- `EachProviderHasItsLogGolden` / `TheTitleHoldsNoResultValue` (a result whose rule title, name and branch hold `::endgroup::` and `##[endgroup]`: the marker lines are unchanged) / `GitLabMarkersUseTheTime` (fake `TimeProvider`)
+
+`Xping.Reporters.Tests/Text` (Spec 034's suite):
+
+- `PrintableBreaksLogCommands` (`##vso[`, `##[` at the start, in the middle, in every charset; `#[` and `##` alone unchanged; widths kept) / `AHintWithALogCommandHasNoHint`
+
+`Xping.Providers.{GitHub,GitLab,AzureDevOps}.Tests`:
+
+- `TheSummaryTargetComesFromEnv` / `AMissingVariableIsNoTarget` / `ARelativeOrUnusablePathIsNoTarget` (CR, LF, `%`)
+
+`Xping.Cli.IntegrationTests/Summary` (env fixtures from Spec 008, temp directories, fake provider):
+
+- `GitHubAppendsToTheStepSummary` (a file with earlier content keeps it, one empty line between) / `AzureDevOpsWritesTheFileAndTheCommandOnStderr` (stdout with `--format json` parses as one JSON document) / `GitLabWritesTheCodeQualityFile`
+- `AnErrorResultWritesNoCodeQualityFile` / `ACleanResultWritesAnEmptyArray`
+- `AGitLabForkMrWritesTheReportAndNoComment` (fork MR fixture, no token, `--output`: the Code Quality file and the log section, no HTTP call, no XPD050)
+- `TheLogSectionNeedsOutput` (without `--output`: no markers on stdout, on every provider) / `TheLogSectionComesAfterTheFormatReporter` (its timing holds `posting`) / `WithOutputEveryProviderWritesTheLogSection`
+- `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a read-only directory on a `block` result: exit 1, XPD051 in the JSON) / `AMissingVariableIsXPD051`
+- `TheSummaryShowsTheCommentsXPD050` (comment 403, then the summary: XPD050 is a check note)
+- `LocalModeWritesNoSummary` / `NoContextWritesNoSummary`
+- `StderrDiagnosticsAreMadePrintable` (a diagnostic quoting `##vso[`)
+- `ModuleBoundaryTests` unchanged.
+
+## 14. Code changes
+
+| Where | Change |
+|---|---|
+| `Xping.Reporters/Summary` | `SummaryReport`, `CodeQualityReport`, `CodeQualityText`, `LogSection` (§5–§7). |
+| `Xping.Reporters/Comment` | The body builder moves to internal `MarkdownReport` with `MarkdownMedium`; `CommentReport.Render` calls it (§5). |
+| `Xping.Reporters/Text/TerminalText.cs` | The log-command rule (§8). |
+| `Xping.Providers.Abstractions/Summary` | `SummaryTarget` and its records (§4). |
+| `Xping.Providers.Abstractions/ICiProviderAdapter.cs` | `ReadSummaryTarget`. |
+| `Xping.Providers.GitHub`, `.GitLab`, `.AzureDevOps` | Each adapter's `ReadSummaryTarget` and file-name constant. |
+| `Xping.Core/Diagnostics` | XPD051 `SummaryNotWritten` in `DiagnosticCodes`; `docs/reference/diagnostics.md` gets its row. |
+| `Xping.Cli/Summary` | `JobSummaryReporter`, `LogSectionWriter` (§10). |
+| `Xping.Cli` diagnostic printer | `Printable` on every value (§8). |
+| `samples/check-results/`, `samples/code-quality/`, `samples/README.md` | §11. |
+| `tests/` | §13. |
+
+Spec 038 wires both into `check`; Spec 040 calls `WriteEmpty` from `record`.
+
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
+
+### Out of scope
+
+- MR comments (Spec 035) and fork relaying on GitHub (Spec 051).
+- GitLab's `artifacts:expose_as` HTML link: not planned (Q5).
+- SARIF and GitHub code scanning (Spec 037). GitHub check-run annotations.
+- Rule page links (Spec 046 has no URL yet).
+- The workflow and component files that declare the artifacts (Specs 056–058).
+
+## 15. Risks
+
+- **GitLab tiers.** The MR widget shows Code Quality on every tier; inline annotations in the diff need a paid tier on some versions. Spec 049 records which, per version, in the provider docs.
+- **No base report, no widget.** If `record` doesn't run on the target branch's merge-base pipeline (skipped, failed before writing), the widget has nothing to compare with and shows no findings. The log and the comment still do. `record` writes `[]` early, before history is pushed, to make this rare.
+- **The short Code Quality text loses the evidence.** Reviewers open the job log or the comment for it. A rule page link (Spec 046) will help.
+- **Azure DevOps summary rendering.** `<details>`, `<summary>` and `<sub>` are untested in build summaries, and logging commands on stderr are not verified on every agent version. Spec 048 checks both with a real pipeline. Fallbacks: drop the HTML in the Azure DevOps dialect; write the command on stdout when stdout isn't the JSON.
+- **The section name on Azure DevOps** comes from the file name (`Xping.md` → "Xping"). Spec 048 confirms it.
+- **The word joiner in Code Quality** is invisible but present: someone copying a name out of the widget gets it. The log and the JSON have the clean text.
+- **Two `check` jobs in one GitLab pipeline** each write `xping-code-quality.json` in their own job; GitLab merges the reports. Same finding in both (same ID) shows once.
+
+## 16. Conflicts found while writing this spec
+
+- **The breakdown said a finding without a source line points at the test's declaration.** The reporter reads only the result and can't find a declaration. Spec 032 §9 already falls back to the test change; anything still without a location is left out of Code Quality (§6.1). The breakdown entry is updated.
+- **The breakdown said the description links the rule page.** No URL exists until Spec 046; `TODO(spec)` (§6.1).
+- **The breakdown left `block` as `critical` or `major`.** `critical` (§6.2).
+- **GitLab's widget needs a base report**, which `check` on MRs alone never makes. `record` writes an empty one (§6.4); the Spec 040 and 057 entries say so. Spec 057's jobs need `artifacts:when: always`, or a blocked check uploads nothing.
+- **Spec 007 §11 runs the `--format` reporter last.** The log section runs after it (§7.1). It is not a reporter and adds no diagnostic, so the JSON still has everything. Spec 007 §11 and Spec 034 §10 say so.
+- **Spec 034 §7 left log commands out.** `Printable` now breaks `##[` and `##vso[` (§8). Spec 034 §7 is updated.
+- **Specs 047 and 048 listed a "summary writer" and "summary upload".** Built here from env (§4); those specs only verify them on real runs. Their entries are updated.
+
+## 17. Implementation phases
+
+On `feat/spec-036-ci-summary`, two phases:
+
+1. **Rendering** (`phase/spec-036-ci-summary/1-render`): §5 (with the `MarkdownReport` move), §6, §7.2–§7.3, §8's `Printable` rule, §11, and the Reporters tests. Needs Spec 035 phase 1 in `main` (`CommentReport`, `MarkdownText`, the dialects) and Spec 034 (`TextReport`, `ReportCounts`).
+2. **Writing** (`phase/spec-036-ci-summary/2-write`): §4, §5.1, §7.1, §9, XPD051, `JobSummaryReporter`, `LogSectionWriter`, the diagnostic printer, and the provider and CLI tests. Needs Spec 008's adapters and `ProviderContext`. Full `check` runs come with Spec 038; `record`'s empty report with Spec 040.
