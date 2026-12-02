@@ -225,7 +225,8 @@ public sealed record TestChange(
     IReadOnlyList<TestVersion> AmbiguousWith, // added and deleted only: the other side's tests it was ambiguous with
     bool IsPrimary)                   // true for every change but the non-primary pieces of a split (below)
 {
-    public ClassUnderTestChange? ClassUnderTest { get; init; }   // Spec 018 §5; the matcher leaves it absent
+    // Added by Spec 018 phase 2 (§5.1), not by this spec; the matcher leaves it absent.
+    public ClassUnderTestChange? ClassUnderTest { get; init; }
 }
 
 public enum TestPairing { Fingerprint, Name, Body, Containment }

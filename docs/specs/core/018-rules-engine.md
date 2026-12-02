@@ -63,7 +63,7 @@ public enum RuleRunState { Ran, Off, Skipped, Failed }
 
 ### 3.2 Off rules
 
-`offRuleIds` names rules policy turns off for every finding they could make: `off` in the resolved base policy, in every path override, and in the agent overlay whether or not it applies. So the set doesn't depend on authorship (Spec 050), which may not be known yet when the engine runs: a rule off for humans but raised for agents always runs. Spec 019 computes the set from the loaded `.xping.yml`; until it ships, the caller passes an empty set.
+`offRuleIds` names rules policy turns off for every finding they could make: `off` in the resolved base policy, in every path override, and in the agent overlay whether or not it applies. So the set doesn't depend on authorship (Spec 050), which may not be known yet when the engine runs: a rule off for humans but raised for agents always runs. On a pull request a rule is off only when it is off on **both** sides of Spec 005 §10 (base and head `.xping.yml`), each checked as above: policy is the stricter of both sides, so a PR can't stop a rule from running by turning it off in its own head file. Spec 019 computes the set; until it ships, the caller passes an empty set.
 
 - An off rule doesn't run, gets no diagnostic (the team asked for it) and gets `RuleRunState.Off`.
 - A rule that is off for some paths only still runs. Spec 019 drops its findings on those paths.
@@ -84,7 +84,10 @@ Skips are reported as one **XPD029** (info) per missing input, naming the rules 
 Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 
 - Any exception → `RuleRunState.Failed`, the rule's findings are dropped, and one **XPD030** (warning) names the rule and the exception's type only: "XP001 failed (InvalidOperationException); its findings are left out." Not its message: a message can quote untrusted input (PR text, source) of any length or carry a secret, and XPD030 reaches the PR comment. The exception itself goes in `RuleRun.Error`, and the CLI writes its message and stack trace to the verbose log (§3.7), which Spec 007's scrubbing doesn't cover but CI secret masking does, as for any log line today.
-- **History can't make a rule fail its way out of a finding (Q7).** When a rule that declares `Baselines` fails (exception or §3.5) while `inputs.Baselines` is not null, the engine runs it once more with `Baselines = null` and keeps that run's findings, if it succeeds. The XPD030 then says "XP002 failed with history (OverflowException); its findings are shown without history evidence." A poisoned baseline can then remove history evidence, never a finding.
+- **History can't make a rule fail its way out of a finding (Q7).** When a rule that declares `Baselines` as **optional** fails (exception or §3.5) while `inputs.Baselines` is not null, the engine runs it once more with `Baselines = null` and keeps that run's findings, if it succeeds. The XPD030 then says "XP002 failed with history (OverflowException); its findings are shown without history evidence." A poisoned baseline can then remove history evidence, never a finding.
+  - Retry succeeds: `State` is `Ran`, `Elapsed` covers both runs, `Error` is the first run's exception (null for malformed output), one XPD030 with the "with history" wording.
+  - Retry fails too: `State` is `Failed`, findings dropped, `Error` is the retry's exception (else the first run's), one XPD030 worded as a plain failure, naming the retry's cause.
+  - A rule with a required `Baselines` input is never retried: it would see `null`, which §3.3 promises it won't.
 - `UndeclaredRuleInputException` is a rule bug like any other (Spec 004 §6.2).
 - `OperationCanceledException` when `cancellationToken` is cancelled propagates: the run stops (Spec 004 §6.1). One thrown while the token is not cancelled is a rule failure.
 - The next rule runs either way. XPD030 is a warning, so the exit code is unchanged: Spec 007 §6 takes the outcome from findings, and only an input error or an internal error makes it `error`.
@@ -93,6 +96,9 @@ Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 ### 3.5 Output check
 
 A rule that returns broken findings is treated like one that throws: `Failed`, findings dropped, one XPD030 naming the first problem ("XP004 returned malformed findings: xf_… is medium confidence without ceiling info").
+
+- Order, so the first problem doesn't depend on input order: a `null` list or `null` element is checked first; then the findings are sorted with `FindingOrder` and checked in that order.
+- A problem string holds the finding ID and a fixed problem name only. It never quotes a message, evidence, subject key or rule ID from the finding: those can carry untrusted text of any length, and XPD030 reaches the PR comment. The harness prints the same strings.
 
 The checks are Spec 004 §8's `AssertWellFormed` list, moved from the test harness into `Xping.Core/Rules/FindingChecks.Problems(RuleDescriptor, IReadOnlyList<Finding>)`. The harness keeps its assertion and calls the same method, so tests and production check one list. A `null` list or a `null` element is a problem too.
 
@@ -140,15 +146,18 @@ internal static class CheckRules
 ```csharp
 public ClassUnderTestChange? ClassUnderTest { get; init; }   // absent when neither version has a guess
 
-public sealed record ClassUnderTestChange(
-    string Type,                   // the guessed type, as in the facts (Spec 003 §3.5)
-    bool? Changed,                 // true | false | null (unknown, §5.4)
-    IReadOnlyList<string> Paths);  // when Changed is true: the changed production files declaring it; else empty
+public sealed record ClassUnderTestChange
+{
+    public ClassUnderTestChange(string type, bool? changed, IReadOnlyList<string> paths);  // checks the shape
+    public string Type { get; }                  // the guessed type, as in the facts (Spec 003 §3.5)
+    public bool? Changed { get; }                // true | false | null (unknown, §5.4)
+    public IReadOnlyList<string> Paths { get; }  // when Changed is true: the changed production files declaring it; else empty
+}
 ```
 
 - A bare `bool` couldn't say *which* class. XP009's messages name it ("no change to `FeeCalculator`"), and so do XP001–XP004's ("`FeeCalculator` also changed").
 - `Paths` are `ChangedFile.File.Path` values (head path, base path for a deleted file), ordinal, distinct.
-- The constructor checks the shape: `Type` not empty; `Paths` not empty exactly when `Changed` is true; ordinal and distinct.
+- The constructor checks the shape: `Type` not empty; `Paths` not empty exactly when `Changed` is true; ordinal and distinct. Get-only properties, as `TestChange`, so `with` can't skip the check. Equality compares `Paths` by value.
 - Spec 017's matcher leaves it absent. `init`, so §5.3 sets it with `with` and the matcher's constructor stays as Spec 017 §9 has it, minus the old parameter.
 
 ### 5.2 Declared types
@@ -178,6 +187,7 @@ public static class DeclaredTypes
 `DeclaredTypes.Read` takes every `ChangedFile` with `Role: Production`, in path order:
 
 - It reads each side that has text and unions the names. A deleted file still declares what it declared: deleting `FeeCalculator.cs` changed `FeeCalculator`.
+- A renamed or copied file whose two sides have the same text is left out: a pure move is no edit. Spec 011 already drops mode-only changes.
 - `Complete` is false when a side that exists has no text (`FileCap`, `TooLarge`, `Binary`, Spec 011 §7.2) or the reader threw on it.
 - A reader exception: that side counts as unread, one **XPD031** (warning) names the file, and the next file goes on. `OperationCanceledException` for the token propagates.
 - `Other` files are left out. With `analysis.production` set, the team said they aren't production (Spec 011 §6.3), and they have no text. A class in one reads as not changed (§10).
@@ -192,7 +202,7 @@ It runs in the analysis stage (Spec 038), as Spec 009 measured ("production file
 `ClassUnderTestFlags.Apply(IReadOnlyList<TestChange> changes, IReadOnlyList<ProductionTypes> production)` returns the list with `ClassUnderTest` set on each change, same order. Pure. For each change:
 
 1. **Guesses**: the subject version's `ClassUnderTest` (Spec 004 §4.1: `New`, or `Old` for a deleted test), then the other version's when its name (step 2) differs. Any confidence counts: the flag is context, and a `low` guess is often just the test class name, which is what a reviewer reads too. No guess on either side → `ClassUnderTest` absent.
-2. **Name** of a guess: its `Type` with every `<…>` group removed (nesting counted, so `Cache<Dictionary<K, V>>.Entry` → `Cache.Entry`), then any trailing `?`, `*` and array ranks (`[]`, `[,]`), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`, `Cache<TKey>.Entry` → `Entry`, `FeeCalculator?` → `FeeCalculator`).
+2. **Name** of a guess: its `Type` with every `<…>` group removed (nesting counted, so `Cache<Dictionary<K, V>>.Entry` → `Cache.Entry`), then trailing `?`, `*` and array ranks (`[]`, `[,]`), stripped repeatedly in any order (`FeeCalculator?[]` → `FeeCalculator`), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`, `Cache<TKey>.Entry` → `Entry`, `FeeCalculator?` → `FeeCalculator`).
 3. **Match**: a production file of the test's language (`TestVersion.File.Language`) whose `Types` holds a type `t` with `TypeNames.Matches(name, t)`. So a changed `IFeeCalculator` counts for `FeeCalculator` (Q10's interface prefix). Namespaces are ignored (Spec 003 §12).
 4. **Result**:
    - Some guess matches → `Changed: true`, `Type` the first guess that matches, `Paths` every file that matches that guess.
@@ -224,7 +234,8 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 `Xping.Core.Tests/Rules/Engine` (test-only rules from Spec 004 §10 and a few new ones: `ThrowingRule`, `CancellingRule`, `CountingRule`):
 
 - `AThrowingRuleBecomesADiagnostic` (XPD030, state `Failed`, `Error` set, other rules' findings kept) / `ARuleFailureIsOnlyAWarning` (XPD030's severity is `warning`, so Spec 007 §6 can't turn it into `error`) / `XPD030NamesTheExceptionTypeNotItsMessage`
-- `ARuleThatFailsOnlyWithHistoryKeepsItsDiffFindings` (a rule that throws on the `Extreme` source, and one that returns malformed findings on it: findings equal the no-history run's, XPD030 says "with history") / `ARuleThatFailsWithoutHistoryIsNotRetried`
+- `ARuleThatFailsOnlyWithHistoryKeepsItsDiffFindings` (a rule that throws on the `Extreme` source, and one that returns malformed findings on it: findings equal the no-history run's, XPD030 says "with history") / `ARuleThatFailsWithoutHistoryIsNotRetried` / `ARuleThatFailsBothTimesIsFailedOnce` (one XPD030, retry's cause) / `ARequiredBaselinesRuleIsNotRetried` / `ProblemsNeverQuoteFindingText` (a crafted 10 000-character subject key: the problem names only the ID) / `TheFirstProblemDoesNotDependOnOrder`
+- `OffMeansOffOnBothSides` (head turns XP001 off, base doesn't: in Spec 019's tests, XP001 not in the set)
 - `AMalformedOutputIsARuleFailure` (`DuplicateIdRule`, `UngatedMediumRule`, a `null` list) / `AnUndeclaredInputReadIsARuleFailure`
 - `CancellationPropagates` / `AnOperationCanceledWithoutCancellationIsARuleFailure`
 - `AMissingRequiredInputSkipsTheRule` (XPD029, state `Skipped`, the rule never called) / `OneSkipDiagnosticPerMissingInput` (two rules, one input) / `AnEmptyListIsNotMissing`
@@ -241,7 +252,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `AChangedProductionFileDeclaringTheGuessSetsChanged` (Q17 `FeeCalculator` fixture) / `NoMatchingFileIsFalse` / `AnIncompleteFileOfTheLanguageMakesItUnknown` / `AnIncompleteFileOfAnotherLanguageDoesNot`
 - `TheInterfacePrefixMatches` / `ASubstringDoesNotMatch` (`FeeCalculatorRepository`) / `QualifiedAndGenericGuessesMatchBySimpleName`
 - `ADeletedProductionFileCounts` / `ADeletedTestUsesItsOldGuess` / `TheOtherVersionsGuessIsTried` (old version guesses `FeeCalculator`, the new one, moved to `PricingTests`, guesses `PricingService`; only `FeeCalculator.cs` changed: `true`, `Type` `FeeCalculator`)
-- `OtherFilesAreNotRead` (`analysis.production` set, a changed `tools/Gen.cs`: `false`, not `null`) / `NestedTypesInGenericOuterTypesMatchByTheirOwnName` (`Cache<TKey>.Entry` ↔ `Entry`) / `ANullableOrArrayGuessMatches` (`FeeCalculator?`, `FeeCalculator[]`)
+- `OtherFilesAreNotRead` (`analysis.production` set, a changed `tools/Gen.cs`: `false`, not `null`) / `NestedTypesInGenericOuterTypesMatchByTheirOwnName` (`Cache<TKey>.Entry` ↔ `Entry`) / `ANullableOrArrayGuessMatches` (`FeeCalculator?`, `FeeCalculator[]`, `FeeCalculator?[]`) / `APureRenameIsNotAChange`
 - `PathsAreTheChosenGuessesFiles` (both guesses match different changed files: `Paths` holds only the first guess's) / `AClassUnderTestChangeChecksItsShape`
 - `NoGuessLeavesItAbsent` / `UnchangedTestsGetItToo` / `TheListOrderIsKept`
 - `AReaderExceptionIsXPD031AndTheFileIsIncomplete`
@@ -301,7 +312,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **A crafted input that crashes a rule hides its findings.** A PR author who finds an input that makes XP001 throw gets XPD030 instead of a block. The exit code doesn't change by design (breakdown acceptance criterion). Mitigation: Spec 035 shows XPD030 in the PR comment, rule specs fuzz their rules over the facts fixtures, and analyzers already isolate per file the same way (XPD008). Revisit if a fail-closed option is asked for.
 - **Simple-name matching** joins same-named types in different namespaces or projects: `Order` in `Shop` and in `Billing`. The flag then says "changed" wrongly; only wording changes. Accepted, as in Spec 003 §12.
-- **A stack overflow or out-of-memory in a rule ends the process** (exit 70), as anywhere in .NET; `catch` can't contain them. Rules must not recurse over input depth without a bound; the rule specs' fuzz fixtures include deep nesting.
+- **A stack overflow in a rule ends the process**, as anywhere in .NET; `catch` can't contain it. Rules must not recurse over input depth without a bound; the rule specs' fuzz fixtures include deep nesting. An `OutOfMemoryException` from one large allocation is caught like any other exception (XPD030). The catch-all needs a CA1031 suppression, with the reason: isolation is the point (§3.4).
 - **A guess that is wrong** (a helper class named like the test class) gives wrong context. Same: wording only.
 - **Languages without a reader**: a changed production file in that language makes its tests' flags `null` (§5.2). When none changed, `false` is right.
 - **Classes declared elsewhere read as not changed**: in an `Other` file (outside `analysis.production`), in another .NET language (a C# test over an F# library), or in a `#if` region Spec 012 §3.2's two-pass union loses. Only XP009's wording is affected ("no change to `FeeCalculator`"); levels never are. Counting them as unknown would make the flag `null` in most PRs of teams that use `analysis.production` or mix languages.

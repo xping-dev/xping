@@ -783,7 +783,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: agent overlay (Q18, decided). Applied only when Spec 050 says `agent`; `human` and `unknown` get the base policy. The overlay can only raise a level: an overlay entry lower than the base is a config error (exit 2), never silently ignored; checked at load by Spec 005 (§6.1, §8), and applied as `max(base, overlay)` here. Faking an agent signal can only make a PR stricter; hiding one gives the base policy, which is the trusted minimum.
 - In: the result names the policy applied and the signals behind it ("agent policy: `Co-authored-by: Claude` in 3 commits").
 - In: "test and production changed together" is **not** a policy input (Q17, decided). It never lowers a weakening finding: removing an assertion while editing the code it tests is more suspicious, not less. It only adds context to the message (Spec 018 flag).
-- In: the set of rules that resolve to `off` for every finding they could make (base policy, every path override, and the agent overlay whether or not it applies, so the set doesn't depend on authorship), passed to the engine so it doesn't run them (Spec 018 §3.2). Never a locked rule.
+- In: the set of rules that resolve to `off` for every finding they could make (base policy, every path override, and the agent overlay whether or not it applies, so the set doesn't depend on authorship; on a PR, off on both base and head sides, Spec 005 §10, so a PR can't switch a rule off for itself), passed to the engine so it doesn't run them (Spec 018 §3.2). Never a locked rule.
 - In: returns Spec 007's `ResolvedFinding`s and `PolicySummary` (Spec 007 §5); defines no output shape of its own.
 - Out: authorship detection (Spec 050) — consumes its output.
 
