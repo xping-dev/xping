@@ -286,7 +286,7 @@ A comment counts as Xping's only when **its body starts with the marker** and **
 
 ### 9.3 Calls
 
-- One `HttpClient` from the CLI, Spec 008 §6's: 10 s timeout per call, `ApiUrl` only. The clients take it instead of `IHttpClientFactory`, so nothing needs a named-client registration.
+- One `HttpClient` from the CLI, Spec 008 §6's: 10 s timeout per call, `ApiUrl` only, redirects not followed (a `3xx` is `Unexpected`; Spec 047 §7). GitHub requests carry `User-Agent: xping/<informational version>` from `GitHubApi.Request`: GitHub refuses API requests without one, and the dashboard's named client that set it is gone. The clients take it instead of `IHttpClientFactory`, so nothing needs a named-client registration.
 - One retry on `RateLimited` or `Transient`: after `RetryAfter`, or 1 s when there is none. A `RetryAfter` over 10 s is not waited and not retried: it is XPD050 "rate limited", since a request sent before then is refused again. No retry on anything else. **A create is never retried on `Transient`**: a timed-out create may have been stored, and a retry would post a second comment. It is XPD050; the next run finds the stored one, if any. A rate-limited create was refused, so it is retried.
 - Every call returns a `VcsCallResult`; none throws for an HTTP failure. Cancellation propagates.
 

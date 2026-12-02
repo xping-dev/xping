@@ -29,7 +29,7 @@ As Spec 008 §2. Request paths below are relative to `ApiUrl` (`GITHUB_API_URL`:
 
 ### 3.1 What is recorded
 
-One fixture per row, recorded on github.com hosted runners in Spec 010's GitHub test repo (a throwaway public repo in a maintainer's org, with a second "contributor" account for forks):
+One fixture per row, recorded on github.com hosted runners in a dedicated throwaway public repo, with a throwaway "contributor" account for forks. **The repo and the fork are deleted after recording**, so kept SHAs and ids point nowhere (§3.2):
 
 | Fixture | Trigger | Checks |
 |---|---|---|
@@ -68,15 +68,15 @@ A maintainer downloads the artifacts and runs `samples/providers/github/recorder
 
 - the org, repo, maintainer and contributor names → `xping-fixtures`, `context-fixtures`, `maintainer`, `contributor`, in every string (URLs included, any case, also inside longer words such as `<login>-patch-1`) and in every recorded env value (`RUNNER_WORKSPACE` holds the repo name);
 - every `email` → `<login>@example.com`; `name` of a person → the login; `avatar_url`, `gravatar_id` → empty strings;
-- numeric ids and `node_id`s of the two accounts, the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`): `GET /repositories/{id}` would name the real owner. Run, job and PR ids are kept: they can only be resolved with the repository's name;
+- numeric ids of the two accounts, the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`), since the accounts and org outlive the repo; every `node_id` → `N_<n>` in order of appearance (GraphQL `node(id:)` resolves them globally). Run, job and PR ids are kept: they belong to the deleted repo;
 - `RUNNER_NAME` kept (a hosted runner name, not a person's), `RUNNER_TEMP`, `RUNNER_TOOL_CACHE` and paths under `/home/runner` kept.
 
-SHAs are kept: they are commits of the throwaway repo.
+SHAs are kept: they are commits of the deleted repo and its deleted fork, which commit search no longer finds. Before committing, `scrub.sh --check <dir> <names-file>` greps the fixtures for every name and id in a file the maintainer keeps outside the repo (case-insensitive, also inside longer words); a hit fails the scrub. The real names never enter the repo, not even hashed.
 
 ### 3.3 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` and `event.json` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesHoldNoPersonalData`: no email outside `@example.com`, none of the real names or account ids (the test holds SHA-256 hashes of them, not the values, and hashes every lowercased run of `[a-z0-9._-]` in the fixtures and every part of such a run split on `.`, `_` and `-`, plus every contiguous sequence of parts, so `acme-labs` and `RealLogin-patch-1` are both caught), no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7).
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders; no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
 
 Spec 008 §13's GitHub reader tests stay; those whose case is now recorded read the recorded fixture.
 
@@ -125,7 +125,7 @@ A GitHub PR may have no description: the event's `body` is `null`. Spec 008 §6 
 
 ## 6. The PR of a fork `workflow_run` (`GetPullRequestOfRunAsync`)
 
-GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Runs only when `PullRequest` is still `null` and `TriggeringRun.IsPullRequest` is `true` (`workflow_run.event` is `pull_request` or `pull_request_target`; a field added to Spec 008 §3). A push-triggered run has no PR to find, so it makes no call and no XPD021. A same-repo PR is usually in the payload already; when `pull_requests` lists several (one branch with PRs into `main` and `release`), the reader leaves `PullRequest` `null`, the lookup runs and finds them ambiguous, and XPD021 says so. Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read` (and `contents: read` for call 1, which every Xping job has).
+GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Runs only when `PullRequest` is still `null` and `TriggeringRun.IsPullRequest` is `true` (`workflow_run.event` is `pull_request`; a field added to Spec 008 §3). Not `pull_request_target`: that run's `head_sha` and `head_repository` are the base branch's, so nothing could match. A push-triggered run has no PR to find, so it makes no call and no XPD021. A same-repo PR is usually in the payload already; when `pull_requests` lists several (one branch with PRs into `main` and `release`), the reader leaves `PullRequest` `null`, the lookup runs and finds them ambiguous, and XPD021 says so. Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read` (and `contents: read` for call 1, which every Xping job has).
 
 ### 6.1 Calls
 
@@ -144,14 +144,14 @@ A PR matches when all hold, compared on the response:
 - `state` is `open`;
 - `number` is a positive integer.
 
-Exactly one match → `PullRequestRef(Number, BaseBranch: base.ref, HeadBranch: head.ref, HeadSha: TriggeringRun.HeadSha, IsFork: TriggeringRun.IsFork)`. `HeadSha` and `IsFork` come from the trusted payload, not the response (Spec 008 §6). Title and description are left `null`. A PR found by call 1 and again by call 2 counts once (same number).
+Exactly one match → `PullRequestRef(Number, BaseBranch: base.ref, HeadBranch: head.ref, HeadSha: TriggeringRun.HeadSha, IsFork: TriggeringRun.IsFork)`. `HeadSha` and `IsFork` come from the trusted payload, not the response (Spec 008 §6). Title and description are left `null`.
 
 | Case | Result | XPD021 |
 |---|---|---|
 | One match | the PR | — |
 | None (the PR was closed, or got a new push after this run: its head moved on) | `null` | "no open pull request has this head" |
 | Several (two open PRs from one fork commit) | `null` | "several pull requests have this head" |
-| Call 2 fails, or call 1 fails with anything but 404 or 422 | `null` | the status; "`pull-requests: read`" for 401/403 |
+| Call 2 fails, or call 1 fails with anything but 404 or 422 | `null` | the status; for 401/403 "`pull-requests: read`", and on call 1 also "`contents: read`" |
 
 A stale head finds nothing on purpose: the run for the newer head comments instead.
 
@@ -161,7 +161,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 
 - Every request goes through `GitHubApi.Request` (shared with Spec 035's comment client): `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Authorization: Bearer <token>`, and **`User-Agent: xping/<informational version>`**. GitHub refuses API requests without a `User-Agent`; the dashboard set it on its named client, which Spec 035 removes. The value names the product only.
 - Spec 008 §6's `HttpClient`: 10 s per call. **Redirects are not followed**: the CLI builds the handler of the API client (the one `IProviderApi` and Spec 035's comment clients get) with `AllowAutoRedirect = false`, so a `3xx` is a failure ("unexpected redirect") and no other host is ever called (AGENTS.md hard rule; Spec 008 §6, updated). Artifact downloads (Specs 055, 082) redirect to the provider's blob storage by design; they get their own client and decide their redirect rule there (§16).
-- **30 s per `CompleteAsync`**, for all its lookups together (a `CancellationTokenSource` with the deadline, linked to the caller's token). When it passes, the call in flight is cancelled and every field still `null` gets XPD021 "lookup time limit". A dead API costs a command 30 s, not 11 calls × 21 s.
+- **30 s for all lookups of one `GitHubProviderApi`**, counted from its first call on its `TimeProvider` (`time.CreateCancellationTokenSource`, linked to the caller's token). When it passes, the call in flight is cancelled and that lookup, and every later one, returns a `Failed` gap "lookup time limit" for each field it covers, without a call. Only the deadline's own cancellation is turned into a gap; the caller's cancellation propagates (Spec 035 §9.3). Gaps exist only for lookups a command asked for, so a command never warns about a field it doesn't use. A dead API costs a command 30 s, not 11 calls × 21 s. Spec 008's `CompleteAsync` is unchanged; Spec 048 decides its own limit.
 - Retries as Spec 035 §9.3, which every lookup is safe for (all are `GET`s): one retry on 429, 5xx or GitHub's rate-limit 403 (`GitHubApi.RateLimitAsync`), after `Retry-After` or `X-RateLimit-Reset`, else 1 s; a wait over 10 s is not waited and is XPD021 "rate limited". The wait goes through `time`.
 - A response body over 8 MiB is not parsed (XPD021 "response too large"). Bodies are parsed with `System.Text.Json`, unknown properties ignored, a wrong type read as absent.
 - The verbose log gets one line per call: method, path without query, status, milliseconds. Never a header or a body.
@@ -231,13 +231,13 @@ public sealed record RunTimes(DateTimeOffset? RunStartedAt, DateTimeOffset? JobS
 - Run times: `TheRunStartIsThisAttempts` / `TheJobIsTheRunningOneOnThisRunner` / `JobsArePagedUntilTheJobIsFound` / `PagingStopsAtTenPages` / `NoRunningJobOnThisRunnerLeavesTheJobStartNull` / `TwoRunningJobsOnOneRunnerAreAmbiguous` (also across pages) / `AForbiddenJobsCallNamesActionsRead` / `AFailedJobsCallKeepsTheRunStart` / `AFailedRunCallStillReadsTheJobStart` / `AnUnparseableTimestampReadsAsNull`
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `ARefsHeadsDefaultBranchIsStripped` / `PullRequestTextComesFromThePull`
 - PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `TheOpenListIsTriedWhenTheCommitIsUnknown` (422 and 404) / `AForbiddenCommitCallFailsTheLookup` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
-- Requests: `EveryRequestCarriesTheGitHubHeaders` (incl. `User-Agent`) / `OnlyTheApiUrlIsCalled` (GHES `https://ghes.example/api/v3` keeps `/api/v3`) / `ARedirectIsAFailure` / `OneRetryOn5xxAndRateLimits` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `TheTokenIsNeverInADiagnostic`
+- Requests: `EveryRequestCarriesTheGitHubHeaders` (incl. `User-Agent`) / `OnlyTheApiUrlIsCalled` (GHES `https://ghes.example/api/v3` keeps `/api/v3`) / `ARedirectIsAFailure` / `OneRetryOn5xxAndRateLimits` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `LookupsStopAtTheDeadline` (a handler that never answers: after 30 s on the fake clock each requested field has a "lookup time limit" gap; a later lookup makes no call) / `TheCallersCancellationPropagates` / `TheTokenIsNeverInADiagnostic`
 
 `Xping.Providers.GitHub.Tests/Context`: §3.3.
 
 `Xping.Providers.Abstractions.Tests`:
 
-- `ATitleMeansThePullRequestTextIsFilled` (a PR with a title and `null` description makes no lookup) / `APartialLookupWarnsOncePerMissingField` / `APushTriggeredWorkflowRunMakesNoPullRequestLookup` / `LookupsStopAtTheDeadline` (a fake API that never answers: 30 s on the fake clock, one XPD021 per missing field)
+- `ATitleMeansThePullRequestTextIsFilled` (a PR with a title and `null` description makes no lookup) / `APartialLookupWarnsOncePerMissingField` / `APushTriggeredWorkflowRunMakesNoPullRequestLookup`
 
 `Xping.Cli.Tests`:
 
@@ -250,7 +250,7 @@ No test touches the network; recorded files only (AGENTS.md).
 | Where | Change |
 |---|---|
 | `Xping.Providers.GitHub` | `GitHubProviderApi`; `GitHubAdapter.CreateApi` returns it; `GitHubApi.Request` adds `User-Agent`. |
-| `Xping.Providers.Abstractions` | `ApiLookup<T>`, `LookupGap`, `RunTimes` shapes (§10); `ProviderContextLookups.CompleteAsync`: PR text filled by a title (§5.3), XPD021 per gap (§4.2), `PullRequestOfRun` skipped on a non-fork run (§6). |
+| `Xping.Providers.Abstractions` | `ApiLookup<T>`, `LookupGap`, `RunTimes` shapes (§10); `ProviderContextLookups.CompleteAsync`: PR text filled by a title (§5.3), XPD021 per gap (§4.2), `PullRequestOfRun` skipped unless `TriggeringRun.IsPullRequest` (§6). |
 | `Xping.Cli/Hosting` | The API `HttpClient` (Spec 008 §6, Spec 035 §9.3) gets a `SocketsHttpHandler` with `AllowAutoRedirect = false` (§7). |
 | `samples/providers/github/` | §3's fixtures and recorder, §8's responses; a row in `samples/README.md`. |
 | `tests/Xping.Providers.GitHub.Tests` | §11; the fake handler. |
@@ -288,7 +288,7 @@ No new package: `jq` and `sed` run only on a maintainer's machine, not in tests 
 - **`commits/{sha}/pulls` and forks.** GitHub may not list fork PRs there; then call 2 covers repos with up to 300 open PRs, and a busier repo's fork relay finds no PR (no comment, XPD021). Check 6 decides.
 - **Dependabot PRs** get a read-only token unless the workflow's `permissions` raise it. Spec 043's `check` job grants `pull-requests: write` explicitly, which GitHub honours for Dependabot runs; if check 8 shows otherwise, the comment fails with XPD050 on every Dependabot PR (a warning, exit code unchanged) and Spec 043 documents it.
 - **Recorded payloads go stale.** GitHub adds fields (ignored) and rarely removes them. A removed field the reader needs reads as `null` with XPD020, the safe failure; re-recording is one workflow run.
-- **Fixtures in a public repo.** The scrubber replaces names, emails and account ids; `TheFixturesHoldNoPersonalData` guards it. Only throwaway accounts and a throwaway repo are recorded.
+- **Fixtures in a public repo.** The scrubber replaces names, emails, account ids and node ids; `scrub.sh --check` and `TheFixturesAreScrubbed` guard it. The repo and fork are deleted after recording, so SHAs and repo-scoped ids lead nowhere. The org and the maintainer's account outlive them, which is why their names and ids are scrubbed.
 - **GitHub Enterprise Server** is not recorded. Its API is the same under `/api/v3`; older GHES versions may lack the attempts endpoints, which then fail with XPD021 and the fallbacks apply.
 
 ## 15. Results
@@ -302,7 +302,7 @@ Filled in by phase 3 (§9). Until then every check is open.
 - **Spec 008 §6** said `IProviderApi` calls only `ApiUrl` but not that redirects are refused; .NET's default handler follows them to any host. Added (§7); Spec 008 §6 updated.
 - **One shared `HttpClient` without redirects** would break artifact downloads: GitHub's `actions/artifacts/{id}/zip` and GitLab's job artifacts answer with a redirect to blob storage (Specs 055, 082). The no-redirect rule covers only the API and comment clients; those specs choose their download client, and whether a blob-storage host counts as "the CI provider's own API" under AGENTS.md is theirs to settle.
 - **Spec 008 §6** ran `PullRequestOfRun` on any `workflow_run` with a triggering head, which makes calls and an XPD021 after every push-triggered run. `TriggeringRun.IsPullRequest` added (§3, §4) and the lookup gated on it. Its retry rule also lacked GitHub's rate-limit 403, and its list of GitHub lookups lacked PR text. Spec 008 updated.
-- **Spec 035's `GitHubApi.Request`** had no `User-Agent`; the dashboard's named client set it. Added here, since both clients share the helper (§7).
+- **Spec 035's `GitHubApi.Request`** had no `User-Agent`; the dashboard's named client set it. Added here, since both clients share the helper (§7), and to Spec 035 §9.3 with the no-redirect rule, since its phase 2 may be built first.
 
 ## 17. Implementation phases
 
@@ -311,7 +311,7 @@ Built on `feat/spec-047-github-adapter` off `main`, one branch per phase (`phase
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
 | 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded context fixtures, `expected.json`; §8's API recordings made in the same runs. | §3.3. | Spec 008 phase 2 (the reader) |
-| 2. API | `2-api` | §4–§7, §10, §12 except the fixtures; Spec 008 §6's two changes. | `Api`, Abstractions, Cli. | 1; Spec 008 phase 1 |
+| 2. API | `2-api` | §4–§7, §10, §12 except the fixtures; Spec 008's changes. | `Api`, Abstractions, Cli. | 1; Spec 008 phase 1; Spec 035 phase 2 (the reshaped `GitHubApi`, `ApiUrl` join, public `VcsCredential`) |
 | 3. Real runs | `3-real-runs` | §9 and §15; updates to Specs 024, 035, 036, 038 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 026, 035, 036 built |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every GitHub field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, and §15 has a result for every check in §9.
