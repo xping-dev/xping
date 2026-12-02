@@ -76,7 +76,7 @@ In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private prote
 
 - A variable that is unset, empty, not an absolute path, or holds CR, LF or `%` gives `NoSummaryTarget` naming it. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
 - The names are constants on each adapter (`GitLabAdapter.CodeQualityFileName`, `AzureDevOpsAdapter.SummaryFileName`): `Xping.Reporters` can't see the adapters, and the renderers don't need the names.
-- The GitLab name is fixed, not an option. Spec 057's component declares it; a hand-written `.gitlab-ci.yml` copies it from `docs/reference/ci.md` (Spec 043).
+- The GitLab name is fixed, not an option. `init`'s `xping-check` and `xping-record` jobs declare it (Spec 043 §7.3); a hand-written `.gitlab-ci.yml` copies it from `docs/reference/ci.md` (Spec 043). Spec 057's component installs only and declares no report.
 
 ## 5. Markdown summary (GitHub, Azure DevOps)
 
@@ -164,7 +164,7 @@ GitLab's MR widget compares the MR's report with the target branch's. With no re
 
 - `CodeQualityReport.WriteEmpty(Stream)` writes `[]`.
 - `record` (Spec 040) writes it to the same `CodeQualityFile` target on GitLab, on every run it accepts. It is a side output there too: a failure is XPD051, and `record`'s exit code doesn't change.
-- Spec 057's `check` and `record` jobs declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always`. A blocked check exits 1, and GitLab uploads artifacts only on success by default.
+- `init`'s `xping-check` and `xping-record` jobs (Spec 043 §7.3) declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always`. A blocked check exits 1, and GitLab uploads artifacts only on success by default.
 
 ## 7. Job-log section
 
@@ -279,7 +279,7 @@ public static class LogSection
 | Severity | `block` → `critical`, `warn` → `minor`, `info` → `info` (§6.2). |
 | Findings without a location | Left out of Code Quality; shown everywhere else (§6.1). |
 | Suppressed findings in Code Quality | Left out (§6.1). |
-| GitLab base report | `record` writes `[]` on GitLab; Spec 057 declares the artifact with `when: always` (§6.4). |
+| GitLab base report | `record` writes `[]` on GitLab; `init`'s jobs declare the artifact with `when: always` (§6.4, Spec 043 §7.3). |
 | Azure DevOps command stream | stdout, or stderr when stdout must hold only JSON (§5.1). |
 | Log section | Only with `--output`, after the `--format` reporter, collapsed on every provider (§7). |
 | Log commands in values | `Printable` breaks `##[` and `##vso[` everywhere and a leading `::`; every stderr line goes through one printer (§8). |
@@ -374,7 +374,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The breakdown said a finding without a source line points at the test's declaration.** The reporter reads only the result and can't find a declaration. Spec 032 §9 already falls back to the test change; anything still without a location is left out of Code Quality (§6.1). The breakdown entry is updated.
 - **The breakdown said the description links the rule page.** Spec 046 defines the URL (`RuleCatalog.HelpUri`); §6.1 uses it.
 - **The breakdown left `block` as `critical` or `major`.** `critical` (§6.2).
-- **GitLab's widget needs a base report**, which `check` on MRs alone never makes. `record` writes an empty one (§6.4); the Spec 040 and 057 entries say so. Spec 057's jobs need `artifacts:when: always`, or a blocked check uploads nothing.
+- **GitLab's widget needs a base report**, which `check` on MRs alone never makes. `record` writes an empty one (§6.4); the Spec 040 and 057 entries say so. The jobs need `artifacts:when: always`, or a blocked check uploads nothing; Spec 057 then moved the jobs to `init`'s templates (Spec 043 §7.3).
 - **Spec 007 §11 runs the `--format` reporter last.** The log section runs after it (§7.1). It is not a reporter and adds no diagnostic, so the JSON still has everything. Spec 007 §11 and Spec 034 §10 say so.
 - **Spec 034 §7 left log commands out.** `Printable` now breaks `##[`, `##vso[` and a leading `::`, and every stderr line goes through one printer (§8). Spec 034 §3 and §7 are updated. JSON on stdout was open too; Spec 007's writer now escapes `##` (§8), and Spec 007 §8 says so.
 - **The breakdown said the Code Quality report is always written.** Not on an error result and not outside an MR (§3). The breakdown entry is updated.
