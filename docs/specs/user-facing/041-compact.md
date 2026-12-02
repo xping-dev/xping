@@ -136,6 +136,7 @@ Deleted 61 runs started before 2026-09-03T03:00:00Z (retainDays 90).
 Dropped runs/3f2b…e1-12345-1-a1b2c3d4.json: started before 2026-08-01T03:00:00Z, which retention already passed.
 ```
 
+- After line 2 (§4.8 order kept): ``Folded 12 change files into the change totals.`` from `FoldedChanges.Count` (Spec 083 §5.4), left out when none.
 - Line 1: `FoldedRuns.Count` and the number of shard files written. Shards deleted (emptied by an alias merge or a window cut) add `; removed <n> empty shards`. Left out when nothing was folded.
 - Line 2: `DeletedRuns` minus `DroppedRuns`, with the cutoff (`now − retainDays`, ISO 8601 UTC). Left out when none.
 - One line per dropped run, with the `prunedBefore` read in §4.4 (Spec 006 §10: a pending run that retention already passed is deleted unfolded and listed).
@@ -246,7 +247,7 @@ internal static class WriteRefusals
 - `RecordRefusals` keeps only the projection refusals and `TooLarge` (Spec 040 §8).
 - `compact` uses `ProviderStage` and `IHistoryStoreFactory.OpenForWrite` as `record` does; `OpenForWrite` keeps returning `IHistoryStore`, so tests can wrap it. It doesn't use `ResultStage`.
 - Spec 041 phase 1 does the move and the rename, after Spec 040 is on `main` (§15): `record` is built with `RecordRefusals` and `RecordRefused`. One owner, so no two copies.
-- `CompactionPlan` already has what §4.6 and §4.8 read (Spec 006 §11): `IsEmpty`, `Refusal`, `Shards` (`null` value = delete), `FoldedRuns`, `DeletedRuns` (pruned **and** dropped runs), `DroppedRuns`, `Diagnostics`.
+- `CompactionPlan` already has what §4.6 and §4.8 read (Spec 006 §11): `IsEmpty`, `Refusal`, `Shards` (`null` value = delete), `FoldedRuns`, `DeletedRuns` (pruned **and** dropped runs), `DroppedRuns`, `FoldedChanges` (Spec 083 §5.4), `Diagnostics`.
 - `CompactCommand` builds `CompactOptions` and calls `CompactPipeline`; it no longer calls `RepoConfig.TryLoad`.
 
 ## 9. Decisions
@@ -301,7 +302,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
   - `ASecondRunIsANoOp`: the same `now` again → ``Nothing to compact.``, no new commit.
   - `ARecordDuringCompactLosesNothing`: the test factory wraps the store, and its `CommitCompactionAsync` first appends a run file through a second store over the same remote, then delegates (fake verifier passing); the run is on the tip after the compaction, pending (not in `state.folded`).
 - `TheIdentityFixtureCompactsIntoOneBaseline` (`samples/identity/history/`, as Spec 006 §14, end to end: one `fp:` entry with six runs).
-- `RunsInsideTheSettleTimeStayPending` / `RetentionDeletesOnlyFoldedRuns` / `ARunAlreadyPassedByRetentionIsDropped` (the stdout line names it).
+- `OldChangeFilesAreFoldedEvenWithNoRunToFold` (Spec 083: a plan with only change files to fold is not empty) / `RunsInsideTheSettleTimeStayPending` / `RetentionDeletesOnlyFoldedRuns` / `ARunAlreadyPassedByRetentionIsDropped` (the stdout line names it).
 - `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
 - `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaIsRefused`.
@@ -336,7 +337,7 @@ No new config key, package or exit code of its own.
 
 - The verification checks themselves, the full-ref replay, its cost and the full fetch's timeout, and how a team repairs a history that fails it (Spec 084).
 - The scheduled job's templates and permission steps (Specs 043, 056, 057).
-- `xping stats` showing when history was last compacted (Spec 083).
+- `xping stats` showing when history was last compacted (Spec 083). The plan's new `state.prunedRuns` counter is Spec 006 §6.1's and Spec 083 §6's; `samples/compact/after/` carries it.
 
 ## 13. Risks
 

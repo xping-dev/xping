@@ -31,7 +31,7 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 |---|---|
 | Names | camelCase properties, as the other contracts. |
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
-| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
+| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded`, `state.aliases`, a change file's `findings` and `state.changeTotals.findings` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded`, `aliases` and `findings` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
 | Durations | Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
@@ -44,17 +44,18 @@ meta.json                                   written once, by the first append
 runs/<name>.json                            one immutable file per job (§5)
 stats/state.json                            compaction state (§6.1)
 stats/tests/<xx>.json                       stats shards, xx = 00…ff (§6.2)
+changes/<xx>/<commitSha>.json               findings counts of one default-branch commit, xx = the SHA's first two characters, written by `record` (Spec 083 §5)
 ```
 
 - `meta.json`: `{ schemaVersion, kind: "meta", createdAt, producer: { name, version } }`. Marks the branch as Xping history. No settings: retention and window come from `.xping.yml` (Spec 005 §6.4) and the values used are recorded in `stats/state.json`.
-- Nothing else is read. Other files on the branch (a README a team adds) are ignored, never deleted.
+- Nothing else is read. `changes/` is read by `stats`, `record` (existence only), `compact` (to fold it) and `history verify`, never by `check` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
 - No `stats/` yet (nothing compacted) is valid: readers fold every run (§9).
 
 One history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix.
 
 ## 4. Versioning
 
-- Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`).
+- Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`, `change`; the last is Spec 083 §5.3's).
 - Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3). The blocks shared with sessions keep Spec 001 §5's rules for their own required values: an unknown `environment.keySource` reads as `auto`, an unknown `timeoutBudget.kind` drops the budget, an unknown signature `dialect` drops the signature and an unknown `quality` reads as `degraded`. The schema's objects are open (no `additionalProperties: false`), since readers validate every file against it and a newer minor must still pass.
 - A file of a newer major: readers treat the **whole history** as unavailable and report `XPD014 HistoryVersionUnsupported` (warning) once; `check` goes on without history. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
 - Writers emit the current version only.
@@ -181,6 +182,7 @@ Written only by `compact` (§7.6). `record` never touches `stats/`.
   "window": 100,
   "retainDays": 90,
   "prunedBefore": "2026-09-02T03:00:00.000Z",
+  "prunedRuns": 5880,
   "folded": [
     { "path": "runs/3f2b…-12345-1-a1b2c3d4.json", "startedAt": "2026-11-30T10:00:00.000Z" }
   ],
@@ -195,6 +197,8 @@ Written only by `compact` (§7.6). `record` never touches `stats/`.
 - `window`, `retainDays`: the values this compaction used. `history verify` (Spec 084) replays with them.
 - `folded`: every run file folded into the stats and still on the branch, sorted by path. It is the **compaction cursor**: a run file not listed is pending (§9). Retention removes entries with their files (§10).
 - `prunedBefore`: the latest retention cutoff that deleted a file (§10). Absent until retention first deletes one.
+- `prunedRuns`: how many folded run files retention has deleted over the history's life (§10), so `xping stats` can count runs after pruning (Spec 083 §6). Required, `0` until retention first deletes a file.
+- `changeTotals`: the per-rule findings counts of change files folded after `retainDays` (Spec 083 §5.4, §6). Absent until one is folded.
 - `aliases`: every alias whose first-seen run has been folded (§8.2), sorted by `from`, then `to`. `firstSeen` and `firstSeenAt` are that run's path and `startedAt`, kept after retention deletes the run, so the pair keeps its place in run order. `status`: `applied`, `ambiguous`, `superseded` or `late`.
 
 ### 6.2 Shards
@@ -291,10 +295,10 @@ Readers use the stored windows as they are; `state.window` says what the last co
 3. Invalid run files (§9.3) are left as they are and reported; they are never folded or deleted. `history verify` reports them too.
 4. Cut windows if `options.Window` is smaller (§7.5).
 5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
-6. Retention (§10).
-7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `folded`, `aliases`).
+6. Retention (§10). Then change files with `recordedAt` before `now − retainDays` are folded into `state.changeTotals` and deleted; invalid ones stay (Spec 083 §5.4).
+7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `changeTotals`, `folded`, `aliases`).
 
-Nothing eligible and nothing to prune → an empty plan; `compact` makes no commit.
+Nothing eligible, nothing to prune and no change file to fold → an empty plan; `compact` makes no commit. `Plan` and `PlanAsync` take the change files (`PlanAsync` reads every one under `changes/` in its second batch) and `CompactionPlan` lists `FoldedChanges` (Spec 083 §5.4).
 
 ## 8. Aliases
 
@@ -337,15 +341,15 @@ Built from a `HistoryView` and the name of the branch the history was recorded o
 
 Anyone with the writer credential can write history (Q7), so readers treat it as untrusted data:
 
-- Size limits: a run file, a shard or `state.json` over 64 MiB is invalid. Writers check the same limits before writing: `record` refuses a run file over the limit (about 900 000 tests in one job) and `compact` refuses a plan with an oversized file, each with a message naming the file, so nothing is written that readers would skip.
-- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `runsSinceLastFailure ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse). A list keyed by the spec holds each key once: one run test per `(key, target)`, one entry per `(key, environmentKey, target)`, one `folded` entry per path, one stored alias per `(from, to)`. A repeated JSON property, a missing or malformed `schemaVersion`, an older major, or a `kind` other than the one expected also make the file invalid.
+- Size limits: a run file, a shard, a change file or `state.json` over 64 MiB is invalid. Writers check the same limits before writing: `record` refuses a run file over the limit (about 900 000 tests in one job) and `compact` refuses a plan with an oversized file, each with a message naming the file, so nothing is written that readers would skip.
+- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `runsSinceLastFailure ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse; for `state.changeTotals` and change files, Spec 083 §5.3 and §6's rules: `analyzed ≥ 1`, `withFindings ≤ analyzed`, `firstRecordedAt ≤ lastRecordedAt`, rule IDs matching `^XP[0-9]{3}$`, each once, each item with a count > 0). A list keyed by the spec holds each key once: one run test per `(key, target)`, one entry per `(key, environmentKey, target)`, one `folded` entry per path, one stored alias per `(from, to)`. A repeated JSON property, a missing or malformed `schemaVersion`, an older major, or a `kind` other than the one expected also make the file invalid.
 - `HistoryJson` reads one file at a time and never throws for bad content: it returns a `HistoryRead<T>` with `Valid`, `Invalid` (with `XPD013`) or `NewerMajor` (with `XPD014`), and the reader of the whole history (§9.1) applies the rules below. Its writers run the same checks on what they produce and throw `HistoryWriteException`, without the path, which the caller adds.
 - An invalid run file is skipped. An invalid shard drops that shard only. An invalid `state.json` or `meta.json`, or shards without `state.json`, means no history. These rules are for readers; `compact` refuses instead (§7.6 step 0). Each is one `XPD013 HistoryFileInvalid` warning naming the path; `check` goes on without that history.
 - History never lowers a finding (Spec 004 §8), so a forged file can change wording, not outcomes.
 
 ## 10. Retention
 
-During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this step deleted at least one file (dropping a pending run at §7.6 step 1 doesn't count), `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
+During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it and adds one to `prunedRuns`. Then, **only if** this step deleted at least one file (dropping a pending run at §7.6 step 1 doesn't count), `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
 
 Pending files are never deleted, with one exception: a pending run whose `startedAt` is before `prunedBefore`. Its job may already be in the counters from a file retention deleted, and nothing can tell a re-import from a new run, so `compact` drops it at §7.6 step 1, before folding, deletes it and lists it in its report; readers skip it the same way (§9.1). Backfill at adoption runs before any pruning, so it isn't affected. A pruned run's numbers live on in the counters; the file stays in git history (Spec 084 replays it).
 
@@ -359,14 +363,15 @@ public interface IHistoryStore
     // A consistent read-only view at one point in time. Null when there is no history.
     Task<IHistorySnapshot?> OpenAsync(CancellationToken cancellationToken);
 
-    // Adds one run file. Path must be under runs/. Creates meta.json if the history doesn't exist.
+    // Adds one run file, or a change file (Spec 083 §5.4). Path must be under runs/ or changes/.
+    // Creates meta.json if the history doesn't exist.
     Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     // Adds several run files as one change (Spec 026 §6.2); one result per path, in input order.
     Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
         IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
 
-    // Writes stats/ files (null content = delete) and deletes runs/ files, as one change.
+    // Writes stats/ files (null content = delete) and deletes runs/ and changes/ files, as one change.
     Task<CompactResult> CommitCompactionAsync(
         IHistorySnapshot basedOn, IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,
         CancellationToken cancellationToken);
@@ -391,9 +396,9 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 
 - **Snapshot**: every read sees one state; changes after `OpenAsync` aren't visible.
 - **Batch read**: `ReadManyAsync` returns the same bytes as `ReadAsync` for each path. A store that fetches lazily (Spec 026's blobless fetch) fetches all missing paths in one request.
-- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
+- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
 - **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
-- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
+- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` and `changes/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
 - **No method edits a run file.** Spec 084 relies on it.
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
@@ -486,7 +491,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 | Excerpt redaction | Fixed pattern list (§5.3), then Spec 001 normalization, then a 200-character cut. |
 | Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence); Spec 024 the runner slowdown factor; Spec 041 the command and IO. |
 | `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds its own. |
-| Per-rule finding counts (Spec 083) | Not in v1.0. Spec 083 adds them to the run file as a minor addition. |
+| Per-rule finding counts (Spec 083) | Not in the run file: one change file per commit under `changes/` (Spec 083 §5), so a change counts once whatever the number of jobs, and retention never deletes it. Added to v1.0 (nothing is released). |
 
 ## 14. Tests
 
@@ -517,7 +522,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
   - `TheViewUsesTheConfiguredWindow` / `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
   - `HistoryBaselinesAnswersFindAndForDeclaration` / `HistoryBaselinesReportsTheBranch` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
-  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `AnEmptyStoreHasNoHistory`, `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `TheSecondAppendKeepsMeta`, `ACompactionWritesAndDeletesStatsAndDeletesRuns`, `ACompactionAfterAnotherConflicts`, `ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `ASnapshotFromAnotherStoreIsRefused`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
+  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `AnEmptyStoreHasNoHistory`, `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsAndChangesIsRefused` (Spec 083), `TheFirstAppendCreatesMeta`, `TheSecondAppendKeepsMeta`, `ACompactionWritesAndDeletesStatsAndDeletesRuns`, `ACompactionAfterAnotherConflicts`, `ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `ASnapshotFromAnotherStoreIsRefused`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
   - `TheSizeEstimateRuns` (the generator at a small scale, through a local bare repo and the real `git`); `TheFullSizeEstimate` (explicit: `-- --filter-method "*TheFullSizeEstimate" --explicit only`) is the manual full-scale run whose result goes in §12.1
 
 ## 15. Code changes

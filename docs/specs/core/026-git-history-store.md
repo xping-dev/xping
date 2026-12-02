@@ -70,7 +70,7 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 
 | Job | Credential | Source |
 |---|---|---|
-| Read (`check`, `stats`, `history verify`) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none on a fork MR pipeline (`PullRequest.IsFork == true`), where the fork's job token may not read the target and anonymous works for a public one; Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
+| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none on a fork MR pipeline (`PullRequest.IsFork == true`), where the fork's job token may not read the target and anonymous works for a public one; Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
 | Write (`record`, `compact`, `backfill`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
 
 `ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`: it reads, never pushes or comments.
@@ -169,7 +169,7 @@ Messages, each with `[skip ci]` (*provisional*, Spec 010 R2):
 | Operation | Message |
 |---|---|
 | Append, one file | `xping record: runs/<name>.json [skip ci]` |
-| Append, several | `xping record: <n> run files [skip ci]` |
+| Append, several | `xping record: <n> run files [skip ci]`. With a change file (Spec 083 §5.2) the run part keeps the one-file or `<n> run files` form and `, changes/<xx>/<sha>.json` is added before `[skip ci]` |
 | Compaction | `xping compact [skip ci]` |
 
 Spec 084 must not trust messages: anyone with the writer credential can write any message. It tells operations apart by what a commit changes.
@@ -178,7 +178,7 @@ On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.Pus
 
 ### 6.2 Append
 
-`AppendRunsAsync(files)` adds run files in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
+`AppendRunsAsync(files)` adds run files, and `record`'s change file (Spec 083 §5.4), in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
 
 - The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
@@ -215,10 +215,10 @@ A rejection means the tip moved, so the retry rebuilds on it: a run file another
 
 `CommitCompactionAsync(basedOn, changes)` (Spec 006 §11):
 
-1. `basedOn` not opened from this store → `ArgumentException`. Changes are checked as Spec 006 §11 (only `stats/` writes and deletes, `runs/` deletes).
+1. `basedOn` not opened from this store → `ArgumentException`. Changes are checked as Spec 006 §11 (only `stats/` writes and deletes, `runs/` and `changes/` deletes).
 2. Fetch the tip. Compare the tree IDs of `stats` in the tip and in `basedOn` (absent in both counts as equal). Different → `Conflict`, nothing written: another compaction won. The comparison is exact: a changed, added or deleted file under `stats/` changes the tree ID.
-3. Build the commit on the tip: write and delete under `stats/`, delete under `runs/` (missing is fine), drop folders that become empty.
-4. Push as §6.4. A rejection repeats from step 2. A `record` that landed meanwhile changes only `runs/`, so the rebuild keeps its file; another compaction makes step 2 return `Conflict`.
+3. Build the commit on the tip: write and delete under `stats/`, delete under `runs/` and `changes/` (missing is fine), drop folders that become empty.
+4. Push as §6.4. A rejection repeats from step 2. A `record` that landed meanwhile only adds under `runs/` and `changes/`, so the rebuild keeps its files; another compaction makes step 2 return `Conflict`.
 
 ### 6.6 Append-only
 
