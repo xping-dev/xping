@@ -23,7 +23,7 @@ and, per changed file, a **snapshot changed**: a modified `*.verified.*`, `__sna
 
 The message depends on Spec 018's class-under-test flag: production changed too ("Behaviour change …: confirm it's intended"), only the test changed ("… with no change to `FeeCalculator`: was the old value wrong?"), or unknown (neutral). The flag never changes whether a finding exists or its level.
 
-The boundary with XP001 is one sentence: **a kept assertion pair whose level dropped or whose parameter got looser is XP001's; a kept pair at the same level whose expectation changed is XP009's.** Both rules read one pairing (§4), so they never disagree on which assertion became which.
+The boundary with XP001 is one sentence: **a lower level or a looser parameter on a kept assertion is XP001's; a same-aspect pair at the same level whose expectation changed is XP009's.** Both rules read one pairing (§4), so they never disagree on which assertion became which.
 
 ## 2. Conventions
 
@@ -32,7 +32,7 @@ As Spec 004 §2 and Spec 028 §2 (group, side, root, aspect, live, recognized, s
 | Term | Meaning |
 |---|---|
 | Pair | An old and a new assertion that `AssertionPairs` matched in any pass, 0–5 (§4). Passes 0 and 2 involve swallowed ones; XP001 reads them, XP009 doesn't. |
-| Kept pair | A pair from pass 1 or 3: same root and aspect (Spec 028 §6.1). |
+| Same-aspect pair | A pair from pass 1 or 3: same root and aspect (Spec 028 §6.1). Narrower than Spec 028 §7's "kept", which also takes pass 4. |
 | Expectation | An assertion's `expected` and its `exactCount` parameter. Other parameters are bounds and tolerances: XP001's. |
 | Effective value | `expected.resolved` when present, else `expected.fingerprint` (§5.1). |
 | Shown | Both effective values are literal and at most 40 UTF-16 code units, so the message prints them (§7.3). |
@@ -42,7 +42,7 @@ As Spec 004 §2 and Spec 028 §2 (group, side, root, aspect, live, recognized, s
 The catalog row stays as Spec 004 §3.3 has it: `XP009`, slug `expectation-changed`, title "Expected value changed", category `review`, default `info`, not locked, inputs `testChanges`, `changedFiles` (both required). Already in `RuleCatalog`.
 
 - **`testChanges`**: the pairs (§4, §5) and, on each change, `ClassUnderTest` (Spec 018 §5) for the message.
-- **`changedFiles`**: the `Snapshot` files (§6). Their role comes from `analysis.snapshots` on the base side (Spec 005, Spec 011 §6). XP009 reads paths, status and `SameContent`, never text.
+- **`changedFiles`**: the `Snapshot` files (§6). Their role comes from `analysis.snapshots` on the base side (Spec 005, Spec 011 §6). XP009 reads paths, status and `SameContent`, and text only for Jest and Vitest `.snap` files (§6.1).
 - **No history.** Nothing in history says whether the new value is right. Spec 004 §8's history check passes trivially.
 - **Never confidence `medium`, never a ceiling.** Every signal is a visible change in the diff. A team that raises XP009 to `warn` or `block` gets every finding at that level.
 
@@ -75,12 +75,12 @@ One change to Spec 028 §6.1, so a pair is the right one when several assertions
 
 So `Contains("a", s); Contains("b", s)` → `Contains("b", s)` pairs `b` with `b`: XP001 names `a` as removed (before, it named `b`), and XP009 sees no change. And `Contains("a", s); Contains("b", s)` → `Contains("a", s); Contains("c", s)` pairs `b` with `c`: XP009 reports `b` → `c`. The rounds don't change XP001's counts: each pass still consumes the same number from both sides.
 
-XP009 reads only **kept pairs at the same level**:
+XP009 reads only **same-aspect pairs at the same level**:
 
 - pass 1 or 3 (same root and aspect; pass 3 lets `Assert.Equal(42, fee)` → `fee.Should().Be(40)` compare across libraries);
 - both recognized, with equal `level`.
 
-Pairs from pass 2 (swallows), 4 (another aspect) and 5 (no root) are XP001's only. Unmatched assertions are removals or additions, never a changed expectation.
+Pairs from passes 0 and 2 (swallowed), 4 (another aspect) and 5 (no root) are XP001's only. Unmatched assertions are removals or additions, never a changed expectation.
 
 ## 5. Expectations
 
@@ -90,7 +90,7 @@ Pairs from pass 2 (swallows), 4 (another aspect) and 5 (no root) are XP001's onl
 
 - **expected**: both absent; or both present and
   - both have `resolved`: the two `resolved` are equal (ordinal);
-  - otherwise: the effective values are equal, or the fingerprints are equal, or neither side has `resolved` and both fingerprints are a single identifier (a renamed local, not comparable).
+  - otherwise: the effective values are equal, or the fingerprints are equal, or either side is a single identifier without `resolved` (not comparable: a renamed local, a theory parameter, a local XP009 can't read).
 - **exactCount**: both absent, or both present with equal values.
 
 Why the two-step rule:
@@ -101,8 +101,9 @@ Why the two-step rule:
 | `want` (resolved `42.5`) → `want` (resolved `40`) | no | Both resolved, values differ: `var want = 42.50m;` became `40.00m`. |
 | `42.5` → `want` (resolved `42.5`) | yes | A literal moved into a local. |
 | `want` (resolved `42.5`) → `want` (not resolved) | yes | Same text; one side can't be read. A comparison XP009 isn't sure of is not made. |
-| `want` → `expected` (neither resolved, both simple names) | yes | Not comparable: most likely a renamed local, as a renamed subject root is (§8). A comparison XP009 isn't sure of is not made. |
-| `want` → `Quotes.Standard().Fee` (neither resolved) | no | Another expression. Not shown (§7.3). |
+| `want` → `expected` (neither resolved) | yes | Not comparable: most likely a renamed local, as a renamed subject root is (§8). |
+| `42.5` → `expected` (a theory parameter, or a tree-sitter analyzer without `resolved`) | yes | Not comparable: the value may have moved into case data or a local. |
+| `Quotes.Standard().Fee` → `Quotes.Premium().Fee` | no | Another expression. Not shown (§7.3). |
 
 ### 5.2 `expected.resolved` (Spec 003 §3.3, new optional field)
 
@@ -119,7 +120,7 @@ A shared constant changes every test that uses it: `const string Currency = "EUR
 
 ### 5.3 What fires
 
-For each kept pair at the same level (§4):
+For each same-aspect pair at the same level (§4):
 
 - **`expectedChanged`**: both have `expected` and the expected parts are not equal (§5.1). One side with an `expected` and the other without is not compared.
 - **`exactCountChanged`**: both have an `exactCount` parameter with different values. `NumericParameters.Compare` gives `changed` (Spec 003 §6.2); Spec 028 §8 leaves it here.
@@ -134,16 +135,20 @@ For each `ChangedFile` with `Role: Snapshot`, in path order:
 
 | Status | Fires |
 |---|---|
-| `Modified` | yes |
+| `Modified` | yes; a Jest or Vitest file only when an entry changed (§6.1) |
 | `Renamed`, `File.SameContent` false | yes |
 | `Renamed`, `File.SameContent` true (an exact rename: the test was renamed) | no |
 | `Added` (a new test, or a new case of an old one) | no: nothing was expected before |
 | `Deleted` | no: the test went too (XP003), or the next run fails without it |
 
-- **`SourceFilePair.SameContent`** (Spec 011 §5, new): `true` when both sides exist and their blob ids are equal; a working-tree head's id is computed from the disk bytes. `false` otherwise. Snapshot text is not loaded (Spec 011 §7.1), so the blob ids are the only way to tell an exact rename. In local mode a zero head blob id is settled by comparing content (Spec 011 §5), so a stat-dirty or exactly renamed snapshot stays silent there too.
+- **`SourceFilePair.SameContent`** (Spec 011 §5, new): `true` when both sides exist and their blob ids are equal; a working-tree head's id is computed from the disk bytes. `false` otherwise. Snapshot text is not loaded (Spec 011 §7.1; `.snap` aside, §6.1), so the blob ids are the only way to tell an exact rename. In local mode a zero head blob id is settled by comparing content (Spec 011 §5), so a stat-dirty or exactly renamed snapshot stays silent there too.
 - **A file finding**, always. A snapshot can't be tied to a `TestChange` reliably: Jest keeps many tests in one `.snap`, and the test's source file is often not in the diff. Subject `{ kind: file, path }` with the head path; ID `FindingIds.ForFile("XP009", path, null)` (Spec 004 §5: no discriminator). Location: the head path, no span; for a rename also the base path, `side: base`, `headPath` set.
 - **Class under test, for grouping only**: the file name's first `.`-separated part, when it ends with one of Spec 016 §9.2's test-class suffixes (`Tests`, `Test`, `Specs`, `Spec`, `Should`, `Fixture`; ordinal, longest first) and is longer than it, without that suffix. Verify's and Snapshooter's default names start with the test class: `FeeCalculatorTests.Calculate_StandardOrder.verified.txt` → `FeeCalculator`. Jest's `cart.test.js.snap` gives none. It only feeds Spec 035's grouping: whether that class changed is unknown (Spec 018 computes the flag per test change), so the message is always neutral.
 - Suppressed only by a config `path` suppression (Spec 019 §6.1: file findings have no inline form).
+
+### 6.1 Files that hold many tests
+
+Jest and Vitest keep every snapshot of a test file in one `__snapshots__/<file>.snap`, so adding a test modifies that file. A `.snap` file whose first line is `// Jest Snapshot v1` or `// Vitest Snapshot v1` is read as entries: each `exports[`<key>`] = `<value>`;` statement, key and value as written (Spec 011 §7.1 loads `*.snap` text). It fires only when a key on both sides has a different value. Added keys (new tests or cases) and removed keys (deleted tests) don't. `snapshotChanged` then carries `entries`, the changed keys (ordinal, at most 20) and `entryCount`. A `.snap` file without that header (Snapshooter's one-test JSON), without text (over 1 MiB, binary) or whose entries can't be read follows the table above.
 
 ## 7. Finding
 
@@ -164,8 +169,8 @@ For each `ChangedFile` with `Role: Snapshot`, in path order:
 |---|---|---|
 | `expectedChanged` | §5.3 | `root`, `aspect`, `level`, `oldExpected`, `newExpected` (fingerprints), `oldResolved`?, `newResolved`?, `oldMatcher`?, `newMatcher`?, `oldText`, `newText`, `oldLine`, `newLine` |
 | `exactCountChanged` | §5.3 | `root`, `oldCount`, `newCount`, `oldMatcher`?, `newMatcher`?, `oldText`, `newText`, `oldLine`, `newLine` |
-| `snapshotChanged` | §6 | `path`, `oldPath`? (a rename) |
-| `classUnderTest` | a guess exists (Spec 018 §5.3; §6 for a snapshot) | `classUnderTest` (the type), `changed`? (`true`/`false`; absent when unknown and for a snapshot), `paths`? (when `changed` is `true`) |
+| `snapshotChanged` | §6 | `path`, `oldPath`? (a rename), `entries`? and `entryCount`? (§6.1) |
+| `classUnderTest` | a guess exists (Spec 018 §5.3; §6 for a snapshot) | `classUnderTest` (the type's name as Spec 018 §5.3 step 2 makes it, then a leading `I` before an uppercase letter dropped, as `TypeNames.Matches` treats it: `IFeeCalculator` and `Repository<Order>` group as `FeeCalculator` and `Repository`, like the snapshot guess), `changed`? (`true`/`false`; absent when unknown and for a snapshot), `paths`? (when `changed` is `true`) |
 
 - `?` keys are left out when there is no value. `aspect` is written as `value` when the fact has none. `text` values are the facts' `text` (Spec 003 §2). Lines are the span's start line on that side. Counts are integers.
 - `classUnderTest` is the key Spec 035 §5.3 groups by: "the `classUnderTest` string in the `data` of the finding's first evidence item that has one". It sits on its own context item, last, as XP001's `classUnderTestChanged` does (Spec 028 §9.2). Context only: it never makes a finding.
@@ -255,14 +260,14 @@ Spec 027 §12's `samples/batch/` gets:
 
 - `xp009-fee-calculator`: `FeeCalculator.cs` and its test changed together (the breakdown's acceptance case, through Spec 018's real flag);
 - `xp009-test-only`: the same test change alone;
-- `xp009-snapshots`: a modified `FeeCalculatorTests.Calculate.verified.txt` (fires, grouped under `FeeCalculator`), an added snapshot for a new test (silent), an exact rename (silent), a deleted one (silent).
+- `xp009-snapshots`: a modified `FeeCalculatorTests.Calculate.verified.txt` (fires, grouped under `FeeCalculator`), an added snapshot for a new test (silent), an exact rename (silent), a deleted one (silent), a Jest `.snap` with one new test (silent) and one changed entry (fires).
 
 ## 10. Tests
 
-- Pairs (`Xping.Core.Tests/Rules/AssertionPairsTests`): `SameExpectationAndParametersArePreferredWithinAPass` / `AnUnchangedBoundIsNotPairedWithAChangedNeighbour` / `SameLevelIsPreferredBeforeAnyOther` / `RoundsKeepXP001sCounts` / `AResolvedValueDecidesWhenBothSidesHaveOne` / `ARenamedUnresolvedLocalIsNotAChange` / `ALiteralMovedToAConstantLocalIsTheSame` / `AnUnresolvedSideFallsBackToTheFingerprint` / `ExactCountIsPartOfTheExpectation`
+- Pairs (`Xping.Core.Tests/Rules/AssertionPairsTests`): `SameExpectationAndParametersArePreferredWithinAPass` / `AnUnchangedBoundIsNotPairedWithAChangedNeighbour` / `SameLevelIsPreferredBeforeAnyOther` / `RoundsKeepXP001sCounts` / `AResolvedValueDecidesWhenBothSidesHaveOne` / `ARenamedUnresolvedLocalIsNotAChange` / `ALiteralMovedToATheoryParameterIsNotAChange` / `ALiteralMovedToAConstantLocalIsTheSame` / `AnUnresolvedSideFallsBackToTheFingerprint` / `ExactCountIsPartOfTheExpectation`
 - Values: `AChangedLiteralFires` / `AChangedConstantLocalFires` / `AChangedConstFieldFires` / `AFlippedConditionFires` / `AChangedExceptionTypeFiresWithoutValues` (``Expected exception of `…` changed.``) / `AChangedExactCountFires` / `ADifferentLibraryAtTheSameLevelIsCompared` (pass 3) / `ALevelDropIsNotXP009` / `ALevelRiseIsNotXP009` / `AnotherAspectIsNotCompared` (pass 4) / `ASwallowedPairIsNotCompared` / `ARootlessPairIsNotCompared` / `BoundsAreNeverXP009` (looser and tighter) / `ALooserToleranceWithAChangedValueFiresBothRules` / `ARemovedAssertionIsNotAChange` / `AnAddedAssertionIsNotAChange` / `OneSideWithoutExpectedIsNotCompared`
-- Groups: `AnUnchangedTestIsNotCompared` / `ADisabledVersionSkipsTheGroup` / `ASplitThatRepeatsTheValueIsSilent` / `ASplitThatChangesTheValueInOnePieceFires` / `AMergeIsComparedAgainstAllItsSources`
-- Snapshots: `AModifiedSnapshotFires` / `AnAddedSnapshotIsSilent` / `ADeletedSnapshotIsSilent` / `AnExactRenameIsSilent` / `ARenameWithChangesFires` / `ASnapshotIsAFileFinding` / `TheClassIsGuessedFromAVerifyFileName` / `AJestSnapshotHasNoClass` / `ASnapshotMessageIsAlwaysNeutral` / `OnlySnapshotRoleFilesAreRead`
+- Groups: `AnUnchangedTestIsNotCompared` / `ADisabledVersionSkipsTheGroup` / `ASplitThatRepeatsTheValueIsSilent` / `ASplitThatKeepsTheValueInOnePieceIsSilent` / `ASplitWhoseOnlyPieceWithTheRootChangesTheValueFires` / `AMergeIsComparedAgainstAllItsSources`
+- Snapshots: `AModifiedSnapshotFires` / `AnAddedSnapshotIsSilent` / `ADeletedSnapshotIsSilent` / `AnExactRenameIsSilent` / `ARenameWithChangesFires` / `ASnapshotIsAFileFinding` / `TheClassIsGuessedFromAVerifyFileName` / `AJestSnapshotHasNoClass` / `ANewJestTestInAnExistingSnapFileIsSilent` / `AChangedJestEntryFires` / `ARemovedJestEntryIsSilent` / `AnUnreadableSnapFileFollowsTheStatus` / `ASnapshotMessageIsAlwaysNeutral` / `OnlySnapshotRoleFilesAreRead`
 - Finding: `OneFindingPerTestWithOneItemPerChange` / `ThePrimaryLocationIsTheFirstChangesNewLine` / `TheMessageFollowsTheClassUnderTestFlag` (true, false, null, absent) / `UnknownIsNeverOnlyTheTestChanged` / `ValuesAreShownOnlyWhenBothAreShortLiterals` (41 code units: not shown) / `MoreChangesAddTheSuffix` / `TheClassUnderTestItemComesLast` / `TheFlagNeverChangesExistenceOrLevel` / `ConfidenceIsAlwaysHigh` / `SourceTextIsQuoted` (a value with backticks and control characters)
 - XP001 (Spec 028 §12, added): `MatchingPrefersTheSameExpectation` (`Contains("a", s); Contains("b", s)` → `Contains("b", s)` names `a` removed).
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §9.1 fixture and every unit case.
@@ -298,8 +303,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Bounds, tolerance, precision | Never XP009's. Looser is XP001; tighter needs no review. |
 | Values in the message | Normalized form (`42.5`), only when both are literal and ≤ 40 code units; else the assertion is named. Facts don't keep the literal's source spelling. |
 | Snapshot subject | Always a file (§6). A test can't be named reliably from a snapshot path. The class is guessed from the file name for grouping only. |
-| Exact snapshot renames | Silent, through `SourceFilePair.SameContent` (§6). Snapshot text stays unloaded. |
-| Added and deleted snapshots | Silent (§6). Added: nothing was expected before. Deleted: the test went too, or the next run fails. |
+| Exact snapshot renames | Silent, through `SourceFilePair.SameContent` (§6). Snapshot text stays unloaded, except Jest and Vitest `.snap` files (§6.1). |
+| Added and deleted snapshots | Silent (§6). Added: nothing was expected before. Deleted: the test went too, or the next run fails. In a Jest or Vitest `.snap`, the same per entry (§6.1). |
 | Confidence | Always `high`, no ceiling (§3): every signal is a visible change. |
 | Class-under-test context | Its own last evidence item with `classUnderTest`, `changed`, `paths` (§7.2), as XP001's context item. Spec 035 already reads "the first item that has one". |
 
@@ -317,6 +322,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 013 §10.2 and §17** said expected values are never resolved through locals. The fingerprint still isn't; the new optional `resolved` is (§5.2), written by Spec 014 §8.5, which owns the lookup and already builds on Spec 013 (the reverse order would make Spec 013 wait for Spec 014). Specs 003 §3.3, 013 §10.2, §14.2, §17 and 014 §8.5, §13, §14, §18 updated.
 - **Spec 028 §6.1** matched assertions in source order only, so with two assertions on one root it could pair the wrong ones and name a kept assertion as removed. Rounds added (§4); `AssertionMatcher` moved to `AssertionPairs`. Spec 028 §6.1, §12, §13 updated.
 - **Spec 004 §4.1** said XP009 is a file finding on "a changed snapshot whose test can't be named", implying a test finding otherwise. Always a file finding (§6); updated.
+- **Spec 011 §7.1** loaded no snapshot text, but a Jest `.snap` holds many tests, so a new test would read as a changed snapshot. `*.snap` text is now loaded (§6.1).
 - **Spec 011** had no way to tell an exact rename of a file whose text isn't loaded. `SourceFilePair.SameContent` added (§6); In local mode a stat-dirty snapshot (same bytes, new mtime) would have read as modified, since snapshot text isn't loaded: Spec 011 §5 now compares such files by content too. Spec 011 §5, §14, §15 updated.
 - **The breakdown** said `classUnderTest` sits in the first evidence item's `data`. Spec 035 §5.3 reads the first item that has one; it sits on a context item, last (§7.2). The breakdown's "42.50 → 40.00" is "`42.5` → `40`" (§7.3). Dependencies gain 005, 028 and 046. Updated.
 
