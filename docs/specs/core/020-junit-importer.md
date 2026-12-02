@@ -91,7 +91,7 @@ The importer reads the file's bytes once: they feed the session id hash (Spec 00
 For each `testcase`:
 
 1. `name`, trimmed. Missing or blank: the execution is skipped with XPD004 (line of the `testcase`).
-2. `classname`, trimmed. Missing or blank: the nearest suite name that is not a path (contains no `/` or `\`). If there is none, the class is absent.
+2. `classname`, trimmed. Missing or blank: the nearest suite name that is not a binary or a path (doesn't end in `.dll` or `.exe`, contains no `/` or `\`). If there is none, the class is absent.
 3. `TestNames.FromResult(class, name, escaping)` (Spec 002 §4.3) gives the run name; escaping per §5.2.
 4. `ResultIdentities.Builder(resultName, displayName: raw name attribute, escaping, context.Fingerprints)` (Spec 002 §6.3) parses the case (§5.1 there), joins the fingerprint lookup, and sets `fullyQualifiedName`, `concreteClass`, `fingerprint` and `displayName`. The importer adds `assembly` and `source` (§5.3, §5.4).
 
@@ -185,7 +185,7 @@ A skipped testcase is one skipped attempt; retry children on it are ignored. Wit
 
 ### 7.2 Repeated testcases
 
-Some writers repeat the `testcase` instead (Gradle's test-retry plugin, §10). Testcases are one test's attempts when they share the **attempt group**: the suite chain, `assembly`, `target`, the `file` attribute, and the trimmed `classname` and raw `name`. Their attempts are concatenated in document order.
+Some writers repeat the `testcase` instead (Gradle's test-retry plugin, §10). Testcases are one test's attempts when they share the **attempt group**: the suite chain, `assembly`, `target`, the `file` attribute, and the class and name as read in §5.1 steps 1–2 (trimmed, before any parsing). Their attempts are concatenated in document order.
 
 The suite chain and `file` are part of the group so that two tests that print alike in different suites or files (jest-junit titles don't name the file) are never read as attempts of one test. They then share a key with attempt 1 each, which Spec 002 §7 sees as a collision: the method is demoted or marked `indistinct`, with XPD006. Coarse, never mixed. The same text twice in one suite of one file is still read as retries (§17).
 
@@ -375,6 +375,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Writers that keep only the last attempt** hide flakiness (§10). XP005 uses `capture` (Q3).
 - **JUnit and TRX of the same failure sign differently** when TRX says `timeout` (§6.1), and when the `type` or message differs between writers. Signatures compare within one producer's history in practice; a team that switches writers starts new failure modes once.
 - **xUnit escaping by suite path** (§5.2) may misfire on an unknown writer that also writes rooted `.dll` paths. It would only unescape `\"` and `\\` in display names: case IDs for that writer would be consistent across its runs.
+- **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Phase 1 checks whether the logger's full report names the framework elsewhere.
 - **Large files.** Reading the bytes once keeps the file in memory (a 100 MB report is 100 MB). Measured in phase 1 against Q24's import stage (3 s): 5 000 testcases must import in well under it.
 
 ## 18. Conflicts found while writing this spec
