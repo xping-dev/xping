@@ -37,12 +37,12 @@ As Spec 007 §2. Also:
 ## 3. Destinations
 
 ```csharp
-public abstract record ReportDestination
-{
-    public sealed record StandardOutput(Stream Stream, TextWriter Writer, ReportGlyphs Glyphs) : ReportDestination;
-    public sealed record File(string Path) : ReportDestination;
-}
+public abstract record ReportDestination { private protected ReportDestination() { } }
+public sealed record StandardOutputDestination(Stream Stream, TextWriter Writer, ReportGlyphs Glyphs) : ReportDestination;
+public sealed record FileDestination(string Path) : ReportDestination;
 ```
+
+Sibling records with a `private protected` base constructor, as `FindingSubject` and `TestSubject`: public nested types fail CA1034.
 
 - **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` (stdout's raw stream, `Console.OpenStandardOutput()` in the CLI, a `MemoryStream` in tests) and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)`, Unicode in tests unless set).
 - **`--output <file>`.** Both formats write UTF-8 to the file, text with Unicode glyphs. Missing parent directories are created (an agent writes `--output .xping/check.json` before `.xping/` exists). The reporter writes `<file>.<pid>.tmp` in the same directory, then moves it over `<file>`, so a reader never sees half a report. Nothing goes to stdout.
@@ -63,11 +63,13 @@ Pure functions over a `CheckResult`. Specs 035 (PR comment) and 036 (CI summary)
 |---|---|---|
 | `Blocking` | Level `block`. | blocking |
 | `Warnings` | Level `warn`. | warnings |
-| `FailingTests` | XP005 (always `info`, Q20). | failing tests |
+| `FailingTests` | XP005 at `info` (Q20). | failing tests |
 | `ExpectationsChanged` | XP009 at `info` (Q17). | expectations changed |
 | `Info` | Any other `info` finding. | info |
 
-- XP009 raised to `warn` or `block` by policy goes to `Warnings` or `Blocking`: a gating finding is read with the gating findings. Its rule group keeps its title, so it still reads as an expectation change.
+- **The level decides first.** A finding at `block` or `warn` goes to `Blocking` or `Warnings` whatever its rule; only `info` findings are split by rule. So every finding that makes the outcome `warn` or `block` is counted as one, and the summary line always agrees with the outcome.
+- XP009 raised to `warn` or `block` by policy lands in `Blocking` or `Warnings`: a gating finding is read with the gating findings. Its rule group keeps its title, so it still reads as an expectation change.
+- XP005 is locked at `info`, so `check` never writes it at another level. A result read from a file can have one (an unknown level reads as `warn`, Spec 007 §9); it then goes by its level like any other.
 - Within a section, findings are grouped by `ruleId`, groups in ordinal rule order, findings in `findings[]` order (Spec 004 §5.1, already sorted by the builder). Each group carries the rule's `title` from the first finding (Spec 007 §4.1 gives every finding one).
 - Rule IDs come from the result, not the catalog. A rule this CLI doesn't know (a result read from a newer CLI, Spec 051) is grouped and shown like any other.
 - `suppressed[]` is its own list, not a section: it never counts toward the outcome (Spec 007 §6).
@@ -82,9 +84,9 @@ Pure functions over a `CheckResult`. Specs 035 (PR comment) and 036 (CI summary)
 
 | Finding | Hint |
 |---|---|
-| Test subject, `origin: facts`, primary location on `head`, rule other than XP005 and XP010 | `Inline(ruleId)`: an `xping:ignore XP001: <reason>` comment on the test (Spec 019 §6.1). |
+| Test subject, `origin: facts`, primary location on `head`, rule not in `PolicyEngine.InlineUnreachable` (XP005, XP010) | `Inline(ruleId)`: an `xping:ignore XP001: <reason>` comment on the test (Spec 019 §6.1). |
 | Test subject otherwise (a deleted test: primary location on `base`; XP005: `origin: results`; no location) | `ConfigTest(ruleId, target)`: a `.xping.yml` entry with `test: fp:<fingerprint>` when the subject has a fingerprint, else `test: <name>` (Spec 005 §6.2). |
-| File subject | `ConfigPath(ruleId, path)`: a `.xping.yml` entry with the subject's `path`. |
+| File subject | `ConfigPath(ruleId, path)`: a `.xping.yml` entry whose `path` is the finding's policy path (the primary location's `headPath ?? path`, Spec 004 §4.2; the subject's `path` without a location). None when that path holds `*`, `?`, `{`, `}` or `!`: Spec 005 §7 refuses the last four in a pattern, which would make head's `.xping.yml` invalid (exit 2), and `*` would match more than the file. |
 | No subject (a reader's unknown `subject.kind`, Spec 007 §9) | None. |
 
 - The hint holds no reason: the user writes one where the medium shows `<why>`. A `<why>` pasted as is still counts as a reason, but it shows up as a suppression added in this change (§6.3), where a reviewer sees it.
@@ -148,15 +150,18 @@ Up to three lines, each left out when it has nothing to say.
 | Case | Text |
 |---|---|
 | CI with a PR | ``Pull request #128 in acme/shop: base main 1a2b3c4, head agent/refactor-fees 5d6e7f8.`` Branches from `pullRequest`, else `base.ref`/`head.ref`; a side without a name shows its short SHA only. |
-| CI without a PR | ``Push to acme/shop: base 1a2b3c4, head main 5d6e7f8.`` The event word: `Push`, `Merge queue run`, `Scheduled run`, `Manual run`, `Workflow run`, `Run` (for `other`, or no event). |
+| CI without a `pullRequest` | ``Push to acme/shop: base 1a2b3c4, head main 5d6e7f8.`` The event word: `Push`, `Merge queue run`, `Scheduled run`, `Manual run`, `Workflow run`, `Pull request run` (`pullRequest` without a `pullRequest` object), `Run` (for `other`, or no event). |
 | `mode: local` | ``Local check: base origin/main 1a2b3c4, head 5d6e7f8 plus uncommitted changes.`` (`plus uncommitted changes` when `head.workingTree`) |
 | `mode: batch` | ``Batch analysis: base v1.4.0 1a2b3c4, head v1.5.0 5d6e7f8.`` |
 | No `base` (no diff made) | Ends after the subject: ``Pull request #128 in acme/shop.`` / ``Local check.`` |
+| No `repository` | `` in acme/shop`` / `` to acme/shop`` left out: ``Pull request #128: base …`` |
+
+`mode` absent (a read file with an unknown value, Spec 007 §9) is read as `ci`.
 
 **Line 2, inputs**, three clauses, each left out when its input is absent:
 
-- changes: ``40 files changed, 12 of them tests.`` (`1 file changed, 1 of them a test.`; `no test files` when `testFiles` is 0).
-- results: ``Results: 2 files, 812 executions.`` Failed files: ``Results: 2 files, 812 executions; 1 file unreadable.`` `results: []`: ``Results: none.``
+- changes: ``40 files changed, 12 of them tests.`` (`1 file changed, 1 of them a test.`; ``40 files changed, no test files.`` when `testFiles` is 0).
+- results: ``Results: 2 files, 812 executions.`` Failed files: ``Results: 2 files, 812 executions; 1 file unreadable.`` `results: []`: ``Results: none.``, except in an error result (`outcome: error`), where an empty list is left out: `check` stopped before it read results, and "none" would say it found none.
 - history: `available`: ``History: 380 runs.`` (`runs` absent: ``History: available.``) `missing`: ``History: none; verdicts use the diff only.`` `unreadable`: ``History: unreadable; verdicts use the diff only.``
 
 **Line 3, policy** (Spec 019 §7), only when `policy` is there and not all of: `authorship: human`, `applied: base`, no signals.
@@ -165,7 +170,9 @@ Up to three lines, each left out when it has nothing to say.
 |---|---|
 | `applied: agent` | ``Agent policy: <signals>.`` |
 | `authorship: agent`, `applied: base` | ``Agent PR, base policy (no agents overlay): <signals>.`` |
-| `authorship: unknown` | ``Authorship unknown: base policy.`` plus ``Signals: <signals>.`` when there are any. |
+| `authorship: unknown` or absent (a read file, Spec 007 §9) | ``Authorship unknown: base policy.`` plus `` Signals: <signals>.`` on the same line when there are any. |
+| `authorship: human` with signals | ``Base policy: <signals>.`` |
+| `applied: agent` with `authorship` other than `agent` | Not written by `check` (Spec 019 §7); from a read file it reads as the first row. |
 
 `<signals>` are the signal `text`s joined with `; `, each without its final period. Spec 050 builds them with `FindingText`, so quoted commit text is already a code span.
 
@@ -184,14 +191,15 @@ One block per section of §4.1 that has findings, in §4.1's order:
 ```
 
 - **Section titles and glyphs**: `Blocking` (Fail), `Warnings` (Warning), `Failing tests` (Fail), `Expectations changed` (Info), `Info` (Info). The finding line takes its section's glyph.
-- **Subject**: a test's `name` as a code span built the way `FindingText.Name` builds one (fence longer than any backtick run; Spec 004 §4.3), so `` Box`1.Holds `` stays unambiguous; a file subject's `path` the same way; nothing without a subject.
+- **Subject**: a test's `name` as a code span with `CodeSpan.Of` (§10: Spec 004 §4.3's fence rule, fence longer than any backtick run, but never cut), so `` Box`1.Holds `` stays unambiguous and the full name can be searched for; a file subject's `path` the same way; nothing without a subject.
 - **Location**: the primary location, `path:line` (the span's start line), `path` without a span. A `base` location adds ` (base)`, and ` (base, now <headPath>)` when it has a `headPath`. Nothing when `locations` is empty. Two spaces between subject and location.
 - **Message** as is. **Evidence**: one line per item, the item's `text`, in the result's order. An item with an empty `text` is left out.
 - **History confidence** isn't printed separately: the rules already say "(low confidence)" in the message when it matters (Spec 029, 030, 032). `confidence: medium` and `ceiling` are in the JSON only.
 - **Hint** (§4.3), for findings at `warn` or `block` only: 200 `info` XP008 findings with a hint each would bury the report (Spec 033 §14).
   - Inline: ``To suppress: add `xping:ignore XP001: <why>` to the test.``
   - Config test: ``To suppress: add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged).`` The `test` value is a YAML double-quoted string with `\` and `"` escaped, so a name with `: ` or `#` stays one value. The code span's fence follows `FindingText`'s rule, so a name with backticks keeps it whole.
-  - Config path: the same with `path: "<path>"`.
+  - Config path: the same with `path: "<path>"`. No line when §4.3 gives no hint.
+  - **Hint values keep what a command keeps.** The rule ID, `fp:` value, name and path in a hint go through `TerminalText.Printable(value, TerminalCharset.Command)`, not the ASCII charset: Spec 005 §6.2 matches a `test` value exactly, so `Größe_Berechnung` printed as `Gr??e_Berechnung` would suppress nothing. On an ASCII console the hint may then show mojibake; the value pasted from a UTF-8 source is still right. Controls and format characters are still replaced.
   - ``(applies once merged)`` goes with a deleted test's `test` target and every `path` target (Spec 005 §6.2). XP005's `test` target applies from head, but XP005 is `info` and gets no hint in text.
 - **`FailingTests` and `ExpectationsChanged`** have one rule each, so the rule header line is left out; the section title says it.
 
@@ -232,7 +240,7 @@ The text report doesn't list them: they are on stderr already (§3), and a CI lo
 
 ### 6.6 Error results
 
-`outcome: error` (Spec 007 §7): the header (as far as `inputs` reaches), no findings, then the summary block. `error-config.txt`:
+`outcome: error` (Spec 007 §7): the header (as far as `inputs` reaches), no findings, then the summary block. `error-config.txt`, whose `inputs` hold the repository and the PR but no `base` and `results: []`:
 
 ```
 Pull request #128 in acme/shop.
@@ -245,7 +253,7 @@ Diagnostics: 2 errors (on stderr).
 
 Every string from the result is untrusted. A fork can't reach the text reporter with a forged file (only `comment --from` reads one, Spec 051), but a test name, a branch name or PR text can carry escapes, line separators or bidi controls.
 
-- **Every value** from the result goes through `TerminalText.Printable(value, glyphs.Charset)`: names, paths, refs, messages, evidence texts, signals, reasons, the repository. Each unsafe rune becomes `?` (Cc, Cf, Zl, Zp; non-ASCII too in the ASCII charset). Only the reporter's own wording and the glyphs skip it.
+- **Every value** from the result goes through `TerminalText.Printable(value, glyphs.Charset)`: names, paths, refs, messages, evidence texts, signals, reasons, the repository. Hint values use `TerminalCharset.Command` instead (§6.2). Each unsafe rune becomes `?` (Cc, Cf, Zl, Zp; non-ASCII too in the ASCII charset). Only the reporter's own wording and the glyphs skip it.
 - `FindingText` and Spec 019 already turn control characters into spaces, so this changes nothing for a result `check` built. It is the backstop for every other source and for later rules.
 - **The `hostile-claim` finding** (Spec 030 §12.3) prints as plain text: its message keeps the code span with `<script>`, `[x](http://…)`, `@team` and `**bold**` inside, exactly as in the JSON, and holds no control character, no ESC and no line break.
 
@@ -289,7 +297,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 
 - `TextReport.Write` is the whole layout; `TextReporter` adds the destination. Spec 036's collapsible log section calls `TextReport.Write` inside its group markers rather than building its own layout.
 - `MessageScrubber` (Spec 007 §12) scrubs the XPD046 path and OS message, as every diagnostic.
-- Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, `SuppressionHint` (`Inline`, `ConfigTest`, `ConfigPath`).
+- Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2).
 
 `Xping.Cli`: `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (§3). `check` and `analyze` build the destination from `--output` and call `ReporterFactory`; Spec 038 and Spec 027 run it last, as Spec 007 §11 says.
 
@@ -315,9 +323,12 @@ public static class TextReport { public static void Write(CheckResult result, Te
 - `EachGoldenHasItsTextTwin` (theory over §9's goldens: text byte for byte) / `TheAsciiTwinUsesOnlyAscii` (Problem 2 ASCII: every byte < 0x80)
 - `TheHostileClaimPrintsAsPlainText` (the message line holds the code span exactly as the JSON, no byte < 0x20 but `\n`, no ESC, no U+2028)
 - `EveryValueIsMadePrintable` (a result with ESC, U+202E and U+2028 in a name, a path, a branch, a reason, a signal and an evidence text: each becomes `?`)
-- `SectionsFollowTheLevelOrder` / `Xp005IsAlwaysFailingTests` / `Xp009AtInfoIsExpectationsChanged` / `Xp009RaisedToBlockIsBlocking` / `AnUnknownRuleIsShownByItsTitle` (XP099 from `future-minor.json` via the reader)
+- `SectionsFollowTheLevelOrder` / `Xp005AtInfoIsFailingTests` / `Xp005ReadAtWarnIsAWarning` / `Xp009AtInfoIsExpectationsChanged` / `Xp009RaisedToBlockIsBlocking` / `TheSummaryAlwaysAgreesWithTheOutcome` / `AnUnknownRuleIsShownByItsTitle` (XP099 from `future-minor.json` via the reader)
 - `HintsAreInlineForATestOnHead` / `HintsUseConfigForADeletedTest` (fingerprint → `fp:`, else name) / `HintsUseConfigForXp005` / `FileSubjectsGetAPathHint` / `InfoFindingsHaveNoHint` / `HintsNeverHoldAReason` / `TheInlineGapMatchesThePolicyEngine` (XP005 and XP010)
 - `ConfigHintTestValuesAreQuoted` (a name with `"`, `\`, `: ` and `#`)
+- `HintValuesKeepNonAscii` (ASCII glyphs, a name with `ö`: the hint keeps it, the subject line shows `?`) / `NoPathHintForGlobCharacters` / `ThePathHintUsesThePolicyPath` (`headPath`)
+- `NamesAreNotCut` (a 120-unit name prints whole)
+- `TheErrorHeaderLeavesOutEmptyResults` / `EveryPolicyCaseHasText` (one case per row of §6.1's policy table, `authorship` absent included)
 - `SuppressionsAddedInThisChangeAreMarked` / `ZeroCountsAreLeftOut` / `TheSummaryNamesTheExitCode` / `DiagnosticsAreCountedNotListed`
 - `TimingNamesTheSlowestStageOverBudget` / `NoTimingNoTimingLine`
 - `TheHeaderMatchesTheMode` (one case per row of §6.1's line 1 table)
@@ -336,6 +347,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 
 `Xping.Cli.IntegrationTests`:
 
+- `AnalyzeWritesTextAndJsonThroughTheReporters` (single form, `--output`; when Spec 027 is in `main`)
 - `CheckWithFormatJsonWritesOneJsonDocument` / `CheckWithOutputWritesNothingToStdout` / `AnUnwritableOutputExits2` (with Spec 007's error path; full `check` runs come with Spec 038)
 - `ModuleBoundaryTests` unchanged: `Xping.Reporters` still references only Core and Session.
 
@@ -352,6 +364,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 | `Xping.Cli/Reporting` | Deleted (moved). |
 | `Xping.Cli/Hosting/ConsoleIO.cs` | `OutputStream`, `OutputGlyphs`. |
 | `Xping.Cli/Commands/CheckCommand.cs` | `--output` and `--format` build the destination and reporter (§10). |
+| `Xping.Cli/Commands/AnalyzeCommand.cs` (Spec 027) | The single form's `--format text\|json` and `--output <file>` use the same destination and `ReporterFactory`, replacing its stderr-only `text`. If Spec 027 lands after this spec, it wires them so. |
 | `samples/check-results/`, `samples/README.md` | `*.txt` twins, `problem2-hollowed.ascii.txt`, `hostile-claim.json`/`.txt` (§9). |
 | `tests/` | §12; `TerminalTextTests` moved. |
 
@@ -383,4 +396,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 16. Implementation phases
 
-One phase on `feat/spec-034-json-text-reporters`, after Spec 007 phases 1 and 3 are in `main` (the model, writer, `IReporter` and `--format` binding). Spec 019 isn't needed to build or test: the goldens build the model in C#.
+One phase on `feat/spec-034-json-text-reporters`. It starts when these are in `main`:
+
+- Spec 007 phases 1–3: the model and writer, the reader and `future-minor.json` (`AnUnknownRuleIsShownByItsTitle`), `IReporter` and the `--format` binding.
+- Spec 019 phase 2: `PolicyEngine.InlineUnreachable` (§4.3). The goldens build the model in C#, so nothing else from 019 is needed.
+- Spec 027 phase 1 for XPD046 and `AnalyzeCommand`, or this spec adds XPD046 itself (§13) and Spec 027 wires `analyze`.

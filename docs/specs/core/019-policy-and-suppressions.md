@@ -51,6 +51,9 @@ public static class PolicyEngine
 
     // §4.1. One side, one rule, one policy path. Spec 086 reuses it to compare sides.
     public static PolicyLevel LevelOn(XpingConfig side, RuleDescriptor rule, string? policyPath, bool agentRun);
+
+    // §6.1. Rules inline comments can't reach (XP005, XP010). Reporters read it for suppression hints (Spec 034 §4.3).
+    public static IReadOnlySet<string> InlineUnreachable { get; }
 }
 
 public sealed record PolicyResult(
@@ -236,7 +239,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Policy` | New: `PolicyEngine`, `PolicyResult`, `AuthorshipVerdict`, `SuppressionReasons` (§6.6). |
+| `Xping.Core/Policy` | New: `PolicyEngine` (with the public `InlineUnreachable` set, phase 2), `PolicyResult`, `AuthorshipVerdict`, `SuppressionReasons` (§6.6). |
 | `Xping.Core/Config`, Spec 005 §6.2 | The config `reason` check uses `SuppressionReasons.Clean`: a reason empty after cleaning is a missing reason (exit 2). |
 | `Xping.Core/Findings/FindingSubject.cs`, Spec 004 §4.1 | `TestSubject.Version` (`TestVersion?`): the subject version for a facts subject, null for a results one. Set by `TestSubject.From(TestChange)`. C# only: not serialized, not part of the key or ID. Not part of equality either: `TestSubject` gets a hand-written `Equals`/`GetHashCode` over its other members, so a subject compares the same with or without it. |
 | `Xping.Core/Diagnostics`, `docs/reference/diagnostics.md` | XPD032. |
