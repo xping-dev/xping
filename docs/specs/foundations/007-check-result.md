@@ -57,7 +57,7 @@ Properties are written in the order listed in this section. `schemaVersion` is f
 | `producer` | `{ name: "xping", version }` | `version` is the CLI's informational version (`0.4.0+abc1234`). |
 | `mode` | `ci \| local \| batch` | `local` for `check --local` (Spec 039), `batch` for the hidden `analyze` command (Spec 027). The same schema for all three. |
 | `outcome` | `pass \| warn \| block \| error` | §6. |
-| `exitCode` | integer | The process exit code that goes with this result (`0`, `1`, `2` or `70`, §7). Agents read it from the file when they only have the file. |
+| `exitCode` | integer | The process exit code that goes with this result (`0`, `1`, `2` or `70`, §7). Agents read it from the file when they only have the file. For `mode: batch` it is the code `check` would exit for this result; a manifest run writes many results from one process with its own code (Spec 027 §8). |
 | `inputs` | object | §3.2. Always present; may be `{ "results": [] }` when `check` failed early. |
 | `policy` | object | §5. Absent when `outcome` is `error` and policy wasn't resolved. |
 | `findings` | array | Findings after policy, not suppressed, level `info`, `warn` or `block` (findings at `off` are dropped by Spec 019 and aren't written). Order: §8. |

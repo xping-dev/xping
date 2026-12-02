@@ -1072,7 +1072,7 @@ Run the diff engine over many (repo, base, head) tuples outside CI — needed fo
 - In: `--facts <dir>`: Spec 003 facts and an internal `pairs.json` (Spec 017 changes and candidates with scores). `--skip-existing` to resume.
 - In: `inputs.changes { files, testFiles }` on every check result, for Q24's p90 PR size.
 - Out: fetching PRs from GitHub (lives in the study tooling, Spec 065). Parallel tuples in one process (split the manifest instead).
-- Detailed spec: [`core/027-batch-analysis.md`](core/027-batch-analysis.md). New diagnostics XPD045 `BatchManifestInvalid`, XPD046 `OutputUnwritable`.
+- Detailed spec: [`core/027-batch-analysis.md`](core/027-batch-analysis.md). New diagnostics XPD045 `BatchManifestInvalid`, XPD046 `OutputUnwritable`, XPD047 `PartialCloneRefused`.
 
 ### Dependencies
 005, 007, 011, 017, 018, 019. Rules 028–031 to be useful.
@@ -1086,7 +1086,7 @@ S
 
 ### Acceptance Criteria
 - Runs over a manifest of local clones and writes one JSON per tuple; deterministic (same bytes after `CheckResultJson.ForComparison`, whatever the clone path, manifest order or CI variables).
-- No network: a partial clone is refused with XPD024 on any git version, never fetched from.
+- No network: a partial clone is refused with XPD047 on any git version, never fetched from.
 - `samples/batch/` precision fixtures; each rule spec adds its worked example.
 
 ### Risks
@@ -1486,7 +1486,7 @@ Same verdict for agents and developers on their machine, from the working tree a
   - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
   - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
-- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `declared`, as Spec 027 §5.4); never writes anywhere outside `.xping/`.
+- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `agentFlag`, Spec 019 §7; batch mode's `--agent` uses the same, Spec 027 §5.4); never writes anywhere outside `.xping/`.
 
 ### Dependencies
 038, 011 (local mode), 022.
