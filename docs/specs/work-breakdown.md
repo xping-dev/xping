@@ -1655,10 +1655,11 @@ One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
 - In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class (Spec 042's `AttributeClassFile`, §7.3 there); optional run of `fingerprint add --attribute`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
-- Out: changing CI provider settings via API.
+- Out: changing CI provider settings via API; editing a team's existing pipeline files (new files only).
+- Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the wrappers' install mode (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
 
 ### Dependencies
-005, 010, 042, 044 (rules text), 056–058 (template content), 080.
+002, 005, 008, 010, 011, 024, 026, 036, 038, 040, 041, 042, 056–058 (install mode and pins), 080.
 
 ### Complexity
 M
@@ -1679,7 +1680,7 @@ Give coding agents the evidence and the rule "don't weaken tests; run `xping che
 
 ### Scope
 - In: skill content (in `xping-dev/skills`): when to run Xping, how to read JSON, what not to do. Skills declare the JSON major they read and stop with a clear message on an unknown major; they show unknown rules from the generic fields (Q22). Install locations per agent (Claude Code, Copilot, Cursor, generic AGENTS.md). Versioned with the CLI's JSON schema.
-- In: the AGENTS.md text used by `init`. It says: never change or copy a fingerprint; for a new test, run `xping fingerprint add <file>` (Spec 042), never write one by hand.
+- In: skills that repeat the AGENTS.md rules `init` writes (Spec 043 §9.1 owns that text: never weaken a test, run `xping check --local --agent`, never change, copy or remove a fingerprint, `xping fingerprint add <file>` for a new test) and add how to read the JSON. `init` doesn't install skills; it suggests `xping skills install`.
 - In: skills run `xping check --local --agent --format json`, so agents see the stricter verdict while they work (Q18).
 
 ### Dependencies
@@ -2154,6 +2155,7 @@ The install path for GitHub users.
 
 ### Scope
 - In: finalize `docs/specs/followups/action/` into `xping-dev/action`: `capture`/`check`/`record`/`compact`, binary download + checksum + attestation verify, inputs via env, history fetch step, permissions per job in docs.
+- In: an install mode (`command: install`): download, verify, put `xping` on `PATH`, run nothing. `init`'s templates use it and run `xping` in plain steps (Spec 043 §7.2). The README's `record` example drops `contents: write` with `GITHUB_TOKEN` for the writer credential (Q7).
 - No logic in the wrapper (pre-spec §9).
 - Out: uploading SARIF. The user's workflow adds `github/codeql-action/upload-sarif` with `security-events: write`; the docs show it (Spec 037 §10).
 
@@ -2179,6 +2181,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
+- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3). `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
 - In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
@@ -2204,7 +2207,7 @@ As 056.
 The install path for ADO users.
 
 ### Scope
-- In: `integrations/azure-devops` task: download/verify binary, run CLI, YAML template; publisher ID; Marketplace listing.
+- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing.
 
 ### Dependencies
 038, 040, 041, 048.
