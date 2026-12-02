@@ -356,7 +356,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - MR comments (Spec 035) and fork relaying on GitHub (Spec 051).
 - GitLab's `artifacts:expose_as` HTML link: not planned (Q5).
 - SARIF and GitHub code scanning (Spec 037). GitHub check-run annotations.
-- The workflow and component files that declare the artifacts (Specs 056–058).
+- The pipeline files that declare the artifacts (`init`'s templates, Spec 043 §7.3; the install wrappers of Specs 056–058 declare none).
 
 ## 15. Risks
 
