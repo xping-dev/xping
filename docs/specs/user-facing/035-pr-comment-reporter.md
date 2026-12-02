@@ -454,7 +454,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The breakdown said "delete/resolve when clean".** This spec updates instead (§3, §14); Azure DevOps threads are already created closed. The breakdown entry is updated.
 - **Spec 007 §9 and the Spec 051 entry left mention and link neutralization to Spec 051.** Every comment needs it, not only a relayed one, and the acceptance criterion here says so. It is done here (§7); both are updated to point at it.
 - **Spec 034 named the Markdown helper `CodeSpans`.** It is `MarkdownText` (§7), since it escapes plain text too. Spec 034's out-of-scope line and the breakdown are updated.
-- **XP009's class under test** isn't in the check result. Spec 085 writes it as `classUnderTest` in an evidence item's `data` (§5.3); its breakdown entry says so.
+- **XP009's class under test** isn't in the check result. Spec 085 writes it as `classUnderTest` in a context evidence item's `data` (Spec 085 §7.2; read here in §5.3); its breakdown entry says so.
 - **Migration plan: "Registration belongs to the PrComment reporter"** (the named `HttpClient`s). The clients take Spec 008's one `HttpClient` instead (§9.3); no registration is needed. The migration plan note is updated.
 - **The dialects live in the provider projects**, which `Xping.Reporters` can't reference. They move (§11).
 
