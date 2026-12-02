@@ -155,13 +155,13 @@ Spec 008 §6 decided GitLab needs no lookups; the recordings confirm it field by
 | MR title and description | `CI_MERGE_REQUEST_TITLE`, `CI_MERGE_REQUEST_DESCRIPTION`, cut at 2 700 (§4.2) |
 | PR of a run | not applicable: no relay on GitLab (Q8) |
 
-So `GitLabAdapter.CreateApi` returns `NoProviderApi`, `ApiLookups` is `NotNeeded` (Spec 008 §5), there is no XPD021 on GitLab, and `check` and `record` make no call in Spec 038's `provider` stage (§10 item 11). The job token could read the whole description (`GET /projects/:id/merge_requests/:iid` is among its allowed endpoints) but isn't used for it (§14; open point in §15).
+So `GitLabAdapter.CreateApi` returns `NoProviderApi`, `ApiLookups` is `NotNeeded` (Spec 008 §5), there is no XPD021 on GitLab, and `check` and `record` make no call in Spec 038's `provider` stage (§10 item 11). Backfill reads pipelines, jobs and reports through its own source (Spec 054), which is not an `IProviderApi` and runs only in `xping backfill`. The job token could read the whole description (`GET /projects/:id/merge_requests/:iid` is among its allowed endpoints) but isn't used for it (§14; open point in §15).
 
 ## 6. Tokens
 
 | Variable | Used for | Never for |
 |---|---|---|
-| `XPING_GITLAB_TOKEN` (`Tokens.Api`) | MR notes (Spec 035), only when set (Q5). A project access token, `api` scope, Reporter or higher. | history (Q7) |
+| `XPING_GITLAB_TOKEN` (`Tokens.Api`) | MR notes (Spec 035), only when set (Q5). A project access token, `api` scope, Reporter or higher. In the backfill job, a separate `read_api` token under the same name reads pipelines, jobs and reports (Spec 054 §3, §13). | history (Q7) |
 | `XPING_HISTORY_TOKEN` (`Tokens.HistoryWriter`) | history pushes (Spec 026, Spec 010) | anything else |
 | `CI_JOB_TOKEN` (`ProviderSecrets.HistoryReader`) | reading the history branch (Spec 026 §4.1) | notes, pushes, API calls |
 
@@ -173,7 +173,7 @@ So `GitLabAdapter.CreateApi` returns `NoProviderApi`, `ApiLookups` is `NotNeeded
 
 ## 7. Requests
 
-No lookups (§5), so the only GitLab API client is Spec 035's note client, with Spec 035 §9.3's timeouts, retries (never a create on a transient failure) and no redirects. This spec adds to `GitLabApi.Request`, shared by the note client:
+No lookups (§5), so the GitLab API clients are Spec 035's note client, with Spec 035 §9.3's timeouts, retries (never a create on a transient failure) and no redirects, and Spec 054's backfill source, with Spec 052 §7.2 and §7.4's timeouts, retries and no redirects. This spec adds to `GitLabApi.Request`, whose headers both share:
 
 - **`User-Agent: xping/<informational version>`**, as on GitHub and Azure DevOps, so an admin can tell Xping's calls apart in the instance's logs. GitLab doesn't require it.
 - **The token stays in `PRIVATE-TOKEN`.** GitLab documents it for personal, project and group access tokens on every supported version, and it is what the client sends today. `Authorization: Bearer` works too, but an authenticating proxy in front of a self-managed instance may own that header. Git gets the token as `Basic oauth2:<token>` (Spec 026 §4.2); the API and git forms differ by GitLab's design, not by choice.
