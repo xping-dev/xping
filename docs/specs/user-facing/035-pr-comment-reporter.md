@@ -247,7 +247,7 @@ When anything was left out, one line goes before the footer:
 > Not shown here: 12 findings and 3 suppressed findings (comment size limit). The job log and `--format json` have them all.
 ```
 
-Section headings for sections with nothing shown are left out. A collapsed section that truncation stops inside is closed, so the note and footer never end up hidden in it. A single finding block, with the section, rule group and class headings that come with it, stays under 18 000 units at the worst escaping rate (200-unit strings, at most 10 evidence items). Frame (40 000) + block + reserve (400) is under the budget, so the first finding always fits.
+Section headings for sections with nothing shown are left out. A collapsed section that truncation stops inside is closed, so the note and footer never end up hidden in it. A single finding block, with the section, rule group and class headings that come with it, stays under 18 000 units at the worst escaping rate (200-unit strings, at most 10 evidence items). Frame (40 000, 40 250 with Spec 051's relay notice) + block + reserve (400) is under the budget, so the first finding always fits.
 
 ## 9. Posting
 

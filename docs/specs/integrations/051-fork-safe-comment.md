@@ -8,7 +8,7 @@ depends_on: ["007", "008", "035", "036", "038", "043", "047", "056"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-051-fork-safe-commenting-on-github-xping-comment) (pre-spec §11.6, Q8). This file says exactly what to build.
 > Contract: the command `xping comment --from <file>` (§4), its trust rules (§3, §5), and the two GitHub workflow pieces `init` writes (§7). Code: `CommentRelayPipeline` in `Xping.Cli/Comments`; `CommentReport.Render` gains a relay notice (§6); `CommentPlan` is split out of `PrCommentReporter` (§4.3).
-> Two new diagnostics: XPD075 `CommentRelayUnavailable` (error) and XPD076 `RelayedResultMismatch` (warning). No new exit code, config key or package. No public schema change. Xping makes no artifact download: GitHub's own `actions/download-artifact` does (§7.3, open point O1).
+> Four new diagnostics: XPD075 `CommentRelayUnavailable` (error); XPD076 `RelayedResultMismatch`, XPD077 `RelayedResultUnreadable` and XPD078 `NothingToRelay` (warnings). No new exit code, config key or package. No public schema change. Xping makes no artifact download: GitHub's own `actions/download-artifact` does (§7.3, open point O1).
 
 ## 1. Summary
 
@@ -57,20 +57,22 @@ xping comment --from <file> [--provider auto|github|gitlab|azure-devops|none]
 
 `CommentRelayPipeline.RunAsync`:
 
-1. **Context.** Detect the provider (Spec 008 §8), read context and secrets, register the secrets for redaction. XPD075 (error, exit 2) when there is no context, the provider isn't GitHub, the event isn't `WorkflowRun`, or `GITHUB_TOKEN` isn't set. These are wiring mistakes, the same on every run, so they are red. Message names which: ``xping comment runs only in a GitHub `workflow_run` job; this is a `pull_request` run.`` / ``… GITHUB_TOKEN is not set.``
-2. **File.** Read `--from` (§5.1). Unreadable → XPD015 as a warning, exit 0 (§4.4).
-3. **Pull request.** Not PR-triggered (`TriggeringRun.IsPullRequest` false): XPD053 info ``No PR comment: the triggering run wasn't for a pull request.``, exit 0. No `TriggeringRun.HeadRepository` (the fork was deleted, so Spec 008 §6 skips the lookup): XPD053 info ``No PR comment: the pull request's fork no longer exists.``, exit 0. Else `ProviderContextLookups.CompleteAsync(context, ContextNeeds.PullRequestOfRun, api)` (Spec 008 §6, Spec 047 §6). Still no PR: Spec 047's XPD021 warning says why, exit 0. A closed PR or one with a newer head is a normal case, not a red job.
-4. **Capability.** `Capabilities.Comment` of the completed context (Spec 008 §5; `WorkflowRun` is exempt from the fork rule). Unavailable for any other reason (`UnsupportedRepository`: `ApiUrl` or `ServerUrl` unknown): XPD053 with Spec 038 §5.2's wording, exit 0.
-5. **Bind** the file to the PR (§5.2). Mismatch → XPD076 (warning), nothing posted, exit 0.
-6. **Plan** with `CommentPlan.For(result)` (§4.3).
-7. **Render** `CommentReport.Render(result', CiProvider.GitHub, new CommentRelay(headSha))` (§6), where `result'` is the file's result with the reader's own XPD016 diagnostics appended, so the comment's check notes say parts were skipped.
-8. **Post** through Spec 035's `CommentPublisher` with `CommentTarget` from the context: `Repository`, the PR number from step 3, `ApiUrl`, `Tokens.Api`. XPD050 on failure (Spec 035 §9.4), exit 0.
+1. **Context.** Detect the provider (Spec 008 §8), read context and secrets, register the secrets for redaction. XPD075 (error, exit 2) when there is no context, the provider isn't GitHub, the event isn't `WorkflowRun`, `GITHUB_TOKEN` isn't set, or `ServerUrl` or `ApiUrl` is unknown (GitHub always sets them; Spec 008 §5's `UnsupportedRepository`). These are wiring mistakes, the same on every run, so they are red. Message names which: ``xping comment runs only in a GitHub `workflow_run` job; this is a `pull_request` run.`` / ``… GITHUB_TOKEN is not set.``
+2. **File.** Read `--from` (§5.1). Unreadable → XPD077 (warning), exit 0 (§4.4).
+3. **Pull request, always looked up.** The relay clears `PullRequest` from the context, so the payload's `workflow_run.pull_requests[]` is never used on its own: GitHub fills that array by branch name, and it can list a base-repository PR whose branch shares the fork's name, or an older head. Then:
+   - not PR-triggered (`TriggeringRun.IsPullRequest` false), or `TriggeringRun.HeadSha` or `.HeadRepository` unknown (a deleted fork has `head_repository: null`, and Spec 008 §6 skips the lookup): XPD078 (warning) naming which, exit 0;
+   - else `ProviderContextLookups.CompleteAsync(context, ContextNeeds.PullRequestOfRun, api)` (Spec 008 §6, Spec 047 §6): the one open PR whose head SHA, head repository and base repository match. None: Spec 047's XPD021 says why, exit 0. A closed PR or one with a newer head is a normal case, not a red job.
+   After steps 1 and 3, `Capabilities.Comment` is available by construction (Spec 008 §5; `WorkflowRun` is exempt from the fork rule).
+4. **Bind** the file to the PR (§5.2). Mismatch → XPD076 (warning), nothing posted, exit 0.
+5. **Plan** with `CommentPlan.For(result)` (§4.3).
+6. **Render** `CommentReport.Render(result', CiProvider.GitHub, new CommentRelay(headSha))` (§6), where `result'` is the file's result with the reader's own XPD016 diagnostics appended, so the comment's check notes say parts were skipped.
+7. **Post** through Spec 035's `CommentPublisher` with `CommentTarget` from the context: `Repository`, the PR number from step 3, `ApiUrl`, `Tokens.Api`. XPD050 on failure (Spec 035 §9.4), exit 0.
 
 The run never touches git, history, the workspace or `.xping.yml`. `MessageScrubber` gets `repoRoot: null` and the home directory.
 
 ### 4.3 What gets written
 
-Spec 035 §3's table, unchanged, except that the result's `mode` is not checked (a forged file sets it at will; stage 1 is `check` in CI). The capability is checked in §4.2 step 4. The table's mapping onto `CommentWrite` (report → `CreateOrUpdate`, clean and error → `UpdateOnly`, Spec 035 §9.1) moves out of `PrCommentReporter` into `CommentPlan.For(CheckResult) → CommentWrite` in `Xping.Cli/Comments`, so both commands read one rule. `PrCommentReporter` keeps its `mode`, capability and `--no-comment` checks in front of it.
+Spec 035 §3's table, unchanged, except that the result's `mode` is not checked (a forged file sets it at will; stage 1 is `check` in CI). The capability holds by §4.2 steps 1 and 3. The table's mapping onto `CommentWrite` (report → `CreateOrUpdate`, clean and error → `UpdateOnly`, Spec 035 §9.1) moves out of `PrCommentReporter` into `CommentPlan.For(CheckResult) → CommentWrite` in `Xping.Cli/Comments`, so both commands read one rule. `PrCommentReporter` keeps its `mode`, capability and `--no-comment` checks in front of it.
 
 ### 4.4 Output and exit codes
 
@@ -78,20 +80,20 @@ stdout: one line, ``Comment created on #12.`` / ``updated`` / ``unchanged`` / ``
 
 | Exit | When |
 |---|---|
-| 0 | Posted, unchanged, nothing needed, no PR or no capability (XPD021, XPD053), a file that can't be read or isn't for this PR (XPD015, XPD076), or posting failed (XPD050) |
+| 0 | Posted, unchanged, nothing needed, no PR (XPD021, XPD078), a file that can't be read or isn't for this PR (XPD077, XPD076), or posting failed (XPD050) |
 | 2 | XPD075 |
 | 64 | Parse error |
 | 70 | Exception |
 | 130 | Cancelled |
 
-**The exit code never reflects the result.** A `block` in the file is exit 0 here: the gate is stage 1's `xping check` job (Spec 043 §10), and a forged file must not choose the relay's colour. Everything the file decides (unreadable, oversized, a link, the wrong PR) is a warning for the same reason: the fork's author must not be able to turn the base repository's relay job red at will. Posting failures stay warnings as in Spec 035: a `workflow_run` run is not shown on the PR, so red would reach nobody who can act, while the warning is in the run log. Only wiring errors (XPD075) are red: they are the same on every run, and a maintainer must fix them.
+**The exit code never reflects the result.** A `block` in the file is exit 0 here: the gate is stage 1's `xping check` job (Spec 043 §10), and a forged file must not choose the relay's colour. Everything the file decides (unreadable, oversized, a link, the wrong PR) is a warning for the same reason: the fork's author must not be able to turn the base repository's relay job red at will. Posting failures stay warnings as in Spec 035: a `workflow_run` run is not shown on the PR, so red would reach nobody who can act, while the warning is in the run log. Only wiring errors (XPD075) are red: they are the same on every run, and a maintainer must fix them. Exit 2's meaning widens to name the CI environment among its inputs (§12). One wiring mistake stays green: a stage-2 workflow whose download step fails (missing `actions: read`, a wrong artifact name) looks like a run without an artifact (§7.2).
 
 ## 5. The file
 
 ### 5.1 Reading
 
-- `--from` is opened only after `File.GetAttributes` and `FileInfo.LinkTarget` show a regular file that is not a link (a reparse point on Windows). Anything else, a missing file, or `Length` over `MaxBytes` is XPD015 without reading.
-- `comment` reports XPD015 at severity `warning`, not Spec 007's `error`: here the file is the fork's input, not the user's (§4.4).
+- `--from` is opened only after `File.GetAttributes` and `FileInfo.LinkTarget` show a regular file that is not a link (a reparse point on Windows). Anything else, a missing file, or `Length` over `MaxBytes` is XPD077 without reading.
+- The reader's XPD015 becomes XPD077 `RelayedResultUnreadable` (warning) with the same message: XPD015 is always an error (`DiagnosticCodes` fixes one severity per code), and here the file is the fork's input, not the user's (§4.4).
 - `CheckResultReader.Read` with `MaxBytes` 8 MiB (Spec 007 §9's default). A real result with Spec 035's `oversized` golden is under 1 MiB.
 - Spec 007 §9's tolerant rules apply as written: unknown minors read, outcome recomputed, parts skipped with XPD016.
 
@@ -131,7 +133,7 @@ Every relayed body (report, clean, error) gets one line in the frame (Spec 035 �
 
 - The workflow gets `name: Xping`; the relay names it (§7.2).
 - The `check` step writes the result: `xping check --results "$RUNNER_TEMP/xping-sessions" --format json --output "$RUNNER_TEMP/xping-result/check-result.json"`. With `--output` the job log still gets Spec 036 §7's text section.
-- A new step after it, on fork PRs only: `actions/upload-artifact`, `name: xping-check-result`, `path: ${{ runner.temp }}/xping-result/check-result.json`, `retention-days: 1`, `if-no-files-found: ignore`, `if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}`. Same-repo PRs comment from `check` and upload nothing.
+- A new step after it, on fork PRs only: `actions/upload-artifact`, `name: xping-check-result`, `path: ${{ runner.temp }}/xping-result/check-result.json`, `retention-days: 1`, `if-no-files-found: ignore`, `overwrite: true` (artifact names are unique per run, not per attempt, so a re-run of the job would otherwise fail with 409), `if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}`. Same-repo PRs comment from `check` and upload nothing.
 - No permission changes: uploading needs none.
 
 ### 7.2 Stage 2: `xping-comment.yml`
@@ -177,8 +179,8 @@ jobs:
 ```
 
 - No checkout, no cache, no `setup-dotnet`. The token reaches the download action and the `xping` step only.
-- A missing artifact (stage 1 failed before `check`, or a same-name workflow uploaded none) fails the download step softly: nothing is posted, the job stays green, the step shows the reason.
-- A deleted fork has `head_repository: null`, so the condition passes; `comment` then posts nothing with an XPD053 note (§4.2 step 3).
+- A missing artifact (stage 1 failed before `check`, or a same-name workflow uploaded none) fails the download step softly: nothing is posted, the job stays green, the step shows the reason. Soft on purpose: a fork decides whether an artifact exists, so a hard failure would let it turn the relay red. The cost is that a broken stage 2 (no `actions: read`, a wrong name) is green too; the step's log says why, and phase 3's real run checks the template.
+- A deleted fork has `head_repository: null`, so the condition passes; `comment` then posts nothing with XPD078 (§4.2 step 3).
 - No `concurrency`: Spec 047 §6's current-head match already drops stale runs, and a group key would need a fork-controlled branch name.
 - `pins.json` already lists `actions/download-artifact`; its pin must be at least 4.1.7.
 
@@ -192,8 +194,10 @@ The artifact zip is served by a redirect to GitHub's blob storage, not by `api.g
 |---|---|---|---|
 | XPD075 | `CommentRelayUnavailable` | error | `comment` outside a GitHub `workflow_run` job, or without `GITHUB_TOKEN` (§4.2 step 1). |
 | XPD076 | `RelayedResultMismatch` | warning | The file's provider, repository or PR number isn't this PR's (§5.2). |
+| XPD077 | `RelayedResultUnreadable` | warning | The `--from` file is missing, not a regular file, too large, or the reader's XPD015 (§5.1). |
+| XPD078 | `NothingToRelay` | warning | The triggering run wasn't for a pull request, or its head SHA or head repository is unknown (§4.2 step 3). |
 
-Reused: XPD015 (Spec 007; a warning in `comment`, §5.1), XPD016 (Spec 007), XPD021 (Spec 008), XPD050 (Spec 035), XPD053 (Spec 038, with §4.2's wording). Both new rows go to `DiagnosticCodes` and `docs/reference/diagnostics.md`.
+Reused: XPD016 (Spec 007), XPD021 (Spec 008), XPD050 (Spec 035). The four new rows go to `DiagnosticCodes` and `docs/reference/diagnostics.md`.
 
 ## 9. C# API
 
@@ -227,9 +231,9 @@ internal sealed class CommentRelayPipeline(/* adapters, env, HttpClient, TimePro
 
 `Xping.Cli.IntegrationTests/Comments` (fake GitHub handler from Spec 047 §8 that fails on any request it has no file for; env and event fixtures from `samples/providers/github/`; a fake `TimeProvider`):
 
-- Trust: `ThePrComesFromTheLookupNotTheFile` (`workflow-run-fork` fixture; the file names #99, the lookup finds #12: XPD076, no comment call) / `AMatchingFileIsPostedOnTheLookedUpPr` / `AStaleHeadPostsNothing` (lookup finds no PR: XPD021, exit 0, no comment call) / `APushTriggeredRunPostsNothing` (XPD053, no call at all) / `ADeletedForkPostsNothing` (`head_repository: null`: XPD053, no call) / `AnUnsupportedRepositoryIsANote` / `OnlyTheApiUrlIsCalled` (every request is under `{ApiUrl}`: `/repos/{repo}/…` for commit pulls, open pulls and issue comments, or `/user`; no other path or host) / `NoStringFromTheFileReachesStdout`
+- Trust: `ThePrComesFromTheLookupNotTheFile` (`workflow-run-fork` fixture; the file names #99, the lookup finds #12: XPD076, no comment call) / `AMatchingFileIsPostedOnTheLookedUpPr` / `AStaleHeadPostsNothing` (lookup finds no PR: XPD021, exit 0, no comment call) / `APushTriggeredRunPostsNothing` (XPD078, no call at all) / `ADeletedForkPostsNothing` (`head_repository: null`: XPD078, no call) / `APayloadPrIsStillLookedUp` (`workflow-run-pr` fixture: the lookup runs; a payload PR whose head differs from the run's is not taken) / `NoApiUrlIsXPD075` / `OnlyTheApiUrlIsCalled` (every request is under `{ApiUrl}`: `/repos/{repo}/…` for commit pulls, open pulls and issue comments, or `/user`; no other path or host) / `NoStringFromTheFileReachesStdout`
 - Wiring: `APullRequestRunIsXPD075` / `NoTokenIsXPD075` / `GitLabIsXPD075` / `NoContextIsXPD075` / `MissingFromIsAUsageError`
-- File (each a warning, exit 0, no comment call): `AMissingFileIsXPD015` / `ASymlinkIsRefused` / `ADirectoryIsRefused` / `AnOversizedFileIsRefusedUnread` / `ASchemaViolationIsXPD015` / `TheWrongRepositoryIsXPD076` / `ANonGitHubResultIsXPD076` / `NoPullRequestInTheFileIsXPD076`; and `ASkippedFindingShowsInTheCheckNotes`
+- File (each a warning, exit 0, no comment call): `AMissingFileIsXPD077` / `ASymlinkIsRefused` / `ADirectoryIsRefused` / `AnOversizedFileIsRefusedUnread` / `ASchemaViolationIsXPD077` / `TheWrongRepositoryIsXPD076` / `ANonGitHubResultIsXPD076` / `NoPullRequestInTheFileIsXPD076`; and `ASkippedFindingShowsInTheCheckNotes`
 - Rendering: `InjectedMarkdownIsInert` (a file built from `hostile-claim.json` plus `@org/team`, `#1`, `<img>` in a test name, reason and diagnostic message: Spec 035 §7's checks on the posted body) / `MassMentionsAreBroken` (500 `@user` in one evidence text) / `TheBodyFitsTheBudget` (`oversized.json`) / `AForgedPassWithBlockFindingsIsBlocked` / `TheRelayNoticeIsInEveryBody` (report, clean, error)
 - Exit: `ABlockResultExitsZero` / `AFailedPostIsXPD050AndExitsZero` / `TheModeInTheFileIsIgnored`
 
@@ -248,7 +252,8 @@ Malicious artifact fixtures go in `samples/check-results/relay/` with a `README`
 | `Xping.Reporters/Comment` | `CommentRelay`; `Render`'s third parameter and the notice line (§6). |
 | `Xping.Cli/Comments` | `CommentPlan` (moved out of `PrCommentReporter`), `CommentRelayPipeline`. |
 | `Xping.Cli/Commands` | `CommentCommand` (`--from`, `--provider`), registered on the root. |
-| `Xping.Core/Diagnostics` | XPD075, XPD076; `docs/reference/diagnostics.md` rows. |
+| `Xping.Core/Diagnostics` | XPD075–XPD078; `docs/reference/diagnostics.md` rows. |
+| `docs/reference/exit-codes.md` | Exit 2's meaning names the CI environment among the inputs: "An input (test results, history, configuration, the CI environment) is missing or unreadable." `ExitCodes.InputError`'s XML doc to match. |
 | `Xping.Cli/Init/Templates/github` | `xping.yml` (`name`, `--output`, upload step), new `xping-comment.yml`; `InitPipeline` writes the third file (Spec 043 §7.2). |
 | `docs/reference/` | `commands.md` (or the CLI reference Spec 046 builds) gets `comment`; `ci.md` a "fork PRs on GitHub" section. |
 | `samples/check-results/relay/` | §11's fixtures. |
@@ -260,7 +265,7 @@ No new package. No change to `Xping.Providers.GitHub`: the lookup and the commen
 | Question | Decision |
 |---|---|
 | Who downloads the artifact | `actions/download-artifact`, in the workflow; Xping reads a local file (§7.3). Open point O1. |
-| Where the PR comes from | The payload, or Spec 047's lookup by trusted head SHA and repository; never the file (§4.2). |
+| Where the PR comes from | Always Spec 047's lookup by trusted head SHA and repository, even when the payload lists a PR; never the file (§4.2). |
 | How the file is checked against the PR | Provider, repository and PR number must match, else XPD076; a check against mix-ups, not forgery (§5.2). |
 | Size cap | Spec 007's 8 MiB, checked on the file's length before reading (§5.1). |
 | How the comment marks relayed results (breakdown) | One fixed notice line in the frame, with the trusted head SHA (§6). Same marker as `check`. |
