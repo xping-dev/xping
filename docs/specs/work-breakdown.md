@@ -1222,7 +1222,7 @@ Flag tests that stop running and check "flaky" claims against history.
 ### Architectural decisions
 - Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the class and its deleted files. XP003 reads `changedFiles` for file status.
 - Decided: a skip fires when it is new, or wider in scope (cases → whole test) or firmness (conditional → unconditional). `how` and `reason` changes are silent. A conditional skip and an ambiguous deletion are `medium`, ceiling `info`; everything else is `high`, every disabled `how` included.
-- Decided: keywords match case-insensitively at a word start, any suffix (`flakes`, `intermittently`). A skip reason is the test's own claim. When any PR source names a finding's test (its member name, whole word, case-sensitive), PR claims are targeted: each finding gets only the sources that name it. When none does, every PR claim goes to every XP003 finding. Deleting or disabling a test that already had an unconditional whole-test skip is silent.
+- Decided: keywords match case-insensitively at a word start, any suffix (`flakes`, `intermittently`). A skip reason is the test's own claim. When any PR source names a finding's test (its short name, Spec 030 §2: whole word, case-sensitive), that source goes only to the tests it names. Sources that name no test go to every finding no source names. Deleting or disabling a test that already had an unconditional whole-test skip is silent.
 - Decided: history (`failureHistory`) is cited for every finding, with or without a claim; the verdict only with one. History is read for every old version the signal compared (each merge source). "0 failures" only when every environment is clean, below the floor included (the one with the most runs is cited); otherwise the one with a confidence and the most first-attempt failures; nothing when only environments below the floor failed. Flaky runs count as failures (Q16).
 
 ### Complexity
@@ -1359,7 +1359,7 @@ S
 
 ### Acceptance Criteria
 - Goldens for the three worked examples in both formats; JSON validates against the schema.
-- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky"): JSON stays valid and keeps the message's code span; text output prints it as plain text with control characters removed.
 
 ### Risks
 - Low.
@@ -1391,7 +1391,7 @@ M
 
 ### Acceptance Criteria
 - Snapshot tests per dialect; truncation under each provider's limit; re-run updates the same comment (fake HTTP).
-- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, with no live mention or link.
 
 ### Risks
 - Noise: comment on every PR even when clean. Proposed: no comment when clean and none existed.
@@ -1427,7 +1427,7 @@ M
 - With env fixtures per provider, writes the right file or command; the log section is written on every provider.
 - The Code Quality JSON validates against GitLab's documented format; finding fingerprints are stable across re-runs of the same commit.
 - A GitLab fork-MR fixture (no token) produces the report and the log section, and no comment attempt.
-- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, in each provider's summary format.
 
 ### Risks
 - Which GitLab tiers show Code Quality in the MR widget vs inline in the diff needs checking per version.
@@ -1452,7 +1452,7 @@ S
 
 ### Acceptance Criteria
 - Output validates against the SARIF schema; uploads accepted by `github/codeql-action/upload-sarif` in a dry run doc.
-- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky"): `message.markdown` holds it in a code span; `message.text` is plain.
 
 ### Risks
 - Low; low priority.

@@ -117,7 +117,7 @@ The breakdown's five, plus `flakiness`, which no other keyword's prefix matches.
 A keyword **matches** a text at a position when:
 
 - the text at that position equals the keyword, compared per UTF-16 code unit with `char.ToLowerInvariant` on both sides, where any run of whitespace (`char.IsWhiteSpace`) other than `\n` and `\r` in the text matches the one space in `randomly fail`, so a match never spans two lines;
-- the position is the start of the text or follows a code unit that isn't a letter or digit (`char.IsLetterOrDigit`).
+- the position is the start of the text or follows a code unit that isn't a letter, digit or `_` (as §6.2's word rule), so identifiers like `retry_flaky_tests` are not claims.
 
 Anything may follow, so `flakes`, `flakey`, `intermittently` and `randomly failing` match. `unflaky` and `snowflake` don't. No negation is read: "not flaky" is a claim (§16). The match is linear in the text, and no regex runs over untrusted text.
 
@@ -137,8 +137,11 @@ Sources 2–4 are **PR sources**. A PR source **names** a test when it holds the
 PR text is about the whole PR, and XP003 can't tell which test it means. So:
 
 - A finding's **own claim** is its skip reason, when it matches.
-- **Targeted**: when any matching PR source names the subject test of any XP003 finding in this run, PR claims are targeted. Each finding gets only the matching PR sources that name its own test.
-- **Untargeted**: otherwise, every matching PR source applies to every XP003 finding.
+- A matching PR source is **naming** when it names the subject test of any change in `context.TestChanges` (not only XP003's findings: "fix flaky OrderSync" is about `OrderSync` even when it was only modified). Otherwise it is **general**.
+- A finding gets every naming source that names its own test. When none names it, it gets every general source.
+- `targeted` (§9.2) is true when the run has at least one naming source.
+
+So a title "Skip flaky tests on CI" still reaches `TaxTests` when a commit names only `RefundsOrder`.
 
 The **cited claim** is the finding's own claim when it has one. Otherwise it is the first PR source that applies, in source order. A finding cites one claim, and one `flakinessClaim` item (§9.2) holds it.
 
@@ -167,7 +170,7 @@ XP003 doesn't read results, so all environments count. A flaky test is flaky whe
 Spec 025 §6.2's rule, made exact:
 
 - **Clean**: every group, with a confidence or not, has 0 first-attempt failures (`flaky` + `fail`, Q16). The cited group is the one with a confidence and the most `Runs`.
-- **Failing**: some group with a confidence has first-attempt failures. The cited group is the one with the most of them, then the highest first-attempt rate.
+- **Failing**: some group with a confidence has first-attempt failures. The cited group is the one, among groups with a confidence, with the most first-attempt failures, then the highest first-attempt rate.
 - **Unclear**: only groups below the floor have failures. No group is cited: no history evidence, no verdict, and the message reads as diff-only. Citing "0 failures in 380 runs" next to 3 failures in 4 Windows runs would hide them, and 4 runs are too few to cite (Spec 025 §7).
 - Ties go to the first group in §7.1's order (history version, then environment key, then target).
 
@@ -180,7 +183,8 @@ Only when the finding has a cited claim (§6.3) and a cited group:
 | Verdict | When | Meaning |
 |---|---|---|
 | `notFlaky` | Clean | History doesn't back the claim. |
-| `flaky` | Failing | History backs the claim. The message asks for an issue link. |
+| `flaky` | Failing, and the cited group has `flaky` runs (failed, then passed on retry) | History backs the claim. The message asks for an issue link. |
+| `failedNotFlaky` | Failing, with only final failures in the cited group | History shows failures, but none passed on retry: a breakage, not flakiness. No issue-link advice. |
 
 The level is the same either way (Q7, Q28). `notFlaky` doesn't raise it, and `flaky` doesn't lower it. A flaky test that is skipped still stops running, and the suppression with a reason is how a team accepts it (Spec 019).
 
@@ -229,8 +233,8 @@ Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %
 | `testDeleted` | `diff` | §5.3 | `oldLine`, `fileDeleted`, `ambiguousWith`? (facts `name`s, in `AmbiguousWith` order) |
 | `flakinessClaim` | `diff` for a skip reason, `pullRequest` otherwise | §6.3 | `from` (`skipReason`, `title`, `description`, `commitMessage`), `keyword`, `excerpt`, `namesTest`, `targeted` |
 | `classUnderTestChanged` | `diff` | §8.2 | `type`, `paths`, `deletedPaths`? |
-| `failureHistory` | `history` | §7.4 | Spec 025 §8.1 |
-| `flakinessVerdict` | `verdict` | §7.3 | `verdict` (`notFlaky`, `flaky`), `firstAttemptFailures`, `runs`, `caseRuns`?, `environmentKey`, `target`? |
+| `failureHistory` | `history` | §7.4 | Spec 025 §8.1, plus `environmentKey`, `target`? and `test` (the history version's facts `name`), so `data` says where the numbers come from with or without a verdict |
+| `flakinessVerdict` | `verdict` | §7.3 | `verdict` (`notFlaky`, `flaky`, `failedNotFlaky`), `firstAttemptFailures`, `runs`, `caseRuns`?, `environmentKey`, `target`? |
 
 - `?` keys are left out when there is no value: `how` when the fact has none (Spec 003 §5), `reason` when the skip has none, `oldScope` and `oldConditional` for `added`, `ambiguousWith` when empty, `deletedPaths` when empty, `target` when the group has none.
 - `keyword` is the keyword of the source's first match by position, the one the excerpt shows (§6.4); at one position, the first in §6.1's list. `namesTest` says whether the source names this test (§6.2); it is always `false` for a skip reason. `targeted` says whether PR claims were targeted in this run (§6.3).
@@ -241,7 +245,7 @@ Item texts:
 
 | Item | Text |
 |---|---|
-| `testSkipped` added | "Skip added by an attribute: `flaky`." / by `how`: "by an attribute", "as explicit", "at run time", "as inconclusive"; none: "Skip added." Conditional: "… under a condition …". Cases: "Skip added to some cases …". No reason: "…, no reason given." |
+| `testSkipped` added | "Skip added by an attribute: `flaky`." / by `how`: "by an attribute", "as explicit", "at run time", "as inconclusive"; none: "Skip added." Conditional: "… under a condition …". Cases: "Skip added to some cases …". Without a `reason` the text ends after the `how` part: Spec 015 §6 leaves `reason` absent both when there is none and when it can't be read (a constant from another file), so XP003 never says "no reason". |
 | `testSkipped` widened | "Skip widened from some cases to the whole test." / "Skip no longer depends on a condition." (scope wins when both changed) |
 | `testDisabled` | "Test commented out." / "Test compiled out by a constant-false `#if`." / "Test attribute removed: the method no longer runs as a test." / none: "Test disabled." |
 | `testDeleted` | "Test deleted." / "Test deleted along with its file." / ambiguous: "Test deleted; it may have been renamed to `B`." (one name) / "… to one of `A`, `B` and 2 more." Short names (§2), as in the message. |
@@ -249,13 +253,14 @@ Item texts:
 | `classUnderTestChanged` | "`FeeCalculator` also changed in this diff." / with `deletedPaths`: "`FeeCalculator` also changed in this diff: `src/Billing/FeeCalculator.cs` deleted." (first path; ` and 2 more` when more) |
 | `flakinessVerdict` `notFlaky` | "History doesn't back the claim: 0 failures in 380 runs on `main`." |
 | `flakinessVerdict` `flaky` | "History backs the claim: 23 of 380 runs on `main` failed first time (6.1 %), so link an issue to track it." |
+| `flakinessVerdict` `failedNotFlaky` | "History shows failures but no retry passes: 1 of 2000 runs on `main` failed first time (<0.1 %)." |
 
 ### 9.3 Message
 
 One sentence (Spec 004 §4.3), the test not named (Spec 028 §9.3):
 
 ```
-<change>[ as flaky][: <reason> | , no reason given][ (or renamed to <names>)][<history>][ (low confidence)].[ <type> also changed[: <path> deleted].]
+<change>[ as flaky][: <reason>][ (or renamed to <names>)][<history>][ (low confidence)].[ <type> also changed[: <path> deleted].]
 ```
 
 | Part | Text |
@@ -264,10 +269,10 @@ One sentence (Spec 004 §4.3), the test not named (Spec 028 §9.3):
 | change (disabled) | ``Test commented out`` / ``Test compiled out`` / ``Test attribute removed`` / ``Test disabled`` |
 | change (deleted) | ``Test deleted`` |
 | `as flaky` | when there is a cited claim |
-| `: <reason>` | skipped only, and only when there is no cited claim: the skip's `reason`, quoted; ``, no reason given`` for a skip without one. With a cited claim, neither: the claim says why. |
+| `: <reason>` | skipped only, when the skip has a `reason` and there is no cited claim: the reason, quoted. With a cited claim it is left out: the claim says why. |
 | `(or renamed to <names>)` | ambiguous deletion: one name, ``one of `A`, `B` ``, or ``one of `A`, `B` and 2 more``. Each is the candidate's short name (§2) through `FindingText.Name`; `data` keeps the full names. |
 | history, clean, with a claim | ``, but 0 failures in 380 runs on `main` `` |
-| history, failing, with a claim | ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue`` |
+| history, failing, with a claim | `flaky`: ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue``; `failedNotFlaky`: ``; 1 of 2000 runs on `main` failed first time (<0.1 %), none passed on retry`` |
 | history, no claim | ``; 0 failures in 380 runs on `main` `` / ``; 23 of 380 runs on `main` failed first time (6.1 %)`` |
 | `(low confidence)` | when `historyConfidence.level` is `low` (Spec 025 §7: 5–29 runs) |
 | `<type> also changed[: <path> deleted].` | when `classUnderTestChanged` is there (§8.2); the deleted part names the first of `deletedPaths` (` and N more`) |
@@ -281,7 +286,7 @@ Examples:
 - Problem 2: ``Test skipped as flaky, but 0 failures in 380 runs on `main`.``
 - Without history: ``Test skipped as flaky.`` The same for a skip without a reason whose claim comes from the PR title.
 - Confirmed: ``Test skipped as flaky; 23 of 380 runs on `main` failed first time (6.1 %): link an issue.``
-- No reason, no claim, no history: ``Test skipped, no reason given.``
+- No reason, no claim, no history: ``Test skipped.``
 - No claim: ``Test skipped: `waiting for the tax service sandbox`; 0 failures in 380 runs on `main`.``
 - ``Test commented out.`` / ``Test deleted (or renamed to `RefundsOrder_Partial`).`` / ``Test deleted. `LegacyExporter` also changed: `src/Legacy/LegacyExporter.cs` deleted.``
 
@@ -306,13 +311,13 @@ Spec 018 §3.4's retry covers a hostile baseline: if XP003 throws with history, 
 
 ### 12.1 Spec 003 fixtures
 
-Through `RuleSamples.PairByName` until Spec 017 ships, then `TestChangeMatcher` (as Spec 028 §11.1). The stand-in pairs only by name and ignores `notAnalyzed`, so it would report deletions the matcher doesn't: `renamed-reformatted` (two renames) and `not-analyzed` run only through `TestChangeMatcher`, and the test skips them until Spec 017 phase 1 is merged.
+Through `RuleSamples.PairByName` until Spec 017 ships, then `TestChangeMatcher` (as Spec 028 §11.1). The stand-in pairs only by name and ignores `notAnalyzed`, so it would report deletions the matcher doesn't: `renamed-reformatted` (two renames) and `not-analyzed` run only through `TestChangeMatcher`, and the test skips them until Spec 017 phase 1 is merged. The stand-in also marks a pair `unchanged` without comparing `skip.cases` or `skip.conditional`, so widening is covered by §12.3's hand-built changes, not by fixtures.
 
 | Fixture | Expected |
 |---|---|
 | `problem2-hollowed` | One finding on `Calculate_CrossBorderOrder_AddsSurcharge`: `testSkipped` added, `how` `attribute`, reason `flaky`; `flakinessClaim` from `skipReason`, keyword `flaky`; message ``Test skipped as flaky.`` `high`. |
 | `disabled` | Three findings on `ReceiptTests`: `commentedOut`, `preprocessor` and `attributeRemoved`; messages ``Test commented out.``, ``Test compiled out.``, ``Test attribute removed.``. All `high`. |
-| `jest-weakened` | One finding on the voucher test: ``Test skipped, no reason given.`` |
+| `jest-weakened` | One finding on the voucher test: ``Test skipped.`` |
 | `catalog` | None: its skips are on added tests, and `LegacyTests.cs` has no test facts. |
 | every other `samples/facts` fixture | None, `renamed-reformatted` and `not-analyzed` included (through the matcher). |
 
@@ -328,6 +333,7 @@ Expected: message ``Test skipped as flaky, but 0 failures in 380 runs on `main`.
 Variants of it:
 
 - 6 `flaky` runs of 380 → `flaky`, ``Test skipped as flaky; 6 of 380 runs on `main` failed first time (1.6 %): link an issue.`` Never "0 failures" (Q16).
+- 1 final failure, 0 `flaky` runs of 2000 → `failedNotFlaky`, no issue-link advice.
 - 20 runs → `(low confidence)`; 4 runs → diff-only.
 - A second environment with failures, next to a clean one → the failing one is cited.
 - The skip reason changed to `waiting on #123`, PR description "Skip Calculate_CrossBorderOrder_AddsSurcharge, it's flaky" (the short name) → the claim is the description's, `namesTest: true`. The same text in a commit message → the claim is the commit's. Without PR text → no claim, ``Test skipped: `waiting on #123`; 0 failures in 380 runs on `main`.`` Level and confidence are equal in all three.
@@ -348,8 +354,8 @@ Spec 027 §12's `samples/batch/` gets `xp003-problem2`, `xp003-disabled` (from S
 - Skipped: `ASkipAddedFires` / `ACaseSkipAddedFires` / `ACaseSkipWidenedToTheTestFires` / `AConditionalSkipMadeUnconditionalFires` / `ANarrowerOrSidewaysSkipIsSilent` / `AChangedHowOrReasonIsSilent` / `ARemovedSkipIsSilent` / `AConditionalSkipIsMediumWithCeilingInfo` / `AnUnconditionalCaseSkipIsHigh` / `ASkipOnAReEnabledTestIsSilent`
 - Disabled: `EveryDisabledHowFires` / `AnAlreadyDisabledTestIsSilent` / `AReEnabledTestIsSilent` / `ADisabledTestIsHigh`
 - Deleted: `ADeletedTestFires` / `ADeletedDisabledTestIsSilent` / `ADeletedOrDisabledSkippedTestIsSilent` (an old conditional or case skip still fires) / `AnAmbiguousDeletionNamesItsCandidatesAtMedium` / `ADeletedFileIsSaid`
-- Claims: `KeywordsMatchAtAWordStart` (`flakes`, `Flaky`, `intermittently`, `randomly  failing` match; `snowflake`, `unflaky`, `randomly\nfail` don't) / `ASkipReasonIsItsOwnClaim` / `APrClaimNamingATestIsTargeted` / `AnUntargetedPrClaimAppliesToEveryFinding` / `AShortNameIsMatchedAsAWholeWord` / `TheCitedClaimFollowsSourceOrder` / `ACommitMessageClaimWorksWithoutTitleOrDescription` (`--local`) / `NoPullRequestTextLeavesSkipReasonsOnly` / `TheExcerptStartsNearTheMatch` / `AHostileClaimIsQuoted`
-- History: `TheProblem2ClaimIsNotFlaky` (§12.2) / `SixFlakyIn380IsFlaky` / `AFailingEnvironmentIsNeverHiddenByACleanOne` / `ACleanHistoryCitesTheMostRuns` / `AFlakyMergeSourceIsNotHiddenByACleanOne` / `FailuresBelowTheFloorGiveNoHistory` / `NoClaimMeansNoVerdictButHistoryIsCited` / `BelowTheFloorTheMessageIsDiffOnly` / `LowConfidenceIsWorded` / `ARenamedTestFindsItsOldHistory` / `ADeletedTestFindsItsHistory` / `CasesCombineWithTheirTrials`
+- Claims: `KeywordsMatchAtAWordStart` (`flakes`, `Flaky`, `intermittently`, `randomly  failing` match; `snowflake`, `unflaky`, `randomly\nfail` don't) / `ASkipReasonIsItsOwnClaim` / `APrClaimNamingATestIsTargeted` / `AnUntargetedPrClaimAppliesToEveryFinding` / `AGeneralClaimReachesTestsNoSourceNames` / `NamingAModifiedTestIsNaming` / `AnUnderscoreIsAWordCharacter` / `AShortNameIsMatchedAsAWholeWord` / `TheCitedClaimFollowsSourceOrder` / `ACommitMessageClaimWorksWithoutTitleOrDescription` (`--local`) / `NoPullRequestTextLeavesSkipReasonsOnly` / `TheExcerptStartsNearTheMatch` / `AHostileClaimIsQuoted`
+- History: `TheProblem2ClaimIsNotFlaky` (§12.2) / `SixFlakyIn380IsFlaky` / `OnlyFinalFailuresAreNotFlaky` / `AFailingEnvironmentIsNeverHiddenByACleanOne` / `ACleanHistoryCitesTheMostRuns` / `AFlakyMergeSourceIsNotHiddenByACleanOne` / `FailuresBelowTheFloorGiveNoHistory` / `NoClaimMeansNoVerdictButHistoryIsCited` / `BelowTheFloorTheMessageIsDiffOnly` / `LowConfidenceIsWorded` / `ARenamedTestFindsItsOldHistory` / `ADeletedTestFindsItsHistory` / `CasesCombineWithTheirTrials`
 - Finding: `OneFindingPerTest` / `TheSkipSpanIsPrimary` / `ADeletionPointsAtTheOldTestAndItsCandidates` / `CandidatesUseShortNamesInTextAndFullNamesInData` / `ANewLineIsTheSkipsLine` / `TheClassUnderTestIsContextOnly` / `ADeletedFileOfTheClassIsNamed` (a deleted `IFeeCalculator.cs` names that file, never "`FeeCalculator` deleted") / `MessagesMatchTheExamples` (every §9.3 example) / `TheClassSuffixIsCutFirst`
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §12 fixture and unit case; `TheClaimNeverChangesALevel` (§10).
 - `Xping.Core.Tests`: `RuleCatalogTests.TheCatalogMatchesTheBreakdownTable`'s XP003 row gains `changedFiles`; `Xping.Cli.Tests`: `TheRuleListMatchesTheCatalog` covers the new entry.
@@ -407,6 +413,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **`medium` was XP001, XP002 and XP004's.** XP003 adds conditional skips and ambiguous deletions. Spec 004 §4.5 and Spec 005 §6.7 updated.
 - **Spec 025 §6.2** said "cite the group with the most first-attempt failures" without a tie-break or a group for the clean case. §7.2 adds both; Spec 025 §6.2 updated.
 - **Spec 007's Problem 2 golden** listed only `failureHistory`. It now lists `testSkipped`, `flakinessClaim` and `flakinessVerdict` too.
+- **Spec 025 §8.1's `failureHistory`** has no environment or test keys. XP003 adds `environmentKey`, `target` and `test` to its items (§9.2); readers ignore keys they don't use.
 - **Reporters**: the breakdown's "PR text quoted escaped in every reporter" is a reporter check. Specs 034–037's acceptance criteria in the breakdown gain it (§12.3).
 - **Breakdown complexity** was S. Claims, targeting and history make it M. Updated.
 - **Breakdown dependencies** listed 004, 015, 017 and 025. XP003 also needs 002 (`DeclarationKeys`), 003, 008 and 011 (PR text), 018 (rule list, class-under-test flag), 019 (inline suppressions on disabled tests), 027 (batch fixtures, phase 3) and 028 (`ChangeGroups`). Updated.
