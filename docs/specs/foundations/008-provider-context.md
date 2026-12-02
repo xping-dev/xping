@@ -135,7 +135,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
-| `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID`; a fork MR pipeline run in the parent has the parent's token, Spec 049 §6) | `SYSTEM_ACCESSTOKEN` |
+| `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; then the token stays in `RedactOnly`; a fork MR pipeline run in the parent has the parent's token, Spec 049 §6) | `SYSTEM_ACCESSTOKEN` |
 
 Notes:
 
