@@ -1427,18 +1427,20 @@ Show results on the CI run or MR page without a write token, so they are visible
 - In, per provider (Q5, decided):
   - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
-  - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
+  - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), written on every MR pipeline except for an error result. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
 - In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), written only with `--output` (Spec 034 §10): otherwise stdout already carries the text report, or must carry only the JSON. Its body is Spec 034's `TextReport.Write`.
-- In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
+- In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short; it links the rule page once Spec 046 has a URL. The full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 - Starting point: the Markdown dialects and `MarkdownText` (escaping, mention and link neutralization) in `Xping.Reporters/Markdown`, from Spec 035 §7 and §11.
+- Detailed spec: [`user-facing/036-ci-summary-reporter.md`](user-facing/036-ci-summary-reporter.md). `JobSummaryReporter` runs in the `posting` stage after the comment. GitHub and Azure DevOps get Spec 035's body (same builder, moved to an internal `MarkdownReport`), without the marker, naming the PR, always written (clean and error too). Targets come from env through `ICiProviderAdapter.ReadSummaryTarget`: `GITHUB_STEP_SUMMARY` (appended), `AGENT_TEMPDIRECTORY/xping/<pid>/Xping.md` with `##vso[task.uploadsummary]` on stdout (stderr when stdout is JSON), `CI_PROJECT_DIR/xping-code-quality.json`. Code Quality, on MR pipelines only: one entry per finding with a location (none on error, `[]` when clean), suppressed left out, `fingerprint` = finding ID, description as plain text with mentions broken. The log section is written after the `--format` reporter, collapsed on every provider. `TerminalText.Printable` breaks `##[`, `##vso[` and a leading `::` in every value, and every stderr line goes through one printer; the JSON writer writes `##` as `\u0023\u0023`. A write failure is XPD051 `SummaryNotWritten` (warning).
 
 ### Dependencies
-004, 007, 008, 034 (log text).
+004, 007, 008, 034 (log text), 035 (Markdown body).
 
 ### Architectural decisions
-- Map Xping policy levels to Code Quality severities (block → `critical`/`major`, warn → `minor`, info → `info`).
-- A finding without a source line (XP005 on a failing test) points at the test's declaration.
+- Map Xping policy levels to Code Quality severities (block → `critical`, warn → `minor`, info → `info`).
+- A finding without a location (XP005 on a JUnit test without a source file) is left out of the Code Quality report; the log and the comment show it. Spec 032 already points XP005 at the test's change when it can; the reporter reads only the result.
+- GitLab's widget needs a report on the target branch: `record` writes `[]` there (Spec 040), and Spec 057 declares the artifact with `when: always`.
 
 ### Complexity
 M
@@ -1492,9 +1494,10 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
 - Starting point: `CheckCommand` stub (options exist), and Spec 027's `DiffPipeline` and `CheckEvaluation` (`Xping.Cli/Analysis`): `check` adds provider context, identity scan, import, history and side reporters around them, and does not rebuild those steps.
 - In: the PR comment (Spec 035's `PrCommentReporter`) runs in the `posting` stage when the `Comment` capability is available and `--no-comment` isn't set; its XPD050 goes into the result.
+- In: the CI summary (Spec 036's `JobSummaryReporter`) runs in the `posting` stage after the comment, whenever a provider context exists; its XPD051 goes into the result. With `--output`, Spec 036's log section is written after the `--format` reporter, from the final result.
 
 ### Dependencies
-008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional.
+008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional; summary 036.
 
 ### Architectural decisions
 - Failure of one input (e.g. history fetch) degrades, never fails the check. Only invalid user input → exit 2.
@@ -1555,10 +1558,11 @@ Append a default-branch run to history.
 
 ### Scope
 - In: refuse outside default-branch events; fail with a clear message when the writer credential is missing (never fall back to the job token); import results; capture environment; one run file per job, so several jobs can record the same commit (Q25); group attempts per test and set the run outcome `pass` / `fail` / `flaky` (Q16); build the run file as the slim projection (Spec 006); write via store; exit codes for "nothing to record" vs failure. With TRX or JUnit inputs, build the fingerprint lookup first (Spec 012 §9: `TestFiles`, the scanners, `FingerprintLookup.From`), using the `analysis` config at `HEAD`.
+- In: on GitLab, write an empty Code Quality report (`CodeQualityReport.WriteEmpty`, Spec 036 §6.4) on every accepted run, so MR widgets have a base report to compare with. A failure is XPD051, never an exit code.
 - Starting point: `RecordCommand` stub.
 
 ### Dependencies
-006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026.
+006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026; 036 (empty Code Quality report on GitLab).
 
 ### Complexity
 S
@@ -1901,7 +1905,7 @@ Different inputs (YAML, XML) and a different pattern list from the C# rules; its
 Fill the provider contract for GitHub Actions.
 
 ### Scope
-- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields); `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, the PR of a fork `workflow_run` by head SHA and repository; comment client (exists), summary writer, history push credentials.
+- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields); `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, the PR of a fork `workflow_run` by head SHA and repository; comment client (exists), history push credentials; check Spec 036's step summary on a real run (the target is read from env there).
 - In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
 
 ### Dependencies
@@ -1925,7 +1929,7 @@ One adapter per provider keeps provider quirks isolated (module boundaries alrea
 Fill the provider contract for Azure Pipelines.
 
 ### Scope
-- In: verify Spec 008's Azure DevOps reader against recorded fixtures (its † fields: pool, runner type, run start); `IProviderApi` with `System.AccessToken`: job start time (timeline API), default branch (repository API), PR title and description (PR API), otherwise absent (Q28); PR threads (exists); summary upload; history push with the writer credential (Q7).
+- In: verify Spec 008's Azure DevOps reader against recorded fixtures (its † fields: pool, runner type, run start); `IProviderApi` with `System.AccessToken`: job start time (timeline API), default branch (repository API), PR title and description (PR API), otherwise absent (Q28); PR threads (exists); history push with the writer credential (Q7). Verify Spec 036's summary upload on a real agent: `##vso[task.uploadsummary]` read from stderr with `--format json`, the section named after `Xping.md`, and whether `<details>`/`<sub>` render (Spec 036 §15 has the fallbacks).
 - In: fork builds (no secrets, limited token by default): summary only, no comment (Q8).
 
 ### Dependencies
@@ -1949,7 +1953,7 @@ As 047.
 Fill the provider contract for GitLab CI.
 
 ### Scope
-- In: verify Spec 008's GitLab reader (all fields from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION`, Q28) against recorded fixtures; MR notes (exists); token: job token vs project access token; fork MRs. Results always go to the Code Quality report and the job log (Spec 036); MR notes only when a project access token is configured (Q5).
+- In: verify Spec 008's GitLab reader (all fields from `CI_*` env, incl. `CI_MERGE_REQUEST_TITLE` and `CI_MERGE_REQUEST_DESCRIPTION`, Q28) against recorded fixtures; MR notes (exists); token: job token vs project access token; fork MRs. Results go to the Code Quality report on MR pipelines (not on an error result) and, with `--output`, to a job-log section (Spec 036); MR notes only when a project access token is configured (Q5). Record which GitLab tiers and versions show Code Quality in the MR widget and inline in the diff (Spec 036 §15).
 
 ### Dependencies
 008, 010.
@@ -2151,7 +2155,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
-- In: the `check` component declares `artifacts:reports:codequality` for Xping's report (Spec 036), and posts an MR comment only when a token input is set.
+- In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 
 ### Dependencies
 038, 040, 041, 049.

@@ -433,7 +433,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ### Out of scope
 
 - Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` and `CommentPublisher` with the PR from the trusted event; how the comment marks results from the untrusted stage is 051's.
-- The CI-native summary (Spec 036). It reuses `MarkdownText` and the dialects.
+- The CI-native summary (Spec 036). It reuses `MarkdownText`, the dialects and this body: Spec 036 moves the builder to an internal `MarkdownReport` with a `Comment`/`Summary` medium, and `CommentReport.Render` keeps its bytes.
 - The capability note when no comment is possible (Spec 038, from Spec 008 §5).
 - Links to rule pages (Spec 046 has no URL yet) and to files on the provider (no server URL in the result).
 - Inline review comments on lines and GitHub check-run annotations.
