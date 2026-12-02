@@ -1529,7 +1529,7 @@ Roll raw runs into `stats/` and prune old raw files (scheduled job).
 - In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then plan the compaction with Spec 006's `HistoryCompaction` (fold pending runs past the settle time, aliases, retention) and commit it through `IHistoryStore`; a `Conflict` means another compact won the race and exits cleanly.
 
 ### Dependencies
-006, 025, 026, 084.
+006, 026, 084.
 
 ### Complexity
 M
@@ -1745,7 +1745,7 @@ Detect tampering with history after the fact (Q7, part C). Runs in the scheduled
 - Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
 
 ### Dependencies
-006, 025, 026, 041.
+006, 026, 041.
 
 ### Architectural decisions
 - Replay the history ref (Q14): for each `compact` commit, previous stats folded with the runs it consumed must equal the new stats. Pruned run files are still in git history, so the check is exact for counters and window.
@@ -2378,7 +2378,7 @@ After M0, five streams can run at the same time because each codes against a con
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
-| D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
+| D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
 | E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 
 Also parallel at any time: 046, 062, 063, 064, 066, 061.
@@ -2401,7 +2401,8 @@ To the kill criteria (teams running the check, with evidence):
 Second path (the moat, needed for "upset if it went away"):
 
 ```
-006 History format ─► 026 Git store ─► 040 record ─► 025 Baselines ─► 029 XP002 verdict / 032 XP005
+006 History format ─► 026 Git store ─► 040 record ─┐
+006 History format ─► 025 Baselines ──────────────┴─► 029 XP002 verdict / 032 XP005
 ```
 
 013 (assertion extraction) and 065 (study) carry the most schedule risk: both are long-tail work, and 065 depends on hand labelling.

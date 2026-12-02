@@ -7,7 +7,7 @@ depends_on: ["001", "004", "006"]
 # Spec 025: Baseline Statistics & Confidence
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-025-baseline-statistics--confidence) (Q7, Q14, Q16, pre-spec §11.9). This file says exactly what to build.
-> Contract: no schema. Code: `Xping.Core/Statistics/Baselines` (pure functions over Spec 004's `TestBaseline`) and two shared evidence kinds, `failureHistory`/`recentFailures` and `durationBaseline`, that reach `--format json` (Spec 007). Project: `Xping.Core`. No new diagnostic code, no new package.
+> Contract: no schema. Code: `Xping.Core/Statistics/Baselines` (pure functions over Spec 004's `TestBaseline`) and three shared evidence kinds, `failureHistory`, `recentFailures` and `durationBaseline`, that reach `--format json` (Spec 007). Project: `Xping.Core`. No new diagnostic code, no new package.
 
 ## 1. Summary
 
@@ -30,7 +30,7 @@ Out: the fold itself (counters, window, aliases, retention: Spec 006 §7). The r
 |---|---|
 | Purity | No IO, no clock, no randomness. Same input, same output, same bits. |
 | Arithmetic | Counters are summed in `long`. Rates and quantiles are `double`, computed in a fixed order, so results are bit-identical on every machine. |
-| Rounding | Only for evidence `data` and text (§8): durations in `data` to 0.01 ms, half away from zero; text as §8.4. Rates in `data` keep full precision, so a non-zero rate is never stored as 0. The stats records keep full precision. |
+| Rounding | Only for evidence `data` and text (§8): durations in `data` to 0.01 ms, half away from zero; text as §8.4. `dispersion` to 0.01. Rates in `data` keep full precision, so a non-zero rate is never stored as 0. The stats records keep full precision. |
 | Order | Baselines are processed sorted by `TestKey`, ordinal, whatever order the caller passed. |
 | Failure | A run whose first attempt failed: outcome `fail` or `flaky` (Q16). A `timeout` attempt is a failure (Spec 006 §5.2). |
 
@@ -152,7 +152,7 @@ For XP005 (Spec 032): over the window's `fail` and `flaky` samples, `Failures` c
 
 ### 6.1 Cases of one test
 
-A diff finding is about a declaration; history is per execution key, so a parameterized test has one baseline per case (Spec 004 §7.4). `Combine` takes the cases of **one** environment key and target:
+A diff finding is about a declaration; history is per execution key, so a parameterized test has one baseline per case (Spec 004 §7.4). An unfingerprinted inherited test also has one per concrete class (`DeclarationKeys.Of`). Both are "cases" here; text calls them **variants**, which fits either. `Combine` takes the cases of **one** environment key and target:
 
 | Field | Combined |
 |---|---|
@@ -192,7 +192,7 @@ Why these numbers:
 - **Quantiles**: a quantile needs samples above it. p50 and p95 settle with tens of samples. p99 from a window of 100 is near the slowest run; it is `high` only when the window is nearly all passes (≥ 90), and a test that fails or retries more than 10 % of the time never gets a `high` p99. That is the breakdown's risk: confidence follows the window, not the lifetime count. With the default window; a larger `history.window` holds more passing samples and can reach `high` despite failures. A team with `history.window` below 90 never gets a `high` p99, below 50 never `medium`. Documented.
 - **Combined cases** use the largest case's `Runs` (§6.1), and the chosen case's samples for durations. Pooling never raises confidence above what one case has.
 
-A finding citing several history items sets `historyConfidence` to the weakest of the items that have one (`Weakest`: lowest level, then smallest `runs`). Items without a §7 confidence, such as XP002's `runnerSpeed` (Spec 024 §9, which has its own 30-test floor), don't take part: they are only cited when their own spec's floor is met. Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
+Every history item a rule cites has a confidence, so a finding with history evidence always has `historyConfidence` (Spec 004 §4.5). Items outside §8 use the count row: signature matches (§5.4) `ForRuns(window length)`; XP002's `runnerSpeed` (Spec 024 §9) `ForRuns(SlowdownFactor.Tests)`, at least `medium` since the factor needs 30 tests. A finding citing several items sets `historyConfidence` to the weakest (`Weakest`: lowest level, then smallest `runs`). Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
 
 ## 8. Evidence
 
@@ -205,7 +205,7 @@ Three `source: history` kinds that more than one rule cites. Their `data` keys a
 | `runs` | integer | `Lifetime.Runs` (the confidence denominator; the largest case for cases) |
 | `caseRuns` | integer | `Lifetime.Trials`. Only when more than one case was combined. |
 | `firstAttemptFailures`, `finalFailures`, `flakyRuns` | integer | Lifetime counters. For cases they are summed, and their denominator is `caseRuns`, not `runs`. |
-| `rate`, `rateLow`, `rateHigh` | double | First-attempt failure rate and its 95 % interval. Absent with no trials. |
+| `rate`, `rateLow`, `rateHigh` | double | First-attempt failure rate and its 95 % interval. Absent with no trials. For cases, `rateLow` and `rateHigh` are left out: case runs aren't independent, so an interval over them would claim too much. |
 | `runsSinceLastFailure` | integer | The streak |
 | `lastFailure` | string | ISO 8601 UTC, ms. Absent when none. |
 | `cases` | integer | Only when more than one case was combined. |
@@ -214,7 +214,7 @@ Text:
 
 - No failure: "0 failures in 380 runs on `main`."
 - Failures: "23 of 380 runs on `main` failed first time (6.1 %); 20 passed on retry." When the streak is at least 5 and shorter than `runs`: "…; none in the last 300."
-- Cases: the counts are case runs, so the text counts `Trials`, not `Runs`: "23 of 1900 runs of 5 cases on `main` failed first time (1.2 %)." and "0 failures in 1900 runs of 5 cases on `main`." The count and the rate always share a denominator. The streak clause is left out for cases.
+- Cases: the counts are case runs, so the text counts `Trials`, not `Runs`: "23 of 1900 runs of 5 variants on `main` failed first time (1.2 %)." and "0 failures in 1900 runs of 5 variants on `main`." The count and the rate always share a denominator. The streak clause is left out for cases.
 
 ### 8.2 `recentFailures` (window)
 
@@ -232,7 +232,7 @@ Same keys as `failureHistory` without `runsSinceLastFailure` and `lastFailure`; 
 | `quantile` | string | `p50`, `p95` or `p99`: the one the text cites |
 | `cases` | integer | Only when more than one case was combined; the case is the slowest. |
 
-Text: "p99 236 ms over the last 100 of 412 runs on `main`." When some window samples weren't passes: "p99 236 ms over 97 passing of the last 100 of 412 runs on `main`." "of N runs" is left out when N isn't larger than the window. Cases: "…, slowest of 5 cases."
+Text: "p99 236 ms over the last 100 of 412 runs on `main`." When some window samples weren't passes: "p99 236 ms over 97 passing of the last 100 of 412 runs on `main`." "of N runs" is left out when N isn't larger than the window. Cases: "…, slowest of 5 variants."
 
 ### 8.4 Number format
 
@@ -243,13 +243,13 @@ Invariant culture, no grouping separators, half away from zero. Durations: when 
 History is untrusted (Q7, Spec 006 §9.3). The reader validates files, but rules also get in-memory baselines (Spec 004 §8's adversarial sources: counters at `int.MaxValue`, a window longer than `Runs`, `LastFailure` before `FirstSeen`, durations of `double.MaxValue`). Every function here returns a result for any `TestBaseline`, never throws on its values, and never produces NaN or infinity (evidence refuses them, Spec 004 §4.4):
 
 - A negative counter counts as 0.
-- `FlakyRuns + FinalFailures` above `Runs`: `Runs` and `Trials` are both raised to the failure count, so rates stay in [0, 1] and text never says more runs failed than ran.
+- Lifetime counters below the window's: `FlakyRuns` and `FinalFailures` are raised to at least the window's `flaky` and `fail` counts, so "0 failures in 380 runs" never sits beside a window with failures. The fold guarantees this for real history (Spec 006 §7).
+- Then `Runs` and `Trials` are raised to at least `FlakyRuns + FinalFailures` and the window length, so rates stay in [0, 1] and text never says more runs failed than ran.
 - Counters are summed in `long`, so `int.MaxValue` cases don't overflow.
 - A duration that is NaN, infinite or negative isn't a sample.
 - `double.MaxValue` durations: interpolation subtracts two non-negative finite values, so it stays finite. Dispersion can overflow; a non-finite dispersion is 0 (§5.3).
 - A `long` sample size passed to `HistoryConfidence` is clamped to `int.MaxValue` (§4).
-- A window longer than `Runs` is used as it is; the text leaves out "of N runs" (§8.3).
-- The streak is clamped to [0, `Runs`] and set to 0 when the newest window sample is a failure; `LastFailure` is dropped when there are no failures.
+- The streak is clamped to [0, `Runs − FirstAttemptFailures`] (every failure comes before it), and, when the window holds a `fail` or `flaky` sample, to the number of samples after the newest one. `LastFailure` is dropped when there are no failures.
 - Two baselines with the same `TestKey` in one `Combine` call are a programming error and throw (`IBaselineSource` never returns them), so order can't decide which is used.
 
 Only programming errors throw: `null` arguments, an empty or mixed list, or a duplicate `TestKey` in `Combine`.
@@ -259,7 +259,7 @@ Only programming errors throw: `null` arguments, an empty or mixed list, or a du
 | Question | Decision |
 |---|---|
 | Quantiles | Exact over the window, R-7 interpolation (Q14). No sketches. |
-| Duration samples | `pass` samples only, as Spec 024 §9.1. A `flaky` run's duration is its retry's. |
+| Duration samples | `pass` samples with a finite, non-negative duration, as Spec 024 §9.1. A `flaky` run's duration is its retry's. |
 | Flakiness measure | First-attempt failure rate, `(flaky + fail) / runs` (Q16, Spec 006 §13). Final-failure rate for "main is broken". |
 | Interval | Wilson 95 %. |
 | Lifetime or window | Both, and every number says which (§3). The failure-free streak is lifetime. |
@@ -281,7 +281,7 @@ Only programming errors throw: `null` arguments, an empty or mixed list, or a du
   - `TheWilsonIntervalMatchesKnownValues` (0/100, 6/100, 100/100, 1/1) / `NoTrialsGiveNoRate` / `NoFailuresGiveNoRecoveryRate`
   - `TheStreakIsCopiedFromTheCounters` / `TrailingFinalFailuresCountFromTheNewestSample`
   - `OnlyPassingSamplesAreDurations` (flaky and fail excluded) / `FewerThanFiveSamplesGiveNoDurations`
-  - `QuantilesAreInterpolatedR7` (against NumPy's default on fixed samples) / `TheMedianMatchesSpec024` / `DispersionUsesRobustDispersion`
+  - `QuantilesAreInterpolatedR7` (against NumPy's default on fixed samples) / `TheMedianIsTheR7Midpoint` / `DispersionUsesRobustDispersion`
   - `SignaturesMatchOnVersionDialectAndHash` / `ADifferentVersionOrDialectNeverMatches` / `QualityDoesNotMatter`
 - Combining:
   - `OneCaseCombinedEqualsOf` / `CasesSumCountersButRunsIsTheLargestCase` / `TheStreakIsTheSmallestAcrossCases`
@@ -295,9 +295,9 @@ Only programming errors throw: `null` arguments, an empty or mixed list, or a du
 - Evidence:
   - `Problem1DurationBaselineText` ("p99 236 ms over the last 100 of 412 runs on `main`.") / `Problem2FailureHistoryText` ("0 failures in 380 runs on `main`.") / `Problem3FailureHistoryText` (23 of 376 runs: "6.1 %"; 0 of 377 runs: "0 failures in 377 runs on `main`.") / `RecentFailuresTextOverTheDefaultWindow` ("6 of the last 100 runs … (6 %)")
   - `EveryBuilderReturnsNullBelowTheFloor` / `DataKeysAreTheDocumentedOnes` / `NumbersAreRoundedAsDocumented` / `RatesNeverReadZeroOrHundredWhenTheyArent`
-  - `AWindowLongerThanRunsDropsOfNRuns` / `ALongBranchNameIsCut` / `CombinedCasesCountCaseRunsInText` / `CombinedDurationsCiteTheSlowestCasesWindow` / `ATinyNonZeroRateIsNotZeroInData` / `JustUnderTenMillisecondsReadsTen`
+  - `AWindowLongerThanRunsRaisesRuns` / `ALongBranchNameIsCut` / `CombinedCasesCountCaseRunsInText` / `CombinedDurationsCiteTheSlowestCasesWindow` / `ATinyNonZeroRateIsNotZeroInData` / `JustUnderTenMillisecondsReadsTen`
 - Hostile input:
-  - `AnyBaselineGivesFiniteStats` (theory over Spec 004 §8's `Extreme` and `Random(1..3)` shapes, and negative counters, failures above runs, NaN and infinite durations, `[0.001 ×3, double.MaxValue ×2]` for dispersion overflow): no exception, no NaN or infinity, rates in [0, 1], every builder's `Evidence` constructs.
+  - `AnyBaselineGivesFiniteStats` (theory over Spec 004 §8's `Extreme` and `Random(1..3)` shapes, and negative counters, failures above runs, lifetime failures below the window's, a streak longer than the runs after the failures, NaN and infinite durations, `[0.001 ×3, double.MaxValue ×2]` for dispersion overflow): the text never contradicts itself: no exception, no NaN or infinity, rates in [0, 1], every builder's `Evidence` constructs.
 - Determinism:
   - `SameInputSameBits` (property style: shuffled case order and repeated calls give equal records, compared bit for bit).
 
@@ -333,7 +333,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The breakdown listed `EvidenceLevelResolver` as a starting point.** It depends on the Triage engine's index and the pilot's session bands; not reused (§10). Spec 060 decides its fate.
 - **"Durations from passing attempts only"** (Q16) didn't say whether a `flaky` run's passing retry counts. It doesn't, matching Spec 024 §9.1 (§5.3).
 - **Spec 029's acceptance criterion** said "p99 236 ms over 412 runs", but the p99 comes from the window, and verdicts must say which part they use. It now reads "p99 236 ms over the last 100 of 412 runs". The pre-spec's worked example keeps its short form.
-- **Spec 007's goldens** cite `durationBaseline` and `failureHistory` with no owner for their data keys. They are this spec's (§8); Spec 007 points here.
+- **Spec 007's goldens** cite `durationBaseline` and `failureHistory` with no owner for their data keys. They are this spec's (§8); Spec 007 points here. Problem 1's `historyConfidence` is `{ high, 100 }`, not the 412 lifetime runs: a quantile's sample is the passing window samples (§7). Spec 007's row says so.
+- **Specs 041 and 084** listed 025 as a dependency, from when it owned the fold. They use Spec 006's fold only; the breakdown's dependencies and the history track's order are updated.
 - **Spec 004 §7.4** said "Spec 025 says how to combine" the cases of a parameterized test, and §4.5 that it owns the thresholds. Both now point to §6 and §7.
 - **Breakdown dependencies** listed only 006. This spec also needs 004 (`TestBaseline`, `HistoryConfidence`, `Evidence`) and 001 (signature equality). Updated.
 
