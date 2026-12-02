@@ -91,7 +91,7 @@ Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 - `UndeclaredRuleInputException` is a rule bug like any other (Spec 004 §6.2).
 - `OperationCanceledException` when `cancellationToken` is cancelled propagates: the run stops (Spec 004 §6.1). One thrown while the token is not cancelled is a rule failure.
 - The next rule runs either way. XPD030 is a warning, so the exit code is unchanged: Spec 007 §6 takes the outcome from findings, and only an input error or an internal error makes it `error`.
-- A failing input implementation (`IFingerprintSearch` reads the checkout) surfaces inside the rule that called it, and is that rule's failure.
+- A failing input implementation (`IFingerprintSearch` reads the repository: the head commit, or the working tree in `--local`, Spec 033 §4) surfaces inside the rule that called it, and is that rule's failure.
 
 ### 3.5 Output check
 
