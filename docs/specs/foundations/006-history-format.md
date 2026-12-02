@@ -96,7 +96,8 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | Property | Req. | Source and rule |
 |---|---|---|
 | `producer` | yes | The Xping CLI that wrote the file. Not the session producers. |
-| `run.provider`, `repository`, `runAttempt`, `commitSha`, `branch` | `provider`, `commitSha` yes | From the session `run` block (Spec 001 §3.2), stamped by Spec 008. |
+| `run.provider`, `repository`, `commitSha`, `branch` | `provider`, `commitSha` yes | From the session `run` block (Spec 001 §3.2), stamped by Spec 008. |
+| `run.runAttempt` | | `RunProjectionOptions.RunAttempt`: the current job's, from Spec 008's context (Spec 040), never read from a session, since one environment can hold sessions of earlier attempts (Spec 023 §6.2). Absent when the provider has none. |
 | `run.jobAttempt` | yes | `RunProjectionOptions.Job.JobAttempt` (below). The job-level attempt, as a string, from Spec 008: GitHub `GITHUB_RUN_ATTEMPT`, Azure DevOps `System.JobAttempt`, GitLab `CI_JOB_ID` (GitLab has no retry counter; a retried job gets a new id). Backfill sources read the same value from the provider API. When the provider has none, the caller (Spec 008) passes `"1"`; the projection never defaults it. |
 | `run.runId` | yes | Provider run id. `record` without one refuses (Spec 040); backfill always has one. |
 | `run.startedAt` | yes | From `RunProjectionOptions.Job` (below). The **job's** start time from the provider (Spec 008: GitLab `CI_JOB_STARTED_AT`; GitHub and Azure DevOps through the provider API, the only outbound call allowed). Backfill sources read the same value from the API. Fallbacks in order: the provider's run start time, then the earliest session `startedAt` in the job. So `record` and backfill of one job give the same value, and a job retried inside a run, or held behind an approval gate, gets a later time than its first attempt. Never the time `record` or `backfill` ran (Spec 001 §3.1): the value decides the run's order (§7.1). With none of these, `record` refuses (Spec 040). |
@@ -106,7 +107,7 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | `aliases` | | §8.1. |
 | `tests` | yes | §5.2, sorted by `key`, then `target` (absent first). May be empty. |
 
-**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`) It refuses, writing nothing, when no start time is set, when `JobAttempt` is empty or whitespace, or when `commitSha` isn't valid hex (§5.4); see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `RecordedAt`, `Backfilled` and `FailureMessages`. The session schema is unchanged.
+**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`) It refuses, writing nothing, when no start time is set, when `JobAttempt` is empty or whitespace, or when `commitSha` isn't valid hex (§5.4); see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `RunAttempt`, `RecordedAt`, `Backfilled` and `FailureMessages`. The session schema is unchanged.
 
 Never written: failure message, stack trace, display name, source file and line, assembly, runner name, custom properties, session IDs. A test checks the projection against the sensitive list of Spec 001 §3.9 (§14).
 
@@ -114,8 +115,8 @@ Never written: failure message, stack trace, display name, source file and line,
 
 The projection takes one environment of the assembled run (Spec 023's `EnvironmentRun`, §6.2 there) and:
 
-1. Keeps only attempts whose session's `run.runAttempt` equals the run file's. Earlier attempts' runs (legs a re-run didn't repeat, Spec 022 §7.1; Spec 082) belong to the file their own job wrote.
-2. Drops `Indistinct` tests: those with an execution marked `identity.indistinct` (Spec 002 §7) and those Spec 023 §5.5 couldn't tell apart across sessions.
+1. Keeps only attempts whose session's `run.runAttempt` equals `RunProjectionOptions.RunAttempt`, absent equal to absent. Earlier attempts' runs (legs a re-run didn't repeat, Spec 022 §7.1; Spec 082) belong to the file their own job wrote.
+2. Drops tests with an `Indistinct` attempt left: an execution marked `identity.indistinct` (Spec 002 §7), or one Spec 023 §5.5 couldn't tell apart across sessions.
 3. Keeps **counted attempts** only: outcome `passed` → `pass`; `failed` → `fail`; `timeout` → `timeout`. `skipped`, `notExecuted` and `inconclusive` aren't counted. A test with no counted attempt isn't written.
 4. Groups the tests left by `(key, target)`. When two share it (two assemblies with one FQN), the first in Spec 023's order is written.
 5. Keeps Spec 023's attempt order (session, origin, number) and writes its assembled `Number` as `number`. Duplicates across files are already removed there.

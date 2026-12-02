@@ -330,7 +330,7 @@ public sealed record TestRun(IReadOnlyList<TestSession> Sessions, IReadOnlyList<
 ```
 
 - The assembled run of Spec 023 §3: sessions merged per environment key, each test once per `(key, target, assembly)`, duplicates across files removed and attempts ordered and numbered across sessions.
-- Rules read `Environments[].Tests[].Attempts` for re-run evidence, in that order, never re-sorted. The attempts of an `Indistinct` test are not one test's retries (Spec 023 §5.5, §6.1).
+- Rules read `Environments[].Tests[].Attempts` for re-run evidence, in that order, never re-sorted. `Indistinct` attempts are not one test's retries (Spec 023 §5.5, §6.1).
 
 ### 7.3 `ChangedFile` (owner: Spec 011)
 
