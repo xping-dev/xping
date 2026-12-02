@@ -61,7 +61,7 @@ One history branch per repo, monorepos included (Q25). Test keys are unique acro
 
 ## 5. Run file
 
-One file per `record` call: one job on the default branch (Q25). It holds only tests that ran. A missing test means "not run", never "skipped" or "deleted".
+One file per job and environment key on the default branch (Q25): `record` writes one per environment it reads, so a fan-in job writes one per leg (Spec 040 §7). It holds only tests that ran. A missing test means "not run", never "skipped" or "deleted".
 
 ### 5.1 Content
 

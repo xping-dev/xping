@@ -1568,18 +1568,20 @@ Append a default-branch run to history.
 - In: on GitLab, write an empty Code Quality report (`CodeQualityReport.WriteEmpty`, Spec 036 §6.4) on every accepted run, so MR widgets have a base report to compare with. A failure is XPD051, never an exit code.
 - In: `--sarif <file>` writes an empty SARIF log (`SarifLog.WriteEmpty`, Spec 037 §10) on every accepted run, the base analysis for code scanning. A failure is XPD052 `SarifBaselineNotWritten`, never an exit code.
 - Starting point: `RecordCommand` stub.
+- Detailed spec: [`user-facing/040-record.md`](user-facing/040-record.md). `RecordPipeline` in `Xping.Cli/Record`: provider → gate (`HistoryWrite`, before any config read) → `.xping.yml` at `HEAD` and `HistoryRefGuard` → empty base reports (accepted runs only) → results (Spec 038's stage) → history read (`meta.json` for a newer major, `state.json` for stored aliases) → one projection per environment → one `AppendRunsAsync`. Refusals and setup failures (no context, not a default-branch run, default branch unknown, no `XPING_HISTORY_TOKEN`, projection refusals, a newer history, rejected credential, protected ref, a branch that isn't history) are exit 2 with XPD056 `RecordRefused`. Transient push failures are XPD059 `HistoryNotWritten`, exit 0; no `--strict`. Nothing to record is XPD058 `NothingRecorded`, exit 0; an existing path is XPD057 `RunAlreadyRecorded` with the `--env` hint. One file per environment read, so a fan-in job records each leg under its own key; JUnit and TRX are recorded in the job that ran them. Empty run files aren't written; partial runs are. `--no-push` removed; no `--format`. Spec 038's provider and result stages move to `Xping.Cli/Pipeline` for both commands.
 
 ### Dependencies
-006, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 023, 024, 026; 036 (empty Code Quality report on GitLab); 037 (empty SARIF log).
+005, 006, 007, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 022, 023, 024, 026, 034 (diagnostic printer), 038 (shared stages); 036 (empty Code Quality report on GitLab); 037 (empty SARIF log).
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Bare-repo test: two parallel `record`s both land; PR event refuses with a clear message and exit code.
+- Bare-repo test: two parallel `record`s both land; PR event refuses with a clear message and exit code (XPD056, exit 2).
 
 ### Risks
-- Should a `record` failure fail the pipeline? Proposed: no by default (`--strict` to fail).
+- Should a `record` failure fail the pipeline? Decided (Spec 040 §6): setup failures yes (exit 2), transient push failures no (warning); no `--strict`.
+- A fan-in `record` job retried alone on GitLab or Azure DevOps gets a new job attempt and records its legs twice (Spec 040 §7.3).
 
 ### Why separate
 Thin command, but it is the only write path — reviewed separately.
