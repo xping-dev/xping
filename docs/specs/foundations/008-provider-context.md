@@ -194,8 +194,8 @@ GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the 
 
 - **Env only.** No command-line option takes a token. No config key does either (Spec 005).
 - The names are in §4's table. `GITHUB_TOKEN` and `SYSTEM_ACCESSTOKEN` are not exported by default; the workflow maps them (`env: GITHUB_TOKEN: ${{ github.token }}`, `env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)`). `init` (Spec 043) writes that mapping.
-- The names are decided, incl. `XPING_HISTORY_TOKEN` and `XPING_GITLAB_TOKEN` (2026-12-01). Spec 010 still decides whether the writer credential is a token or a deploy key, and Spec 026 how it is passed to git; a deploy key, if chosen, gets its own variable.
-- `ICiProviderAdapter.ReadSecrets` returns `ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter, IReadOnlyList<string> RedactOnly)`. `RedactOnly` holds values Xping never uses but that are set in the job and could reach a log or failure excerpt: GitLab's `CI_JOB_TOKEN`. `ProviderContext` holds only `TokenPresence`. The CLI registers every secret with `Redaction.AddSecret` the moment it reads them, before anything is logged.
+- The names are decided, incl. `XPING_HISTORY_TOKEN` and `XPING_GITLAB_TOKEN` (2026-12-01). Spec 010 still decides whether the writer credential is a token or a deploy key; a deploy key, if chosen, gets its own variable. Spec 026 §4 passes it to git as an `Authorization` header through `GIT_CONFIG_*` environment entries, never in a URL or argument.
+- `ICiProviderAdapter.ReadSecrets` returns `ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter, VcsCredential? HistoryReader, IReadOnlyList<string> RedactOnly)`. `HistoryReader` reads the history branch (Spec 026 §4.1): GitHub `GITHUB_TOKEN`, GitLab `CI_JOB_TOKEN` (reads only; never pushes or comments), Azure DevOps `SYSTEM_ACCESSTOKEN`. `RedactOnly` holds values Xping never uses but that are set in the job and could reach a log or failure excerpt. `ProviderContext` holds only `TokenPresence`. The CLI registers every secret with `Redaction.AddSecret` the moment it reads them, before anything is logged.
 - `Redaction` learns the token shapes it lacks (its `TODO(spec)`): `ghp_`, `gho_`, `ghs_`, `ghu_`, `ghr_`, `github_pat_`, `glpat-`, `glcbt-`. Azure DevOps tokens have no prefix and are scrubbed by value only.
 
 ## 8. Adapter selection
@@ -223,7 +223,7 @@ public static class ProviderDetection
 - `none` forces no context: the command's local path.
 - An active adapter whose values are missing still gives a context with those fields `null` and XPD020. It doesn't fall back to local: a CI run must never look like a laptop run. A context without `ServerUrl` has no API and no comment capability (§5).
 
-Members owned by later specs are added by them: comment client (035), summary writer (036), history push credentials (026), attempt store (082). This spec doesn't declare them, so no member exists that throws.
+Members owned by later specs are added by them: comment client (035), summary writer (036), history remote and credentials (026: `HistoryRemote`), attempt store (082). This spec doesn't declare them, so no member exists that throws.
 
 ## 9. Stamping sessions
 

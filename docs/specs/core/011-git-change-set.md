@@ -227,7 +227,7 @@ git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
-- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md.
+- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md. Spec 026 adds per-call `GitRunOptions` (stdin, config entries appended to `GIT_CONFIG_*` so a credential never reaches the command line, extra environment, timeout).
 
 ## 10. C# API (`Xping.Core/Changes`)
 

@@ -359,6 +359,10 @@ public interface IHistoryStore
     // Adds one run file. Path must be under runs/. Creates meta.json if the history doesn't exist.
     Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
+    // Adds several run files as one change (Spec 026 §6.2); one result per path, in input order.
+    Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
+        IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
+
     // Writes stats/ files (null content = delete) and deletes runs/ files, as one change.
     Task<CompactResult> CommitCompactionAsync(
         IHistorySnapshot basedOn, IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,

@@ -1027,30 +1027,36 @@ Pure math, reusable by XP002, XP003, XP005, compact and backfill.
 The default, durable store: read history from and write to a ref in the customer's repo (R8).
 
 ### Scope
-- In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp location, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12; provisional until Spec 010 and Spec 006 phase 4 confirm it; fallback `--depth=1`) without touching the working tree; read stats and runs. Write: append one run file, commit, push with the dedicated writer credential (not the job token; Q7) using `pull --rebase` + bounded retry; first-run initialization (orphan, `meta.json`).
-- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load).
-- In: refuse writes when not on the default branch (event kind from Spec 008); never write from PRs.
-- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`, project and repo percent-encoded), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. The read credential (the temp location doesn't inherit the checkout's), the batch-fetch method, the minimum git version and the credential form come from Spec 010 §11.
-- In: every history commit message carries `[skip ci]` (provisional until Spec 010 confirms it).
+- In: read: a blobless partial fetch (`--filter=blob:none`, depth 1) of the history ref into a temp bare repo set up as a partial clone, so only the files `check` opens are downloaded, in one batch per `ReadManyAsync` (Spec 006 §11, §12) without touching the checkout. A server that ignores the filter still reads the whole tip (XPD044). Write: plumbing (`hash-object`, `mktree --missing`, `commit-tree`) on the fetched tip, a fast-forward push with the dedicated writer credential (not the job token; Q7), and on a non-fast-forward rejection a rebuild on the new tip, at most 10 tries with capped, jittered back-off; first-run initialization (orphan, `meta.json`). A batch append (`AppendRunsAsync`, one commit per batch) for backfill.
+- In: the ref comes from `history.ref` (default `xping-history`, Q15); it must be a branch. Refuse, at run time, a ref equal to the default branch or the current branch (XPD043, exit 2; Spec 005 §6.4 refuses pseudo-refs such as `HEAD` at load), and never write to a tip without `meta.json`.
+- In: refuse writes unless Spec 008's `HistoryWrite` capability holds (a default-branch run with `XPING_HISTORY_TOKEN`); never write from PRs or outside CI.
+- In: read from the repository Spec 008 names, as a clone URL built per provider from the context (Azure DevOps: `{collection}{project}/_git/{repo}`, project and repo percent-encoded), never the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork, whose history branch the fork controls. Read credential per provider (`ProviderSecrets.HistoryReader`: `GITHUB_TOKEN`, `CI_JOB_TOKEN`, `SYSTEM_ACCESSTOKEN`); tokens reach git as an `Authorization` header through `GIT_CONFIG_*` environment entries, credential helpers off, never in a URL, argument or message.
+- In: every history commit message carries `[skip ci]`; GitLab pushes add `-o ci.skip`.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). `xping history verify` (Spec 084) relies on this.
-- Out: compaction policy (Spec 041), other stores (Spec 069).
+- In: a local read of `refs/remotes/origin/<ref>` without fetching, for `--local` and runs outside CI (Q21); a full fetch of the ref for Spec 084.
+- Provisional until Spec 010 §11: the read credential, the batch-fetch method, the minimum git version (2.30, as Spec 011), the credential form and `[skip ci]`. Phase 3 applies that record, then follow-up FU-006-0001 (rerun Spec 006's size estimate with a full repack).
+- Out: compaction policy (Spec 041), the commands (Specs 038–041, 052, 083, 084), other stores (Spec 069), provider setup (Spec 043).
+- Detailed spec: [`core/026-git-history-store.md`](core/026-git-history-store.md). `GitHistoryStore` in `Xping.History/Git`, `GitHistoryRemote` and `GitCredential` in `Xping.Core/Git`, `ICiProviderAdapter.HistoryRemote`, and the CLI's `HistoryStores` as the one place that opens a store. New codes XPD042 `HistoryUnavailable` (warning), XPD043 `HistoryRefRefused` (error), XPD044 `HistoryPartialCloneUnsupported` (info).
 
 ### Dependencies
-006, 008, 010.
+005, 006, 008, 010 (phase 3 only), 011 (`GitRunner`).
 
 ### Architectural decisions
-- Worktree vs plumbing commands (`hash-object`/`mktree`/`commit-tree`) — plumbing avoids checkout cost.
-- Concurrency proof: two writers adding different files always succeed after retry.
+- Plumbing, not a worktree or `pull --rebase` (decided): a worktree needs every blob of the tip; the rebuild-and-push loop is what `pull --rebase` would do, without a checkout.
+- Concurrency proof: concurrent writers adding different files all land after retry; a compaction loses to another compaction (`Conflict`) but never to a `record`.
+- No hidden per-provider retention: a provider without partial clone gets XPD044, and `init` writes a lower `history.retainDays` there.
 
 ### Complexity
 L
 
 ### Acceptance Criteria
-- Tests with local bare repos: concurrent appends (parallel processes) all land; read on a missing ref → "no history" (not an error); PR context refuses to write.
+- Tests with local bare repos over `file://`: concurrent appends from eight stores all land; read on a missing ref → "no history" (not an error); opening a snapshot downloads no blobs and `ReadManyAsync` makes one fetch; history is read from the named remote, not a poisoned `origin`; PR context refuses to write; the token never appears in an argument, URL or message.
+- `HistoryStoreContract` (Spec 006) passes against the git store.
 
 ### Risks
-- Credential handling differs per provider (token in URL vs header); must never log tokens.
+- Credential handling differs per provider (basic vs bearer, user names); provisional until Spec 010. Must never log tokens.
 - History poisoning by anyone with push rights (Q7).
+- Server commit rules (author email, metadata rulesets) may refuse the fixed commit identity.
 
 ### Why separate
 The most complex IO in the product, with its own concurrency tests.
@@ -1471,7 +1477,7 @@ Same verdict for agents and developers on their machine, from the working tree a
   - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
   - **Changes:** every tracked change since the merge base (committed, staged, unstaged), plus untracked files classified as tests; gitignored files excluded (Spec 011 §5).
   - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
-  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`. Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
+  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
 - In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
 
@@ -1737,7 +1743,7 @@ New command with a privacy contract of its own, and a small extension to `record
 Detect tampering with history after the fact (Q7, part C). Runs in the scheduled job, before `compact`.
 
 ### Scope
-- In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`) and check:
+- In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and check:
   - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning.
   - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ.
   - **Format:** every file validates against the history schema.
@@ -1979,7 +1985,7 @@ Security-sensitive, GitHub-specific, and not needed for private-repo pilots.
 Remove the cold start: import past default-branch results from the CI provider (pre-spec §3 value layers).
 
 ### Scope
-- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same job → same file name, Spec 006 §5.4); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
+- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same job → same file name, Spec 006 §5.4) in batches through `AppendRunsAsync` (one commit and push per batch, Spec 026 §6.2); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
 - Out: per-provider sources (Specs 053–055).
 
 ### Dependencies
