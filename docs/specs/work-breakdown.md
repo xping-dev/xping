@@ -1289,20 +1289,20 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 - In: inputs: the assembled run (Spec 023), history baselines (first-attempt failure rate on main, failure signature match, Spec 025), attempts on the same commit, whether the test or its class is in the diff. Output: one finding per failing test per environment and target, with a verdict (`rerun`, `investigate`, `orderDependent`, `mainBroken`, `insufficientEvidence`), a `reason` and a `source`.
 - In: a test fails when the test step's own last attempt failed. `capture` re-runs never rescue it (Q30); a framework retry that passed does, and gives no finding.
 - In: evidence sources, strongest first: `xping capture` attempts (Spec 080), CI re-run attempts (Spec 082), framework retries recorded in result files, SDK attempts, history baselines. Every verdict names its source.
-- In: with no attempts and no history: "not enough evidence — run the tests through `xping capture`". Never a guess. Two tests sharing one key (indistinct, or two assemblies) get "not enough evidence" too.
+- In: with no attempts and no history: "not enough evidence — run the tests through `xping capture`". Never a guess. Two tests that can't be told apart (indistinct, or two failing assemblies with one key) get "not enough evidence" too; one failing assembly beside another with the same key keeps its re-runs but gets no history.
 - In: history from the execution's own environment; when that has fewer than 5 runs, from the same test in another environment (Spec 030 §7.2's pick), said in the message. Local runs need this: a laptop key never equals a CI key (Spec 024 §4.3).
 - In: the diff link: the test changed, its class changed (Spec 018 flag), its file changed, or, for tests outside the diff, its class name matches a changed production file.
 - Out: the old local flaky-report UX; clustering one cause across tests.
 - Detailed spec: [`user-facing/032-xp005-failure-triage.md`](user-facing/032-xp005-failure-triage.md). `FailureTriageRule` in `Xping.Core/Rules/FailureTriage`, written fresh on Specs 023 and 025; nothing from `Xping.Core/Triage`. No new diagnostic.
 
 ### Dependencies
-001, 002, 004, 017, 018, 019, 023, 024, 025. 080 and 082 produce evidence; not needed to build it.
+001, 002, 004, 017, 018, 019, 020, 021, 023, 024, 025. 080 and 082 produce evidence; not needed to build it.
 
 ### Architectural decisions
 - XP005 never affects the exit code (Q20, decided). It is fixed at info (`levelLocked`); the test step is already the gate, and a blocking "flaky, re-run" verdict would contradict itself. Verdicts go to a "Failing tests" section of the comment and JSON.
 - Rerun evidence comes from `xping capture` first (Q3, decided).
 - Evidence from this commit beats history; a pass in order beats a pass alone.
-- Decided: "passed when re-run alone" is `orderDependent`, not flaky and unrelated, unless history shows the test flaky on main (then `rerun`). `capture` always re-runs alone, so this is its usual fail-then-pass verdict without history.
+- Decided: "passed when re-run alone" (every `capture` re-run passed) is `orderDependent`, not flaky and unrelated, unless history shows the test flaky on main (then `rerun`). Passes and failures under `capture` are plain flakiness. `capture` always re-runs alone, so this is its usual fail-then-pass verdict without history.
 - Decided: the history signal is the lifetime first-attempt failure rate on main (Q16), at least 1 % (`FlakyRateFloor`, tuned by Spec 065), with a recovered (`flaky`) run in the window. A test that is `flaky` on main 6 % of the time → re-run. Two or more trailing final failures on main → main is broken, not flaky. Older or unrecovered failures → investigate.
 - Decided: flaky on main but linked to the diff, with a failure main hasn't seen → investigate. Never failing on main (≥ 30 runs) but flaky on this commit → investigate ("this change may have made it flaky").
 

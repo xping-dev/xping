@@ -1,7 +1,7 @@
 ---
 spec: "032"
 status: ready
-depends_on: ["001", "002", "004", "017", "018", "019", "023", "024", "025"]
+depends_on: ["001", "002", "004", "017", "018", "019", "020", "021", "023", "024", "025"]
 ---
 
 # Spec 032: Rule XP005 — Failure Triage (Flaky vs Real)
@@ -45,7 +45,7 @@ As Spec 004 §2. Also:
 | Failed, passed | Spec 023's outcome classes: `failed` and `timeout` fail; `passed` passes. Attempts in class `none` are ignored everywhere here. |
 | Failure attempt | The first step attempt that failed, in Spec 023's attempt order. Its execution is the finding's subject; its signature is compared with re-runs and history. |
 | Branch | `Baselines.Branch` (Spec 004 §7.4), written with `FindingText.Name`. Examples use `main`. |
-| Same failure | Two signatures with equal `version`, `dialect` and `hash` (Spec 025 §5.4). A failure without a signature is never the same as another (Spec 001 §4 step 5). |
+| Same failure | Two signatures with equal `version`, `dialect` and `hash` (Spec 025 §5.4). Within one test on this commit, two failures without a signature are the same failure when their outcomes are equal: Spec 001 §4 step 5's "nothing recorded" mode per outcome, so a test that always fails without detail isn't read as failing a new way each time. History matching (§6.3) needs a signature. |
 
 ## 3. Descriptor and inputs
 
@@ -74,7 +74,7 @@ The **failing test** of a group is its first failing test in `Tests` order. Its 
 
 A group is **indistinct** when its failing test has an `Indistinct` attempt in R, or when more than one of its tests fails. It gets one finding (Spec 004 §4.1: indistinct executions fold into one) with verdict `insufficientEvidence`, reason `indistinct`, no re-run evidence and no history: its attempts may belong to different tests. It gets one `testFailed` item per failing test (§10.1).
 
-A group of two or more tests (two assemblies with one key) where exactly one fails and none is `Indistinct` in R is **shared**. Each assembly's test has its own attempts (Spec 023 §5.2), so §5 reads the failing test's attempts as usual. Only history is skipped (§6): two assemblies with one key share it (Spec 006 §5.2 writes the first).
+Any other group of two or more tests (two assemblies with one key, exactly one failing, the failing one without `Indistinct` attempts in R) is **shared**, whatever the other tests' attempts are. Each assembly's test has its own attempts (Spec 023 §5.2), so §5 reads the failing test's attempts as usual. Only history is skipped (§6): two assemblies with one key share it (Spec 006 §5.2 writes the first).
 
 ## 5. Re-runs on this commit
 
@@ -85,19 +85,19 @@ Only for a group that isn't indistinct. The **re-runs** are every attempt of the
 | `capture` | `origin: xpingRerun`, in any run attempt (Spec 080) | alone, with only the failed tests |
 | `ciRerun` | in a run attempt other than R, `origin` `initial` or `frameworkRetry` (Spec 082) | in order, with the rest of the job |
 | `jobRerun` | in R, `origin: initial` (the job ran the tests again: two test steps, MTP's retry extension, Spec 023 §5.5) | in order |
-| `frameworkRetry` | in R, `origin: frameworkRetry`, from a session whose `producer.name` starts with `xping-import-` | in order |
-| `sdkRetry` | in R, `origin: frameworkRetry`, from any other producer (the SDK) | in order |
+| `frameworkRetry` | in R, `origin: frameworkRetry`, from any producer whose name doesn't start with `xping-sdk-` (importers, `capture`'s first run, `xping-session`) | in order |
+| `sdkRetry` | in R, `origin: frameworkRetry`, from a producer whose name starts with `xping-sdk-` (Spec 001 §3.1: `xping-sdk-dotnet`) | in order |
 
 The table's order is the **strength order** (the breakdown's: capture, CI re-runs, framework retries, SDK attempts; a second run in the same job sits with the CI re-runs, as both rerun the whole step). Within one source, a re-run before the failure attempt counts like one after it: an earlier pass in the same job is still a pass on this commit.
 
 Per source: `attempts`, `passed`, `failed`, and `sameFailure` (failed re-runs with the same failure as the failure attempt; 0 when it has no signature). From these:
 
-- **Passed in order**: some `ciRerun`, `jobRerun`, `frameworkRetry` or `sdkRetry` re-run passed.
-- **Passed alone**: some `capture` re-run passed.
+- **Passed in order**: some `ciRerun`, `jobRerun`, `frameworkRetry` or `sdkRetry` re-run passed; or `capture` re-runs both passed and failed. A test that fails when run alone isn't explained by test order, so a mixed `capture` result is plain flakiness.
+- **Passed alone**: `capture` re-runs passed, none failed, and nothing passed in order.
 - **Failed every re-run**: at least one re-run, and none passed.
 - **Not captured**: the test has no `capture` re-run, but its environment has some (`capture` ran and passed it over, for example at its cap, Spec 080).
 
-The decisive source of each is the first in strength order that has the event (a pass in order, a pass alone, a re-run).
+The decisive source of each is the first in strength order that has the event (a pass in order, a pass alone, a re-run). For a mixed `capture` result it is `capture`.
 
 ## 6. History
 
@@ -111,7 +111,7 @@ XP005 cites one baseline, never combined (Spec 025 §6.2): the failing execution
 2. **Another environment**: otherwise, the candidates are `Baselines.ForDeclaration([IdentityKeys.DeclarationKey(Key)])` with `TestKey` equal to `Key` (ordinal) and `Target` equal to the test's target, or any target when the test has none. The own baseline is among them when it exists. Spec 030 §7.2's rule picks one, with groups read as baselines:
    - **Clean**: every candidate, with a confidence or not, has 0 first-attempt failures. Cite the one with a confidence and the most `Runs`; none has a confidence: nothing is cited.
    - **Failing**: some candidate with a confidence has first-attempt failures. Cite the one, among those with a confidence, with the most first-attempt failures, then the highest first-attempt rate.
-   - **Unclear**: only candidates below the floor have failures. Nothing is cited; the message says the environments disagree (§10.3).
+   - **Unclear**: only candidates below the floor have failures. Nothing is cited. When some candidate has a confidence (and is clean), the message says the environments disagree; otherwise it says there is too little history (§10.3).
    - Ties go to environment key, then target (absent first), ordinal.
    The cited one has `ownEnvironment: false`, and the message says so (§10.3).
 3. Nothing cited: no history evidence. The verdict reads as if there were no history.
@@ -219,7 +219,7 @@ Numbers as Spec 025 §8.4. Type names through `FindingText.Name`, paths through 
 | `changeLink` | `diff` | `linked` is `true` | `link`, `change`?, `type`?, `paths` |
 | `failureHistory` | `history` | a baseline is cited (§6.1) | Spec 025 §8.1, plus `environmentKey`, `target`?, `ownEnvironment` |
 | `recentFailures` | `history` | verdict `mainBroken` | Spec 025 §8.2, plus `environmentKey`, `target`?, `ownEnvironment` |
-| `signatureHistory` | `history` | comparable (§6.3) | `matches`, `failuresWithSignature`, `failures`, `window`, `environmentKey`, `target`? |
+| `signatureHistory` | `history` | comparable (§6.3) | `matches`, `failuresWithSignature`, `failures`, `window`, `environmentKey`, `target`?, `ownEnvironment` |
 | `triageVerdict` | `verdict` | always | `verdict`, `reason`, `source`, `linked`? |
 
 - `testFailed` reads `failure.signature.exceptionType` and `site`, falling back to `failure.exceptionType` and `failure.site`; `signature` is the hash, `signatureQuality` its `quality`. Never `message` or `stackTrace` (Spec 007 §2). `attempt` is the assembled `Number`; `runAttempt` is R; `assembly` only for a group of more than one test.
@@ -241,7 +241,7 @@ Numbers as Spec 025 §8.4. Type names through `FindingText.Name`, paths through 
 
 ### 10.3 Message
 
-One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history>` is Spec 025 §8.1's first clause without its final period ("23 of 376 runs on `main` failed first time (6.1 %)"). `<rate>` is the lifetime first-attempt rate. `<retry>` by decisive source: `ciRerun` "another CI run attempt", `jobRerun` "another run in this job", `frameworkRetry` "a framework retry", `sdkRetry` "a retry". `<runs>` is the lifetime `Runs`; `<n>` is the trailing final failures (`mainBroken`) or 1 plus the re-runs (`failedEveryRerun`).
+One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history>` is Spec 025 §8.1's first clause without its final period ("23 of 376 runs on `main` failed first time (6.1 %)"). `<rate>` is the lifetime first-attempt rate. `<retry>` by decisive source: `capture` "a re-run by `xping capture`", `ciRerun` "another CI run attempt", `jobRerun` "another run in this job", `frameworkRetry` "a framework retry", `sdkRetry` "a retry". `<runs>` is the lifetime `Runs`; `<n>` is the trailing final failures (`mainBroken`) or 1 plus the re-runs (`failedEveryRerun`).
 
 | Reason | Message |
 |---|---|
@@ -256,11 +256,11 @@ One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history
 | `flakyOnMain` | ``Flaky on `main` (<rate>)[, same failure as there][, not linked to this change]: re-run.`` (`linked` `false`) |
 | `neverFailsOnMain` | ``Never failed in <runs> runs on `main`[, and this change touches it]: investigate.`` |
 | `failsOnMain` | ``<history>, none passed on retry: investigate.`` when lifetime `FlakyRuns` is 0; else ``<history>, too rare or too long ago to call flaky: investigate.`` |
-| `noEvidence` | ``Not enough evidence: no re-run on this commit and no history on `main`; run the tests through `xping capture`.`` Not captured: ``Not enough evidence: `xping capture` didn't re-run it, and there is no history on `main`.`` "too little history on `main`" when candidates existed but all were below the floor; "history on `main` that disagrees across environments" in §6.1's Unclear case; "no history for this name" for a shared group (§4.2); "no history" without `on `main`` when `Baselines` is null. |
+| `noEvidence` | ``Not enough evidence: no re-run on this commit and no history on `main`; run the tests through `xping capture`.`` Not captured: ``Not enough evidence: `xping capture` didn't re-run it, and there is no history on `main`.`` "too little history on `main`" when candidates existed but none had a confidence; "history on `main` that disagrees across environments" in §6.1's Unclear case when a clean candidate had a confidence; "no history for this name" for a shared group (§4.2); "no history" without `on `main`` when `Baselines` is null. |
 
 When a history item is cited and the message uses it (rows 2, 4, 6, 8–11), a suffix goes before the final period: ` (low confidence)` when `historyConfidence.level` is `low`, ` (history from another environment)` when `ownEnvironment` is `false`, both as ` (low confidence; history from another environment)`. "This change touches it" means `linked` is `true`.
 
-`FindingText.Sentence` cuts at 200; the bracketed parts are short enough that it never needs to.
+`FindingText.Sentence` cuts at 200. With a normal branch name nothing is cut; a branch name near 80 code units can lose the suffix (Spec 004 §4.3), which `data` still holds.
 
 Examples:
 
@@ -287,14 +287,15 @@ If XP005 throws with history, Spec 018 §3.4 runs it again without.
 
 ## 13. Fixtures
 
-### 13.1 Capture sessions (`samples/triage/`)
+### 13.1 Result fixtures (`samples/triage/`)
 
-Session files (Spec 001 v1), one folder per case, read through `ResultReader` and `RunAssembler` (Spec 023), so the fixtures pass the real assembly:
+One folder per case: session JSON (Spec 001 v1) for `capture` attempts, TRX and JUnit reports where the case is about an importer. Read through `ResultReader` and `RunAssembler` (Spec 023), so the fixtures pass the real import and assembly:
 
 | Fixture | Content | Expected without history |
 |---|---|---|
-| `capture-passed` | An `initial` TRX session where `CheckoutTests.Applies_Voucher` fails, and one `xpingRerun` session where it passes | `orderDependent`, `passedAlone`, source `capture` |
+| `capture-passed` | An `initial` session where `CheckoutTests.Applies_Voucher` fails, and one `xpingRerun` session where it passes | `orderDependent`, `passedAlone`, source `capture` |
 | `capture-failed` | `initial` fails, two `xpingRerun` sessions fail, all three with the same signature | `investigate`, `failedEveryRerun`, ``Failed all 3 runs on this commit, the same way: investigate.`` |
+| `capture-mixed` | `initial` fails; `xpingRerun` sessions fail, then pass | `rerun`, `passedOnRerun`, source `capture` |
 | `capture-skipped` | Two tests fail; only the first has an `xpingRerun` session (`capture`'s cap) | the second: `noEvidence`, the "didn't re-run it" message |
 | `framework-retry` | A JUnit Surefire report: one test fails, a `rerunFailure` child fails, `flakyFailure` children on another test that passed | the first: `failedEveryRerun`, source `frameworkRetry`; the second: no finding |
 | `two-assemblies` | Two TRX files for two projects, one FQN; first one fails, then both fail | one failing: shared, no history, `noEvidence`; both failing: `insufficientEvidence`, `indistinct` |
@@ -331,11 +332,11 @@ Built in code: sessions with every origin, producer, run attempt and outcome; `I
 
 - Failing: `ALastStepAttemptFailureFails` / `AFrameworkRescueIsNoFinding` / `ACapturePassStillFails` / `AnEarlierCiFailureThatPassedInRIsNoFinding` / `NoneOutcomesAreIgnored` / `TimeoutsFail` / `OneFindingPerEnvironmentAndTarget`
 - Ambiguous: `IndistinctAttemptsGiveIndistinct` / `TwoFailingAssembliesWithOneKeyAreIndistinct` / `OneFailingAssemblyKeepsItsReRunsButNoHistory` / `ARescuedAssemblyBesideAPassingOneIsNoFinding` / `AnIndistinctGroupHasOneTestFailedPerFailingTest` / `AnIndistinctGroupCitesNoHistory`
-- Re-runs: `ACollidedEarlierAttemptIsNoReRun` / `ASecondInitialInTheJobIsAJobRerun` / `SourcesFollowOriginRunAttemptAndProducer` / `SourcesAreInStrengthOrder` / `AnEarlierPassInTheJobCounts` / `SameFailureNeedsASignature` / `NotCapturedNeedsCaptureElsewhere`
+- Re-runs: `AMixedCaptureResultIsFlaky` / `UnsignedFailuresOfOneOutcomeAreTheSame` / `CapturesFirstRunRetriesAreFrameworkRetries` / `ACollidedEarlierAttemptIsNoReRun` / `ASecondInitialInTheJobIsAJobRerun` / `SourcesFollowOriginRunAttemptAndProducer` / `SourcesAreInStrengthOrder` / `AnEarlierPassInTheJobCounts` / `SameFailureNeedsASignature` / `NotCapturedNeedsCaptureElsewhere`
 - History: `TheOwnEnvironmentWins` / `ALocalRunCitesACiEnvironment` / `AFailingEnvironmentIsNeverHiddenByACleanOne` / `BelowTheFloorFailuresCiteNothing` / `AMissingTargetMatchesAnyTarget` / `FlakyNeedsTheRateAndARecentRecovery` / `TrailingFinalFailuresAreMainBroken` / `OldFinalFailuresAreFailsOnMain` / `SignaturesCompareOnlyWhenComparable`
 - Link: `AChangedTestIsLinked` / `AChangedClassIsLinked` / `AnUnchangedTestInAChangedFileIsLinked` / `ASourceFileInTheDiffIsLinked` / `ATestClassNameMatchesAProductionFile` (`FeeCalculatorTests`, `FeeCalculatorTest`, `FeeCalculatorSpec`; not `FeeCalculatorTestsHelper`, not `Tests`) / `TheNameMatchNeverOverrulesTheFlag` / `AnUnknownFlagIsNoLink` / `MissingInputsLeaveTheLinkUnknown` / `TheLinkDoesNotDependOnChangeOrder`
 - Verdict: one test per row of §8, plus `ThisCommitBeatsHistory` / `APassInOrderBeatsAPassAlone` / `NewlyFlakyNeedsMediumConfidence` / `MainBrokenBeatsFailedEveryRerun` / `TheLinkMattersOnlyForFlakyOnMain` / `EveryVerdictNamesItsSource`
-- Finding: `TheSubjectIsTheFailureAttempt` / `TheLocationFallsBackToTheTestChange` / `AJUnitTestWithoutAFileHasNoLocation` / `HistoryConfidenceIsTheWeakest` / `EvidenceIsInTheDocumentedOrder` / `MessagesMatchTheExamples` (every §10.3 example) / `NoTextQuotesAFailureMessage` (a session whose `message` and `stackTrace` hold a unique token: no evidence `text`, `data` value or message contains it) / `LocalAndCiFindingsDifferInId`
+- Finding: `TheSubjectIsTheFailureAttempt` / `TheLocationFallsBackToTheTestChange` / `AJUnitTestWithoutAFileHasNoLocation` / `HistoryConfidenceIsTheWeakest` / `EvidenceIsInTheDocumentedOrder` / `MessagesMatchTheExamples` (every §10.3 example) / `ALongBranchNameCutsOnlyTheSuffix` / `NoTextQuotesAFailureMessage` (a session whose `message` and `stackTrace` hold a unique token: no evidence `text`, `data` value or message contains it) / `LocalAndCiFindingsDifferInId`
 - Problem 3: §13.2 and its variants; `TheCaptureFixturesGiveTheirVerdicts` (§13.1).
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic` and `AssertHistoryInvariant` over every §13 fixture and unit case. `AssertDeterministic` is the breakdown's restored determinism test: sessions shuffled, assembled again, same findings.
 - `Xping.Core.Tests`: `RuleCatalogTests` unchanged (XP005's row stays). `Xping.Cli.Tests`: `TheRuleListMatchesTheCatalog` covers the new entry.
@@ -377,6 +378,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Another environment's history can mislead.** A Windows-only flake cited for a Linux failure. The message says the history is from another environment, and the pick favours the failing one.
 - **Lifetime counts are old**, as Spec 030 §16. The window condition (§6.2) keeps stopped flakiness out of `rerun`.
 - **Mass failures** give one finding per test (§12). Reporters cap.
+- **Two test steps over one test.** A job that runs the tests twice, failing in the first step and passing in the second, gets no finding: §4.1 reads the last step attempt, and Spec 023 can't tell two steps from MTP's retry extension (both one `initial` session per attempt). The job is red with no verdict for that test. Accepted: XP005 is information only, and a pass afterwards is evidence of flakiness anyway.
 - **A signature version bump** makes history stop matching until new runs build up (Spec 001 §4). Comparisons become "not comparable", never "new".
 - **The 30-run bar for `newlyFlaky`** may be low for a 1 % flake: 0 in 30 runs bounds the rate only below 10 %. Spec 065 can raise it to `high`.
 
@@ -389,7 +391,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **"A test with final failures on main → main is broken"** (breakdown). Read as Spec 025 §5.2's trailing final failures. Older final failures give `failsOnMain` (§6.2).
 - **Spec 004 §4.1** folded only `indistinct` executions. Two assemblies sharing one key fold too (§4.2); updated. Spec 004 §4.3's example message now matches §10.3.
 - **Spec 007's Problem 3 golden** gains the reasons, `changeLink` and `ownEnvironment: false`.
-- **Breakdown dependencies** listed 004, 025, 060, 024, 080, optional 082 and 017. Now 001, 002, 004, 017, 018, 019, 023, 024, 025; 080 and 082 produce evidence but aren't needed to build it. **Complexity** L → M: no engine to adapt.
+- **Breakdown dependencies** listed 004, 025, 060, 024, 080, optional 082 and 017. Now 001, 002, 004, 017, 018, 019, 020, 021 (fixtures), 023, 024, 025; 080 and 082 produce evidence but aren't needed to build it. **Complexity** L → M: no engine to adapt.
 
 ## 19. Implementation phases
 
@@ -397,7 +399,7 @@ Built on `feat/spec-032-xp005-failure-triage` off `main`, one branch per phase (
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Results and diff | `1-results` | §3–§5, §7, §8 rows 1, 3, 5, 7, 12, §9, §10 without history items; the `CheckRules` line; §13.1, §13.3. | Failing, ambiguous, re-runs, link, the verdict rows above, finding; the harness. | Spec 023 phase 1 (`TestRun`, `RunAssembler`); Spec 018 phases 1–2. |
+| 1. Results and diff | `1-results` | §3–§5, §7, §8 rows 1, 3, 5, 7, 12, §9, §10 without history items; the `CheckRules` line; §13.1, §13.3. | Failing, ambiguous, re-runs, link, the verdict rows above, finding; the harness. | Spec 023 phases 1–2 (`TestRun`, `RunAssembler`, `ResultReader`); Specs 020 and 021 (importers for §13.1); Spec 018 phases 1–2. |
 | 2. History | `2-history` | §6, §8 rows 2, 4, 6, 8–11, the history items and message parts, §11; §13.2. | History, the remaining verdict rows, Problem 3; the harness with history. | 1; Spec 025 phases 1–2. |
 
 Phase 1 needs no history and no analyzer: it runs on sessions and hand-built `TestChange`s. Phase 2 carries the Problem 3 acceptance case.
