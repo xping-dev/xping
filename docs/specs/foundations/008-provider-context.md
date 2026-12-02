@@ -239,7 +239,7 @@ public static class ProviderStamping
 - `Environment` is Spec 024's `EnvironmentCapture.Capture` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
 - The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
   - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
-  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` replaces only the key (`keySource: override`) on either: it is explicit, and the runner and job facts stay those of the job that ran the tests.
+  - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX) and for sessions without one. `--env` sets only the matrix leg, and so the key (`keySource: override`, Spec 024 §7), on either: it is explicit, and the runner class and job name stay those of the job that ran the tests.
   - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.
 
@@ -297,7 +297,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 | `Xping.Core/Runs/RunEvent.cs` | §3.2, if Spec 007 hasn't added it yet (Spec 007 §3.2 owns the type). |
 | Secret patterns | §7's token shapes go into `Xping.Core/Diagnostics/SecretScrubber` (Spec 007 §12), or into today's `Redaction` patterns if 007 isn't in `main` yet, and 007 moves them. |
 | `tests/Shared/CiVariables.cs`, `tests/Xping.Cli.Tests`, `tests/Xping.Cli.IntegrationTests/XpingProcess.cs` | Empty fake environment by default; strip provider variables from child processes (§13). |
-| `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` replaces only the key. Spec 001's stamping tests updated. |
+| `Xping.Session/Models/Builders` or `Xping.Evidence/SessionStamping.cs`, `IEvidenceImporter.cs` docs | §9: a file's `environment` wins whole; `--env` sets only the leg and the key. Spec 001's stamping tests updated. |
 | `Xping.Cli/Commands/CommonOptions.cs` + the commands in §8 | `--provider`. The commands stay `NotImplemented`; they parse the option. |
 | `samples/providers/<provider>/` | Env fixtures (`*.env`, `KEY=value` lines) and GitHub event files for every row of §13. |
 
@@ -335,7 +335,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 |---|---|
 | Adapter selection | Auto-detect from env; `--provider` forces one or `none`. Several active is an error, never a silent pick (§8). |
 | How tokens are passed | Env only, fixed names per provider (`XPING_HISTORY_TOKEN`, `XPING_GITLAB_TOKEN` decided 2026-12-01), never in the context, registered with `Redaction` on read (§7). |
-| Environment on stamping | The file's wins whole when it has one; the context's only for formats without one; `--env` replaces only the key on either (§9). |
+| Environment on stamping | The file's wins whole when it has one; the context's only for formats without one; `--env` sets only the leg and the key on either (§9, Spec 024 §7). |
 | Event kinds | Seven values incl. merge queue and `workflow_run`; local is "no context" (§3.2). |
 | Fields only the API knows | Separate, opt-in per command, failures are warnings (§6). Reading the context stays pure and testable. |
 | Missing `ServerUrl` | Still a CI context, with XPD020; never local (§8). |
@@ -345,7 +345,7 @@ Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over 
 | Commit messages | Spec 011 (git), not the provider. |
 | "Final" adapter shape | Only what this spec builds. Later specs add their members (§8). |
 | Token scopes | Not probed. A capability says what will be tried; a 401/403 is a warning (§5). |
-| OS, architecture, CPUs | From the process, not provider variables: Xping runs in the job it describes. |
+| OS, architecture, CPUs | OS and architecture from provider variables where they exist, else the process; CPUs from the process (changed by Spec 024 §4.1, so the SDK in an emulated test host and the CLI agree). |
 | Spec 059 | Folded in as phase 2. Moving the old detectors and then rewriting them would touch the same code twice. |
 
 ## 15. Risks
