@@ -173,7 +173,7 @@ So `GitLabAdapter.CreateApi` returns `NoProviderApi`, `ApiLookups` is `NotNeeded
 
 ## 7. Requests
 
-No lookups (§5), so the GitLab API clients are Spec 035's note client and Spec 054's backfill source (with Spec 052 §7.4's client, not this one), with Spec 035 §9.3's timeouts, retries (never a create on a transient failure) and no redirects. This spec adds to `GitLabApi.Request`, shared by both:
+No lookups (§5), so the GitLab API clients are Spec 035's note client, with Spec 035 §9.3's timeouts, retries (never a create on a transient failure) and no redirects, and Spec 054's backfill source, with Spec 052 §7.2 and §7.4's timeouts, retries and no redirects. This spec adds to `GitLabApi.Request`, whose headers both share:
 
 - **`User-Agent: xping/<informational version>`**, as on GitHub and Azure DevOps, so an admin can tell Xping's calls apart in the instance's logs. GitLab doesn't require it.
 - **The token stays in `PRIVATE-TOKEN`.** GitLab documents it for personal, project and group access tokens on every supported version, and it is what the client sends today. `Authorization: Bearer` works too, but an authenticating proxy in front of a self-managed instance may own that header. Git gets the token as `Basic oauth2:<token>` (Spec 026 §4.2); the API and git forms differ by GitLab's design, not by choice.
