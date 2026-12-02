@@ -1,7 +1,7 @@
 ---
 spec: "019"
 status: ready
-depends_on: ["003", "004", "005", "007"]
+depends_on: ["003", "004", "005", "007", "046"]
 ---
 
 # Spec 019: Policy & Suppressions
@@ -41,7 +41,8 @@ public static class PolicyEngine
     // §5. The rules the engine (Spec 018 §3.2) doesn't run.
     public static IReadOnlySet<string> OffRuleIds(ConfigSides sides);
 
-    // §6.1, phase 2. Rules inline comments can't reach (XP005, XP010); Spec 037's SARIF help reads it.
+    // §6.1, phase 2. Rules inline comments can't reach (XP005, XP010).
+    // Derived from the catalog: the rules whose RuleDescriptor.InlineSuppressible is false (Spec 046 §3.1).
     public static IReadOnlySet<string> InlineUnreachableRuleIds { get; }
 
     // §4–§7. Pure: no IO, no clock, no environment.
@@ -145,7 +146,7 @@ How a finding reaches its version: `TestSubject` gains `Version` (§11), set by 
 
 - **Results findings** (XP005) have no subject version: inline comments never apply to them. A config `test` suppression does (Spec 005 §6.2). XP005 is `info` and never gates, so this only affects noise.
 - **File findings** (XP009 on a snapshot, XP010) have no test: only a config `path` suppression applies (Spec 005 §6.2).
-- So a comment naming XP005 or XP010 can never suppress anything; it gets XPD032 (§6.5) rather than failing silently. `PolicyEngine` keeps the two IDs in one list, `InlineUnreachableRuleIds` (§3). XP009 is not in it: on a test it is a facts finding.
+- So a comment naming XP005 or XP010 can never suppress anything; it gets XPD032 (§6.5) rather than failing silently. `PolicyEngine` keeps the two IDs in one list, `InlineUnreachableRuleIds` (§3), derived from `RuleDescriptor.InlineSuppressible` (Spec 046 §3.1) so the rule pages say the same. XP009 is not in it: on a test it is a facts finding.
 - **A comment naming several rules** applies to each named rule. Rule IDs the catalog doesn't know are ignored (§6.5); the known ones still apply.
 
 The reported suppression (Spec 007 §4.3): `source: inline`, `rules` the catalog rule IDs the comment names (distinct, sorted; unknown IDs left out, as §6.5 ignores them), `reason` (§6.6), `file` the version's `Path`, `line` the comment's span line. No `test` or `path`.
@@ -184,7 +185,7 @@ Config errors stop the check (exit 2). A bad inline comment doesn't: it is a war
 |---|---|
 | No reason | `` `xping:ignore` has no reason, so it suppresses nothing; add one after ':' `` |
 | A rule ID the catalog doesn't know | `` `xping:ignore` names XP099, which this Xping doesn't know; that ID is ignored `` (the first unknown ID) |
-| A rule inline comments can't reach (§6.1) | `` `xping:ignore` can't suppress XP005: its findings aren't tied to a test's source; add a `test` entry to `.xping.yml` `` (XP010: `` … not tied to a test; add a `path` entry … ``) |
+| A rule inline comments can't reach (§6.1) | `` `xping:ignore` can't suppress XP005: its findings aren't tied to a test's source; add a `test` entry to `.xping.yml` `` (XP010: the same with `path`). One text for every such rule; the key is the descriptor's `SuggestedSuppressionKey` (Spec 046 §3.1), not chosen by ID. |
 
 Which comments are checked: only comments on **head** versions in `testChanges` (a deleted test's base comments are never read, §6.1), and of those, the ones that are **new in the change** (no paired base version has a comment naming the same rule IDs, as a set; the reason doesn't matter, as for the suppression key of Spec 005 §6.2), or that name the rule of a finding whose subject version carries them and that resolves above `off` (§4.2). A comment on a rule policy has turned off there can't matter, so it isn't reported. An old, untouched broken comment in a file the PR edits isn't reported on every PR; one that would have mattered is. Each comment is reported once, by path and span: the versions of a merge share one `New`.
 
@@ -297,6 +298,6 @@ Built on `feat/spec-019-policy` off `main`, one branch per phase (`phase/spec-01
 | Phase | Branch suffix | Covers | Tests from §9 | Depends on |
 |---|---|---|---|---|
 | 1. Levels | `1-levels` | §3, §4, §5, §7, §8: `PolicyEngine` without suppressions, `AuthorshipVerdict`. | Resolution, agents, sides, ceiling and off, locked, off set, summary, invariants, exit codes. | Spec 007 phase 1 |
-| 2. Suppressions | `2-suppressions` | §6, §10: `TestSubject.Version`, inline and config suppressions, `addedInChange`, XPD032. | Inline, config, order and marking, XPD032 scope; `HistoryNeverChangesALevel` extended to suppressions. | 1 |
+| 2. Suppressions | `2-suppressions` | §6, §10: `TestSubject.Version`, inline and config suppressions, `addedInChange`, XPD032. | Inline, config, order and marking, XPD032 scope; `HistoryNeverChangesALevel` extended to suppressions. | 1; Spec 046 phase 1 (`InlineSuppressible`, `SuggestedSuppressionKey`) |
 
 Phase 1 is what Spec 018 needs to receive the off set, and what the first rule needs to reach an exit code.

@@ -452,6 +452,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 058:** the task installs only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps. Breakdown entry updated.
 - **Spec 024 §7:** the shard-dimension rule is §7.7 here.
 - **Spec 080:** `init` passes `--results` with the capture folder to fan-in jobs (§7.1); Spec 080 fixes the folder and pattern.
+- **Specs 036, 038 (via Spec 046):** `docs/reference/ci.md` also says: on Azure DevOps with `failOnStderr: true`, use `--output` with `--format json` (Spec 036 §15); one `check` per GitLab job (Spec 036 §15); matrix legs use a fan-in `check` or `--no-comment` on all legs but one (Spec 038).
 
 ## 16. Decisions
 

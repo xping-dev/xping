@@ -790,7 +790,7 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - Detailed spec: [`core/019-policy-and-suppressions.md`](core/019-policy-and-suppressions.md). `PolicyEngine` in `Xping.Core/Policy`: `OffRuleIds(sides)` for the engine (safe, not exact: every override counts, even one a later override hides), `Resolve(findings, sides, hasDiffBase, testChanges, authorship)` after it. Each policy side resolves with its own overlay, the stricter side wins, then the ceiling; `off` findings are dropped. Suppressions: inline first (head version only, through a new `TestSubject.Version`; never on results or file findings, never a deleted test's base comment), then config in head's order; first match is reported. `addedInChange` marks suppressions the change brought in (a reasonless base comment counts as new; a merge is new unless every old test had it). Reasons are cleaned (control and format characters) before the "has a reason" check and capped at 500 code units. A bad inline comment (no reason, unknown rule ID, or XP005/XP010, which inline comments can't reach) is XPD032 (warning), reported only when new or when it would have mattered. `applied: agent` needs an agent run and an overlay on either side. Authorship comes in as `AuthorshipVerdict` (`Unknown` until Spec 050).
 
 ### Dependencies
-003, 004, 005, 007.
+003, 004, 005, 007; 046 phase 1 for phase 2 (`InlineSuppressible`, `SuggestedSuppressionKey`).
 
 ### Architectural decisions
 - Suppression scope (test, file, path): keyed on rule ID plus test or path (Q19), never on the finding ID, so line moves don't matter. Inline suppressions apply to the whole test (Spec 003 §7).
@@ -1429,7 +1429,7 @@ Show results on the CI run or MR page without a write token, so they are visible
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
   - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), written on every MR pipeline except for an error result. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
 - In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), written only with `--output` (Spec 034 §10): otherwise stdout already carries the text report, or must carry only the JSON. Its body is Spec 034's `TextReport.Write`.
-- In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short; it links the rule page once Spec 046 has a URL. The full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
+- In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short; it links the rule page (`RuleCatalog.HelpUri`, Spec 046). The full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 - Starting point: the Markdown dialects and `MarkdownText` (escaping, mention and link neutralization) in `Xping.Reporters/Markdown`, from Spec 035 §7 and §11.
 - Detailed spec: [`user-facing/036-ci-summary-reporter.md`](user-facing/036-ci-summary-reporter.md). `JobSummaryReporter` runs in the `posting` stage after the comment. GitHub and Azure DevOps get Spec 035's body (same builder, moved to an internal `MarkdownReport`), without the marker, naming the PR, always written (clean and error too). Targets come from env through `ICiProviderAdapter.ReadSummaryTarget`: `GITHUB_STEP_SUMMARY` (appended), `AGENT_TEMPDIRECTORY/xping/<pid>/Xping.md` with `##vso[task.uploadsummary]` on stdout (stderr when stdout is JSON), `CI_PROJECT_DIR/xping-code-quality.json`. Code Quality, on MR pipelines only: one entry per finding with a location (none on error, `[]` when clean), suppressed left out, `fingerprint` = finding ID, description as plain text with mentions broken. The log section is written after the `--format` reporter, collapsed on every provider. `TerminalText.Printable` breaks `##[`, `##vso[` and a leading `::` in every value, and every stderr line goes through one printer; the JSON writer writes `##` as `\u0023\u0023`. A write failure is XPD051 `SummaryNotWritten` (warning).
@@ -1466,10 +1466,10 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 ### Scope
 - In: SARIF 2.1.0 with rule metadata from the registry (slug as `name`, category in `properties.tags`, Q19), locations, suppressions as SARIF suppressions.
 - Out: uploading. The workflow uploads with the provider's own step (`github/codeql-action/upload-sarif`, GitLab `artifacts:reports:sarif`); the CLI, the Action (056) and the GitLab component (057) don't.
-- Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` and `fullDescription` = title, `help` = a suppression sentence until Spec 046). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.primaryLocationLineHash` and `xpingFindingId/v1` = finding ID. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings are `note` and carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced, and messages have `\`, `[`, `]` escaped (no SARIF embedded links) and braces doubled; the primary region is one line so PR annotations can show; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `record --sarif <file>` writes an empty log on the default branch as the base analysis (Spec 040). `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
+- Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` = title; `fullDescription` = Spec 046's `Summary`, `help` = summary and a suppression sentence, `help.markdown` from the rule's guide, `helpUri`). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.primaryLocationLineHash` and `xpingFindingId/v1` = finding ID. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings are `note` and carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced, and messages have `\`, `[`, `]` escaped (no SARIF embedded links) and braces doubled; the primary region is one line so PR annotations can show; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `record --sarif <file>` writes an empty log on the default branch as the base analysis (Spec 040). `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
 
 ### Dependencies
-007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 enriches the rule metadata later but doesn't block.
+007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 (`Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, guides, `HelpUri`).
 
 ### Complexity
 S
@@ -1722,9 +1722,15 @@ Rule pages (XP001…), `.xping.yml` reference and command reference generated fr
 
 ### Scope
 - In: rule metadata (ID, slug, category, title, rationale, examples, suppression) in code; rule pages and the index grouped by category (Q19); diagnostics (`XPDnnn`) listed on their own page; generator writes `docs/reference/rules/*.md`, `config.md`, `commands.md`; a test fails when generated docs are stale.
+- Detailed spec: [`user-facing/046-reference-docs.md`](user-facing/046-reference-docs.md). Generated: `rules/index.md` and `rules/xpNNN.md` (from `RuleCatalog` and a Markdown guide per rule), `config.md` (from `schema/config.schema.json` and `samples/config/full.xping.yml`), `commands.md` (from the System.CommandLine tree, not `--help` text). Hand-written, with their existing sync tests: `exit-codes.md`, `diagnostics.md`; also `sarif.md`, `ci.md`, `history.md`. No generated pages for the data schemas in v1. `RuleDescriptor` gains `Summary` (plain, ≤ 200 characters), `InlineSuppressible` (`PolicyEngine.InlineUnreachableRuleIds` derives from it) and `SuggestedSuppressionKey` (`test`/`path`, advice for docs and messages); `RuleCatalog.HelpUri` = `https://docs.xping.io/reference/rules/xpNNN.html`, keyed by ID. Guides (`Xping.Core/Rules/Guides/XPnnn.md`, embedded, five fixed sections) feed the pages and SARIF `help.markdown`. SARIF, the PR comment and Code Quality link `HelpUri`; text and JSON don't. The generator is test code in `Xping.Cli.Tests`: `TheReferenceDocsAreCurrent` compares byte for byte in `dotnet test`, the explicit `RegenerateReferenceDocs` rewrites. Pages carry a marker line, no version or date. `xping-dev/docs` imports `docs/reference/rules/` to `reference/rules/` (one PR there).
 
 ### Dependencies
-004, 005, CLI commands.
+004, 005. The command page follows the CLI tree as commands are built; it blocks nothing.
+
+### Architectural decisions
+- Generator in a test project, not a shipped command or a `tools/` project; checked by a test, no `--verify` option.
+- Exit codes and diagnostics stay hand-written: their prose has no reader in code, and their sync tests already run in CI.
+- Rule prose in embedded Markdown guides, not C# strings; shipped so SARIF help works offline.
 
 ### Complexity
 S
@@ -1733,7 +1739,7 @@ S
 - `docs/reference/` generated and checked in CI like `exit-codes.md`.
 
 ### Risks
-- Low.
+- Low. An old binary links the latest rule page (IDs are never reused). Every change to a command, option, rule or config key regenerates pages.
 
 ### Why separate
 Docs tooling, not product behaviour; needed for SARIF rule metadata and PR comment links.
@@ -1859,6 +1865,7 @@ Show reviewers every changed expected value and snapshot, so "the code changed a
   - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
   - Unknown (Spec 018 flag `changed: null`, e.g. the production file was over the file cap) or no guess: a neutral "Expected value changed: 42.50 → 40.00." Never the "only the test changed" wording.
 - In: info by default; teams can raise it to warn or block in `.xping.yml`.
+- In: update the rule's guide (`Xping.Core/Rules/Guides/XP009.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
 - In: each finding carries the class under test, when there is a guess, as a `classUnderTest` string in its first evidence item's `data`. The PR comment groups by it (Spec 035 §5.3).
 - Out: judging whether the new value is right (no deterministic way).
 
@@ -1896,6 +1903,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
   - Xping's own step, when Xping still runs: `.xping.yml` policy lowered (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
+- In: update the rule's guide (`Xping.Core/Rules/Guides/XP010.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 
 ### Dependencies
@@ -2427,7 +2435,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** every later spec can be built against fixtures.
 
 ### M1 — Engine in Batch Mode (weeks 2–5)
-- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 062.
+- **Specs:** 011, 012, 013, 014, 015, 016, 017, 018, 046 phase 1 (before 019 phase 2), 019, 027, 028, 029 (detection), 030 (detection), 031, 085, 034, 062.
 - **Deliverables:** `xping analyze` over local clones produces findings JSON for XP001–XP004; precision fixtures; text and JSON reporters.
 - **Exit:** batch mode runs on the demo repo and on 3 real OSS repos.
 
@@ -2437,7 +2445,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** precision above the bar for the rules that will default to `warn`. Rules below it ship disabled.
 
 ### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
-- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046, first release `v2.0.0-alpha.1`.
+- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046 phase 2, first release `v2.0.0-alpha.1`.
 - **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions.
 - **Exit:** first external teams running it (kill criterion 2 starts counting).
 

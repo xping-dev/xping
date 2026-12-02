@@ -30,7 +30,7 @@ As Spec 034 §2 (numbers, short SHA, `\n` line ends). Also:
 | Length | Counted in UTF-16 code units, as the budget (§8). |
 | No timing | The body holds no duration and no clock value, so a re-run of the same commit renders the same body and the update is skipped (§9.3). Timing stays in the log and the JSON. |
 | Length of values | Every string from the result is cut at **200** UTF-16 code units, with `…`, never inside a surrogate pair, before it is escaped. `check` writes messages and evidence texts within that already (Spec 004 §4.3); names, paths, reasons, rule IDs and anything from a forged file (Spec 051) may be longer. Hint values are never cut: a hint whose value is over 200 is left out, so hints stay exact or absent (Spec 034 §4.3). |
-| Links | Only the feedback link (§6), a constant. No link is built from a result value: the result holds no server URL, and in Spec 051 it is untrusted. |
+| Links | The feedback link (§6), a constant, and each rule group's page link (§5.3), `RuleCatalog.HelpUri` for a rule ID found in the catalog (Spec 046). No link takes text from the result: the result holds no server URL, and in Spec 051 it is untrusted. |
 | Dialect | GitHub and GitLab render the same GFM body. Azure DevOps differs only in line breaks (§11). |
 
 ## 3. When a comment is written
@@ -131,7 +131,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 | `ExpectationsChanged` | Expectations changed | ℹ️ | findings |
 | `Info` | Info | ℹ️ | findings |
 
-- **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
+- **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. The rule ID links its page: `**[XP001](<url>) <title>**`, with the URL from `RuleCatalog.HelpUri` (Spec 046 §3.3), never from the result; a rule not in the catalog gets no link. If this spec is built before Spec 046 phase 1, no link and a `TODO(spec)`; that phase adds it (Spec 046 §9). `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
 - **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests**`.
 - **Collapsed**: `ExpectationsChanged` and `Info` sit in the dialect's `Details` with summary `Show <n>` under their heading, as do suppressions not added in this change (§5.5). `Blocking`, `Warnings` and `FailingTests` are always open: they are what a reviewer acts on.
 
@@ -322,7 +322,7 @@ The clients copied from the dashboard (migration plan §1.2) change:
 - `MarkdownDialects.For(CiProvider)`: GitHub and GitLab → GFM; Azure DevOps → GFM with `LineBreak()` = `"\n"` (a newline is already a hard break there).
 - `CiProvider` is Session's (Spec 008 §3.1).
 - `ReportEmoji` keeps `Pass` ✅, `Fail` ❌, `Warning` ⚠️ and gains `Info` ℹ️ and `Suppressed` 🔕, mirroring `ReportGlyphs` (Spec 034 §8). `Running` and `Unclear` go.
-- `EscapeCell` and `Link` go: no tables (§7), and the only link is the constant footer, written as is. `PlainTextDialect` goes: it served the Portal.
+- `EscapeCell` and `Link` go: no tables (§7), and the only links are the constant footer and the catalog's rule page URLs, written as is. `PlainTextDialect` goes: it served the Portal.
 - `InlineCode` is replaced by `MarkdownText.Code` (§7), which handles every backtick run, not just one.
 
 ## 12. C# API
@@ -435,7 +435,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` and `CommentPublisher` with the PR from the trusted event; how the comment marks results from the untrusted stage is 051's.
 - The CI-native summary (Spec 036). It reuses `MarkdownText`, the dialects and this body: Spec 036 moves the builder to an internal `MarkdownReport` with a `Comment`/`Summary` medium, and `CommentReport.Render` keeps its bytes.
 - The capability note when no comment is possible (Spec 038, from Spec 008 §5).
-- Links to rule pages (Spec 046 has no URL yet) and to files on the provider (no server URL in the result).
+- Links to files on the provider (no server URL in the result).
 - Inline review comments on lines and GitHub check-run annotations.
 
 ## 17. Risks
