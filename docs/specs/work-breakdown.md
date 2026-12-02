@@ -2123,10 +2123,11 @@ Generic pipeline separate from three very different provider APIs.
 Backfill from ADO test runs.
 
 ### Scope
-- In: list builds on the default branch, read test runs/results, map to sessions.
+- In: list builds on the default branch, read their test runs, attribute each to its job attempt, fetch the published result files.
+- Detailed spec: [`integrations/053-azure-devops-backfill.md`](integrations/053-azure-devops-backfill.md). `AzureDevOpsBackfillSource` in `Xping.Providers.AzureDevOps/Backfill`, built by `AzureDevOpsAdapter.CreateBackfillSource`. Builds: completed, not cancelled, `individualCI`/`batchedCI`/`schedule`/`manual`, on the default branch, of this repository, in the pipeline's project, checked again on the client. Test runs are attributed to a job by their `pipelineReference` (stage, job, leg, attempt), never guessed; the job start and runner name come from the timeline record of that attempt, the job identity from Spec 024's own `ReadJob`. The source downloads the TRX and JUnit files the publish step attached to each test run, not the results API's data: the API cuts stack traces at 1 000 characters and has no binary path, so keys, signatures and targets would differ from `record`'s. Only the collection URI is called; attachments are served there, so no redirect is needed (Spec 052 O1 doesn't block it). No API gives a past job's OS, architecture or image, so every key lacks the runner class and every backfill gives XPD083 (open point O1: a core follow-up to Spec 025). Test runs published without files give nothing (O2). No new diagnostic, exit code, option or config key. Updates Spec 052 §7.2.
 
 ### Dependencies
-052, 048.
+020, 021, 023, 024, 048, 052.
 
 ### Complexity
 M
