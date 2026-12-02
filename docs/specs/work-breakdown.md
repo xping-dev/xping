@@ -1146,12 +1146,15 @@ The headline rule: flag tests that check less than before.
 - In: assertions on subjects that can't be paired fall back to counting per test.
 - Out: moves/renames (handled upstream by Spec 017).
 - Out: "expected value changed, same strength" (`Equal(42.50m, fee)` → `Equal(40.00m, fee)`) and updated snapshot files (`.verified.txt`). That is XP009 (Spec 085, Q17).
+- Detailed spec: [`user-facing/028-xp001-assertion-removed.md`](user-facing/028-xp001-assertion-removed.md). `AssertionRemovedRule` in `Xping.Core/Rules/AssertionRemoved`, and a shared `ChangeGroups` helper (pair, split, merge) that Specs 029–031 reuse. Swallowed and trivial assertions don't count; unrecognized ones count but are never compared. Four evidence signals, one finding per test. No history, no new diagnostic.
 
 ### Dependencies
-003, 004, 017. Facts from 013.
+003, 004, 013, 014 (`timeout.subject`), 017, 018 (rule list, class-under-test flag).
 
 ### Architectural decisions
-- Is "assertions moved to a new helper" a weakening? Proposed: no if the helper is in the same diff and analyzable.
+- Decided: assertions moved to a new helper are not a weakening. Any new helper call on the new side makes the count unknown (Spec 003 §3.3), whether or not the helper is in the diff: facts can't see into it. A level drop next to a new helper call is `medium`, ceiling `info`.
+- Decided: levels compare per root; aspect picks which assertions on the root, with the whole root as fallback. The strongest assertion of each side is compared. A new unrecognized assertion on the root blocks the comparison.
+- Decided: tolerance, precision and call counts fire from 2× looser (`LooserRatio`, tuned by Spec 065); any looser bound fires; a changed exact count is XP009.
 - An `upperBound` on an assertion whose span and `subject.root` equal an `elapsedAssertion` timeout's span and `subject` (Spec 014 §8.4) is XP002's when that timeout is `declared` or `infinite` on both sides: XP001 doesn't report its change. Other bounds in the same call stay XP001's; the assertion still counts for "assertions removed".
 
 ### Complexity
@@ -1164,6 +1167,7 @@ M
 
 ### Risks
 - Main false-positive source; legitimate requirement changes.
+- A do-nothing helper call hides a removal.
 
 ### Why separate
 Each rule is an independent class with a stable ID (pre-spec §3), owned and tuned on its own.
