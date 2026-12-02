@@ -239,7 +239,7 @@ Counts in the title and the summary line always count everything, capped or not.
 
 ### 8.3 Truncation
 
-The body is built in order. The **frame** always goes in: marker, title, summary, header, check notes, suppressions added in this change, footer, plus a 400-unit reserve for the truncation note and the closing `</details>` of a collapsed section. The frame is bounded: every string is cut at 200 units (§2) and its lists are capped (10 notes, 5 signals, 5 added suppressions), so even escaped at the worst rate (`&` → `&amp;` and a joiner, 6×) it stays under 40 000 units. Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
+The body is built in order. The **frame** always goes in: marker, title, summary, header, the relay notice when there is one (Spec 051 §6), check notes, suppressions added in this change, footer, plus a 400-unit reserve for the truncation note and the closing `</details>` of a collapsed section. The frame is bounded: every string is cut at 200 units (§2) and its lists are capped (10 notes, 5 signals, 5 added suppressions), so even escaped at the worst rate (`&` → `&amp;` and a joiner, 6×) it stays under 40 000 units (40 250 with Spec 051's relay notice). Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
 
 When anything was left out, one line goes before the footer:
 
@@ -247,7 +247,7 @@ When anything was left out, one line goes before the footer:
 > Not shown here: 12 findings and 3 suppressed findings (comment size limit). The job log and `--format json` have them all.
 ```
 
-Section headings for sections with nothing shown are left out. A collapsed section that truncation stops inside is closed, so the note and footer never end up hidden in it. A single finding block, with the section, rule group and class headings that come with it, stays under 18 000 units at the worst escaping rate (200-unit strings, at most 10 evidence items). Frame (40 000) + block + reserve (400) is under the budget, so the first finding always fits.
+Section headings for sections with nothing shown are left out. A collapsed section that truncation stops inside is closed, so the note and footer never end up hidden in it. A single finding block, with the section, rule group and class headings that come with it, stays under 18 000 units at the worst escaping rate (200-unit strings, at most 10 evidence items). Frame (40 000, 40 250 with Spec 051's relay notice) + block + reserve (400) is under the budget, so the first finding always fits.
 
 ## 9. Posting
 
@@ -338,8 +338,9 @@ public static class CommentReport
     public const string Marker = "<!-- xping:check -->";
     public const string FeedbackUrl = "https://github.com/xping-dev/xping/discussions";
     public const int BodyBudget = 60_000;
-    public static CommentBody Render(CheckResult result, CiProvider provider);   // §4–§8, pure
+    public static CommentBody Render(CheckResult result, CiProvider provider, CommentRelay? relay);   // §4–§8, pure; check passes null
 }
+public sealed record CommentRelay(string HeadSha);   // Spec 051 §6: the relay notice line in the frame
 ```
 
 `Xping.Reporters/Markdown`: `MarkdownText.Inline`, `MarkdownText.Code`, `MarkdownText.Escape` (§7); the internal dialects (§11).
@@ -432,7 +433,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ### Out of scope
 
-- Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` and `CommentPublisher` with the PR from the trusted event; how the comment marks results from the untrusted stage is 051's.
+- Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` with a `CommentRelay` (a notice line in the frame, Spec 051 §6) and `CommentPublisher` with the PR from the trusted event; it shares §3's table through `CommentPlan` (Spec 051 §4.3).
 - The CI-native summary (Spec 036). It reuses `MarkdownText`, the dialects and this body: Spec 036 moves the builder to an internal `MarkdownReport` with a `Comment`/`Summary` medium, and `CommentReport.Render` keeps its bytes.
 - The capability note when no comment is possible (Spec 038, from Spec 008 §5).
 - Links to files on the provider (no server URL in the result).

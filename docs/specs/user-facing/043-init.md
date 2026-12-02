@@ -143,7 +143,7 @@ The artifact is downloaded into a fresh folder outside the workspace (GitHub `$R
 
 ### 7.2 GitHub
 
-Two new files:
+Two new files (three from Spec 051's phase 3, below):
 
 - `.github/workflows/xping.yml`: `on: pull_request`, `merge_group`, `push` to the default branch. Jobs `test`, `check` (`name: xping check`), `record`.
 - `.github/workflows/xping-compact.yml`: `on: schedule` (§7.5) and `workflow_dispatch`. Job `compact`.
@@ -161,7 +161,7 @@ Details:
 - Every `uses:` is pinned by commit SHA with the version in a comment, from `pins.json` (§7.6).
 - The capture step carries one comment: a matrix job adds `--env` (§7.7).
 
-Fork PRs get a read-only token: `check` writes the step summary, no comment (Q8). SARIF upload is not written: it needs Code Security on private repos and a permission the team grants; `init` prints it as an optional step (§10.4, Spec 037 §10).
+Fork PRs get a read-only token: `check` writes the step summary, no comment (Q8). From Spec 051's phase 3, `xping.yml` gets `name: Xping`, `check` writes `--format json --output "$RUNNER_TEMP/xping-result/check-result.json"`, a step uploads that file as `xping-check-result` on fork PRs only, and a third file, `.github/workflows/xping-comment.yml`, relays it as the comment on `workflow_run` (Spec 051 §7). SARIF upload is not written: it needs Code Security on private repos and a permission the team grants; `init` prints it as an optional step (§10.4, Spec 037 §10).
 
 ### 7.3 GitLab
 

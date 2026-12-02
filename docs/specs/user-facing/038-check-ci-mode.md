@@ -166,7 +166,7 @@ Spec 008 §5 asks for one note per capability that isn't available. `check` uses
 
 | Capability | Note when | Text |
 |---|---|---|
-| `Comment` | not available, `--no-comment` not set, reason `NoToken`, `ForkPullRequest`, `ForkUnknown` or `UnsupportedRepository` | ``No PR comment: GITHUB_TOKEN is not set; the CI summary has the report.`` / ``No PR comment: pull requests from forks get the CI summary only.`` / ``No PR comment: Xping can't tell whether this pull request is from a fork, so it gets the CI summary only.`` / ``No PR comment: comments aren't supported for this repository host.`` |
+| `Comment` | not available, `--no-comment` not set, reason `NoToken`, `ForkPullRequest`, `ForkUnknown` or `UnsupportedRepository` | ``No PR comment: GITHUB_TOKEN is not set; the CI summary has the report.`` / ``No PR comment from this job: it doesn't comment on pull requests from forks; the CI summary has the report.`` / ``No PR comment: Xping can't tell whether this pull request is from a fork, so it gets the CI summary only.`` / ``No PR comment: comments aren't supported for this repository host.`` |
 | `ApiLookups` | a field `check` needs is still `null` after §4.2 and the reason is `NoToken` or `UnsupportedRepository` | ``PR title and description not read: SYSTEM_ACCESSTOKEN is not set.`` / ``Default branch not read: SYSTEM_ACCESSTOKEN is not set.`` For `UnsupportedRepository`: ``…: the provider API isn't supported for this repository host.`` |
 
 - The token's name is the provider's `Tokens.Api` variable (Spec 008 §4): `GITHUB_TOKEN`, `XPING_GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN`; the table shows one of each.
