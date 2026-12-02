@@ -7,8 +7,8 @@ depends_on: ["003", "004", "005", "011", "013", "014", "017", "018", "028", "046
 # Spec 085: Rule XP009 — Expectation Changed
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-085-rule-xp009--expectation-changed) (pre-spec §3, §11 "Legitimate test changes"; Q17, Q19). This file says exactly what to build.
-> Contract: the rule class `ExpectationChangedRule` in `Xping.Core/Rules/ExpectationChanged`, its evidence kinds and messages (§7), and `AssertionPairs` in `Xping.Core/Rules`, the assertion pairing XP001 and XP009 share (§4). Projects: `Xping.Core`, plus one line in `Xping.Cli`; the analyzer side of `resolved` is Spec 014 §8.5's and of `SameContent` Spec 011's. Internal: no public schema. Evidence kinds reach Spec 007's check result, where readers ignore kinds they don't know.
-> No new diagnostic, exit code, config key or package. Two new fields: `expected.resolved`, optional, in the facts (Spec 003 §3.3, §5.2 here), and `SourceFilePair.SameContent`, a `bool` defaulting to `false` (Spec 011 §5, §6 here).
+> Contract: the rule class `ExpectationChangedRule` in `Xping.Core/Rules/ExpectationChanged`, its evidence kinds and messages (§7), and `AssertionPairs` in `Xping.Core/Rules`, the assertion pairing XP001 and XP009 share (§4). Projects: `Xping.Core`, plus one line in `Xping.Cli`; `SameContent` is Spec 011's and the analyzer side of `resolved` Spec 014 §8.5's (§11 says when phase 1 adds them). Internal: no public schema. Evidence kinds reach Spec 007's check result, where readers ignore kinds they don't know.
+> No new diagnostic, exit code, config key or package. Two new fields: `expected.resolved`, optional, in the facts (Spec 003 §3.3, §5.2 here), and `SourceFilePair.SameContent`, a `bool` defaulting to `false`, owned by Spec 011 (§5; §6 here).
 
 ## 1. Summary
 
@@ -69,7 +69,7 @@ internal static class AssertionPairs
 
 One change to Spec 028 §6.1, so a pair is the right one when several assertions share a root: **passes 1 and 3 each run in three rounds**, every round in source order on both sides:
 
-1. also the same level and the same expectation (`SameExpectation`);
+1. also the same level, the same expectation (`SameExpectation`) and equal parameters (every role and value), so an unchanged assertion pairs with itself even when its neighbours differ only in a bound or tolerance;
 2. also the same level;
 3. as the pass states.
 
@@ -90,7 +90,7 @@ Pairs from pass 2 (swallows), 4 (another aspect) and 5 (no root) are XP001's onl
 
 - **expected**: both absent; or both present and
   - both have `resolved`: the two `resolved` are equal (ordinal);
-  - otherwise: the effective values are equal, or the fingerprints are equal.
+  - otherwise: the effective values are equal, or the fingerprints are equal, or neither side has `resolved` and both fingerprints are a single identifier (a renamed local, not comparable).
 - **exactCount**: both absent, or both present with equal values.
 
 Why the two-step rule:
@@ -101,13 +101,14 @@ Why the two-step rule:
 | `want` (resolved `42.5`) → `want` (resolved `40`) | no | Both resolved, values differ: `var want = 42.50m;` became `40.00m`. |
 | `42.5` → `want` (resolved `42.5`) | yes | A literal moved into a local. |
 | `want` (resolved `42.5`) → `want` (not resolved) | yes | Same text; one side can't be read. A comparison XP009 isn't sure of is not made. |
-| `want` → `expected` (neither resolved) | no | Another expression. Not shown (§7.3). |
+| `want` → `expected` (neither resolved, both simple names) | yes | Not comparable: most likely a renamed local, as a renamed subject root is (§8). A comparison XP009 isn't sure of is not made. |
+| `want` → `Quotes.Standard().Fee` (neither resolved) | no | Another expression. Not shown (§7.3). |
 
 ### 5.2 `expected.resolved` (Spec 003 §3.3, new optional field)
 
 The common way to write an expected value is a local: `var expected = 42.50m; … Assert.Equal(expected, fee);`. Its fingerprint is `expected` on both sides (Spec 013 §10.2: locals kept, not resolved, so an unrelated local can't change it), and a change to the initializer would go unseen.
 
-`resolved` closes that gap without changing `fingerprint`: when the expected expression is a simple name or `T.N`, and that name folds through the language's constant lookup to **one literal**, `resolved` is that literal's normalized form (Spec 003 §6.3, §6.4; `true`, `false`, `null` as the keyword). Absent otherwise: a call, an expression with operators, a parameter (a `Theory` value), a name declared in another file, a literal already (`literal: true` needs nothing more).
+`resolved` closes that gap without changing `fingerprint`: when the expected expression is a simple name or `T.N`, and that name folds through the language's constant lookup to **one literal**, `resolved` is that literal's normalized form (Spec 003 §6.3, §6.4; a negated numeric keeps its `-`; `true`, `false`, `null`, `default` as the keyword). Absent otherwise: a call, an expression with operators, a parameter (a `Theory` value), a name declared in another file, a literal already (`literal: true` needs nothing more).
 
 - For C#, Spec 014 §8.5 writes it with Spec 014 §5.2's lookup (it owns the lookup and builds on Spec 013's extractor): a local never written again, a same-file `const` or `readonly` field, a get-only property, at most 8 names. Helper substitution first (Spec 013 §12.2), so `AssertRefund(refund, want)` resolves `want` in the caller.
 - Analyzers without the lookup (tree-sitter, Specs 072–074) leave it absent. XP009 then compares fingerprints only.
@@ -139,7 +140,7 @@ For each `ChangedFile` with `Role: Snapshot`, in path order:
 | `Added` (a new test, or a new case of an old one) | no: nothing was expected before |
 | `Deleted` | no: the test went too (XP003), or the next run fails without it |
 
-- **`SourceFilePair.SameContent`** (Spec 011, new): `true` when both sides exist and their blob ids are equal. `false` otherwise. Snapshot text is not loaded (Spec 011 §7.1), so the blob ids are the only way to tell an exact rename. In local mode a zero head blob id is settled by comparing content (Spec 011 §5), so a stat-dirty or exactly renamed snapshot stays silent there too.
+- **`SourceFilePair.SameContent`** (Spec 011 §5, new): `true` when both sides exist and their blob ids are equal; a working-tree head's id is computed from the disk bytes. `false` otherwise. Snapshot text is not loaded (Spec 011 §7.1), so the blob ids are the only way to tell an exact rename. In local mode a zero head blob id is settled by comparing content (Spec 011 §5), so a stat-dirty or exactly renamed snapshot stays silent there too.
 - **A file finding**, always. A snapshot can't be tied to a `TestChange` reliably: Jest keeps many tests in one `.snap`, and the test's source file is often not in the diff. Subject `{ kind: file, path }` with the head path; ID `FindingIds.ForFile("XP009", path, null)` (Spec 004 §5: no discriminator). Location: the head path, no span; for a rename also the base path, `side: base`, `headPath` set.
 - **Class under test, for grouping only**: the file name's first `.`-separated part, when it ends with one of Spec 016 §9.2's test-class suffixes (`Tests`, `Test`, `Specs`, `Spec`, `Should`, `Fixture`; ordinal, longest first) and is longer than it, without that suffix. Verify's and Snapshooter's default names start with the test class: `FeeCalculatorTests.Calculate_StandardOrder.verified.txt` → `FeeCalculator`. Jest's `cart.test.js.snap` gives none. It only feeds Spec 035's grouping: whether that class changed is unknown (Spec 018 computes the flag per test change), so the message is always neutral.
 - Suppressed only by a config `path` suppression (Spec 019 §6.1: file findings have no inline form).
@@ -182,8 +183,8 @@ The phrase `p` of a change item:
 | `expectedChanged`, not shown | ``expected value of `Assert.Equal(want, fee)` changed`` (the new `text`); for aspect `throws`, ``expected exception of `Assert.Throws<ArgumentException>(…)` changed`` |
 | `exactCountChanged` | ``exact call count on `gateway.Send` changed from 1 to 2`` |
 
-- The aspect picks the noun: `value` (and `calls`) "expected value on", `count` "expected count of", `throws` "expected exception from".
-- A shown value is the **effective value** as normalized (Spec 003 §6.3, §6.4): `42.50m` shows as `42.5`, a string with its quotes (`"EUR"`), `true`/`false`/`null` as keywords. Literal means `literal: true` or `resolved` present. The breakdown's "42.50 → 40.00" was the source text; facts keep only the normalized form, and the source is in the evidence `text`.
+- Shown values: the aspect picks the noun, `value` (and `calls`) "expected value on", `count` "expected count of". A `throws` expectation is a type, never a literal, so it is never shown and always reads "expected exception of `<text>` changed".
+- A shown value is the **effective value** as normalized (Spec 003 §6.3, §6.4): `42.50m` shows as `42.5`, a string with its quotes (`"EUR"`), `true`/`false`/`null`/`default` as keywords. Literal means `literal: true` or `resolved` present. The breakdown's "42.50 → 40.00" was the source text; facts keep only the normalized form, and the source is in the evidence `text`.
 
 The sentence around it, by `Primary.ClassUnderTest` (`P` is `p` capitalized, `S` the ` (and N more)` suffix, `T` the type through `FindingText.Name`):
 
@@ -208,7 +209,7 @@ Nothing new: Spec 034 §4.1 and Spec 035 §5.3 put XP009 at `info` in "Expectati
 | `Assert.Equal(42.50m, fee)` → `fee.Should().Be(40m)` | — | expected value changed (pass 3) |
 | `var want = 42.50m;` → `40.00m;`, `Assert.Equal(want, fee)` kept | — | expected value changed (`resolved`) |
 | `Assert.True(ok)` → `Assert.False(ok)` | — | `true` → `false` |
-| `Throws<InvalidOperationException>` → `Throws<ArgumentException>` | — | expected value changed, not shown |
+| `Throws<InvalidOperationException>` → `Throws<ArgumentException>` | — | expected exception changed, not shown |
 | `Times.Once` → `Times.Exactly(2)` | — | exact count changed |
 | `Assert.Equal(42.50m, fee)` → `Assert.True(fee > 0)` | level dropped | — (levels differ) |
 | `Throws<T>` → `ThrowsAny<Exception>`, `Times.Once` → `Times.AtLeastOnce` | level dropped | — |
@@ -246,7 +247,7 @@ Built in code with Spec 028's facts builder, plus `expected` (`fingerprint`, `li
 
 ### 9.3 New facts fixture
 
-`samples/facts/expected-local-changed`, hand-written, listed in Spec 003 §9 and `samples/README.md`. Two tests in `InvoiceTests`: `var want = 42.50m; … Assert.Equal(want, fee);` → `40.00m` (`fingerprint` `want`, `resolved` `42.5` → `40`); and `private const string Currency = "EUR";` → `"USD"`, `Assert.Equal(Currency, invoice.Currency)` (`resolved` `"EUR"` → `"USD"`). Spec 013 §14.2 checks it against the analyzer.
+`samples/facts/expected-local-changed`, hand-written, listed in Spec 003 §9 and `samples/README.md`. Two tests in `InvoiceTests`: `var want = 42.50m; … Assert.Equal(want, fee);` → `40.00m` (`fingerprint` `want`, `resolved` `42.5` → `40`); and `private const string Currency = "EUR";` → `"USD"`, `Assert.Equal(Currency, invoice.Currency)` (`resolved` `"EUR"` → `"USD"`). Spec 013 §14.2 checks it against the analyzer without `resolved`; Spec 014 §13's `TheAnalyzerReproducesTheResolvedValuesOfEveryFactsFixture` checks `resolved`.
 
 ### 9.4 Batch fixtures (phase 2)
 
@@ -258,7 +259,7 @@ Spec 027 §12's `samples/batch/` gets:
 
 ## 10. Tests
 
-- Pairs (`Xping.Core.Tests/Rules/AssertionPairsTests`): `SameExpectationIsPreferredWithinAPass` / `SameLevelIsPreferredBeforeAnyOther` / `RoundsKeepXP001sCounts` / `AResolvedValueDecidesWhenBothSidesHaveOne` / `ALiteralMovedToAConstantLocalIsTheSame` / `AnUnresolvedSideFallsBackToTheFingerprint` / `ExactCountIsPartOfTheExpectation`
+- Pairs (`Xping.Core.Tests/Rules/AssertionPairsTests`): `SameExpectationAndParametersArePreferredWithinAPass` / `AnUnchangedBoundIsNotPairedWithAChangedNeighbour` / `SameLevelIsPreferredBeforeAnyOther` / `RoundsKeepXP001sCounts` / `AResolvedValueDecidesWhenBothSidesHaveOne` / `ARenamedUnresolvedLocalIsNotAChange` / `ALiteralMovedToAConstantLocalIsTheSame` / `AnUnresolvedSideFallsBackToTheFingerprint` / `ExactCountIsPartOfTheExpectation`
 - Values: `AChangedLiteralFires` / `AChangedConstantLocalFires` / `AChangedConstFieldFires` / `AFlippedConditionFires` / `AChangedExceptionTypeFiresWithoutValues` (``Expected exception of `…` changed.``) / `AChangedExactCountFires` / `ADifferentLibraryAtTheSameLevelIsCompared` (pass 3) / `ALevelDropIsNotXP009` / `ALevelRiseIsNotXP009` / `AnotherAspectIsNotCompared` (pass 4) / `ASwallowedPairIsNotCompared` / `ARootlessPairIsNotCompared` / `BoundsAreNeverXP009` (looser and tighter) / `ALooserToleranceWithAChangedValueFiresBothRules` / `ARemovedAssertionIsNotAChange` / `AnAddedAssertionIsNotAChange` / `OneSideWithoutExpectedIsNotCompared`
 - Groups: `AnUnchangedTestIsNotCompared` / `ADisabledVersionSkipsTheGroup` / `ASplitThatRepeatsTheValueIsSilent` / `ASplitThatChangesTheValueInOnePieceFires` / `AMergeIsComparedAgainstAllItsSources`
 - Snapshots: `AModifiedSnapshotFires` / `AnAddedSnapshotIsSilent` / `ADeletedSnapshotIsSilent` / `AnExactRenameIsSilent` / `ARenameWithChangesFires` / `ASnapshotIsAFileFinding` / `TheClassIsGuessedFromAVerifyFileName` / `AJestSnapshotHasNoClass` / `ASnapshotMessageIsAlwaysNeutral` / `OnlySnapshotRoleFilesAreRead`
@@ -277,8 +278,7 @@ Spec 027 §12's `samples/batch/` gets:
 | `Xping.Core/Rules/AssertionRemoved/` (Spec 028 §5) | The repeated-check key includes `resolved`. |
 | `Xping.Core/Rules/ExpectationChanged/` | New: `ExpectationChangedRule` (`IRule`, descriptor from `RuleCatalog`); internal `ExpectationComparison` (§5), `SnapshotChanges` (§6), `ExpectationChangedText` (§7.3). |
 | `Xping.Core/Facts/AssertionFact.cs`, `FactsJson` | `ExpectedValue.Resolved` (`string?`), written after `literal` (§5.2, Spec 003 §3.3). |
-| `Xping.Core/Facts` (`SourceFilePair`) | `SameContent` (`bool`, default `false`) (§6). Spec 011 sets it from the raw diff's blob ids. |
-| `Xping.Analyzers.CSharp` | Nothing here: Spec 014 §8.5 writes `resolved`; Spec 011 sets `SameContent`. |
+| Owned elsewhere | `SourceFilePair.SameContent` and its computation: Spec 011 (§5, §15). `resolved` in the C# analyzer: Spec 014 §8.5. If either spec is already built when phase 1 starts, phase 1 adds the missing part in that spec's project (`Xping.Core/Changes`, `Xping.Core/Facts`, `Xping.Analyzers.CSharp`), as that spec describes it. |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `ExpectationChangedRule` (Spec 018 §4). |
 | `Xping.Core/Rules/Guides/XP009.md`, `docs/reference/rules/xp009.md` | The guide rewritten from this spec (§1, §5, §6, §8), then the page regenerated (Spec 046 §3.4, §7). |
 | `samples/facts/expected-local-changed`, `samples/README.md` | §9.3. |
@@ -326,7 +326,7 @@ Built on `feat/spec-085-xp009-expectation-changed` off `main`, one branch per ph
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Rule | `1-rule` | §3–§8: `AssertionPairs`, `ExpectedValue.Resolved`, `SourceFilePair.SameContent`, the rule, its texts, the `CheckRules` line, the guide; §9.1–§9.3. | All but §9.4. | Spec 028 phase 1 (`ChangeGroups`, the matcher, the facts builder); Spec 017 phase 1; Spec 018 phases 1–2 (`ClassUnderTest`). |
+| 1. Rule | `1-rule` | §3–§8: `AssertionPairs`, `ExpectedValue.Resolved`, the rule, its texts, the `CheckRules` line, the guide; §9.1–§9.3. | All but §9.4. | Spec 028 phase 1 (`ChangeGroups`, the matcher, the facts builder); Spec 017 phase 1; Spec 018 phases 1–2 (`ClassUnderTest`). |
 | 2. Batch fixtures | `2-batch` | §9.4. | The batch goldens. | 1; Spec 027 phase 1; Specs 011, 012, 013, 014 phase 2 (`resolved`), 017 phase 2 and 018 phase 3 built. |
 
 Phase 1 needs no analyzer: it runs on hand-written facts. The analyzer side (`resolved` in Spec 014 §8.5, `SameContent` in Spec 011) is built with those specs; if either is already built when this spec starts, phase 1 adds it there.
