@@ -75,7 +75,7 @@ public sealed record RuleDescriptor(
 | XP004 | `sut-mocked` | Class under test mocked | weakening | warn | no | testChanges |
 | XP005 | `failure-triage` | Failing test triage | triage | info | **yes** | results · baselines, testChanges, changedFiles |
 | XP006 | `fingerprint-duplicated` | Fingerprint duplicated | fingerprint | warn | no | testChanges, fingerprintSearch |
-| XP007 | `fingerprint-changed` | Fingerprint changed | fingerprint | warn | no | testChanges, fingerprintSearch |
+| XP007 | `fingerprint-changed` | Fingerprint changed | fingerprint | warn | no | testChanges, fingerprintSearch, changedFiles |
 | XP008 | `fingerprint-missing` | Test without a fingerprint | fingerprint | info | no | testChanges |
 | XP009 | `expectation-changed` | Expected value changed | review | info | no | testChanges, changedFiles |
 | XP010 | `pipeline-weakened` | Test pipeline weakened | pipeline | warn | no | changedFiles |
@@ -404,8 +404,9 @@ Untrusted data (Q28): rules match keywords in it and quote it. They never interp
 ```csharp
 public interface IFingerprintSearch
 {
-    // Live tests on head with this value in any fingerprint marker (Spec 002 §6.2), the searched test
-    // included, in path, then span start, then name order. May run git, hence the token.
+    // Test declarations on head, as the language's reader sees them, with this value in any fingerprint
+    // marker (Spec 002 §6.2), the searched test included, in path, then span start, then name order.
+    // Rules drop disabled ones (Spec 033 §4.3). May run git, hence the token.
     IReadOnlyList<FingerprintUse> Find(string fingerprint, CancellationToken cancellationToken);
 }
 public sealed record FingerprintUse(string Path, string TestName, Span Span, bool Resolved);  // Resolved: Spec 033 §4.1

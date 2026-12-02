@@ -133,7 +133,7 @@ The analysis config (test globs, `analysis.production`) comes from base, as Spec
 6. `PolicyEngine.Resolve(findings, sides, hasDiffBase: true, testChanges, authorship)` (Spec 019). Authorship: `--agent` or `agent: true` gives `agent` with one signal, kind `agentFlag` (Spec 019 §7), text `Marked as agent-authored by the caller.`; otherwise Spec 050's detection over the range's commits (git signals only: there is no provider), and `AuthorshipVerdict.Unknown` until Spec 050 ships. The agent overlay then applies as in CI. Spec 039's `--agent` uses the same signal.
 7. `CheckResults.Build(CheckMode.Batch, …)` (Spec 007 §12), called by the command with the evaluation's findings, diagnostics and stages (§9).
 
-Stage timings use Spec 038's names, as far as they apply: `git` (§5.1, which `AnalyzeCommand` times and adds to the pipeline's `git` stage, then §5.2 and the config read), `analysis` (steps 1–3), `rules`, `policy`. The single form adds `startup`.
+Stage timings use Spec 038's names, as far as they apply: `git` (§5.1, which `AnalyzeCommand` times and adds to the pipeline's `git` stage, then §5.2 and the config read), `analysis` (steps 1–3, plus Spec 033's fingerprint prefetch, which `FingerprintSearches.Create` times and the caller adds to this entry), `rules`, `policy`. The single form adds `startup`.
 
 ### 5.5 Environment
 
