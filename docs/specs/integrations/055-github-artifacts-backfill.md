@@ -45,7 +45,7 @@ xping backfill … [--artifact <name>[=<workflow file>:<job id>[:<leg>]]]… [--
   - `<job id>`: the job's key in the workflow (`GITHUB_JOB`), `^[A-Za-z_][A-Za-z0-9_-]*$` (GitHub's rule for job ids).
   - `<leg>`: the value the job's `capture` or `record` would pass as `--env` (Spec 043 §7.7), validated as `--env` is (Spec 024 §7). Everything after the second `:`.
   - Two rules with one name (ignoring case) and one workflow, or one name twice without a job, are a parse error. One name in two workflows is two rules (`test-results=ci.yml:test`, `test-results=nightly.yml:test`); a name with a job in one workflow and without one is a parse error too, since a run of that workflow would match both.
-- `--workflow` (repeatable, at most 20): list runs of these workflow files only (§4.1), `^[A-Za-z0-9._-]+\.ya?ml$`. Default: every workflow. A repository with a deploy, a CodeQL and a docs workflow on the default branch spends one artifact listing per run of each (§7, Calls); naming the test workflow cuts that.
+- `--workflow` (repeatable, at most 20): list runs of these workflow files only (§4.2), `^[A-Za-z0-9._-]+\.ya?ml$`. Default: every workflow. A repository with a deploy, a CodeQL and a docs workflow on the default branch spends one artifact listing per run of each (§7, Calls); naming the test workflow cuts that.
 
 Malformed values are parse errors (exit 64, Spec 052 §3). Either option with a provider other than GitHub is XPD079 with the new reason `OptionNotSupported` (Spec 052 §4.4, added there): ``backfill option --artifact applies to GitHub only.``, exit 2. The provider is known only after detection, so it can't be a parse error.
 
@@ -63,7 +63,19 @@ No call is made here.
 
 ## 4. Runs (`ListRunsAsync`)
 
-### 4.1 Listing
+### 4.1 Artifact index
+
+Before any run is listed, the repository's artifacts are read once:
+
+```
+GET /repos/{repo}/actions/artifacts?per_page=100&page={n}
+```
+
+Each artifact whose name matches a §5.1 rule's name shape (the convention, or any `--artifact` name; the workflow part is checked later against the run) and has a positive `id`, a `name`, `size_in_bytes` ≥ 0, `expired`, `created_at` and a positive `workflow_run.id`, is put in an index by `workflow_run.id`. Every other artifact, including a matching name without those fields, is ignored without a mention. Pages run until a page holds fewer than 100 artifacts, or until every artifact of a page was created before `since`: an artifact is created during its run, so after the run's `created_at` *(expected: newest first; check 6. If the order isn't, every page is read; retention bounds them)*. An artifact id seen twice is read once.
+
+Runs whose id isn't in the index are **not listed**: they have nothing to import, and finding that out per run would cost one call per run on every rerun (Spec 052 §15), the bulk of the hourly budget in a repository with deploy and scan workflows. A run whose artifacts were uploaded after the index was read (impossible for runs older than the settle time, Spec 052 §4.6) is listed by the next backfill.
+
+### 4.2 Run listing
 
 ```
 GET /repos/{repo}/actions/runs?branch={defaultBranch}&status=completed&exclude_pull_requests=true
@@ -76,9 +88,9 @@ GET /repos/{repo}/actions/workflows/{file}/runs?…same…            (with --wo
 - **Newest first.** Windows are read newest first; within a window GitHub sorts by `created_at` descending *(expected; check 6)*. With `--workflow`, the per-file listings are merged by `created_at` descending, then `id` descending. A run id seen twice (a window boundary) is read once. Pages are offsets: a run that leaves `status=completed` while its window is paged (someone re-runs it) shifts the later pages by one, so one run can be missed; a rerun lists it, as Spec 052 §5.3's resume does for any skipped run. Accepted, as Spec 054 §4.2.
 - The listing ends at `since`: the oldest window's lower edge.
 
-`status=completed` is the run's latest attempt; a run being re-run is not listed (Spec 052 §5.1: no run still in progress), and a later backfill takes it.
+`status=completed` is the run's latest attempt; a run being re-run is not listed (Spec 052 §5.1: no run still in progress), and a later backfill takes it. Then §4.3 and §4.1's index filter each run.
 
-### 4.2 Client check
+### 4.3 Client check
 
 Each run is checked again on the client, since a filter the server ignores must not widen the import. A run is **listed** only when all hold; otherwise it is dropped silently:
 
@@ -113,17 +125,13 @@ A tag pushed under the default branch's name has `head_branch` equal to it, and 
 
 ### 5.1 Artifacts
 
-```
-GET /repos/{repo}/actions/runs/{runId}/artifacts?per_page=100&page={n}
-```
-
-Paged until a page holds fewer than 100 artifacts; an artifact id seen twice is read once. Each artifact needs a positive `id`, a `name`, `size_in_bytes` ≥ 0, `expired`, `created_at`, and `workflow_run.id` equal to the run's id (a guard); one without them is ignored and named in the unattributed job's reason (below).
+The run's artifacts come from §4.1's index; no call.
 
 An artifact is **read** when its name matches one of these rules, first match wins:
 
 | Name | Job | What is imported |
 |---|---|---|
-| a `--artifact` name with a job, and the run's workflow file (§4.2) is its workflow | that workflow, job and leg | every file |
+| a `--artifact` name with a job, and the run's workflow file (§4.3) is its workflow | that workflow, job and leg | every file |
 | a `--artifact` name without a job | none | session files only |
 | `xping-results`, or `xping-results-<anything>` (matrix legs and shards of `init`'s layout, Spec 043 §7.7) | none | session files only |
 | `xping-results.<job id>` | the run's workflow, `<job id>` | every file |
@@ -135,7 +143,7 @@ The last four are the **convention** `init`'s templates follow (Spec 043 §7.2, 
 
 **Every read artifact `expired`** → one job (attempt `n`, `AttemptStartedAt` the listing's `run_started_at`, no identity, `SourceId` `<runId>:expired`) whose `FetchAsync` returns `Expired` without a call; no attempt, job or download call. Retention deletes a run's artifacts together, and such runs are listed again by every rerun (Spec 052 §4.7 step 8), so they cost one call each.
 
-No artifact read → an empty list and no further call. Core counts the run "without results" (Spec 052 §4.7 step 8); the decision costs one call and no download (Spec 052 §15).
+No artifact read (every indexed artifact's `--artifact` rule names another workflow) → an empty list and no call. Core counts the run "without results" (Spec 052 §4.7 step 8).
 
 ### 5.2 Attempt binding
 
@@ -146,7 +154,7 @@ Every read artifact is bound to exactly one attempt:
 
 This is exact, not a heuristic: a re-run starts only after the run completed, and an artifact can only be uploaded by a running job (the upload uses the job's runtime token), so attempts' windows never overlap and an artifact's creation lies in its uploader's attempt *(expected; check 2: an overwritten artifact is a new artifact with a new `created_at`)*.
 
-An artifact bound to an attempt whose `conclusion` is not `success`, `failure` or `timed_out` (a cancelled attempt) is left out, as §4.2 leaves a cancelled run out; its name goes to the unattributed job's reason.
+An artifact bound to an attempt whose `conclusion` is not `success`, `failure` or `timed_out` (a cancelled attempt) is left out, as §4.3 leaves a cancelled run out; its name goes to the unattributed job's reason.
 
 Then, for the job start and runner name only:
 
@@ -169,8 +177,8 @@ Read and bound artifacts are grouped by `(attempt, job identity)`, the identity 
 | `RunAttempt` | the attempt (§5.2) |
 | `JobAttempt` | the attempt, invariant (Spec 052 §7.2: the run attempt on GitHub) |
 | `AttemptStartedAt` | the attempt's `run_started_at` (§5.2), as `record` reads it live (Spec 047 §4.1). New in Spec 052 §7.1 for this source: core uses it for the run file's run start. |
-| `JobStartedAt` | the uploader's `started_at` when every artifact of the group has the same known uploader; else `null` |
-| `Job` | `null` for a session-only group. Otherwise `EnvironmentCapture.ReadJob(CiProvider.GitHub, variables)` (Spec 024 §5.1) over `GITHUB_WORKFLOW_REF` = `<repository>/.github/workflows/<workflow file>@refs/heads/<defaultBranch>` (§4.2's cut file) and `GITHUB_JOB` = the job id, so the live rule builds `ci.yml:test`; then `MatrixLeg` = the leg, as `--env` sets it (Spec 024 §7). |
+| `JobStartedAt` | the uploader's `started_at` when every artifact of the group has the same known uploader; else `null`. In `init`'s layout that is the test job's start, where a live `record --fan-in` writes its own job's (Spec 040 §7.1): the run file's job start differs by the test's duration, its path and key don't. Accepted (§15). |
+| `Job` | `null` for a session-only group. Otherwise `EnvironmentCapture.ReadJob(CiProvider.GitHub, variables)` (Spec 024 §5.1) over `GITHUB_WORKFLOW_REF` = `<repository>/.github/workflows/<workflow file>@refs/heads/<defaultBranch>` (§4.3's cut file) and `GITHUB_JOB` = the job id, so the live rule builds `ci.yml:test`; then `MatrixLeg` = the leg, as `--env` sets it (Spec 024 §7). |
 | `Runner` | `RunnerFacts` with only `Name` = the uploader's `runner_name` (blank → `null`), under the same condition as `JobStartedAt`; `null` when unknown |
 | `KeyIsExact` | `false`, always (§8) |
 | `SourceId` | `<runId>:<n>`, `n` the group's index in this run's list. The source keeps a table per run in memory: each group's artifacts (id, name, size, digest, expired, whether session-only), or a broken or unattributed reason. `FetchAsync` reads only that table. |
@@ -231,15 +239,15 @@ GitHub documents `GET /repos/{repo}/actions/artifacts/{id}/zip` as a `302` whose
 1. `GET …/artifacts/{id}/zip` on `ApiUrl` with §7.1's headers, through core's client (which doesn't follow the redirect itself).
 2. The answer must be a `302` with one absolute `Location`. Anything else: `200` (a server that serves the zip itself, as GitHub Enterprise Server may) is read as the body from `ApiUrl`; `410`, `404` and the rest are §6's table; another `3xx` code is `Unreachable`.
 3. The `Location` is followed **once**, when all hold, else `Unreachable` ("GitHub sent the artifact to `<host>`, which Xping doesn't download from (Spec 055 O1)"):
-   - scheme `https`, no user info, and the default port (or, for `ApiUrl`'s own host, `ApiUrl`'s port);
+   - no user info, and scheme `https` with the default port; or, for `ApiUrl`'s own host, `ApiUrl`'s own scheme and port;
    - the host is `<account>.blob.core.windows.net` (exactly one label before `blob.core.windows.net`), the storage host GitHub documents for "uploading/downloading … workflow artifacts" (its self-hosted runner network docs); or the host of `ApiUrl` itself, which needs no exception. GitHub's other documented artifact host, `results-receiver.actions.githubusercontent.com`, receives uploads and is not allowed; if check 1 shows downloads served from it, adding it needs O1's decision to cover it.
 4. The second request is a new `GET` to that URL with **no `Authorization` header and no GitHub headers** but `User-Agent`, through the same client, so it follows nothing further: a `3xx` there is `Unreachable`, as above. The URL's query is a signed access token: it never reaches a log, a diagnostic or a `Reason`; the verbose log line names the method, the host and the status, never the path or query (an exception to Spec 052 §7.4's line format, which logs the path). The class writes that line itself and marks the request with an `HttpRequestOptions` key that the client's logging handler reads to skip its own line; `TheSignedQueryNeverReachesALog` covers both.
 5. Its body is read as a stream (Spec 052 §7.4's 5 min) into §6's temporary file, with §6's 256 MiB cap counted as bytes arrive.
-6. Failures of the second request: `403` (the one-minute link expired, for example after a slow first request) → steps 1–5 once more; a second `403`, a `404`, a `5xx` after one retry (§7.1's wait rule), a timeout or a network error → `Failed`. Never `Denied`: no token is sent there. On a redirect to `ApiUrl`'s own host, a `401` or `403` is `Unreachable` ("the server wants a token for artifact downloads, which Xping doesn't send after a redirect"): every download would hit it, so the walk stops once.
+6. Failures of the second request: on the blob host, `403` (the one-minute link expired, for example after a slow first request) → steps 1–5 once more; a second `403`, a `404`, a `5xx` after one retry (§7.1's wait rule), a timeout or a network error → `Failed`. Never `Denied`: no token is sent there. On a redirect to `ApiUrl`'s own host, a `401` or `403` is `Unreachable` ("the server wants a token for artifact downloads, which Xping doesn't send after a redirect"): every download would hit it, so the walk stops once.
 
 Same caps, timeouts and retry as every other call. Under O1's exception nothing else changes: no other provider, no other host, no other call follows a redirect.
 
-**Calls.** Per run window, one listing page per 100 runs. Per listed run: one artifact listing; and only for runs with read artifacts: one job page per 100 jobs, one attempt call per earlier attempt of a re-run run, and per artifact one API call and one blob download. A run without Xping artifacts, or with only expired ones, costs one call. `GITHUB_TOKEN` allows 1 000 API calls an hour per repository (Spec 052 §9); blob downloads don't count against it *(expected; check 8)*. A 90-day backfill of a workflow that runs 20 times a day is about 1 800 runs and, with one artifact each, some 5 400 calls (artifacts, jobs, download): about six hourly reruns of the job (Spec 052 §5.3). `--workflow` keeps other workflows' runs out of the count.
+**Calls.** One index page per 100 artifacts in the range (§4.1); per run window, one listing page per 100 runs. Per listed run (one with Xping artifacts): one job page per 100 jobs, one attempt call per earlier attempt of a re-run run, and per artifact one API call and one blob download. A run without Xping artifacts costs nothing, one with only expired ones nothing either. `GITHUB_TOKEN` allows 1 000 API calls an hour per repository (Spec 052 §9); blob downloads don't count against it *(expected; check 8)*. A 90-day backfill of a workflow that runs 20 times a day is about 1 800 runs and, with one artifact each, some 3 700 calls (jobs and download per run, plus the listings): about four hourly reruns of the job (Spec 052 §5.3). Runs of other workflows cost only their share of listing pages; `--workflow` removes even that.
 
 ## 8. What the API can rebuild
 
@@ -284,7 +292,7 @@ Done once while recording (phase 1). Each result is written into §16 and, where
 | 3 | `jobs?filter=all` lists each attempt's jobs with `run_attempt`; how a job that wasn't re-run appears in the later attempt (copied, with which times) | §5.2 compares only jobs that ran in the attempt; a copied job with the old times is skipped by its `run_attempt` |
 | 4 | `digest` is present for `upload-artifact` v4 uploads and equals the SHA-256 of the downloaded zip; `size_in_bytes` equals its length | Without a digest the size is checked; a size that differs is dropped from §6 step 2 |
 | 5 | The downloaded zip of `init-layout` extracts to the folder `actions/download-artifact` gives `record`, and importing it gives the same sessions, keys and signatures as `record` | A difference is a bug here, never accepted |
-| 6 | `created` filters, `total_count` and the 1 000 cap, and `created_at` descending order on `actions/runs` and `workflows/{file}/runs` | Order on the client within a window; §4.1 says so |
+| 6 | `created` filters, `total_count` and the 1 000 cap, and `created_at` descending order on `actions/runs`, `workflows/{file}/runs` and `actions/artifacts` | Order on the client within a window; read every index page; §4.1 and §4.2 say so |
 | 7 | Artifact names are unique per run ignoring case (`Test-Results` vs `test-results` refused) | Match names ordinally, and §3.1 says so |
 | 8 | Blob downloads leave `x-ratelimit-remaining` unchanged | §7's call count includes them |
 | 9 | A `GITHUB_TOKEN` with `actions: read` and `contents: read` makes every call on a private repository; without `actions: read`, the listing answers `403` or `404` | XPD079's permission text names what's needed |
@@ -306,14 +314,14 @@ internal sealed class GitHubArtifactDownload(ProviderContext context, VcsCredent
 // Pure parts, unit-tested without IO.
 internal static class GitHubBackfillRules
 {
-    public static RunEvent? Event(string? githubEvent);                                                     // §4.2
+    public static RunEvent? Event(string? githubEvent);                                                     // §4.3
     public static bool IsListed(RunRow run, string repository, string defaultBranch, IReadOnlyList<string> workflows,
-        DateTimeOffset since, DateTimeOffset until);                                                         // §4.2
+        DateTimeOffset since, DateTimeOffset until);                                                         // §4.3
     public static ArtifactRule? Match(string artifactName, string runPath, BackfillSourceOptions options);   // §5.1
     public static int? Attempt(DateTimeOffset createdAt, IReadOnlyList<DateTimeOffset> attemptStarts);       // §5.2
     public static JobRow? Uploader(DateTimeOffset createdAt, int attempt, IReadOnlyList<JobRow> jobs);       // §5.2
     public static bool IsAllowedDownloadHost(Uri location, Uri apiUrl);                                      // §7.2
-    public static IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> Split((DateTimeOffset From, DateTimeOffset To) window);   // §4.1
+    public static IReadOnlyList<(DateTimeOffset From, DateTimeOffset To)> Split((DateTimeOffset From, DateTimeOffset To) window);   // §4.2
 }
 
 // Xping.Providers.Abstractions/Backfill (Spec 052 §7.1 gains it)
@@ -332,15 +340,15 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 `Xping.Providers.GitHub.Tests/Backfill`, over §9's recordings with Spec 047 §8's fake handler (fails on any request it has no file for; it also serves the scrubbed blob host) and a fake `TimeProvider`:
 
 - Breakdown acceptance: `RecordedResponsesMapToTheExpectedSessions` (theory over §9's runs): the source's runs, jobs and fetched files, imported by core's `ResultReader` with Spec 052 §6's environment, equal `expected/<run>.json` / `ExpiredArtifactsAreSkippedWithoutADownload` (and core counts them, Spec 052 §12.2) / `BackfillAndRecordGiveTheSameTestKeys` (the job's own files imported with its `.env` values as `record` would: same keys, signatures, targets; session environments identical; JUnit differs only by the runner class, §8).
-- Runs: `OnlyFinishedDefaultBranchPushScheduleAndDispatchRunsAreListed` / `ACancelledReRunKeepsTheFirstAttempt` / `CancelledAndSkippedRunsAreNotListed` / `ARunOfAnotherRepositoryIsNotListed` / `AWindowOverAThousandRunsIsSplit` / `TheSplitIsDeterministic` / `AOneSecondWindowOverTheCapIsUnreachable` / `WindowBoundariesReadARunOnce` / `TheListingIsNewestFirst` / `WorkflowListingsMergeNewestFirst` / `AnUnknownWorkflowIsDenied` / `RunValuesAreWhatALiveJobReads` (against the `.env` files).
+- Runs: `OnlyFinishedDefaultBranchPushScheduleAndDispatchRunsAreListed` / `RunsWithoutXpingArtifactsAreNotListed` / `TheIndexStopsBeforeSince` / `ACancelledReRunKeepsTheFirstAttempt` / `CancelledAndSkippedRunsAreNotListed` / `ARunOfAnotherRepositoryIsNotListed` / `AWindowOverAThousandRunsIsSplit` / `TheSplitIsDeterministic` / `AOneSecondWindowOverTheCapIsUnreachable` / `WindowBoundariesReadARunOnce` / `TheListingIsNewestFirst` / `WorkflowListingsMergeNewestFirst` / `AnUnknownWorkflowIsDenied` / `RunValuesAreWhatALiveJobReads` (against the `.env` files).
 - Artifacts: `TheConventionNamesTheJob` / `AllExpiredMakesNoFurtherCall` / `OneNameMapsInTwoWorkflows` / `ADashSuffixIsSessionOnly` / `ALegMayHoldADot` / `AnArtifactRuleNamesTheJobOnlyInItsWorkflow` / `ANameWithoutAJobKeepsOnlySessionFiles` (`.json.gz` sessions and `summary.json` kept, `.xml` and `.trx` dropped) / `OtherArtifactsAreIgnored` / `AMalformedConventionNameIsUnattributed` / `NoXpingArtifactIsAnEmptyListWithOneCall` / `ArtifactsOfOneJobShareADirectory`.
 - Attempts: `AnArtifactBelongsToTheAttemptWhoseWindowHoldsIt` / `ARunNeverReRunMakesNoAttemptCall` / `AnArtifactAtAnAttemptStartIsUnattributed` / `ACancelledAttemptsArtifactIsLeftOut` / `TheAttemptStartIsTheAttemptsOwn` / `TheUploaderIsTheOneJobRunningAtUpload` / `OverlappingJobsLeaveTheUploaderUnknown` / `OnlyJobsOfTheAttemptAreCompared` / `KeyIsNeverExact`.
 - Fetch: `ADigestMismatchFails` / `ASizeMismatchFailsWithoutADigest` / `AnOversizedArtifactIsNoResultsWithoutADownload` / `AnArtifactDeletedAfterTheListingIsExpired` / `A404ForAListedArtifactFails` / `ACorruptZipFailsAndEmptiesTheDirectory` / `AnArtifactNameIsNeverAPath` / `TheSameResponsesWriteTheSameBytes`.
 - Download (`GitHubArtifactDownload`): `TheRedirectIsFollowedOnceWithoutAuthorization` (the handler records the second request's headers) / theory `ARedirectElsewhereStopsTheWalk` (`http`, another host, two labels before `blob.core.windows.net`, a port, user info) / `ARedirectFromTheBlobStopsTheWalk` / `AnExpiredLinkIsFetchedAgainOnce` / `ABlob404Fails` / `TheSignedQueryNeverReachesALog` (verbose log, `Reason`, exception messages) / `ARedirectToTheApiHostNeedsNoException` / `NoOtherCallFollowsARedirect`.
 - Requests: `OnlyTheApiUrlAndTheBlobHostAreCalled` / `TheSignInPageIsDenied` / `AnHtmlErrorPageIsRetriedNotDenied` / `PrimaryAndSecondaryRateLimitsAreRetriedOnceThenRateLimited` / `ALongResetIsRateLimitedWithItsResetTime` / `AForbiddenListingIsDenied` / `ATransientListingFailureStopsTheWalk` / `APermanentListingFailureSkipsOnlyThatRun` / `TheTokenNeverReachesAMessage`.
-- Adapter: `NoApiUrlIsUnsupported` / `NoTokenNamesTheVariableAndPermissions`.
+- Adapter: `NoApiUrlIsUnsupported` / `AnOddRepositoryNameIsUnsupported` / `NoTokenNamesTheVariableAndPermissions`.
 
-`Xping.Cli.Tests/Backfill`: `ArtifactAndWorkflowOptionsParse` / theory `AMalformedArtifactOptionIsAUsageError` (a `:` in the name, a bad job id, a workflow without `.yml`, two rules with one name, 51 rules) / `ArtifactOptionsOnAnotherProviderAreXPD079`.
+`Xping.Cli.Tests/Backfill`: `ArtifactAndWorkflowOptionsParse` / theory `AMalformedArtifactOptionIsAUsageError` (a `:` in the name, a bad job id, a workflow without `.yml`, two rules with one name and one workflow, one name with and without a job, 51 rules) / `ArtifactOptionsOnAnotherProviderAreXPD079`.
 
 `Xping.Cli.IntegrationTests/Backfill`: `AGitHubBackfillEndToEnd`: Spec 052 §12.2's harness with this source over the recordings, the `rerun` and `matrix` runs: run files with `backfilled: true`, one per attempt and leg, session keys exact, no XPD083 for them. No network.
 
@@ -378,7 +386,8 @@ No new package: `System.IO.Compression`, `System.Security.Cryptography` and `Sys
 | Job start and runner name | From the one job running at upload; unknown otherwise (§5.2). They don't change the key. |
 | Run start | `created_at` for the listing and range; each job's attempt start for the run file (`AttemptStartedAt`, Spec 052 §7.1 updated), as `record` reads it per attempt. |
 | Artifacts that predate the convention | Read with `--artifact` (§3.1): at adoption, the artifacts that exist are the team's own, and the convention alone would import only what `record` already wrote. |
-| The 1 000-run cap | Time windows halved on `total_count` (§4.1); deterministic. |
+| Which runs cost a call | Only runs with Xping artifacts, from one repository-level artifact index (§4.1); runs of other workflows and runs without results cost nothing on every rerun. |
+| The 1 000-run cap | Time windows halved on `total_count` (§4.2); deterministic. |
 | Integrity | `digest` when listed, else the size (§6). |
 | Expired artifacts | `Expired` from the listing, no download; counted by core (§6). |
 | `init`'s artifact | `xping-results`, `overwrite: true` (Spec 043 §7.2): a fixed name `check` and `record` can download in any attempt, and a re-run of the test job no longer fails with 409. Attempt 1's artifact is replaced on a re-run (§15). |
@@ -389,13 +398,14 @@ No new package: `System.IO.Compression`, `System.Security.Cryptography` and `Sys
 
 - **O1. Following GitHub's artifact redirect (blocks this spec).** AGENTS.md allows outbound calls only to "the CI provider's own API" and git. Every GitHub artifact download is a `302` from `api.github.com` to Azure Blob Storage (`<account>.blob.core.windows.net`), the host GitHub documents for artifact traffic. Recommended: accept a narrowly scoped exception, as §7.2 builds it: only a redirect issued by the API's own artifact download response, followed once, only to the documented host (or `ApiUrl`'s own), `https` only, without the `Authorization` header or any GitHub header, under the same caps, in one internal class of this source, with no other client changed. The bytes are GitHub's own storage of the customer's own artifacts; nothing about the customer leaves except the request for its own file. If accepted, AGENTS.md's hard rule gains that sentence in the PR that builds phase 2, and Specs 054 (GitLab's CDN) and 082 may ask for the same, each in its own spec. **If refused, this source imports nothing**: no GitHub API returns test results, and artifacts and job logs are both served by redirect. What then remains possible is a different design, not specified here: the backfill job's own steps download artifacts with GitHub's CLI (`gh run download`, preinstalled on hosted runners, the same kind of step as Spec 051's `actions/download-artifact`) into a folder, and a new `xping backfill --from <folder>` mode reads them, with §4–§5's listing and binding unchanged. Its cost: Xping can't drive the download per run, so the job's script needs the list of runs from Xping first (`--plan`), or downloads every run's Xping artifacts blindly, and the 256 MiB caps move to the folder read. Until O1 is decided, `GitHubAdapter.CreateBackfillSource` keeps returning `NotBuilt`, and phase 2 doesn't start (§18).
 - **O2. The `init` template's artifact.** This spec names it `xping-results` with `overwrite: true` (Spec 043 §7.2). The cost: "Re-run all jobs" or a re-run of a failed test job replaces attempt 1's artifact, so a run whose `record` never landed is backfilled from its last attempt only, and attempt 1's failure is lost (a run with a `record` is skipped anyway, Spec 052 §5.2). Recommended: accept; such runs are rare, and per-attempt names (`xping-results-${{ github.run_attempt }}`) break `check` and `record` in a re-run that doesn't re-run the test job. Alternative: name per attempt and let the fan-in download every attempt (`pattern`, `merge-multiple`), which changes what `record --fan-in` reads; that belongs with Spec 082's attempt store, which faces the same choice.
-- **A tag named like the default branch.** A tag push's run has that name as `head_branch`, and the run object has no ref (§4.2). Its run would be imported as a default-branch run. Rare (git warns on the ambiguity); a fix needs one commit lookup per run. Accepted.
+- **A tag named like the default branch.** A tag push's run has that name as `head_branch`, and the run object has no ref (§4.3). Its run would be imported as a default-branch run. Rare (git warns on the ambiguity); a fix needs one commit lookup per run. Accepted.
 - **Short retention.** 90 days by default, 1 to 400 by repository setting, `retention-days` per upload; `init`'s template keeps the default. Backfill gives at most that. Expired artifacts are counted (§6).
 - **Coarse keys for JUnit and TRX** (§8). Teams that use `capture` (every `init` setup) get exact keys.
 - **Blob host trust.** `*.blob.core.windows.net` holds every Azure customer's storage, not only GitHub's. The URL is taken only from GitHub's API response over TLS, so the host is GitHub's choice, and the checks in §6 (digest, size, archive rules) apply to the bytes. Narrowing to GitHub's own account names isn't possible: they aren't documented and change.
 - **GitHub Enterprise Server** stores artifacts in storage its admin configures (Azure, S3, GCS, MinIO), on hosts no rule can know. A redirect there is refused (§7.2), so GHES backfill imports nothing unless the server serves artifacts from its own host. Not recorded; a later spec can add an admin-declared host under O1's rule.
 - **A `capture` job that also uploads its JUnit as `xping-results.<job>`** imports its tests twice, under the sessions' exact key and the coarse one (§5.3). The docs forbid it; the source doesn't read contents to catch it.
 - **Session files from another job.** A session-only artifact's sessions keep their own environment and are written under the attempt they were uploaded in. A job that uploads another job's `.xping/` (a self-hosted runner's leftovers) is imported as `record --fan-in` would import it (Spec 040 §7.1). Accepted.
+- **Job start in `init`'s layout** is the test job's, not the `record` job's (§5.4). Information only; Spec 006 §5.1 uses it for ordering within a run.
 - **API cost** (§7). A clean stop and rerun covers it (Spec 052 §5.3).
 
 ## 16. Results
@@ -404,7 +414,7 @@ Filled in by phase 1 (§10). Until then every check is open.
 
 ## 17. Conflicts found while writing this spec
 
-- **Spec 052 §7.1** gave a job no attempt start of its own and `CreateBackfillSource` no options. GitHub restarts the run clock per attempt (`run_started_at`, which `record` reads per attempt, Spec 047 §4.1), and this source needs `--artifact` and `--workflow`. `BackfillJob` gains `AttemptStartedAt` (core uses it, when set, for the run file's run start in §4.7 and in §5.1's settle check), `CreateBackfillSource` gains `BackfillSourceOptions` (the other adapters ignore empty options and refuse others with `OptionNotSupported`), and §3's option list names these two. Updated.
+- **Spec 052 §7.1** gave a job no attempt start of its own and `CreateBackfillSource` no options. GitHub restarts the run clock per attempt (`run_started_at`, which `record` reads per attempt, Spec 047 §4.1), and this source needs `--artifact` and `--workflow`. `BackfillJob` gains `AttemptStartedAt` (core uses it, when set, for the run file's run start in §4.7 and in §5.1's settle check), `CreateBackfillSource` gains `BackfillSourceOptions` (the other adapters ignore empty options and refuse others with `OptionNotSupported`), §3's option list names these two, and §10's `BackfillOptions` carries them to the pipeline. §5.1 gains an `AttemptStartedAt` check and the per-attempt cancel rule. Updated.
 - **Spec 052 §7.2 and §7.4** allowed only `ApiUrl` and no redirect, and §15 O1 proposed a client-wide "download mode". This source's single redirect is its own class (§7.2), behind O1; §7.4 and O1 point here, and no client-wide mode is added. Spec 054 §15 O1 pointed at that mode: it now points at this spec's pattern, to be specified there for GitLab if O1 is accepted. Updated.
 - **Spec 052 §4.9 and the breakdown** ("expired artifacts skipped with a count"): core's summary counted a run whose jobs all expired as "without results". It now counts runs with an expired job and nothing written as "expired". Updated, with §12.2's test.
 - **Spec 052 O3** (results per run, not per job) is settled here: the `xping-results` convention and `--artifact`, session files without a name (§5.1). Updated.

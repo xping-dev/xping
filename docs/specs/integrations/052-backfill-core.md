@@ -67,7 +67,7 @@ As Spec 041 §4.3: repo root (XPD017), `.xping.yml` at `HEAD` as `ConfigSides.Si
 | `NotBuilt` | ``backfill isn't available for <provider> yet.`` (until Specs 053–055 land) |
 | `NoToken` | ``backfill reads past runs with <variable>, which is not set.`` (Spec 008 §4's `Tokens.Api` variable: `GITHUB_TOKEN`, `XPING_GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN`) + the permission it needs, from the source spec |
 | `UnsupportedRepository` | ``backfill can't read past runs of this repository: <reason>.`` (`RepositoryOnProvider` false, or `ApiUrl` unknown; Spec 008 §5) |
-| `OptionNotSupported` | ``backfill option <option> applies to <provider> only.`` (a source option given with another provider, §3) |
+| `OptionNotSupported` | ``backfill option <option> applies to <provider> only.`` (a source option given with another provider, §3). `<option>` is `--artifact` when any artifact rule was given, else `--workflow`; `<provider>` is the option's provider (GitHub), not the detected one. |
 
 The secrets are already registered with `Redaction` (Spec 040 §4.1). Spec 008 §5's `ApiLookups` capability is not used: it is `NotNeeded` on GitLab, where backfill still needs a token.
 
@@ -160,9 +160,10 @@ The source is the provider's API and is trusted; the checks catch a source bug b
 | `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. |
 | Jobs (after `ListJobsAsync`): every `JobAttempt` matches `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | As the run id. |
 | Jobs: when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). |
+| Jobs: every `AttemptStartedAt`, when set, is at or after `since` and `RunStartedAt` | The run file's start comes from it (§4.7 step 7); one before the range could land under `prunedBefore`. A source bug, `invalid`. |
 | Jobs: every `JobStartedAt` and `AttemptStartedAt`, when set, is before `until` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. Not a source bug: such a run is counted as **in settle time** (no XPD080, a summary count) and imported by a later backfill. |
 
-Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Failed runs are listed: history needs their failures.
+Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Where a run's attempts end differently, the rule is per attempt: a source may list a run whose latest attempt was cancelled when it returns no job of a cancelled attempt (Spec 055 §4.3, §5.2). Failed runs are listed: history needs their failures.
 
 ### 5.2 Idempotence
 
@@ -339,7 +340,8 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 ## 10. C# API (`Xping.Cli/Backfill`)
 
 ```csharp
-internal sealed record BackfillOptions(DateTimeOffset? Since, int? MaxRuns, string? HistoryRef, ProviderChoice Provider, bool DryRun);
+internal sealed record BackfillOptions(DateTimeOffset? Since, int? MaxRuns, string? HistoryRef, ProviderChoice Provider, bool DryRun,
+    BackfillSourceOptions SourceOptions);   // §3's source options, passed to CreateBackfillSource (§4.4)
 
 // §4.8's batch size; tests lower it. The store's own per-call limits are Spec 026 §6.2's.
 internal sealed record BackfillLimits(int BatchRuns = 100);
@@ -397,7 +399,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 - Content: `FilesAreMarkedBackfilled` / `JobAttemptAndStartComeFromTheJob` / `EachAttemptOfARunGetsItsOwnFile` / `SessionFilesKeepTheirOwnKey` / `JUnitGetsTheJobsKeyAndFqnKeys` / `AnApproximateKeyIsXPD083` / `TwoJobsWithOnePathKeepTheFirst` / `TheSameDataGivesTheSameBytes` (two backfills into two empty remotes) / `TheRunFileHoldsNoSensitiveField`.
 - Range and budget: `MaxRunsCountsOnlyAddedRuns` / `TheWalkIsOldestFirst` / `ARunWithoutAnyStartTimeIsInvalid` / `ABadJobAttemptSkipsTheWholeRun` / `ARunRecordedDuringTheBackfillIsDropped` (the re-read before an append) / `APersistentRateLimitStopsTheWalk` / `SinceDefaultsToRetainDays` / `NothingInRangeIsExit0`.
 - Batches: `ABatchHoldsAHundredRuns` / `ABatchSplitsBeforeTheStoreLimit` / `ARunOverTheLimitIsXPD080`.
-- Refusals: `APullRequestRefusesWithXPD056` / `NoWriterTokenRefuses` / `NoSourceIsXPD079` / `NoProviderTokenIsXPD079` / `ADeniedTokenFlushesThenExits2` / `ANewerHistoryRefuses` / `AnInvalidStateRefuses` / `AJobStartedInTheSettleTimeSkipsTheRun` / `ARejectedPushIsXPD056AndExit2` / `ATransientPushFailureIsXPD081AndExit0`.
+- Refusals: `APullRequestRefusesWithXPD056` / `NoWriterTokenRefuses` / `NoSourceIsXPD079` / `NoProviderTokenIsXPD079` / `ADeniedTokenFlushesThenExits2` / `ANewerHistoryRefuses` / `AnInvalidStateRefuses` / `AJobStartedInTheSettleTimeSkipsTheRun` / `AnAttemptStartedInTheSettleTimeSkipsTheRun` / `AnAttemptStartBeforeSinceIsInvalid` / `TheAttemptStartIsTheRunFilesStart` / `SourceOptionsReachTheSource` / `ARejectedPushIsXPD056AndExit2` / `ATransientPushFailureIsXPD081AndExit0`.
 - `ACompactedHistoryIsXPD082` / `DryRunWritesNothing` / `ACancelDoesNotFlush` / `TempFoldersAreRemoved`.
 
 Existing tests that change, since `backfill` now gates before reading config (§4.2), as `record` and `compact` do:
