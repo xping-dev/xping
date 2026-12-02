@@ -320,7 +320,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head. Spec 017 §9 adds the checks for `PairedBy`, `Score` and `AmbiguousWith`, and says what each means.
 - `FindingLocation.From(TestVersion)` builds a test's location: the test's span at `Path` on its side, with `headPath` set on a base location in a renamed file (§4.2).
 - Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`. A rule that compares a split as a group reports on its `IsPrimary` change only, so one loss is one finding. "Paired" means every change with both `Old` and `New`, `split` and `merged` included.
-- The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 and XP008 look at tests whose body didn't change).
+- The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 counts an `unchanged` test as a use of its fingerprint, Spec 033 §5.1).
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
 - A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change for a test while a test file **of the same language** has a `notAnalyzed` head side, and no `added` change while one has a `notAnalyzed` base side. A test can't move across languages, so an unparsable Python file or an unsupported `go` file doesn't hide a C# deletion. A missed finding beats a false "test deleted" (XPD008 already says what wasn't analyzed).
 - When one language has more candidate pairs than Spec 017's cap, its tests never appear either (XPD028, Spec 017 §8).
@@ -403,13 +403,14 @@ Untrusted data (Q28): rules match keywords in it and quote it. They never interp
 ```csharp
 public interface IFingerprintSearch
 {
-    // Tests on head whose fingerprint marker holds this value (Spec 002 §6.2), in path then line order.
-    IReadOnlyList<FingerprintUse> Find(string fingerprint);
+    // Live tests on head with this value in any fingerprint marker (Spec 002 §6.2), the searched test
+    // included, in path, then span start, then name order. May run git, hence the token.
+    IReadOnlyList<FingerprintUse> Find(string fingerprint, CancellationToken cancellationToken);
 }
 public sealed record FingerprintUse(string Path, string TestName, Span Span);
 ```
 
-- This is the one context member whose implementation reads the repository (`git grep` plus a parse, Q12): the head commit in `check` and batch mode (Spec 027 §5.4), the working tree in `--local`. It is read-only, and for a given commit or working tree it is deterministic, so the rule stays a pure function of its context. Tests use an in-memory fake.
+- This is the one context member whose implementation reads the repository (`git grep` plus a parse, Q12): the head commit in `check` and batch mode (Spec 027 §5.4), the working tree in `--local`. It is read-only, and for a given commit or working tree it is deterministic, so the rule stays a pure function of its context. Tests use an in-memory fake. Spec 033 §4 builds it (`GitFingerprintSearch`) and says what counts as a use.
 - It's named `Search`, not `Lookup`, because Spec 002's `IFingerprintLookup` maps run names to fingerprints at import.
 
 ## 8. History never lowers a finding (Q7)

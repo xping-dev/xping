@@ -239,7 +239,7 @@ One **XPD027** (info) per scan when files were skipped (§9.2) or unparsed (§9.
 
 ### 9.7 Spec 033's targeted lookup
 
-Spec 033 parses the files `git grep -F -l <value>` matched and asks which tests carry that value in a marker. It calls `CSharpTestDiscovery.Discover(path, text)`, the per-file step both §8 and §9 use, which lists each test's declaring name, resolved fingerprint and every raw marker value (native and comment, including those of a conflict). A value found only in other comments or strings is not in that list.
+Spec 033 parses the files `git grep -F -l <value>` matched and asks which tests carry that value in a marker. It goes through `CSharpFingerprintMarkerReader` (Spec 033 §4.2), which calls `CSharpTestDiscovery.Discover(path, text)`, the per-file step both §8 and §9 use, which lists each test's declaring name, resolved fingerprint and every raw marker value (native and comment, including those of a conflict). A value found only in other comments or strings is not in that list.
 
 ## 10. Diagnostics
 

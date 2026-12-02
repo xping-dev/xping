@@ -128,7 +128,7 @@ The analysis config (test globs, `analysis.production`) comes from base, as Spec
    - `TestChanges`, `ChangedFiles` from steps 2–3 and the change set;
    - `PullRequestText(title, description, commitMessages)`; title and description from the manifest, `null` in the single form;
    - `Results` and `Baselines`: `null`. Rules that require them are skipped with XPD029 (Spec 018 §3.3); rules with optional history run diff-only. "Diff-only rules" needs no separate list;
-   - `FingerprintSearch`: Spec 033's lookup over the head **commit** (`git grep -F -l <value> <H> --`, then the matched blobs), not the checkout. Until Spec 033 ships, `null`.
+   - `FingerprintSearch`: Spec 033's `GitFingerprintSearch.ForCommit` over the head **commit** H (`git grep -F -l` for every value at once, then the matched blobs), not the checkout, prefetched with the values of step 2's changes (Spec 033 §4.5). Until Spec 033 phase 2 ships, `null`.
 5. `RuleEngine.Run(CheckRules.All, inputs, PolicyEngine.OffRuleIds(sides), time, ct)` (Spec 018), called inside `CheckEvaluation` (§9). The same list as `check`; no batch-only rules, no batch-only off switch.
 6. `PolicyEngine.Resolve(findings, sides, hasDiffBase: true, testChanges, authorship)` (Spec 019). Authorship: `--agent` or `agent: true` gives `agent` with one signal, kind `agentFlag` (Spec 019 §7), text `Marked as agent-authored by the caller.`; otherwise Spec 050's detection over the range's commits (git signals only: there is no provider), and `AuthorshipVerdict.Unknown` until Spec 050 ships. The agent overlay then applies as in CI. Spec 039's `--agent` uses the same signal.
 7. `CheckResults.Build(CheckMode.Batch, …)` (Spec 007 §12), called by the command with the evaluation's findings, diagnostics and stages (§9).
