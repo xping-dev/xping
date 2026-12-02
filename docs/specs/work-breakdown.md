@@ -1465,9 +1465,11 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 
 ### Scope
 - In: SARIF 2.1.0 with rule metadata from the registry (slug as `name`, category in `properties.tags`, Q19), locations, suppressions as SARIF suppressions.
+- Out: uploading. The workflow uploads with the provider's own step (`github/codeql-action/upload-sarif`, GitLab `artifacts:reports:sarif`); the CLI, the Action (056) and the GitLab component (057) don't.
+- Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` and `fullDescription` = title, `help` = a suppression sentence until Spec 046). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.xpingFindingId/v1` = finding ID; GitHub's line hash left to `upload-sarif`. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
 
 ### Dependencies
-007, 034 (`hostile-claim.json` golden), 046 (rule metadata).
+007, 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 enriches the rule metadata later but doesn't block.
 
 ### Complexity
 S
@@ -2132,6 +2134,7 @@ The install path for GitHub users.
 ### Scope
 - In: finalize `docs/specs/followups/action/` into `xping-dev/action`: `capture`/`check`/`record`/`compact`, binary download + checksum + attestation verify, inputs via env, history fetch step, permissions per job in docs.
 - No logic in the wrapper (pre-spec §9).
+- Out: uploading SARIF. The user's workflow adds `github/codeql-action/upload-sarif` with `security-events: write`; the docs show it (Spec 037 §10).
 
 ### Dependencies
 038, 040, 041 working; first release tag.
@@ -2156,6 +2159,7 @@ The install path for GitLab users.
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
+- Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
 
 ### Dependencies
 038, 040, 041, 049.
