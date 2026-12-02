@@ -32,7 +32,7 @@ As Spec 004 §2: camelCase enum values where serialized, absent instead of place
 ## 3. `ProviderContext`
 
 ```
-providerContext: provider, serverUrl, apiUrl?, repository?, repositoryOnProvider, event, runId?, runAttempt?,
+providerContext: provider, serverUrl, apiUrl?, repository?, repositoryOnProvider, runProject?, event, runId?, runAttempt?,
                  jobAttempt, jobId?, runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
                  pullRequest?, triggeringRun?, diffBase?, job, runner, tokens, capabilities
 pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?
@@ -56,6 +56,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `RunId` | `string?` | Pipeline or workflow run id. |
 | `RunAttempt` | `int?` | CI-level re-run number. GitHub only; `null` elsewhere (Spec 001 says absent). |
 | `JobAttempt` | `string` | Spec 006 §5.1. Never empty: `"1"` when the provider has none. |
+| `RunProject` | `string?` | Azure DevOps only: the pipeline's project, which may differ from the repo's in `Repository`. Not stamped. |
 | `JobId` | `string?` | Azure DevOps `SYSTEM_JOBID`, the id of this job attempt, a GUID; `null` elsewhere. Spec 048 finds the job's timeline record by it. Not stamped into the session. |
 | `RunStartedAt`, `JobStartedAt` | `DateTimeOffset?` | Spec 006 §5.1 order. From env where the provider has it, else from §6. |
 | `CommitSha` | `string?` | The commit the provider says it checked out and tests. On GitHub and Azure DevOps PRs, the merge commit. `null` on `pull_request_target`, where the workflow picks what to check out. Spec 011 compares it with `git rev-parse HEAD` and warns on a mismatch; HEAD wins for the diff, this value is what `run.commitSha` records. |
@@ -103,12 +104,13 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 |---|---|---|---|
 | active when | `GITHUB_ACTIONS=true` | `GITLAB_CI=true` | `TF_BUILD=True` |
 | `ServerUrl` / `ApiUrl` | `GITHUB_SERVER_URL` / `GITHUB_API_URL` | `CI_SERVER_URL` / `CI_API_V4_URL` | `SYSTEM_COLLECTIONURI` / same |
-| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + the repo's project (on Azure Repos the segment before `/_git/` in `BUILD_REPOSITORY_URI`, URL-decoded, since a pipeline may build another project's repo; else `SYSTEM_TEAMPROJECT`; Spec 048 §9) + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
+| `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + the repo's project (on Azure Repos the segment before `/_git/` in `BUILD_REPOSITORY_URI`, URL-decoded, since a pipeline may build another project's repo; else `SYSTEM_TEAMPROJECT`; the short form `<collection>/_git/<repo>` means the project has the repo's name; Spec 048 §9) + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
 | `RepositoryOnProvider` | `true` | `true` | `false` when `BUILD_REPOSITORY_PROVIDER` is set and isn't `TfsGit` (ignoring case); missing: `true` and XPD020 |
 | `RunId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
 | `RunAttempt` | `GITHUB_RUN_ATTEMPT` | — | — |
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
 | `JobId` | — | — | `SYSTEM_JOBID` (GUID) |
+| `RunProject` | — | — | `SYSTEM_TEAMPROJECT`: the pipeline's project, for build lookups (Spec 048 §4) |
 | `RunStartedAt` | API | `CI_PIPELINE_CREATED_AT` | `SYSTEM_PIPELINESTARTTIME` † (undocumented), else API (Spec 048 §4) |
 | `JobStartedAt` | API | `CI_JOB_STARTED_AT` | API |
 | `CommitSha` | `GITHUB_SHA` (`null` on `pull_request_target`, `workflow_run`) | `CI_COMMIT_SHA` | `BUILD_SOURCEVERSION` |
@@ -155,7 +157,7 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 |---|---|---|
 | `Comment` | `PullRequest` set, `IsFork == false` (not checked on `WorkflowRun`, below), `Tokens.Api` present, `ServerUrl` and `ApiUrl` known, `RepositoryOnProvider` | `NotAPullRequest`; then `UnsupportedRepository` when `RepositoryOnProvider` is `false`; then `ForkPullRequest`, `ForkUnknown`, `NoToken`, `UnsupportedRepository` (first that applies, in this order; a missing URL is `UnsupportedRepository`) |
 | `Summary` | always in CI (GitHub step summary, Azure DevOps summary upload, GitLab Code Quality on MR pipelines; the job-log section with `--output`; Spec 036) | — |
-| `HistoryWrite` | `IsDefaultBranchRun == true` and `Tokens.HistoryWriter` present | `NotDefaultBranch`, `DefaultBranchUnknown`, `NoToken` |
+| `HistoryWrite` | `IsDefaultBranchRun == true`, `Tokens.HistoryWriter` present and `RepositoryOnProvider` | `UnsupportedRepository` first when `RepositoryOnProvider` is `false`; else `NotDefaultBranch`, `DefaultBranchUnknown`, `NoToken` |
 | `ApiLookups` | `Tokens.Api` present, `ApiUrl` known and `RepositoryOnProvider` | `UnsupportedRepository` first when `RepositoryOnProvider` is `false` (Spec 048 §9); else `NotNeeded` on GitLab (everything is in env, §6), else `NotSupported` (the adapter's API is still `NoProviderApi`: `IProviderApi.IsSupported` is `false`), `NoToken`, `UnsupportedRepository` |
 
 `WorkflowRun` is the exception to the fork rule: that job runs the workflow from the default branch with the base repository's token and never runs PR code, so a fork PR is what it is for (Spec 051). Its `PullRequest` may come only from the lookup, so its `Comment` capability is final only after `CompleteAsync`.

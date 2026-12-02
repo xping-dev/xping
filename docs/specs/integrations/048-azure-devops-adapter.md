@@ -31,7 +31,7 @@ Values that enter a URL: project and repository names (set by the organization's
 
 ### 3.1 What is recorded
 
-Recorded on Azure DevOps Services in a throwaway organization (`ContextFixtures` project, Azure Repos repo `context-fixtures`, a fork of it in the same project), with a throwaway "contributor" account. A new organization has no Microsoft-hosted parallel job until its free grant is approved; the maintainer requests it, or buys one parallel job for the recording month. **The organization, and the GitHub repo of `github-repo-pr`, are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
+Recorded on Azure DevOps Services in a throwaway organization (one project with an Azure Repos repo and a fork of it in the same project, plus a second project for `cross-project`; their real names differ from §3.2's placeholders, so `scrub.sh --check` can look for them), with a throwaway "contributor" account. A new organization has no Microsoft-hosted parallel job until its free grant is approved; the maintainer requests it, or buys one parallel job for the recording month. **The organization, and the GitHub repo of `github-repo-pr`, are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
 
 | Fixture | Trigger | Checks |
 |---|---|---|
@@ -43,7 +43,7 @@ Recorded on Azure DevOps Services in a throwaway organization (`ContextFixtures`
 | `tag` | push of a tag | `Other`, `Branch: null` |
 | `schedule` | a `schedules` cron on `main` | `Scheduled` |
 | `manual` | queued by hand | `Manual` |
-| `cross-project` | a pipeline in a second project, `Ops`, building `context-fixtures` of `ContextFixtures` | `Repository` names the repo's project, not the pipeline's (§9) |
+| `cross-project` | a pipeline in the second project building the first project's repo | `Repository` names the repo's project, `RunProject` the pipeline's (§9) |
 | `resource` | a pipeline-completion trigger (`resources.pipelines`) | `BUILD_REASON=ResourceTrigger` → `Other` |
 | `no-stages` | `ci-default`'s pipeline without `stages:` | `SYSTEM_STAGENAME=__default`, left out of `Job.Name` (Spec 024 §5.3) |
 | `matrix` | a job with `strategy: matrix` of two legs | `SYSTEM_JOBNAME` is the leg; `SYSTEM_PHASENAME` the job (Spec 024 §5.3) |
@@ -67,8 +67,8 @@ The step is a `bash:` task (Git Bash on Windows agents), so one script runs on e
 
 A maintainer downloads the artifacts and runs `samples/providers/azure-devops/recorder/scrub.sh <dir>` (`jq` and `sed` only), shared in shape with Spec 047's:
 
-- names, each to its own placeholder: organization → `xping-fixtures`, project → `ContextFixtures`, repository → `context-fixtures`, fork → `context-fixtures-fork`, the GitHub owner and repo of `github-repo-pr` → `fixtures-owner` and `context-fixtures-gh`, maintainer → `maintainer`, contributor → `contributor` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
-- every email → `<login>@example.com` (`BUILD_REQUESTEDFOREMAIL`, `uniqueName` in responses); display names (`BUILD_REQUESTEDFOR`, `BUILD_QUEUEDBY`, `BUILD_SOURCEVERSIONAUTHOR`, `displayName`) → the login; `imageUrl` and avatar links → empty strings;
+- names, each to its own placeholder: organization → `xping-fixtures`, project → `ContextFixtures`, second project → `OpsFixtures`, repository → `context-fixtures`, fork → `context-fixtures-fork`, the GitHub owner and repo of `github-repo-pr` → `fixtures-owner` and `context-fixtures-gh`, maintainer → `maintainer`, contributor → `contributor` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
+- every email → `<login>@example.com` (`BUILD_REQUESTEDFOREMAIL`, `uniqueName` in responses); display names (every variable whose name contains `REQUESTEDFOR`, `QUEUEDBY` or `AUTHOR`, `RESOURCES_PIPELINE_*` included, and `displayName` in responses) → the login; `imageUrl` and avatar links → empty strings;
 - **every GUID** → `00000000-0000-0000-0000-<n, 12 digits>` in order of first appearance, keyed on the lowercased GUID (Azure DevOps writes some upper case), **with one map across all env and response files of a run of the scrubber**, so `SYSTEM_JOBID` still equals its timeline record's `id` (§8). Identity ids may outlive the organization; one rule for all GUIDs is simpler than sorting them. Identity descriptors (`aad.…`, `msa.…`, `vssgp.…`) → `D_<n>` likewise;
 - the self-hosted agent: `AGENT_MACHINENAME`, `AGENT_NAME` → `agent-1`, its home directory and paths under it → `/agent`. Microsoft-hosted agent names (`Azure Pipelines 3`) and paths are kept.
 
@@ -91,8 +91,10 @@ Spec 008 §4 reads `RunStartedAt` from `SYSTEM_PIPELINESTARTTIME` †, a variabl
 
 ### 4.1 Calls
 
-1. Only when `context.RunStartedAt` is `null`: `GET {project}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. On a retried job, the build's own start: Azure DevOps has no run attempt (Spec 008 §3.1).
-2. Always: `GET {project}/_apis/build/builds/{runId}/timeline` → `records[]`.
+Builds belong to the pipeline's project, which may not be the repo's (§9), so these two calls use `{runProject}` (`ProviderContext.RunProject`, escaped), not `{project}`; without it, XPD021 "pipeline project unknown" and no call.
+
+1. Only when `context.RunStartedAt` is `null`: `GET {runProject}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. On a retried job, the build's own start: Azure DevOps has no run attempt (Spec 008 §3.1).
+2. Always: `GET {runProject}/_apis/build/builds/{runId}/timeline` → `records[]`.
 
 The job is the record with `type: "Job"` and `id` equal to `ProviderContext.JobId` (`SYSTEM_JOBID`, "a unique identifier for a single attempt of a single job", §9), compared ignoring case. It is taken only when its `attempt` (a JSON integer) equals `JobAttempt` parsed as a positive integer (invariant culture; a `JobAttempt` that doesn't parse leaves `JobStartedAt` `null` with "job attempt unknown"); another attempt's record would give a retried job the first attempt's start. Its `startTime` is `JobStartedAt`. No runner-name match is needed: unlike GitHub, the job id identifies the record, so a matrix or a reused agent name can't confuse it.
 
@@ -167,13 +169,13 @@ Response headers are kept except `set-cookie`, `activityid`, `x-tfs-session`, `x
 
 ## 9. Context changes (Spec 008)
 
-The recordings and this spec's lookups need four things Spec 008's reader doesn't give:
+The recordings and this spec's lookups need these changes Spec 008's reader doesn't give:
 
 | Change | Why |
 |---|---|
 | `ProviderContext.JobId` (`string?`): `SYSTEM_JOBID` on Azure DevOps, a GUID (any other shape reads as `null` with XPD020); `null` on GitHub and GitLab | §4.1 finds the job by it. Not stamped into the session or history: it names one attempt, and the key and paths already use `JobAttempt`. |
-| `ProviderContext.RepositoryOnProvider` (`bool`): `false` only on Azure DevOps when `BUILD_REPOSITORY_PROVIDER` is set and isn't `TfsGit` (ignoring case). Missing or blank: `true` with XPD020 naming the variable, so a container that passes only some variables (Spec 008 §8) keeps its lookups and says what is missing | Spec 008 §4's note gave such builds `UnsupportedRepository` and Spec 026 §3.1 no history remote, but the context had nothing to derive them from. When it is `false`, `ApiLookups` is `UnsupportedRepository` before every other reason and `Comment` right after `NotAPullRequest`; `HistoryRemote` reads it. |
-| `Repository`'s project: on Azure Repos, the segment before `/_git/` in `BUILD_REPOSITORY_URI` (URL-decoded), else `SYSTEM_TEAMPROJECT` | A YAML pipeline may build a repo of another project in its organization; `SYSTEM_TEAMPROJECT` is the pipeline's. Every lookup, the thread client and Spec 026's remote address the repo by `org/project/repo`, so the project must be the repo's. |
+| `ProviderContext.RepositoryOnProvider` (`bool`): `false` only on Azure DevOps when `BUILD_REPOSITORY_PROVIDER` is set and isn't `TfsGit` (ignoring case). Missing or blank: `true` with XPD020 naming the variable, so a container that passes only some variables (Spec 008 §8) keeps its lookups and says what is missing | Spec 008 §4's note gave such builds `UnsupportedRepository` and Spec 026 §3.1 no history remote, but the context had nothing to derive them from. When it is `false`, `ApiLookups` and `HistoryWrite` are `UnsupportedRepository` before every other reason and `Comment` right after `NotAPullRequest`; `HistoryRemote` reads it. |
+| `Repository`'s project: on Azure Repos, from `BUILD_REPOSITORY_URI` when it starts with the collection URI (same scheme and host, ignoring case) and the rest of its path is `<project>/_git/<repo>` (the project URL-decoded) or `_git/<repo>` (Azure DevOps drops the project when the repo has the project's name: the project is the repo's name); any other shape or a missing URI: `SYSTEM_TEAMPROJECT`. And `ProviderContext.RunProject` (`string?`): `SYSTEM_TEAMPROJECT`, Azure DevOps only | A YAML pipeline may build a repo of another project in its organization; `SYSTEM_TEAMPROJECT` is the pipeline's. Every lookup, the thread client and Spec 026's remote address the repo by `org/project/repo`, so the project must be the repo's. The build and timeline lookups need the pipeline's project, `RunProject` (§4.1). |
 | `PullRequest.Number`: `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` when the repository is on GitHub, else `SYSTEM_PULLREQUEST_PULLREQUESTID` | On a GitHub repo `PULLREQUESTID` is GitHub's internal id, not the number users see (Microsoft's docs; today's detector already does this). `run.pullRequest.number` would otherwise hold a number no one can find. |
 
 "On GitHub" means `BUILD_REPOSITORY_PROVIDER` is `GitHub` or `GitHubEnterprise` (ignoring case), as today's detector reads it. Spec 008 §3, §4, §5 updated in this PR. `Repository` on such a build stays `org/project/<BUILD_REPOSITORY_NAME>` (`…/owner/name` for GitHub) and is stamped into `run.repository` as is; nothing splits it into project and repo, since the lookups, comments and history remote check `RepositoryOnProvider` first. `Comment` checks `NotAPullRequest` before `UnsupportedRepository`, so a push build of such a repo gets no note (Spec 038 §5.2).
@@ -213,11 +215,11 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 
 `Xping.Providers.AzureDevOps.Tests/Api` (the fake handler of §8, a fake `TimeProvider`):
 
-- Run times: `TheJobIsTheTimelineRecordWithThisJobId` / `ARetriedJobTakesItsOwnAttempt` / `AnotherAttemptsRecordIsNotTaken` / `TheRunStartFromEnvMakesNoBuildCall` / `WithoutTheVariableTheRunStartComesFromTheBuild` / `AnUnknownJobIdMakesNoTimelineCall` / `AMissingRecordLeavesTheJobStartNull` / `TwoRecordsWithThisIdLeaveTheJobStartNull` / `ARecordWithoutAStartTimeIsUnexpected` / `AForbiddenTimelineNamesViewBuilds` / `AFailedTimelineKeepsTheRunStart` / `AnUnparseableTimestampReadsAsNull`
+- Run times: `TheJobIsTheTimelineRecordWithThisJobId` / `ARetriedJobTakesItsOwnAttempt` / `AnotherAttemptsRecordIsNotTaken` / `TheRunStartFromEnvMakesNoBuildCall` / `WithoutTheVariableTheRunStartComesFromTheBuild` / `AnUnknownJobIdMakesNoTimelineCall` / `AMissingRecordLeavesTheJobStartNull` / `ACrossProjectPipelineReadsBuildsInItsOwnProject` / `TwoRecordsWithThisIdLeaveTheJobStartNull` / `ARecordWithoutAStartTimeIsUnexpected` / `AForbiddenTimelineNamesViewBuilds` / `AFailedTimelineKeepsTheRunStart` / `AnUnparseableTimestampReadsAsNull`
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `AnEmptyRepositoryHasNoDefaultBranch` / `PullRequestTextComesFromThePullRequest` / `NoDescriptionIsAnEmptyDescription`
 - Requests: `ABuildTokenIsSentAsBearer` / `APatIsSentAsBasicWithAnEmptyUser` / `EveryRequestCarriesTheApiVersionAndUserAgent` / `OnlyTheCollectionUriIsCalled` (dev.azure.com, visualstudio.com, a Server URI with a virtual directory; a project and repository with spaces and non-ASCII escaped once) / `TheSignInPageIsARefusedToken` (203 and `text/html`) / `ARedirectIsAFailure` / `OneRetryOn429And5xx` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `LookupsStopAtTheDeadline` / `TheCallersCancellationPropagates` / `TheTokenIsNeverInADiagnostic` / `ThePullRequestOfARunIsNotSupported`
 
-`Xping.Providers.AzureDevOps.Tests/Context`: §3.4, and `TheJobIdIsReadAndShapeChecked` / `AGitHubRepoTakesThePullRequestNumber` (`GitHub` and `GitHubEnterprise`) / `AGitHubRepoIsNotOnTheProvider` / `AGitHubRepoGetsNoProviderApi` / `ACrossProjectRepoNamesItsOwnProject` / `AMissingRepositoryProviderIsXPD020AndStaysOnTheProvider`.
+`Xping.Providers.AzureDevOps.Tests/Context`: §3.4, and `TheJobIdIsReadAndShapeChecked` / `AGitHubRepoTakesThePullRequestNumber` (`GitHub` and `GitHubEnterprise`) / `AGitHubRepoIsNotOnTheProvider` / `AGitHubRepoGetsNoProviderApi` / `ACrossProjectRepoNamesItsOwnProject` / `ARepoNamedLikeItsProjectHasAShortUri` (hand-written: `https://dev.azure.com/org/_git/Shop`, the visualstudio.com and Server forms) / `AMissingRepositoryProviderIsXPD020AndStaysOnTheProvider`.
 
 `Xping.Providers.Abstractions.Tests`: `ARepositoryOffTheProviderIsUnsupported` (`ApiLookups` says `UnsupportedRepository` even without a token; `Comment` says it on a PR without a token, and `NotAPullRequest` on a push).
 
