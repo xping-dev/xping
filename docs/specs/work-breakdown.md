@@ -816,22 +816,24 @@ Read JUnit XML, the universal input (R4), into session v1.
 - In: per producer, a real sample with retries turned on, and a note of whether it keeps every attempt or only the last. XP005 doesn't rely on these; `xping capture` is the main source (Q3).
 - Out: TRX, merging.
 - Starting point: the `IEvidenceImporter` contract (Spec 001).
+- Detailed spec: [`core/020-junit-importer.md`](core/020-junit-importer.md). One session per file, streamed in one pass with DTDs ignored and no resolver; malformed XML is XPD002 with line and column and no session. Every file goes through Spec 002's .NET name and case rules until Specs 072–074 add their languages (Spec 002 §4.5). Only xUnit's own writers are unescaped, told apart by a rooted `.dll` suite name; assembly and target come from that path. `error` and `failure` are both `failed`; no timeout is inferred; a `type` that only names the element is dropped; pytest's setup/teardown errors set the site. Attempts: Surefire's `flaky*`/`rerun*` children inside a testcase, and repeated testcases grouped by suite chain, assembly, target, `file`, classname and name (`initial`, then `frameworkRetry`); the same name in two suites is a collision (XPD006), never a retry. Times: `time` in seconds, unreadable → absent; timestamps only with an offset; durations of an expanded testcase dropped. `hostname`, properties, output and `line` are never read; JUnit sets no `run` or `environment`. No new diagnostic code. Shared helpers for Spec 021 in `Xping.Evidence/Results`. Phase 2 closes FU-001-0002 (real JVM/Python/JS traces).
 
 ### Dependencies
 001, 002.
 
 ### Architectural decisions
 - Keep the raw display name and pass it to the Spec 002 case-ID builder; the builder, not the importer, decides safe vs unsafe (Q13). An unsafe name is a per-test diagnostic, not an error.
+- Absent beats guessed: values JUnit writers disagree on (time zones, `line` base, which run a `time` measured) are left out.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- One sample per dialect in `samples/results/junit/`, each with an expected session JSON.
-- Malformed XML → exit code 2 with file and line.
+- One sample per writer in `samples/results/junit/<writer>/`, each with an expected session JSON.
+- Malformed XML → an XPD002 error with file, line and column, and no session; the command maps it to exit code 2 (Spec 038, FU-001-0003).
 
 ### Risks
-- Dialect sprawl. Start with .NET loggers; others by demand.
+- Dialect sprawl. Start with .NET loggers; others by demand. Mitigated: only xUnit escaping and pytest's site depend on the writer, so a new writer needs a sample, not code.
 
 ### Why separate
 Self-contained parser with its own fixture set.
