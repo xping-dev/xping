@@ -847,21 +847,26 @@ Read TRX for richer .NET data (separate FQN, outcomes, durations).
 - In: `UnitTestResult`, `TestDefinitions` (class + method), data-driven rows (display name passed to the Spec 002 case-ID builder, Q13), inner results (retries), outcomes incl. `NotExecuted`, `Timeout`.
 - Out: attachments, stdout beyond the failure message.
 - Starting point: the `IEvidenceImporter` contract (Spec 001).
+- Detailed spec: [`core/021-trx-importer.md`](core/021-trx-importer.md). One session per file through Spec 020's shared frame and safe reader; malformed XML is XPD002 with no session. Each leaf `UnitTestResult` joins its `UnitTest` definition by `testId`: the run name comes from `TestMethod className`/`name` (Spec 002 §4.3), the case from the result's `testName`, no escaping; a result with no usable definition is XPD004. Assembly and target from `TestMethod codeBase` (`storage` is lowercased, a fallback only), so TRX and JUnit of one run agree. Outcomes: `NotExecuted` → `skipped`, `Timeout` → `timeout`, `Error` → `failed`, `Warning`/`Completed` → `inconclusive`, not-run states → `notExecuted`, unknown → XPD004. No exception type or failure site is guessed from the message. Inner results: a parent is a summary, not an execution; MSTest data rows (`DataDrivenDataRow`) are cases, never retries; other leaves under one parent with the same definition and `testName` are attempts (`initial`, then `frameworkRetry`); top-level results never group. Durations to the tick; tests that didn't run have no duration or start; timestamps only with an offset. Session id derived (`TestRun id` not read); `partial` when `ResultSummary outcome` is `Aborted`. `computerName`, `runUser`, output and attachments are never read. No new diagnostic code. MTP's retry extension writes one TRX per attempt; joining them is Spec 023/080's job.
 
 ### Dependencies
-001, 002.
+001, 002, 020 (shared `Results/` helpers).
 
 ### Architectural decisions
-- None beyond the importer contract.
+- None beyond the importer contract and Spec 020's shared helpers.
+- Inner results are not always retries: MSTest's folded data rows are cases. A collision is safer than a false retry.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Samples from `dotnet test` with xUnit, NUnit, MSTest (incl. MTP's TRX extension) map to expected sessions.
+- Samples from `dotnet test` with xUnit, NUnit, MSTest under VSTest's TRX logger and MTP's TRX extension, in `samples/results/trx/<host>-<framework>/`, map to expected sessions.
+- The VSTest TRX and JunitXml.TestLogger reports of one capture give the same identity keys.
+- Malformed XML → an XPD002 error with file, line and column, and no session; the command maps it to exit code 2 (Spec 038, FU-001-0003).
 
 ### Risks
-- MTP and VSTest TRX differ slightly.
+- MTP and VSTest TRX differ slightly. Mitigated: the known differences (NUnit's `TestMethod name`, `storage` case, crash outcome) are read either way; each host gets its own captured samples.
+- MSTest `[Retry]`'s TRX shape is not yet captured; if it writes top-level results, retries read as collisions (visible, never mixed).
 
 ### Why separate
 Independent parser; can ship before or after JUnit.

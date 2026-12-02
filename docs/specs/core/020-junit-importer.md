@@ -115,7 +115,7 @@ From the .NET suite's name, after `\` → `/`:
 - `assembly`: the last path segment without the extension (`Acme.Shop.Tests`).
 - `target`: a .NET target framework moniker (TFM): `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Checked in order: the segment before the file name, if it is a TFM; else, if that segment is a runtime identifier (`<os>[-<qualifier>]-<arch>`, `arch` one of `x64`, `x86`, `arm64`, `arm`, `s390x`, `ppc64le`, `loongarch64`, `riscv64`: `win-x64`, `linux-musl-x64`), the segment before it, if it is a TFM. Otherwise absent. The TFM check comes first, so `net8.0-windows` is never taken for a runtime identifier.
 
-No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `storage` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree.
+No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `TestMethod codeBase` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree (Spec 021 §5.3; `storage` is lowercased, so it is only a fallback).
 
 `target` matters: one job that runs a project for two targets writes the same test twice, and only `target` keeps the two from looking like retries or a collision (Spec 001 §3.4, Spec 002 §7).
 
@@ -248,7 +248,7 @@ Spec 021 mirrors this spec. These helpers are written here, used by both, and te
 |---|---|
 | `ResultXml` | `RootElement(head)` (§4.1), `CreateReader(stream)` (§4.2). |
 | `ResultImport` | The frame every XML importer shares: read the bytes once, derive the session id, build and stamp the session, add XPD005 and XPD006, and map exceptions through `ImportDiagnostics.FromException`. The format-specific part is a callback that adds executions to a `TestSessionBuilder` and reports XPD004s. |
-| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3). |
+| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). |
 | `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. |
 | `ResultTimestamps.Parse(text)` | Offset-required ISO 8601 → UTC (§8). |
 | `Attempts.Number(groups)` | Numbering and origins within attempt groups (§7.3). TRX inner results use it too. |

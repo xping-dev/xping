@@ -42,7 +42,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 |---|---|---|---|
 | `schemaVersion` | string `"major.minor"` | yes | `"1.0"`. See §5. Written first. |
 | `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-session` (this library's default). |
-| `sessionId` | string (uuid) | yes | When the input has none (most JUnit files), derived deterministically (§7). Never random at import. |
+| `sessionId` | string (uuid) | yes | Importers of JUnit and TRX derive it deterministically (§7); TRX's own `TestRun id` is not read (Spec 021 §9). Never random at import. |
 | `startedAt` | timestamp | | Absent when the input doesn't say (JUnit without a `timestamp`). Never the import time. |
 | `endedAt` | timestamp | | |
 | `state` | enum | yes | `complete` or `partial` (the run stopped early: crash, cancel, killed shard). |
@@ -93,7 +93,7 @@ One run of one test. A retried test appears once per attempt.
 | `identity` | object | yes | §3.5. |
 | `target` | string | | Build target of the test binary when one job runs a project for several targets (`net8.0`). Language-neutral and optional: a Python matrix varies the interpreter per job leg instead. |
 | `attempt` | object | yes | §3.6. |
-| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`. |
+| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`; TRX `NotExecuted` (how both .NET hosts write a skipped test) maps to `skipped` (Spec 021 §6.1). |
 | `durationMs` | number | | |
 | `startedAt` | timestamp | | End time is `startedAt + durationMs`. |
 | `timeoutBudget` | object | | `{ kind: "declared", ms }` or `{ kind: "infinite" }`. Absent: unknown. |
