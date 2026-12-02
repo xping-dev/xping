@@ -169,7 +169,7 @@ Messages, each with `[skip ci]` (*provisional*, Spec 010 R2):
 | Operation | Message |
 |---|---|
 | Append, one file | `xping record: runs/<name>.json [skip ci]` |
-| Append, several | `xping record: <n> run files [skip ci]`, plus `, 1 change file` when `record` adds one (Spec 083 §5.2) |
+| Append, several | `xping record: <n> run files [skip ci]`. With a change file (Spec 083 §5.2) the run part keeps the one-file or `<n> run files` form and `, changes/<xx>/<sha>.json` is added before `[skip ci]` |
 | Compaction | `xping compact [skip ci]` |
 
 Spec 084 must not trust messages: anyone with the writer credential can write any message. It tells operations apart by what a commit changes.

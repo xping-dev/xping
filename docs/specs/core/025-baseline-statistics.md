@@ -305,7 +305,7 @@ Only programming errors throw: `null` arguments, an empty or mixed list, or a du
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Statistics/Baselines/` (new) | `BaselineStatistics`, `BaselineGroup`, `BaselineStats`, `FailureStats`, `RateEstimate`, `DurationStats`, `DurationQuantile`, `SignatureMatches`, `HistoryConfidences`, `BaselineEvidence`, `BaselineText` (internal, §8.4). |
+| `Xping.Core/Statistics/Baselines/` (new) | `BaselineStatistics`, `BaselineGroup`, `BaselineStats`, `FailureStats`, `RateEstimate`, `DurationStats`, `DurationQuantile`, `SignatureMatches`, `HistoryConfidences`, `BaselineEvidence`, `BaselineText` (internal, §8.4; its rate formatting is the public `Xping.Core/Statistics/RateText`, shared with `xping stats`, Spec 083 §2). |
 | `Xping.Core/Statistics/WilsonInterval.cs`, `Quantile.cs`, `RobustDispersion.cs` | Used as they are. Remarks that name the pilot's providers stay until Spec 060. |
 | `docs/reference/baselines.md` (new) | What each number means, lifetime vs window, the confidence table and why, the evidence kinds. |
 | `tests/Xping.Core.Tests/Statistics/Baselines/` (new) | §11. |

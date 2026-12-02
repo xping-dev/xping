@@ -1,7 +1,7 @@
 ---
 spec: "083"
 status: ready
-depends_on: ["005", "006", "007", "011", "025", "026", "027", "034", "039", "040"]
+depends_on: ["005", "006", "007", "008", "011", "025", "026", "027", "033", "034", "038", "039", "040", "041"]
 ---
 
 # Spec 083: `xping stats`
@@ -30,7 +30,7 @@ As Spec 034 §2. Also:
 
 | Topic | Rule |
 |---|---|
-| Numbers | Spec 025 §8.4: invariant culture, no grouping separators. A rate is a percentage with at most one decimal and a space before `%` ("0.1 %"), with Spec 025's `<0.1 %` and `>99.9 %` edges. |
+| Numbers | Spec 025 §8.4: invariant culture, no grouping separators. A rate is a percentage with at most one decimal and a space before `%` ("0.1 %"), with Spec 025's `<0.1 %` and `>99.9 %` edges. Spec 025's internal `BaselineText` rate formatter moves to a public `Xping.Core/Statistics/RateText`, so `Xping.Reporters` uses the same code. |
 | Dates | UTC calendar dates, `yyyy-MM-dd`, in text and JSON. No times: a day is enough for a span and says less about when a team works. |
 | H, P | The commit `record` runs on, and its first parent. |
 
@@ -88,7 +88,7 @@ One `StatsPipeline.RunAsync` call, in this order. The first stage that ends in a
 | Tests | Distinct test keys (`key`), whatever the target or environment. After aliases (Spec 006 §8), a fingerprinted test counts once. | Same |
 | Environments | Distinct environment keys. | Same |
 | Changes analyzed | `state.changeTotals.analyzed` + change files read. | §5 |
-| Changes with findings | `state.changeTotals.withFindings` + change files with at least one finding not suppressed. | §5 |
+| Changes with findings | `state.changeTotals.withFindings` + change files with at least one item whose `count` > 0 (suppressed-only changes don't count). `compact` uses the same rule when it folds. | §5 |
 | First and last change | Earliest and latest `recordedAt` over `state.changeTotals` and the change files. | §5 |
 | Findings per rule | Per `ruleId`, summed over `state.changeTotals.findings` and the change files: findings, and suppressed findings. Rules with neither are left out. | §5 |
 | Skipped files | Files left out for bad content (§4.3 step 4). | |
@@ -117,7 +117,7 @@ xping 2.0.0. Totals only: no repository, branch, test, file or user names. Nothi
 - Labels are padded to 14 characters. In the findings table the rule title is padded to the longest title, and the count is right-aligned. `, <n> suppressed` is left out when zero.
 - The failed-first-time rate is `(flaky + failed) / test results` (Spec 025's first-attempt measure). With zero test results the line is `Test results  0` with no counts and no rate.
 - The title is the catalog's (`RuleCatalog`). A rule ID the catalog doesn't know (written by a newer CLI) is shown without a title.
-- Empty states: `History       no runs recorded yet`; `Runs          0 recorded`; `Tests         0 in 0 environments`; `, last compacted` left out when never compacted; `Changes       none analyzed yet` and no findings table; `Findings on analyzed changes: none.` when changes have none.
+- Empty states: `History       no runs recorded yet`; `Runs          0 recorded`; `Tests         0 in 0 environments`; `, last compacted` left out when never compacted; `Changes       none analyzed yet` and no findings table; `Findings on analyzed changes: none.` when the findings table would have no rows.
 - With skipped files, one more line after `Changes`: `Skipped       2 unreadable history files (warnings on stderr)`.
 
 **JSON** (`schema/stats.schema.json`, `$id` `urn:xping:schema:stats:v1`, version 1.0), written as Spec 034 §3 writes JSON (UTF-8 to stdout's stream, or `--output`):
@@ -167,13 +167,13 @@ A new stage in Spec 040's pipeline, after the projection (Spec 040 §4.7) and on
 1. **H.** `git rev-parse HEAD`. When `context.CommitSha` is set and differs: XPD072 (``HEAD is not the run's commit``), skip.
 2. **Already counted.** The snapshot from Spec 040 §4.6 lists `changes/<xx>/<H>.json`: skip, verbose line. A missing ref (first run) goes on.
 3. **P.** The first `parent` line of `git cat-file commit H`, which lists parents in a depth-1 clone too. A root commit has none: skip, verbose line.
-4. **Analyze.** `DiffPipeline.Analyze` (Spec 027 §9) in Spec 011's `Commits` CI mode with `ChangeRequest.FirstParent` set (Spec 011 §4.1 rule 0): B is P and M is P, with no `merge-base` call and no deepening. A depth-1 clone lists H in `.git/shallow`, so git sees H without parents and a merge-base would fail and deepen; the diff and the config read need only P's and H's trees. P missing locally is fetched once with `--depth=1`, as Spec 011 §4.1 fetches a SHA base. Then `CheckEvaluation.Evaluate(diff, sides: null, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, …)`, with the fingerprint search `check` uses (Spec 033). Same rules, same config sides (base at P, head at H), same policy as a PR check. No results and no history, so XP005 never fires here.
+4. **Analyze.** `DiffPipeline.Analyze` (Spec 027 §9) in Spec 011's `Commits` CI mode with `ChangeRequest.FirstParent` set (Spec 011 §4.1 rule 0): B is P and M is P, with no `merge-base` call and no deepening. A depth-1 clone lists H in `.git/shallow`, so git sees H without parents and a merge-base would fail and deepen; the diff and the config read need only P's and H's trees. P missing locally is fetched once with `--depth=1`, as Spec 011 §4.1 fetches a SHA base. An invalid `.xping.yml` at P gives the base defaults and XPD012 (Spec 005 §10), and the change is still counted. Then `CheckEvaluation.Evaluate(diff, sides: null, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, …)`, with the fingerprint search `check` uses (Spec 033). Same rules, same config sides (base at P, head at H), same policy as a PR check. No results and no history, so XP005 never fires here.
 5. **Count.** Per `ruleId`: the resolved findings of `Evaluation.Policy` (levels `info`, `warn`, `block`; `off` is already dropped, Spec 019) and the suppressed ones.
 6. **Write.** `HistoryJson.Write(ChangeFile)` (an overload beside `Write(RunFile)`). The file goes into the same `AppendRunsAsync` call as the run files (Spec 040 §4.8): one commit. `Added` prints one stdout line after the run lines: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.`` (short SHA, Spec 034 §2). `AlreadyExists` (a sibling job won the race) is a verbose line, never XPD057.
 
 Failures never change `record`'s exit code:
 
-- `DiffInputException` (XPD024: P can't be fetched; XPD009 on P's `.xping.yml`; …): one XPD072 with the first error's message, e.g. ``Change 3f2b9c1 not analyzed: <message>. Its run is recorded; its findings are not counted.`` The run files are still appended.
+- `DiffInputException` (XPD024: P can't be fetched or read): one XPD072 with the first error's message, e.g. ``Change 3f2b9c1 not analyzed: <message>. Its run is recorded; its findings are not counted.`` The run files are still appended.
 - Any other exception in the stage (a git call in steps 1–3 failing, a bug in a rule): also XPD072, with the exception type in the message and the stack trace in the verbose log. The run files are still appended. Unlike Spec 040 §6.3's "a bug is a bug", an optional count must never cost a run in history or turn the default branch red. Cancellation still propagates (exit 130).
 
 The stage logs its time as `change` through Spec 038's `StageClock`. It adds the diff pipeline's time to the default-branch job (seconds for a typical change, Spec 011 §12; Spec 009). `record` has no budget. Step 2 only sees files already on the snapshot, so matrix legs that record at the same moment each run the analysis, and all but one get `AlreadyExists`.
@@ -233,7 +233,7 @@ Both in `stats/state.json`, written only by `compact` (`HistoryCompaction.Plan`,
 }
 ```
 
-Same rules for `findings` as a change file (§5.3), summed per `ruleId`. Absent until the first change file is folded. Invariants (Spec 006 §9.3): `withFindings ≤ analyzed`, `analyzed ≥ 1`, `firstRecordedAt ≤ lastRecordedAt`.
+Same rules for `findings` as a change file (§5.3), summed per `ruleId`; always written, possibly empty (Spec 006 §2). `withFindings` counts folded files with an item whose `count` > 0, as §4.4. Absent until the first change file is folded. Invariants (Spec 006 §9.3): `withFindings ≤ analyzed`, `analyzed ≥ 1`, `firstRecordedAt ≤ lastRecordedAt`.
 
 ## 7. Privacy
 
@@ -313,8 +313,8 @@ internal sealed class ChangeStage
         ProviderContext context, IHistorySnapshot? snapshot, string repoRoot, CancellationToken cancellationToken);
 }
 
-internal sealed record ChangeStageResult(
-    KeyValuePair<string, ReadOnlyMemory<byte>>? File, IReadOnlyList<Diagnostic> Diagnostics);
+internal sealed record ChangeStageResult(   // Change feeds the stdout line
+    ChangeFile? Change, KeyValuePair<string, ReadOnlyMemory<byte>>? File, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
 `HistoryPaths` gains `Changes = "changes/"` and `Change(string commitSha)`. `HistoryJson` gains a `Write(ChangeFile)` overload and `ReadChange`.
@@ -373,7 +373,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Breakdown acceptance:**
   - `AFixtureHistoryGivesTheExpectedTotals` (text and JSON goldens).
   - `TheOutputHasNoIdentifyingStrings`: every identifying value in the fixture carries a unique marker (`zq7` in the repository, history ref, branch, job, environment, namespace, class and method names, paths and user; commit SHAs and run IDs are distinct hex and digit strings that can't occur in counts). Neither format's output contains `zq7` (case-insensitive), any SHA or its 7-character short form, or any run ID as a whole token. Markers, not the raw values, so a job named `test` can't match the fixed word "Tests".
-  - `StatsMakesNoNetworkCall`: `origin`'s URL points at a path that doesn't exist; `stats` succeeds. A recording `GitRunner` shows no `fetch`, `ls-remote`, `push` or `remote` call, and every call has `GIT_NO_LAZY_FETCH=1`. The pipeline resolves no provider adapter or HTTP client: the test replaces them in DI with ones that throw.
+  - `StatsMakesNoNetworkCall`: `origin`'s URL points at a path that doesn't exist; `stats` succeeds. A recording `GitRunner` shows no `fetch`, `ls-remote`, `push` or `remote` call, and every call has `GIT_NO_LAZY_FETCH=1` (`StatsPipeline` sets it on its own calls too, as the store does). The pipeline resolves no provider adapter or HTTP client: the test replaces them in DI with ones that throw.
 - `NoLocalRefIsXPD071AndExit2` (the message has the fetch command) / `ARefWithoutMetaIsXPD071` (a code branch as `--history-ref`) / `ANewerMajorChangeFileIsXPD014AndXPD071` / `AMissingBlobIsXPD042AndXPD071` (a blobless clone) / `ANewerMajorIsXPD014AndXPD071`
 - `AnInvalidShardIsSkippedAndCounted` (XPD013, exit 0, `skippedFiles: 1`, the text's `Skipped` line)
 - `TheHistoryRefOptionWins` / `AnInvalidWorkingTreeConfigExits2` / `AHistoryRefOnTheDefaultBranchExits2` / `FormatSarifIsAUsageError` / `OutputGoesToTheFileOnly` / `AnUnwritableOutputExits2`
@@ -401,6 +401,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 | `Xping.History/Stores` | Append accepts `changes/` (§5.4); `InMemoryHistoryStore` and the contract suite. |
 | `Xping.History/Reading` | `HistoryTotals`; `HistoryView.State`, `PendingRuns`, `SkippedFiles`. |
 | `Xping.Core/Stats` | `StatsReport`, `RuleFindingCount`. |
+| `Xping.Core/Statistics/RateText.cs` | Public rate formatter moved out of `BaselineText` (§2). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD071, XPD072. |
 | `Xping.Reporters/Stats` | `StatsTextWriter`, `StatsJsonWriter`. |
 | `Xping.Cli/Commands/StatsCommand.cs` (new), `XpingApp.cs` | The command (§3), added to the root. |
@@ -445,7 +446,9 @@ No new config key, package or exit code.
 - **Spec 011 §4 always took a merge base,** which fails on a depth-1 clone when the base is H's own parent. `ChangeRequest.FirstParent` (rule 0) added for `record` (§5.2). Spec 011 updated.
 - **Spec 005 §10 said both config sides are one file on default-branch runs.** Not for `record`'s change stage, which reads P and H. Spec 005 updated.
 - **Spec 084's breakdown entry checked run files only.** Change files and `prunedRuns` added.
-- **Breakdown dependencies** missed 005, 007, 011, 025, 027, 034 and 039. Updated.
+- **Breakdown dependencies** missed 005, 007, 008, 011, 025, 027, 033, 034, 038, 039 and 041. Updated.
+- **Spec 041** had no change files in its plan or output. `FoldedChanges` and one output line added.
+- **Spec 025's `BaselineText`** is internal to Core; its rate formatting moves to a public `RateText` for the reporters (§2). Spec 025 updated.
 
 ## 16. Implementation phases
 
@@ -453,8 +456,8 @@ Built on `feat/spec-083-stats` off `main`, one branch per phase (`phase/spec-083
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Format | `1-format` | §5.3, §5.4, §6: the change file, `prunedRuns`, `changeTotals` and their compaction, the store contract, `HistoryView` additions, `HistoryTotals`, `StatsReport`. | §12.1 `Xping.History.Tests`. | Spec 006 (in `main`), Spec 026 phase 1 (`AppendRunsAsync`) |
+| 1. Format | `1-format` | §5.3, §5.4, §6: the change file, `prunedRuns`, `changeTotals` and their compaction, the store contract, `HistoryView` additions, `HistoryTotals`, `StatsReport`. | §12.1 `Xping.History.Tests`. | Spec 006 (in `main`), Spec 026 phase 1 (`AppendRunsAsync`); Spec 041's output line follows when 041 is built |
 | 2. Command | `2-command` | §3, §4, §7, §8, the writers, `stats.schema.json`, XPD071, the docs. | §12.1 reporters, §12.2. | 1, Spec 026 phase 2, Spec 034 |
-| 3. Record | `3-record` | §5.1, §5.2: `ChangeStage`, XPD072. | §12.3. | 1, Spec 027 phase 1, Spec 040 phase 1 |
+| 3. Record | `3-record` | §5.1, §5.2: `ChangeStage`, XPD072. | §12.3. | 1, Specs 008, 033, 038 (`StageClock`), Spec 027 phase 1, Spec 040 phase 1 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

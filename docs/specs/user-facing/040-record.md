@@ -196,7 +196,7 @@ The git messages are scrubbed by the store (Spec 026 §4.4) and again by `Messag
 | A run file already exists (§4.8) | XPD057 |
 | Other jobs' results left out (§4.5) | XPD060 |
 | The change couldn't be analyzed (§4.7.1, Spec 083 §5.2) | XPD072 |
-| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; this run is not in history.`` After a split append (§4.8) whose earlier calls landed: ``…; <n> of <m> run files are not in history: <paths>.`` |
+| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; this run is not in history.`` After a split append (§4.8) whose earlier calls landed: ``…; <n> of <m> run files are not in history: <paths>.`` (the change file is never counted or listed here) |
 | A base report not written (§4.4) | XPD051, XPD052 |
 | Indistinct tests, partial runs, skipped scan files | XPD038, XPD039, XPD027 |
 
