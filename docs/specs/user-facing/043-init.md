@@ -255,7 +255,7 @@ results:
 ```
 
 - Markers are whole lines. A file with a begin marker and no end marker, or two blocks, is `kept` with XPD065 (`markers`): `init` doesn't guess where the block ends.
-- Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the report suggests it (§11).
+- Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the setup steps suggest it (§10.4).
 
 ### 9.2 `.gitignore`
 
@@ -334,15 +334,12 @@ Fingerprints:
 
 Next: commit these files, then do the one-time setup.
   1. …
-
-Coding agents: run xping skills install to add the Xping skill.
 ```
 
 - The provider line names its source: `--provider`, `CI files`, or `origin <host>`.
 - One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`; the text names the running command, as `skills install` shares it, Spec 044), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
 - GitLab with an existing `.gitlab-ci.yml`: a line `Add to .gitlab-ci.yml: include: [{ local: .gitlab/xping.yml }]`, and, unless its `workflow:` already selects MR pipelines, the `workflow: rules` snippet with the note that the team's test jobs need rules for MR pipelines first (§7.3).
 - With `--no-fingerprints`: `Fingerprints: skipped; run xping fingerprint add --attribute when ready.`
-- Last, always: `Coding agents: run xping skills install to add the Xping skill.` (Spec 044).
 - A failure after some writes lists what was written, then the error.
 
 ## 12. Exit codes and diagnostics
