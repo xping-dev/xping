@@ -110,7 +110,7 @@ Enough to show a finding from a rule the reader doesn't know (Q22). All required
 
 | Property | Shape |
 |---|---|
-| `subject` | `{ kind: "test", key, origin, name, fingerprint?, caseId?, previousName? }` or `{ kind: "file", path }`. `DeclaringName` and `OnHead` are not written (Spec 004 §4.1). |
+| `subject` | `{ kind: "test", key, origin, name, fingerprint?, caseId?, previousName? }` or `{ kind: "file", path }`. `DeclaringName`, `OnHead` and `Version` are not written (Spec 004 §4.1). |
 | location | `{ path, side, span?, headPath? }`, `span` = `{ line, column, endLine, endColumn }`. |
 | `evidence[]` | `{ kind, source, data, text }`, in the order the rule gave. `data` keys in ordinal order (Spec 004 §4.4). |
 | `confidence` | `high \| medium`. |
@@ -131,11 +131,11 @@ suppression:  source, rules[], reason, file, line, test?, path?, addedInChange?
 | Property | Meaning |
 |---|---|
 | `source` | `inline \| config`. |
-| `rules` | The rule IDs the suppression names, sorted. |
-| `reason` | The reason. A suppression without one isn't applied (Spec 019 gives a diagnostic), so it's never here. |
+| `rules` | The catalog rule IDs the suppression names, distinct and sorted. |
+| `reason` | The reason, one line, at most 500 code units (Spec 019 §6.6). A suppression without one isn't applied (Spec 019 gives a diagnostic), so it's never here. |
 | `file`, `line` | Where it is: the test file and the comment's line (inline), or `.xping.yml` and the entry's line (config, Spec 005 §6.2). |
 | `test` / `path` | Config only: the entry's target, as written. |
-| `addedInChange` | `true` when the suppression is new in this change: inline, the test's base version has no suppression naming the rule; config, the suppression key isn't on base (`AppliedSuppression.InBase`, Spec 005 §10). Absent when there is no base. Reporters show these prominently (Spec 019 risk: agents silencing Xping). |
+| `addedInChange` | `true` when the suppression is new in this change: inline, not every paired base version of the test has a suppression with a reason naming the rule (Spec 019 §6.4: an added test has none, a merge needs all); config, the suppression key isn't on base (`AppliedSuppression.InBase`, Spec 005 §10). Absent when there is no base. Reporters show these prominently (Spec 019 risk: agents silencing Xping). |
 
 ## 5. Policy and the Spec 019 interface
 
