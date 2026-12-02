@@ -110,11 +110,11 @@ Each file `init` writes is one of:
 
 ### 6.2 Appends
 
-AGENTS.md (§9.1) and `.gitignore` (§9.2) are edited in place, never replaced: the text `init` adds is appended or swapped between its own markers. Their status is `created`, `updated`, `unchanged` or `kept` (the block exists and differs, without `--force`).
+AGENTS.md (§9.1) and `.gitignore` (§9.2) are edited in place, never replaced: the text `init` adds is appended or swapped between its own markers. Their status is `created`, `updated`, `unchanged` or `kept` (the block exists and differs, without `--force`). The block and line are compared with line ends ignored, as §6.1.
 
 ### 6.3 Writing
 
-As Spec 042 §11.2: each file goes to a temporary file in its own directory, then is moved over the target, so a crash leaves the old file or the new one. A new file is created with `FileMode.CreateNew` and replaces nothing that appeared since §4.5. An appended file is read again just before the move; if its bytes changed since §4.5 it is left alone (XPD065, `changed`). New files are UTF-8 without BOM, LF line ends. Appends keep the file's own encoding (BOM or not) and its first line end. Folders are created as needed. A write error is XPD046, exit 2; files written before it stay and are listed (§11).
+As Spec 042 §11.2: each file goes to a temporary file in its own directory, then is moved over the target, so a crash leaves the old file or the new one. A new file is created with `FileMode.CreateNew` and replaces nothing that appeared since §4.5. A file to replace or append to is read again just before the move; if its bytes changed since §4.5 it is left alone (XPD065, `changed`). New files are UTF-8 without BOM, LF line ends. Appends keep the file's own encoding (BOM or not) and its first line end. Folders are created as needed. A write error is XPD046, exit 2; files written before it stay and are listed (§11).
 
 The writer is the one Spec 042 uses for source files. If Spec 042 keeps it inside `Xping.Cli/Fingerprints`, phase 1 moves it to `Xping.Cli/Files/AtomicFileWriter`.
 
@@ -334,12 +334,15 @@ Fingerprints:
 
 Next: commit these files, then do the one-time setup.
   1. …
+
+Coding agents: run xping skills install to add the Xping skill.
 ```
 
 - The provider line names its source: `--provider`, `CI files`, or `origin <host>`.
-- One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
+- One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`; the text names the running command, as `skills install` shares it, Spec 044), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
 - GitLab with an existing `.gitlab-ci.yml`: a line `Add to .gitlab-ci.yml: include: [{ local: .gitlab/xping.yml }]`, and, unless its `workflow:` already selects MR pipelines, the `workflow: rules` snippet with the note that the team's test jobs need rules for MR pipelines first (§7.3).
 - With `--no-fingerprints`: `Fingerprints: skipped; run xping fingerprint add --attribute when ready.`
+- Last, always: `Coding agents: run xping skills install to add the Xping skill.` (Spec 044).
 - A failure after some writes lists what was written, then the error.
 
 ## 12. Exit codes and diagnostics
@@ -361,7 +364,7 @@ Precedence as Spec 042 §10.1: 130 > 64 > XPD046 (2) > 70 > 2 > 0. No new code: 
 | Code | Name | Severity | When |
 |---|---|---|---|
 | XPD064 | `InitInputUnknown` | error | `init` can't decide the provider (§5.1), the default branch (§5.2) or the test command (§5.3). One per unknown, each naming the option to pass. Exit 2. |
-| XPD065 | `FileKept` | warning | A file exists and differs from what `init` would write and `--force` doesn't apply (§6.1): `differs`, `config` (`.xping.yml`, never replaced), `markers` (§9.1), `changed` (changed on disk during the run, §6.3). Names the file and the reason. |
+| XPD065 | `FileKept` | warning | A file exists and differs from what the command (`init`, or `skills install`, Spec 044) would write and `--force` doesn't apply (§6.1): `differs`, `config` (`.xping.yml`, never replaced), `markers` (§9.1), `changed` (changed on disk during the run, §6.3). Names the file and the reason. |
 
 Reused, with the meaning they have: XPD017, XPD009, XPD018, XPD046, and the codemod's (Spec 042 §10.2). Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD063 is Spec 042's; these are the next free codes.
 
@@ -378,7 +381,8 @@ internal sealed record TestSetup(string Command, Toolchain? Toolchain, string? R
 internal sealed record Toolchain(string Kind, string? GlobalJson, string? SdkImageTag);   // Kind: "dotnet"
 
 internal enum FileStatus { Created, Unchanged, Kept, Replaced, Updated }
-internal sealed record PlannedFile(string Path, byte[] Content, FileStatus Status, string? KeptReason);
+internal sealed record PlannedFile(string Path, byte[] Content, FileStatus Status, string? KeptReason,
+                                   byte[]? OnDisk);   // the bytes compared in §4.5; re-checked before a replace or append (§6.3)
 ```
 
 - `InitPipeline`: §4, §12. Returns the exit code; never throws except `OperationCanceledException`.
@@ -431,7 +435,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `MtpNeedsTheTrxExtensionInEveryTestProject` (one MSTest.Sdk and one xUnit v3 project: XPD064) / `UncommittedProjectsCount`
 - `TheSessionsPatternMatchesEachProvidersDownload` / `OnlyTheCheckJobPersistsCredentials`
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
-- `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds`
+- `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds` / `ACrlfCheckoutIsUnchanged` (every file of `github-dotnet`'s `after/`, and AGENTS.md, with CRLF line ends: all `Unchanged`)
 - `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
 - `InitOptionsParse` (`XpingAppTests`' `init` rows move from not-implemented to parsing)
 

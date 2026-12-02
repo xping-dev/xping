@@ -1,7 +1,7 @@
 ---
 spec: "044"
 status: ready
-depends_on: ["005", "007", "019", "039", "042", "043"]
+depends_on: ["005", "007", "019", "039", "042", "043", "080"]
 ---
 
 # Spec 044: Agent Skills & `xping skills install`
@@ -110,7 +110,7 @@ Spec 043 §6.1 and §6.3: `created`, `unchanged`, `kept` (differs; XPD065, `diff
 
 ### 7.1 Source
 
-One Markdown file, `Xping.Cli/Skills/skill.md`, an embedded resource. One placeholder, `{{jsonMajor}}`, the major of `CheckResultSchema.Current` (Spec 007 §12). The rules block of §7.2 is not copied into it: it is `{{agentsRules}}`, the bullet lines of Spec 043's AGENTS.md template (`Init/Templates/common/`), so the two can't drift.
+One Markdown file, `Xping.Cli/Skills/skill.md`, an embedded resource. Two placeholders. `{{jsonMajor}}`: the major of `CheckResultSchema.Current` (Spec 007 §12). `{{agentsRules}}`: the rules block of §7.2, not copied into the file but read from the bullet lines of Spec 043's AGENTS.md template (`Init/Templates/common/`), so the two can't drift.
 
 Body text, as rendered for major 1:
 
@@ -156,16 +156,18 @@ Check `schemaVersion` first. If its major isn't 1, stop: this skill reads versio
 | `diagnostics[].severity` | `info`, `warning` or `error`. |
 | `diagnostics[].message` | What happened and what to do. |
 | `policy.applied` | `agent` when the agent policy was used. |
+| `inputs.results` | The test result files read. Empty when there were none. |
 | `inputs.history.state` | `available`, `missing` or `unreadable`. |
 
 Rule IDs, evidence, fields and values you don't know are normal: newer Xping versions add them. Show such a finding from its `ruleId`, `title`, `level`, `message` and first location, and ignore what you don't know.
 
 ## What to do
 
-- **`block`.** A test was weakened or a fingerprint changed. Undo that part of your change and fix the code instead. If the test change is right (the behaviour changed on purpose), keep it and give the finding and your reason in your report; a person decides.
+- **`block`.** Read each `block` finding's message. If it is about your change (usually a weakened test or a changed fingerprint), undo that part and fix the code instead. If your change is right (the behaviour changed on purpose), keep it and give the finding and your reason in your report; a person decides.
 - **`warn`.** Give each in your report with one line on why your change is right, or fix it. `info` findings need nothing unless they say a test failed (XP005, below).
 - **XP005 (failing tests).** Its evidence says whether the test failed before on the default branch. A test that failed before isn't yours to fix: say so. Don't skip, retry or loosen it to get green.
 - **XPD054.** The results are older than your edits. Run the tests again, then check again.
+- **No results.** `inputs.results` is empty: Xping found no test results, so only the code was checked and failing tests weren't looked at. Say so in your report; running the tests again won't change it.
 - **XPD024.** Xping can't find the default branch. If you may use the network, run `git remote set-head origin --auto` and check again. Otherwise add `--base origin/<default branch>`, naming the repository's default branch, never another base.
 - **XPD055.** There is no local copy of the history branch, so verdicts use the diff only. Run the `git fetch` command in its message only if you may use the network.
 - **`error`.** Read the `diagnostics` with severity `error`. Fix the cause if your change made it, otherwise report it.
@@ -183,7 +185,7 @@ The **Rules** section is Spec 043 §9.1's block without its markers and heading,
 
 ### 7.3 Fields
 
-The table names only fields Spec 007 marks stable for agents: the top level (§3.1), the generic finding fields (§4.1) plus `locations[].span.line` and `evidence[].text` (§4.2), `suppression.addedInChange` and `reason` (§4.3), diagnostics (§3.3), `policy.applied` (§5) and `inputs.history.state` (§3.2). Per-rule `evidence[].data` is left out: its keys differ per rule, and Q22 says the generic fields always suffice. A test checks every field path in the table against `schema/check-result.schema.json` (§12).
+Spec 007 guarantees every field for a whole major: within it, fields are only added (Q22, Spec 007 §10). The table uses as few as it can, and of the finding only what Q22 says always suffices to show one: the top level (§3.1), the generic finding fields (§4.1) plus `locations[].span.line` and `evidence[].text` (§4.2; `span` may be absent, so the table says "when there is one"), `suppression.addedInChange` and `reason` (§4.3), diagnostics (§3.3), `policy.applied` (§5), `inputs.results` and `inputs.history.state` (§3.2). Per-rule `evidence[].data` is left out: its keys differ per rule, and Q22 says the generic fields always suffice. A test checks every field path in the table against `schema/check-result.schema.json` (§12).
 
 ### 7.4 What the text leaves out
 
@@ -239,7 +241,7 @@ Precedence as Spec 043 §12.1. No new code.
 |---|---|---|---|
 | XPD066 | `SkillTargetUnknown` | error | No `--target`, no `--path`, and no agent files found (§5.2). Exit 2. |
 
-Reused: XPD065, renamed from `InitFileKept` to `FileKept` (Spec 043 §12.2 updated), with its `differs` and `changed` reasons; XPD017, XPD018, XPD046. Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD065 is Spec 043's; XPD066 is the next free code.
+Reused: XPD065, renamed from `InitFileKept` to `FileKept` (Spec 043 §12.2 updated), with its `differs` and `changed` reasons, whose text names the running command (`changed during the run; run xping skills install again`); XPD017, XPD018, XPD046. Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD065 is Spec 043's; XPD066 is the next free code.
 
 ## 11. Code (`Xping.Cli/Skills`)
 
@@ -266,9 +268,9 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 
 - `TheRulesAreTheAgentsBlockWordForWord` (the rendered Rules section equals the bullet lines of Spec 043's template)
 - `EveryFieldInTheTableIsInTheSchema` (each backticked path in the field table resolves in `schema/check-result.schema.json`, through `properties`, `items`, local `$ref`s into `$defs`, and `allOf`/`anyOf`/`oneOf` branches, as Spec 007 §10's walker)
-- `TheTableNamesOnlyStableFields` (each path is in §7.3's list)
+- `TheTableNamesOnlyTheFieldsOf73` (each path is in §7.3's list, so a new field in the skill is a reviewed spec change)
 - `TheSkillReadsTheCurrentMajor` (the rendered body and `metadata.xping-json-major` name `CheckResultSchema.Current`'s major)
-- `TheCommandInTheSkillParses` (`check --local --agent --format json` and `fingerprint add <file>` parse with `XpingApp`)
+- `TheCommandsInTheSkillParse` (`check --local --agent --format json`, `capture -- dotnet test` and `fingerprint add <file>` parse with `XpingApp`)
 - `EveryTargetGetsTheSameBody` / `FrontmatterIsValidYaml` (YamlDotNet; `name` matches `^[a-z0-9-]{1,64}$`, `description` ≤ 1024 characters, the Agent Skills limits) / `NoPlaceholderIsLeft`
 - `DetectionPicksTargetsFromFilesGitSees` (each row of §5.2) / `PathAloneDetectsNothing` / `ATargetAndAPathToTheSameFileWriteOnce` / `AGithubFolderAloneIsNotCopilot` / `NothingFoundIsXPD066` / `AnUnknownTargetIsAUsageError`
 - `SkillsOptionsParse` (`XpingAppTests`' `skills install` rows move from not-implemented to parsing)
@@ -310,7 +312,7 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 - **Duplicate skills** when a tool reads both `.claude/skills/` and `.github/skills/` (§5.3). Same bytes, so the only cost is a duplicate in the tool's list.
 - **Agents may not load the skill.** Skills load on their description; an agent that doesn't match it never reads the text. AGENTS.md's rules still apply, and the CI check verifies either way (pre-spec §8).
 - **An agent may keep a weakening and argue for it** (§7.1 "block"). That is deliberate: a person decides, and the check still blocks in CI.
-- **Local results come from `capture` or the SDK store** (Spec 039 §4.4). `.xping/capture/` as a local source is Spec 039's `TODO(spec)` until Spec 080; until then a repository without the SDK gives "Results: none" locally, and only the diff rules run.
+- **Local results come from `capture` or the SDK store** (Spec 039 §4.4). `.xping/capture/` as a local source is Spec 039's `TODO(spec)` that Spec 080 settles; that is why this spec waits for 080 (§17). A test command that writes no result files still gives "no results", which the skill tells the agent to report.
 - **A stale skill** after a CLI upgrade says less than the new CLI could. Within a major it still reads everything correctly (§8).
 
 ## 16. Conflicts found while writing this spec
@@ -321,10 +323,11 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 - **Spec 043 §9.1 gave `CLAUDE.md` and `.github/copilot-instructions.md` to this command.** It writes only skill files (§5.1); those stay the team's. Spec 043 §9.1 updated.
 - **Spec 043 §6.1's byte comparison** marked every file `kept` on a CRLF checkout. Line ends are ignored now (§6); Spec 043 §6.1 updated.
 - **The stub's `--path`** meant "instead of the default folder". It now adds an Agent Skills install at a folder of the user's choice (§3).
-- **Breakdown dependencies** listed 007, 039. Also 005 (agent overlay), 019 (suppressions), 042 (`fingerprint add`), 043 (rules template, file writer). Updated.
+- **Breakdown dependencies** listed 007, 039. Also 005 (agent overlay), 019 (suppressions), 042 (`fingerprint add`), 043 (rules template, file writer), 080 (`capture`). Updated. The roadmap had 044 in M2; its dependencies are M3–M4 work, so it moves to M4.
+- **Spec 043 §6.3 re-read only appended files** before the move, so a replace could overwrite a concurrent edit. Every replace re-reads now; `PlannedFile` keeps the compared bytes. Spec 043 updated.
 
 ## 17. Implementation phases
 
-One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It starts when Spec 043 (the shared file writer, `ComparePlan` and the AGENTS.md template) and Spec 007 (the check-result schema) are in `main`. Spec 043 reaches `main` only after its phase 3, which waits for Spec 010 §11; so does this spec. Writing `skill.md` and `targets.json` needs neither and can be drafted earlier.
+One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It starts when these are in `main`: Spec 043 (the shared file writer, `ComparePlan` and the AGENTS.md template), Spec 007 (the check-result schema), Spec 039 (`check --agent`), Spec 042 (`fingerprint add <file>`) and Spec 080 (`capture`, and `.xping/capture/` as a local source), since the skill tells agents to run each. Milestone M4. Spec 043 reaches `main` only after its phase 3, which waits for Spec 010 §11; so does this spec. Writing `skill.md` and `targets.json` needs neither and can be drafted earlier.
 
 Covers §3–§11; tests: all of §12. Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
