@@ -1957,8 +1957,10 @@ Different inputs (YAML, XML) and a different pattern list from the C# rules; its
 Fill the provider contract for GitHub Actions.
 
 ### Scope
-- In: verify Spec 008's GitHub reader against recorded fixtures (its † fields); `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, the PR of a fork `workflow_run` by head SHA and repository; comment client (exists), history push credentials; check Spec 036's step summary on a real run (the target is read from env there).
-- In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload.
+- In: verify Spec 008's GitHub reader against recorded, scrubbed env and event payloads for every event Xping handles; `IProviderApi` (Spec 008 §6): job and run start time from the jobs API (`actions: read`), the default branch when the event file lacks it, PR text, the PR of a fork `workflow_run` by head SHA and repository (`pull-requests: read`); recorded API responses for the lookups and Spec 035's comment client; real-run checks other specs left open (Spec 036's step summary, Spec 035's word joiner, Spec 024's reusable workflows and container jobs).
+- In: `workflow_run` context for `xping comment` (Spec 051): the PR number and head SHA read from the trusted event payload (Spec 008's reader), the fork PR from the lookup.
+- Out: the comment client (Spec 035), the history remote and credentials (Spec 026, Spec 010).
+- Detailed spec: [`integrations/047-github-adapter.md`](integrations/047-github-adapter.md). `GitHubProviderApi` behind `GitHubAdapter.CreateApi`; fixtures and recorder in `samples/providers/github/`. No new diagnostic (XPD021). Updates Spec 008 §6 (PR text filled by a title, partial lookups, no redirects).
 
 ### Dependencies
 008.
