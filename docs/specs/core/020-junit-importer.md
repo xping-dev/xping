@@ -115,7 +115,7 @@ From the .NET suite's name, after `\` → `/`:
 - `assembly`: the last path segment without the extension (`Acme.Shop.Tests`).
 - `target`: a .NET target framework moniker (TFM): `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Checked in order: the segment before the file name, if it is a TFM; else, if that segment is a runtime identifier (`<os>[-<qualifier>]-<arch>`, `arch` one of `x64`, `x86`, `arm64`, `arm`, `s390x`, `ppc64le`, `loongarch64`, `riscv64`: `win-x64`, `linux-musl-x64`), the segment before it, if it is a TFM. Otherwise absent. The TFM check comes first, so `net8.0-windows` is never taken for a runtime identifier.
 
-No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `storage` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree.
+No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `TestMethod codeBase` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree on `assembly` (Spec 021 §5.3; `storage` is lowercased, so it is only a fallback).
 
 `target` matters: one job that runs a project for two targets writes the same test twice, and only `target` keeps the two from looking like retries or a collision (Spec 001 §3.4, Spec 002 §7).
 
@@ -248,7 +248,7 @@ Spec 021 mirrors this spec. These helpers are written here, used by both, and te
 |---|---|
 | `ResultXml` | `RootElement(head)` (§4.1), `CreateReader(stream)` (§4.2). |
 | `ResultImport` | The frame every XML importer shares: read the bytes once, derive the session id, build and stamp the session, add XPD005 and XPD006, and map exceptions through `ImportDiagnostics.FromException`. The format-specific part is a callback that adds executions to a `TestSessionBuilder` and reports XPD004s. |
-| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3). |
+| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). |
 | `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. |
 | `ResultTimestamps.Parse(text)` | Offset-required ISO 8601 → UTC (§8). |
 | `Attempts.Number(groups)` | Numbering and origins within attempt groups (§7.3). TRX inner results use it too. |
@@ -261,7 +261,7 @@ Existing codes only:
 
 | Code | When |
 |---|---|
-| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite`. |
+| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite` (`ImportDiagnostics.WrongRoot`, §15: `The file's root is TestRun; this importer reads testsuites or testsuite.` `FormatUnknown` would say no importer reads the file, which is wrong when only this one doesn't). |
 | XPD002 | Malformed XML (§4.3), an undefined entity, a file that can't be opened. File, line and column from `XmlException`. No session. |
 | XPD004 | A `testcase` with no `name` (§5.1). File, line and testcase index. The rest is read. |
 | XPD005 | Once per file: tests with no fingerprint (Spec 002 §9). |
@@ -298,7 +298,7 @@ Update `samples/README.md`.
 **Reading**
 - `TestsuitesAndTestsuiteRootsAreRecognized` / `TrxSessionsAndOtherXmlAreNotJUnit`
 - `CanReadNeverThrows` (empty, binary, a head cut inside a comment)
-- `MalformedXmlGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`)
+- `MalformedXmlGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`) / `AnotherRootGivesWrongRootXPD001`
 - `AnExternalEntityIsNeverResolved`
 - `DeeplyNestedSuitesAreReadWithoutRecursion` (10 000 levels)
 - `PropertiesOutputAndHostnameNeverReachTheSession` (planted secrets absent from the serialized session)
@@ -346,7 +346,7 @@ Update `samples/README.md`.
 | `Xping.Evidence/Results` (new) | §11 helpers. |
 | `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
 | `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
-| `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
+| `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `WrongRoot(path, expected, found)` (XPD001, §12; Spec 021 reuses it), with the XPD001 docs (`FormatUnknown`'s XML doc, `docs/reference/diagnostics.md`) widened as Spec 001 §8 now reads; `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
 | `Xping.Evidence/EvidenceFormat` | `TODO(spec 020-022)` becomes `TODO(spec 021-022)`. |
 | `samples/results/` | §13; `basic.junit.xml` moved, and `basic.trx`'s header comment points at its new path. `samples/README.md`. |
 | `samples/signatures/{jvm,python,javascript}` | Phase 2, FU-001-0002 (§13). |

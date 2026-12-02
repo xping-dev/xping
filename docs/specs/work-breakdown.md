@@ -844,27 +844,32 @@ Self-contained parser with its own fixture set.
 Read TRX for richer .NET data (separate FQN, outcomes, durations).
 
 ### Scope
-- In: `UnitTestResult`, `TestDefinitions` (class + method), data-driven rows (display name passed to the Spec 002 case-ID builder, Q13), inner results (retries), outcomes incl. `NotExecuted`, `Timeout`.
+- In: `UnitTestResult`, `TestDefinitions` (class + method), data-driven rows (display name passed to the Spec 002 case-ID builder, Q13), inner results (data rows and retries), outcomes incl. `NotExecuted`, `Timeout`.
 - Out: attachments, stdout beyond the failure message.
 - Starting point: the `IEvidenceImporter` contract (Spec 001).
+- Detailed spec: [`core/021-trx-importer.md`](core/021-trx-importer.md). One session per file through Spec 020's shared frame and safe reader; malformed XML is XPD002 with no session. Each leaf `UnitTestResult` joins its `UnitTest` definition by `testId`: the run name comes from `TestMethod className`/`name` (Spec 002 §4.3), the case from the result's `testName`, no escaping; a result with no usable definition is XPD004. Assembly and target from `TestMethod codeBase` (`storage` is lowercased, a fallback only), so TRX and JUnit of one run agree. Outcomes: `NotExecuted` → `skipped`, `Timeout` → `timeout` (MTP only; VSTest writes `Failed`), `Error` → `failed`, `Warning`/`Completed` → `inconclusive`, not-run states → `notExecuted`, unknown → XPD004. No exception type or failure site is guessed from the message. Inner results: a parent is a summary, not an execution; no leaf is read as a retry without a positive marker found on capture (MSTest data rows are cases; leaves that print alike collide); top-level results never group. Durations to the tick; skipped and not-executed tests have no duration or start; timestamps only with an offset. Session id derived (`TestRun id` not read); `partial` when `ResultSummary` says `Aborted`, a `RunInfo` has outcome `Error` (a test host crash) or a leaf was aborted or disconnected. Ordered and other non-unit results are not read, with one XPD004 each. `computerName`, `runUser`, output and attachments are never read. No new diagnostic code. MTP's retry extension writes one TRX per attempt; joining them is Spec 023/080's job.
 
 ### Dependencies
-001, 002.
+001, 002, 020 (shared `Results/` helpers).
 
 ### Architectural decisions
-- None beyond the importer contract.
+- None beyond the importer contract and Spec 020's shared helpers.
+- Inner results are not always retries: MSTest's folded data rows are cases. A collision is safer than a false retry.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Samples from `dotnet test` with xUnit, NUnit, MSTest (incl. MTP's TRX extension) map to expected sessions.
+- Samples from `dotnet test` with xUnit, NUnit, MSTest under VSTest's TRX logger and MTP's TRX extension, in `samples/results/trx/<host>-<framework>/`, map to expected sessions.
+- The VSTest TRX and JunitXml.TestLogger reports of one capture give the same identity keys.
+- Malformed XML → an XPD002 error with file, line and column, and no session; the command maps it to exit code 2 (Spec 038, FU-001-0003).
 
 ### Risks
-- MTP and VSTest TRX differ slightly.
+- MTP and VSTest TRX differ slightly. Mitigated: the known differences (NUnit's `TestMethod name`, `storage` case, crash outcome) are read either way; each host gets its own captured samples.
+- MSTest `[Retry]`'s TRX shape is not yet captured; until a retry marker is known, TRX retries read as collisions (visible, never mixed).
 
 ### Why separate
-Independent parser; can ship before or after JUnit.
+Own parser and fixtures; it reuses Spec 020's `Results/` helpers, so it follows Spec 020 phase 1.
 
 ## Spec 022: SDK Session Input & Local Store Discovery
 
@@ -2347,7 +2352,7 @@ After M0, five streams can run at the same time because each codes against a con
 |---|---|---|
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
-| C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
+| C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
 | E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 

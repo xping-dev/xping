@@ -42,7 +42,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 |---|---|---|---|
 | `schemaVersion` | string `"major.minor"` | yes | `"1.0"`. See §5. Written first. |
 | `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-session` (this library's default). |
-| `sessionId` | string (uuid) | yes | When the input has none (most JUnit files), derived deterministically (§7). Never random at import. |
+| `sessionId` | string (uuid) | yes | Importers of JUnit and TRX derive it deterministically (§7); TRX's own `TestRun id` is not read (Spec 021 §9). Never random at import. |
 | `startedAt` | timestamp | | Absent when the input doesn't say (JUnit without a `timestamp`). Never the import time. |
 | `endedAt` | timestamp | | |
 | `state` | enum | yes | `complete` or `partial` (the run stopped early: crash, cancel, killed shard). |
@@ -93,7 +93,7 @@ One run of one test. A retried test appears once per attempt.
 | `identity` | object | yes | §3.5. |
 | `target` | string | | Build target of the test binary when one job runs a project for several targets (`net8.0`). Language-neutral and optional: a Python matrix varies the interpreter per job leg instead. |
 | `attempt` | object | yes | §3.6. |
-| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`. |
+| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`; TRX `NotExecuted` (how both .NET hosts write a skipped test) maps to `skipped` (Spec 021 §6.1). |
 | `durationMs` | number | | |
 | `startedAt` | timestamp | | End time is `startedAt + durationMs`. |
 | `timeoutBudget` | object | | `{ kind: "declared", ms }` or `{ kind: "infinite" }`. Absent: unknown. |
@@ -233,7 +233,7 @@ public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnly
 - **Stamping, field by field** (`SessionStamping`). *Changed by Spec 008 §9: a file's `environment` wins whole, the context's is used only when the file has none, and `--env` replaces only the key; the field-by-field rule below now applies to `run` only.* For `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). Nested objects (`pullRequest`, `runnerClass`, `job`, `runner`) merge the same way, but only when both sides describe the same thing: the same PR number, runner OS, job name or runner name, or that field missing on one side. Otherwise the context's object is taken whole, so a merge never builds a key for a job that never ran. `Run` is null in local runs, so the file's `run`, if any, is kept. An `override` key is kept as it is: the context's (`--env`) first, else the file's (an SDK configured with one). A blank override is no override; the key is built. Otherwise `keySource` is `auto` and `environment.key` is rebuilt from the merged parts. The interim key rule (§3.3) is `EnvironmentKey` in `Xping.Session`, so the SDK builds the same key.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
 - **`RepositoryRoot`** is the checkout root (the git work tree), used for path normalization in signatures (§4 step 3.3) and, by importers that read a test's file path, to make `identity.source.file` repo-relative (Spec 020 §5.4). The SDK passes its own `RepositoryRoot` lookup.
-- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` (`SessionIds.Derive`) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after the key rule (an override as it is), since an `auto` key passed in may not be built yet. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
+- **Deterministic.** The same file and context always give the same sessions. A `sessionId` the importer derives (`SessionIds.Derive`; JUnit and TRX always, Spec 021 §9) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after the key rule (an override as it is), since an `auto` key passed in may not be built yet. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
 - **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. `ImportDiagnostics` holds one wording per code and maps input exceptions (malformed JSON or XML, a missing or unreadable file, a newer major) to their diagnostic; anything else is rethrown. The command maps an `error` on an input to exit code 2 (`ImportResult.HasErrors`).
 - Stryker (Spec 068) is not covered; it gets its own contract.
@@ -253,7 +253,7 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD001 | `InputFormatUnknown` | error | No importer can read the file. |
+| XPD001 | `InputFormatUnknown` | error | No importer can read the file, or the importer called doesn't read its format (a wrong root, Spec 020 §12). |
 | XPD002 | `InputUnreadable` | error | Malformed or truncated XML/JSON, or an invalid `schemaVersion`. |
 | XPD003 | `SchemaVersionUnsupported` | error | The file's major version is newer than this Xping. The message names both versions. |
 | XPD004 | `ExecutionSkipped` | warning | One execution is unusable (e.g. no test name). The rest of the file is read. |
