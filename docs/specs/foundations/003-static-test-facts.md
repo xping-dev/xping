@@ -101,11 +101,11 @@ site:      swallowed?, inLoop?, viaHelper?
 - **`parameters`**: numeric parameters as JSON numbers, with a `role` that says which way is looser (§6.2): `tolerance` (`BeApproximately(x, 0.5)`, `Assert.Equal(a, b, tolerance: 0.001)`), `precision` (decimal places), `exactCount` (`Times.Exactly(2)`, `Times.Once` = 1), `minCount` (`Times.AtLeast(n)`, `AtLeastOnce` = 1), `maxCount`, `lowerBound`, `upperBound` (`Assert.InRange(x, 1, 10)`, `toBeGreaterThan(0)`, the boolean comparisons above).
 - **`expected`**: the expected value, for XP009 (Q17). `fingerprint` is the normalized expression: numeric literals through §6.3; string and char literals by their **decoded value** in one canonical form (§6.4), so `'abc'`, `"abc"` and `@"abc"` agree; any other expression as its tokens, comments and whitespace dropped, **local names kept** (as in `subject.root`), joined with one space. Not the body's `$` placeholders: an unrelated local added elsewhere in the test must not change it. `literal` is `true` when the expression is a single literal (XP009 shows old and new values only then). The raw text for messages is the assertion's `text`. Absent when the matcher has no expected argument.
 - **`valueOrigin`** (Q10), where the subject's value comes from, inside the test method only (Spec 016):
-  - `{ kind: mockReturn, mock }`: a configured return of the mock held in variable `mock`;
-  - `{ kind: realCall }`: a call on a real object;
+  - `{ kind: mockReturn, mock }`: a member of the mock held in variable `mock` that the test configures with a setup (§3.4);
+  - `{ kind: realCall }`: a call or construction, with no mock the analyzer can see involved;
   - `{ kind: literal }`;
   - `{ kind: unknown }`: looked, couldn't tell.
-  - Absent: not computed (an analyzer without Spec 016's data flow).
+  - Absent: not computed (an analyzer without Spec 016's data flow), and always for an assertion without a subject or with aspect `throws` or `calls` (Spec 016 §8.1). An analyzer with the data flow writes one for every `value` and `count` subject.
 - **`site`** (absent when none of these apply):
   - `swallowed: true` when a `catch` around it catches the assertion's exception (or everything) and doesn't rethrow. A weakening in itself (XP001).
   - `inLoop: true` inside a loop. Counted once.
@@ -119,10 +119,11 @@ mock:  variable, library, type, partial?, setups[], span, text
 setup: member, returns?, span
 ```
 
+- One entry per mock the test creates, and per mock held in a member or parameter the test uses, read from its declaration only (Spec 016 §5.3). `variable` is the local, member or parameter name.
 - `library`: `moq | nsubstitute | fakeiteasy | jest | unittest.mock | mockito`. Open set.
-- `type`: the mocked type as written, namespace and `global::` dropped, generic arguments kept (`IFeeCalculator`, `IRepository<Order>`). Matching against a construction is exact, with an optional `I` prefix (Q10, Spec 016); never a substring.
+- `type`: the mocked type as written, namespace and `global::` dropped, generic arguments kept (`IFeeCalculator`, `IRepository<Order>`). Matching against a construction is exact, with an optional `I` prefix, never a substring: `TypeNames.Matches` (Q10, Spec 016 §9.5).
 - `partial: true` for `CallBase = true`, `Substitute.ForPartsOf<T>()`, `jest.spyOn` on a real object.
-- `setups[].member`: the configured member (`Calculate`). `returns`: the configured return as an `expected` object (§3.3), absent when it isn't configured or can't be read.
+- `setups[].member`: the configured member (`Calculate`). A setup that makes the member run the real code (Moq `.CallBase()`) is not a setup; it makes the mock `partial`. `returns`: the configured return as an `expected` object (§3.3), absent when it isn't configured or can't be read.
 
 ### 3.5 Constructions and class under test
 
@@ -131,8 +132,8 @@ construction:   type, variable?, via, span
 classUnderTest: type, confidence, from[]
 ```
 
-- `via`: `new` (`new FeeCalculator(...)`) or `factory` (`fixture.Create<FeeCalculator>()`). `variable` is the variable that holds it, when there is one.
-- `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
+- `via`: `new` (`new FeeCalculator(...)`), `factory` (`fixture.Create<FeeCalculator>()`) or `declared` (a local, parameter or member named like the system under test, `_sut`, with a declared type; Spec 016 §7.3). `variable` is the variable that holds it, when there is one. Constructions held in members the test uses count, as mocks do.
+- `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. The rules (candidates, acting calls, ties) are Spec 016 §9. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
 
 ### 3.6 Timeouts
 
@@ -290,7 +291,7 @@ What the hand-written spans cover, for Specs 012–016 to keep or correct: a tes
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
-| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; a case skip (`cases`); every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; a case skip (`cases`); every parameter role; every `valueOrigin.kind`; `via: factory` and `declared` (Spec 016 §11.2); every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.
@@ -337,7 +338,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 12. Open questions and risks
 
-- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures (Spec 013 §14.2 lists its corrections; the Jest fixture's not-empty check is Spec 074's); a correction that changes a field's meaning bumps `factsVersion`.
+- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures (Spec 013 §14.2 and Spec 016 §11.2 list their corrections; the Jest fixture's not-empty check is Spec 074's); a correction that changes a field's meaning bumps `factsVersion`.
 - **Subject roots keep local names**, so a refactor that renames the asserted local makes the old and new assertions not comparable; XP001 falls back to counting (Spec 028). Chosen over normalizing locals in roots, which would compare `a` in one test with `b` in another.
 - **Helper calls are found by name** (§3.3). A cross-file helper with another name (`AssertRefund` vs `RefundLooksRight`) still reads as "assertions removed". The analyzer sees one file pair, so following calls into other files would mean a repo-wide index; Spec 013 can widen the name list instead.
 - **The count aspect is a fixed list** (`Count`, `Length`, `Count()`, `LongCount()`, `length`, `len(x)`, `size()`): a custom collection property isn't folded and stays its own root. Spec 013 owns the list per language.

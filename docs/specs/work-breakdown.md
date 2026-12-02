@@ -666,19 +666,23 @@ Independent extractor with its own table; XP003 depends only on it and Spec 017.
 Give XP004 the facts it needs (Q10): what a test mocks, what it constructs for real, and where each asserted value comes from.
 
 ### Scope
-- In: mocks for Moq, NSubstitute, FakeItEasy: library, mocked type, the variable holding it, partial-mock flag (`CallBase = true`, `Substitute.ForPartsOf<T>()`), and the setups with their configured return values.
-- In: real constructions: `new X(...)`, `fixture.Create<X>()`, variables named `sut`/`_sut`/`subject`, with the type and variable.
-- In: **value origin** for each assertion subject (from Q9): a simple data flow inside the test method that says whether the asserted value comes from a mock's configured return (`calc.Object.Calculate(...)` on a mock set up to return it), from a real object's call, or from a literal.
+- In: mocks for Moq, NSubstitute, FakeItEasy (and AutoFixture's `Freeze<Mock<T>>`) from one reviewable JSON table: library, mocked type, the variable holding it, partial-mock flag (`CallBase = true`, `Substitute.ForPartsOf<T>()`, call-base setups), and the setups with their configured return values. Mock verification is Spec 013's.
+- In: real constructions: `new X(...)`, AutoFixture `Create<X>()`/`Freeze<X>()` (not interfaces: likely auto-mocked), and locals, parameters or members named `sut`/`_sut`/`subject` with a declared type (new `via: declared`), with the type and variable.
+- In: members and parameters the test uses, read from their declaration only: a `Mock<T>`-typed member is a mock however it is assigned; constructors and `[SetUp]` are never read.
+- In: **value origin** for each assertion with a `value` or `count` subject (from Q9): a data flow inside the test method that says whether the asserted value comes from a mock's configured return (`calc.Object.Calculate(...)` with a setup for `Calculate`), from a real call or construction, from a literal, or is unknown. None for `throws` and `calls` subjects.
 - In: a class-under-test guess from names (`FeeCalculatorTests` → `FeeCalculator`), construction and the acting call, with confidence. It is only a weak extra: XP004's high-confidence findings don't need it.
-- In: type matching by exact name with an optional interface prefix (`IFeeCalculator` ↔ `FeeCalculator`), never by substring.
-- Out: semantic type resolution (Spec 071); data flow across methods or files.
+- In: type matching by exact name with an optional interface prefix (`IFeeCalculator` ↔ `FeeCalculator`), never by substring: `TypeNames` in `Xping.Core`, shared with Spec 031.
+- Out: semantic type resolution (Spec 071); data flow across methods or files (same-file helpers one level, as Spec 013, are in).
+- Detailed spec: [`core/016-csharp-mock-extraction.md`](core/016-csharp-mock-extraction.md).
 
 ### Dependencies
-003, 012, 013 (subjects), 009 (if semantics needed).
+003, 009, 012; 014's name lookup (phase 1); 013's subjects and helpers (phase 2).
 
 ### Architectural decisions
-- How far the in-method data flow goes (direct assignment and one level of local variables; unclear means "unknown origin", never a guess).
+- How far the in-method data flow goes: through locals never written again, `foreach`, pattern and deconstruction variables, up to 8 names (Spec 014's limit; Spec 003's own fixture needs two levels, not one). Calls stop it. Unclear means `unknown`, never a guess.
+- `mockReturn` only for a member with a setup the analyzer sees, on a mock it sees. Partial mocks without that setup, and mocks set up in a constructor, are `unknown`.
 - `valueOrigin: literal` uses Spec 013's definition of a constant (§7.3 there, `ConstantValues`), so a trivial assertion and a literal origin can't disagree.
+- Class-under-test guess needs a name or an acting call; most signals wins, then the name; a tie is no guess.
 
 ### Complexity
 M
@@ -1178,6 +1182,7 @@ Flag tests that stop testing the real class: it was replaced by a mock, or the t
   - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and the new version mocks `X` or its interface instead.
   - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin).
 - In, **medium confidence** (info by default): a new test whose mocked type matches the class guessed from names or construction; partial mocks of that class.
+- In: every type comparison uses `TypeNames.Matches` (Spec 016 §9.5): exact, or with an `I` prefix, never a substring.
 - In: everything else doesn't fire. The message names the type and the signal.
 
 ### Dependencies
@@ -2324,7 +2329,7 @@ After M0, five streams can run at the same time because each codes against a con
 
 | Stream | Specs | Contract it codes against |
 |---|---|---|
-| A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016} in parallel; 014 phase 2 and 015 phase 3 after 013 → 017 | 003 facts |
+| A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |
