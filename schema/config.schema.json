@@ -166,7 +166,7 @@
       "additionalProperties": false,
       "properties": {
         "rerunCommand": {
-          "description": "Re-run template for test runners Xping doesn't know, such as npm test -- -t {name}. 1 to 1000 characters.",
+          "description": "Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. Placeholders and validation: Spec 081. 1 to 1000 characters.",
           "type": "string",
           "minLength": 1,
           "maxLength": 1000

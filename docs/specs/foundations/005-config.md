@@ -228,7 +228,7 @@ So `tests` and `production` only reclassify files that would otherwise be `Produ
 
 | Key | Type | Meaning |
 |---|---|---|
-| `rerunCommand` | string, 1–1000 characters | Re-run template for runners Spec 081 doesn't know (`npm test -- -t {name}`). Spec 081 owns placeholders and their validation. |
+| `rerunCommand` | string, 1–1000 characters | Re-run template (`npm test -- -t {name}`). It wins over Spec 081's built-in builders. Placeholders, splitting (no shell) and validation: Spec 081 §7. The loader checks only the length; `capture` checks the rest and warns (XPD048) rather than failing, so a bad template never changes `capture`'s exit code. |
 
 ### 6.7 Not in v1
 

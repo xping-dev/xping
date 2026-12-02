@@ -1103,30 +1103,31 @@ Unlocks the validation track before any CI work exists.
 Turn a list of failed tests into the command that re-runs only those tests, for each test runner. `xping capture` (Spec 080) uses it.
 
 ### Scope
-- In: detect the runner from the wrapped command's argv: `dotnet test` (VSTest and Microsoft.Testing.Platform), `pytest` / `python -m pytest`, `mvn` / `./mvnw`, `gradle` / `./gradlew`, `jest`, `vitest`.
-- In: per runner, build the re-run argv: a filter for the selected tests (`--filter FullyQualifiedName=…`, node ids, `-Dtest=Class#method`, `--tests`, `-t`); a separate results path per attempt; skip the build where it is safe (`--no-build`).
-- In: escape special characters in test names (parameterized names, nested classes, generics). Split into batches when the command line gets too long (Windows limit).
-- In: a template from `.xping.yml` for any other runner, e.g. `capture.rerunCommand: "npm test -- -t {name}"`.
+- In: detect the runner from the wrapped command's argv: `dotnet test` (VSTest and Microsoft.Testing.Platform, told apart by `global.json`), `pytest` / `python -m pytest`, `mvn` / `./mvnw`, `gradle` / `./gradlew`, `jest`, `vitest`, behind one launcher (`npx`, `uv run`, …).
+- In: for `dotnet test`, build the re-run argv: a method filter for the selected tests, a separate results path per invocation, `--no-build`. Escape filter characters; keep nested and generic run names as printed. Split into batches when the command line gets too long (8,000 characters on every OS).
+- In: a template from `.xping.yml` for any other runner, e.g. `capture.rerunCommand: "npm test -- -t {name}"`; its placeholders and validation.
+- In: pytest, Maven, Gradle, jest and vitest are detected, and the planned filter per runner is recorded; their builders come with their language's run-name rule (Specs 072–074).
 - Out: running processes (Spec 080).
+- Detailed spec: [`core/081-rerun-commands.md`](core/081-rerun-commands.md). A pure `RerunPlanner.Plan` in `Xping.Core/Rerun`. Over-selecting is allowed, under-selecting is visible: capture keeps only selected keys, and a selected test that didn't run shows. Re-run exit codes mean nothing; evidence comes from result files only. VSTest: one `FullyQualifiedName` filter per method (equals, or contains `M(` / `M<` for NUnit cases and generic methods), the team's filter, results directory and file loggers replaced, a TRX logger added, RunSettings after `--` kept. MTP: two invocations per batch, `--filter` (MSTest, NUnit) and `--filter-method` (xUnit v3); each project rejects the other's option, so no framework detection. Custom display names and indistinct tests are skipped. A template wins over a built-in builder, runs once per test, has no shell (operators and `$VAR` are rejected), and without `{results}` is read in place. Template errors are checked by `capture` and warned (XPD048), never a config error, so `capture`'s exit code stays the test command's. New codes XPD048 `RerunUnavailable`, XPD049 `RerunTestsSkipped`.
 
 ### Dependencies
-002, 005.
+001, 002, 005, 020, 021.
 
 ### Architectural decisions
-- When a single parameterized case can't be filtered, re-run the whole method and mark the evidence as such.
-- .NET first; other runners by demand.
+- Decided: every .NET re-run is a method filter. A parameterized case is still reported on its own, so the session needs no mark; the plan's scope goes to Spec 080's `summary.json`.
+- Decided: .NET first. Other runners when their language spec lands, or by demand; templates cover them until then.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Golden argv per runner for fixed test sets, including parameterized, nested and generic names.
-- Unknown runner and no template → "can't re-run" result with the reason, never a guessed command.
+- Golden argv for fixed test sets for VSTest, MTP and templates, including parameterized, nested and generic names.
+- Unknown runner, or a known runner without a builder, and no template → "can't re-run" result with the reason, never a guessed command.
 - An end-to-end test re-runs one failing test in a sample xUnit project.
 
 ### Risks
-- VSTest and MTP filter syntax differ, and MTP filters differ per test framework.
-- Runner versions change their flags.
+- VSTest and MTP filter syntax differ, and MTP filters differ per test framework. Handled by two invocations; to confirm on real runs.
+- Runner versions change their flags. A wrong flag shows as "not re-run", never as wrong evidence.
 
 ### Why separate
 Knowledge per runner that grows over time. A pure function, tested with goldens and no processes.
@@ -1678,6 +1679,7 @@ Collect reliable per-attempt evidence for XP005, whatever the reporting tool rec
 ### Scope
 - In: `xping capture [options] -- <test command>`. Reads `capture` and `results` from the head `.xping.yml` (Spec 005 §10). Runs the command as argv, with no shell. Passes stdout, stderr, environment and working directory through, and forwards Ctrl+C.
 - In: after the first run, import the results (Specs 020–022), select failed tests, re-run them N times via Spec 081. Caps: number of tests (default 10), attempts (default 2 re-runs), total time.
+- In: re-run evidence comes from result files only, never a re-run's exit code (tests failing again exit non-zero). From each re-run's sessions keep an execution only when its key is in the producing invocation's `Keys`, from the first such invocation of the attempt, matched on `(key, target)` or on the key alone when the first run had no target (Spec 081 §1): Spec 081 may run more (a whole parameterized method). A selected test with no re-run execution is reported as not re-run. Read `global.json` for Spec 081's `DotnetMode`. When a template has no `{results}`, move the first run's result files aside before the first invocation, read each invocation's results before the next starts, and restore the first run's files after the last. Never start a batch file (`.cmd`, `.bat`) with an invocation that isn't `CmdSafe`. Emit Spec 081's XPD048/XPD049 (an invalid `capture.rerunCommand` is an XPD048 warning, never exit 2); record each invocation's scope in `summary.json`.
 - In: write one session per attempt to `.xping/capture/`, each tagged with attempt number and origin (`initial`, `xpingRerun`). `check`, `check --local` and `record` read them.
 - In: exit with the original test command's exit code. A pass on re-run never turns the build green. If the re-run phase itself fails, warn and still exit with the test command's code: Xping never hides a test failure.
 - In: exit codes (Q29, decided). `capture` is a transparent wrapper and the documented exception in `exit-codes.md`:
@@ -2330,9 +2332,9 @@ Compact format: these are not needed for the kill-criteria milestone.
 | 069 | CiArtifact & LocalFile Stores | History for teams that can't push a ref | 006 | M | CiArtifact retention limits; LocalFile for self-hosted runners with persistent disks |
 | 070 | Compiled-Assembly Identity Fallback | Read fingerprints and FQNs from test DLLs via `System.Reflection.Metadata` | 002 | M | Fixes `DisplayName` + JUnit-only joins; promote to core if Spec 002 fixtures show the gap is common |
 | 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output | 009, 012–016 | L | Only if 009/065 show syntax-only precision is too low |
-| 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID) |
-| 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints |
-| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 002, 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); run names as jest-junit/vitest/mocha print them (Spec 002 §4.5); levels follow Spec 013 §7, so the Jest fixture's `toBeGreaterThan(0)` on a length becomes `shape` |
+| 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ | 003, 011 | L | Evaluate `TreeSitter.DotNet` (native libs, packaging per RID); the Maven and Gradle re-run builders (Spec 081 §9) |
+| 073 | Tree-sitter: Python | pytest + unittest | 003, 011 | L | Decorator fingerprints; the pytest re-run builder (Spec 081 §9) |
+| 074 | Tree-sitter: JS/TS | Jest/Vitest/Mocha | 002, 003, 011 | L | Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); run names as jest-junit/vitest/mocha print them (Spec 002 §4.5); levels follow Spec 013 §7, so the Jest fixture's `toBeGreaterThan(0)` on a length becomes `shape`; the jest and vitest re-run builders (Spec 081 §9) |
 | 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI | — | M | Paid build composed from the OSS projects (as NuGet packages) plus paid rules, with its own composition root; no runtime plugins (Q26) |
 | 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
