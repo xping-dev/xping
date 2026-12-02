@@ -1,7 +1,7 @@
 ---
 spec: "038"
 status: ready
-depends_on: ["005", "007", "008", "011", "012", "019", "022", "023", "024", "026", "027", "033", "034", "035", "036"]
+depends_on: ["005", "006", "007", "008", "011", "012", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "033", "034", "035", "036", "037"]
 ---
 
 # Spec 038: `xping check` (CI Mode)
@@ -62,7 +62,7 @@ The CI-mode `check` doesn't call `RepoConfig.TryLoad`. Its config comes from com
 `DiffPipeline.Analyze` (Spec 027 §9) with:
 
 ```
-ChangeRequest(RepoRoot, Commits, ExplicitBase: --base, DiffBaseSha: context.DiffBase?.Sha, DiffBaseRef: context.DiffBase?.Ref,
+ChangeRequest(RepoRoot, Mode: Commits, ExplicitBase: --base, DiffBaseSha: context.DiffBase?.Sha, DiffBaseRef: context.DiffBase?.Ref,
               Head: null, ProviderCommitSha: context.CommitSha, PullRequestHeadSha: context.PullRequest?.HeadSha,
               DiffExpected, ProviderMergeCommitPossible, AllowFetch: context != null)
 ```
@@ -71,7 +71,7 @@ ChangeRequest(RepoRoot, Commits, ExplicitBase: --base, DiffBaseSha: context.Diff
 
 The repo root is resolved as `git rev-parse --show-toplevel` from the current directory; failure is XPD017, exit 2.
 
-The pipeline reads both config sides from commits: base at M, head at H (Spec 027 §5.3). A base commit missing after deepening is XPD024 from `GitChangeSource.ReadFile`, never "no file" (Spec 005 §10). An invalid head file is XPD009. Both are `DiffInputException`, exit 2.
+The pipeline reads both config sides from commits: base at M, head at H (Spec 027 §5.3). `check` also runs Spec 005's `ConfigLocation.IgnoredFiles` over the head commit's tracked paths (`git ls-tree -r -z --name-only H`), so a nested `.xping.yml` still gets XPD011 now that `RepoConfig.TryLoad` isn't called (§4.1). A base commit missing after deepening is XPD024 from `GitChangeSource.ReadFile`, never "no file" (Spec 005 §10). An invalid head file is XPD009. Both are `DiffInputException`, exit 2.
 
 **No diff.** On a run that isn't a PR or merge queue (push, schedule, manual) and has no `--base`, Spec 011's `Resolve` returns `null`. `DiffPipeline.Analyze` then returns `null` too (a change to Spec 027 §9, §13 below), and `check`:
 
@@ -92,15 +92,17 @@ Results come from the head side's `results` and `--results` (`ConfigPrecedence.R
 3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, --env)` (Spec 008 §9), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
 4. `RunAssembler.Assemble` (Spec 023 §5) → `TestRun`. Time to `import`.
 
-`ResultRead.HasErrors` → exit 2 with every import diagnostic (FU-001-0003). No result files at all is not an error: `Results` is `null`, rules that need results skip with XPD029, and the report says "Results: none." (Spec 034 §6.1).
+`check` tests `ResultRead.HasErrors` only after `ImportAsync`: an error from the listing (XPD001, XPD002 on a literal file) stops neither the scan nor the import, so every file is still read and every diagnostic reported. Then `HasErrors` → exit 2 with all of them (FU-001-0003). No result files at all is not an error: `Results` is `null`, rules that need results skip with XPD029, and the report says "Results: none." (Spec 034 §6.1).
 
 ### 4.5 History (`history`)
 
-Skipped when there are no baselines to look up: no diff tests and no failing executions.
+First, always: Spec 026's `HistoryRefGuard` over the base side's `history.ref` (Spec 026 §3.2). XPD043 → exit 2. It runs before the skip below, so the same config gives the same exit code whatever the PR touches.
 
-1. `GitHistoryStore.OpenForRead(context, secrets, config, repoRoot, local: false)` (Spec 026 §8) with the **base** side's `history` section (Spec 005 §10). No context → the local ref. XPD043 → exit 2.
+The read is skipped when there are no baselines to look up: no diff tests and no failing executions.
+
+1. `GitHistoryStore.OpenForRead(context, secrets, config, repoRoot, local: false)` (Spec 026 §8) with the **base** side's `history` section (Spec 005 §10). No context → the local ref.
 2. `HistoryView.LoadAsync` with `history.window` and `DeclarationKeys`: every key `DeclarationKeys.Of` gives for the `New` and `Old` side of each `TestChange`, plus `IdentityKeys.DeclarationKey` of every test with a failing attempt in the `TestRun` (Spec 006 §9.1).
-3. `HistoryBaselines` with the branch `context.DefaultBranch`, else `PullRequest.BaseBranch`, else the history ref's name (for messages only, Spec 006 §9.2).
+3. `HistoryBaselines` with the branch `context.DefaultBranch`, else `PullRequest.BaseBranch`, else, without a context, the branch `refs/remotes/origin/HEAD` points to; else the words `default branch` (for messages only, Spec 006 §9.2). Never the history ref's name: that is a data branch, and "flaky on `xping-history`" would mislead.
 
 The ref missing is "no history": `inputs.history.state: missing`, no diagnostic (Spec 026 §9). A read that fails is XPD042, `unreadable`, and the check goes on without baselines. `inputs.history.runs` is the count the view gives.
 
@@ -208,7 +210,7 @@ The type only, not the message, as XPD030 does (Spec 018 §3.4): these warnings 
 1. **130** (cancelled) wins over everything. No result is written (Spec 007 §7).
 2. **64** happens before the pipeline starts.
 3. **70** and **2** can't both come from the pipeline, since it stops at the first (§6.2).
-4. **XPD046** after a `0` or `1` result makes the exit `2`: the report the job relies on wasn't written. After a `2` or `70` result the code stays. The written `exitCode` can't hold this, since the file is the thing that failed; stderr has XPD046.
+4. **XPD046** makes the exit `2`, whatever the result's code: the report the job relies on wasn't written. That holds after a `70` result too, as Spec 007 §11, Spec 034 §3 and Spec 027 §8 already say; stderr still has the XPD018. The result's `exitCode` can't record it, since the file is what failed.
 5. Otherwise the result's `exitCode` (Spec 007 §6): `1` for any `block` finding, else `0`.
 
 Side reporters, notes and time never change the code.
@@ -231,7 +233,7 @@ Side reporters, notes and time never change the code.
 | `policy` | Spec 019's resolve | — |
 | `posting` | Comment and summary (§4.8) | 3 s |
 
-The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` makes an API call only on Azure DevOps. Both live in the 3 s left over.
+The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` calls the API only for a value the environment and event file lack (Azure DevOps PR text and default branch; on GitHub, the default branch on events whose payload has none, Spec 047). Both live in the 3 s left over, and each call has Spec 008 §6's 10 s timeout. If Spec 047's dry runs show GitHub lookups on common events, `provider` gets a target then.
 
 - **Deepening** (Spec 011 §4.3) counts in `git`. Spec 011 §12's 3 s target assumes a checkout deep enough to need none; the benchmark uses one (§12.3). A run that deepens shows it in `git`.
 - A stage that didn't run is left out. An error result lists the stages that ran.
@@ -263,9 +265,10 @@ internal sealed record CheckOptions(
 
 internal sealed class CheckPipeline
 {
-    public CheckPipeline(CliContext cli, IReadOnlyList<ICiProviderAdapter> adapters, DiffPipeline diff,
-        ResultReader results, IReadOnlyList<IIdentityScanner> scanners, IHistoryStoreFactory history,
-        TimeProvider time);
+    public CheckPipeline(CliContext cli, IReadOnlyList<ICiProviderAdapter> adapters, GitRunner gitRunner,
+        GitChangeSource git, DiffPipeline diff, ResultReader results, IReadOnlyList<IIdentityScanner> scanners,
+        IReadOnlyList<IDeclaredTypeReader> readers, IHistoryStoreFactory history,
+        Func<ReportFormat, ReportDestination, IReporter> formatReporter, TimeProvider time);
 
     // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
     public Task<int> RunAsync(CheckOptions options, CancellationToken cancellationToken);
@@ -292,8 +295,9 @@ public static class CheckBudget
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039.
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead`, so tests pass a store over a temp bare repo.
-- `StageClock` merges `DiffAnalysis.Stages` and `Evaluation.Stages` (Spec 027 §9) into its entries by name.
-- Tests drive `CheckPipeline` through `XpingApp.Run` with Spec 008's `FakeProviderAdapter` and Spec 007's `FakeReporter`.
+- `StageClock` adds `Evaluation.Stages` (Spec 027 §9: the diff's `git` and `analysis`, then `rules`, `policy`) to its entries by name. `DiffAnalysis.Stages` is not added on its own: `Evaluation.Stages` already holds it, and adding both would count `git` and `analysis` twice.
+- `gitRunner` serves `TestFiles.List` and the XPD011 listing; `git` the head config read and `FingerprintSearches.Create`; `readers` the fingerprint search (Spec 033). `formatReporter` is `ReporterFactory.Create` in production (Spec 034 §3).
+- Tests drive `CheckPipeline` through `XpingApp.Run` with Spec 008's `FakeProviderAdapter` and Spec 007's `FakeReporter` as `formatReporter`.
 
 ## 10. Decisions
 
@@ -304,11 +308,11 @@ public static class CheckBudget
 | Config source in CI | Both sides from commits, never the working tree (Spec 027 §5.3); the same on a run without a diff (HEAD). |
 | When the identity scan runs | After the listing, only with JUnit or TRX files (§4.4). Spec 023's reader is split so the scan needn't run for SDK-only repos. |
 | Shards read from history | Keys of the diff's tests (both sides) and of failing tests (§4.5), so a check reads a few shards. |
-| Stage for API lookups | Its own, `provider`, untargeted (§7.1). Most providers need no call. |
+| Stage for API lookups | Its own, `provider`, untargeted (§7.1). Most runs need no call. |
 | Stage for deepening | `git`. The target assumes no deepening (§7.1). |
 | Error results and posting | Posted, so an old comment isn't read as current (§4.8). |
 | Exceptions | Contained per stage: optional inputs and side outputs degrade, the core is exit 70 (§6.2). |
-| Precedence | Stop at the first failure; 130 > 64 > 70/2 > XPD046 > the outcome (§6.3). |
+| Precedence | Stop at the first failure; 130 > 64 > XPD046 (2) > 70/2 from the pipeline > the outcome (§6.3). XPD046 wins over 70, as in Specs 007, 027 and 034. |
 | Over budget | Timings only, never a diagnostic (§7.2). |
 | Which capabilities give notes | `Comment` and `ApiLookups`, for reasons a user can act on or should know (§5.2). |
 | Parallel stages | No. Sequential keeps diagnostics and timings simple; history needs the diff's keys. If the benchmark misses the total, the history tip fetch can start beside the analysis (§14). |
@@ -415,6 +419,8 @@ No new exit code, option or package in a shipped project.
 - **Spec 007 §11 said Spec 038 catches a reporter's exception and adds "a warning"**, with no code. XPD050 and XPD051 cover the two side reporters (§6.2). Spec 007 §11 updated.
 - **Spec 035 §17 said Spec 038 merges results from parallel jobs.** It reads results of several jobs in one fan-in `check` (§8); JUnit and TRX legs lose their keys there. Spec 035 §17 updated.
 - **Spec 026's `HistoryBaselines` needs a branch name**, and the default branch can be unknown. §4.5 gives the fallback.
+- **Spec 026 runs the ref check inside `OpenForRead`**, which `check` skips when there is nothing to look up. `check` calls `HistoryRefGuard` itself first, so XPD043 doesn't depend on the PR (§4.5).
+- **`RepoConfig.TryLoad` was where `check` got XPD011** (Spec 005 §15). Config now comes from commits, so `check` runs `ConfigLocation.IgnoredFiles` over the head commit's paths (§4.3).
 - **Breakdown dependencies** missed 005, 007, 022, 024, 025, 027, 033 and 035–037. Updated. Spec 050 is optional: `check` runs with `Unknown` until it ships.
 
 ## 16. Implementation phases
