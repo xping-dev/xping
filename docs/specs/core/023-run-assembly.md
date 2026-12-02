@@ -124,7 +124,7 @@ public static class ResultPatternSyntax
 
 - **Patterns given** (`--results`, else config `results`; Spec 005 §9): each pattern is expanded (§4.2). The files of all patterns are one set.
 - **No patterns** (no `--results` and config `results: []`): the store `SessionStores.Find(startDirectory, explicitStore)` gives, through `SessionStoreReader.SelectAsync` (Spec 022 §8). No store: no results and no diagnostic; what a command does without results is its own (Specs 038, 039). JUnit and TRX files are never discovered.
-- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the newer of the newest group and the store's latest run is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
+- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
 
 ### 4.2 Patterns
 

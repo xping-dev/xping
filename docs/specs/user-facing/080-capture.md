@@ -37,7 +37,7 @@ As Spec 038 §2. Also:
 | Re-run attempt | One pass over the selected tests: every invocation of Spec 081's plan once. Attempt `k` counts from 1. |
 | Capture folder | `<repo root>/.xping/capture/`. The repo root is `git rev-parse --show-toplevel`, else the current directory (Spec 005 §3). |
 | Group | One `capture` call's folder inside the capture folder (§5). |
-| Written during a run | A file whose last write time is at or after the run's start minus 2 seconds (coarse file system clocks). |
+| Written during a run | A file whose last write time is at or after the run's start minus 2 seconds (coarse file system clocks), and that didn't exist with the same size and last write time when the run started. `capture` lists the result paths at `T0` for that, so a previous `capture` call's files written a second earlier don't count. |
 
 ## 3. Command
 
@@ -74,9 +74,9 @@ None of these stops the command from running.
 
 ### 4.2 The first run
 
-- **Program lookup.** `capture` resolves `argv[0]` itself, so it can tell 126 from 127 and see batch files. A name with a directory separator is a path from the working directory. Otherwise `PATH`, in order; on Windows each directory is tried with the name as given when its extension is in `PATHEXT` (`npm.cmd`, `dotnet.exe`), then with each `PATHEXT` extension appended (`.COM;.EXE;.BAT;.CMD` when unset), as `cmd.exe` does. Not found: exit 127. Found but not a regular file, or not executable on Unix, or the start fails for any other reason: exit 126. The message names the program and the reason.
+- **Program lookup.** `capture` resolves `argv[0]` itself, so it can tell 126 from 127 and see batch files. A name with a directory separator is a path from the working directory. Otherwise `PATH`, in order, preceded on Windows by the working directory (as `cmd.exe` and `CreateProcess` search it first); on Windows each directory is tried with the name as given when its extension is in `PATHEXT` (`npm.cmd`, `dotnet.exe`), then with each `PATHEXT` extension appended (`.COM;.EXE;.BAT;.CMD` when unset), as `cmd.exe` does. Not found: exit 127. Found but not a regular file, or not executable on Unix, or the start fails for any other reason: exit 126. The message names the program and the reason.
 - **Start.** `ProcessStartInfo` with `ArgumentList` (no shell), `UseShellExecute = false`, no redirection: the child inherits stdin, stdout and stderr, so output reaches the log byte for byte and a terminal keeps its colours. Same working directory and environment. Nothing is added to the environment.
-- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the child (`kill(2)` through P/Invoke). SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(expected)*: CI cancellation sends SIGINT or SIGTERM to the step's process only; phase 2 checks GitHub's.
+- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the running child, the first run or a re-run invocation (`kill(2)` through P/Invoke), so a CI cancel stops a re-run at once instead of waiting out the budget. SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(expected)*: CI cancellation sends SIGINT or SIGTERM to the step's process only; phase 2 checks GitHub's.
 - **Signals (Windows).** Ctrl+C and Ctrl+Break go to every process on the console, child included. `capture` sets `Console.CancelKeyPress`'s `e.Cancel = true` over the same span and forwards nothing.
 - **Exit.** Waits for the child. The code is mapped once (§9) and never changed after.
 
@@ -141,7 +141,7 @@ Executions of tests that weren't selected (the other cases of a method, a same-n
 
 ### 4.7 The attempt session
 
-One session per re-run attempt that read at least one execution:
+One session per re-run attempt and first-run environment that read at least one execution. First-run sessions can carry different environments (an SDK session keeps its own and never sees `--env`, Spec 008 §9), and Spec 023 pairs attempts only within one environment, so each re-run execution goes to the session of the environment its first-run execution had:
 
 | Field | Value |
 |---|---|
@@ -149,20 +149,22 @@ One session per re-run attempt that read at least one execution:
 | `sessionId` | A new random UUID. `capture` is a producer, not an importer (Spec 001 §7 forbids random ids at import only). |
 | `startedAt`, `endedAt` | The attempt's first invocation start and last invocation end, from the clock. |
 | `state` | `partial` when an invocation was `timedOut` or `cancelled`, or a re-run session it read was `partial`; else `complete`. |
-| `run`, `environment` | The first run's context values (§4.3 step 2). |
+| `run` | The context's (§4.3 step 2). |
+| `environment` | The first-run session's environment that the session's executions came from (above). |
 | `executions` | §4.6, ordered by key, target, assembly (ordinal, absent first). |
 
 The run order of Spec 023 §5.1 puts it after the first run: its start is later. Exception: JUnit without timestamps has no start, so its sessions sort last (Spec 023 §5.1 step 2) and the assembled numbers put re-runs first. XP005 doesn't depend on that order (re-runs are told apart by `origin`, Spec 032 §5).
 
 ### 4.8 Writing the group
 
+0. **Pruning** (below), on every path that writes a group, the cancelled first run included.
 1. After §4.3: create the group folder (§5.1), write the first-run sessions and `summary.json` with `state: rerunning`. So a `capture` killed during re-runs still leaves the first run.
 2. After each attempt: its session.
 3. At the end: `summary.json` again, with `state: complete` or `cancelled`.
 
 Each file is written as `<name>.tmp`, then renamed. A write that fails is one XPD068; the exit code stays the command's.
 
-Then **pruning**, before the group is written (§4.8 step 1). Only folders whose names match §5.1's pattern are touched, and never a group of this run.
+**Pruning** runs before the group is written (step 0). Only folders whose names match §5.1's pattern are touched, and never a group of this run.
 
 - **CI** (a context): every group that has a `run` not matching this run by §6.2's rules 1–3 is deleted, so a workspace kept between runs never uploads an earlier run's groups (Spec 043 §7.1 uploads the whole folder). Groups of this run are all kept, however many steps wrote them. Groups without a `run` (a containerized step, Spec 008 §15) can't be placed in a run: they are kept, up to the 10 newest.
 - **Local** (no context): groups beyond the 10 newest (by folder name) are deleted.
@@ -197,7 +199,7 @@ Then **pruning**, before the group is written (§4.8 step 1). Only folders whose
   "run": { "provider": "gitHub", "runId": "12345", "runAttempt": 1 },
   "headCommit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
   "environmentKey": "linux-x64/image:ubuntu24/job:ci.yml:test",
-  "command": { "program": "dotnet", "exitCode": 1, "exit": "exited", "durationMs": 98000 },
+  "command": { "program": "dotnet", "exitCode": 1, "durationMs": 98000 },
   "firstRun": { "files": 3, "sessions": ["session-…json.gz"], "failedTests": 4 },
   "rerun": {
     "runner": "dotnetTestVSTest",
@@ -220,34 +222,34 @@ Then **pruning**, before the group is written (§4.8 step 1). Only folders whose
 | `headCommit` | `git rev-parse HEAD` at `T0`; absent outside git or on an unborn branch. Local selection reads it (§6.2). |
 | `environmentKey` | The first run's context key, after `--env`. |
 | `command.program` | `argv[0]`'s file name only. Arguments are not recorded: they can hold secrets (`-p:Token=…`), and the artifact leaves the job. |
-| `command.exit` | `exited`, or `signaled` (exit code 128 + n). A command that never started writes no group. |
+| `command.exitCode` | `capture`'s exit code (§9). A signaled child and one that called `exit(128 + n)` look the same through `Process.ExitCode`, so no kind is recorded. A command that never started writes no group. |
 | `firstRun` | Files read, session file names, failed tests (§4.4). |
 | `rerun.runner` | Spec 081's `RerunRunner`, camelCase. |
 | `rerun.unavailable` | Spec 081's `RerunUnavailableReason` (camelCase), or `null`. |
 | `rerun.attempts[].invocations[]` | Per invocation: `scope` (`method`, `test`), key count, state (§4.5), exit code when `ran`. No argv (secrets, as above). |
 | `rerun.notReRun[]` | Selected tests without a re-run execution in some attempt, with the first reason: `testCap`, `timeCap`, `cancelled`, `notCmdSafe`, `notStarted`, `noResult`, `ambiguous`, `unavailable`, or Spec 081's skip reasons (`indistinct`, `customName`, `tooLong`, `noValue`). |
 
-`check` and `record` read only `schemaVersion`, `captureId`, `startedAt`, `endedAt`, `run` and the session files (§6). The rest is for people and for `--verbose`. A reader accepts major 1 and ignores unknown fields; a newer major makes the group unreadable (XPD033, §6.4). `capture.schema.json` follows Spec 001 §5's versioning.
+`check` and `record` read only `schemaVersion`, `captureId`, `startedAt`, `endedAt`, `run`, `headCommit` and the session files (§6). The writer puts `schemaVersion` and `captureId` first. The rest is for people and for `--verbose`. A reader accepts major 1 and ignores unknown fields; a newer major makes the group unreadable (XPD033, §6.4). `capture.schema.json` follows Spec 001 §5's versioning.
 
 ## 6. Reading capture groups (`check`, `record`)
 
 ### 6.1 Recognizing a group
 
-A directory is a **group** when it holds a `summary.json` whose first 4 KiB is a JSON object with top-level `schemaVersion` and `captureId` (`CaptureSummary.CanRead`, never throws; a coverage tool's `Summary.json` has neither). A group's **sessions** are its `session-*.json.gz` files, read with the session importer (Spec 022 §4.2), no store selection. A group with no session file (cancelled, nothing read) is **empty**: never selected, never read.
+A directory is a **group** when it holds a `summary.json` whose head is a JSON object with top-level `schemaVersion` and `captureId` (`CaptureSummary.CanRead`, never throws; read as Spec 022 §4.1 reads sessions: `Utf8JsonReader` with `isFinalBlock: false` over the first 4 KiB, depth-1 names only, so a long `notReRun` list doesn't matter; a coverage tool's `Summary.json` has neither). A group's **sessions** are its `session-*.json.gz` files, read with the session importer (Spec 022 §4.2), no store selection. A group with no session file (cancelled, nothing read) is **empty**: never selected, never read.
 
 ### 6.2 Selecting groups in the capture folder (`CaptureGroups.Select`)
 
 Used wherever the capture folder itself is read (§6.3), never for a group named directly.
 
 - **CI** (the import context has a `Run`): Spec 022 §7.1's rules on `summary.json`'s `run`: (1) it has one; (2) `provider` and `runId` equal the context's; (3) `runAttempt` absent on both sides or at most the context's. (4) Rule 4 itself, on the selected groups' sessions: an execution of an earlier run attempt is dropped when a session of a later run attempt with the same `environment.key` covers the same `(identity.assembly, target)`. So GitHub matrix legs that share a key keep the attempt-1 evidence of legs "Re-run failed jobs" didn't repeat. Groups not selected: one XPD034 for the capture folder with counts per reason. When none matches but some have no `run`, the run-less groups go through the local chain below, with XPD035, and with one difference: an empty group can anchor the chain, so a containerized step that read nothing this run never brings in an older run's group.
-- **Local** (no `Run`): only groups whose `headCommit` is HEAD or an ancestor of it (`git merge-base --is-ancestor`) count; a group from another branch, or one without `headCommit` while HEAD exists, is never current. Among them, Spec 022 §7.2's chain on groups: the newest non-empty group (by `startedAt`) anchors; a group joins when its `endedAt` is at or after `floor − 2 minutes`, moving `floor` to its `startedAt`. Within the chain, an execution of an older group's first-run session is dropped when a newer group's first run covers the same `(identity.assembly, target)`, and that older group's re-run executions of the same tests go with it. So `capture` of unit tests then of integration tests reads both; running the same project twice reads the newer. Changes since are Spec 039 §6's (XPD054).
+- **Local** (no `Run`): only groups whose `headCommit` is HEAD or an ancestor of it (`git merge-base --is-ancestor`) count; a group from another branch, or one without `headCommit` while HEAD exists, is never current. Among them, Spec 022 §7.2's chain on groups: the newest non-empty group (by `startedAt`) anchors; a group joins when its `endedAt` is at or after `floor − 2 minutes`, moving `floor` to its `startedAt`. Within the chain, an execution of an older group's first-run session is dropped when a newer group's first run has an execution with the same `(identity.key, target)` (the key, not the assembly: JUnit outside .NET has none, and Spec 022's absent-assembly rule would keep both), and that older group's re-run executions of the same tests go with it. So `capture` of unit tests then of integration tests reads both; running the same project twice reads the newer. Changes since are Spec 039 §6's (XPD054).
 
 ### 6.3 Where groups come from
 
 | Input | Read |
 |---|---|
 | No `--results`, CI | The capture folder's selected groups. **When any is selected, config `results` and the store are not read:** `capture` already read them for this run, and reading them again would add files written outside the captured run (another step, an old file). When none is selected: config `results`, else the store, as before (Spec 023 §4.1). |
-| No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The group §6.2 selects locally when its `endedAt` is at or after the start of the store's latest run (Spec 022 §7.2's `floor`), or the store has no run; otherwise the store's latest run. One, never both. |
+| No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The chained groups §6.2 selects locally when the anchor's `endedAt` is at or after the start of the store's latest run (Spec 022 §7.2's `floor`), or the store has no run; otherwise the store's latest run. One, never both. |
 | `--results` naming a group | That group, whole, without selection. |
 | `--results` naming a capture folder (a directory named `capture` whose parent is named `.xping`) | §6.2's selection. |
 | A walk (Spec 023 §4.2.1) meeting a group | That group, whole; it is not entered as files. |
@@ -261,7 +263,7 @@ Reading a group and the result files it was built from in one call (`--results` 
 
 ### 6.4 Reader API (`Xping.Evidence`)
 
-- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (group folders to read, in path order). Local mode lists the newest group and the store; `ImportAsync` applies §6.3's rule after store selection.
+- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (group folders to read, in path order). Local mode lists the chained groups §6.2 selects and the store; `ImportAsync` applies §6.3's rule after store selection.
 - `ImportAsync` reads each group's sessions after the listed files, in group order, then the store. They are stamped as any session file (Spec 008 §9: their own environment wins, the context's `run` fills in).
 - An unreadable `summary.json` or a newer major: the group is skipped with XPD033, which now names a store or a capture group. An unreadable session file in a group: XPD033, the rest of the group is read. Not errors, as for a store: `capture` wrote them, and one damaged file must not fail the check.
 - `inputs.results[]` (Spec 007) lists each group's session files, as files.
@@ -360,7 +362,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - `AnInvalidConfigWarnsAndStillRunsTheCommand` / `NoResultsIsXPD067`
 - `OnlyFilesWrittenDuringTheRunAreRead` / `TheTimeBudgetKillsTheRunningInvocation` / `NoInvocationStartsAfterTheBudget` / `ANonCmdSafeBatchFileIsNeverStarted` / `AnInPlaceTemplateRestoresTheFirstRunsFiles` / `RestoringHappensWhenAReRunFails` / `AFailedRestoreKeepsTheTempCopy`
 - `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `LocallyTenGroupsAreKept`
-- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
+- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `ReRunsFollowTheirFirstRunsEnvironment` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `ALongSummaryIsStillAGroup` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
 
 `Xping.Cli.IntegrationTests/Capture` (real processes; CI variables removed from the child's environment, as Spec 081 §13):
 
