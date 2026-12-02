@@ -133,7 +133,7 @@ classUnderTest: type, confidence, from[]
 ```
 
 - `via`: `new` (`new FeeCalculator(...)`), `factory` (`fixture.Create<FeeCalculator>()`) or `declared` (a local, parameter or member named like the system under test, `_sut`, with a declared type; Spec 016 §7.3). `variable` is the variable that holds it, when there is one. Constructions held in members the test uses count, as mocks do.
-- `actedOn: true` when an acting call of the test (Spec 016 §9.3) runs on this construction. XP004's "real replaced by mock" counts only such a construction (Spec 031 §6); one that is only passed into another is a dependency.
+- `actedOn: true` when an acting call of the test (Spec 016 §9.3) runs on this construction. Written by analyzers that compute acting calls (C#, Spec 016); others leave it absent, even where their `classUnderTest.from` has `actingCall`. XP004's "real replaced by mock" counts only such a construction (Spec 031 §5.1); one that is only passed into another is a dependency.
 - `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. The rules (candidates, acting calls, ties) are Spec 016 §9. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
 
 ### 3.6 Timeouts

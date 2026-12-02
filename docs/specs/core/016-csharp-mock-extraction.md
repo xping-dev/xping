@@ -296,9 +296,13 @@ The calls the test acts through:
 1. For each assertion of §8.1, the first invocation its trace (§8.2) reaches; for each assertion with aspect `throws`, the throwing call (Spec 013 §8.3) when it is an invocation. So `var fee = calc.Calculate(order); Assert.Equal(42.50m, fee);` acts through `calc.Calculate(order)`, and `Assert.Throws<T>(() => sut.Pay(x))` through `sut.Pay(x)`.
 2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, or a bare construction or factory call (an invocation on one, `new FeeCalculator(t).Calculate(o);`, counts). So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
 
-The call's receiver chain is followed leftwards and stops at the **first construction** of §7 it reaches: an object creation or factory call in the chain, or a name that holds one (§8.2's holder rows, or a `declared` holder). So `new FeeCalculator(table).Calculate(order)` and `fixture.Create<FeeCalculator>().Calculate(order)` run on that construction, never on `fixture`, and `var rule = fixture.Create<TRule>(); rule.Apply(p)` runs on `rule`'s. A local initialized by a call that is not a construction (`var calc = builder.Build();`) holds none: the chain stops there and runs on no construction. With no construction on the way, it reaches its leftmost name as before: `importer.ImportAsync(…).WaitAsync(…)` runs on `importer`. Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
+The call's receiver is followed leftwards, looking through `ConfigureAwait(…)` and `WaitAsync(…)` (task wrappers), and through names by §8.2 (a local whose initializer is a name or member access is followed to it; `var sut = calculator;` leads to `calculator`). It stops at the first of:
 
-Every construction an acting call runs on, directly or through its holder, is written with `actedOn: true` (Spec 003 §3.5). Spec 031's "real replaced by mock" reads it (§7.1): the guess writes one winner or none, and that signal must not depend on it.
+- a construction of §7: an object creation or factory call, or a name that holds one (§8.2's holder rows, or a `declared` holder). The call runs on it. So `new FeeCalculator(table).Calculate(order)` and `fixture.Create<FeeCalculator>().Calculate(order)` run on that construction, never on `fixture`, and `var rule = fixture.Create<TRule>(); rule.Apply(p)` runs on `rule`'s;
+- any other invocation, inline or as a local's initializer: `builder.Build().Calculate(o)` and `var calc = builder.Build(); calc.Calculate(o)` alike run on no construction. Both forms of one test give one answer;
+- a name that leads nowhere further: the call runs on that name, as before (`importer.ImportAsync(…).WaitAsync(…)` runs on `importer`). Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
+
+Every construction an acting call runs on, directly or through its holder, is written with `actedOn: true` (Spec 003 §3.5). Spec 031's "real replaced by mock" reads it (Spec 031 §5.1; this spec's §7.1): the guess writes one winner or none, and that signal must not depend on it.
 
 ### 9.4 Pick and confidence
 
@@ -363,7 +367,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 - `disabled` (old side, all three tests) and `not-analyzed` (old side): `Receipt.For(…)` and `TaxTable.Default` name the class in the body, so each test gains `classUnderTest` `Receipt` / `TaxTable`, `low`, from `name` (§9.2), as `Default_HasRules` already has.
 - `problem1-timeout` (both sides): `using var cts = new CancellationTokenSource(…)` is a construction (§7.1: the list is not filtered), so each side gains `CancellationTokenSource`, variable `cts`, `via: new`. The guess is unchanged (a construction alone).
 - `catalog`: a new `ParameterTests` test with a `_sut` field gives a `via: declared` construction, so every closed enum value keeps a fixture (Spec 003 §9).
-- Every fixture: each construction an acting call runs on gains `actedOn: true` (§9.3). Spec 031 phase 1 may add these first (Spec 031 §10.1); this phase then checks them.
+- Every C# fixture: each construction an acting call runs on gains `actedOn: true` (§9.3). Spec 031 phase 1 may add these first (Spec 031 §10.1); this phase then checks them.
 
 ## 12. Tests (`Xping.Analyzers.CSharp.Tests`)
 

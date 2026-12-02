@@ -44,7 +44,7 @@ The catalog row stays as Spec 004 §3.3 has it: `XP004`, slug `sut-mocked`, titl
 
 ## 4. Changes XP004 reads
 
-- **Paired**: `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4). XP004 skips a group whose primary change is `unchanged`. Disabled versions are dropped, not the whole group, because each new version is judged on its own: a disabled new version is not judged, and disabled old versions are left out of `O` (§5). A new version whose old versions are all disabled is a re-enabled test: disabled facts hold no mocks (Spec 003 §3.8), so it is judged like an added test, with `O` empty. A skipped test (`skip` set) is read as usual.
+- **Paired**: `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4). XP004 skips a group whose primary change is `unchanged`. Disabled versions are dropped, not the whole group, because each new version is judged on its own: a disabled new version is not judged, and disabled old versions are left out of `O` (§5). A new version whose old versions are all disabled is a re-enabled test and is not judged, as in Specs 028 and 030: disabled facts hold no mocks (Spec 003 §3.8), so nothing can tell what this diff added. A skipped test (`skip` set) is read as usual.
 - In any other group, **each new version** is judged on its own against all the group's old versions, as Spec 030 §4 does. A split piece that mocks the class is that piece's finding, even when another piece kept the real class. A new version's change is the group's change whose `New` is that version; for a merge, all changes share it and the primary change is used.
 - **Added**: every change of kind `added` whose `New` is not `disabled`, judged with no old versions. A new test that only checks its own mock is hollow from the start.
 - `deleted` changes are ignored. A deleted test is XP003's.
@@ -60,8 +60,8 @@ Each judged version yields at most one finding (Spec 004 §5). Added versions ar
 For each mock `m` of `v`, in span order: find the first acted-on construction `c` of `O` (versions in group order, constructions by span) with `Match(c.type, m.type)`. It is a **replacement** when all hold:
 
 1. such a `c` exists;
-2. **instead**: `v` has no acted-on construction that matches `c.type`, and `v.classUnderTest` doesn't loosely match `c.type` with both `construction` and `actingCall` in its `from`. A test that still acts on a real `FeeCalculator` and also mocks `IFeeCalculator` for something else still tests the real class. The guess check is a second look for when `v`'s `actedOn` is missing (§14); it can only silence;
-3. **new**: no `O` version has a mock that matches `m.type` with the same `partial`. A mock the old test already had (a decorator's inner mock) is not what replaced the class, even when `v` now builds the real object in a helper (`CreateSut()`) the analyzer can't see.
+2. **instead**: `v` has no acted-on construction that matches `c.type`, and `v.classUnderTest` doesn't loosely match `c.type` with both `construction` and `actingCall` in its `from`. The guess check is skipped when `v` has a partial mock that matches `c.type`: Spec 016 §9.1 gives `actingCall` to a partial mock too. A test that still acts on a real `FeeCalculator` and also mocks `IFeeCalculator` for something else still tests the real class. The guess check is a second look for when `v`'s `actedOn` is missing (§14); it can only silence;
+3. **new**: `m` is a new mock (§5.4). A mock the old test already had (a decorator's inner mock) is not what replaced the class, even when `v` now builds the real object in a helper (`CreateSut()`) the analyzer can't see.
 
 - `m` full: **replaced**, `high`.
 - `m` partial (Spec 003 §3.4): **replaced by a partial mock**, `medium`. A partial mock runs the real code for every member without a setup. Whether the member the test checks is one of them, facts can't say (Q10).
@@ -88,9 +88,10 @@ This covers what §5.1 can't see: the old test got its object from a helper (`va
 
 XP004 reports what the diff introduced:
 
-- **Replaced** needs an old version that acted on the real class, and a mock no old version had with the same `partial` (§5.1).
+- A mock `m` of `v` is **new** unless some `O` version has a mock that matches `m.type` (loosely, for §5.3) and is full, or is partial like `m`. An old full mock covers a new partial one; an old partial mock doesn't cover a new full one, since the test stopped running any real code. §5.1 and §5.3 use this one rule.
+- **Replaced** needs an old version that acted on the real class, and a new mock (§5.1).
 - A `mockReturn` assertion is **pre-existing** when some `O` version has a `mockReturn` assertion with the same `subject.root` (ordinal) whose mock matches its mock's type. When either mock fact is missing (a facts bug), the variables are compared instead of the types. A new hollow assertion can't hide behind another, older one on the same mock type. A test that already asserted on an `IFeeCalculator` mock's return, and is edited for another reason, is not reported. A paired test whose `fee` used to come from a real call and now comes from the mock is.
-- **Guessed class mocked** is not new when some `O` version has a mock that loosely matches `m.type` and is full, or is partial like `m`. A partial mock of the class turned into a full one is new: the test stopped running any real code.
+- **Guessed class mocked** needs a new mock (§5.3).
 - An added test has no old versions, so all its signals are new.
 
 The breakdown's "a test asserting on a mock's return in an otherwise unchanged test fires" reads as: a paired test whose only change is that an assertion now checks the mock's return. A Spec 017 `unchanged` test is never read (§4).
@@ -115,7 +116,7 @@ Spec 016 §9.3 writes it, and its fixtures carry it (§10.1).
 - **Subject**: `TestSubject.From(change)`, the change of §4. **ID**: `FindingIds.ForTest("XP004", change.Subject, changes, null)`; no rule discriminator (one finding per test, Spec 004 §5).
 - **Confidence**: `high` when any item is `high` (replaced, mock return asserted); else `medium` with ceiling `info`. Production code changing in the same diff never lowers it (Q17, Spec 004 §4.5).
 - **Locations**, in this order, without duplicates:
-  1. primary: the primary signal's head span (§8.3): the mock's span for a replacement or a guessed-class item, the assertion's span for a mock-return item;
+  1. primary: the primary signal's head span (§8.2): the mock's span for a replacement or a guessed-class item, the assertion's span for a mock-return item;
   2. the head test span;
   3. the old construction's span on base, for each replacement item.
   Built with `FindingLocation.From`, as Spec 028 §9.1 does (`headPath` for a base location in a renamed file).
@@ -164,13 +165,19 @@ One sentence (Spec 004 §4.3), the test not named (Spec 028 §9.3):
 <signal>[ (and N more)].[ <type> also changed.]
 ```
 
+The signal texts below are listed without their final period; the template adds it.
+
+```
+Real `FeeCalculator` replaced by a partial mock (and 1 more). `FeeCalculator` also changed.
+```
+
 | Primary signal | Text |
 |---|---|
-| Replaced, with its mock's return asserted | ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.`` |
-| Replaced | ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator`.`` |
-| Mock return asserted | ``Assertion on `fee` checks the value mock `calculator` was set up to return.`` |
-| Replaced by a partial mock | ``Real `FeeCalculator` replaced by a partial mock.`` |
-| Guessed class mocked | ``Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator`.`` |
+| Replaced, with its mock's return asserted | ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return`` |
+| Replaced | ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator` `` |
+| Mock return asserted | ``Assertion on `fee` checks the value mock `calculator` was set up to return`` |
+| Replaced by a partial mock | ``Real `FeeCalculator` replaced by a partial mock`` |
+| Guessed class mocked | ``Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator` `` |
 
 - `N` counts the signals outside the primary signal (§8.2). A `mockReturnAsserted` item that joined it is not counted: Problem 2 has no `(and N more)`. `<type> also changed.` when `classUnderTestChanged` is there.
 - `FindingText.Sentence` cuts it at 200, so the class suffix goes first when space runs out.
@@ -209,7 +216,7 @@ Spec 027 §12's `samples/batch/` gets `xp004-problem2` and `xp004-mocks` (one re
 
 ## 11. Tests
 
-- Changes: `AnUnchangedTestIsNotRead` / `ADisabledPieceDoesNotSilenceTheOthers` / `AReEnabledTestIsJudgedAsAdded` / `ASkippedTestIsStillRead` / `EachSplitPieceIsJudgedOnItsOwn` / `AMergeIsOneFinding` / `AnAddedTestIsJudgedWithoutOldVersions` / `ADeletedTestIsIgnored` / `ChangesDoNotDependOnInputOrder`
+- Changes: `AnUnchangedTestIsNotRead` / `ADisabledPieceDoesNotSilenceTheOthers` / `AReEnabledTestIsNotJudged` / `ASkippedTestIsStillRead` / `EachSplitPieceIsJudgedOnItsOwn` / `AMergeIsOneFinding` / `AnAddedTestIsJudgedWithoutOldVersions` / `ADeletedTestIsIgnored` / `ChangesDoNotDependOnInputOrder`
 - Replaced: `TheProblem2FixtureFiresWithBothHighSignals` / `AMockedDependencyIsSilent` (`q10-dependency-mocked`) / `AConstructionNotActedOnIsNeverReplaced` / `TheInterfacePrefixMatchesBothWays` / `ASubstringNeverMatches` (`IFeeCalculatorRepository` vs `FeeCalculator`) / `TypeArgumentsMustMatch` (`Repository<Order>` vs `IRepository<Invoice>`) / `ATestStillActingOnTheRealClassIsSilent` / `ADeclaredSutReplacedByAMockFires` / `AFactoryConstructionReplacedByAMockFires` / `APartialMockIsMediumWithCeilingInfo` / `AMockTheOldTestAlreadyHadIsNoReplacement` / `AGuessWithConstructionAndActingCallMeansStillReal`
 - Mock return: `APairedTestNowAssertingAMockReturnFires` / `AnAddedTestAssertingItsMockReturnFires` / `APreExistingMockReturnAssertionIsSilent` / `ANewMockReturnOnAnotherMockTypeFires` / `AMockReturnOnAPartialMockIsHigh` / `TheExpectedSetupReturnIsCited` / `TwoSetupsWithTheSameReturnCiteNone` / `AnOlderMockReturnOnTheSameTypeDoesNotHideANewOne` / `RealCallAndUnknownOriginsAreSilent` / `AMissingMockFactFallsBackToTheVariable`
 - Guessed: `AnAddedTestMockingItsNamedClassIsMedium` / `AMockOfTheOldGuessIsMedium` (old `CreateSut()`, no construction) / `AGuessIsMatchedWithoutTypeArguments` / `AMockTheOldTestAlreadyHadIsSilent` / `APartialMockMadeFullIsNew` / `AMockNextToARealActedOnClassIsSilent` / `AReplacementMockIsNotAlsoGuessed` / `NoGuessIsSilent`
@@ -257,7 +264,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **A `declared` `_sut` set to a mock in the constructor** (`_sut = new Mock<IFeeCalculator>().Object;`) reads as real (Spec 016 §7.3 trusts the name). If a later test switches to a local mock of that type, XP004 fires a false `high`. Accepted: the name is the author's claim, and the constructor isn't read.
 - **A renamed local** (`fee` → `result`) on an assertion that already checked a mock's return re-reports it (§5.4 matches by root). A false `high`, but on a test that was already hollow.
 - **Acting calls are a heuristic** (Spec 016 §9.3). A missed one on the old side hides a replacement. A missed one on the new side (a holder written twice, the real object from a helper) can make a false `high` when the new version also adds a mock of that type and its guess lacks `construction` + `actingCall` (§5.1). Spec 065 measures it.
-- **Builders**: `new FeeCalculatorBuilder().Build().Calculate(o)` acts on the builder (Spec 016 §9.3 stops at the first construction leftwards). Mocking the builder later would read as a replacement. Rare in tests that build inline.
+- **Objects from a call** (`builder.Build()`, `svc.GetCalculator()`) are acted on by nobody: Spec 016 §9.3 stops a receiver chain at an invocation. A replacement of such an object is missed; only §5.3's guess can see it.
 - **Guessed-class findings on added tests** are info noise when a test legitimately mocks the class it is named after (a decorator test). Spec 065 measures it.
 
 ## 15. Conflicts found while writing this spec
@@ -265,6 +272,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Facts didn't say which construction got the acting call.** Spec 016 §7.1 requires it for "replaced", but only `classUnderTest.from` carries `actingCall`, for the winning candidate only. New optional flag `actedOn` (§6). Spec 003 §2 and §3.5 and Spec 016 §9.3, §11.2, §12 and §13 updated.
 - **Spec 016 §9.3 followed a receiver chain "to its leftmost name"**, so `new FeeCalculator(t).Calculate(o)` acted on nothing. A chain that ends at a construction (`new` or factory) now acts on it, and step 2 no longer drops an invocation on one (§6). Spec 016 updated.
 - **The breakdown's "otherwise unchanged test"** could read as Spec 017's `unchanged`, which no diff rule reads. Read as "only the assertion changed" (§5.4); breakdown updated.
+- **Q10 said partial mocks give info only.** XP004 reads that as partial *replacements* (§5.1). A mock-return assertion on a partial mock is `high` (§5.2): Spec 016 §8.2 gives `mockReturn` there only for a setup that surely applies, so the assertion checks configured data either way. The Q10 row is updated to say so.
 - **Spec 004 §4.5** named only XP004's guessed-class signals as `medium`. Partial replacements are too (§5.1). Spec 004 updated.
 - **Spec 007's Problem 2 golden** named XP004 without its items. It now lists `mockReplacedReal` and `mockReturnAsserted`.
 - **Breakdown dependencies** listed 004, 016, 017. XP004 also needs 003 (`actedOn`), 018 (rule list, class-under-test flag), 027 (batch fixtures, phase 2) and 028 (`ChangeGroups`, facts builder). Updated.
