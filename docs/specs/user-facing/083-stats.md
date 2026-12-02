@@ -418,7 +418,7 @@ No new config key, package or exit code.
 
 - Any upload, and the survey itself (Q6).
 - A time filter (`--since`), per-level counts, per-environment breakdowns. Additive later.
-- Backfill writing change files for old commits (Spec 052 decides).
+- Backfill writing change files for old commits: not written (Spec 052 §14).
 - PR-check counts: PR checks write no history (Q7).
 
 ## 14. Risks

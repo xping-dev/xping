@@ -2097,13 +2097,12 @@ Security-sensitive, GitHub-specific, and not needed for private-repo pilots.
 Remove the cold start: import past default-branch results from the CI provider (pre-spec §3 value layers).
 
 ### Scope
-- Caveat (Spec 040 §7.1): a `record --fan-in` on GitLab or Azure DevOps names leg files after the fan-in job, so backfilling those runs doubles them.
-- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently (same job → same file name, Spec 006 §5.4) in batches through `AppendRunsAsync` (one commit and push per batch, Spec 026 §6.2); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
+- In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently in batches through `AppendRunsAsync` (one commit and push per batch, Spec 026 §6.2); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
 - Out: per-provider sources (Specs 053–055).
-- Open: whether backfill also writes change files for the commits it imports (Spec 083 §5); `xping stats` counts only what `record` analyzed until then.
+- Detailed spec: [`integrations/052-backfill-core.md`](integrations/052-backfill-core.md). `BackfillPipeline` in `Xping.Cli/Backfill`; `IBackfillSource` (runs, then jobs, then a fetch of result files into a folder) and `BackfillArchive` (safe zip extraction, shared with Spec 082) in `Xping.Providers.Abstractions/Backfill`, built by `ICiProviderAdapter.CreateBackfillSource`. A manual default-branch job behind `record`'s gate, then `compact` in the same job. A run is skipped when any run file of its commit and run id is in history, so a rerun adds nothing, resume is "run it again" (no state file), and a GitLab or Azure DevOps fan-in is never doubled. A run is written whole (one commit) or not at all; batches of 100 runs. Range: `--since` (default `history.retainDays`) to now − 24 h, never before `prunedBefore`. JUnit and TRX get FQN keys and the environment the source rebuilt from the API (never the backfill machine's host); a key the API can't fully rebuild is written and counted. No change files (Spec 083). Sources follow no redirects; whether they may fetch from blob storage stays open (Spec 051 O1). New XPD079 `BackfillUnavailable` (error, exit 2), XPD080 `RunsNotBackfilled`, XPD081 `BackfillStopped`, XPD083 `BackfillKeyApproximate` (warnings), XPD082 `BackfillIntoCompactedHistory` (info). No new exit code. Updates Specs 005 §10, §14, §15, 006 §5.4, §16, 008 header, §1, §5, §6, §8, §10, §12, 040 §7.1, §7.2, §11.2, §12, §13, §14, 041 §11.2, 043 §17, 083 §13.
 
 ### Dependencies
-006, 023, 024, 026; `IBackfillSource` in 008.
+001, 005, 006, 008, 022, 023, 024, 026, 040, 041.
 
 ### Complexity
 M
@@ -2112,7 +2111,8 @@ M
 - Fake source with 100 runs → 100 run files; re-run adds none; interrupted run resumes.
 
 ### Risks
-- Environment info missing for old runs → baselines with "unknown" key; confidence lower.
+- Environment info missing for old runs → keys coarser than `record`'s, so those baselines may not match PR checks.
+- Downloads served by redirect (GitHub artifacts) need a decision on AGENTS.md's outbound rule (Spec 051 O1).
 
 ### Why separate
 Generic pipeline separate from three very different provider APIs.

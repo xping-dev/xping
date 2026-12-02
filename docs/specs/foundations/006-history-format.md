@@ -164,7 +164,7 @@ Redaction is best effort: it can't know the CI's own masked values. That is why 
 - `jobAttempt` (§5.1) with the same character rule as `runId`. Job-level, so a job retried inside one run (GitLab, Azure DevOps) gets a new name, as does a GitHub re-run.
 - `hash`: the first 8 lowercase hex characters of SHA-256 over the UTF-8 text `<environment key>\n<job.name>\n<job.matrixLeg>` (an absent part is empty). Nothing else: session IDs differ between `record` (SDK IDs) and backfill (derived IDs, Spec 001).
 
-So a CI re-run or a job retry (new `jobAttempt`) and two jobs of one run get different names. Exception: `record --fan-in` takes `jobAttempt` and the start time from the job it runs in, not the leg's, so on GitLab and Azure DevOps its files don't match a backfill of the legs (Spec 040 §7.1). Recording a job twice, by `record` or by backfill, gives the same name, so the second append is `AlreadyExists` (§11) and is never folded twice. Two matrix legs with no leg identity and one environment key (GitHub without `--env`, Spec 024) collide: the second leg gets `AlreadyExists`, and Spec 040 reports it with a hint to pass `--env`. Such legs already share one baseline, so the setup is wrong either way.
+So a CI re-run or a job retry (new `jobAttempt`) and two jobs of one run get different names. Exception: `record --fan-in` takes `jobAttempt` and the start time from the job it runs in, not the leg's, so on GitLab and Azure DevOps its files don't match a backfill of the legs (Spec 040 §7.1); backfill skips any run that already has a file in history, whatever its name, so the run isn't doubled (Spec 052 §5.2). Recording a job twice, by `record` or by backfill, gives the same name, so the second append is `AlreadyExists` (§11) and is never folded twice. Two matrix legs with no leg identity and one environment key (GitHub without `--env`, Spec 024) collide: the second leg gets `AlreadyExists`, and Spec 040 reports it with a hint to pass `--env`. Such legs already share one baseline, so the setup is wrong either way.
 
 A run file is never edited. Its path, once written, holds the same bytes until retention deletes it.
 
@@ -559,7 +559,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Size** (§12): measured. A year adds up to 2.75 GB to a full clone (upper bound from fast-import's packing), over the 1 GB budget; accepted for v1. Remeasuring with a full repack and shrinking is `FU-006-0001`.
 - **Settle time** of 24 h, measured from the job start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job running longer than 24 h folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
-- **Backfill into compacted history** gives late runs (§7.3). Spec 052 should backfill before the first `compact` where it can.
+- **Backfill into compacted history** gives late runs (§7.3). Spec 052 §9 backfills before the first `compact` where it can, and says so (XPD082) when it can't.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
 - **Case IDs in keys** can contain test argument values. They are in the customer's own source, in the customer's own repo; accepted.
 

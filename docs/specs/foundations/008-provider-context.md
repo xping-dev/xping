@@ -7,7 +7,7 @@ depends_on: ["001"]
 # Spec 008: CI Provider Context Contract
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-008-ci-provider-context-contract) (Q4, Q7, Q8, Q18, Q28). This file says exactly what to build. Spec 059 (split CI detection into provider projects) is folded in as phase 2.
-> Contract: `ProviderContext`, `ICiProviderAdapter`, `IProviderApi` and `IBackfillSource` in `Xping.Providers.Abstractions`. The env and event-file readers in `Xping.Providers.GitHub`, `.GitLab` and `.AzureDevOps`. CLI wiring in `Xping.Cli`. No public schema: the context is in-process only. What leaves the process goes through the session `run` and `environment` blocks (Spec 001) and the check result `inputs` (Spec 007).
+> Contract: `ProviderContext`, `ICiProviderAdapter` and `IProviderApi` in `Xping.Providers.Abstractions` (`IBackfillSource` is Spec 052's). The env and event-file readers in `Xping.Providers.GitHub`, `.GitLab` and `.AzureDevOps`. CLI wiring in `Xping.Cli`. No public schema: the context is in-process only. What leaves the process goes through the session `run` and `environment` blocks (Spec 001) and the check result `inputs` (Spec 007).
 
 ## 1. Summary
 
@@ -20,7 +20,7 @@ depends_on: ["001"]
 - how tokens are passed and kept out of logs (§7);
 - adapter selection, auto-detected or forced with `--provider` (§8);
 - how the context stamps the session `run` and `environment` (§9);
-- the minimal shape of `IBackfillSource` (§10);
+- what ties `IBackfillSource` (Spec 052) to the context (§10);
 - the move of every provider's reader into its own project, deleting what the redesign dropped (§12, phase 2).
 
 Rules of thumb: **unknown is `null`, never a guess** (a missing default branch means "don't write history", not "assume `main`"); **reading the context is a pure function of its inputs** (the API step is separate and opt-in per command); **a token never enters the context**.
@@ -167,7 +167,7 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 
 `WorkflowRun` is the exception to the fork rule: that job runs the workflow from the default branch with the base repository's token and never runs PR code, so a fork PR is what it is for (Spec 051). Its `PullRequest` may come only from the lookup, so its `Comment` capability is final only after `CompleteAsync`.
 
-A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns an unavailable capability that `check` uses into one note in the result (XPD053, Spec 038 §5.2): `Comment`, and `ApiLookups` when a needed field is still unknown; the reason picks the wording. `NotNeeded`, `NotSupported` and `NotAPullRequest` give no note: none is something the user can fix or needs to know. `HistoryWrite` is `record`'s, `compact`'s and `history repair`'s (Specs 040, 041, 084).
+A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns an unavailable capability that `check` uses into one note in the result (XPD053, Spec 038 §5.2): `Comment`, and `ApiLookups` when a needed field is still unknown; the reason picks the wording. `NotNeeded`, `NotSupported` and `NotAPullRequest` give no note: none is something the user can fix or needs to know. `HistoryWrite` is `record`'s, `compact`'s, `backfill`'s and `history repair`'s (Specs 040, 041, 052, 084).
 
 `HistoryWrite` never falls back to `Tokens.Api` (Q7). On GitLab `CI_JOB_TOKEN` is always set, and it is never used for comments or pushes: the job token can't post notes on many versions (Spec 010) and must not write history.
 
@@ -195,7 +195,7 @@ public static class ProviderContextLookups
 }
 ```
 
-- A command asks only for what it uses. `record`: `JobTimes | DefaultBranch`. `check`: `DefaultBranch | PullRequestText`. `comment`: `PullRequestOfRun`. `capture`: `None`. Spec 052's sources use the same API for past runs.
+- A command asks only for what it uses. `record`: `JobTimes | DefaultBranch`. `check`: `DefaultBranch | PullRequestText`. `comment`: `PullRequestOfRun`. `capture`: `None`. Spec 052's backfill sources don't use `IProviderApi`: they get their own client without the 30 s lookup budget, under the same no-redirect rule (Spec 052 §7.4).
 - `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. PR text counts as filled when `PullRequest.Title` is set: titles are required on every provider, so a `null` description next to a title is an empty one, not an unread one (Spec 047 §5.3). A lookup may fill part of its record (GitHub's run start without the job start); each field it leaves `null` carries its reason, reported as one XPD021 per field (Spec 047 §4.2). `PullRequestOfRun` runs only when `TriggeringRun.HeadSha` and `.HeadRepository` are known and `TriggeringRun.IsPullRequest` is `true` (a push-triggered run has no PR to find, Spec 047 §6); the API returns the PR whose head SHA and head repository match them, and `CompleteAsync` sets its `HeadSha` and `IsFork` from `TriggeringRun`, not from the response. `CreateApi` gets the whole context, so the lookup reads `TriggeringRun` from there. A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
 - `IProviderApi` calls only `ApiUrl`, with the provider's own token, over `https` (`http` only when `ApiUrl` is `http`, for self-hosted servers). That is the one outbound call AGENTS.md allows. One `HttpClient`, a 10-second timeout per call, no retry beyond one on 429, 5xx or a provider's rate-limit 403 (GitHub's, Spec 047 §7). Redirects are not followed (`AllowAutoRedirect = false` on the CLI's handler): a `3xx` is a failed lookup, so no other host is ever called (Spec 047 §7).
 - `PullRequestDetails` is title and description only; commit messages are Spec 011's (§3.1).
@@ -236,7 +236,7 @@ public static class ProviderDetection
 - `none` forces no context: the command's local path.
 - An active adapter whose values are missing still gives a context with those fields `null` and XPD020. It doesn't fall back to local: a CI run must never look like a laptop run. A context without `ServerUrl` has no API and no comment capability (§5).
 
-Members owned by later specs are added by them: comment client (035), `ReadSummaryTarget` (036), history remote and credentials (026: `HistoryRemote`), attempt store (082). This spec doesn't declare them, so no member exists that throws.
+Members owned by later specs are added by them: comment client (035), `ReadSummaryTarget` (036), history remote and credentials (026: `HistoryRemote`), attempt store (082), `CreateBackfillSource` (052). This spec doesn't declare them, so no member exists that throws.
 
 ## 9. Stamping sessions
 
@@ -261,19 +261,7 @@ The check result's `inputs` (Spec 007 §3.2) is filled by Spec 038 from the same
 
 ## 10. `IBackfillSource`
 
-Spec 052 builds backfill against this; Specs 053–055 implement it. Only the part that ties backfill to this spec is fixed here: a past run is described by the same values a live run has, so `record` and backfill of one job produce the same history (Spec 006 §5.1).
-
-```csharp
-public interface IBackfillSource
-{
-    CiProvider Provider { get; }
-    IAsyncEnumerable<BackfillRun> ListRunsAsync(BackfillQuery query, CancellationToken ct);
-}
-public sealed record BackfillQuery(string DefaultBranch, DateTimeOffset Since, int MaxRuns);
-public sealed record BackfillRun(RunContext Run, JobIdentity Job, string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt, string SourceId);
-```
-
-`SourceId` is opaque to Spec 052 and handed back to the source to fetch that run's results. Spec 052 adds the fetch method and may reshape everything else.
+Spec 052 §7 owns the contract (runs, then jobs, then a fetch into a folder) and Specs 053–055 implement it. The part that ties backfill to this spec: a past run is described by the same values a live run has (§4: run id, run attempt, job attempt, commit, branch, job start, job identity and runner facts), so `record` and backfill of one job produce the same history (Spec 006 §5.1).
 
 ## 11. Diagnostics
 
@@ -302,7 +290,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 
 | Where | Change |
 |---|---|
-| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping`, `IBackfillSource` and records (`HostFacts`, `RunnerFacts` and the job and runner reading are Spec 024's `EnvironmentCapture` in `Xping.Session`). `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
+| `Xping.Providers.Abstractions` | `ProviderContext` and parts (`Event` is `Xping.Core.Runs.RunEvent`, owned by Spec 007 §3.2, so the check result can use it), `ProviderCapabilities`, `ICiProviderAdapter`, `ProviderDetection`, `IProviderApi`, `ProviderContextLookups`, `NoProviderApi`, `ProviderSecrets`, `ProviderStamping` (`HostFacts`, `RunnerFacts` and the job and runner reading are Spec 024's `EnvironmentCapture` in `Xping.Session`; `IBackfillSource` and its records are Spec 052 §7's). `ProviderEnvironment` (today's `PullRequestEnvironment` helpers, renamed; internal, visible to the three provider projects through `InternalsVisibleTo`). `IEnvironmentVariableProvider` stays. |
 | `Xping.Providers.GitHub` | `GitHubAdapter` implements §8; `GitHubContextReader`; `GitHubEventPayload` moved here and extended (number, base/head SHA and repo, title, body, `merge_group`, `workflow_run`). `CreateApi` returns `NoProviderApi` (`TODO(spec 047)`). |
 | `Xping.Providers.GitLab` | `GitLabAdapter`, `GitLabContextReader`. `CreateApi` returns `NoProviderApi` (§6). |
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsAdapter`, `AzureDevOpsContextReader`. `CreateApi` returns `NoProviderApi` (`TODO(spec 048)`). |
