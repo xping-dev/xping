@@ -1,7 +1,7 @@
 ---
 spec: "034"
 status: ready
-depends_on: ["004", "007", "019"]
+depends_on: ["004", "007"]
 ---
 
 # Spec 034: JSON & Text Reporters
@@ -44,7 +44,7 @@ public sealed record FileDestination(string Path) : ReportDestination;
 
 Sibling records with a `private protected` base constructor, as `FindingSubject` and `TestSubject`: public nested types fail CA1034.
 
-- **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` (stdout's raw stream, `Console.OpenStandardOutput()` in the CLI, a `MemoryStream` in tests) and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)`, Unicode in tests unless set).
+- **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)`, Unicode in tests unless set). `XpingApp.Run` gains an optional `Stream? outputStream`: `Program` passes `Console.OpenStandardOutput()`; when it is null (every test), `OutputStream` is a write-only adapter that decodes UTF-8 into the `output` writer. So the CLI tests keep reading stdout from one `StringWriter`, and Spec 007's `ACheckWithAnInvalidConfigWritesAnErrorResult` and `AnErrorResultGoesToTheOutputFile` (stdout empty) still see everything.
 - **`--output <file>`.** Both formats write UTF-8 to the file, text with Unicode glyphs. Missing parent directories are created (an agent writes `--output .xping/check.json` before `.xping/` exists). The reporter writes `<file>.<pid>.tmp` in the same directory, then moves it over `<file>`, so a reader never sees half a report. Nothing goes to stdout.
 - **Write failure.** A directory that can't be created, a file that can't be written or moved: the reporter deletes its temp file if it exists and returns one `XPD046 OutputUnwritable` (error, Spec 027 §11) naming the path, scrubbed, and the OS error. The CLI exits 2 (Spec 007 §11). Stdout that is closed (a broken pipe) is not an error: the reader went away, and the exit code still says what happened.
 - **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). Spec 038 prints them; the text report doesn't repeat them (§6.5).
@@ -76,7 +76,7 @@ Pure functions over a `CheckResult`. Specs 035 (PR comment) and 036 (CI summary)
 
 ### 4.2 Counts
 
-`ReportCounts.Of(CheckResult)`: one count per section, `suppressed`, `suppressedNew` (those with `addedInChange: true`), and `diagnostics` by severity. Every medium's summary line takes its numbers from here.
+`ReportCounts.Of(CheckResult)`: one count per section (`FailingTests` counts distinct `subject.key`s, §6.2), `suppressed`, `suppressedNew` (those with `addedInChange: true`), and `diagnostics` by severity. Every medium's summary line takes its numbers from here.
 
 ### 4.3 Suppression hints
 
@@ -84,14 +84,15 @@ Pure functions over a `CheckResult`. Specs 035 (PR comment) and 036 (CI summary)
 
 | Finding | Hint |
 |---|---|
-| Test subject, `origin: facts`, primary location on `head`, rule not in `PolicyEngine.InlineUnreachable` (XP005, XP010) | `Inline(ruleId)`: an `xping:ignore XP001: <reason>` comment on the test (Spec 019 §6.1). |
+| Test subject, `origin: facts`, primary location on `head` | `Inline(ruleId)`: an `xping:ignore XP001: <reason>` comment on the test (Spec 019 §6.1). |
 | Test subject otherwise (a deleted test: primary location on `base`; XP005: `origin: results`; no location) | `ConfigTest(ruleId, target)`: a `.xping.yml` entry with `test: fp:<fingerprint>` when the subject has a fingerprint, else `test: <name>` (Spec 005 §6.2). |
-| File subject | `ConfigPath(ruleId, path)`: a `.xping.yml` entry whose `path` is the finding's policy path (the primary location's `headPath ?? path`, Spec 004 §4.2; the subject's `path` without a location). None when that path holds `*`, `?`, `{`, `}` or `!`: Spec 005 §7 refuses the last four in a pattern, which would make head's `.xping.yml` invalid (exit 2), and `*` would match more than the file. |
+| File subject | `ConfigPath(ruleId, path)`: a `.xping.yml` entry whose `path` is the finding's policy path (the primary location's `headPath ?? path`, Spec 004 §4.2). None when the finding has no location: Spec 005 §6.2 never matches a `path` target to a finding without one. None when that path holds `*`, `?`, `{`, `}` or `!`: Spec 005 §7 refuses the last four in a pattern, which would make head's `.xping.yml` invalid (exit 2), and `*` would match more than the file. |
 | No subject (a reader's unknown `subject.kind`, Spec 007 §9) | None. |
 
 - The hint holds no reason: the user writes one where the medium shows `<why>`. A `<why>` pasted as is still counts as a reason, but it shows up as a suppression added in this change (§6.3), where a reviewer sees it.
 - A config hint for a deleted test or a `path` applies only once merged (Spec 005 §6.2, §10). The text says so (§6.2), so a user doesn't expect it to clear the PR.
-- Which rules inline comments can't reach is Spec 019's list, not a copy: `SuppressionHints` reads `PolicyEngine.InlineUnreachable` (Spec 019 §6.1).
+- Spec 019 §6.1's rules that inline comments can't reach need no list here: XP005 findings are `origin: results` and XP010 findings have file subjects, so the first row never takes them.
+- **A hint is exact or absent.** Each value in a hint (rule ID, `fp:` value, name, path) is printed with `TerminalText.Printable(value, TerminalCharset.Command)` (§6.2). When that changes the value (a control, format or separator character, such as a ZWJ in a JS test name), the finding gets no hint: a pasted `?` would match nothing in a `test` value and is a refused glob character in a `path` (Spec 005 §7).
 
 ## 5. Text report
 
@@ -172,6 +173,7 @@ Up to three lines, each left out when it has nothing to say.
 | `authorship: agent`, `applied: base` | ``Agent PR, base policy (no agents overlay): <signals>.`` |
 | `authorship: unknown` or absent (a read file, Spec 007 §9) | ``Authorship unknown: base policy.`` plus `` Signals: <signals>.`` on the same line when there are any. |
 | `authorship: human` with signals | ``Base policy: <signals>.`` |
+| `applied` absent (a read file) | Read as `base`, then the rows above. |
 | `applied: agent` with `authorship` other than `agent` | Not written by `check` (Spec 019 §7); from a read file it reads as the first row. |
 
 `<signals>` are the signal `text`s joined with `; `, each without its final period. Spec 050 builds them with `FindingText`, so quoted commit text is already a code span.
@@ -201,6 +203,7 @@ One block per section of §4.1 that has findings, in §4.1's order:
   - Config path: the same with `path: "<path>"`. No line when §4.3 gives no hint.
   - **Hint values keep what a command keeps.** The rule ID, `fp:` value, name and path in a hint go through `TerminalText.Printable(value, TerminalCharset.Command)`, not the ASCII charset: Spec 005 §6.2 matches a `test` value exactly, so `Größe_Berechnung` printed as `Gr??e_Berechnung` would suppress nothing. On an ASCII console the hint may then show mojibake; the value pasted from a UTF-8 source is still right. Controls and format characters are still replaced.
   - ``(applies once merged)`` goes with a deleted test's `test` target and every `path` target (Spec 005 §6.2). XP005's `test` target applies from head, but XP005 is `info` and gets no hint in text.
+- **`FailingTests` counts tests, not findings.** XP005 gives one finding per test per environment and target (Spec 004 §4.1). The section title's count and the summary count distinct `subject.key`s; each finding still prints its own line, and `FindingOrder` keeps a test's findings next to each other (same path and line). The evidence lines name the environment (Spec 032).
 - **`FailingTests` and `ExpectationsChanged`** have one rule each, so the rule header line is left out; the section title says it.
 
 ### 6.3 Suppressed
@@ -236,7 +239,9 @@ The last block, two lines:
 
 ### 6.5 Diagnostics
 
-The text report doesn't list them: they are on stderr already (§3), and a CI log shows both streams. When there are any, the summary block gets one more line: ``Diagnostics: 1 error, 2 warnings, 1 info (on stderr).`` (zero counts left out). An `--output` file thus says that something was printed elsewhere; the full list is in the JSON.
+On stdout the text report doesn't list them: they are on stderr already (§3), and a CI log shows both streams. When there are any, the summary block gets one more line: ``Diagnostics: 1 error, 2 warnings, 1 info (on stderr).`` (zero counts left out).
+
+In an `--output` file there is no stderr beside it, so the file lists them instead: a `Diagnostics (<count>)` block after the suppressed block, one line each in Spec 005 §8's format with the code in front (``XPD030 XP001 failed (InvalidOperationException); its findings are left out.``, ``XPD009 .xping.yml:3:3: unknown key …``), in the result's order. The goldens are the stdout form; `DiagnosticsAreListedInAFile` covers the file form.
 
 ### 6.6 Error results
 
@@ -268,10 +273,8 @@ Every string from the result is untrusted. A fork can't reach the text reporter 
 | `Info` | `•` | `*` | Info, expectations changed |
 | `Suppressed` | `○` | `o` | Suppressed |
 | `Bullet` | `·` | `-` | Evidence lines |
-| `Arrow` | `→` | `->` | Spare for Spec 036's log section; unused here |
-| `Ellipsis` | `…` | `...` | Spare |
 
-- Removed: `HorizontalRule`, `Pass`, `Skip`, `Pending`, `Separator`, `HistoryPass`, `HistoryFail`, `NotEqual`, `Down`, `Up`, `Dash`, `Range`. They drew the pilot's Cloud report and have no user. `TerminalCharset.Command` stays (Spec 081's re-run commands may print through it).
+- Removed: `HorizontalRule`, `Pass`, `Skip`, `Pending`, `Separator`, `Arrow`, `HistoryPass`, `HistoryFail`, `NotEqual`, `Down`, `Up`, `Dash`, `Range`, `Ellipsis`. They drew the pilot's Cloud report and have no user. A later spec adds a glyph when it draws one. `TerminalText.Head` and `Tail` go too: nothing is cut (§2). `TerminalCharset.Command` stays (Spec 081's re-run commands may print through it).
 - `ReportGlyphs.Detect()` becomes `ReportGlyphs.For(Encoding)`: pure, so `Xping.Reporters` doesn't read the console. The CLI passes `Console.OutputEncoding`; reading it can throw with no console, which the CLI catches and treats as ASCII, as today.
 - Evidence texts and messages may hold `→`, `×` or `…` (rule wording, Spec 029). In the ASCII charset `Printable` turns them into `?`. Accepted: the ASCII path is for old Windows consoles; `--output` and UTF-8 consoles get the real text.
 
@@ -295,7 +298,7 @@ public static class ReporterFactory { public static IReporter Create(ReportForma
 public static class TextReport { public static void Write(CheckResult result, TextWriter writer, ReportGlyphs glyphs); }  // §5–§7, no IO beyond the writer
 ```
 
-- `TextReport.Write` is the whole layout; `TextReporter` adds the destination. Spec 036's collapsible log section calls `TextReport.Write` inside its group markers rather than building its own layout.
+- `TextReport.Write` is the whole layout; `TextReporter` adds the destination. Spec 036's collapsible log section calls `TextReport.Write` inside its group markers rather than building its own layout. It writes it only when the `--format` output isn't already the text report on stdout (`--format json` or `sarif`, or `--output`), so the log never holds the report twice.
 - `MessageScrubber` (Spec 007 §12) scrubs the XPD046 path and OS message, as every diagnostic.
 - Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2).
 
@@ -307,12 +310,13 @@ public static class TextReport { public static void Write(CheckResult result, Te
 |---|---|
 | Section order and grouping | By level first (blocking, warnings), then failing tests, expectations changed, info; grouped by rule inside each (§4.1). A reader sees what blocks first. |
 | XP009 raised by policy | In the level's section, not "Expectations changed": a gating finding sits with the gating ones (§4.1). |
-| Diagnostics in the text report | Counted, not listed: stderr has them, and listing them twice doubles them in every CI log (§6.5). |
+| Diagnostics in the text report | Counted on stdout, where stderr sits beside them in the log; listed in an `--output` file, which stands alone (§6.5). |
 | Code spans in text | Printed verbatim, fences included (§2): same text as the JSON, unambiguous for names with backticks. |
 | Colour | None in v1 (§2). |
 | JSON on stdout | Raw UTF-8 bytes on the stdout stream, not the console writer (§3). |
 | `--output` | Created with parent directories, written atomically; failure is XPD046, exit 2 (§3). |
-| Suppression hints | Data in `Xping.Reporters/Layout`, worded per medium; only for `warn` and `block` in text; never a placeholder reason that would pass the "has a reason" check (§4.3). |
+| Suppression hints | Data in `Xping.Reporters/Layout`, worded per medium; only for `warn` and `block` in text; exact or absent (§4.3). |
+| Text report and Spec 036's log section | One of them, never both: the log section is written only when the `--format` output isn't the text report on stdout (§10). |
 | `ReportGlyphs` and `TerminalText` | Kept, moved to `Xping.Reporters/Text`, Cloud-era glyphs removed (§8). Spec 062 doesn't need to delete them. |
 | Shared hostile fixture | `hostile-claim.json` here, reused by 035–037 (§9). |
 
@@ -324,12 +328,12 @@ public static class TextReport { public static void Write(CheckResult result, Te
 - `TheHostileClaimPrintsAsPlainText` (the message line holds the code span exactly as the JSON, no byte < 0x20 but `\n`, no ESC, no U+2028)
 - `EveryValueIsMadePrintable` (a result with ESC, U+202E and U+2028 in a name, a path, a branch, a reason, a signal and an evidence text: each becomes `?`)
 - `SectionsFollowTheLevelOrder` / `Xp005AtInfoIsFailingTests` / `Xp005ReadAtWarnIsAWarning` / `Xp009AtInfoIsExpectationsChanged` / `Xp009RaisedToBlockIsBlocking` / `TheSummaryAlwaysAgreesWithTheOutcome` / `AnUnknownRuleIsShownByItsTitle` (XP099 from `future-minor.json` via the reader)
-- `HintsAreInlineForATestOnHead` / `HintsUseConfigForADeletedTest` (fingerprint → `fp:`, else name) / `HintsUseConfigForXp005` / `FileSubjectsGetAPathHint` / `InfoFindingsHaveNoHint` / `HintsNeverHoldAReason` / `TheInlineGapMatchesThePolicyEngine` (XP005 and XP010)
+- `HintsAreInlineForATestOnHead` / `HintsUseConfigForADeletedTest` (fingerprint → `fp:`, else name) / `HintsUseConfigForXp005` / `FileSubjectsGetAPathHint` / `AFileFindingWithoutALocationHasNoHint` / `AValuePrintableChangesHasNoHint` (a ZWJ in a name, a tab in a path) / `InfoFindingsHaveNoHint` / `HintsNeverHoldAReason`
 - `ConfigHintTestValuesAreQuoted` (a name with `"`, `\`, `: ` and `#`)
 - `HintValuesKeepNonAscii` (ASCII glyphs, a name with `ö`: the hint keeps it, the subject line shows `?`) / `NoPathHintForGlobCharacters` / `ThePathHintUsesThePolicyPath` (`headPath`)
 - `NamesAreNotCut` (a 120-unit name prints whole)
-- `TheErrorHeaderLeavesOutEmptyResults` / `EveryPolicyCaseHasText` (one case per row of §6.1's policy table, `authorship` absent included)
-- `SuppressionsAddedInThisChangeAreMarked` / `ZeroCountsAreLeftOut` / `TheSummaryNamesTheExitCode` / `DiagnosticsAreCountedNotListed`
+- `TheErrorHeaderLeavesOutEmptyResults` / `EveryPolicyCaseHasText` (one case per row of §6.1's policy table, `authorship` and `applied` absent included)
+- `SuppressionsAddedInThisChangeAreMarked` / `ZeroCountsAreLeftOut` / `TheSummaryNamesTheExitCode` / `DiagnosticsAreCountedOnStdout` / `DiagnosticsAreListedInAFile` / `FailingTestsCountDistinctTests` (one test on two environments: "1 failing test", two lines)
 - `TimingNamesTheSlowestStageOverBudget` / `NoTimingNoTimingLine`
 - `TheHeaderMatchesTheMode` (one case per row of §6.1's line 1 table)
 
@@ -362,13 +366,13 @@ public static class TextReport { public static void Write(CheckResult result, Te
 | `Xping.Reporters/Layout` | §4. |
 | `Xping.Reporters` | `ReportDestination`, `ReporterFactory`. |
 | `Xping.Cli/Reporting` | Deleted (moved). |
-| `Xping.Cli/Hosting/ConsoleIO.cs` | `OutputStream`, `OutputGlyphs`. |
+| `Xping.Cli/Hosting/ConsoleIO.cs`, `XpingApp.cs`, `Program.cs` | `OutputStream`, `OutputGlyphs`; `XpingApp.Run`'s `outputStream` and the UTF-8 adapter (§3). |
 | `Xping.Cli/Commands/CheckCommand.cs` | `--output` and `--format` build the destination and reporter (§10). |
 | `Xping.Cli/Commands/AnalyzeCommand.cs` (Spec 027) | The single form's `--format text\|json` and `--output <file>` use the same destination and `ReporterFactory`, replacing its stderr-only `text`. If Spec 027 lands after this spec, it wires them so. |
 | `samples/check-results/`, `samples/README.md` | `*.txt` twins, `problem2-hollowed.ascii.txt`, `hostile-claim.json`/`.txt` (§9). |
 | `tests/` | §12; `TerminalTextTests` moved. |
 
-No new exit codes, diagnostics or packages. XPD046 is Spec 027's; if this spec lands first, it adds the code with Spec 027 §11's row, and Spec 027 uses it as is.
+No new exit codes, diagnostics or packages. XPD046 is Spec 027's. If this spec lands first, it adds the code with Spec 027 §11's row and widens `ExitCodes.InputError`'s text and `docs/reference/exit-codes.md`'s row 2 as Spec 027 §8 says (an output that can't be written); Spec 027 then uses both as they are.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 
@@ -399,5 +403,5 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 One phase on `feat/spec-034-json-text-reporters`. It starts when these are in `main`:
 
 - Spec 007 phases 1–3: the model and writer, the reader and `future-minor.json` (`AnUnknownRuleIsShownByItsTitle`), `IReporter` and the `--format` binding.
-- Spec 019 phase 2: `PolicyEngine.InlineUnreachable` (§4.3). The goldens build the model in C#, so nothing else from 019 is needed.
+- Nothing from Spec 019: the goldens build the model in C#.
 - Spec 027 phase 1 for XPD046 and `AnalyzeCommand`, or this spec adds XPD046 itself (§13) and Spec 027 wires `analyze`.

@@ -1367,10 +1367,10 @@ The agent output (`--format json`) and a readable terminal output for logs and `
 - In: JSON reporter writing Spec 007 schema; text reporter (grouped by rule, evidence lines, suppression hint); `--output` file.
 - In: shared layout in `Xping.Reporters/Layout` (`ReportSections`, `ReportCounts`, `SuppressionHints`) that Specs 035 and 036 reuse, so a finding sits in the same section and counts the same in every medium; the `hostile-claim.json` golden for Specs 034–037.
 - Starting point: `ReportGlyphs`, `TerminalText`: kept, moved to `Xping.Reporters/Text`, Cloud-era glyphs removed.
-- Detailed spec: [`user-facing/034-json-text-reporters.md`](user-facing/034-json-text-reporters.md). `JsonReporter` writes Spec 007's document unchanged, as raw UTF-8 to stdout's stream or to `--output`. `TextReporter` prints a header (what was checked, inputs, policy), then findings in sections (blocking, warnings, failing tests (XP005), expectations changed (XP009 at info), info), grouped by rule, with evidence lines and a suppression hint for `warn` and `block`. Suppressed findings follow, with those added in this change marked, then a summary line with the exit code and timing. Diagnostics stay on stderr; the text only counts them. No colour, no wrapping; every value goes through `TerminalText.Printable`. `--output` creates parent directories and writes atomically; a write failure is XPD046 (Spec 027), exit 2.
+- Detailed spec: [`user-facing/034-json-text-reporters.md`](user-facing/034-json-text-reporters.md). `JsonReporter` writes Spec 007's document unchanged, as raw UTF-8 to stdout's stream or to `--output`. `TextReporter` prints a header (what was checked, inputs, policy), then findings in sections (blocking, warnings, failing tests (XP005), expectations changed (XP009 at info), info), grouped by rule, with evidence lines and a suppression hint for `warn` and `block`. Suppressed findings follow, with those added in this change marked, then a summary line with the exit code and timing. Diagnostics stay on stderr; the text counts them on stdout and lists them in an `--output` file. Suppression hints are exact or absent. No colour, no wrapping; every value goes through `TerminalText.Printable`. `--output` creates parent directories and writes atomically; a write failure is XPD046 (Spec 027), exit 2.
 
 ### Dependencies
-004, 007, 019 (`PolicyEngine.InlineUnreachable`).
+004, 007; 027 for XPD046 and `analyze` (or 034 adds XPD046).
 
 ### Complexity
 S
@@ -1427,7 +1427,7 @@ Show results on the CI run or MR page without a write token, so they are visible
   - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
   - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
-- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written. Its body is Spec 034's `TextReport.Write`.
+- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written, except when `--format text` already prints the report to stdout. Its body is Spec 034's `TextReport.Write`.
 - In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 
