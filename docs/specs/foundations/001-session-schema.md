@@ -127,7 +127,7 @@ All values are opaque strings here. Spec 002 defines how `key`, `keyKind`, `case
 | `retryAttribute` | string | | Retry attribute name, when the framework gives one. |
 
 - SDK-observed retries are `frameworkRetry`; `producer` says who saw them.
-- `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent".
+- `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent", unless history shows the test flaky on main (Spec 032 §8).
 - A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. Evidence is ordered by `run.runAttempt` → session → `origin` → `number`, and numbered across a job's sessions, by Spec 023 §5.6.
 
 ### 3.7 `failure`

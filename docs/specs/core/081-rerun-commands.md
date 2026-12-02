@@ -359,7 +359,7 @@ The mixed-solution case (§6: an MSTest and an xUnit project in one run, each fa
 - **Over-selection costs time.** A theory with 500 cases re-runs all of them. Spec 080's time cap bounds it.
 - **A file logger configured in `.runsettings` with an absolute path** overwrites the first run's file (§5.3). Rare; documented.
 - **MTP rejection behaviour** (§6) is documented, not yet captured. If an application ran tests despite an unknown option, the two invocations would run some tests twice; phase 2's mixed-solution check catches it, and the fallback is one invocation per framework detected from build output.
-- **Order-dependent tests** pass when re-run alone. That is evidence, not noise: XP005 says "order-dependent" (Spec 080).
+- **Order-dependent tests** pass when re-run alone. That is evidence, not noise: XP005 says "order-dependent" (Spec 080), unless history shows the test flaky on main (Spec 032 §8).
 - **Templates run per test.** Ten failed tests with `npm test -- -t …` is ten full `npm test` start-ups per attempt.
 
 ## 15. Conflicts found while writing this spec

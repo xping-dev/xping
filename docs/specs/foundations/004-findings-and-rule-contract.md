@@ -327,7 +327,7 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 - Ambiguous tests stay `deleted` and `added`, each listing in `AmbiguousWith` every test on the other side it was ambiguous with; there can be several (Spec 017 §4.3).
 - A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
 - Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
-- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only.
+- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only. XP005's verdict counts as wording: it is locked at `info` and never gates (Spec 032 §7).
 
 ### 7.2 `TestRun` (owner: Spec 023)
 
