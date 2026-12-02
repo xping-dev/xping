@@ -1814,7 +1814,7 @@ Detect tampering with history after the fact (Q7, part C). `compact` runs it fir
 - In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and check:
   - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning.
   - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ.
-  - **Format:** every file validates against the history schema.
+  - **Format:** every file validates against the history schema. An invalid file fails verification, so `compact` never folds around one (Spec 041 §4.5).
 - In: a non-zero exit code and a readable report on any mismatch, so the scheduled pipeline fails and the team is notified.
 - Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
 

@@ -8,7 +8,7 @@ depends_on: ["005", "006", "007", "008", "011", "012", "020", "021", "022", "023
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-040-xping-record) (pre-spec §5; Q7, Q15, Q16, Q23, Q25). This file says exactly what to build.
 > Contract: which runs may write (§5), the `record` pipeline (§4), its exit codes (§6), and where `record` must run so each run lands once (§7). Code: `RecordCommand` and `RecordPipeline` in `Xping.Cli/Record`; the provider and result stages move out of `CheckPipeline` so both commands share them (§8).
-> Five new diagnostics: XPD056 `HistoryWriteRefused` (error; named `RecordRefused` until Spec 041 shared it with `compact`), XPD057 `RunAlreadyRecorded`, XPD058 `NothingRecorded`, XPD059 `HistoryNotWritten`, XPD060 `OtherJobsNotRecorded` (warnings). No new exit code, config key or package. One option removed (`--no-push`), one added (`--fan-in`), one from Spec 037 (`--sarif`).
+> Five new diagnostics: XPD056 `RecordRefused` (error; Spec 041 phase 1 renames it `HistoryWriteRefused` and shares it with `compact`), XPD057 `RunAlreadyRecorded`, XPD058 `NothingRecorded`, XPD059 `HistoryNotWritten`, XPD060 `OtherJobsNotRecorded` (warnings). No new exit code, config key or package. One option removed (`--no-push`), one added (`--fan-in`), one from Spec 037 (`--sarif`).
 
 ## 1. Summary
 
@@ -239,7 +239,7 @@ What a fan-in gives up: each leg's file carries the `record` job's attempt and s
 
 Spec 043's `init` writes these steps; `docs/reference/history.md` explains them.
 
-The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` job declares, and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
+The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` and `compact` jobs declare (Spec 041 §7), and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
 
 ### 7.3 Re-runs
 
@@ -262,9 +262,8 @@ internal sealed class RecordPipeline
     public Task<int> RunAsync(RecordOptions options, CancellationToken cancellationToken);
 }
 
-// The members shared with compact (NoContext, For(CapabilityReason), NoRemote, NewerHistory, InvalidMeta,
-// For(HistoryStoreException)) live in Xping.Cli/Pipeline's WriteRefusals with a command-name parameter,
-// and the §4.2 gate in WriteGate (Spec 041 §8). Shown here as record calls them.
+// As built by this spec. Spec 041 phase 1 moves the members shared with compact to Xping.Cli/Pipeline's
+// WriteRefusals, and the §4.2 gate to WriteGate (Spec 041 §8 has their final signatures); the rest stays here.
 internal static class RecordRefusals
 {
     // §5: the XPD056 diagnostic for a capability reason, a projection refusal or a store failure.
@@ -329,13 +328,13 @@ internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnl
 | `--no-push` | Removed (§3). |
 | Output | Text lines on stdout, no `--format` (§3, §4.9). |
 | Shared code with `check` | `ProviderStage` and `ResultStage` (§8), moved by this spec's phase 1. |
-| Writer credential on GitLab | Scoped to the `record` job's environment; tests write sessions with `capture` (§7.2). |
+| Writer credential on GitLab | Scoped to an environment only the `record` and `compact` jobs declare; tests write sessions with `capture` (§7.2). |
 
 ## 10. Diagnostics
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD056 | `HistoryWriteRefused` | error | `record` (or `compact`, Spec 041) can't write history from this run: §5's cases and the store's setup failures (§6.1). Messages name the command. Exit 2. |
+| XPD056 | `RecordRefused` (Spec 041: `HistoryWriteRefused`) | error | `record` (or `compact`, Spec 041) can't write history from this run: §5's cases and the store's setup failures (§6.1). Messages name the command. Exit 2. |
 | XPD057 | `RunAlreadyRecorded` | warning | A run file's path already exists; nothing written for it (§4.8). Names the path; hints at `--env`. |
 | XPD058 | `NothingRecorded` | warning | No result files, or no test with an outcome to record (§4.5, §4.7). Exit 0. |
 | XPD059 | `HistoryNotWritten` | warning | The store gave up on a transient failure; this run (or the files of the failed call) is not in history (§6.2). Exit 0. |
@@ -384,7 +383,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 |---|---|
 | `Xping.Cli/Commands/RecordCommand.cs` | Calls `RecordPipeline`; `--no-push` removed; `--env`, `--provider`, `--fan-in`, `--sarif` added. |
 | `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. |
-| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated); `WriteGate` and `WriteRefusals`, shared with `compact` (Spec 041 §8). |
+| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated) Spec 041 phase 1 later moves the shared refusals and the gate here (Spec 041 §8). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
 | `docs/reference/exit-codes.md`, `Xping.Core/ExitCodes.cs` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). `InputError`'s meaning widens to "an input or the setup (results, history, configuration, CI environment) is missing, unreadable or refused": `check`'s XPD019 and XPD043 already use it that way. Same failure class, so not a new meaning. |
