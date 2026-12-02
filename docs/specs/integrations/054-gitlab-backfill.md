@@ -40,25 +40,25 @@ Terms: a **pipeline** is Spec 052's run (GitLab has no run attempt, Spec 008 §3
 
 ### 4.1 Project
 
-Once, on the first page: `GET /projects/{path}` with `{path}` = `context.Repository` escaped as Spec 035 §10 does (`group%2Fsub%2Fproject`) → `id` (a positive integer; any other shape is `Unreachable`, "unexpected response"). Every later call uses the numeric id. A 404 is `Denied` (Reporter on the project): GitLab answers 404 for a project the token can't see.
+Once, on the first page: `GET /projects/{path}` with `{path}` = `context.Repository` escaped as Spec 035 §10 does (`group%2Fsub%2Fproject`) → `id` (a positive integer; any other shape is `Unreachable`, "unexpected response"). Every later call uses the numeric id. A 404 is `Denied` (Reporter on the project): GitLab answers 404 for a project the token can't see. The response's `permissions` (`project_access` and `group_access`, each `null` or an `access_level`) give the token's role: when either is present and the higher level is below 20 (Reporter), `Denied` at once, since a Guest can list a private project's pipelines and jobs but download none of its reports. When `permissions` is absent the source goes on, and §6's `403` rule applies.
 
 ### 4.2 Pipelines
 
 ```
-GET /projects/{id}/pipelines?ref={defaultBranch}&scope=finished&created_after={since}&created_before={until}
+GET /projects/{id}/pipelines?ref={defaultBranch}&created_after={since}&created_before={until}
     &order_by=id&sort=desc&per_page=100&page={n}
 ```
 
 - `defaultBranch` is `query.DefaultBranch`, escaped; `since` and `until` written `yyyy-MM-ddTHH:mm:ss.fffZ` (UTC).
 - Child pipelines (`source` `parent_pipeline`) are left out of this listing by default (GitLab's docs), as `record` never writes from them (Spec 049 §4.1).
-- Paging by `page` (offset): the next page is the `X-Next-Page` response header; an empty header or an empty page ends the listing, and so does the first pipeline created before `since`. A page number that doesn't advance is `Unreachable` ("the pipeline listing doesn't advance"). `created_before` is in the past (Spec 052 §4.6's settle time), so no pipeline is added at the top while paging; a pipeline id seen twice is read once anyway.
+- Paging by `page` (offset): the next page is the `X-Next-Page` response header; an empty header or an empty page ends the listing, and so does the first pipeline created before `since`. A page number that doesn't advance is `Unreachable` ("the pipeline listing doesn't advance"). No status filter is sent, so the set the pages cut is fixed by `ref` and creation time alone: `created_before` is in the past (Spec 052 §4.6's settle time), and a status that changes during the walk (a job retried in an old pipeline) can't move a pipeline in or out of the set and shift the offset pages. Status is filtered on the client (below). A pipeline id seen twice is read once anyway.
 - Newest first: ids are assigned at creation, so `id` descending is `created_at` descending *(expected; §10 check 6)*. The source never reorders.
 
 Each pipeline is checked again on the client, since a filter the server ignores must not widen the import. A pipeline is **listed** only when all hold; otherwise it is dropped silently (runs Spec 052 §5.1 says a source never lists):
 
 | Field | Rule |
 |---|---|
-| `status` | `success` or `failed`. `canceled`, `canceling`, `skipped` and every unfinished status are dropped: `record` doesn't run in a cancelled pipeline (Spec 052 §5.1). |
+| `status` | `success`, `failed` or `manual`. `manual` is a pipeline blocked on a manual job that isn't allowed to fail (a deploy gate on the default branch, often never clicked): its test jobs and `record` ran; §5.1's job filter keeps only finished jobs. `canceled`, `canceling`, `skipped` and every running or pending status are dropped: `record` doesn't run in a cancelled pipeline (Spec 052 §5.1). |
 | `source` | `push` → `Push`; `schedule` → `Scheduled`; `web`, `api`, `trigger` → `Manual` (Spec 008 §3.2's table). Anything else (`merge_request_event`, `parent_pipeline`, `pipeline`, `external`, `chat`, …) is a pipeline `record` never writes from. |
 | `ref` | exactly `defaultBranch` (ordinal). A tag pipeline with a tag of the same name is caught later (§5.1). |
 | `project_id` | equal to §4.1's id. |
@@ -146,16 +146,17 @@ Core's walk (Spec 023 §4.2.1, §4.3) then imports what it recognizes. A file th
 |---|---|
 | The members are written | `Fetched`. `Reason`: the member count. |
 | The listed `size` is over 256 MiB (no download), or `ExtractGzipAsync` refuses with `ArchiveRefusal.Limit` (§6.1) | `NoResults` with that reason, the directory emptied: the limit won't change, so a retry would fail the same way. The rest of the pipeline is still imported. |
-| `403` on the download | `NoResults`, "the job's `artifacts:access` keeps its report from this token; a Developer token reads it". The listings already worked with the token, so the token is valid and only this job's report is restricted (`artifacts:access: developer` or `none`). |
+| `403` on the download | `Failed`, "the job's `artifacts:access` keeps its report from this token (`developer` needs a Developer token; `none` can't be downloaded)". The token's role was checked at §4.1, so only this job's report is restricted. `Failed`, not `NoResults`: the run isn't written without this job, so a rerun with a Developer token still imports it whole (Spec 052 §5.2 would skip a run already written). |
 | `404`, and `GET /projects/{id}/jobs/{jobId}` (one call) no longer lists a `junit` artifact, or answers `404` | `Expired`, the directory emptied: the report expired or was erased between the listing and the download. |
+| `404`, and the job read again still lists its `junit` artifact | `Failed`, "GitLab answered 404 for a report the job lists (a file missing from storage, or GitLab older than 19.4)". One job's answer says nothing certain about the server, so the walk goes on; on an old server every such pipeline is in XPD080 with this reason. |
+| The job read after a `404` fails (any status but `200` or `404`, a body that doesn't parse, after §7's retry) | `Failed` (a rate limit is still `RateLimited`, Spec 052 §7.2). |
 | `ArchiveRefusal.Corrupt` (bad header, CRC or length mismatch, truncated, empty), or a body that is neither gzip nor zip | `Failed`: the pipeline is retried next time (Spec 052 §4.7 step 5). |
 | Any other failure after the retry (§7), a `400` included | `Failed` |
 
 Thrown (`BackfillSourceException`, Spec 052 §5.3): `Denied` for a refused token (§7), `RateLimited` (§7), and `Unreachable` when the download shows the server can't serve reports, since every job would hit it and the walk should stop instead of failing each pipeline:
 
 - a `3xx` on the download (§7, O1);
-- a zip body (step 2): the server ignored `file_type` and sent the archive;
-- a `404` while the job, read again, still lists its `junit` artifact: the server ignored `file_type` and the job has no archive (a job with `reports:junit` and no `artifacts:paths`). Both are GitLab older than 19.4 (§7).
+- a zip body (step 2): the server ignored `file_type` and sent the job's archive, which only a server older than 19.4 does (§7).
 
 A job's files are complete or the job is not `Fetched`: any failure empties the directory before returning.
 
@@ -181,7 +182,7 @@ Through Spec 052 §7.4's client (no redirects, 30 s per request, 5 min per downl
 - **Refused token.** `401`, a `403` on a listing (a download's `403` is §6's), a `404` on §4.1's project call, or a `text/html` body on a `2xx` of a call that should return JSON or bytes (a sign-in page from a proxy) → `BackfillSourceException(Denied)`. An HTML error page on a `5xx` (GitLab's own 502 page during a restart) is a server failure, retried as below, never `Denied`. XPD079's permission text: "set `XPING_GITLAB_TOKEN` in the backfill job to a project access token with the `read_api` scope and at least the Reporter role (Guests can't download artifacts of a private project)".
 - **Redirects.** A `3xx` on a listing call is `Unreachable` ("unexpected redirect"). A `3xx` on the report download is `Unreachable` with "GitLab served the JUnit report by redirect (object storage or CDN), which Xping doesn't follow (Spec 052 O1); a rerun won't help until that changes": the walk stops (XPD081, exit 0) after the first one, since every download would hit it. Expected on gitlab.com, where downloads "might redirect through a CDN" (GitLab's job artifacts API docs), and on self-managed instances whose artifacts are in object storage with `proxy_download` off (GitLab's object storage docs: a 302 to a pre-signed URL). Instances with local artifact storage or `proxy_download: true` serve the bytes from `ApiUrl` *(check 1)*. Open point O1.
 - **Rate limits.** GitLab answers `429` with `Retry-After` and `RateLimit-Reset` (epoch seconds). Spec 052 §7.2's rule: one retry on 429 or 5xx, waiting the reset when it is 60 s or less, else 1 s when none is given; a longer reset, or a 429 after the retry → `RateLimited` with the reset time. `RateLimit-Remaining` on a success is ignored.
-- **Server versions.** `file_type` came in GitLab 19.4; every self-managed version still getting security fixes has it (Spec 049 §13: older ones are out of scope). An older server ignores the parameter (Grape drops unknown parameters) and sends the archive, or `404` when the job has none (§6): both are `Unreachable` with "this GitLab doesn't support downloading JUnit reports (needs 19.4 or later)". A rerun fails the same way, which the message makes plain.
+- **Server versions.** `file_type` came in GitLab 19.4; every self-managed version still getting security fixes has it (Spec 049 §13: older ones are out of scope). An older server ignores the parameter (Grape drops unknown parameters) and sends the archive, `Unreachable` with "this GitLab doesn't support downloading JUnit reports (needs 19.4 or later)"; a rerun fails the same way, which the message makes plain. When the job has no archive (`reports:junit` without `artifacts:paths`) it answers `404`, which §6 makes that job's `Failed` with a reason naming 19.4.
 
 **Calls.** One project call; one pipeline page per 100 pipelines; per pipeline one job page per 100 jobs; one download per job with a report. A pipeline without reports costs one call; Spec 052 §15 notes that it is listed again by every rerun.
 
@@ -213,7 +214,7 @@ So `record` writes `linux-x64/job:test` and backfill writes `job:test` for the s
 | `schedule`, `web`, `api` | a schedule, "Run pipeline", `POST /pipeline` | `Scheduled`, `Manual` |
 | `mr`, `tag-main`, `child` | an MR pipeline, a tag named `main`, a `trigger: include:` child | never listed, or no jobs |
 
-Recorded responses: the project, two pages of pipelines (with `X-Next-Page`), each pipeline's jobs, each report (stored as a file next to the JSON, the body's bytes as served), and the gitlab.com download's own answer (`redirect-gitlab-com`, whatever check 1 finds). Hand-written and marked so: `rate-limited` (429), `sign-in` (HTML on a 200), `error-page` (HTML on a 502), `old-server-zip` (a zip body), `old-server-no-archive` (404 on a download while the job still lists its report), `expired` (404, and the job no longer lists it), `access-developer` (403 on a download), `hostile-gzip` (a member over the limit, a bad CRC, reserved flags, a truncated trailer).
+Recorded responses: the project, two pages of pipelines (with `X-Next-Page`), each pipeline's jobs, each report (stored as a file next to the JSON, the body's bytes as served), and the gitlab.com download's own answer (`redirect-gitlab-com`, whatever check 1 finds). Hand-written and marked so: `rate-limited` (429), `sign-in` (HTML on a 200), `error-page` (HTML on a 502), `old-server-zip` (a zip body), `missing-report` (404 on a download while the job still lists its report), `expired` (404, and the job no longer lists it), `access-developer` (403 on a download), `guest-token` (a project whose `permissions` say Guest), `hostile-gzip` (a member over the limit, a bad CRC, reserved flags, a truncated trailer).
 
 Each recorded job also uploads its own result files and its `CI_PIPELINE_ID`, `CI_PIPELINE_CREATED_AT`, `CI_JOB_ID`, `CI_JOB_NAME`, `CI_JOB_STARTED_AT`, `CI_NODE_INDEX`, `CI_NODE_TOTAL` and `CI_RUNNER_DESCRIPTION` to `<pipeline>/<job>.env`: the tests compare backfill's values with what `record` would read in that job (§12). Result files are scrubbed too: JUnit `hostname` and machine paths, by the names file and Spec 049 §3.2's runner rules. `TheFixturesAreScrubbed` (Spec 049 §3.4) covers this folder.
 
@@ -225,7 +226,7 @@ Done once while recording (phase 1). Each result is written into this spec (§16
 |---|---|---|
 | 1 | `jobs/:id/artifacts?file_type=junit`: on gitlab.com, the status and the host it redirects to; on the self-managed instance with local storage, and with object storage and `proxy_download` true and false | If gitlab.com serves `200` from `ApiUrl`, O1 no longer blocks gitlab.com and §7 says so. Anything else: as specified |
 | 2 | The report is a gzip stream with one member per file, byte-identical to the files the job wrote; `ExtractGzipAsync` splits it exactly | One member of joined files: split is impossible, so a job's report is imported only when it has one file, and multi-file jobs are `NoResults` with a reason |
-| 3 | Importing the downloaded files gives the same identity keys, failure signatures and targets as `record` gets from the job's own files | A difference is a bug here, never accepted |
+| 3 | Importing the downloaded files gives the same identity keys, failure signatures and targets as `record` gets from the job's own files; and, for the template's setup (`xping capture` in the test job, `record --fan-in` in its own job, Spec 040 §7.2), backfilled JUnit tests reach the same history entries as the captured ones once Spec 006 §8.2's aliases carry FQN keys over | A difference in the first is a bug here, never accepted. In the second, run file paths and keys differ by design (Spec 052 §4.7, §5.2); a test that lands in another entry is recorded here and in Spec 052 §15 |
 | 4 | `created_at` equals `CI_PIPELINE_CREATED_AT`; `started_at` equals `CI_JOB_STARTED_AT`; `id` equals `CI_JOB_ID`; `runner.description` equals `CI_RUNNER_DESCRIPTION` (same instants after parsing) | Backfilled and recorded files of one pipeline carry different starts; recorded here |
 | 5 | `include_retried=true` lists both attempts; the `junit` entry is in `artifacts` while the report exists and gone once it expired or was erased; what `keep latest artifacts` keeps | §5.1 and §15 adjusted |
 | 6 | `order_by=id&sort=desc` is newest-created first; `created_after`/`created_before` filter; `X-Next-Page` pages both listings at `per_page=100`; children are not listed | Filter on the client only, which §4.2 already does, and page until a pipeline is created before `since` |
@@ -262,9 +263,9 @@ public sealed class GitLabAdapter : ICiProviderAdapter
 `Xping.Providers.GitLab.Tests/Backfill`, over §9's recordings with Spec 049 §8's fake handler (fails on any request it has no file for) and a fake `TimeProvider`:
 
 - Breakdown acceptance: `RecordedResponsesMapToTheExpectedSessions` (theory over §9's pipelines): the source's runs, jobs and fetched files, imported by core's `ResultReader` with Spec 052 §6's environment, equal `expected/<pipeline>.json` / `BackfillAndRecordGiveTheSameTestKeys` (the job's own files, imported with its `.env` values as `record` would, give the same identity keys, signatures and targets; only the environment key differs, §8).
-- Runs: `OnlyFinishedDefaultBranchPipelinesOfThisProjectAreListed` / `CancelledMergeRequestAndChildPipelinesAreNotListed` / `SourcesMapToEvents` / `PipelinesArePagedByTheNextPageHeader` / `APageThatDoesNotAdvanceIsUnreachable` / `TheListingIsNewestFirst` / `APipelineBeforeSinceEndsPaging` / `RunValuesAreWhatALiveJobReads` (against the `.env` files) / `AProjectThatAnswers404IsDenied`.
-- Jobs: `RetriedJobsAreTwoJobs` / `ATagPipelineNamedLikeTheDefaultBranchHasNoJobs` / `AJobWithoutAReportIsNotAJob` / `CanceledAndErasedJobsAreLeftOut` / `ACompleteShardSetDropsTheSuffix` / `AnIncompleteShardSetKeepsItsNames` / `JobsNamedAlikeByHandShareAKey` / `MatrixLegsFollowSpec024` / `JobsAreInStartOrder` / `ATransientJobListingFailureStopsTheWalk` / `APermanentJobListingFailureSkipsOnlyThatPipeline` / `KeyIsNeverExact`.
-- Fetch: `EachGzipMemberIsOneFile` / `AHostileMemberNameIsNeverAPath` (`FNAME` `../../x.xml`) / `AnOversizedReportIsNoResultsWithoutADownload` / `ADeletedReportIsExpired` / `ACorruptReportFailsAndEmptiesTheDirectory` / `AZipBodyStopsTheWalk` / `A404ForAReportTheJobStillListsStopsTheWalk` / `ARestrictedReportIsNoResults` / `AnEmptyReportIsNotAJob` / `TheSameResponsesWriteTheSameBytes`.
+- Runs: `OnlyFinishedDefaultBranchPipelinesOfThisProjectAreListed` / `APipelineBlockedOnAManualJobIsListed` / `AStatusChangeDuringTheWalkSkipsNoPipeline` / `AGuestTokenIsDenied` / `CancelledMergeRequestAndChildPipelinesAreNotListed` / `SourcesMapToEvents` / `PipelinesArePagedByTheNextPageHeader` / `APageThatDoesNotAdvanceIsUnreachable` / `TheListingIsNewestFirst` / `APipelineBeforeSinceEndsPaging` / `RunValuesAreWhatALiveJobReads` (against the `.env` files) / `AProjectThatAnswers404IsDenied`.
+- Jobs: `RetriedJobsAreTwoJobs` / `AnEmptyReportIsNotAJob` / `ATagPipelineNamedLikeTheDefaultBranchHasNoJobs` / `AJobWithoutAReportIsNotAJob` / `CanceledAndErasedJobsAreLeftOut` / `ACompleteShardSetDropsTheSuffix` / `AnIncompleteShardSetKeepsItsNames` / `JobsNamedAlikeByHandShareAKey` / `MatrixLegsFollowSpec024` / `JobsAreInStartOrder` / `ATransientJobListingFailureStopsTheWalk` / `APermanentJobListingFailureSkipsOnlyThatPipeline` / `KeyIsNeverExact`.
+- Fetch: `EachGzipMemberIsOneFile` / `AHostileMemberNameIsNeverAPath` (`FNAME` `../../x.xml`) / `AnOversizedReportIsNoResultsWithoutADownload` / `ADeletedReportIsExpired` / `ACorruptReportFailsAndEmptiesTheDirectory` / `AZipBodyStopsTheWalk` / `A404ForAReportTheJobStillListsFailsOnlyThatRun` / `AFailedJobReadAfterA404Fails` / `ARestrictedReportFailsTheRun` / `AnEmptyDownloadFails` / `TheSameResponsesWriteTheSameBytes`.
 - Requests: `OnlyTheApiUrlIsCalled` / `ARedirectOnADownloadStopsTheWalk` / `TheSignInPageIsDenied` / `AnHtmlErrorPageIsRetriedNotDenied` / `A429IsRetriedOnceThenRateLimited` / `ALongResetIsRateLimitedWithItsResetTime` / `AnOldServerIsUnreachableWithItsReason` / `TheTokenGoesInPrivateTokenAndNeverInAMessage` / `TheJobTokenIsNeverUsed`.
 - Adapter: `NoApiUrlIsUnsupported` / `NoTokenNamesTheVariableAndPermissions`.
 
@@ -299,15 +300,17 @@ No new package: `System.IO.Compression` and `System.Text.Json` are in the BCL.
 | Report files or the test report API | The files (§6). Same importer, same keys and signatures as `record`; one job attempt per file. The API merges legs and attempts by job name and drops the suite name (§1). |
 | Which file | The `junit` report through `file_type=junit` (19.4+), not the archive, which holds reports only when `artifacts:paths` lists them too. |
 | Multi-file reports | Split by gzip member (§6.1); member names ignored. |
-| Which pipelines | Finished `success`/`failed`, `push`/`schedule`/`web`/`api`/`trigger`, on the default branch, of this project, no tag jobs (§4.2, §5.1), checked again on the client. |
+| Which pipelines | `success`/`failed`/`manual`, filtered on the client, `push`/`schedule`/`web`/`api`/`trigger`, on the default branch, of this project, no tag jobs (§4.2, §5.1), checked again on the client. |
 | Which jobs | Every attempt that finished `success` or `failed`, not erased, with a `junit` report. |
 | Shard suffix without `CI_NODE_*` | Dropped for a complete ` k/n` set in one stage (§5.2); a hand-named set merges (coarser key). |
 | Job start, runner name | The job's `started_at` and `runner.description`, as `record` reads them live. |
 | Runner class | Absent (§8). Every key is approximate; XPD083. Spec 053 O1's core follow-up. |
 | Token | `XPING_GITLAB_TOKEN`, `read_api` and Reporter; never the job token, which can't list pipelines (§3). Spec 049 §6 updated. |
 | Redirects | Not followed: a redirect on a download stops the walk (§7). On gitlab.com this source imports nothing until O1. |
-| Oversized or restricted reports | `NoResults`, not `Failed`: a retry can't succeed (§6). |
-| An old server | Detected from the download itself (a zip body, or a `404` for a report the job still lists), not from `/version`; the walk stops (§7). |
+| Oversized reports | `NoResults`, not `Failed`: a retry can't succeed (§6). |
+| Restricted reports (`403`) | `Failed`, so the run waits whole for a token that can read it (§6). |
+| Token role | Read once from the project's `permissions`; below Reporter is `Denied` (§4.1). |
+| An old server | The walk stops on a zip body, the one server-wide sign; a `404` for a report the job still lists fails only that run (§6, §7). |
 | New diagnostics | None. Spec 052's cover every outcome. |
 
 ## 15. Risks and open points
@@ -318,7 +321,7 @@ No new package: `System.IO.Compression` and `System.Text.Json` are in the BCL.
 - **Hand-named ` k/n` jobs** merge into one key (§5.2). Coarser, not wrong; rare.
 - **Approximate keys** (§8): backfilled runs don't feed the per-environment baseline until Spec 053 O1's core follow-up.
 - **The backfill token.** A second `XPING_GITLAB_TOKEN` entry, masked, protected and scoped to `xping-history` (§13), reaches `record` and `compact` too while it exists. Protected, as `XPING_HISTORY_TOKEN` is (Spec 043 §7.3), because an environment scope alone doesn't stop an MR pipeline from declaring that environment. It is read-only; the docs say to give it a short expiry and delete it after the backfill.
-- **Restricted reports.** A job with `artifacts:access: developer` or `none` keeps its report from a Reporter token (§6: `NoResults`). The docs say a Developer token reads `developer` reports; `none` can't be read by anyone.
+- **Restricted reports.** A job with `artifacts:access: developer` or `none` keeps its report from a Reporter token (§6: the run is `Failed`, XPD080 with the reason). The docs say to use a Developer token when test jobs restrict their artifacts; a job with `none` keeps its pipelines out of backfill for good, and they show in XPD080 on every rerun.
 - **API cost.** gitlab.com's authenticated API limits are per minute and generous next to Spec 052's call counts; a clean stop and rerun covers the rest.
 
 ## 16. Results
@@ -328,6 +331,7 @@ Filled in by phase 1 (§10). Until then every check is open.
 ## 17. Conflicts found while writing this spec
 
 - **Spec 052 §7.2 and §7.3** said a GitLab source extracts a zip with `BackfillArchive.ExtractAsync`. GitLab's JUnit report is a multi-member gzip, not a zip (§6). §7.3 gains `ExtractGzipAsync` and `ArchiveRefusal` on `ArchiveExtraction` (a source tells a limit from corruption without reading the reason text), §7.2's "Archives" line names it, and §7.2's download exception names this source's signs of a server that can't serve reports.
+- **Spec 052 §7.2** made every non-rate-limit `403` `Denied`. A report download's `403` is that job's `Failed` here (§6): GitLab restricts artifacts per job. Exception added there. §12.1 gains the gzip tests.
 - **Spec 053 §6 and §7** made any `text/html` body `Denied`, also on a 5xx error page. Now only on a `2xx`, as here (§7).
 - **Spec 049 §5, §6 and §7** said GitLab has no API client but Spec 035's note client, and `XPING_GITLAB_TOKEN` is for MR notes only. The token now also reads pipelines, jobs and reports for backfill (§3), through the same `GitLabApi.Request`; `CreateApi` is unchanged. Updated.
 - **The breakdown's scope** ("fetch JUnit report artifacts or the test report API") is settled on the report files, with this spec's link. Dependencies gain 020, 023 and 024.
