@@ -204,7 +204,7 @@ it('adds an item to the cart', () => { … });
 
 **Precedence.** The native marker wins. A test with markers that disagree (a native and a comment marker with different values, or two comment markers with different values) keeps the native value, or none when there is no native one, and gets XPD007 (§9). Two native markers with different values are a conflict with no fingerprint, whatever the comments say (Spec 012 §6.3). The same value written twice is not a conflict. `FingerprintMarkers.Resolve(natives, comments)` implements this, so every analyzer applies it alike. It returns `FingerprintResolution(string? Fingerprint, bool Conflict)`.
 
-**Writers.** `xping fingerprint add` (Spec 042) writes the native marker where the language has one and the project has the attribute class, and the comment marker otherwise.
+**Writers.** `xping fingerprint add` (Spec 042) writes the native marker where the language has one and it compiles (the file already uses one, or the project declares the attribute class), and the comment marker otherwise (Spec 042 §6.2).
 
 ### 6.3 Producers without source
 
