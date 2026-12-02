@@ -100,7 +100,7 @@ There is no reader for pilot SDK files (Spec 001 §6). A pilot file has no valid
 | `producer` | The file's, as written (`xping-sdk-dotnet`, or whoever wrote it). Any producer is read. |
 | `sessionId` | The file's. It is stored and unique per SDK write, so importing one file twice gives one id. Not derived (§12). |
 | `startedAt`, `endedAt`, `state` | The file's. |
-| `run`, `environment` | `SessionStamping.Stamp` (Spec 001 §7 as changed by Spec 008 §9): the context's `run` wins field by field, except that the file's `run.runAttempt` is kept when the file has one (the attempt that ran the tests, §7.1; Spec 008 §9 updated); the file's `environment` wins whole, because the SDK ran in the job that ran the tests; `--env` replaces only the key. |
+| `run`, `environment` | `SessionStamping.Stamp` (Spec 001 §7 as changed by Spec 008 §9): the context's `run` wins field by field, except that the file's `run.runAttempt` is kept when the file has one and its `provider` and `runId` equal the context's (the attempt of this run that ran the tests, §7.1; Spec 008 §9 updated). A file from another run takes the context's run whole, attempt included; the file's `environment` wins whole, because the SDK ran in the job that ran the tests; `--env` replaces only the key. |
 | `executions` | The file's, unchanged. |
 
 **Identity is stored, never rebuilt.** `key`, `keyKind`, `fingerprint`, `caseId`, `caseIdSource`, `indistinct` and the failure `signature` are taken as written (Spec 001 §1). The session is not passed through `TestSessionBuilder` again, so Spec 002 §7's case resolution doesn't run twice (Spec 002 §7: "Sessions read from disk are not resolved again"). In particular:
@@ -117,7 +117,7 @@ Sensitive fields (`failure.message`, `failure.stackTrace`, `environment.runner.n
 
 In this order; the first that applies wins:
 
-1. **`XPING_LOCAL_STORE` set and not blank:** `LocalStorePathResolver.ResolveExplicit` (a relative value is anchored as the SDK anchors it). Its `sessions/` directory, whether it exists or not: a named store that is missing is not replaced by a guess.
+1. **`XPING_LOCAL_STORE` set and not blank:** `LocalStorePathResolver.ResolveExplicit` (a relative value is anchored as the SDK anchors it: the root, else the nearest project directory; where `ResolveExplicit` would fall back to the process's working directory, `ResolveForRead` uses `startDirectory`, so the result never depends on where the process started). Its `sessions/` directory, whether it exists or not: a named store that is missing is not replaced by a guess.
 2. **The repository's store:** `<root>/.xping/sessions`, where `<root>` is `RepositoryRoot.Find(startDirectory)`, when that directory exists. When the profile fallback (step 3) exists too, the SDK has written to both (it falls back whenever the checkout is read-only at write time): the one whose newest session file has the later name time wins, the repository's on a tie.
 3. **The profile fallback** the SDK used when the checkout was read-only or had no root: `LocalStorePathResolver.ProfileFallback(key)`'s `sessions/`, when it exists. `key` is chosen as `Resolve` chooses it: `<root>`, else the nearest directory with a project file (`*.csproj`, `*.fsproj`, `*.vbproj`), else `startDirectory`. Without a root, the CLI finds the SDK's folder only when it runs from the test project's directory; otherwise `XPING_LOCAL_STORE` names it.
 4. Otherwise `null`: no store. What a command does without results is its own (Specs 038, 039).
@@ -126,7 +126,7 @@ In this order; the first that applies wins:
 
 **The SDK and the CLI must agree on `<root>`.** Today `RepositoryRoot.Find` takes the nearest directory with `.git`, `*.sln` or `*.slnx`. A solution file below the repository root (`src/Shop.sln`) then makes the SDK write to `src/.xping`, where the CLI, started at the root, never looks. Changed: **the nearest `.git` (directory or file) wins over any solution file.** A `*.sln` or `*.slnx` counts only when no `.git` is found on the whole walk. The nearest `.git` still wins over an enclosing one, so a submodule keeps its own store (`RepositoryRootTests.TheNearestMarkerWinsOverAnEnclosingOne`). The SDK picks this up through `Xping.Session` (Spec 061).
 
-The change also moves the root `SourceLocationLookup` makes `identity.source.file` relative to: under `src/Shop.sln`, `Shop/CartTests.cs` becomes `src/Shop/CartTests.cs`. That is what Spec 001 §3.5 asks for (repo-relative) and what JUnit and TRX imports give (they use the git work tree root). .NET signatures are unaffected: `dotnet` frames carry no paths (Spec 001 §4). A tree inside a larger repository (a home directory tracked by `~/.git`) now resolves to that repository's root, as `git` itself does.
+The change also moves the root `SourceLocationLookup` makes `identity.source.file` relative to: under `src/Shop.sln`, `Shop/CartTests.cs` becomes `src/Shop/CartTests.cs`. That is what Spec 001 §3.5 asks for (repo-relative) and what JUnit and TRX imports give (they use the git work tree root). .NET signatures are unaffected: `dotnet` frames carry no paths (Spec 001 §4). A tree inside a larger repository (a home directory tracked by `~/.git`) now resolves to that repository's root, as `git` itself does. Accepted (§15).
 
 ## 7. Selecting the current run (`SessionStoreReader.SelectAsync`)
 
@@ -151,18 +151,18 @@ A session **matches** when all of these hold:
 
 1. It has a `run`.
 2. Its `run.provider` and `run.runId` equal the context's.
-3. Its `run.runAttempt` is absent on both sides, or at most the context's. GitHub's "Re-run failed jobs" re-runs only the failed legs; the legs that passed keep their attempt-1 sessions, and an aggregating job of attempt 2 must still read them.
-4. **Newest attempt per environment.** Among matching sessions with the same `environment.key`, only those of the highest `runAttempt` are kept. A re-run leg's attempt-1 sessions left in a self-hosted workspace give way to its attempt-2 sessions; a leg that wasn't re-run keeps attempt 1. Stamping keeps each session's own attempt (§5), so history and XP005 see which attempt ran the tests (Spec 001 §3.6).
+3. Its `run.runAttempt` is absent on both sides, or present on both and at most the context's. Present on one side only is no match (reason `attempt not recorded`): it means the SDK's detection and Spec 008's disagree. GitHub's "Re-run failed jobs" re-runs only the failed legs; the legs that passed keep their attempt-1 sessions, and an aggregating job of attempt 2 must still read them.
+4. **Newest attempt per project.** Among matching sessions with the same `environment.key`, an execution of an earlier attempt is dropped when a later attempt's session covers the same `(identity.assembly, target)` pair (an absent assembly never matches, as in §7.2); a session left with no executions is dropped. A re-run leg's attempt-1 sessions left in a self-hosted workspace give way to its attempt-2 sessions. A leg that wasn't re-run keeps attempt 1, even when it shares its key with the re-run leg: GitHub matrix legs share one key unless `--env` sets it, since the SDK sees no leg name (Spec 008 §4); a leg running another target or project is not covered, so it is never dropped. Stamping keeps each session's own attempt (§5), so history and XP005 see which attempt ran the tests (Spec 001 §3.6).
 
 Only GitHub has a run attempt (Spec 008 §3.1). On GitLab and Azure DevOps both sides are absent, so a re-run of the same pipeline in an uncleaned self-hosted workspace also matches the earlier attempt's sessions (§15).
 
 **Sessions without a `run`.** When at least one session matches, sessions without a `run` are not selected. When none matches but some have no `run`, those are selected by the local rule (§7.2) and one XPD035 warning says so. A containerized test step without the CI variables writes such sessions (Spec 008 §15), as does an SDK that doesn't detect the provider. Reading the latest of them is better than reading nothing; the warning makes the guess visible.
 
-The job is not compared. Sessions of other jobs of the same run are legitimate input: matrix legs that upload their `.xping/` to one `check` or `record` job (Spec 008 §9), or two jobs sharing a self-hosted workspace. Their own `environment` (which wins, §5) keeps each under its job's key, so Spec 023 assembles them per environment and never mixes two jobs into one. GitHub gives matrix legs of one job no leg name (Spec 008), so a job rule couldn't tell them apart anyway.
+The job is not compared. Sessions of other jobs of the same run are legitimate input: matrix legs that upload their `.xping/` to one `check` or `record` job (Spec 008 §9), or two jobs sharing a self-hosted workspace. Their own `environment` (which wins, §5) keeps each under its job's key, and Spec 023 assembles them per environment. Legs of one GitHub matrix job share a key (no leg name, Spec 008 §4), so a job rule couldn't tell them apart anyway; Spec 023 tells them apart by target or not at all (its Q4 risk).
 
 Every selected session is kept. One job may run tests in several steps, or one project for two targets; duplicates and retries across sessions are Spec 023's.
 
-When any session was not selected, one XPD034 (info) for the store gives the counts per reason (`no run recorded`, `another run`, `a later attempt`, `superseded by a newer attempt`) and says that files passed with `--results` are read without selection. When nothing was selected, the command sees no results, as with an empty store.
+When any session was not selected, one XPD034 (warning) for the store gives the counts per reason (`no run recorded`, `another run`, `a later attempt`, `attempt not recorded`, `superseded by a newer attempt`). A warning, because fresh CI checkouts rarely hold other runs: when it shows, the user should know, above all when nothing was selected (a downloaded `.xping/` from another run, or SDK detection drift). It says that files passed with `--results` are read without selection. When nothing was selected, the command sees no results, as with an empty store.
 
 ### 7.2 Local mode: the latest run
 
@@ -182,7 +182,7 @@ No XPD034 in local mode: not reading older runs is the point. `LatestEnd` is the
 ## 8. `--results` and stores
 
 - **A file** given in `--results` or matched by a glob (`.xping/sessions/*.json.gz`) is read with the importer, without selection. Its errors are errors (XPD002, XPD003; exit 2, Spec 001 §7). That is the way to read sessions §7 doesn't select.
-- **A directory** that `SessionStores.TryGetSessionsDirectory` accepts is a store and goes through §7: a directory with a `sessions/` subdirectory (`.xping` itself), even an empty one, or a directory named `sessions` holding at least one `session-*.json.gz`. `.xping/capture/` is neither, so passing `.xping` reads its `sessions/` only, never `capture/`; an empty `sessions/` gives an empty selection.
+- **A directory** that `SessionStores.TryGetSessionsDirectory` accepts is a store and goes through §7: a directory named `.xping` with a `sessions/` subdirectory, even an empty one, or a directory named `sessions` holding at least one `session-*.json.gz`. `.xping/capture/` is neither, so passing `.xping` reads its `sessions/` only, never `capture/`; an empty `sessions/` gives an empty selection. A directory with other names (`results/` holding `junit.xml` and a `sessions/` folder) is not a store: Spec 023 expands it, and the session files in it are read as files, without selection, so nothing in it is silently skipped.
 - **Any other directory** is expanded by Spec 023 like any other result path.
 - **No `--results` and no config `results`:** the commands read the store `SessionStores.Find` gives, through §7 (Spec 005 §6.3's default discovery). JUnit and TRX files are never discovered; they must be named.
 
@@ -208,8 +208,8 @@ The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used:
 | XPD003 | existing | error | A session file passed as a file has a newer major. No session. |
 | XPD004 | existing | warning | An execution `SessionDocument` skipped (§4.2). |
 | XPD005 | existing | info | Once per imported file: tests keyed by name (§5). |
-| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case). Names the file and the reason. It is skipped; the rest of the store is read. |
-| **XPD034** | `StoredSessionsNotSelected` | info | CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were not read (§7.1). Counts per reason; points to `--results`. |
+| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case), a file's name has no readable time, or the sessions directory can't be listed (§7). Names the file or directory and the reason. It is skipped; the rest of the store is read. |
+| **XPD034** | `StoredSessionsNotSelected` | warning | CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were not read (§7.1). Counts per reason; points to `--results`. |
 | **XPD035** | `StoredSessionsSelectedByTime` | warning | CI mode, once per store: no session records this run, so the latest run of sessions without a `run` was read by time (§7.1). Names the count and the likely cause (a test step without the CI variables). |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests cover them.
@@ -218,8 +218,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests c
 
 | Path | Content |
 |---|---|
-| `sdk/*.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 replaces them with files the SDK writes (§13). |
-| `sdk/*.session.json` | The expected stamped session per fixture, under the fixed context of Spec 020 §13. |
+| `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 replaces them with files the SDK writes (§13). |
+| `sdk/<case>.session.json` | The expected stamped session per fixture, under the fixed context of Spec 020 §13. |
 | `stores/<case>/files.json` | One store per case: a list of `{ fileName, session }` entries, `session` naming a JSON file in the case folder. The test gzips each into a temp `sessions/` directory under its `fileName`, so cases stay readable in review. |
 | `stores/<case>/expected.json` | The context (`run`, `environment` or none) and the expected selection: session ids in order, `latestEnd`, diagnostics. |
 | `invalid/` | Existing; plus `corrupt.json.gz` (bad gzip) and `pilot-v0.json` (a pilot SDK file, no `schemaVersion`). |
@@ -241,7 +241,7 @@ Update `samples/README.md`.
 | Discovery default | Only the store is discovered; result files must be named (§8). |
 | `.xping/capture/` | Not a store; Spec 080 and Spec 039 (§7.2). |
 | New codes | XPD033, XPD034, XPD035 (§10). |
-| CI attempts | Same run id, attempt at most the context's, newest attempt per environment key; the file's attempt is kept (§7.1, §5). |
+| CI attempts | Same run id, attempt at most the context's, a later attempt supersedes an earlier one only for the same environment key and (assembly, target); the file's attempt is kept for this run (§7.1, §5). |
 | Run-less sessions in CI | Read by the local rule only when nothing matches the run, with XPD035 (§7.1). |
 
 ## 13. Tests (`Xping.Evidence.Tests/Sessions`, `Xping.Session.Tests`)
@@ -263,13 +263,14 @@ Update `samples/README.md`.
 - `FindingAStoreCreatesNothing`
 - `AGitRootWinsOverANestedSolution` / `ASolutionCountsOnlyWithoutGit` / `SourceFilesAreRelativeToTheGitRootUnderANestedSolution`
 - `WithoutARootTheProfileFallbackIsKeyedByTheProjectDirectory` / the existing `TheNearestMarkerWinsOverAnEnclosingOne`
-- `ADirectoryIsAStoreOnlyWithSessionFiles` / `TheCaptureDirectoryIsNotAStore`
+- `ADirectoryIsAStoreOnlyAsXpingOrSessions` / `AResultsFolderWithASessionsSubfolderIsNotAStore`
+- `ARelativeNamedStoreIsAnchoredAtTheStartDirectory` / `TheCaptureDirectoryIsNotAStore`
 
 **Selection** (from `stores/`)
 - `EveryStoreCaseSelectsItsExpectedSessions`
 - Local: `ASolutionRunIsReadWhole` / `AGapEndsTheRun` / `AReRunReadsOnlyTheNewerSessionOfItsProject` / `TwoTargetsOfOneProjectAreBothRead` / `OlderFilesAreNotOpened` (counts opens) / `LatestEndIsTheNewestEnd`
 - Local: `ALongProjectThatOverlapsTheAnchorJoinsWhateverTheReadingOrder` / `FilesTooOldToJoinAreNotOpened`
-- CI: `OnlyThisRunsSessionsAreSelected` / `OtherJobsOfTheRunAreSelected` / `LegsThatWerentReRunKeepTheirFirstAttempt` / `AReRunLegsEarlierAttemptIsSuperseded` / `TheFilesAttemptIsKeptWhenStamped` / `RunlessSessionsAreReadByTimeOnlyWhenNothingMatches` (XPD035) / `AnUnparsableFileNameIsXPD033` / `ASessionWithoutARunIsNotSelectedInCI` / `NotSelectedSessionsGiveOneXPD034`
+- CI: `OnlyThisRunsSessionsAreSelected` / `OtherJobsOfTheRunAreSelected` / `LegsThatWerentReRunKeepTheirFirstAttempt` / `AReRunLegsEarlierAttemptIsSuperseded` / `TheFilesAttemptIsKeptWhenStampedOnlyForThisRun` / `AnAttemptOnOneSideOnlyIsNoMatch` / `ALegSharingTheKeyIsNotSupersededUnlessCovered` / `RunlessSessionsAreReadByTimeOnlyWhenNothingMatches` (XPD035) / `AnUnparsableFileNameIsXPD033` / `ASessionWithoutARunIsNotSelectedInCI` / `NotSelectedSessionsGiveOneXPD034`
 - `ExecutionsWithoutAnAssemblyAreNeverDeduplicated` / `AnEmptySessionsDirectoryUnderXpingIsAnEmptyStore`
 - `TheNewerOfTheRepositoryAndProfileStoresWins`
 - `AMissingSessionsDirectoryIsAnEmptySelection` / `AnUnlistableDirectoryIsXPD033`
@@ -281,7 +282,7 @@ Update `samples/README.md`.
 | Where | Change |
 |---|---|
 | `Xping.Evidence/Sessions` (new) | `SessionImporter` (§3–§5), `SessionStores` (§6, §8), `SessionStoreReader`, `StoreSelection` (§7). |
-| `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034 wordings. |
+| `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034, XPD035 wordings. |
 | `Xping.Evidence/EvidenceFormat` | Drop the `TODO(spec 022)` remark: every format but Stryker (Spec 068) has its importer. |
 | `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. Also moves `SourceLocationLookup`'s root (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead`, `ProfileFallback` (§9). |
@@ -310,6 +311,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **A run on another branch inside the gap** is read for projects the latest run didn't cover. Rare; Spec 039's staleness warning covers the common case of stale results.
 - **No run attempt on GitLab and Azure DevOps.** A re-run of the same pipeline in a self-hosted workspace that isn't cleaned reads the earlier attempt's sessions too (§7.1). Spec 023 sees the same tests twice in one environment. Hosted runners and the default workspace cleaning avoid it; a provider attempt in the schema (Spec 008 `JobAttempt`) would need a new optional `run` field and is left for later.
 - **Run-less sessions read by time in CI** (XPD035) may include an older run left in a self-hosted workspace, as locally. The warning names it.
+- **An enclosing repository takes the root** (§6). A project with no `.git` of its own under a repository (a dotfiles repo tracking `~`) uses that repository's store, so unrelated projects there share one store and a local run of one can chain with the other's (§7.2). Accepted: it is what `git` reports, and `XPING_LOCAL_STORE` separates them.
 - **Another job's sessions in a shared self-hosted workspace** are read with the current job's (§7.1). Each keeps its own environment key, so nothing mixes; `record` may then write a job's results in two run files. Spec 040 decides whether `record` keeps only its own job's environment.
 - **Self-hosted CI stores can be large.** CI mode reads every session file, since only the content says which run it is. Bounded by the SDK's retention (100 MB). If it costs more than Q24's import budget, the walk can stop at files named before the job started (Spec 008 `JobStartedAt`) in a later change.
 - **Results are as trustworthy as the run.** A pull request controls its tests and so its session files, as it controls its JUnit. Nothing here is a security boundary.
