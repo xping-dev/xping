@@ -281,7 +281,7 @@ internal sealed record BatchTuple(int Line, string Id, string Repo, string Base,
 - `RepoRoot` is already resolved (§5.1); `AnalyzeCommand` gives XPD017 itself when it can't be.
 - `DiffInputException` maps to an error result with exit 2 (§6.3), in `analyze` and in `check`.
 - Internal to the CLI: Spec 038 and Spec 039 call `DiffPipeline` and `CheckEvaluation`; nothing outside `Xping.Cli` does.
-- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, then calls `CheckResults.Build(CheckMode.Batch, inputs, evaluation.Policy.Summary, evaluation.Policy.Findings, diagnostics, timing, …)` itself, and writes the result (§6) and the dump (§7). The caller builds the result, so `check` adds its own diagnostics (provider, import, history, reporters) and stages (`startup`, `provider`, `import`, `history`, `posting`, and the identity scan's time in `analysis`; Spec 038 §7.1) to the evaluation's before `Build`.
+- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, then calls `CheckResults.Build(CheckMode.Batch, inputs, evaluation.Policy.Summary, evaluation.Policy.Findings, diagnostics, timing, …)` itself, and writes the result (§6) and the dump (§7). The caller builds the result, so `check` adds its own diagnostics (provider, import, history, reporters) and stages (`startup`, `provider`, `import`, `history`, `posting`, the identity scan's time in `analysis`, and the `git` time of an `Analyze` that returns `null`; Spec 038 §7.1, §9). The fingerprint prefetch is already in `DiffAnalysis.Stages` (§5.4) to the evaluation's before `Build`.
 - Only `CheckEvaluation` references `CheckRules.All` (Spec 018 §4), so `check` and `analyze` can't run different lists.
 
 ## 10. Decisions

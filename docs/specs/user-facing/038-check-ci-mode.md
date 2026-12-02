@@ -54,7 +54,7 @@ The CI-mode `check` doesn't call `RepoConfig.TryLoad`. Its config comes from com
 
 1. `ProviderDetection.Detect` (Spec 008 §8). XPD019 → exit 2.
 2. `ReadContext` and `ReadSecrets`. Every secret goes to `Redaction.AddSecret` before anything is logged (Spec 008 §7).
-3. `ProviderContextLookups.CompleteAsync(context, DefaultBranch | PullRequestText, api)` (Spec 008 §6). A failed lookup is XPD021 and the field stays `null`.
+3. `ProviderContextLookups.CompleteAsync(context, needs, api)` (Spec 008 §6), with `needs` = `DefaultBranch`, plus `PullRequestText` only when `context.PullRequest` is set. A push or scheduled run has no PR text to look up. A failed lookup is XPD021 and the field stays `null`.
 4. The capability notes (§5.2).
 
 ### 4.3 Git and diff analysis (`git`, `analysis`)
@@ -88,7 +88,7 @@ Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head
 Results come from the head side's `results` and `--results` (`ConfigPrecedence.Results`, Spec 005 §9), through Spec 023's `ResultReader`, in two calls (a change to Spec 023 §3):
 
 1. `ResultReader.ListAsync` expands the patterns, reads each file's head and picks its importer (Spec 023 §4.1–§4.3). Time to `import`.
-2. **Identity scan**, only when the listing has a JUnit or TRX file (Spec 012 §9.1): `TestFiles.List` with the base side's `ClassificationOptions` (`DiffAnalysis.Classification`; the head config's on a run without a diff), the scanners, `FingerprintLookup.From`. Time to `analysis`. XPD027 when files were skipped.
+2. **Identity scan**, only when the listing has a JUnit or TRX file (Spec 012 §9.1) and no error (an error already makes the exit 2, so the keys don't matter): `TestFiles.List` with the base side's `ClassificationOptions` (`DiffAnalysis.Classification`; the head config's on a run without a diff), the scanners, `FingerprintLookup.From`. Time to `analysis`. XPD027 when files were skipped.
 3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, --env)` (Spec 008 §9), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
 4. `RunAssembler.Assemble` (Spec 023 §5) → `TestRun`. Time to `import`.
 
@@ -96,11 +96,13 @@ Results come from the head side's `results` and `--results` (`ConfigPrecedence.R
 
 ### 4.5 History (`history`)
 
-First, always: Spec 026's `HistoryRefGuard` over the base side's `history.ref` (Spec 026 §3.2). XPD043 → exit 2. It runs before the skip below, so the same config gives the same exit code whatever the PR touches.
+The `history` section comes from the base side (Spec 005 §10), or from the head config (`ConfigSides.Single`) on a run without a diff.
+
+First, always: Spec 026's `HistoryRefGuard` over that `history.ref` (Spec 026 §3.2). XPD043 → exit 2. It runs before the skip below, so the same config gives the same exit code whatever the PR touches.
 
 The read is skipped when there are no baselines to look up: no diff tests and no failing executions.
 
-1. `GitHistoryStore.OpenForRead(context, secrets, config, repoRoot, local: false)` (Spec 026 §8) with the **base** side's `history` section (Spec 005 §10). No context → the local ref.
+1. `GitHistoryStore.OpenForRead(context, secrets, config, repoRoot, local: false)` (Spec 026 §8) with that `history` section. No context → the local ref.
 2. `HistoryView.LoadAsync` with `history.window` and `DeclarationKeys`: every key `DeclarationKeys.Of` gives for the `New` and `Old` side of each `TestChange`, plus `IdentityKeys.DeclarationKey` of every test with a failing attempt in the `TestRun` (Spec 006 §9.1).
 3. `HistoryBaselines` with the branch `context.DefaultBranch`, else `PullRequest.BaseBranch`, else, without a context, the branch `refs/remotes/origin/HEAD` points to; else the words `default branch` (for messages only, Spec 006 §9.2). Never the history ref's name: that is a data branch, and "flaky on `xping-history`" would mislead.
 
@@ -180,7 +182,7 @@ Only these. Everything in §5 is not.
 
 | Code | Cause | Owner |
 |---|---|---|
-| XPD009 | Head `.xping.yml` invalid (or the only one, without a diff) | 005 |
+| XPD009, XPD003 | Head `.xping.yml` invalid, or of another major `schemaVersion` (or the only one, without a diff) | 005 |
 | XPD017 | Not a git repository | 007 |
 | XPD019 | Several CI providers with `auto` | 008 |
 | XPD024 | No diff base on a PR or merge queue, or without a context; base or head not a commit; no merge base after deepening; base commit missing for the config read | 011 |
@@ -198,10 +200,11 @@ An exception is contained by the stage that threw:
 
 | Stage | An unexpected exception becomes |
 |---|---|
+| `provider` detection, `ReadContext`, `ReadSecrets` | XPD018, exit 70, an error result without posting (there is no context). |
 | `provider` lookups | XPD021 naming the exception type; the field stays `null`. |
 | `history` | XPD042 naming the exception type; no history. |
 | `posting` | XPD050 (comment) or XPD051 (summary) naming the exception type. |
-| any other (`git`, `analysis`, `import`, `policy`, building the result) | XPD018, exit 70, an error result (Spec 007 §7). Rules are already contained per rule (XPD030). |
+| any other (`git`, `analysis` including the identity scan, `import`, `policy`, building the result) | XPD018, exit 70, an error result (Spec 007 §7). Rules are already contained per rule (XPD030). The scan's expected problems are XPD027; a throw is a bug. |
 | the `--format` reporter | XPD018 to stderr, exit 70, no result written. |
 
 The type only, not the message, as XPD030 does (Spec 018 §3.4): these warnings reach the PR comment. Message and stack trace go to the verbose log.
@@ -211,7 +214,7 @@ The type only, not the message, as XPD030 does (Spec 018 §3.4): these warnings 
 1. **130** (cancelled) wins over everything. No result is written (Spec 007 §7).
 2. **64** happens before the pipeline starts.
 3. **XPD046** makes the exit `2`, whatever the result's code: the report the job relies on wasn't written. That holds after a `70` result too, as Spec 007 §11, Spec 034 §3 and Spec 027 §8 already say; stderr still has the XPD018. The result's `exitCode` can't record it, since the file is what failed.
-4. **70** and **2** from the pipeline can't both happen, since it stops at the first (§6.2).
+4. **70** over **2**: the pipeline stops at the first stage that ends with an exit-2 error (§6.2), but `ImportAsync` still runs after a listing error (§4.4). An exception there is exit 70, and the listing's diagnostics are kept beside XPD018: a bug is reported as a bug.
 5. Otherwise the result's `exitCode` (Spec 007 §6): `1` for any `block` finding, else `0`.
 
 Side reporters, notes and time never change the code.
@@ -246,7 +249,7 @@ The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` 
 
 Going over never fails the check, adds no diagnostic and changes no byte of the result outside `timing`. A diagnostic would make the result depend on machine speed, and `CheckResultJson.ForComparison` only drops `timing`.
 
-The verbose log gets one line per stage as it ends (`stage history 1 214 ms`), then the rule lines (§4.6).
+The verbose log gets one line per stage with its total (`stage history 1 214 ms`), in §7.1's order, when the final result is built, then the rule lines (§4.6). A stage can run in pieces (§4.4), so totals are printed once, at the end.
 
 ## 8. One check per pull request
 
@@ -279,6 +282,7 @@ internal sealed class StageClock
 {
     public StageClock(TimeProvider time, DateTimeOffset processStart);
     public T Run<T>(string stage, Func<T> work);                    // adds to the stage's entry
+    public void Add(StageTiming timing);                            // DiffAnalysis.Stages, Evaluation's rules and policy
     public Task<T> RunAsync<T>(string stage, Func<Task<T>> work);
     public IReadOnlyList<StageTiming> Stages { get; }                // §7.1's order
     public CheckTiming Timing();                                    // startedAt = processStart
@@ -313,7 +317,7 @@ public static class CheckBudget
 | Stage for deepening | `git`. The target assumes no deepening (§7.1). |
 | Error results and posting | Posted, so an old comment isn't read as current (§4.8). |
 | Exceptions | Contained per stage: optional inputs and side outputs degrade, the core is exit 70 (§6.2). |
-| Precedence | Stop at the first failure; 130 > 64 > XPD046 (2) > 70/2 from the pipeline > the outcome (§6.3). XPD046 wins over 70, as in Specs 007, 027 and 034. |
+| Precedence | Stop at the first failure; 130 > 64 > XPD046 (2) > 70 > 2 > the outcome (§6.3). XPD046 wins over 70, as in Specs 007, 027 and 034. |
 | Over budget | Timings only, never a diagnostic (§7.2). |
 | Which capabilities give notes | `Comment` and `ApiLookups`, for reasons a user can act on or should know (§5.2). |
 | Parallel stages | No. Sequential keeps diagnostics and timings simple; history needs the diff's keys. If the benchmark misses the total, the history tip fetch can start beside the analysis (§14). |
@@ -359,7 +363,7 @@ Then:
 - `TheIdentityScanRunsOnlyForJUnitOrTrx` (an SDK-only run has no XPD027 and no scan time).
 - `OnlyTheNeededShardsAreRead` (a store that records which shard paths were read).
 - `NoContextReadsTheLocalHistoryRef` / `NoContextNeverFetches` (a shallow clone without the base: XPD024, and the remote saw no request).
-- `StageTimingsAreInTheVerboseLog` (each stage name and each rule line).
+- `StageTimingsAreInTheVerboseLog` (each stage once, with the total the JSON has, and each rule line).
 - `TheSameInputsGiveTheSameBytes` (two runs, through `ForComparison`).
 
 ### 12.3 CI benchmark
@@ -388,7 +392,7 @@ Spec 009's harness is deleted in the same phase (Spec 009 §10), unless Spec 071
 | `docs/reference/exit-codes.md` | A short section on `check`: what is exit 2 (§6.1) and which code wins (§6.3). |
 | `samples/check/`, `samples/README.md` | §12.2's cases. |
 | `benchmarks/check/`, `.github/workflows/benchmark.yml` | §12.3. |
-| `spikes/009-roslyn-perf/`, its workflow | Deleted (§12.3). |
+| `spikes/009-roslyn-perf/`, its workflow | Deleted, unless Spec 071 is still open (§12.3). |
 | `docs/specs/followups/backlog.yml` | FU-001-0003 `done` when phase 2 merges. |
 
 No new exit code, option or package in a shipped project.
