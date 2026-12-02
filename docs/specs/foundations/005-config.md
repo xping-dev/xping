@@ -340,7 +340,7 @@ Every `check` with a diff base reads two files: a PR or merge request, a merge-q
 - An **invalid** head file is exit 2: the PR broke it.
 - On default-branch and scheduled runs (`record`, `compact`, `backfill`, `history verify`, `stats`) and runs without a diff base, both sides are the same file.
 - **Batch mode** (Spec 027) reads both sides from commits, never the working tree: base from the merge base, head from the head commit, through `ForPullRequest`.
-- **The commands that read config**: `check` (all of it), `record` (`results`, `history`, `analysis`), `compact` and `backfill` (`history`), `history verify` and `stats` (`history.ref`), `capture` (`capture` and `results`, both from head: it imports the first run's results to pick the tests to re-run, Spec 080). Each loads the root file before it runs (§15).
+- **The commands that read config**: `check` (all of it), `record` (`results`, `history`, `analysis`), `compact` and `backfill` (`history`), `history verify` and `stats` (`history.ref`), `capture` (`capture` and `results`, both from head: it imports the first run's results to pick the tests to re-run, Spec 080). Each loads the root file before it runs (§15), except `check` and `record`, which read it from commits (Specs 038 §4.3, 040 §4.3).
 - `max` over sides commutes with the ceiling, so Spec 019 may apply them in either order.
 
 ## 11. C# API (`Xping.Core/Config`)
@@ -494,7 +494,7 @@ public sealed class GlobPattern
 
 `Xping.Cli.IntegrationTests` (phase 3, against a temp git repo; no network):
 
-- `AnInvalidConfigExitsWithInputError` (`check`, `record`, `compact`, `backfill`)
+- `AnInvalidConfigExitsWithInputError` (`check`, `compact`, `backfill`; `record` refuses outside CI first, Spec 040 §11.2)
 - `ABadHistoryRefOrRetainDaysIsAUsageError` (`compact --history-ref HEAD`, `compact --retain-days 0`: exit 64)
 - `TheRootConfigIsReadFromASubdirectory`
 - `ThereIsNoConfigOption` (`--config` is a usage error, exit 64)
