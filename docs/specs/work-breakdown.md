@@ -1469,7 +1469,7 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 - Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` and `fullDescription` = title, `help` = a suppression sentence until Spec 046). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.primaryLocationLineHash` and `xpingFindingId/v1` = finding ID. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings are `note` and carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced, and messages have `\`, `[`, `]` escaped (no SARIF embedded links) and braces doubled; the primary region is one line so PR annotations can show; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `record --sarif <file>` writes an empty log on the default branch as the base analysis (Spec 040). `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
 
 ### Dependencies
-007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 enriches the rule metadata later but doesn't block.
+007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 enriches the rule metadata (`Summary`, `HelpUri`, guides) but doesn't block.
 
 ### Complexity
 S
@@ -1722,9 +1722,15 @@ Rule pages (XP001…), `.xping.yml` reference and command reference generated fr
 
 ### Scope
 - In: rule metadata (ID, slug, category, title, rationale, examples, suppression) in code; rule pages and the index grouped by category (Q19); diagnostics (`XPDnnn`) listed on their own page; generator writes `docs/reference/rules/*.md`, `config.md`, `commands.md`; a test fails when generated docs are stale.
+- Detailed spec: [`user-facing/046-reference-docs.md`](user-facing/046-reference-docs.md). Generated: `rules/index.md` and `rules/xpNNN.md` (from `RuleCatalog` and a Markdown guide per rule), `config.md` (from `schema/config.schema.json` and `samples/config/full.xping.yml`), `commands.md` (from the System.CommandLine tree, not `--help` text). Hand-written, with their existing sync tests: `exit-codes.md`, `diagnostics.md`; also `sarif.md`, `ci.md`, `history.md`. No generated pages for the data schemas in v1. `RuleDescriptor` gains `Summary` (plain, ≤ 200 characters) and `InlineSuppressible` (`PolicyEngine.InlineUnreachableRuleIds` derives from it); `RuleCatalog.HelpUri` = `https://docs.xping.io/reference/rules/xpNNN.html`, keyed by ID. Guides (`Xping.Core/Rules/Guides/XPnnn.md`, embedded, five fixed sections) feed the pages and SARIF `help.markdown`. SARIF, the PR comment and Code Quality link `HelpUri`; text and JSON don't. The generator is test code in `Xping.Cli.Tests`: `TheReferenceDocsAreCurrent` compares byte for byte in `dotnet test`, the explicit `RegenerateReferenceDocs` rewrites. Pages carry a marker line, no version or date. `xping-dev/docs` imports `docs/reference/rules/` to `reference/rules/` (one PR there).
 
 ### Dependencies
-004, 005, CLI commands.
+004, 005. The command page follows the CLI tree as commands are built; it blocks nothing.
+
+### Architectural decisions
+- Generator in a test project, not a shipped command or a `tools/` project; checked by a test, no `--verify` option.
+- Exit codes and diagnostics stay hand-written: their prose has no reader in code, and their sync tests already run in CI.
+- Rule prose in embedded Markdown guides, not C# strings; shipped so SARIF help works offline.
 
 ### Complexity
 S
@@ -1733,7 +1739,7 @@ S
 - `docs/reference/` generated and checked in CI like `exit-codes.md`.
 
 ### Risks
-- Low.
+- Low. An old binary links the latest rule page (IDs are never reused). Every change to a command, option, rule or config key regenerates pages.
 
 ### Why separate
 Docs tooling, not product behaviour; needed for SARIF rule metadata and PR comment links.
@@ -1859,6 +1865,7 @@ Show reviewers every changed expected value and snapshot, so "the code changed a
   - Both changed: "Behaviour change: 42.50 → 40.00. Confirm it's intended."
   - Unknown (Spec 018 flag `changed: null`, e.g. the production file was over the file cap) or no guess: a neutral "Expected value changed: 42.50 → 40.00." Never the "only the test changed" wording.
 - In: info by default; teams can raise it to warn or block in `.xping.yml`.
+- In: update the rule's guide (`Xping.Core/Rules/Guides/XP009.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
 - In: each finding carries the class under test, when there is a guess, as a `classUnderTest` string in its first evidence item's `data`. The PR comment groups by it (Spec 035 §5.3).
 - Out: judging whether the new value is right (no deterministic way).
 
@@ -1896,6 +1903,7 @@ Catch weakening outside test code: CI and test-config edits that make failing te
   - Build files (csproj, `Directory.Build.props`, solution): coverage threshold lowered (coverlet), `IsTestProject` set to false, a test project removed from the solution.
   - Xping's own step, when Xping still runs: `.xping.yml` policy lowered (there are no `--config`, `--policy` or `check --history-ref` options, Spec 005 §3, §6.7, §9). On the PR itself a lowered policy has no effect until merged (Spec 005 §10); XP010 makes the change visible.
 - In: category `pipeline`, default warn; the message quotes the changed line.
+- In: update the rule's guide (`Xping.Core/Rules/Guides/XP010.md`, Spec 046 §3.4) and summary from what is built, and regenerate the reference pages.
 - Out: understanding arbitrary scripts; anything beyond the listed patterns.
 
 ### Dependencies

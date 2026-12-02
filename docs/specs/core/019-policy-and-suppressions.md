@@ -42,6 +42,7 @@ public static class PolicyEngine
     public static IReadOnlySet<string> OffRuleIds(ConfigSides sides);
 
     // §6.1, phase 2. Rules inline comments can't reach (XP005, XP010); Spec 037's SARIF help reads it.
+    // Derived from the catalog: the rules whose RuleDescriptor.InlineSuppressible is false (Spec 046 §3.1).
     public static IReadOnlySet<string> InlineUnreachableRuleIds { get; }
 
     // §4–§7. Pure: no IO, no clock, no environment.
@@ -145,7 +146,7 @@ How a finding reaches its version: `TestSubject` gains `Version` (§11), set by 
 
 - **Results findings** (XP005) have no subject version: inline comments never apply to them. A config `test` suppression does (Spec 005 §6.2). XP005 is `info` and never gates, so this only affects noise.
 - **File findings** (XP009 on a snapshot, XP010) have no test: only a config `path` suppression applies (Spec 005 §6.2).
-- So a comment naming XP005 or XP010 can never suppress anything; it gets XPD032 (§6.5) rather than failing silently. `PolicyEngine` keeps the two IDs in one list, `InlineUnreachableRuleIds` (§3). XP009 is not in it: on a test it is a facts finding.
+- So a comment naming XP005 or XP010 can never suppress anything; it gets XPD032 (§6.5) rather than failing silently. `PolicyEngine` keeps the two IDs in one list, `InlineUnreachableRuleIds` (§3), derived from `RuleDescriptor.InlineSuppressible` (Spec 046 §3.1) so the rule pages say the same. XP009 is not in it: on a test it is a facts finding.
 - **A comment naming several rules** applies to each named rule. Rule IDs the catalog doesn't know are ignored (§6.5); the known ones still apply.
 
 The reported suppression (Spec 007 §4.3): `source: inline`, `rules` the catalog rule IDs the comment names (distinct, sorted; unknown IDs left out, as §6.5 ignores them), `reason` (§6.6), `file` the version's `Path`, `line` the comment's span line. No `test` or `path`.

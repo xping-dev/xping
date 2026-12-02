@@ -131,7 +131,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 | `ExpectationsChanged` | Expectations changed | ℹ️ | findings |
 | `Info` | Info | ℹ️ | findings |
 
-- **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
+- **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. The rule ID links its page: `**[XP001](<url>) <title>**`, with the URL from `RuleCatalog.HelpUri` (Spec 046 §3.3), never from the result; a rule not in the catalog gets no link. If this spec is built before Spec 046 phase 1, no link and a `TODO(spec)`; that phase adds it (Spec 046 §9). `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
 - **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests**`.
 - **Collapsed**: `ExpectationsChanged` and `Info` sit in the dialect's `Details` with summary `Show <n>` under their heading, as do suppressions not added in this change (§5.5). `Blocking`, `Warnings` and `FailingTests` are always open: they are what a reviewer acts on.
 
@@ -435,7 +435,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - Fork PRs on GitHub (`xping comment --from`, Spec 051). It calls `CommentReport.Render` and `CommentPublisher` with the PR from the trusted event; how the comment marks results from the untrusted stage is 051's.
 - The CI-native summary (Spec 036). It reuses `MarkdownText`, the dialects and this body: Spec 036 moves the builder to an internal `MarkdownReport` with a `Comment`/`Summary` medium, and `CommentReport.Render` keeps its bytes.
 - The capability note when no comment is possible (Spec 038, from Spec 008 §5).
-- Links to rule pages (Spec 046 has no URL yet) and to files on the provider (no server URL in the result).
+- Links to files on the provider (no server URL in the result).
 - Inline review comments on lines and GitHub check-run annotations.
 
 ## 17. Risks

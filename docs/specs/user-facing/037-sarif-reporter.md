@@ -97,13 +97,15 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 | `id` | Rule ID. |
 | `name` | Slug (Q19). |
 | `shortDescription.text` | `title`. |
-| `fullDescription.text` | `title`, until Spec 046 adds a description to the rule metadata. |
-| `help.text` | How to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules in `PolicyEngine.InlineUnreachableRuleIds` (XP005, XP010): ``Suppress with a `suppressions` entry in .xping.yml (`test` for XP005, `path` for XP010).`` without the inline form, which only gives XPD032 there. |
+| `fullDescription.text` | The descriptor's `Summary` (Spec 046 §3.1). |
+| `help.text` | `Summary`, a space, then how to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules in `PolicyEngine.InlineUnreachableRuleIds` (XP005, XP010): ``Suppress with a `suppressions` entry in .xping.yml (`test` for XP005, `path` for XP010).`` without the inline form, which only gives XPD032 there. |
 | `defaultConfiguration.level` | The descriptor's default level, mapped by §6.2. |
 | `properties.tags` | `[category]`, the camelCase value Spec 007 writes. One tag: GitHub shows up to 10, GitLab reads up to 10. |
 
-- GitHub lists `fullDescription` and `help.text` as required. Both are always there, so nothing waits for Spec 046. `TODO(spec)` in `SarifLog`: when Spec 046 gives each rule a description and a page, `fullDescription` takes the description, `help.markdown` the page's summary, and `helpUri` its URL.
-- A finding whose rule isn't in the catalog can't come from `check` (`CheckResults.Build` throws). The writer still never throws on one: it appends a rule after the catalog's, with `id`, `name` = `slug`, `shortDescription` and `fullDescription` = `title`, and the most-rules help sentence, in first-seen order.
+- `help.markdown`: the guide's "Why it matters" and "How to fix" sections (`RuleGuides.Section`, Spec 046 §3.4), then the suppression sentence. Code scanning shows it next to the alert, offline.
+- `helpUri`: `RuleCatalog.HelpUri` (Spec 046 §3.3).
+- These come from Spec 046 phase 1. If this spec is built first, `fullDescription` and `help.text` fall back to `title` and the suppression sentence (GitHub requires both), with a `TODO(spec)` in `SarifLog`; Spec 046 phase 1 then wires them (Spec 046 §9).
+- A finding whose rule isn't in the catalog can't come from `check` (`CheckResults.Build` throws). The writer still never throws on one: it appends a rule after the catalog's, with `id`, `name` = `slug`, `shortDescription` and `fullDescription` = `title`, the most-rules help sentence, and no `help.markdown` or `helpUri`, in first-seen order.
 
 ## 6. Results
 
@@ -238,7 +240,7 @@ No cap. `check` writes a few findings per test changed; the largest realistic ca
 
 ## 10. Uploading (`docs/reference/sarif.md`)
 
-A hand-written page in `docs/reference/`, as `exit-codes.md`. Spec 046 may move it into the generated reference later. It says:
+A hand-written page in `docs/reference/`, as `exit-codes.md`. It stays hand-written: it is steps and a dry-run record, not facts in code (Spec 046 §2). It says:
 
 - **GitHub.** Run `check --format sarif --output xping.sarif`, then `github/codeql-action/upload-sarif` with `sarif_file: xping.sarif`. The job's `permissions` list `contents: read` (a job-level block drops everything unlisted, and checkout needs it), `security-events: write`, and `actions: read` on a private repository (`upload-sarif` reads the workflow run); that token belongs to the workflow, and the upload is GitHub's own API (AGENTS.md hard rule holds: Xping calls nothing). Code scanning on a private repository needs GitHub Code Security. Fork PRs get a read-only token, so the upload fails there; the step uses `if:` to skip forks, and the summary covers them (Q8).
 - **Upload only after exit 0 or 1.** The snippet keeps `check`'s exit code in a step output, runs the upload when it is 0 or 1, and fails the job afterwards when it was 1. So a block still fails the job, and an error log is never uploaded (§8).
@@ -284,7 +286,7 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 |---|---|
 | Who uploads | The workflow, with the provider's own step. The CLI writes a file (§1, §10). |
 | Rule list | The whole catalog, in ID order (§5.1). |
-| Rule metadata before Spec 046 | `title` for both descriptions, a suppression sentence for `help`; Spec 046 fills them later (§5.1). |
+| Rule metadata | `title` for `shortDescription`, Spec 046's `Summary` for `fullDescription`, its guide for `help.markdown`, `HelpUri` for `helpUri` (§5.1). |
 | Level | `block` → `error`, `warn` → `warning`, `info` → `note`; suppressed always `note`; no security severity (§6.1, §6.2). |
 | Fingerprint | The finding ID as `primaryLocationLineHash` and `xpingFindingId/v1` (§6.1). |
 | Base locations, no span | Head path, line 1, as Code Quality (§6.3). |
@@ -345,7 +347,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - Uploading from the CLI, the Action or the GitLab component (§10).
 - GitHub check-run annotations (Spec 035 decided: comment only).
 - Advanced Security for Azure DevOps and other SARIF viewers.
-- Rule descriptions, help pages and `helpUri` (Spec 046).
+- The rule pages themselves (Spec 046).
 - `--format sarif` for `analyze`.
 
 ## 16. Risks
@@ -356,11 +358,11 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **GitLab merges findings that share a location.** It keys on rule plus `file:startLine:endLine`, so three deleted tests in one file are one vulnerability there. Accepted: GitLab's SARIF is Ultimate-only; Code Quality, keyed on the finding ID, shows each.
 - **Deleted files don't show on GitHub** (§6.3). The other outputs show them.
 - **PR annotations only for changed lines.** GitHub shows an alert on a PR only when all its lines are added or edited. With a one-line region (§6.3.1) that is the test's first line; a finding whose first line didn't change (XP001 on one edited assertion) shows in the alert list and the PR's code-scanning check, not on the diff. Pointing at the changed line instead needs a rule-specific location; Spec 004's evidence spans could give one later. Accepted for a secondary output: the comment shows every finding.
-- **Spec 046's metadata comes later.** Until then the rule help in code scanning is one sentence. Low impact for a secondary output.
+- **Spec 046's metadata may come later** if this spec is built first. Until then the rule help in code scanning is one sentence. Low impact for a secondary output.
 
 ## 17. Conflicts found while writing this spec
 
-- **The breakdown made Spec 046 a dependency** for rule metadata. Spec 046 isn't written and the catalog has no descriptions yet; GitHub's required fields are filled from `title` and a suppression sentence (§5.1), with `TODO(spec)` for 046. Dependency kept as "enriches", not "blocks"; the breakdown entry says so.
+- **The breakdown made Spec 046 a dependency** for rule metadata. Spec 046 isn't written and the catalog has no descriptions yet; GitHub's required fields are filled from `title` and a suppression sentence (§5.1), with `TODO(spec)` for 046. Dependency kept as "enriches", not "blocks"; the breakdown entry says so. Spec 046 has since defined the fields (§5.1 uses them).
 - **Spec 007 §7 said the error log has the diagnostics as notifications** but not what `results` holds. It is absent (§8); Spec 007 §7 is updated.
 - **Specs 047, 056 and 057 didn't say who uploads SARIF.** The workflow does (§10). Spec 056's and 057's entries say the wrappers don't.
 - **No base-branch analysis existed for code scanning.** `record --sarif` writes an empty one (§10); the Spec 040 entry says so. Spec 019 §3 gains `InlineUnreachableRuleIds` (built in its phase 2) for the rule help (§5.1).

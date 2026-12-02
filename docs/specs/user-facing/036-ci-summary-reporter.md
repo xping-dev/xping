@@ -76,7 +76,7 @@ In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private prote
 
 - A variable that is unset, empty, not an absolute path, or holds CR, LF or `%` gives `NoSummaryTarget` naming it. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
 - The names are constants on each adapter (`GitLabAdapter.CodeQualityFileName`, `AzureDevOpsAdapter.SummaryFileName`): `Xping.Reporters` can't see the adapters, and the renderers don't need the names.
-- The GitLab name is fixed, not an option. Spec 057's component declares it; a hand-written `.gitlab-ci.yml` copies it from the docs (Spec 046).
+- The GitLab name is fixed, not an option. Spec 057's component declares it; a hand-written `.gitlab-ci.yml` copies it from `docs/reference/ci.md` (Spec 043).
 
 ## 5. Markdown summary (GitHub, Azure DevOps)
 
@@ -134,7 +134,7 @@ Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder
 - **No location, no entry.** GitLab requires a path. A finding without one (XP005 on a JUnit test without a source file, Spec 004 §4.2) is left out of the report; the log, the comment and the step summary still show it. The rule already falls back to the test's declaration when it can (Spec 032 §9); the reporter reads the result only and can't do better.
 - **Suppressed findings are left out.** They are handled, and GitLab has no "suppressed" state. The log and the comment show them, with those added in this change marked.
 - No `categories`, `type`, `content` or `other_locations`. GitLab doesn't need them, and `content` would carry the full evidence the widget can't render well.
-- The description links no rule page: Spec 046 has no URL yet. `TODO(spec)` in `CodeQualityReport`: add ``See <url>.`` when Spec 046 gives one.
+- The description ends with ``See <url>.``, the rule's `RuleCatalog.HelpUri` (Spec 046 §3.3, §9). The URL comes from the catalog, never the result; a rule not in the catalog gets none. If this spec is built before Spec 046 phase 1, `TODO(spec)` in `CodeQualityReport`, and that phase adds it.
 
 ### 6.2 Severity
 
@@ -356,24 +356,23 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - MR comments (Spec 035) and fork relaying on GitHub (Spec 051).
 - GitLab's `artifacts:expose_as` HTML link: not planned (Q5).
 - SARIF and GitHub code scanning (Spec 037). GitHub check-run annotations.
-- Rule page links (Spec 046 has no URL yet).
 - The workflow and component files that declare the artifacts (Specs 056–058).
 
 ## 15. Risks
 
 - **GitLab tiers.** The MR widget shows Code Quality on every tier; inline annotations in the diff need a paid tier on some versions. Spec 049 records which, per version, in the provider docs.
 - **No base report, no widget.** If `record` doesn't run on the target branch's merge-base pipeline (skipped, failed before writing), the widget has nothing to compare with and shows no findings. The log and the comment still do. `record` writes `[]` early, before history is pushed, to make this rare. An MR into a branch `record` never runs on (a release branch, a stacked MR) never has a base report; accepted for v1, the log and the comment cover it.
-- **The short Code Quality text loses the evidence.** Reviewers open the job log or the comment for it. A rule page link (Spec 046) will help.
+- **The short Code Quality text loses the evidence.** Reviewers open the job log or the comment for it. The rule page link (Spec 046) says what the rule means.
 - **Azure DevOps summary rendering.** `<details>`, `<summary>` and `<sub>` are untested in build summaries, and logging commands on stderr (the `--format json` case) are not verified on every agent version. Spec 048 checks both with a real pipeline. Fallback for the HTML: drop it in the Azure DevOps dialect. With `--format json`, `failOnStderr: true` fails the step; the docs (Spec 046) say to use `--output` there.
 - **The section name on Azure DevOps** comes from the file name (`Xping.md` → "Xping"). Spec 048 confirms it.
 - **The word joiner in Code Quality** is invisible but present: someone copying a name out of the widget gets it. The log and the JSON have the clean text.
-- **Two `check` runs in one GitLab job** overwrite `xping-code-quality.json`: the last one wins. One `check` per job is supported; the docs (Spec 046) say so. A monorepo with two result sets runs one `check` with both, or two jobs.
+- **Two `check` runs in one GitLab job** overwrite `xping-code-quality.json`: the last one wins. One `check` per job is supported; `docs/reference/ci.md` (Spec 043) says so. A monorepo with two result sets runs one `check` with both, or two jobs.
 - **Two `check` jobs in one GitLab pipeline** each write `xping-code-quality.json` in their own job; GitLab merges the reports. Same finding in both (same ID) shows once.
 
 ## 16. Conflicts found while writing this spec
 
 - **The breakdown said a finding without a source line points at the test's declaration.** The reporter reads only the result and can't find a declaration. Spec 032 §9 already falls back to the test change; anything still without a location is left out of Code Quality (§6.1). The breakdown entry is updated.
-- **The breakdown said the description links the rule page.** No URL exists until Spec 046; `TODO(spec)` (§6.1).
+- **The breakdown said the description links the rule page.** Spec 046 defines the URL (`RuleCatalog.HelpUri`); §6.1 uses it.
 - **The breakdown left `block` as `critical` or `major`.** `critical` (§6.2).
 - **GitLab's widget needs a base report**, which `check` on MRs alone never makes. `record` writes an empty one (§6.4); the Spec 040 and 057 entries say so. Spec 057's jobs need `artifacts:when: always`, or a blocked check uploads nothing.
 - **Spec 007 §11 runs the `--format` reporter last.** The log section runs after it (§7.1). It is not a reporter and adds no diagnostic, so the JSON still has everything. Spec 007 §11 and Spec 034 §10 say so.

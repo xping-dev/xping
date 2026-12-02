@@ -383,7 +383,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ### Out of scope
 
-- Rule page links (Spec 046 has no URL yet).
+- Rule page links: none in text output (Spec 046 §9).
 - Text output for other commands (`record`, `compact`, `capture`).
 - Colour, terminal width detection, paging.
 - SARIF (Spec 037), PR comment (035), CI summary (036). Markdown escaping (`MarkdownText`) is Spec 035's, in `Xping.Reporters/Markdown`.
@@ -393,7 +393,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The text layout drifts from the PR comment.** Both use §4's sections, counts and hints, so the numbers and grouping agree; only wording differs.
 - **A long report in a big PR** (200 XP008 `info` findings): no hint lines for `info`, but every finding still prints. Text has no cap: a log can hold it, and a cut list hides findings. Spec 035 caps the comment.
 - **ASCII consoles lose rule wording** (`→`, `×`). Accepted (§8).
-- **Agents parsing text.** They must use `--format json`; the text layout may change in any release. `docs/reference` says so (Spec 046).
+- **Agents parsing text.** They must use `--format json`; the text layout may change in any release. `docs/reference/commands.md` says so (Spec 046 §6).
 
 ## 15. Conflicts found while writing this spec
 
