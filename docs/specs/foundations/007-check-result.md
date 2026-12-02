@@ -254,7 +254,7 @@ It walks both trees in parallel through `properties`, `items`, `prefixItems`, `$
 
 The test fails on any breaking change, and on an additive change without a minor bump. Neutral changes need nothing.
 
-**Before the first release** nothing is released, so the baselines are refreshed by hand in the same PR as a schema change (copy the file). The test is still useful: the diff of the baseline shows up in review, and the bump check catches a forgotten minor once release discipline starts. At the first release tag (cut with Spec 056) the baselines are frozen, and from then on only a release updates them. `schema/README.md` says so. No spec owns the release checklist yet; the test carries `TODO(spec)` pointing at the missing freeze step.
+**Before the first release** nothing is released, so the baselines are refreshed by hand in the same PR as a schema change (copy the file). The test is still useful: the diff of the baseline shows up in review, and the bump check catches a forgotten minor once release discipline starts. At the first release tag (migration plan Phase 4; Spec 056's smoke test waits for it) the baselines are frozen, and from then on only a release updates them. `schema/README.md` says so. No spec owns the release checklist yet; the test carries `TODO(spec)` pointing at the missing freeze step.
 
 ## 11. Reporters and `--format`
 
@@ -419,7 +419,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **A rule copies a sensitive field into evidence** (XP005 quoting a failure message). Nothing in the writer can detect it. Spec 032 must use signature fields only; its review checks it.
 - **The hand-written writer and the schema drift.** `WhatTheWriterWritesMatchesTheSchema` over `full.json` catches a misspelled or missing property; `EveryGoldenMatchesTheSchema` catches the rest.
 - **Hand-refreshed baselines before release** make the compatibility test weak until they are frozen at the first release. Accepted: nothing is released, and the baseline diff is visible in review.
-- **The cautious `warn` for an unknown outcome or level** may under-state a newer CLI's `block` in a comment rendered by an older CLI. Acceptable: `comment --from` runs the same pinned CLI version as stage 1 in Spec 056's templates.
+- **The cautious `warn` for an unknown outcome or level** may under-state a newer CLI's `block` in a comment rendered by an older CLI. Acceptable: `comment --from` runs the same pinned CLI version as stage 1 in `init`'s templates (Specs 043, 051).
 
 ## 18. Implementation phases
 

@@ -1656,10 +1656,10 @@ One command that installs Xping into a repo (pre-spec §5 commands).
 ### Scope
 - In: detect provider; write CI steps (test step wrapped in `xping capture`, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class (Spec 042's `AttributeClassFile`, §7.3 there); optional run of `fingerprint add --attribute`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
 - Out: changing CI provider settings via API; editing a team's existing pipeline files (new files only). `init`'s test job has no matrix; Spec 043 §7.7 documents the `--env` rule (every matrix dimension but shard ones) for teams that add one.
-- Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the wrappers' install mode (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
+- Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the install-only wrappers (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
 
 ### Dependencies
-002, 005, 008, 010, 011, 024, 026, 036, 038, 040, 041, 042, 056–058 (install mode and pins), 080.
+002, 005, 008, 010, 011, 024, 026, 036, 038, 040, 041, 042, 056–058 (install-only wrappers and pins), 080.
 
 ### Complexity
 M
@@ -2196,19 +2196,19 @@ As 053.
 The install path for GitHub users.
 
 ### Scope
-- In: finalize `docs/specs/followups/action/` into `xping-dev/action`: `capture`/`check`/`record`/`compact`, binary download + checksum + attestation verify, inputs via env, history fetch step, permissions per job in docs.
-- In: an install mode (`command: install`): download, verify, put `xping` on `PATH`, run nothing. `init`'s templates use it and run `xping` in plain steps (Spec 043 §7.2). The README's `record` example drops `contents: write` with `GITHUB_TOKEN` for the writer credential (Q7).
+- In: finalize `docs/specs/followups/action/` into `xping-dev/action`: an install-only composite action (download, checksum, attestation verify, put `xping` on `PATH`, run nothing), inputs via env. `init`'s templates and Spec 051's relay use it and run `xping` in plain steps (Spec 043 §7.2). No run modes and no history fetch step: commands are plain steps, and the CLI fetches history itself (Spec 026 §5). The README's `record` example drops `contents: write` with `GITHUB_TOKEN` for the writer credential (Q7); permissions per job live in `docs/reference/ci.md` (Spec 043).
 - No logic in the wrapper (pre-spec §9).
 - Out: uploading SARIF. The user's workflow adds `github/codeql-action/upload-sarif` with `security-events: write`; the docs show it (Spec 037 §10).
+- Detailed spec: [`integrations/056-github-action.md`](integrations/056-github-action.md). **Phase 1 is blocked on its open point O1** (the install step's outbound traffic). Composite bash, inputs `version` (exact SemVer, no `latest`) and `token`, outputs `version` and `path`. The install contract Specs 057 and 058 mirror (§4): fresh `$RUNNER_TEMP` folder, no cache; `gh release download` from `xping-dev/xping`'s `v<version>` release only; `SHA256SUMS` check; `gh attestation verify` bound to `release.yml`, `refs/tags/v<version>` and a GitHub-hosted runner; only the binary entry extracted; `xping --version` must equal the input. No off switch for verification. Failures are failed steps with an annotation, not Xping exit codes. Own repository with SHA-pinned workflows, immutable `vX.Y.Z` releases and no moving major tag; immutable releases also on `xping-dev/xping`. No new diagnostic, exit code or CLI change. Open points: O1 whether AGENTS.md's outbound rule covers the install step (github.com release assets, Sigstore's trust-root CDN); O2 no one-step run mode; O3 Marketplace name. Updates Specs 007 §10 and §17, 035 §17, 039 §13 and §15, 043 §15, 047 §12, 051 §7.2 and §10, 057, 058, and the migration plan's Phase 5 row.
 
 ### Dependencies
-038, 040, 041 working; first release tag.
+None among specs; the first release tag (migration plan Phase 4) for the smoke test. Specs 043 and 051 consume its inputs.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Smoke workflow green on 4 OSes against a real release; actionlint + zizmor clean.
+- Smoke workflow green on 4 OSes against a real release; tampered archives fail; actionlint + zizmor + shellcheck clean.
 
 ### Risks
 - Low; skeleton exists.
@@ -2223,7 +2223,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
-- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3). `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
+- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3); it follows Spec 056 §4's install contract with a verifier from a pinned image or a pinned, checksummed download (neither `gh` nor cosign is on GitLab images), binds the same identity, tag and hosted-runner check (Spec 056 §11), and downloads from github.com, so Spec 056 O1 applies. `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
 - In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
@@ -2249,10 +2249,10 @@ As 056.
 The install path for ADO users.
 
 ### Scope
-- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing.
+- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, following Spec 056 §4's install contract; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing. It downloads from github.com, so Spec 056 O1 applies.
 
 ### Dependencies
-038, 040, 041, 048.
+None among specs; the first release tag. Install only, like Spec 056.
 
 ### Complexity
 M
@@ -2522,7 +2522,7 @@ To the kill criteria (teams running the check, with evidence):
 
 ```
 002 Identity ─► 003 Facts ─► 012 C# discovery ─► 013 Assertions ─► 017 Matcher ─► 028 XP001
-     ─► 027 Batch mode ─► 065 Precision gate ─► 038 check ─► 047 GitHub ─► 056 Action ─► first teams
+     ─► 027 Batch mode ─► 065 Precision gate ─► 038 check ─► 047 GitHub ─► 043 init (with 056 Action) ─► first teams
 ```
 
 009 (Roslyn spike) gates 012; it must finish in week 1.

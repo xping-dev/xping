@@ -29,7 +29,7 @@ As Spec 035 §2 and Spec 047 §2. "Trusted" means set by GitHub for the base rep
 
 | Threat | Defence |
 |---|---|
-| Fork code runs with the write token | Stage 2 has no `actions/checkout`, no cache restore, no `setup-*` step that reads the workspace; `workflow_run` workflows run from the default branch only, so the fork can't edit stage 2. Xping is installed by `xping-dev/action`'s install mode at a pinned SHA (Spec 056). |
+| Fork code runs with the write token | Stage 2 has no `actions/checkout`, no cache restore, no `setup-*` step that reads the workspace; `workflow_run` workflows run from the default branch only, so the fork can't edit stage 2. Xping is installed by `xping-dev/action` (install only) at a pinned SHA (Spec 056). |
 | The artifact names another PR (comment spam on someone else's PR) | The PR is the payload's, or the one open PR whose head SHA and head repository match the payload's (Spec 047 §6). The file's `inputs.pullRequest.number` must equal it, else XPD076 and nothing is posted (§5.2). |
 | The artifact holds live Markdown, mentions, links, huge text | Spec 007 §9's reader (8 MiB, depth 32, strings cut at 1 000), Spec 035's 200-unit cut, escaping and 60 000-unit budget. Done for every comment already. |
 | The artifact claims `pass` next to `block` findings | The reader recomputes the outcome (Spec 007 §9). A file with no findings at all can't be told from a clean run: that is what the relay notice says (§6). |
@@ -170,7 +170,6 @@ jobs:
       - if: steps.result.outcome == 'success'
         uses: xping-dev/action@<sha> # from pins.json
         with:
-          command: install
           version: '{{version}}'
       - if: steps.result.outcome == 'success'
         run: xping comment --from "$RUNNER_TEMP/xping-relay/check-result.json"
@@ -225,7 +224,7 @@ internal sealed class CommentRelayPipeline(/* adapters, env, HttpClient, TimePro
 - GitLab and Azure DevOps relays (Q8).
 - Same-repo PRs: `check` comments there directly.
 - Sharing the artifact with Spec 082's attempt store: this artifact holds the result file only, named for this purpose; 082 decides its own.
-- The Marketplace action (Spec 056): no `comment` input; the templates use its install mode.
+- The Marketplace action (Spec 056): install only (no `comment` or other run input); the templates run `xping` in plain steps.
 
 ## 11. Tests
 

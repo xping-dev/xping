@@ -256,12 +256,12 @@ No test touches the network; recorded files only (AGENTS.md).
 | `samples/providers/github/` | §3's fixtures and recorder, §8's responses; a row in `samples/README.md`. |
 | `tests/Xping.Providers.GitHub.Tests` | §11; the fake handler. |
 
-No new package: `jq` and `sed` run only on a maintainer's machine, not in tests or CI. No template change: Spec 043 §7 already grants `actions: read` to `record` and `pull-requests: write` (which includes read) to `check`; Spec 056 grants the `comment` job's.
+No new package: `jq` and `sed` run only on a maintainer's machine, not in tests or CI. No template change: Spec 043 §7 already grants `actions: read` to `record` and `pull-requests: write` (which includes read) to `check`; Spec 051 §7.2 grants the `comment` job's.
 
 ### Out of scope
 
 - The comment client (Spec 035), step summary (Spec 036), history remote and credentials (Spec 026), the writer credential's form (Spec 010).
-- `xping comment` and its workflows (Specs 051, 056); this spec only makes its PR lookup.
+- `xping comment` and its workflows (Specs 051, 043); this spec only makes its PR lookup.
 - The attempt store's artifacts API (Spec 082) and backfill from artifacts (Spec 055).
 - GitHub Enterprise Server fixtures: the URL join is unit-tested, nothing is recorded.
 - Check runs, annotations, SARIF upload (Spec 037).
