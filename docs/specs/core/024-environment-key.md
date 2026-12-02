@@ -80,7 +80,7 @@ public sealed record SlowdownExclusions(IReadOnlySet<string> DeclarationKeys, IR
 
 ### 4.1 From the process
 
-`HostFacts.Current`: `Os` from `RuntimeInformation.IsOSPlatform` (Linux, Windows, macOS; anything else absent); `Arch` from `RuntimeInformation.OSArchitecture` (X64, X86, Arm64, Arm; anything else absent), the machine's, not the process's, so an x64 process under emulation on an Arm64 machine still says `arm64`; `CpuCount` from `Environment.ProcessorCount`, which .NET limits to a container's CPU quota.
+`HostFacts.Current`: `Os` from `RuntimeInformation.IsOSPlatform` (Linux, Windows, macOS; anything else absent); `Arch` from `RuntimeInformation.OSArchitecture` (X64, X86, Arm64, Arm; anything else absent), not `ProcessArchitecture`: the key names the machine, not how the test host was built; `CpuCount` from `Environment.ProcessorCount`, which .NET limits to a container's CPU quota.
 
 OS and architecture come from the process on every provider, not from provider variables (Spec 008 §14): Xping runs in the job it describes, and a container job's OS is the container's.
 
@@ -256,7 +256,7 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 - `AGitLabShardSuffixIsDropped` / `ANameEndingLikeAShardWithoutParallelIsKept` / `AGitLabMatrixSuffixIsTheLeg`
 - `AnAzureMatrixJobNameIsTheLeg` / `AnAzureParallelSliceIsNoLeg` / `TheDefaultStageIsLeftOut`
 - `ABlankOverrideBuildsTheKey` / `AnOverrideIsStoredAsWritten`
-- `TheArchitectureIsTheMachines` (host facts are built from injected `RuntimeInformation` values)
+- `HostFactsMapEveryKnownValue` (from injected OS and architecture values; unknown ones are absent)
 
 **`Xping.Core.Tests/Statistics`**
 - `AUniformly17TimesSlowerRunIs17` / `FewerThan30EligibleTestsGiveNoFactor`
