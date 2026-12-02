@@ -2174,7 +2174,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
-- In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
+- In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
 

@@ -311,7 +311,7 @@ The adapter maps `VcsCredential` to `GitCredential` with its provider's user nam
 
 "No history" (ref missing) is not a diagnostic, except in `check --local`, which adds info XPD055 with the fetch command (Spec 039 §4.5): it is the normal state before the first `record`, and Spec 038 notes it.
 
-Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9) and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
+Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9), except `FetchFullAsync`, which gets 30 min (it grows with the history and runs only in the scheduled `compact` and `history verify`, Spec 041 §4.5), and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
 
 ## 10. Performance
 

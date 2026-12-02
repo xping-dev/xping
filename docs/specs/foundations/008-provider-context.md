@@ -89,7 +89,7 @@ Commit messages are **not** here. They come from git over the diff range, also w
 
 There is no `Local` value: outside a supported CI there is no context (`null`), and commands run their local path. `WorkflowRun` exists for `xping comment` (Spec 051). `CommitSha` is `null`, because that run tests nothing. The PR comes only from the trusted event payload: `workflow_run.pull_requests[0]` when it has exactly one entry, with `HeadSha` from `workflow_run.head_sha`. GitHub leaves that array empty for PRs from forks, the case the relay is for; then `PullRequest` is `null` here, `TriggeringRun` still holds the head SHA, head repository and fork flag, and Spec 047 finds the PR by them through the API (§6, `PullRequestOfRun`), which fills `PullRequest` with that same head SHA. Never from the uploaded artifact (Q8).
 
-`ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026 and Spec 040 write only on `true`.
+`ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026, Spec 040 and Spec 041 write only on `true`.
 
 ## 4. Where each field comes from
 

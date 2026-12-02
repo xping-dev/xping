@@ -374,7 +374,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 Existing tests that change, since `record` now refuses outside CI before reading config and `--no-push` is gone:
 
-- `ConfigWiringTests` (Spec 005): the `record` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` are removed (`backfill`'s row stays) and `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill` (`compact` gates first too, Spec 041 §11.2).
+- `ConfigWiringTests` (Spec 005): the `record` row of `AnInvalidConfigExitsWithInputError` is removed (`backfill`'s row stays), and `OutsideARepoTheCurrentDirectoryIsUsed` switches to `backfill` (`compact` gates first too, Spec 041 §11.2).
 - `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` instead of `record` (Spec 041 §11.2); the `record` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed (`record` is built).
 
 ## 12. Code changes
