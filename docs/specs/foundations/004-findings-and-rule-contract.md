@@ -109,6 +109,7 @@ What the finding is about. It feeds the ID (§5) and the "Failing tests" and per
   - Which version is the subject: the new one when there is one (modified, renamed, moved, split). A deleted test uses its old version. `previousName` is set when the paired old version had another name (rename, move), so a message can say "`A` renamed to `B`". A merge has no single old name, so it never sets `previousName`: every change of one merge gives the same subject, whichever one a rule folds from.
   - `DeclaringName` (C# only, not serialized, not part of the key or ID): the test's name in its declaring class, with no parameters and no case ID. The facts `name` for a facts finding, `identity.fullyQualifiedName` for a results finding. What a config `test` suppression matches (Spec 005 §6.2).
   - `OnHead` (C# only, not serialized, not part of the key or ID): false only for a deleted test's subject (`TestChange.New` is null); true for every results finding. A suppression new in a PR doesn't apply to a test the PR deleted (Spec 005 §6.2).
+  - `Version` (C# only, not serialized, not part of the key, ID or equality): the subject's `TestVersion` (`New`, or `Old` for a deleted test), set by `TestSubject.From(TestChange)`; null for a results finding. Spec 019 reads the inline suppressions on it (Spec 019 §6.1).
   - `origin`: `facts | results`, which kind of key it is. `TestSubject.From(TestChange)` sets `facts` and `TestSubject.From(TestExecution)` sets `results`; these are the only constructors, so every rule fills a subject the same way.
 - **`file`**: a finding about a file, not a test. Examples: XP010 on a pipeline file, XP009 on a changed snapshot whose test can't be named.
 
@@ -159,8 +160,9 @@ Example (XP002):
   "data": { "newMs": 2000, "oldMs": 250, "ratio": 8 },
   "text": "Timeout raised from 250 ms to 2000 ms (8×)." }
 { "kind": "durationBaseline", "source": "history",
-  "data": { "p99Ms": 236, "runs": 412, "window": 100 },
-  "text": "p99 236 ms over the last 100 of 412 runs on main." }
+  "data": { "dispersion": 0.12, "p50Ms": 181, "p95Ms": 224, "p99Ms": 236, "quantile": "p99",
+            "runs": 412, "samples": 100, "window": 100 },
+  "text": "p99 236 ms over the last 100 of 412 runs on `main`." }
 ```
 
 ### 4.5 Confidence and ceiling
@@ -168,7 +170,7 @@ Example (XP002):
 Two different things, kept apart:
 
 - **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's guessed-class signals are `medium` (Q10). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
-- **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 owns the thresholds. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
+- **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 §7 owns the thresholds and the floor below which history isn't cited; a finding citing several history items takes the weakest. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
 
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
 
@@ -232,7 +234,7 @@ public interface IRule
 }
 ```
 
-- The returned list may be in any order. Spec 018 sorts all findings with `FindingOrder` (§5.1). A rule must not depend on the order of `TestChanges`, `ChangedFiles` or `Results.Sessions`: the producers don't promise one.
+- The returned list may be in any order. Spec 018 sorts all findings with `FindingOrder` (§5.1). A rule must not depend on the order of `TestChanges` or `ChangedFiles`: the producers don't promise one. `Results` has a fixed order from Spec 023, whatever order the files came in.
 
 - Rules are listed in one place in `Xping.Cli` (Spec 018). No reflection, no plugins (Q26).
 - Rules return findings only. A rule that can't judge a test stays silent. The *why* goes in its spec's tests, not in output. The engine reports skipped rules and rule failures (Spec 018).
@@ -286,9 +288,14 @@ public sealed record TestChange(
     TestChangeKind Kind,          // unchanged | modified | renamed | moved | split | merged | added | deleted
     TestVersion? Old,             // absent for added
     TestVersion? New,             // absent for deleted
-    double? Similarity,           // when paired by body similarity
-    bool? ClassUnderTestChanged)  // Spec 018's flag (Q17); absent when unknown
+    TestPairing? PairedBy,        // fingerprint | name | body | containment; absent for added and deleted
+    double? Score,                // Dice or containment score, when PairedBy is body or containment
+    IReadOnlyList<TestVersion> AmbiguousWith, // added and deleted only (Spec 017 §4.3)
+    bool IsPrimary)               // the change a split's group finding goes on (Spec 017 §9)
 {
+    // Spec 018's class-under-test flag (Q17, Spec 018 §5.1); set after matching, absent when no guess.
+    public ClassUnderTestChange? ClassUnderTest { get; init; }
+
     // The subject version (§4.1): New, or Old for a deleted test.
     public TestVersion Subject { get; }
 }
@@ -305,23 +312,26 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 ```
 
 - `Side` says which version of the file the test is in, so a location and the shared-key check (§4.1) use the right path. `TestVersion` refuses a side the file doesn't have (base of an added file, head of a deleted one) and a test that isn't among that side's `Tests`.
-- `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head.
+- `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head. Spec 017 §9 adds the checks for `PairedBy`, `Score` and `AmbiguousWith`, and says what each means.
 - `FindingLocation.From(TestVersion)` builds a test's location: the test's span at `Path` on its side, with `headPath` set on a base location in a renamed file (§4.2).
-- Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`.
+- Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`. A rule that compares a split as a group reports on its `IsPrimary` change only, so one loss is one finding. "Paired" means every change with both `Old` and `New`, `split` and `merged` included.
 - The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 and XP008 look at tests whose body didn't change).
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
 - A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change for a test while a test file **of the same language** has a `notAnalyzed` head side, and no `added` change while one has a `notAnalyzed` base side. A test can't move across languages, so an unparsable Python file or an unsupported `go` file doesn't hide a C# deletion. A missed finding beats a false "test deleted" (XPD008 already says what wasn't analyzed).
-- An ambiguous pairing gives one `deleted` and one `added` (Spec 017).
-- Until Spec 017 ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
+- When one language has more candidate pairs than Spec 017's cap, its tests never appear either (XPD028, Spec 017 §8).
+- Ambiguous tests stay `deleted` and `added`, each listing in `AmbiguousWith` every test on the other side it was ambiguous with; there can be several (Spec 017 §4.3).
+- A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
+- Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
+- `ClassUnderTest` is `ClassUnderTestChange(Type, bool? Changed, Paths)`: the guessed class, whether a changed production file declares it (`null` when unknown, never read as `false`), and those files. Spec 018 §5 sets it; rules use it for wording only.
 
 ### 7.2 `TestRun` (owner: Spec 023)
 
 ```csharp
-public sealed record TestRun(IReadOnlyList<TestSession> Sessions);
+public sealed record TestRun(IReadOnlyList<TestSession> Sessions, IReadOnlyList<EnvironmentRun> Environments);
 ```
 
-- The sessions of this logical run: imported files and `capture` attempts. Spec 023 replaces this record with the assembled run.
-- Rules group executions by `identity.key` and read `attempt` for re-run evidence (Spec 001 §3.6).
+- The assembled run of Spec 023 §3: sessions merged per environment key, each test once per `(key, target, assembly)`, duplicates across files removed and attempts ordered and numbered across sessions.
+- Rules read `Environments[].Tests[].Attempts` for re-run evidence, in that order, never re-sorted. `Indistinct` attempts are not one test's retries (Spec 023 §5.5, §6.1).
 
 ### 7.3 `ChangedFile` (owner: Spec 011)
 
@@ -330,7 +340,7 @@ public sealed record ChangedFile(SourceFilePair File, FileRole Role);
 public enum FileRole { Test, Production, Snapshot, Pipeline, TestConfig, Build, Other }
 ```
 
-`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and `.xping.yml` (`analysis.*` globs). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths.
+`SourceFilePair` comes from Spec 003 §4. Spec 011 sets `Role` from its classification and the base side's `.xping.yml` (`analysis.*` globs, Spec 011 §6). XP010 reads the text of `Pipeline`, `TestConfig` and `Build` files. XP009 reads `Snapshot` paths. Text is loaded for `Pipeline`, `TestConfig` and `Build` files, and for `Test` and `Production` files in an analyzed language (Spec 011 §7.1). Any other file has `File.Omitted = NotNeeded`; a binary, too large or capped side has its text `null` and `File.Omitted`/`File.OmittedSides` set (Spec 011 §7.2).
 
 ### 7.4 `IBaselineSource` (owner: Specs 006, 025)
 
@@ -371,17 +381,17 @@ Diff findings are keyed by declaration, but history is stored under execution ke
 - `DeclarationKeys.Subject(TestFacts test)` in `Xping.Core/Rules`: the one declaration key a facts subject uses (§4.1), `fp:<fingerprint>` or else `fqn:<name>`. `TestSubject.From(TestChange)` and `FindingIds.ForTest` both call it.
 - `DeclarationKeys.Of(TestFacts test)` in `Xping.Core/Rules`. With a fingerprint it returns `[fp:<fingerprint>]`. Without one it returns `fqn:<name>` plus `fqn:<concrete>.<method>` for each of the facts' `concreteClasses`, ordinal and without duplicates, because an unfingerprinted inherited test's execution key uses the concrete class's run name. Every value is built with `IdentityKeys`, so escaping matches. A concrete class in another file isn't in the facts (Spec 003 §3.2), so its history isn't found: the rule just gets less evidence.
 
-XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 says how to combine them.
+XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 §6 combines the cases of one environment and target; environments and targets are never combined.
 
-The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles, runner slowdown) are Spec 025's pure functions over a `TestBaseline`, not fields here.
+The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles) are Spec 025's pure functions over a `TestBaseline` (`BaselineStatistics`), not fields here; so are the shared history evidence kinds `failureHistory`, `recentFailures` and `durationBaseline` (Spec 025 §8). The runner slowdown factor is Spec 024's `RunnerSlowdown` (§9 there), over the assembled run and these baselines.
 
-### 7.5 `PullRequestText` (owner: Spec 008)
+### 7.5 `PullRequestText` (owners: Spec 008 for title and description, Spec 011 for commit messages)
 
 ```csharp
 public sealed record PullRequestText(string? Title, string? Description, IReadOnlyList<string> CommitMessages);
 ```
 
-Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`.
+Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`. `CommitMessages` is oldest first, at most 250, merges left out, each at most 8 192 UTF-16 code units (Spec 011 §8).
 
 ### 7.6 `IFingerprintSearch` (owner: Spec 033)
 
@@ -406,7 +416,7 @@ The invariant for every rule: compare a context with no baselines against the sa
 
 What may differ: `message`, `historyConfidence`, and evidence with `source: history` or `verdict`. History can change wording and the verdict ("6 % flaky on main: re-run"). It can't add, remove, move or lower a finding. XP005's verdict changing is safe: XP005 is locked at `info` (Q20).
 
-`RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`):
+`RuleHarness` (in `tests/Xping.Core.Tests/Rules`, next to the rule tests: rules live in `Xping.Core`). Its well-formedness list lives in `Xping.Core/Rules/FindingChecks` (Spec 018 §3.5), so the engine checks every rule's output with the same list at run time:
 
 - `AssertHistoryInvariant(rule, inputs)` runs the rule with `Baselines = null` and with each of the adversarial sources below. The sources answer **any** query, so they need no list of keys: `Find` returns a baseline for every key, environment and target asked; `ForDeclaration` returns, for each declaration key `d`, baselines under `d`, `d#c1` and `d#c2`, in every environment key found in `inputs.Results` (the empty string for a session without an environment, §5) plus one unrelated environment, each without a target and with target `net8.0`. `Branch` is `main`.
   - `Empty`: no baseline for any query.
@@ -415,7 +425,7 @@ What may differ: `message`, `historyConfidence`, and evidence with `source: hist
   - `HalfFlaky`: every other run `flaky`.
   - `Extreme`: durations of `double.MaxValue`, counters at `int.MaxValue`, a window longer than `Runs`, `LastFailure` before `FirstSeen`.
   - `Random(seed)`: seeds 1, 2 and 3. Values come from a small generator in the harness (SplitMix64), not `System.Random`, so they don't change between .NET versions.
-- `AssertDeterministic(rule, inputs)` evaluates the rule on `inputs` and on three copies whose `TestChanges`, `ChangedFiles` and `Results.Sessions` lists are shuffled (seeds 1, 2, 3). After sorting with `FindingOrder`, every result must equal the first, evidence order included.
+- `AssertDeterministic(rule, inputs)` evaluates the rule on `inputs` and on three copies whose `TestChanges` and `ChangedFiles` lists are shuffled and whose `Results` is assembled again (`RunAssembler`, Spec 023 §6.1) from its sessions shuffled (seeds 1, 2, 3). After sorting with `FindingOrder`, every result must equal the first, evidence order included.
 - `AssertWellFormed(rule, inputs)` evaluates the rule and checks:
   - unique IDs;
   - each `ruleId` equals `rule.Descriptor.Id`;
@@ -442,7 +452,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | "Verdict text vs evidence data" | `message` + `evidence[].text` vs `evidence[].data`. |
 | Gating `medium` findings (XP004, Spec 031) | Never. A `medium` finding has ceiling `info`, and no config raises it (Spec 005 §6.7). A policy key can come later, additively, if teams ask. |
 | Finding order | Rules return findings in any order; `FindingOrder` (§5.1) sorts them. Rules must not depend on input order (§6.1, checked by §8). |
-| File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
+| File text in `ChangedFile` | Loaded up front by Spec 011, as `SourceFilePair` holds it, for the roles a stage reads (Spec 011 §7.1); other files carry `Omitted`. Spec 011 may make it lazy if the 30 s benchmark (Spec 038) needs it; the rule-facing shape doesn't change. |
 
 ## 10. Tests (`Xping.Core.Tests`)
 

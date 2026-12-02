@@ -8,7 +8,7 @@ namespace Xping.History.Tests.Size;
 /// <summary>
 /// The size generator of Spec 006 §12. The small scale runs with every test run; the full scale is a
 /// manual step (<c>dotnet test --project tests/Xping.History.Tests -- --filter-method "*TheFullSizeEstimate" --explicit only</c>)
-/// whose report goes to <c>artifacts/history-size.md</c> and into <c>docs/specs/decisions/spec-006-history-size.md</c>.
+/// whose report goes to <c>artifacts/history-size.md</c> and into Spec 006 §12.1.
 /// </summary>
 public sealed class HistorySizeTests
 {

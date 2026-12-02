@@ -31,11 +31,11 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Names | camelCase properties, camelCase enum values (as Spec 001). |
 | Unknown vs absent | Absent means the analyzer didn't produce it (not supported for this language, or not applicable). An explicit `unknown` exists only where "looked and couldn't tell" differs from "didn't look" (`valueOrigin.kind`). Never `""`, `0` or `null` as placeholders. |
 | `null` | Writers never write it; readers treat it as absent. |
-| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `literal`) is `true` or absent. |
+| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `cases`, `literal`) is `true` or absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
-| Order | Deterministic: files by path (ordinal), tests by `span.line` then `name`, list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
+| Order | Deterministic: files by path (ordinal), tests by `span.line`, then `name`, then span end (Spec 012 §8.4), list items that have a `span` by span start, then span end. Lists without one: `parameters` by role in the order §3.3 lists them, then value; `diagnostics` by code, then line, then message, then file; string lists (`concreteClasses`, `suppressions[].rules`) ordinal; `classUnderTest.from` in its fixed order (§3.5). The same input gives byte-identical JSON. |
 | Unknown properties | Readers ignore them. |
 | Closed and open sets | A **closed** enum (written `a \| b` below without "open set") read with an unknown value is absent. An **open set** (`language`, `framework`, mock `library`, timeout `source`, `matcher`) is a string kept as written, so a value this version doesn't know (`language: go` on an unsupported file) survives a round trip. |
 
@@ -49,11 +49,11 @@ fileFacts:      path, oldPath?, status, language, old?, new?, diagnostics[]
 side:           analysis, notAnalyzedReason?, tests[]
 ```
 
-- `status`: `added | modified | deleted | renamed | copied` (Spec 011's file status).
+- `status`: `added | modified | deleted | renamed` (Spec 011's file status; a copy is `added`, Spec 011 §5).
 - `language`: `csharp | java | python | javascript | typescript`. Open set: a new analyzer adds its value.
 - `old` is absent for an added file, `new` for a deleted one.
 - **`analysis: analyzed | notAnalyzed`**, per side. `notAnalyzedReason`: `parseError | fileCap | tooLarge | unsupportedLanguage | analyzerFailed`. A side that wasn't analyzed has no tests, and **the matcher must not read its tests as deleted or added**: the file's tests are unknown, so no rule fires on them. Each one gives XPD008 (§8).
-- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, the non-literal fingerprint diagnostic from Spec 012, XPD008 for a side that wasn't analyzed).
+- `diagnostics` hold analyzer diagnostics for the file (XPD007 from Spec 002, XPD026 for a non-literal fingerprint from Spec 012, XPD008 for a side that wasn't analyzed).
 - **Diagnostic JSON**: `Xping.Core/Diagnostics/Diagnostic` written as `{ code, severity, message, file?, line? }`, severity `info | warning | error`. In `fileFacts.diagnostics`, `file` is never written: it is the file's `path`. `changeSetFacts.diagnostics` holds diagnostics not tied to one file, and writes `file` when there is one.
 
 ### 3.2 Test facts
@@ -63,11 +63,11 @@ One entry per test **declaration** in one version of one file.
 | Field | Holds |
 |---|---|
 | `name` | The canonical name of the method where it is declared: Spec 002 §4 for .NET (`Namespace.Class.Method`, open generics in arity form), Spec 002 §4.5 for other languages (the run name as that language's JUnit reporters print it). The analyzer builds it with `TestNames.Build` or its language's equivalent; nothing here is language-specific. |
-| `concreteClasses` | For a test in an abstract or base class: the classes it runs on that are **declared in the same file**, each as the class part of a run name (`Acme.Tests.DerivedA`, closed generics as runners print them, `IntTests`; Spec 002 §4.3–§4.4), without the method. Spec 004's `DeclarationKeys` appends `.<method>` (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
-| `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, or not a literal (Spec 012). |
+| `concreteClasses` | For a test in an abstract or base class: the classes it runs on that are **declared in the same file**, each as the class part of a run name (`Acme.Tests.DerivedA`, `IntTests`; Spec 002 §4.3–§4.4; generic concrete classes are left out, since their run names carry type arguments the analyzer doesn't evaluate, Spec 012 §8.1), without the method. Spec 004's `DeclarationKeys` appends `.<method>` (the analyzer sees one file pair, §4). Absent when there are none. Cross-file resolution belongs to Spec 012's identity scan, which reads every test file; no diff rule needs it. |
+| `fingerprint` | The value after Spec 002 §6.1 and §6.2 (`FingerprintMarkers.Resolve`). Absent when missing, blank, in conflict with no native marker, when two native markers disagree, or when a native marker is not a plain literal (Spec 012 §6). |
 | `parameterized` | `true` when the test takes cases (theory, `TestCase`, `DataRow`, `parametrize`, `it.each`). Absent otherwise. |
 | `framework` | `xunit | nunit | mstest | junit4 | junit5 | pytest | unittest | jest | vitest | mocha`. Open set. |
-| `span` | The whole declaration, attributes and marker comments included. Findings without an assertion point here (Spec 036). |
+| `span` | The whole declaration, attributes and marker comments (`xping:fp`, `xping:ignore` in the comment block directly above) included; Spec 012 §8.1 for C#. Findings without an assertion point here (Spec 036). |
 | `disabled` | §3.8. Absent for a live test. |
 | `skip` | §3.7. Absent when the test isn't skipped. |
 | `assertions` | §3.3, in source order. |
@@ -90,8 +90,8 @@ expected:  fingerprint, literal?
 site:      swallowed?, inLoop?, viaHelper?
 ```
 
-- **`matcher`**: the row of the per-library table that recognized it (Spec 013): `<library>:<member or chain>`, e.g. `xunit:Assert.Equal`, `fluentassertions:Should().BeApproximately`, `moq:Verify`, `jest:toBe`. Spec 065 reports precision per row from it.
-- **`level`** (Q9): `trivial | shape | bounded | exact`, ordered, compared only between assertions on the same subject. **Absent `matcher` and `level` means unrecognized**: the call looked like an assertion (Spec 013 says when) but no table row matched. It counts for "assertions removed" and is never compared by level.
+- **`matcher`**: the row of the per-library table that recognized it (Spec 013): `<library>:<member or chain>`, e.g. `xunit:Assert.Equal`, `xunit:Assert.Equal(tolerance)`, `fluentassertions:Should().BeApproximately`, `moq:Verify(Times.Exactly)`, `jest:toBe`; a qualifier in parentheses tells apart rows that share a member (Spec 013 §5.4). Spec 065 reports precision per row from it.
+- **`level`** (Q9): `trivial | shape | bounded | exact`, ordered, compared only between assertions on the same subject. Spec 013 §7 holds the level rules every language follows (negative checks, `Exception` throws, not-empty and at-least-once spellings). **Absent `matcher` and `level` means unrecognized**: the call looked like an assertion (Spec 013 says when) but no table row matched. It counts for "assertions removed" and is never compared by level.
 - **`subject`**: what the assertion checks, so two versions can be compared.
   - `root` is the checked expression, normalized: whitespace and comments removed, `this.`/`self.` dropped, local names **kept** (two versions that rename a local are not comparable; unclear means not comparable).
   - `aspect`: `value | count | throws | calls`. **A count is an aspect of its collection, not a subject of its own**: `Assert.Equal(3, items.Count)`, `items.Length`, `items.Count()`, `Assert.Single(items)`, `Assert.NotEmpty(items)` and `expect(items).toHaveLength(3)` all have root `items`, aspect `count`. So Q9's "count → not empty" compares on one subject.
@@ -100,17 +100,17 @@ site:      swallowed?, inLoop?, viaHelper?
   - Absent when the analyzer can't tell; such an assertion still counts.
 - **`parameters`**: numeric parameters as JSON numbers, with a `role` that says which way is looser (§6.2): `tolerance` (`BeApproximately(x, 0.5)`, `Assert.Equal(a, b, tolerance: 0.001)`), `precision` (decimal places), `exactCount` (`Times.Exactly(2)`, `Times.Once` = 1), `minCount` (`Times.AtLeast(n)`, `AtLeastOnce` = 1), `maxCount`, `lowerBound`, `upperBound` (`Assert.InRange(x, 1, 10)`, `toBeGreaterThan(0)`, the boolean comparisons above).
 - **`expected`**: the expected value, for XP009 (Q17). `fingerprint` is the normalized expression: numeric literals through §6.3; string and char literals by their **decoded value** in one canonical form (§6.4), so `'abc'`, `"abc"` and `@"abc"` agree; any other expression as its tokens, comments and whitespace dropped, **local names kept** (as in `subject.root`), joined with one space. Not the body's `$` placeholders: an unrelated local added elsewhere in the test must not change it. `literal` is `true` when the expression is a single literal (XP009 shows old and new values only then). The raw text for messages is the assertion's `text`. Absent when the matcher has no expected argument.
-- **`valueOrigin`** (Q10), where the subject's value comes from, inside the test method only (Spec 016):
-  - `{ kind: mockReturn, mock }`: a configured return of the mock held in variable `mock`;
-  - `{ kind: realCall }`: a call on a real object;
+- **`valueOrigin`** (Q10), where the subject's value comes from, inside the test method and the same-file helpers it calls, one level (Spec 016 §3, §8):
+  - `{ kind: mockReturn, mock }`: a member of the mock held in variable `mock` that the test configures with a setup (§3.4);
+  - `{ kind: realCall }`: a call or construction whose value isn't traced to a mock's handle or setup (a mock passed in as a dependency doesn't count);
   - `{ kind: literal }`;
   - `{ kind: unknown }`: looked, couldn't tell.
-  - Absent: not computed (an analyzer without Spec 016's data flow).
+  - Absent: not computed (an analyzer without Spec 016's data flow), and always for an assertion without a subject or with aspect `throws` or `calls` (Spec 016 §8.1). An analyzer with the data flow writes one for every `value` and `count` subject.
 - **`site`** (absent when none of these apply):
   - `swallowed: true` when a `catch` around it catches the assertion's exception (or everything) and doesn't rethrow. A weakening in itself (XP001).
   - `inLoop: true` inside a loop. Counted once.
-  - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count.
-- **`helperCalls[] { name, span }`**: calls from the test to a method **not declared in this file** whose name marks it as a possible assertion helper (Spec 013 owns the list per language, e.g. a name starting with `Assert`, `Verify`, `Expect`, `Check` or `Ensure`). The analyzer can't see into them (§4). A new helper call on the new side tells XP001 that missing assertions may have moved there: the rule treats the count as unknown and doesn't report "assertions removed" (Spec 028).
+  - `viaHelper`: the name of a helper method in the same file that holds this assertion. A helper's assertions appear **once per call site** in the calling test, each with `viaHelper`, so moving assertions into a helper (Spec 028) keeps the count. Their `subject`, `expected` and parameters are written in the caller's terms: each helper parameter is replaced by the call's argument (Spec 013 §12.2).
+- **`helperCalls[] { name, span }`**: calls from the test to a method **not declared in this file** whose name marks it as a possible assertion helper (Spec 013 owns the list per language; for C#, §12.3 there: a name starting with the word `Assert`, `Verify`, `Expect`, `Check`, `Ensure` or `Should`), and calls to a helper **in this file** that may assert but that the analyzer doesn't follow (deeper than one level, or one of several overloads; Spec 013 §12.1). The analyzer doesn't look into them (§4). A new helper call on the new side tells XP001 that missing assertions may have moved there: the rule treats the count as unknown and doesn't report "assertions removed" (Spec 028).
 
 ### 3.4 Mocks
 
@@ -119,10 +119,11 @@ mock:  variable, library, type, partial?, setups[], span, text
 setup: member, returns?, span
 ```
 
+- One entry per mock the test creates and holds in a variable (an inline mock with no variable is not written, Spec 016 §5.1), and per mock held in a member or parameter the test uses, read from its declaration only (Spec 016 §5.3). `variable` is the local, member or parameter name.
 - `library`: `moq | nsubstitute | fakeiteasy | jest | unittest.mock | mockito`. Open set.
-- `type`: the mocked type as written, namespace and `global::` dropped, generic arguments kept (`IFeeCalculator`, `IRepository<Order>`). Matching against a construction is exact, with an optional `I` prefix (Q10, Spec 016); never a substring.
+- `type`: the mocked type as written, namespace and `global::` dropped, generic arguments kept (`IFeeCalculator`, `IRepository<Order>`). Matching against a construction is exact, with an optional `I` prefix, never a substring: `TypeNames.Matches` (Q10, Spec 016 §9.5).
 - `partial: true` for `CallBase = true`, `Substitute.ForPartsOf<T>()`, `jest.spyOn` on a real object.
-- `setups[].member`: the configured member (`Calculate`). `returns`: the configured return as an `expected` object (§3.3), absent when it isn't configured or can't be read.
+- `setups[].member`: the configured member (`Calculate`). A setup that makes the member run the real code (Moq `.CallBase()`) is not a setup; it makes the mock `partial`. `returns`: the configured return as an `expected` object (§3.3), absent when it isn't configured or can't be read.
 
 ### 3.5 Constructions and class under test
 
@@ -131,43 +132,46 @@ construction:   type, variable?, via, span
 classUnderTest: type, confidence, from[]
 ```
 
-- `via`: `new` (`new FeeCalculator(...)`) or `factory` (`fixture.Create<FeeCalculator>()`). `variable` is the variable that holds it, when there is one.
-- `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
+- `via`: `new` (`new FeeCalculator(...)`), `factory` (`fixture.Create<FeeCalculator>()`) or `declared` (a local, parameter or member named like the system under test, `_sut`, with a declared type; Spec 016 §7.3). `variable` is the variable that holds it, when there is one. Constructions held in members the test uses count, as mocks do.
+- `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. The rules (candidates, acting calls, ties) are Spec 016 §9. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
 
 ### 3.6 Timeouts
 
 ```
-timeout: source, value, span, text
+timeout: source, value, subject?, span, text
 value:   { kind: declared, ms } | { kind: infinite } | { kind: unresolved }
 ```
 
-- `source`: `frameworkAttribute | cancellationToken | waitAsync | delayRace | elapsedAssertion`. Open set.
+- `source`: `frameworkAttribute | cancellationToken | waitAsync | wait | delayRace | elapsedAssertion | polling`. Open set. `wait` is a blocking wait with a limit (`WaitOne(1000)`), `polling` a retry limit (NUnit `.After`); Spec 014 owns the C# patterns.
+- `subject`: for an `elapsedAssertion` read from an assertion's upper bound, the elapsed operand's root (normalized as an assertion's `subject.root`), so XP001 can leave that bound to XP002 (Spec 014 §8.4). Absent otherwise.
 - `ms` is a JSON number of milliseconds (`TimeSpan.FromSeconds(2)` → `2000`).
-- `infinite`: the code sets an explicit unbounded limit (`Timeout.Infinite`, `Timeout.InfiniteTimeSpan`).
+- `infinite`: the code sets an explicit unbounded limit. Which values mean that depends on the API (`Timeout.Infinite` to a `CancellationTokenSource`, `Timeout = 0` on xUnit's `Fact`); Spec 014 §5.4 has the C# rules.
 - `unresolved`: a limit is set but its value couldn't be folded (a constant from another file, config). XP002 never compares it.
 - **No timeout is an empty list.** "Timeout removed" is the rule's view: old version has one, new has none. That settles Spec 014's open question.
 
 ### 3.7 Skip
 
 ```
-skip: how?, conditional?, reason?, span
+skip: how?, conditional?, cases?, reason?, span
 ```
 
 `how` is optional only so that a value this version doesn't know reads as absent (§5) while the test stays skipped; writers always write it. The same holds for `disabled.how` (§3.8) and `subject.aspect` (§3.3).
 
-- `how`: `attribute` (`[Fact(Skip = …)]`, `[Ignore]`, `@Disabled`, `pytest.mark.skip`, `it.skip`), `explicit` (NUnit `[Explicit]`), `runtime` (`Assert.Skip`, `pytest.skip()`), `inconclusive` (`Assert.Inconclusive`).
-- `conditional: true` when it depends on a condition (`SkipWhen`, `skipif`, `Assume`).
+- `how`: `attribute` (`[Fact(Skip = …)]`, `[Ignore]`, `@Disabled`, `pytest.mark.skip`, `it.skip`), `explicit` (NUnit `[Explicit]`, xUnit v3 `Explicit = true`), `runtime` (`Assert.Skip`, `pytest.skip()`), `inconclusive` (`Assert.Inconclusive`).
+- `conditional: true` when it depends on a condition (`SkipWhen`, `skipif`, `Assume`, a skip call under an `if`).
+- `cases: true` when only some cases of a parameterized test are skipped (a skip on a data attribute: `[InlineData(…, Skip = …)]`, `[TestCase(…, Ignore = …)]`, `pytest.param(…, marks=skip)`). Written only when no skip applies to the whole test.
 - `reason`: verbatim, untrimmed except for the language's own quoting. XP003 matches flakiness keywords in it (Q28).
+- One `skip` per test. When several apply, the analyzer writes one: whole-test unconditional first, then whole-test conditional, then case skips; source order within each (Spec 015 §8).
 
 ### 3.8 Disabled tests
 
-A test that stopped being a test but is still in the file. It has `disabled { how? }` and whatever facts the analyzer could still read (usually `name` and `body`, so the matcher can pair it).
+A test that stopped being a test but is still in the file. It has `disabled { how? }`, `name`, `span`, and the facts that help pair and suppress it when the analyzer can read them: `fingerprint`, `suppressions`, `body` (Spec 015 §10.1). No other field: empty lists are absent (§2), so a disabled test's missing assertions would read as "none". **Only XP003 reads a disabled test**; every other rule ignores every disabled test, paired or not (no XP008 for a commented-out WIP test). A disabled declaration with the same `name` as a live test on the same side is not written.
 
 | `how` | When |
 |---|---|
 | `commentedOut` | A comment block that parses as a test declaration. |
-| `preprocessor` | A test declaration inside a region compiled out (`#if false`, an undefined symbol the analyzer knows is never defined). |
-| `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. |
+| `preprocessor` | A test declaration inside a region whose condition is false under every symbol assignment (`#if false`, `#if A && !A`; Spec 012 §3.2). |
+| `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. Also a test whose class lost a marker the framework needs to run it (MSTest's `[TestClass]`; Spec 015 §10.4). |
 
 `attributeRemoved` is the one fact that needs the other version: the analyzer gets the file pair (§4) for this reason. Everything else is read from one side.
 
@@ -189,14 +193,14 @@ public sealed record SourceFilePair(
     string? OldText, string? NewText);
 ```
 
-- **One file pair per call**, so the caller can run files in parallel, apply the file cap (Q24) and time each one. The caller assembles `ChangeSetFacts` and orders it (§2).
-- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these.
+- **One file pair per call**, so the caller can run files in parallel and time each one. The change set applies the file cap (Q24, Spec 011 §7.3) through `Omitted`. The caller assembles `ChangeSetFacts` and orders it (§2).
+- `SourceFilePair` is defined here so analyzers can be built before the change set exists. Spec 011 produces it from its change set; it may add fields, not remove these. Spec 011 §7.2 adds `ContentOmitted? Omitted` (`notNeeded | binary | tooLarge | fileCap`) and `OmittedSides` (`old | new | both`): the omitted side's text is `null` and `Status` says which sides exist. `StaticAnalysis.ForOmitted`, which `Run` calls first, makes the omitted side(s) `notAnalyzed` (`tooLarge` → `tooLarge`, `fileCap` → `fileCap`, `binary` → `parseError`, `notNeeded` → `unsupportedLanguage`).
 - An analyzer that throws for one file: the caller records that side as `notAnalyzed`/`analyzerFailed` with XPD008 and goes on (as Spec 018 isolates rules). The exception is an `OperationCanceledException` for the caller's own token: it propagates and the run stops. `StaticAnalysis.Run(analyzer, file, token)` does exactly this, so every caller isolates files the same way; `StaticAnalysis.NotAnalyzed(file, reason)` builds a file whose sides weren't analyzed (no old side for an added file, no new side for a deleted one), with one XPD008 per side.
 - Analyzers receive test files only (Spec 011 classifies). Production files are never analyzed.
 
 ## 5. JSON form and version
 
-- `factsVersion` is an integer, `1`. **Internal**: no file in `schema/`, no compatibility promise. Any change that renames, removes or changes the meaning of a field bumps it and regenerates every fixture in the same PR. Adding an optional field doesn't.
+- `factsVersion` is an integer, `1`. **Internal**: no file in `schema/`, no compatibility promise. Any change that renames, removes or changes the meaning of a field bumps it and regenerates every fixture in the same PR. Adding an optional field doesn't. Neither does making a field's meaning precise before any analyzer writes it: until then the only files are the hand-written fixtures, corrected in the same change (Spec 016 §13).
 - `FactsJson` (System.Text.Json) reads and writes the form of §2, in canonical form: fixed property order (the order this spec lists them), no nulls, no empty lists or `false`, the §2 ordering, two-space indent, `\n` line ends and a trailing newline, and no `\uXXXX` escaping of printable characters in the Basic Multilingual Plane (facts quote source). A character outside it (an emoji) is written as an escaped surrogate pair (`\uD83C\uDF89` for 🎉, uppercase hex), as System.Text.Json's encoders do; that is still deterministic. A file whose `factsVersion` isn't the current one is refused with a `NotSupportedException` naming both versions (tooling, not users, reads these files). The writer refuses a `notAnalyzed` side with tests; the reader drops them.
 - **An unknown closed enum value** (§2) is dropped from where it is optional (`level`, `notAnalyzedReason`, `subject.aspect`, `skip.how`, `disabled.how`, an item of `classUnderTest.from`). Where the value is required, what happens to its owner is chosen so no rule fires on a guess: an unknown `analysis` reads as `notAnalyzed` (its tests are dropped); an unknown timeout value `kind` reads as `unresolved` (dropping the timeout would read as "timeout removed"); a file with an unknown `status`, a parameter with an unknown `role`, a construction with an unknown `via`, a diagnostic with an unknown `severity` are dropped; a `valueOrigin` with an unknown `kind` and a `classUnderTest` with an unknown `confidence` are absent.
 - Facts **never leave the machine** on their own: history doesn't store them (Spec 006), batch mode writes them locally (Spec 027). Reporters may quote `text` and `reason` in PR comments; that is the repo's own source, posted on its own PR, escaped by the reporter (Spec 030).
@@ -210,6 +214,8 @@ public sealed record SourceFilePair(
 **`BodyHash.Of(tokens)`**: SHA-256 over the UTF-8 of the tokens, each written `<length in UTF-16 code units>:<token>` so no token runs into the next; first 16 lowercase hex characters (as Spec 001's signature). Equal hash means equal body.
 
 **`BodySimilarity.Score(a, b)`**: Dice score of the **sets** of 4-token shingles (overlapping runs of four consecutive tokens): `2·|A∩B| / (|A| + |B|)`, from 0 to 1. A body of 1–3 tokens is one shingle of all its tokens. A body with no tokens scores 0 against anything (nothing to pair on). Symmetric. Spec 017 owns the thresholds (0.8, 0.1 lead).
+
+**`BodySimilarity.Containment(a, b)`** and **`BodySimilarity.Coverage(a, bs)`** (added by Spec 017 for split and merge, §2 and §13 there, with an exact-fraction form of all three for its threshold checks): `|A∩B| / |A|`, and `|A ∩ ⋃Bᵢ| / |A|` over the same shingle sets; 0 when `a` has no tokens. Not symmetric.
 
 ### 6.2 Numeric parameter direction
 
@@ -261,7 +267,7 @@ public void Refunds() { … }
 |---|---|---|---|
 | XPD008 | `FileNotAnalyzed` | warning | One side of a test file wasn't analyzed (§3.1). Names the file, the side and the reason. Its tests get no findings. |
 
-Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is allocated by Spec 012.
+Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD005–XPD007 belong to Spec 002; the non-literal fingerprint diagnostic is XPD026, Spec 012's.
 
 ## 9. Fixtures (`samples/facts/`)
 
@@ -287,7 +293,7 @@ What the hand-written spans cover, for Specs 012–016 to keep or correct: a tes
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
-| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted, renamed and copied files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; a `go` file kept as `unsupportedLanguage`. | — |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; a case skip (`cases`); every parameter role; every `valueOrigin.kind`; `via: factory` and `declared` (Spec 016 §11.2); every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.
@@ -334,7 +340,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 12. Open questions and risks
 
-- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures; a correction that changes a field's meaning bumps `factsVersion`.
+- **Hand-written facts may not match what an analyzer can produce.** Spans, subjects and tokens written by hand are a guess at Spec 013–016 output. Those specs correct the fixtures (Spec 013 §14.2 and Spec 016 §11.2 list their corrections; the Jest fixture's not-empty check is Spec 074's); a correction that changes a field's meaning bumps `factsVersion`, unless no analyzer has written that field yet (§5).
 - **Subject roots keep local names**, so a refactor that renames the asserted local makes the old and new assertions not comparable; XP001 falls back to counting (Spec 028). Chosen over normalizing locals in roots, which would compare `a` in one test with `b` in another.
 - **Helper calls are found by name** (§3.3). A cross-file helper with another name (`AssertRefund` vs `RefundLooksRight`) still reads as "assertions removed". The analyzer sees one file pair, so following calls into other files would mean a repo-wide index; Spec 013 can widen the name list instead.
 - **The count aspect is a fixed list** (`Count`, `Length`, `Count()`, `LongCount()`, `length`, `len(x)`, `size()`): a custom collection property isn't folded and stays its own root. Spec 013 owns the list per language.

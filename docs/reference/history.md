@@ -59,7 +59,7 @@ The list is fixed in code (`Xping.History.Projection.SecretRedaction`). New patt
 
 ## Size
 
-Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](../specs/decisions/spec-006-history-size.md)):
+Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](../specs/foundations/006-history-format.md#121-measured)):
 
 | What | Size |
 |---|---|

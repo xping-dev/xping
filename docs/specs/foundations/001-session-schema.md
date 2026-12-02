@@ -19,7 +19,7 @@ A session is one producer's record of one test run: one input file, one SDK run,
 - that nothing from the pilot SDK is read (§6);
 - the `IEvidenceImporter` contract and the first diagnostic codes.
 
-Three values are **stored, never recomputed when read**: the identity key, the environment key and the failure signature. The raw inputs may be gone (history keeps no text), may not be recomputable (`--env` override), and history is grouped by these values.
+Three values are **stored, never recomputed when read**: the identity key, the environment key and the failure signature. The raw inputs may be gone (history keeps no text), may not be recomputable (an `--env` leg comes from the command line), and history is grouped by these values.
 
 ## 2. Conventions
 
@@ -42,7 +42,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 |---|---|---|---|
 | `schemaVersion` | string `"major.minor"` | yes | `"1.0"`. See §5. Written first. |
 | `producer` | object | yes | `{ name, version }`. Names: `xping-sdk-dotnet`, `xping-import-junit`, `xping-import-trx`, `xping-session` (this library's default). |
-| `sessionId` | string (uuid) | yes | When the input has none (most JUnit files), derived deterministically (§7). Never random at import. |
+| `sessionId` | string (uuid) | yes | Importers of JUnit and TRX derive it deterministically (§7); TRX's own `TestRun id` is not read (Spec 021 §9). The session importer keeps the file's (Spec 022 §5). Never random at import. |
 | `startedAt` | timestamp | | Absent when the input doesn't say (JUnit without a `timestamp`). Never the import time. |
 | `endedAt` | timestamp | | |
 | `state` | enum | yes | `complete` or `partial` (the run stopped early: crash, cancel, killed shard). |
@@ -52,7 +52,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 
 ### 3.2 `run`
 
-Where the session came from in CI. Filled from `ProviderContext` (Spec 008). The CLI's values win over the file's.
+Where the session came from in CI. Filled from `ProviderContext` (Spec 008). The CLI's values win over the file's. (Not so for `environment`: a file's environment wins whole, Spec 008 §9.)
 
 | Property | Type | Req. | Notes |
 |---|---|---|---|
@@ -70,14 +70,14 @@ No job fields: the job is part of the environment.
 
 | Property | Type | Req. | Notes |
 |---|---|---|---|
-| `key` | string | yes | Opaque here. Built by Spec 024. Until 024 lands: `<os>-<arch>/<job.name>[<job.matrixLeg>]`, parts omitted when absent or unknown to this version; `default` when no part is known. Never empty. The parts are not escaped (job `a[b]` keys like job `a`, leg `b`); Spec 024 fixes that. |
-| `keySource` | enum | yes | `auto` or `override` (`--env`; no config key, Spec 005 §6.7). |
-| `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key. |
+| `key` | string | yes | Opaque to readers. Built once by `EnvironmentKey.Build` (Spec 024 §6: labelled, escaped segments, e.g. `linux-x64/image:ubuntu24/job:ci.yml:test`), or with the leg `--env` names (§7 there); `default` when no part is known. Never empty, never rebuilt. |
+| `keySource` | enum | yes | `auto`, or `override` when `--env` set the matrix leg (Spec 024 §7; no config key, Spec 005 §6.7). |
+| `runnerClass` | object | | `{ os, arch, image, pool, tags }`. Part of the key, except `tags` (information only, Spec 024 §4.2). |
 | `runnerClass.os` | enum | | `linux`, `windows`, `macos`. |
 | `runnerClass.arch` | enum | | `x64`, `x86`, `arm64`, `arm`. |
 | `runnerClass.image` | string | | Hosted image, e.g. `ubuntu24` (GitHub `ImageOS`). |
 | `runnerClass.pool` | string | | ADO agent pool. |
-| `runnerClass.tags` | string[] | | GitLab runner tags, sorted ordinal. |
+| `runnerClass.tags` | string[] | | GitLab runner tags, sorted ordinal, duplicates and blanks dropped (Spec 024 §4.2). |
 | `job` | object | | `{ name, matrixLeg }`. Part of the key. |
 | `runner` | object | | `{ name, type, cpuCount }`. Information only, not part of the key (Q4). |
 | `runner.name` | string | | **Sensitive.** |
@@ -93,7 +93,7 @@ One run of one test. A retried test appears once per attempt.
 | `identity` | object | yes | §3.5. |
 | `target` | string | | Build target of the test binary when one job runs a project for several targets (`net8.0`). Language-neutral and optional: a Python matrix varies the interpreter per job leg instead. |
 | `attempt` | object | yes | §3.6. |
-| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`. |
+| `outcome` | enum | yes | `passed`, `failed`, `skipped`, `inconclusive`, `notExecuted`, `timeout`. JUnit `error` maps to `failed`; TRX `NotExecuted` (how both .NET hosts write a skipped test) maps to `skipped` (Spec 021 §6.1). |
 | `durationMs` | number | | |
 | `startedAt` | timestamp | | End time is `startedAt + durationMs`. |
 | `timeoutBudget` | object | | `{ kind: "declared", ms }` or `{ kind: "infinite" }`. Absent: unknown. |
@@ -128,7 +128,7 @@ All values are opaque strings here. Spec 002 defines how `key`, `keyKind`, `case
 
 - SDK-observed retries are `frameworkRetry`; `producer` says who saw them.
 - `xpingRerun` always means the failed tests ran apart from the rest, so XP005 can say "order-dependent".
-- A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. XP005 orders evidence by `run.runAttempt` → `origin` → `number`.
+- A CI-level re-run is not an origin. It is a new job, recorded in `run.runAttempt`. Evidence is ordered by `run.runAttempt` → session → `origin` → `number`, and numbered across a job's sessions, by Spec 023 §5.6.
 
 ### 3.7 `failure`
 
@@ -230,10 +230,10 @@ public sealed record ImportContext(RunContext? Run, SessionEnvironment Environme
 public sealed record ImportResult(IReadOnlyList<TestSession> Sessions, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
-- **Stamping, field by field** (`SessionStamping`): for `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). Nested objects (`pullRequest`, `runnerClass`, `job`, `runner`) merge the same way, but only when both sides describe the same thing: the same PR number, runner OS, job name or runner name, or that field missing on one side. Otherwise the context's object is taken whole, so a merge never builds a key for a job that never ran. `Run` is null in local runs, so the file's `run`, if any, is kept. An `override` key is kept as it is: the context's (`--env`) first, else the file's (an SDK configured with one). A blank override is no override; the key is built. Otherwise `keySource` is `auto` and `environment.key` is rebuilt from the merged parts. The interim key rule (§3.3) is `EnvironmentKey` in `Xping.Session`, so the SDK builds the same key.
+- **Stamping, field by field** (`SessionStamping`). *Changed by Spec 008 §9: a file's `environment` wins whole, the context's is used only when the file has none, and `--env` sets only the leg and the key; the field-by-field rule below now applies to `run` only.* For `run` and `environment`, each property the context has wins; each property only the file has is kept (e.g. an SDK-recorded `runner.cpuCount`). Nested objects (`pullRequest`, `runnerClass`, `job`, `runner`) merge the same way, but only when both sides describe the same thing: the same PR number, runner OS, job name or runner name, or that field missing on one side. Otherwise the context's object is taken whole, so a merge never builds a key for a job that never ran. `Run` is null in local runs, so the file's `run`, if any, is kept. *Changed by Spec 024: a stored key is never rebuilt. A context environment is built with its key by `EnvironmentCapture.Build`; `--env` goes through `EnvironmentKey.WithOverride`, which sets the leg and builds the key from that environment's parts (`keySource: override`), on the context's environment and on files written in the same job (Spec 024 §7). In CI a file environment without a job is replaced by the context's (Spec 024 §7.1). A blank `--env` is no override.* Both live in `Xping.Session`, so the SDK builds the same key.
 - **Pure mapping.** Identity keys come from the Session identity builder and signatures from the Session signature builder, so every importer produces the same values. Importers never read environment variables.
-- **`RepositoryRoot`** is the checkout root (the git work tree), used only for path normalization in signatures (§4 step 3.3). The SDK passes its own `RepositoryRoot` lookup.
-- **Deterministic.** The same file and context always give the same sessions. A missing `sessionId` (`SessionIds.Derive`) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after the key rule (an override as it is), since an `auto` key passed in may not be built yet. Two matrix legs or shards with byte-identical files still get different ids. A missing `startedAt` stays absent.
+- **`RepositoryRoot`** is the checkout root (the git work tree), used for path normalization in signatures (§4 step 3.3) and, by importers that read a test's file path, to make `identity.source.file` repo-relative (Spec 020 §5.4). The SDK passes its own `RepositoryRoot` lookup.
+- **Deterministic.** The same file and context always give the same sessions. A `sessionId` the importer derives (`SessionIds.Derive`; JUnit and TRX always, Spec 021 §9) is a UUIDv5 in the namespace `cfa6ccb7-1d86-4bc5-9c7f-ff6b6263deeb` over the UTF-8 name made of five fields, each written `<length in UTF-16 code units>:<value>` so no value runs into the next: the SHA-256 of the file's bytes (lowercase hex), the session's index, `run.runId`, `run.runAttempt` and `environment.key`. Absent values are empty, all from the context. The key is the context's after `--env` is applied (Spec 024 §7). Two matrix legs with different keys and byte-identical files still get different ids. Legs or shards that share a key (shards always, Spec 024; GitHub legs without `--env`) get one id for byte-identical files; Spec 023 §5.1 keeps both when their runner names differ. A missing `startedAt` stays absent.
 - **One session per producer invocation:** one per input file (one per `capture` attempt, since each attempt writes its own file). Spec 023 assembles the logical run.
 - **Errors are diagnostics.** An unknown format, a truncated file or a newer major gives no sessions and an `error` diagnostic. A bad execution is skipped with a `warning`. Exceptions are only for bugs and cancellation. `ImportDiagnostics` holds one wording per code and maps input exceptions (malformed JSON or XML, a missing or unreadable file, a newer major) to their diagnostic; anything else is rethrown. The command maps an `error` on an input to exit code 2 (`ImportResult.HasErrors`).
 - Stryker (Spec 068) is not covered; it gets its own contract.
@@ -253,7 +253,7 @@ public enum DiagnosticSeverity { Info, Warning, Error }
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD001 | `InputFormatUnknown` | error | No importer can read the file. |
+| XPD001 | `InputFormatUnknown` | error | No importer can read the file, or the importer called doesn't read its format (a wrong root, Spec 020 §12). |
 | XPD002 | `InputUnreadable` | error | Malformed or truncated XML/JSON, or an invalid `schemaVersion`. |
 | XPD003 | `SchemaVersionUnsupported` | error | The file's major version is newer than this Xping. The message names both versions. |
 | XPD004 | `ExecutionSkipped` | warning | One execution is unusable (e.g. no test name). The rest of the file is read. |
