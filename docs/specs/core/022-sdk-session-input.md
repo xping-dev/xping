@@ -1,7 +1,7 @@
 ---
 spec: "022"
 status: ready
-depends_on: ["001", "002"]
+depends_on: ["001", "002", "008"]
 ---
 
 # Spec 022: SDK Session Input & Local Store Discovery
@@ -117,12 +117,14 @@ In this order; the first that applies wins:
 
 1. **`XPING_LOCAL_STORE` set and not blank:** `LocalStorePathResolver.ResolveExplicit` (a relative value is anchored as the SDK anchors it). Its `sessions/` directory, whether it exists or not: a named store that is missing is not replaced by a guess.
 2. **The repository's store:** `<root>/.xping/sessions`, where `<root>` is `RepositoryRoot.Find(startDirectory)`, when that directory exists.
-3. **The profile fallback** the SDK used when the checkout was read-only: `LocalStorePathResolver.ProfileFallback(<root>)`'s `sessions/`, when it exists.
+3. **The profile fallback** the SDK used when the checkout was read-only or had no root: `LocalStorePathResolver.ProfileFallback(key)`'s `sessions/`, when it exists. `key` is chosen as `Resolve` chooses it: `<root>`, else the nearest directory with a project file (`*.csproj`, `*.fsproj`, `*.vbproj`), else `startDirectory`. Without a root, the CLI finds the SDK's folder only when it runs from the test project's directory; otherwise `XPING_LOCAL_STORE` names it.
 4. Otherwise `null`: no store. What a command does without results is its own (Specs 038, 039).
 
-`startDirectory` is the command's working directory. `Find` never creates a directory and never probes for write access, unlike `LocalStorePathResolver.Resolve`, which the SDK calls before writing. A new `LocalStorePathResolver.ResolveForRead(startDirectory, explicitStore)` implements steps 1–3 and shares the fallback key with `Resolve`, so the CLI computes the same hashed folder the SDK wrote to.
+`startDirectory` is the command's target directory: `--directory`, else the working directory. `Find` never creates a directory and never probes for write access, unlike `LocalStorePathResolver.Resolve`, which the SDK calls before writing. A new `LocalStorePathResolver.ResolveForRead(startDirectory, explicitStore)` implements steps 1–3 and shares the fallback key with `Resolve`, so the CLI computes the same hashed folder the SDK wrote to.
 
 **The SDK and the CLI must agree on `<root>`.** Today `RepositoryRoot.Find` takes the nearest directory with `.git`, `*.sln` or `*.slnx`. A solution file below the repository root (`src/Shop.sln`) then makes the SDK write to `src/.xping`, where the CLI, started at the root, never looks. Changed: **the nearest `.git` (directory or file) wins over any solution file.** A `*.sln` or `*.slnx` counts only when no `.git` is found on the whole walk. The nearest `.git` still wins over an enclosing one, so a submodule keeps its own store (`RepositoryRootTests.TheNearestMarkerWinsOverAnEnclosingOne`). The SDK picks this up through `Xping.Session` (Spec 061).
+
+The change also moves the root `SourceLocationLookup` makes `identity.source.file` relative to: under `src/Shop.sln`, `Shop/CartTests.cs` becomes `src/Shop/CartTests.cs`. That is what Spec 001 §3.5 asks for (repo-relative) and what JUnit and TRX imports give (they use the git work tree root). .NET signatures are unaffected: `dotnet` frames carry no paths (Spec 001 §4). A tree inside a larger repository (a home directory tracked by `~/.git`) now resolves to that repository's root, as `git` itself does.
 
 ## 7. Selecting the current run (`SessionStoreReader.SelectAsync`)
 
@@ -130,37 +132,40 @@ A store keeps up to 50 runs per test assembly for 30 days (`LocalStoreOptions`).
 
 For every file read:
 
-- Unreadable (any XPD002 or XPD003 case of §4.2) → one XPD033 warning naming the file and the reason. Not an error: a damaged file in a cache the SDK manages must not block a check. The walk goes on.
+- Unreadable (any XPD002 or XPD003 case of §4.2) → one XPD033 warning naming the file and the reason. Not an error: a damaged file in a cache the SDK manages must not block a check. It never starts, joins or breaks a run (§7.2); its name time is ignored.
 - No executions → skipped silently, as the store's own reads do. It neither starts nor breaks the run.
 - XPD004s of a selected session are kept; those of a session not selected are dropped with it.
+
+A sessions directory that doesn't exist (a named store not written yet) gives an empty selection with no diagnostic; the command reports that it has no results. A directory that can't be listed (IO or access error) gives an empty selection and one XPD033 naming the directory.
 
 Selected sessions are then stamped (§5) and get XPD005 per file, in walk order.
 
 ### 7.1 CI mode: the run's own sessions
 
-In CI the store should hold only this job's sessions: checkouts are fresh and `.xping/` is ignored by git. A self-hosted runner that keeps its workspace keeps older runs too, and GitHub runs several jobs of one workflow in the same workspace on one runner. So the sign is positive: a session is selected only when its own `run` and `environment` say it is from this job.
+In CI the store should hold only this run's sessions: checkouts are fresh and `.xping/` is ignored by git. A self-hosted runner that keeps its workspace keeps older runs too. So the sign is positive: a session is selected only when its own `run` says it is from this run and attempt.
 
 A session is selected when all of these hold:
 
 1. It has a `run`.
 2. Its `run.provider` and `run.runId` equal the context's.
 3. Its `run.runAttempt` equals the context's. Absent equals only absent.
-4. When both the session and `context.Environment` have a `job`, their `name` and `matrixLeg` are equal (ordinal; absent equals only absent).
+
+The job is not compared. Sessions of other jobs of the same run are legitimate input: matrix legs that upload their `.xping/` to one `check` or `record` job (Spec 008 §9), or two jobs sharing a self-hosted workspace. Their own `environment` (which wins, §5) keeps each under its job's key, so Spec 023 assembles them per environment and never mixes two jobs into one. GitHub gives matrix legs of one job no leg name (Spec 008), so a job rule couldn't tell them apart anyway.
 
 Every selected session is kept. One job may run tests in several steps, or one project for two targets; duplicates and retries across sessions are Spec 023's.
 
-When any session was not selected, one XPD034 (info) for the store gives the counts per reason (`no run recorded`, `another run`, `another attempt`, `another job`) and says that files passed with `--results` are read without selection. When nothing was selected, the command sees no results, as with an empty store.
+When any session was not selected, one XPD034 (info) for the store gives the counts per reason (`no run recorded`, `another run`, `another attempt`) and says that files passed with `--results` are read without selection. When nothing was selected, the command sees no results, as with an empty store.
 
 ### 7.2 Local mode: the latest run
 
 Locally the store holds every run the developer made, on every branch. Q21: only the latest run is current; local sessions are never history. "Run" means one test invocation, which writes one session per test host. The SDK writes no invocation id (§12), so the run is found by time:
 
-1. The **anchor** is the first readable session with executions. `floor` is its start.
-2. Each next session (newest first, as walked) **joins the run** when its end is at or after `floor − 2 minutes`. Then `floor` becomes the earlier of `floor` and its start.
-3. The walk **stops** at the first session that doesn't join. Older files are not opened.
-4. **Newest per project.** Within the run, an execution whose `(identity.assembly, target)` pair already appears in a newer selected session is dropped; a session left with no executions is dropped. An absent assembly or target counts as one more value. A session dropped this way still moved `floor` in step 2: it was part of the activity.
+1. The **anchor** is the readable session with executions that comes first in the walk (the newest name time). `floor` is its start.
+2. A session **joins the run** when its end is at or after `floor − 2 minutes`. Each join sets `floor` to the earlier of `floor` and the joiner's start. This repeats until no more session joins, so the result doesn't depend on reading order: a long project that started before a short, older one and ended after the anchor started still joins.
+3. **Files not opened.** A test host session longer than 24 hours is not supported. So a file whose name time is before `floor − 2 minutes − 24 hours` can't join (its end is at most 24 hours after its name time) and is not opened; the walk stops at the first such file, re-checking as `floor` moves.
+4. **Newest per project.** Within the run, taken newest start first, an execution whose `(identity.assembly, target)` pair already appears in a newer selected session is dropped; a session left with no executions is dropped. An absent assembly or target counts as one more value. A session dropped this way still moved `floor` in step 2: it was part of the activity.
 
-The 2-minute gap is measured from one session's end to the next one's start, so long test projects don't break a run, and parallel test hosts overlap. Step 4 is what makes a quick re-run safe: a developer who re-runs one project a minute later chains with the previous run, but only the newer session of that project is read. Projects the re-run didn't cover keep their sessions from moments before. A run on another branch more than 2 minutes before is never read.
+The 2-minute gap is measured from one session's end to the run's earliest start so far, so long test projects don't break a run, and parallel test hosts overlap. Step 4 is what makes a quick re-run safe: a developer who re-runs one project a minute later chains with the previous run, but only the newer session of that project is read. Projects the re-run didn't cover keep their sessions from moments before. A run on another branch more than 2 minutes before is never read.
 
 No XPD034 in local mode: not reading older runs is the point. `LatestEnd` is the newest end among the selected sessions; Spec 039 compares it with the newest edit to a test in the diff.
 
@@ -211,7 +216,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests c
 | `stores/<case>/expected.json` | The context (`run`, `environment` or none) and the expected selection: session ids in order, `latestEnd`, diagnostics. |
 | `invalid/` | Existing; plus `corrupt.json.gz` (bad gzip) and `pilot-v0.json` (a pilot SDK file, no `schemaVersion`). |
 
-Store cases: a solution run of three projects overlapping in time; three projects run one after another with 1-minute gaps; a run, a 10-minute gap, an older run; a re-run of one project 30 s after a full run; two targets of one project in one run; a project with no `assembly`; a newest file with no executions; an unreadable file inside the run; an undated session (named by write time); CI: this run, another run, another attempt, another job of the same run, a session with no `run`; an empty store.
+Store cases: a solution run of three projects overlapping in time; three projects run one after another with 1-minute gaps; a run, a 10-minute gap, an older run; a re-run of one project 30 s after a full run; two targets of one project in one run; a project with no `assembly`; a newest file with no executions; an unreadable file inside the run; an undated session (named by write time); a long project that started before an older short one and ended after the anchor started; CI: this run, another run, another attempt, another job of the same run (selected), a session with no `run`; an empty store; a missing `sessions/` directory.
 
 Update `samples/README.md`.
 
@@ -221,7 +226,7 @@ Update `samples/README.md`.
 |---|---|
 | Session id | The file's (§5). It is already a stored, unique id; deriving one would give the same SDK session two ids when two jobs import it. Spec 001 §3.1 updated. |
 | Identity | Stored values as written; no case resolution, fingerprint lookup or signature rebuild (§5). Q13: the producer's case ID wins. |
-| CI selection | By the session's own `run` and job (§7.1). The breakdown's "tag" is the CI run id: a positive sign every SDK session written in CI carries (Spec 061). |
+| CI selection | By the session's own `run`: provider, run id and attempt (§7.1); not the job. The breakdown's "tag" is the CI run id: a positive sign every SDK session written in CI carries (Spec 061). |
 | Local selection | By time: a chain with a 2-minute gap, newest session per project (§7.2). The breakdown's "time window". No tag: nothing gives the SDK an invocation id. Spec 061 can add one later, as a new optional field; selection would then prefer it. |
 | Unreadable store files | XPD033 warning, skipped (§7). An explicit file is still an error (§8). |
 | Store root | Nearest `.git` beats a solution file (§6), so the SDK and the CLI agree. |
@@ -246,13 +251,16 @@ Update `samples/README.md`.
 - `XpingLocalStoreWins` / `AMissingNamedStoreIsNotReplaced`
 - `TheRepositoryStoreIsFound` / `TheProfileFallbackIsFoundWhenTheRepositoryHasNone` / `NoStoreIsNull`
 - `FindingAStoreCreatesNothing`
-- `AGitRootWinsOverANestedSolution` / `ASolutionCountsOnlyWithoutGit` / the existing `TheNearestMarkerWinsOverAnEnclosingOne`
+- `AGitRootWinsOverANestedSolution` / `ASolutionCountsOnlyWithoutGit` / `SourceFilesAreRelativeToTheGitRootUnderANestedSolution`
+- `WithoutARootTheProfileFallbackIsKeyedByTheProjectDirectory` / the existing `TheNearestMarkerWinsOverAnEnclosingOne`
 - `ADirectoryIsAStoreOnlyWithSessionFiles` / `TheCaptureDirectoryIsNotAStore`
 
 **Selection** (from `stores/`)
 - `EveryStoreCaseSelectsItsExpectedSessions`
 - Local: `ASolutionRunIsReadWhole` / `AGapEndsTheRun` / `AReRunReadsOnlyTheNewerSessionOfItsProject` / `TwoTargetsOfOneProjectAreBothRead` / `OlderFilesAreNotOpened` (counts opens) / `LatestEndIsTheNewestEnd`
-- CI: `OnlyThisJobsSessionsAreSelected` / `ASessionWithoutARunIsNotSelectedInCI` / `NotSelectedSessionsGiveOneXPD034`
+- Local: `ALongProjectThatOverlapsTheAnchorJoinsWhateverTheReadingOrder` / `FilesTooOldToJoinAreNotOpened`
+- CI: `OnlyThisRunsSessionsAreSelected` / `OtherJobsOfTheRunAreSelected` / `ASessionWithoutARunIsNotSelectedInCI` / `NotSelectedSessionsGiveOneXPD034`
+- `AMissingSessionsDirectoryIsAnEmptySelection` / `AnUnlistableDirectoryIsXPD033`
 - `AnUnreadableStoreFileIsXPD033AndTheRestIsRead` / `AnEmptySessionNeitherStartsNorBreaksARun`
 - `SelectionReadsTheFilesRunBeforeStamping`
 
@@ -263,7 +271,7 @@ Update `samples/README.md`.
 | `Xping.Evidence/Sessions` (new) | `SessionImporter` (§3–§5), `SessionStores` (§6, §8), `SessionStoreReader`, `StoreSelection` (§7). |
 | `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034 wordings. |
 | `Xping.Evidence/EvidenceFormat` | Drop the `TODO(spec 022)` remark: every format but Stryker (Spec 068) has its importer. |
-| `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. |
+| `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. Also moves `SourceLocationLookup`'s root (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead`, `ProfileFallback` (§9). |
 | `Xping.Session/Xping.Session.csproj` | `InternalsVisibleTo` for `Xping.Evidence` and its tests. |
 | `Xping.Core/Diagnostics/DiagnosticCodes`, `docs/reference/diagnostics.md` | XPD033, XPD034. |
@@ -284,10 +292,11 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 15. Risks
 
-- **The SDK must write `run` in CI** with the same values Spec 008 reads (`provider`, `runId`, `runAttempt`), and `environment.job`. The SDK can't reference `Xping.Providers.Abstractions`, so its detection is separate code and may drift. A drift selects nothing, visibly (XPD034 names the reason), never another run. Spec 061's acceptance test compares the SDK's `run` with Spec 008's context on the same environment.
+- **The SDK must write `run` in CI** with the same values Spec 008 reads (`provider`, `runId`, `runAttempt`), and its `environment` (Spec 008 §9). The SDK can't reference `Xping.Providers.Abstractions`, so its detection is separate code and may drift. A drift selects nothing, visibly (XPD034 names the reason), never another run. Spec 061's acceptance test compares the SDK's `run` with Spec 008's context on the same environment.
 - **The SDK must write `target`** when one project runs for several targets. Without it, §7.2 step 4 reads two targets' sessions as one project re-run and drops the older one. Spec 061 updated.
 - **The 2-minute gap is a guess.** Too short splits a sequential solution run with slow builds between projects (only the newest projects are read; the rest look missing). Too long chains a run from another branch. Step 4 limits the harm to projects the latest run didn't cover. Phase 2 measures the gaps between test hosts in real solution runs (VSTest and MTP, from their TRX start and finish times) and adjusts the constant in this spec.
 - **A run on another branch inside the gap** is read for projects the latest run didn't cover. Rare; Spec 039's staleness warning covers the common case of stale results.
+- **Another job's sessions in a shared self-hosted workspace** are read with the current job's (§7.1). Each keeps its own environment key, so nothing mixes; `record` may then write a job's results in two run files. Spec 040 decides whether `record` keeps only its own job's environment.
 - **Self-hosted CI stores can be large.** CI mode reads every session file, since only the content says which run it is. Bounded by the SDK's retention (100 MB). If it costs more than Q24's import budget, the walk can stop at files named before the job started (Spec 008 `JobStartedAt`) in a later change.
 - **Results are as trustworthy as the run.** A pull request controls its tests and so its session files, as it controls its JUnit. Nothing here is a security boundary.
 
@@ -297,7 +306,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 005 §6.3** says the default discovery is Spec 023's. The store part is this spec's (§8); Spec 005 updated to name both.
 - **Spec 039 / Q21** say "the newest session". The SDK writes one session per test host, so the newest session is one project of a solution run. "Latest run" (Q21's words) is read as the newest group of sessions (§7.2); Spec 039 updated. Q21's intent (only the latest run, never history) is unchanged.
 - **`RepositoryRoot.Find`** let a nested solution file decide the SDK's store, so the CLI could not find it. Changed (§6).
-- **Spec 061** didn't say the SDK writes `run`, `environment.job` and `target`. Selection needs them (§15); Spec 061 updated.
+- **Spec 061** didn't say the SDK writes `run`, `environment` and `target`. Selection and stamping need them (§15); Spec 061 and `followups/sdk-on-xping-session.md` updated.
+- **Stamping.** Today's `SessionStamping` merges the environment field by field, the context first. This spec relies on Spec 008 §9 (the file's environment wins whole), so it depends on Spec 008 phase 1.
 
 ## 17. Implementation phases
 
@@ -305,5 +315,5 @@ Built on `feat/spec-022-sdk-session-input` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Importer | `1-importer` | §3 (`SessionImporter`), §4, §5, §10 (existing codes); `InternalsVisibleTo`; `sdk/` and `invalid/` fixtures. | Importer | — |
+| 1. Importer | `1-importer` | §3 (`SessionImporter`), §4, §5, §10 (existing codes); `InternalsVisibleTo`; `sdk/` and `invalid/` fixtures. | Importer | Spec 008 phase 1 (stamping, §16) |
 | 2. Store | `2-store` | §6–§9, XPD033, XPD034; `RepositoryRoot` change; `ResolveForRead`; `stores/` fixtures. Measures real solution runs for the 2-minute gap (§15). | Store discovery, Selection | 1 |

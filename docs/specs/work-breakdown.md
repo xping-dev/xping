@@ -880,14 +880,14 @@ Use Xping SDK sessions as the richest input in CI and as the only input for `--l
 - In: `--results` accepts `.xping/sessions` files and directories; discovery of the local store from the repo root; selection of the sessions belonging to the current run (by time window or tag); the SDK's exact case ID, when present, is used as is (Q13).
 - Out: SDK changes (Spec 061).
 - Starting point: `Xping.Session/Store`, `LocalSessionStoreFactory`, the `IEvidenceImporter` contract (Spec 001).
-- Detailed spec: [`core/022-sdk-session-input.md`](core/022-sdk-session-input.md). `SessionImporter` reads one session v1 file, plain or gzipped (recognized by top-level `schemaVersion` and `sessionId`); no pilot reader. Everything stored is kept as written: identity keys, the producer's case ID, fingerprints, signatures and the file's `sessionId`; no case resolution or fingerprint lookup runs again. Stamping as Spec 008 §9 (the file's environment wins). The store is found at `XPING_LOCAL_STORE`, else `<repo root>/.xping/sessions`, else the SDK's profile fallback, never created; the nearest `.git` now beats a nested solution file, so the SDK and the CLI agree on the root. Selection reads each file's own `run` before stamping. CI: only sessions whose `run` (provider, run id, attempt) and job match the context (the "tag"); others give one XPD034. Local: the latest run is a chain of sessions with at most a 2-minute gap, newest session per (assembly, target). A store directory in `--results` goes through selection; a file is read as is. Unreadable store files are an XPD033 warning, not an error. New codes XPD033, XPD034.
+- Detailed spec: [`core/022-sdk-session-input.md`](core/022-sdk-session-input.md). `SessionImporter` reads one session v1 file, plain or gzipped (recognized by top-level `schemaVersion` and `sessionId`); no pilot reader. Everything stored is kept as written: identity keys, the producer's case ID, fingerprints, signatures and the file's `sessionId`; no case resolution or fingerprint lookup runs again. Stamping as Spec 008 §9 (the file's environment wins). The store is found at `XPING_LOCAL_STORE`, else `<repo root>/.xping/sessions`, else the SDK's profile fallback, never created; the nearest `.git` now beats a nested solution file, so the SDK and the CLI agree on the root. Selection reads each file's own `run` before stamping. CI: only sessions whose `run` (provider, run id, attempt) matches the context (the "tag"); other jobs of the run are read, kept apart by their own environment; others give one XPD034. Local: the latest run is the sessions chained to the newest by at most a 2-minute gap (order-independent), newest session per (assembly, target). A store directory in `--results` goes through selection; a file is read as is. Unreadable store files are an XPD033 warning, not an error. New codes XPD033, XPD034.
 
 ### Dependencies
-001, 002.
+001, 002, 008 (stamping: the file's environment wins).
 
 ### Architectural decisions
 - `--local` reads only the latest run as current results; local sessions are never history (Q21, Spec 039).
-- A session is selected only on a positive sign that it is from this run: in CI its recorded run and job; locally its place in the newest chain of sessions.
+- A session is selected only on a positive sign that it is from this run: in CI its recorded run and attempt; locally its place in the newest chain of sessions.
 
 ### Complexity
 S
@@ -2192,7 +2192,7 @@ Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `
 ### Scope
 - In: public writer API in `Xping.Session` with API-compat checks; sdk-dotnet replaces its model/store copies.
 - In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
-- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and `environment.job`; it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
+- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner); it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
 - In: the SDK finds its store through `LocalStorePathResolver`, with the nearest `.git` beating a nested solution file (Spec 022 §6).
 
 ### Dependencies
