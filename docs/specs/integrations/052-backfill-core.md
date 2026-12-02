@@ -76,7 +76,7 @@ As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), 
 
 - `StoredAliases`, as `record`.
 - `prunedBefore` (Spec 006 §10), when set.
-- **Runs in history**: from `snapshot.List("runs/")`, the set of `(commitSha, runId)` taken from each path's first two parts (Spec 006 §5.4). Valid because `RunFileNames` writes `<commitSha>-<runId>-…` and every source's run id is digits only (§7.2), as every provider's live run id is, so the first `-` after the SHA ends the run id. A path that doesn't parse is ignored here.
+- **Runs in history**: from `snapshot.List("runs/")`, the set of `(commitSha, runId)` taken from each path's first two parts (Spec 006 §5.4). Valid because `RunFileNames` writes `<commitSha>-<runId>-…` and every source's run id is digits only (§5.1), as every provider's live run id is, so the first `-` after the SHA ends the run id. A path that doesn't parse is ignored here.
 - **Compacted**: `state.json` lists at least one folded run → one XPD082 (info): ``History on `<ref>` is already compacted: backfilled runs fold as late runs, so "runs since last failure" can be a lower bound (Spec 006 §7.3).``
 
 Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, and runs that landed meanwhile are dropped from the batch and counted as already in history. That covers a `record` of an older run's re-run attempt (GitHub allows re-runs for 30 days) landing during a long backfill. Two backfills at once write the same paths (`AlreadyExists`). A `record` that lands between that re-read and the push can still double one run; rare, and accepted (§15).
@@ -95,7 +95,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 
 1. **Check** (§5.1, `BackfillRuns.Check`). A run that fails a check is skipped with its reason; nothing is fetched.
 2. **In history** (§5.2): `(commitSha, runId)` in the set from §4.5, or already written by this backfill → skipped, counted, no fetch.
-3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so). Runs the re-read before an append drops (§4.5) give their budget back, and the walk goes on while runs remain.
+3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so). Runs the re-read before a mid-walk append drops (§4.5) give their budget back, and the walk goes on while runs remain. The final flush comes after the walk has ended, so runs it drops are not replaced: the summary then reports fewer than n added.
 4. **Jobs**: `source.ListJobsAsync(run, ct)`, then `BackfillRuns.CheckJobs` (§5.1's job rows). Any job failing them skips the whole run with reason `invalid`.
 5. **Fetch**, each job in the order listed: a new empty directory under the system temp folder; `source.FetchAsync(job, directory, ct)` (§7.2). `NoResults` and `Expired` leave the job out; `Failed` skips the whole run (XPD080).
 6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, or `ResultRead.HasErrors` → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
@@ -135,7 +135,7 @@ Stdout, one line per batch, then one summary line:
 
 ```
 Added 100 runs (212 run files) started 2026-10-02 to 2026-11-29.
-Backfill done: 412 runs added, 30 already in history, 12 without results, 5 not imported (XPD080).
+Backfill done: 412 runs added, 30 already in history, 12 without results, 2 in settle time, 5 not imported (XPD080).
 ```
 
 - The summary leaves out zero counts. When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
@@ -152,12 +152,14 @@ The source is the provider's API and is trusted; the checks catch a source bug b
 | Check | Why |
 |---|---|
 | `Run.Provider` and `Run.Repository` equal the context's (ordinal) | Only the repository the job runs for (AGENTS.md; Q7). |
+| `Event` is `Push`, `Scheduled` or `Manual` (Spec 008 §3.2) | The events `record` may write from. `WorkflowRun` (Spec 051's relay), `PullRequest`, `MergeQueue` and `Other` (tags) never write history. |
 | `Run.Branch` equals `context.DefaultBranch`; `Run.PullRequest` is `null` | History is default-branch only (Q7). A source filters PR runs and fork runs out; this catches a branch named like the default in a fork. |
 | `Run.CommitSha` is valid (`RunFileNames.IsValidCommitSha`) | Spec 006 §5.4. |
 | `Run.RunId` matches `^[0-9]{1,20}$` | §4.5's prefix parse. Every provider's ids are numbers (Spec 006 §5.1). |
 | `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. |
 | Jobs (after `ListJobsAsync`): every `JobAttempt` matches `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | As the run id. |
-| Jobs: every `JobStartedAt`, when set, is before `until`; when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). Such a run is skipped now and imported by a later backfill. |
+| Jobs: when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). |
+| Jobs: every `JobStartedAt`, when set, is before `until` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. Not a source bug: such a run is counted as **in settle time** (no XPD080, a summary count) and imported by a later backfill. |
 
 Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Failed runs are listed: history needs their failures.
 
@@ -196,7 +198,8 @@ Running `xping backfill` again continues: runs already added are skipped by §5.
 
 The key decides which baseline a run feeds (Spec 024), and it is part of the path (Spec 006 §5.4). A live job builds it from provider variables (Spec 024 §4.2, §5), which a past job no longer has. So:
 
-- **Session files** in a job's results (`capture`, the SDK) keep their own environment whole (Spec 008 §9): their writer ran in the job. Exact.
+- **Session files with a job** in their environment (`capture`, the SDK) keep it whole (Spec 008 §9): their writer ran in the job. Exact.
+- **Session files without a job** (a host-only key such as `linux-x64`, written where the CI variables weren't visible) take the built environment below, as Spec 024 §7.1 does in CI: a host-only key never reaches history. `ImportContext`'s stamping already does this when the built environment has a job; when it has none either, the file keeps `default`-like coarseness and counts for XPD083.
 - **Everything else** (JUnit, TRX, session files the source wrote from API data, §7.2) gets the environment core builds from the job: `EnvironmentCapture.Build(job.Job, job.Runner, new HostFacts(null, null, null))`. Never `HostFacts.Current`: the backfill machine's OS and CPU count say nothing about a past job. A part the source couldn't read stays absent, so the key is coarser, never wrong in another way.
 - `BackfillJob.KeyIsExact` is the source's claim that `Job` and `Runner` hold every key part `record` would have read in that job (Spec 024 §4.2 table, §5). Each source spec says, per provider and part, what the API gives (for example GitHub's job display name versus `GITHUB_JOB`, and no `--env` leg).
 - Jobs whose results used the built environment and whose `KeyIsExact` is `false` are still written. One XPD083 per backfill: ``<n> run files have an environment key the provider's API couldn't fully rebuild; their baselines may not match runs recorded by record (Spec 052 §6).`` and the verbose log lists the keys. They still count where baselines are compared across environments (XP003, XP005; Spec 025 §6.2) and in `xping stats`. Open point O2.
@@ -225,7 +228,7 @@ public interface IBackfillSource
 public sealed record BackfillQuery(string DefaultBranch, DateTimeOffset Since, DateTimeOffset Until);
 
 // Run.RunAttempt is unused: each job carries its own.
-public sealed record BackfillRun(RunContext Run, DateTimeOffset? RunStartedAt, string SourceId);
+public sealed record BackfillRun(RunContext Run, RunEvent Event, DateTimeOffset? RunStartedAt, string SourceId);   // RunEvent: Spec 008 §3.2
 
 public sealed record BackfillJob(
     int? RunAttempt, string JobAttempt, DateTimeOffset? JobStartedAt,
@@ -234,8 +237,13 @@ public sealed record BackfillJob(
 public sealed record BackfillFetch(BackfillFetchState State, string? Reason);   // Reason: for the verbose log
 public enum BackfillFetchState { Fetched, NoResults, Expired, Failed }
 
-public sealed class BackfillSourceException(BackfillSourceFailure failure, string message, DateTimeOffset? retryAt = null)
-    : Exception(message);
+public sealed class BackfillSourceException : Exception
+{
+    public BackfillSourceException(BackfillSourceFailure failure, string message, DateTimeOffset? retryAt = null);
+    public BackfillSourceFailure Failure { get; }
+    public DateTimeOffset? RetryAt { get; }   // RateLimited only: the provider's reset time, for XPD081
+    // plus the standard constructors CA1032 asks for (Failure = Unreachable), as HistoryWriteException has
+}
 public enum BackfillSourceFailure { RateLimited, Unreachable, Denied }
 
 // ICiProviderAdapter gains (Spec 008 §8: later specs add their members):
@@ -251,6 +259,7 @@ public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, Unsupporte
 ### 7.2 What a source must do
 
 - **Values a live run has** (Spec 008 §10). `RunId`, `RunAttempt`, `JobAttempt`, `CommitSha`, `Branch` exactly as Spec 008 §4 reads them in a live job of that run: GitHub run id, run attempt, and the run attempt as job attempt; GitLab pipeline id, no run attempt, and the job id as job attempt; Azure DevOps build id, `System.JobAttempt`. `JobStartedAt` is the job's start, as Spec 047 §4, Spec 048 and Spec 049 (GitLab `CI_JOB_STARTED_AT`) read it live. Otherwise `record` and backfill name one job differently.
+- **Files belong to one job.** Core gives every JUnit or TRX file the environment of the job it was fetched for (§6), so a source puts into a job's directory only files it knows that job wrote. Where the provider keeps results per run, not per job (GitHub artifacts), the source attributes each artifact by a name convention the job's upload step follows (Spec 055 sets it with `init`'s templates, Spec 043) and skips artifacts it can't attribute, counting them in the job's `Reason`. It never guesses: one leg's results under another leg's key would mix two baselines. Session files carry their own job and are exempt.
 - **Files only.** Results reach core as files in the directory, in a format Spec 023's reader knows (session, TRX, JUnit), so one import path serves every source. A source whose API returns results as data (Azure DevOps, Spec 053) writes Xping session files with `Xping.Session`'s serializer: no `environment` block (core's, §6, is stamped), ids derived from the provider, repository, run id, job attempt and an index (SHA-256, never random), so a repeated backfill writes the same bytes.
 - **Archives.** A zip (GitHub artifacts, GitLab job artifacts) is extracted with `BackfillArchive.ExtractAsync` (§7.3), never by hand.
 - **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time.
@@ -356,7 +365,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 
 ### 12.1 Unit (`Xping.Cli.Tests/Backfill`, `Xping.Providers.Abstractions.Tests/Backfill`)
 
-- `BackfillRuns`: `RunsInHistoryComeFromThePathPrefix` / `AnUnparsablePathIsIgnored` / theory `EachCheckSkipsTheRun` (§5.1's rows: another repository, another branch, a PR, a short SHA, a run id with a letter, a start outside the range) / `AMissingSourcePartLeavesTheKeyCoarser` / `TheBackfillMachinesHostIsNeverUsed`.
+- `BackfillRuns`: `RunsInHistoryComeFromThePathPrefix` / `AnUnparsablePathIsIgnored` / theory `EachCheckSkipsTheRun` (§5.1's rows: a `workflowRun` or tag event, another repository, another branch, a PR, a short SHA, a run id with a letter, a start outside the range) / `AMissingSourcePartLeavesTheKeyCoarser` / `TheBackfillMachinesHostIsNeverUsed`.
 - `BackfillArchive`: `AZipIsExtracted` / theory `AHostileEntryIsRefused` (`../x`, `/etc/x`, `C:\x`, a symlink entry, a duplicate name, a control character) / `TheSizeIsCountedNotTrusted` (an entry whose header lies) / `TooManyEntriesIsRefused` / `ARefusedArchiveLeavesTheDirectoryEmpty`.
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Backfill`)
@@ -424,6 +433,7 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 
 - **O1. Downloads served by redirect** (Spec 051 O1, Specs 055, 082). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the response names, counts as the provider's API; if yes, §7.4 gets a download mode for it (the `Authorization` header dropped on the redirect). If not, GitHub backfill can read only results a source can get without a download, and Spec 055 shrinks to near nothing. Not decided here; AGENTS.md is unchanged.
 - **O2. Approximate keys** (§6). Recommended: write them (they feed cross-environment baselines and `stats`, and nothing better exists for those jobs). Alternative: skip such jobs, so history holds only exact keys but less of it.
+- **O3. Results kept per run, not per job** (GitHub artifacts). A source must attribute each file to the job that wrote it (§7.2). Recommended: Spec 055 fixes an artifact name convention with the job and leg in it, which `init`'s templates follow; runs uploaded before it are imported only from session files, which carry their own job. Alternative: import unattributed JUnit and TRX under a run-level key, which pollutes no job's baseline but matches none either.
 - **Short provider retention.** GitHub keeps artifacts 90 days by default, GitLab job artifacts 30 days by default, Azure DevOps runs per its retention policy. Backfill gives at most that.
 - **No results to find.** A team that never uploaded results (GitHub) gets nothing; the summary says "without results".
 - **API cost.** A few calls per run; GitHub's `GITHUB_TOKEN` allows 1 000 an hour per repository, so a large backfill needs several runs (§9). The stop is clean, so the cost is time, not data.
