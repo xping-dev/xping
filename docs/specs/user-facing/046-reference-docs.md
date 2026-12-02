@@ -12,7 +12,7 @@ depends_on: ["004", "005"]
 
 ## 1. Summary
 
-The docs site (`xping-dev/docs`, docs.xping.io) imports `docs/reference/*.md` and `schema/*.json` from this repo at a release tag (migration plan Q6). This spec makes three kinds of reference page come from code, so they can't drift:
+The docs site (`xping-dev/docs`, docs.xping.io) imports `docs/reference/*.md` and `schema/*.json` from this repo at the ref in its `xping-version.txt`: a release tag, or `main` until the first release (migration plan Q6). This spec makes three kinds of reference page come from code, so they can't drift:
 
 - **Rule pages**: one per rule ID, plus an index grouped by category (Q19). From `RuleCatalog` and a guide per rule.
 - **`.xping.yml` reference** (`config.md`): from `schema/config.schema.json` (Spec 005 G12).
@@ -43,18 +43,23 @@ Paths are relative to `docs/reference/`.
 
 ### 3.1 Descriptor fields
 
-`RuleDescriptor` (Spec 004 §3.2) gains two fields, after `Inputs`:
+`RuleDescriptor` (Spec 004 §3.2) gains three fields, after `Inputs`:
 
 ```csharp
 public sealed record RuleDescriptor(
     string Id, string Slug, RuleCategory Category, string Title,
     PolicyLevel DefaultLevel, bool LevelLocked, IReadOnlyList<RuleInputRequirement> Inputs,
-    string Summary,             // §3.2
-    bool InlineSuppressible);   // false: an xping:ignore comment can't reach its findings
+    string Summary,                          // §3.2
+    bool InlineSuppressible,                 // false: an xping:ignore comment can't reach its findings
+    SuppressionTargets SuppressionTargets);  // which config suppression key matches its findings
+
+[Flags]
+public enum SuppressionTargets { Test = 1, Path = 2 }
 ```
 
 - `Summary`: what the rule reports, in one or two sentences. Plain text: no Markdown, no backticks, no line breaks. At most 200 characters. Ends with a period. Read by SARIF `fullDescription` and `help.text`, the rule index, and the rule page lead.
-- `InlineSuppressible`: `false` for XP005 and XP010, whose findings aren't tied to a test's source (Spec 019 §6.1). `PolicyEngine.InlineUnreachableRuleIds` (Spec 019 §3) becomes `RuleCatalog.All.Where(r => !r.InlineSuppressible)`, so the list lives in one place.
+- `InlineSuppressible`: `false` for XP005 and XP010, whose findings aren't tied to a test's source (Spec 019 §6.1). `PolicyEngine.InlineUnreachableRuleIds` (Spec 019 §3) becomes `RuleCatalog.All.Where(r => !r.InlineSuppressible).Select(r => r.Id).ToFrozenSet(StringComparer.Ordinal)`, so the list lives in one place.
+- `SuppressionTargets`: the `.xping.yml` suppression key that can match the rule's findings (Spec 005 §6.2, Spec 019 §6.2). `Path` only for XP010 (file findings); `Test | Path` for XP009 (a test, or a snapshot file); `Test` for the rest, XP005 included. The rule pages (§4.2) and SARIF `help.text` (Spec 037 §5.1) read it instead of naming IDs.
 
 ### 3.2 Summaries
 
@@ -146,7 +151,7 @@ A test checks less than before: an assertion was removed, made weaker or looser,
 ```
 
 - **Default level** for a locked rule: `info (locked: .xping.yml can't change it)`.
-- **Reads**: required inputs, then `optional:` and the rest, in descriptor order. Names from a fixed table: `TestChanges` "test changes", `ChangedFiles` "changed files", `Results` "test results", `Baselines` "history", `PullRequestText` "pull request title and description", `FingerprintSearch` "fingerprints across the repository". An input without a name throws.
+- **Reads**: required inputs, then `optional:` and the rest, in descriptor order. Names from a fixed table: `TestChanges` "test changes", `ChangedFiles` "changed files", `Results` "test results", `Baselines` "history", `PullRequestText` "pull request title, description and commit messages", `FingerprintSearch` "fingerprints across the repository". An input without a name throws.
 - File name is the ID in lowercase.
 
 ### 4.2 Configure and suppress
@@ -187,10 +192,12 @@ suppressions:
     reason: requirement changed, see #123
 ```
 
-Use `path` instead of `test` for a finding on a file. A suppressed finding stays in the report, and one added in the change is shown to the reviewer.
+A suppressed finding stays in the report, and one added in the change is shown to the reviewer.
 ````
 
-Not `InlineSuppressible`: only the config form, preceded by ``An `xping:ignore` comment can't reach this rule's findings (it gives XPD032).``
+- The config example's key follows `SuppressionTargets`: `test:` with a test name when it has `Test`; `path:` with a file (`.github/workflows/ci.yml` for XP010) when it has only `Path`. With both (XP009), the `test` example and the line ``Use `path` instead of `test` for a finding on a file, such as a snapshot.``
+- Not `InlineSuppressible`: only the config form, preceded by ``An `xping:ignore` comment can't reach this rule's findings (it gives XPD032).``
+- Snippets show only the keys they set. Tests load them under `schemaVersion: "1.0"` (§10); the page says to add them to an existing `.xping.yml`.
 
 The inline example is C#: the only analyzed language in v1. When a second language ships, the generator shows its comment form too (`InlineSuppressions` accepts `//`, `#`, `--`; Spec 003 §7).
 
@@ -228,7 +235,7 @@ One section per `RuleCategory`, in enum order, with rules in ID order. A categor
 # .xping.yml reference
 
 <root schema description>
-<fixed lines: root file only; schema file link (../schema/config.schema.json on the site);
+<fixed lines: root file only; the schema's absolute URL, https://docs.xping.io/schema/config.schema.json (a relative link can't work in both repos);
  on a pull request, policy is the stricter of base and head (Spec 005 §10)>
 
 ## Example
@@ -247,7 +254,8 @@ One section per `RuleCategory`, in enum order, with rules in ID order. A categor
 
 One `###` section per key path, depth-first in schema order: `policy`, `policy.default`, `policy.categories`, … Array items use `[]` (`overrides[].paths`), map values `<name>` from the map's `propertyNames` title (`policy.rules.<rule ID>`). Each section:
 
-- **Type**: from `type`; `$ref` resolved, its `title` shown (`level`, `path pattern`). `oneOf`/`anyOf`: "one of", then a bullet per branch with its type and description.
+- **Type**: from `type`; `$ref` resolved, its `title` shown (`level`, `path pattern`).
+- **`oneOf`/`anyOf`** in the schema today are constraints, not alternative types: each branch has only `required`, and maybe `properties` that add `minProperties` to a key already declared. They render as one line on the parent: `oneOf` "Exactly one of `test`, `path`."; `anyOf` "At least one of `default`, non-empty `categories`, non-empty `rules`." Branch-local `properties` add no key sections. A branch with a `type` (a real alternative) throws until someone decides how to show it.
 - **Required**: only when the parent's `required` lists it.
 - **Default**: from `default`, as YAML flow (`{}`, `[]`, `warn`).
 - **Values**: `enum` as a list of code spans; `pattern`, `minimum`/`maximum`, `minLength`/`maxLength`, `minItems`, `minProperties` as one plain line ("1 to 50 items").
@@ -285,7 +293,7 @@ xping check [options]
 | `--format` | `text`, `json`, `sarif` | `text` | ... |
 ```
 
-- Commands depth-first in declaration order: `check`, `record`, …, `fingerprint add`. A command with subcommands lists them as links before its own options.
+- Commands depth-first in declaration order: `check`, `record`, …, `skills install`. A command with subcommands lists them as links before its own options.
 - The root name is always `xping`, never `RootCommand.Name`: in tests it is the test host's name.
 - **Arguments** get their own table (name, arity as "one", "zero or more", …, description) before the options.
 - **Value**: allowed values from `GetCompletions(CompletionContext.Empty)` when there are any (`AcceptOnlyFromAmong`, enums), else `<HelpName>`, else `<value>`. Empty for `bool` flags.
@@ -316,7 +324,7 @@ docfx and GitHub don't render HTML comments. The docs import takes each page's t
 dotnet test --project tests/Xping.Cli.Tests -- --filter-method "*.RegenerateReferenceDocs" --explicit only
 ```
 
-- Generated pages are LF on every OS: `.gitattributes` gets `docs/reference/rules/** text eol=lf`, `docs/reference/config.md text eol=lf` and `docs/reference/commands.md text eol=lf`. The renderer writes `\n` only, no trailing spaces, one final newline.
+- Generated pages and their inputs are LF on every OS. `.gitattributes` gets `text eol=lf` for `docs/reference/rules/**`, `docs/reference/config.md`, `docs/reference/commands.md`, `src/Xping.Core/Rules/Guides/**` and `samples/config/full.xping.yml`. `RuleGuides` and the renderer also turn any CRLF into LF, so SARIF `help.markdown` is the same on every OS. The renderer writes `\n` only, no trailing spaces, one final newline.
 - AGENTS.md "CLI contract" gains one line: a change to a command, option, rule or config key runs `RegenerateReferenceDocs` and commits the pages. Not a hard rule.
 
 No separate CI step and no `--verify` option: the test is the check, and nothing in the shipped CLI knows the pages exist.
@@ -355,16 +363,16 @@ Specs 035–037 are not built yet. Each uses the fields directly when it is buil
 - `EveryRuleHasAGuideWithTheFixedSections` / `EveryGuideIsARule` (embedded resource names equal the catalog IDs) / `AGuideWithAMissingSectionThrows` / `AHeadingInsideAFenceIsNotASection`
 - `EachExampleHasCodeAndAMessage` (each `###` under Examples has at least one fenced block with a language and one quote line)
 - `TheHelpUriIsTheLowercaseIdPage`
-- `OnlyXP005AndXP010AreNotInlineSuppressible`
+- `OnlyXP005AndXP010AreNotInlineSuppressible` / `TheSuppressionTargetsAreSpec019s` (XP010 `Path`, XP009 `Test | Path`, others `Test`)
 
 **`Xping.Cli.Tests/ReferenceDocs`**
 
 - **Breakdown acceptance:** `TheReferenceDocsAreCurrent` / `NoGeneratedPageIsLeftOver`
 - `RegenerateReferenceDocs` (explicit)
 - `RenderingIsTheSameUnderAnyCulture` (`de-DE`, `tr-TR`: same bytes as invariant)
-- `EveryRelativeLinkResolves` (each `](….md)` in a generated page names a file under `docs/reference/` after regeneration)
-- Rules: `EachRuleHasAPage` / `TheIndexGroupsByCategoryInEnumOrder` / `ALockedRulesPageSaysConfigCantChangeIt` / `AnInlineUnreachableRuleShowsOnlyTheConfigForm` / `TheSuppressionExampleParses` (the inline line through `InlineSuppressions.Parse`, the YAML through `ConfigLoader.Parse`) / `TheConfigureExampleLoads` (with `XP001` replaced by each unlocked rule)
-- Config: `EverySchemaKeyHasASection` (every property path, through `$ref`, `items` and maps) / `AnUnknownSchemaKeywordThrows` (a schema with `if`) / `TheExampleIsTheFullSample`
+- `EveryRelativeLinkResolves` (every relative link in a generated page names a file under `docs/reference/` after regeneration; links to other places are absolute `https://docs.xping.io/` URLs)
+- Rules: `EachRuleHasAPage` / `TheIndexGroupsByCategoryInEnumOrder` / `ALockedRulesPageSaysConfigCantChangeIt` / `AnInlineUnreachableRuleShowsOnlyTheConfigForm` / `TheXP010PageSuppressesByPath` / `TheSuppressionExampleLoads` (per rule: the inline line through `InlineSuppressions.Parse`; the YAML, with `schemaVersion: "1.0"` put first, through `ConfigLoader.Parse` with no diagnostics) / `TheConfigureExampleLoads` (per unlocked rule, the same way)
+- Config: `EverySchemaKeyHasASection` (every property path, through `$ref`, `items` and maps; not `oneOf`/`anyOf` branches) / `ConstraintBranchesRenderAsOneLine` (`suppressions[]`, `policy.agents`) / `AnUnknownSchemaKeywordThrows` (a schema with `if`) / `TheExampleIsTheFullSample`
 - Commands: `EveryCommandAndOptionIsListed` / `HiddenOptionsAreLeftOut` / `GlobalOptionsAreListedOnce` / `AllowedValuesComeFromTheOption` (`check --format`)
 - Guide facts: `TheXP003GuideListsEveryFlakinessKeyword` / `TheXP005GuideNamesEveryVerdictReasonAndTheFloor`. Each waits for its rule's code: `TODO(spec)` until Specs 030 and 032 are in `main`.
 
@@ -372,7 +380,7 @@ Specs 035–037 are not built yet. Each uses the fields directly when it is buil
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/RuleDescriptor.cs`, `RuleCatalog.cs` | `Summary`, `InlineSuppressible` (§3.1, §3.2); `DocsBaseUrl`, `HelpUri` (§3.3). |
+| `Xping.Core/Rules/RuleDescriptor.cs`, `RuleCatalog.cs`, `SuppressionTargets.cs` | `Summary`, `InlineSuppressible`, `SuppressionTargets` (§3.1, §3.2); `DocsBaseUrl`, `HelpUri` (§3.3). |
 | `Xping.Core/Rules/Guides/XP001.md` … `XP010.md`, `RuleGuides.cs`, `RuleGuideSection.cs` | §3.4; `<EmbeddedResource>` in `Xping.Core.csproj`. |
 | `Xping.Core/Policy` (Spec 019, when built) | `InlineUnreachableRuleIds` derived from the catalog (§3.1). |
 | `tests/Xping.Cli.Tests/ReferenceDocs/` | `ReferenceDocs.Render() → IReadOnlyList<GeneratedPage(string Path, string Content)>`, `RulePages`, `ConfigPage`, `CommandPage`, `MarkdownTable`; the tests of §10. Reads the schema and the sample through `RepositoryPaths`. |
@@ -398,7 +406,7 @@ Module rule: the generator is test code in `Xping.Cli.Tests`, which already sees
 | How CI checks | A byte-for-byte test in `dotnet test`, and an explicit test to regenerate, as the fixture specs do (Specs 013–016). No `--verify` option in the CLI. |
 | Command reference source | The command tree, not `--help` text: help wraps to the terminal width and localizes; the tree is the same metadata, stable. |
 | URL | `docs.xping.io/reference/rules/xpNNN.html`, by ID; the site mirrors `docs/reference/` so relative links work in both places (§3.3, §8). |
-| Inline-suppressibility | A descriptor field; `PolicyEngine`'s list derives from it (§3.1). |
+| Inline-suppressibility and config key | Descriptor fields; `PolicyEngine`'s list derives from the first, the pages and SARIF help read both (§3.1). |
 | Links in output | SARIF, PR comment and Code Quality link; text and JSON don't (§9). |
 
 ## 13. Risks
@@ -406,16 +414,16 @@ Module rule: the generator is test code in `Xping.Cli.Tests`, which already sees
 - **Old binaries link the latest page.** The site describes the release in `xping-version.txt`, so an older CLI's link may show newer wording. IDs are never reused (Q19), so the page is always about the same rule. A rule that is dropped keeps no page; its old links 404. Accepted while nothing is released.
 - **Regeneration churn.** Every spec that touches a command, option, rule or config key now regenerates pages. The failing test names the command, and the diff shows exactly what readers will see.
 - **Examples drift from the rule.** Guides are prose. The rule specs' own fixtures pin behaviour; a reviewer checks the guide in the same PR as a rule change. Running examples through the rules would need every analyzer in a docs test; revisit if they drift.
-- **Unimplemented commands are listed.** Stubs (`NotImplemented`) appear with their options. The site imports only at a release tag, and each command's spec builds it before the first release.
+- **Unimplemented commands are listed.** Stubs (`NotImplemented`) appear with their options. Until the first release the site imports `main` (`xping-version.txt`), so docs.xping.io shows them too. Accepted: nothing is released, and each command's spec builds it before `v2.0.0-alpha.1`. After that the site imports release tags only.
 
 ## 14. Changes to other specs
 
-- **Spec 004 §3.2:** "Docs fields are added by Spec 046" now names `Summary`, `InlineSuppressible` and the guides.
+- **Spec 004 §3.2:** "Docs fields are added by Spec 046" now names `Summary`, `InlineSuppressible`, `SuppressionTargets` and the guides.
 - **Spec 019 §3, §6.1:** `InlineUnreachableRuleIds` is derived from `RuleDescriptor.InlineSuppressible`.
 - **Spec 034:** the Out item "rule page links" is decided: text output has none. The "agents parsing text" risk points at `commands.md`'s preamble.
 - **Spec 035:** rule group lines link `HelpUri` (§9); removed from Out of scope.
-- **Spec 036 §6.1:** the Code Quality description ends with ``See <HelpUri>.``; the `TODO(spec)` names phase 1 of this spec. Its pointers to "the docs (Spec 046)" for CI layout go to Spec 043's `docs/reference/ci.md`.
-- **Spec 037 §5.1, §10:** `fullDescription`, `help` and `helpUri` from §9; `sarif.md` stays hand-written.
+- **Spec 036 §6.1:** the Code Quality description ends with ``See <HelpUri>.``; the `TODO(spec)` names phase 1 of this spec. Its pointers to "the docs (Spec 046)" for CI layout go to Spec 043's `docs/reference/ci.md`; so does Spec 038's.
+- **Spec 037 §5.1, §10:** `fullDescription`, `help` and `helpUri` from §9; the suppression key from `SuppressionTargets`, not by ID; `sarif.md` stays hand-written.
 - **Specs 028–033:** "rule pages are Spec 046's" now points at the guide files they feed; a PR that changes a rule's behaviour updates its guide.
 - **Work breakdown, Spec 046:** link, scope and decisions folded in; Specs 085 and 086 write their guides.
 
@@ -424,7 +432,7 @@ Module rule: the generator is test code in `Xping.Cli.Tests`, which already sees
 - **The docs import copies `docs/reference/*.md` only**, flat, and the site has a top-level `rules/` placeholder. Rule pages in a subfolder need the import changed. The site mirrors `reference/rules/` instead, so relative links work in both repos (§8).
 - **Breakdown dependencies said "CLI commands".** The command tree exists now (stubs included) and the page follows it as commands are built, so it blocks nothing. Dependencies are 004 and 005.
 - **Spec 036 sent CI-layout docs to Spec 046.** They are prose for Spec 043's hand-written `ci.md`; Spec 036 updated.
-- **Specs 019 and 037 kept the inline-unreachable list in `PolicyEngine`.** The docs need the same fact; it moves to the descriptor (§3.1).
+- **Specs 019 and 037 kept the inline-unreachable list in `PolicyEngine`**, and 037 named `test` for XP005 and `path` for XP010 by ID. The docs need the same facts; they move to the descriptor (§3.1).
 
 ## 16. Implementation phases
 

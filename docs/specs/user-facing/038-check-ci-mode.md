@@ -258,7 +258,7 @@ The PR comment has one marker per PR (Spec 035 §9). Two `check` jobs on one PR 
 - **One job** runs the tests and `check`.
 - **A fan-in job** runs one `check` over the results of several test jobs (matrix legs, shards), uploaded as artifacts. Session files (SDK, `capture`) carry their own job and environment, so the legs stay apart (Spec 008 §9). JUnit and TRX files carry none and get the fan-in job's key: same-slot results become indistinct (XPD038) and keep no history for this run. So matrix legs with JUnit or TRX should write sessions in the leg with `xping capture` (Spec 080), or run `check` per leg with `--no-comment` on all legs but one.
 
-Spec 046's docs and Spec 043's `init` templates follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
+Spec 043's `init` templates and `docs/reference/ci.md` follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
 
 ## 9. C# API (`Xping.Cli/Check`)
 

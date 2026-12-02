@@ -98,7 +98,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 | `name` | Slug (Q19). |
 | `shortDescription.text` | `title`. |
 | `fullDescription.text` | The descriptor's `Summary` (Spec 046 §3.1). |
-| `help.text` | `Summary`, a space, then how to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules in `PolicyEngine.InlineUnreachableRuleIds` (XP005, XP010): ``Suppress with a `suppressions` entry in .xping.yml (`test` for XP005, `path` for XP010).`` without the inline form, which only gives XPD032 there. |
+| `help.text` | `Summary`, a space, then how to suppress the rule, with its ID. Most rules: the sentence above. It names the inline form for a test that exists and the `path` form for a file, so it holds for a deleted test and for XP009 on a snapshot file too (Spec 019 §6.1). Rules whose descriptor has `InlineSuppressible: false` (XP005, XP010; Spec 046 §3.1): ``Suppress with a `suppressions` entry in .xping.yml (`<key>`).`` without the inline form, which only gives XPD032 there; `<key>` is `test` or `path` from the descriptor's `SuppressionTargets`. |
 | `defaultConfiguration.level` | The descriptor's default level, mapped by §6.2. |
 | `properties.tags` | `[category]`, the camelCase value Spec 007 writes. One tag: GitHub shows up to 10, GitLab reads up to 10. |
 
