@@ -238,7 +238,7 @@ Production code in the diff excludes nothing: which tests call it is unknown wit
 
 ### 9.3 Where it is used
 
-Pure: no IO, no clock. XP002 calls it from its `RuleInputs` (`Results`, `Baselines`, `ChangedFiles`, `TestChanges`), once per environment it reports on, and reads the factor for the session that ran the test. It needs no new rule input. `check --local` gets a factor only when its key has baselines, which a laptop's doesn't (§4.3).
+Pure: no IO, no clock. XP002 calls it from its `RuleInputs` (`Results`, `Baselines`, `ChangedFiles`, `TestChanges`), once per environment it reports on, and reads the factor for the session that ran the test (Spec 029 §7.2). XP002 declares `changedFiles` as an optional input for it (Spec 029 §3). `check --local` gets a factor only when its key has baselines, which a laptop's doesn't (§4.3).
 
 ## 10. Fixtures
 

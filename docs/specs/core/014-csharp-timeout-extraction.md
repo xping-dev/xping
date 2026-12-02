@@ -143,7 +143,7 @@ After helper substitution (§10), names that came in with the caller's argument 
 
 A value may pass through at most 8 names. A cycle, or a ninth name, is `unresolved`.
 
-Same-file constants are in, as Spec 009's C4 assumes. A constant shared by many tests in the file changes every test's fact when it changes; that is correct (each test got more time) and Spec 029 groups the findings.
+Same-file constants are in, as Spec 009's C4 assumes. A constant shared by many tests in the file changes every test's fact when it changes; that is correct (each test got more time). Spec 029 §8 keeps one finding per test, so suppressions stay per test; reporters may group them.
 
 ### 5.3 Why fields and not just locals
 
@@ -367,12 +367,12 @@ No new package. No new diagnostic: an unresolved value is a fact, and a broken t
 
 ## 16. Risks
 
-- **Limits in code this spec can't see**: a timeout moved into a deeper or cross-file helper, a base class's `[SetUp]`, a fixture field, or a `runsettings` file reads as **removed** on the new side. Spec 029 should word "removed" carefully and lower its confidence when the new side has new helper calls (Spec 003 `helperCalls`). Test config files are another rule's (breakdown, Spec 033's config list).
+- **Limits in code this spec can't see**: a timeout moved into a deeper or cross-file helper, a base class's `[SetUp]`, a fixture field, or a `runsettings` file reads as **removed** on the new side. Spec 029 §5.2 makes such a removal `medium`, ceiling `info`, when the new side has a new helper call (Spec 003 `helperCalls`). Test config files are another rule's (breakdown, Spec 033's config list).
 - **Values from other files** are `unresolved` and never compared (Spec 009's C4 counts them). An agent that moves a literal into a shared `TestSettings` class hides a raise.
 - **Framework semantics of 0 and negatives** (§6.1) are read from each framework's current source; the fixtures pin them. A framework that changes them changes a row.
 - **Name-based guesses**: `x.Wait(250)` on a project type named like the BCL, a property named `Elapsed` that isn't a duration, a token argument whose name doesn't end in `Token`. Each gives at worst a wrong fact on both sides of a change, which compares equal.
 - **Parameterized limits** (`[InlineData(250)]` into `new CancellationTokenSource(ms)`) are `unresolved`: one test declaration has one fact, not one per case.
-- **Several limits in one test**: all are listed. Which old limit pairs with which new one is Spec 029's: `elapsedAssertion` timeouts by `subject` first, then by `source` and order.
+- **Several limits in one test**: all are listed. Which old limit pairs with which new one is Spec 029's (§5 there): `elapsedAssertion` timeouts by `subject` first, then unchanged ones by `source` and `text`, then by `source`, then any.
 
 ## 17. Conflicts found while writing this spec
 

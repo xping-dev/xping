@@ -169,9 +169,9 @@ A diff finding is about a declaration; history is per execution key, so a parame
 
 ### 6.2 Environments and targets
 
-Never combined (pre-spec §5: baselines are per environment key, never mixed). A Windows p99 and a Linux p99 are different facts. `Group` splits `ForDeclaration`'s result; the rule decides what to cite per group. Recommended, for the rule specs to confirm:
+Never combined (pre-spec §5: baselines are per environment key, never mixed). A Windows p99 and a Linux p99 are different facts. `Group` splits `ForDeclaration`'s result; the rule decides what to cite per group:
 
-- **XP002** (Spec 029): one `durationBaseline` per group the PR's run has, or the group with the highest p99 when there is no run.
+- **XP002** (Spec 029 §7): the groups the PR's run has, or every group when it ran in none; one `durationBaseline`, from the group its verdict comes from (the highest p99, or the slowest runner that explains a timeout).
 - **XP003** (Spec 030): "0 failures" only when every group with a confidence has none; otherwise cite the group with the most first-attempt failures, so a claim never hides flakiness in another environment.
 - **XP005** (Spec 032): no combining at all; the failing execution's own key, environment and target (`Find`).
 
@@ -192,7 +192,7 @@ Why these numbers:
 - **Quantiles**: a quantile needs samples above it. p50 and p95 settle with tens of samples. p99 from a window of 100 is near the slowest run; it is `high` only when the window is nearly all passes (≥ 90), and a test that fails or retries more than 10 % of the time never gets a `high` p99. That is the breakdown's risk: confidence follows the window, not the lifetime count. With the default window; a larger `history.window` holds more passing samples and can reach `high` despite failures. A team with `history.window` below 90 never gets a `high` p99, below 50 never `medium`. Documented.
 - **Combined cases** use the largest case's `Runs` (§6.1), and the chosen case's samples for durations. Pooling never raises confidence above what one case has.
 
-Every history item a rule cites has a confidence, so a finding with history evidence always has `historyConfidence` (Spec 004 §4.5). Items outside §8 use the count row: signature matches (§5.4) `ForRuns(window length)`; XP002's `runnerSpeed` (Spec 024 §9) `ForRuns(SlowdownFactor.Tests)`, at least `medium` since the factor needs 30 tests. A finding citing several items sets `historyConfidence` to the weakest (`Weakest`: lowest level, then smallest `runs`). Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
+Every history item a rule cites has a confidence, so a finding with history evidence always has `historyConfidence` (Spec 004 §4.5). Items outside §8 use the count row: signature matches (§5.4) `ForRuns(window length)`; XP002's `runnerSpeed` (Spec 024 §9, Spec 029 §7.4) `ForRuns(SlowdownFactor.Tests)`, at least `medium` since the factor needs 30 tests. A finding citing several items sets `historyConfidence` to the weakest (`Weakest`: lowest level, then smallest `runs`). Confidence never changes a level or whether a finding exists (Q7, Spec 004 §8).
 
 ## 8. Evidence
 
