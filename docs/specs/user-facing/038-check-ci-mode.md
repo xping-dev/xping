@@ -300,7 +300,7 @@ public static class CheckBudget
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead` (and `OpenForWrite` for `record`, Spec 040 §8), so tests pass a store over a temp bare repo.
-- The provider stage (§4.2) and the result stage (§4.4) live in `Xping.Cli/Pipeline` as `ProviderStage` and `ResultStage`, shared with `record` (Spec 040 §8). `CheckPipeline` calls them, with `PullRequestText` only on a PR; the capability notes (§5.2) stay in `CheckPipeline`.
+- Spec 040 phase 1 moves the provider stage (§4.2) and the result stage (§4.4) to `Xping.Cli/Pipeline` as `ProviderStage` and `ResultStage`, shared with `record` (Spec 040 §8). `CheckPipeline` calls them, with `PullRequestText` only on a PR; the capability notes (§5.2) stay in `CheckPipeline`.
 - `StageClock` adds `DiffAnalysis.Stages` (`git`, `analysis`) as soon as `Analyze` returns, so an error result that stops later still lists them and the verbose log prints them when they end. From `Evaluation.Stages` (Spec 027 §9: the diff's stages, then `rules`, `policy`) it adds only `rules` and `policy`, so nothing counts twice. An `Analyze` that throws or returns `null` is timed as `git`.
 - `gitRunner` serves `TestFiles.List` and the XPD011 listing; `git` the head config read and `FingerprintSearches.Create`; `readers` the fingerprint search (Spec 033). `formatReporter` is `ReporterFactory.Create` in production (Spec 034 §3).
 - Tests drive `CheckPipeline` through `XpingApp.Run` with Spec 008's `FakeProviderAdapter` and Spec 007's `FakeReporter` as `formatReporter`.
@@ -385,7 +385,6 @@ Spec 009's harness is deleted in the same phase (Spec 009 §10), unless Spec 071
 |---|---|
 | `Xping.Cli/Commands/CheckCommand.cs` | Calls `CheckPipeline`; no `RepoConfig.TryLoad`. `--local` stays `NotImplemented`. |
 | `Xping.Cli/Check` | New: `CheckOptions`, `CheckPipeline`, `StageClock`, `IHistoryStoreFactory`, the capability notes. |
-| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage` (§9), shared with Spec 040. |
 | `Xping.Cli/Analysis` | `DiffPipeline.Analyze` returns `null` when Spec 011's `Resolve` does (§4.3); `Evaluation.Runs` (§4.6). |
 | `Xping.Evidence/Results/ResultReader.cs` | `ReadAsync` split into `ListAsync` and `ImportAsync` (§4.4); `ResultListing.HasJUnitOrTrx`. |
 | `Xping.Core/Results/CheckBudget.cs` | New (§7.2). |

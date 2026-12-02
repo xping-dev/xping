@@ -50,7 +50,7 @@ One `RecordPipeline.RunAsync` call, in this order. The first stage that ends in 
 2. `ReadContext` and `ReadSecrets`. Every secret goes to `Redaction.AddSecret` before anything is logged.
 3. `ProviderContextLookups.CompleteAsync(context, DefaultBranch, api)` (Spec 008 §6): only what the gate needs. A failed lookup is XPD021 and the field stays `null`.
 
-After the gate (§4.2), a second `CompleteAsync(context, JobTimes, api)` fills the start times. So a PR job that runs `record` by mistake makes no job-times call before it is refused.
+After the gate (§4.2), a second `CompleteAsync(completed, JobTimes, api)` on the context the first call returned fills the start times. So a PR job that runs `record` by mistake makes no job-times call before it is refused.
 
 Both commands use the same `ProviderStage` (§8): detection and reads in one call, lookups in another, each with the caller's `needs`. Spec 038's capability notes stay in `CheckPipeline`.
 
@@ -92,14 +92,14 @@ No result files at all, or no environment left: XPD058 (§4.9), exit 0. The hist
 
 ### 4.6 History read
 
-1. `HistoryStores.OpenForWrite(context, secrets, config, repoRoot)` (Spec 026 §7). The gate (§4.2) and the guard (§4.3) already passed, so a refusal here is a bug (exit 70).
+1. `HistoryStores.OpenForWrite(context, secrets, config, repoRoot)` (Spec 026 §7). No history remote (`HistoryRemoteResult.UnavailableReason`, Spec 026 §3.1: `ServerUrl` or `Repository` missing, or an Azure DevOps pipeline building a repo outside Azure Repos) → XPD056 with that reason, exit 2. The gate (§4.2) and the guard (§4.3) already passed, so any other refusal here is a bug (exit 70).
 2. `OpenAsync`. `null` (no ref yet) → no stored aliases; the first append creates the branch (Spec 026 §6.3).
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`:
    - `NewerMajor` in either → XPD014 and XPD056 ("upgrade Xping"), exit 2. An older CLI never writes into a newer tree (Spec 006 §4).
    - `state.json` missing (nothing compacted) → no stored aliases.
    - `state.json` invalid → XPD013, no stored aliases: the run file lists every alias, which is harmless (Spec 006 §8.1).
    - `meta.json` missing on an existing ref → nothing here; the append refuses it as `NotHistory` (§6.1).
-   - `meta.json` invalid → XPD013, and the append goes on: the store checks only that the file exists, and readers already treat the history as unavailable.
+   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; record writes nothing into it.``), exit 2. Readers see no history there, and `record` can't rule out a newer major; `compact` refuses the same way (Spec 006 §7.6 step 0).
 4. `StoredAliases` = every `(from, to)` pair of `state.aliases`, whatever its status.
 
 A `HistoryStoreException` here is mapped as in §6 (the tip fetch uses the writer credential, so a bad token fails here first).
@@ -117,7 +117,7 @@ For each `EnvironmentRun` of the `TestRun`, in order, `RunProjection.Project(env
 | `FailureMessages` | `history.failureMessages` from §4.3 |
 | `StoredAliases` | §4.6 |
 
-- **A refusal** (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) for any environment refuses the whole run: XPD056 naming the reason (§5), exit 2, nothing written. Every environment shares the run block and job, so one refusal means the inputs are wrong for all.
+- **A refusal** (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) skips that environment: XPD056 naming the reason and the environment key (§5). The other environments are still recorded: each is projected from its own sessions (Spec 006 §5.1 picks the run block and the start-time fallback per environment), so one leg without timestamps says nothing about another. The run still exits 2: the refused environment's setup needs fixing. Without `--fan-in` there is usually one environment, so a refusal writes nothing.
 - **A run file with no tests** (every test skipped, indistinct, or from an earlier run attempt, Spec 006 §5.2) is dropped, with a verbose line. It would add a file that says nothing.
 - **Partial environments** (XPD039, Spec 023 §5.7) are recorded. The tests that ran did run; a missing test means "not run" (Spec 006 §5).
 - `HistoryJson.Write(RunFile)` serializes each file. A file over 64 MiB (`HistoryWriteException`) → XPD056 naming the path, exit 2 (Spec 006 §9.3).
@@ -157,6 +157,8 @@ Diagnostics go to stderr through `DiagnosticPrinter`, once each, as they are rai
 | No writer credential | `NoToken` | ``XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token.`` |
 | Projection refused (§4.7) | — | ``Run not recorded: the provider's run id is unknown.`` / ``… the commit SHA is missing or not a full SHA.`` / ``… the job attempt is empty.`` / ``… no start time is known: no job or run start from the provider, and no result file has one.`` |
 | Run file too large (§4.7) | — | ``Run not recorded: runs/<name>.json would be over 64 MiB.`` |
+| No history remote (§4.6) | — | ``History can't be written: <reason>.`` with Spec 026 §3.1's reason |
+| Invalid `meta.json` (§4.6) | — | ``History on `<ref>` has an invalid meta.json; record writes nothing into it.`` |
 | Newer history (§4.6) | — | ``History on `<ref>` was written by a newer Xping; upgrade to record.`` |
 | Setup failures from the store (§6.1) | — | §6.1 |
 
@@ -233,11 +235,11 @@ What a fan-in gives up: each leg's file carries the `record` job's attempt and s
 | Matrix legs (different OS, database, …) | In each leg, with `--env` set from the matrix values (Spec 024 §7). Or one `record --fan-in` job over session files, but on GitHub only when each leg wrote its sessions with `xping capture --env` (Spec 080): GitHub gives no leg name and the SDK can't see `--env`, so SDK sessions of all legs share one key, their tests are indistinct (Spec 023 §5.5) and nothing is recorded (XPD038, XPD058). |
 | Shards of one test job | One `record --fan-in` job over session files. On GitLab, each shard job may record itself instead: a shard's `CI_JOB_ID` makes its own path. |
 
-**`record` must run when the tests fail.** History that sees only green runs has no failures to count. The step or job runs unless the run was cancelled: GitHub `if: ${{ !cancelled() }}` (also on a fan-in job, whose `needs` would otherwise skip it), GitLab `when: always` (or the step in the test job's `after_script`), Azure DevOps `condition: succeededOrFailed()`. A test step that fails the job must not end the job before `record`.
+**`record` must run when the tests fail.** History that sees only green runs has no failures to count. The step or job runs unless the run was cancelled: GitHub `if: ${{ !cancelled() }}` (also on a fan-in job, whose `needs` would otherwise skip it), GitLab `when: always` on the `record` job, Azure DevOps `condition: succeededOrFailed()`. A test step that fails the job must not end the job before `record`.
 
 Spec 043's `init` writes these steps; `docs/reference/history.md` explains them.
 
-The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10).
+The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` job declares, and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
 
 ### 7.3 Re-runs
 
@@ -263,8 +265,13 @@ internal sealed class RecordPipeline
 internal static class RecordRefusals
 {
     // §5: the XPD056 diagnostic for a capability reason, a projection refusal or a store failure.
+    public static Diagnostic NoContext(bool providerNone);
     public static Diagnostic For(CapabilityReason reason, ProviderContext context);
-    public static Diagnostic For(RunProjectionRefusal refusal);
+    public static Diagnostic For(RunProjectionRefusal refusal, string environmentKey);
+    public static Diagnostic TooLarge(string path);
+    public static Diagnostic NoRemote(string reason);
+    public static Diagnostic NewerHistory(string historyRef);
+    public static Diagnostic InvalidMeta(string historyRef);
     public static Diagnostic? For(HistoryStoreException exception, string historyRef);   // null: transient, §6.2
 }
 ```
@@ -276,8 +283,9 @@ internal sealed class ProviderStage
     // Detection, ReadContext, ReadSecrets, Redaction. No lookups.
     public ProviderStageResult Read(ProviderChoice choice);
     // CompleteAsync for the needs the caller picks from the context it has (check: PullRequestText only on a PR).
+    // Takes the context as it stands (the result of an earlier call), so a second call keeps what the first filled.
     public Task<(ProviderContext Context, IReadOnlyList<Diagnostic> Diagnostics)> CompleteAsync(
-        ProviderStageResult read, ContextNeeds needs, CancellationToken ct);
+        ProviderContext context, IProviderApi api, ContextNeeds needs, CancellationToken ct);
 }
 internal sealed record ProviderStageResult(ProviderContext? Context, ProviderSecrets? Secrets, ICiProviderAdapter? Adapter,
     IProviderApi? Api, IReadOnlyList<Diagnostic> Diagnostics, bool Failed);
@@ -287,7 +295,8 @@ internal sealed class ResultStage
     // ResultPatterns from ConfigPrecedence.Results (config globs from the repo root, --results from the
     // current directory, Spec 005 §9); the start directory and explicit store as ResultReader.ListAsync takes them.
     public Task<ResultStageResult> RunAsync(ResultPatterns patterns, string startDirectory, string? explicitStore,
-        ImportContext import, ClassificationOptions classification, StageClock clock, CancellationToken ct);
+        RunContext run, SessionEnvironment environment, string repoRoot, ClassificationOptions classification,
+        StageClock clock, CancellationToken ct);   // builds the ImportContext after the scan, with its lookup
 }
 internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnlyList<Diagnostic> Diagnostics);
 ```
@@ -316,7 +325,8 @@ internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnl
 | One commit per job | `AppendRunsAsync` with every file, split only past the store's limits (§4.8). |
 | `--no-push` | Removed (§3). |
 | Output | Text lines on stdout, no `--format` (§3, §4.9). |
-| Shared code with `check` | `ProviderStage` and `ResultStage` (§8). |
+| Shared code with `check` | `ProviderStage` and `ResultStage` (§8), moved by this spec's phase 1. |
+| Writer credential on GitLab | Scoped to the `record` job's environment; tests write sessions with `capture` (§7.2). |
 
 ## 10. Diagnostics
 
@@ -374,7 +384,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 | `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
-| `docs/reference/exit-codes.md` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). |
+| `docs/reference/exit-codes.md`, `Xping.Core/ExitCodes.cs` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). `InputError`'s meaning widens to "an input or the setup (results, history, configuration, CI environment) is missing, unreadable or refused": `check`'s XPD019 and XPD043 already use it that way. Same failure class, so not a new meaning. |
 | `docs/reference/history.md` | "Recording": §7's layouts, running when tests fail, `--fan-in` and its backfill caveat, the writer credential in the `record` step only. |
 | `tests/Xping.Cli.IntegrationTests/ConfigWiringTests.cs`, `tests/Xping.Cli.Tests/XpingAppTests.cs` | §11.2's last list. |
 
@@ -406,7 +416,8 @@ No new exit code, config key or package.
 - **The stub loaded `.xping.yml` from the working tree** (`RepoConfig.TryLoad`). `record` reads it at `HEAD`, as `check` (§4.3). Spec 005 §15's table row updated.
 - **Spec 006 §5 says "one file per `record` call: one job".** With `--fan-in` one call writes one file per leg (Spec 006 §5.1 already says "one file per key"). Spec 006 §5 reworded.
 - **Spec 005 §10, §14 and §15 had `record` load the working-tree config first.** Updated (§4.3).
-- **Spec 006 §5.1 and §5.4 promise the same `startedAt` and path for `record` and backfill.** The fan-in exception is noted there (§7.1).
+- **Spec 006 §5.1 and §5.4 promise the same `startedAt` and path for `record` and backfill.** The fan-in exception is noted in both (§7.1).
+- **Spec 038 §13 listed `Xping.Cli/Pipeline` as its own.** This spec owns it: phase 1 moves the stages out of `CheckPipeline`. Spec 038 updated.
 - **The breakdown's `--strict`** is not added (§3, §9).
 - **Spec 038 §4.2 and §4.4 were private to `CheckPipeline`.** They move to `Xping.Cli/Pipeline` so `record` runs the same code (§8). Spec 038 §9 and §13 updated.
 - **Breakdown dependencies** missed 005, 007, 022, 034 and 038. Updated.
