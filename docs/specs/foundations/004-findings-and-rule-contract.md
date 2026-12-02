@@ -177,7 +177,8 @@ Two different things, kept apart:
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
 
 - XP004 `medium` findings: ceiling `info` (Q10, Spec 031 §5).
-- XP007 when the old fingerprint is still in use elsewhere (a duplicate fix): ceiling `info` (Spec 033).
+- XP006 when the test already had the duplicated fingerprint before the diff: ceiling `info` (Spec 033 §5.1).
+- XP007 when the old fingerprint stays on an established use (a duplicate fix): ceiling `info` (Spec 033 §6.2).
 - XP001 `medium` findings: ceiling `info` (Spec 028 §7).
 - XP002 `medium` findings: ceiling `info` (Spec 029 §5.2).
 - XP003 `medium` findings: ceiling `info` (Spec 030 §5).
@@ -407,7 +408,7 @@ public interface IFingerprintSearch
     // included, in path, then span start, then name order. May run git, hence the token.
     IReadOnlyList<FingerprintUse> Find(string fingerprint, CancellationToken cancellationToken);
 }
-public sealed record FingerprintUse(string Path, string TestName, Span Span);
+public sealed record FingerprintUse(string Path, string TestName, Span Span, bool Resolved);  // Resolved: Spec 033 §4.1
 ```
 
 - This is the one context member whose implementation reads the repository (`git grep` plus a parse, Q12): the head commit in `check` and batch mode (Spec 027 §5.4), the working tree in `--local`. It is read-only, and for a given commit or working tree it is deterministic, so the rule stays a pure function of its context. Tests use an in-memory fake. Spec 033 §4 builds it (`GitFingerprintSearch`) and says what counts as a use.

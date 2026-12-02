@@ -8,7 +8,7 @@ depends_on: ["002", "003", "004", "011", "012", "017", "018", "027", "028"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-033-fingerprint-integrity-rules-xp006xp008) (pre-spec §3, §7; Q1, Q11, Q12, Q19). This file says exactly what to build.
 > Contract: the rule classes `FingerprintDuplicatedRule`, `FingerprintChangedRule` and `FingerprintMissingRule` in `Xping.Core/Rules/Fingerprints`, their evidence kinds and messages (§8); the fingerprint search `GitFingerprintSearch` in `Xping.Core/Changes` and its marker reader contract `IFingerprintMarkerReader` in `Xping.Core/Facts` (§4). Projects: `Xping.Core`, `Xping.Analyzers.CSharp` (one reader), `Xping.Cli` (wiring). Internal: no public schema. Evidence kinds reach Spec 007's check result, where readers ignore kinds they don't know.
-> No new diagnostic, exit code, config key or package. One contract change: `IFingerprintSearch.Find` takes a `CancellationToken` (§4.1).
+> No new diagnostic, exit code, config key or package. One contract change: `IFingerprintSearch.Find` takes a `CancellationToken`, and `FingerprintUse` gains `Resolved` (§4.1).
 
 ## 1. Summary
 
@@ -35,7 +35,7 @@ As Spec 004 §2. Also:
 | Kept | `v`'s fingerprint is **kept** when some identity pair into `v` has an `Old` with the same fingerprint (ordinal). Otherwise it is **introduced**: an added test, a test that gained or changed its fingerprint, a split part. |
 | Use | A live test on head with a fingerprint marker holding a value (§4.3). |
 | Other uses of `v` | The uses of `v`'s value (§5.1) minus `v` itself: every use with the same path and name as `v` counts as `v`. |
-| Established use | A use that isn't an introduced judged version: a use outside the change set, an `unchanged` test, or a judged version whose value is kept. |
+| Established use | A use whose test is **keyed** by the value (`Resolved`, §4.1; in-diff: its facts `fingerprint`) and that isn't an introduced judged version: a use outside the change set, an `unchanged` test, or a judged version whose value is kept. A value only in a losing marker (a comment next to a native marker with another value) is a use but never established: adding such a comment changes no facts. |
 | Short name | As Spec 030 §2: for C#, the part of `name` after its last `.`; the whole `name` elsewhere. |
 
 ## 3. Descriptors and inputs
@@ -63,7 +63,9 @@ public interface IFingerprintSearch
     // The test that carries the value in the diff is in the list too.
     IReadOnlyList<FingerprintUse> Find(string fingerprint, CancellationToken cancellationToken);
 }
-public sealed record FingerprintUse(string Path, string TestName, Span Span);
+
+// Resolved: the value is the test's resolved fingerprint (Spec 002 §6.2), not only a raw marker value.
+public sealed record FingerprintUse(string Path, string TestName, Span Span, bool Resolved);
 ```
 
 `Find` gains a `CancellationToken`: it may run git (§4.4). Rules pass their own. `fingerprint` is a normalized value (Spec 002 §6.1); a blank one is a bug (`ArgumentException`).
@@ -81,10 +83,11 @@ public interface IFingerprintMarkerReader
     IReadOnlyList<MarkedTest> Read(SourceFile file, CancellationToken cancellationToken);
 }
 
-public sealed record MarkedTest(string Name, Span Span, IReadOnlyList<string> Values);
+public sealed record MarkedTest(string Name, Span Span, string? Fingerprint, IReadOnlyList<string> Values);
 ```
 
 - `SourceFile` is Spec 012 §9.3's. `Name` and `Span` are the facts' `name` and `span` for that test (Spec 012 §8.1), so a use and a facts test compare.
+- `Fingerprint`: the resolved value (Spec 012 §6.3), null when none. It sets `FingerprintUse.Resolved`.
 - `Values`: every **raw** marker value (native and comment, including both sides of a conflict, Spec 012 §9.7), normalized, blanks dropped, without repeats, ordinal order. Not the resolved fingerprint: a value in any marker of a test is a use, because someone put it on that test. A non-literal native marker has no value (Spec 012 §6.1).
 - `CSharpFingerprintMarkerReader` (`Xping.Analyzers.CSharp`) wraps `CSharpTestDiscovery.Discover(path, text)` (Spec 012 §9.7). Specs 072–074 add one reader per language.
 - A value only in another comment, a string or a non-test method is not in `Values` (Q12).
@@ -96,7 +99,7 @@ A use is a `MarkedTest` whose `Values` hold the value. Read from:
 - the **repo at head** through `git grep` (§4.4): every `Test` file (Spec 011 §6) of a language with a reader;
 - for `--local`, the **working tree**, untracked files that aren't ignored included.
 
-The rules add the **head versions in `context.TestChanges`** (§5.1). For C# they are the same tests the search finds. For a language without a reader they are the only uses seen.
+The rules add the **head versions in `context.TestChanges`** (§5.1). For C# they are the same tests the search finds. For a language without a reader they are the only uses seen. A search use whose path and name match a **disabled** head version in `context.TestChanges` is dropped: the reader sees one file, so it can't tell that a method lost its `[TestClass]` (Spec 015 §10.4).
 
 ### 4.4 `GitFingerprintSearch` (`Xping.Core/Changes`)
 
@@ -123,12 +126,13 @@ One lookup for a set of values:
 
 1. **Grep.** `git grep -F -l -z -I --no-color --no-recurse-submodules -e <v1> -e <v2> … <sha> -- <pathspecs>` through `GitRunner` (Spec 011 §9). Working tree: no `<sha>`, plus `--untracked`. `<pathspecs>` are `:(glob,icase)**/*.<ext>` for every extension `FileClassifier.LanguageOf` (Spec 011 §6.1) maps to a language with a reader, so git reads only those files. `icase` because `LanguageOf` ignores case (`Foo.CS` is C#). Exit 1 means no match, not an error. Each value goes after its own `-e`, so a value starting with `-` is a pattern. Values are split over several calls so no call's arguments pass 24 000 characters (Windows' limit is 32 767).
 2. **Read.** Matched paths (commit: the `<sha>:` prefix dropped) are read in one `git cat-file --batch` process (`<sha>:<path>` per line; a path holding a newline is skipped), or from disk for the working tree. As Spec 012 §9.2: a file over 1 MiB, binary or missing is skipped. Decoded as Spec 011 §7.4 (BOM, UTF-8, CRLF → LF).
-3. **Classify and parse.** Each matched path is classified with the command's `ClassificationOptions` (Spec 011 §6, as the identity scan does, Spec 012 §9.2); only role `Test` is kept, so fixtures and generated code the `analysis` config excludes never count. A kept file goes to the reader for its language. A file is parsed once per search, whatever value matched it.
+3. **Classify and parse.** Each matched path is classified with the command's `ClassificationOptions` (Spec 011 §6, as the identity scan does, Spec 012 §9.2); only role `Test` is kept, so a source file the classifier doesn't call a test (production code, a `*.verified.cs` snapshot) never counts. A kept file goes to the reader for its language. A file is parsed once per search, whatever value matched it.
 4. **Index.** For every requested value, its uses (§4.3) in all parsed files, sorted as §4.1 says.
 
 - `ForCommit` is used by `check` in CI (the change set's head commit, Spec 011) and by batch mode (the tuple's head, Spec 027 §5.4). `ForWorkingTree` by `check --local` (Spec 039), where facts come from the working tree too.
-- The cost grows with the values and the files that hold them, not the repo (Q12). Files that hold no value are never read or parsed.
-- **Errors.** A git failure or timeout (Spec 011 §9) in `Prefetch` is kept, not thrown: every later `Find` for those values throws it. So it surfaces as an XPD030 failure of XP006 or XP007 (Spec 018 §3), not as a failed check. Cancellation propagates.
+- The cost grows with the values and the files that hold them, not the repo (Q12), and the file cap bounds it. Files that hold no value are never read or parsed.
+- **Errors.** Any exception in `Prefetch` but cancellation (a git failure or timeout, Spec 011 §9; an IO error reading a working-tree file; a reader bug) is kept, not thrown: every later `Find` for those values throws it. So it surfaces as an XPD030 failure of XP006 or XP007 (Spec 018 §3), not as a failed check. Cancellation propagates.
+- **Common values.** Spec 002 §6.1 allows any value, so a hand-written `Test` would match nearly every file. When one lookup matches more than 1 000 files, it is split into one grep per value; a value that alone matches more than 1 000 files fails like a git error (only `Find` for that value throws). A GUID never comes near it.
 - Deterministic for one commit or working tree. Rules call it from the engine's one thread (Spec 018 §9), so it needs no locking.
 
 ### 4.5 Prefetch
@@ -143,7 +147,7 @@ Target: under 1 s for a diff with 20 fingerprinted tests on a 20 000-test repo (
 
 For each judged version `v` with a fingerprint `F`, in subject order (path, span start, span end):
 
-1. **Uses of `F`**: `search.Find(F)`, plus every live head version in `context.TestChanges` (any kind, `unchanged` included) whose fingerprint is `F`, without repeats by path and name.
+1. **Uses of `F`**: `search.Find(F)`, plus every live head version in `context.TestChanges` (any kind, `unchanged` included) whose fingerprint is `F` (`Resolved`), without repeats by path and name (a use seen both ways is `Resolved` when either says so).
 2. **Other uses**: those minus `v` (§2: same path and name).
 3. Fires when there is at least one other use. `high`.
 
@@ -178,7 +182,7 @@ For each change `c` with both sides live, kind not `unchanged`, and `PairedBy` `
 
 ### 6.2 Duplicate fix
 
-The uses of `F` are `search.Find(F)` plus live head versions in `context.TestChanges` with `F`, minus `c.New` (§2). When at least one of them is **established** (§2), `F` stays on a test that had it before or that this diff didn't touch: this change most likely fixes a duplicate (the copy got a new value, the original kept `F`). Ceiling `info` (Spec 004 §4.5). Every other use is cited (§8.2).
+The uses of `F` are `search.Find(F)` plus live head versions in `context.TestChanges` with `F`, minus `c.New` (§2). When at least one of them is **established** (§2), `F` stays on a test that had it before or that this diff didn't touch: this change most likely fixes a duplicate (the copy got a new value, the original kept `F`). Ceiling `info` (Spec 004 §4.5). Other uses are cited as §8.2 says, established ones first.
 
 Uses that are all introduced judged versions don't count: that is `F` moved onto a test the diff made or changed (base `A(F)`, `B(F)`; head `A(H)`, `B(G)` and a new `C(F)`). XP007 then gates on `A` and `B`, since `C`'s copy of `F` is not a reason to trust the change. A move with a single original (base `A(F)`; head `A(G)` and a new `C(F)`) is paired by fingerprint and is not seen (§9).
 
@@ -217,7 +221,7 @@ All three:
 | `testPaired` | XP007 | `pairedBy` (`name`, `body`), `score`? (body), `previousName`? (when names differ) |
 | `fingerprintMissing` | XP008 | `change` (the change's kind, camelCase), `line` |
 
-- Cited uses: other uses in §4.1 order, at most 10. `others` counts all of them. `inDiff` is `true` when the use is a judged version (§2); an `unchanged` test in a touched file is not in the diff.
+- Cited uses: other uses in §4.1 order (XP007's duplicate fix: established uses first, then the rest, each in §4.1 order), at most 10. `others` counts all of them. `inDiff` is `true` when the use is a judged version (§2); an `unchanged` test in a touched file is not in the diff.
 - Evidence order: XP006 `fingerprintDuplicated`, then `fingerprintUse` items; XP007 `fingerprintChanged`, `testPaired`, then `fingerprintUse` items.
 - Lines are span start lines on that side. Fingerprints go through `FindingText.Quote` (they are source text), names and paths through `FindingText.Name` (Spec 004 §4.3).
 
@@ -245,7 +249,7 @@ One sentence each (Spec 004 §4.3), the test not named. `FindingText.Sentence` c
 | XP007 | removed, duplicate fix | ``Fingerprint `F` removed, fixing a duplicate: it stays on `AddsItem`[ (and N more)].`` |
 | XP008 | — | ``No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.`` |
 
-`AddsItem` is the first other use's short name; `N` counts the rest (`others − 1`, from `fingerprintDuplicated` or `fingerprintChanged`).
+`AddsItem` is the first cited use's short name (§8.2); `N` counts the rest (`others − 1`, from `fingerprintDuplicated` or `fingerprintChanged`).
 
 ## 9. What the rules don't report
 
@@ -280,7 +284,8 @@ One folder per case with the repo's files and `expected.json` (value → uses; f
 | `text-only` | The value in a string literal, a plain comment, a block comment, a non-test method's attribute, and a marker cut off by a blank line: no use. |
 | `prefix-value` | Values `abc` and `abcdef`: each finds only its own tests. |
 | `unrelated-files` | Adding 50 test files without the value doesn't change `FilesParsed`. |
-| `roles-and-case` | A `Foo.CS` test file with the value: a use. A `.cs` file the `analysis` config excludes from tests (a sample): no use. |
+| `roles-and-case` | `tests/FooTests.CS` with the value: a use. `src/Helpers.cs` (production) with a `[Fact]` and the marker, and `tests/Snapshots/Foo.verified.cs`: no use. |
+| `common-value` | Value `Test` in 1 001 test files: `Find("Test")` throws; a GUID prefetched with it is still found. |
 | `other-languages` | A `.ts` file with `// xping:fp` and no reader: never read. A `.txt` file with the value: never read. |
 | `skipped-files` | A binary file and a file over 1 MiB holding the value: skipped. |
 | `untracked` | A new untracked file and an ignored one: `ForWorkingTree` reads the first only; `ForCommit` neither. |
@@ -304,12 +309,12 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 
 - Judged: `AnUnchangedTestIsNeverJudged` / `ADisabledTestIsNeverJudged` / `ASkippedTestIsJudged` / `AMergeIsOneFinding` / `ResultsDoNotDependOnInputOrder`
 - XP006: `ACopiedTestFiresAtWarn` / `ItsUntouchedOriginalIsSilent` / `AnEditedOriginalFiresAtInfo` / `APreExistingDuplicateOnAnEditedTestIsInfo` / `ADuplicateOutsideTheDiffIsFound` (search only) / `ADuplicateInTheDiffIsFoundWithoutTheSearch` (a language with no reader) / `ASplitPartCopyingTheFingerprintFiresAtWarn` / `TwinDeclarationsAreOneTest` / `AnUnchangedTestCountsAsAUse` / `ADisabledTestIsNotAUse` / `AtMostTenUsesAreCited`
-- XP007: `SameNameNewFingerprintFires` / `AClassRenameWithANewFingerprintFires` (member name) / `ABodyPairWithANewFingerprintFires` / `ARemovedFingerprintFires` / `AContainmentPairNeverFires` / `AFingerprintPairNeverFires` / `AddingAFingerprintIsAdoption` / `AnAmbiguousCandidateNeverFires` / `ADuplicateFixIsInfo` / `AValueMovedOnlyToIntroducedTestsIsNoFix` / `ACopyThatKeepsTheOldValueIsStillXP006` / `ADisabledSideIsIgnored`
+- XP007: `SameNameNewFingerprintFires` / `AClassRenameWithANewFingerprintFires` (member name) / `ABodyPairWithANewFingerprintFires` / `ARemovedFingerprintFires` / `AContainmentPairNeverFires` / `AFingerprintPairNeverFires` / `AddingAFingerprintIsAdoption` / `AnAmbiguousCandidateNeverFires` / `ADuplicateFixIsInfo` / `ALosingCommentMarkerIsNoFix` / `TheFixNamesAnEstablishedUse` / `AUseOfADisabledHeadTestIsDropped` / `AValueMovedOnlyToIntroducedTestsIsNoFix` / `ACopyThatKeepsTheOldValueIsStillXP006` / `ADisabledSideIsIgnored`
 - XP008: `AnAddedTestWithoutAFingerprintFires` / `AModifiedTestWithoutAFingerprintFires` / `ARemovalIsReportedOnlyByXP007` (a renamed test, a split successor, a merge with a predecessor) / `ASplitPartWithoutAFingerprintFires` / `AMergeWithoutAPredecessorFires` / `ATestWithAFingerprintIsSilent`
 - Finding: `MessagesMatchTheExamples` (every §8.3 row) / `TwoCopiesGetTwoIds` / `FingerprintsAreQuoted` (a hand-written value with backticks and control characters) / `TheScoreIsRoundedDown`
 - Prefetch: `FingerprintValuesCoverEveryValueTheRulesAsk` (fake search fails on any other value, over every §10 case)
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic`, `AssertHistoryInvariant` over every §10.1–§10.2 case.
-- Search (`Xping.Core.Tests/Changes`, phase 2): `EveryFingerprintFixtureMatchesItsExpectedFile` (§10.3, both modes) / `EveryFingerprintFolderTheSpecListsExists` / `AnUpperCaseExtensionIsSearched` / `AFileOutsideTheTestGlobsIsNoUse` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
+- Search (`Xping.Core.Tests/Changes`, phase 2): `EveryFingerprintFixtureMatchesItsExpectedFile` (§10.3, both modes) / `EveryFingerprintFolderTheSpecListsExists` / `AnUpperCaseExtensionIsSearched` / `AFileThatIsNotATestIsNoUse` / `ACommonValueFailsOnlyItself` / `AReaderOrIoErrorFailsOnlyFind` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
 - Reader (`Xping.Analyzers.CSharp.Tests`, phase 2): `TheReaderListsEveryRawMarkerValue` (Spec 012's `marker-conflicts`) / `TheReaderMatchesTheFactsNameAndSpan`
 - `Xping.Cli.Tests`: the existing `TheRuleListMatchesTheCatalog` covers the new entries.
 
@@ -317,13 +322,13 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/Inputs/IFingerprintSearch.cs` | `Find(string, CancellationToken)`; doc comment per §4.1. |
+| `Xping.Core/Rules/Inputs/IFingerprintSearch.cs` | `Find(string, CancellationToken)`; `FingerprintUse.Resolved`; doc comments per §4.1. |
 | `Xping.Core/Facts` | New: `IFingerprintMarkerReader`, `MarkedTest` (§4.2). |
 | `Xping.Core/Changes` | New: `GitFingerprintSearch` (§4.4). |
 | `Xping.Core/Rules/Fingerprints/` | New: `FingerprintDuplicatedRule`, `FingerprintChangedRule`, `FingerprintMissingRule`; internal `FingerprintUses` (§5.1, §6.2: search plus in-diff uses, minus self), `FingerprintText` (§8); public `FingerprintValues` (§4.5). |
 | `Xping.Analyzers.CSharp` | New: `CSharpFingerprintMarkerReader` (§4.2). |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds XP008 (phase 1), XP006 and XP007 (phase 2). |
-| `Xping.Cli/Analysis` | `FingerprintSearches.Create(diff, git, readers, ct)`, where `diff` is the `DiffAnalysis` (Spec 027 §9) that holds the change set, its `ClassificationOptions` and the matched `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`; timed in `analysis`. `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`. |
+| `Xping.Cli/Analysis` | `DiffAnalysis` (Spec 027 §9) gains `Classification` (the `ClassificationOptions` it loaded the change set with). `FingerprintSearches.Create(diff, git, readers, ct)` reads it, the head commit and the `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`; its time is added to the `analysis` stage entry the caller reports. `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`. |
 | `tests/Xping.Core.Tests/Rules/Fingerprints/`, `…/Changes/` | §11, with `InMemoryFingerprintSearch`. |
 | `samples/fingerprints/`, `samples/batch/`, `samples/README.md` | §10.3 (phase 2), §10.4 (phase 3). |
 | `docs/reference/` | Nothing yet: rule pages are Spec 046's. |
@@ -351,6 +356,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Fingerprint swaps and moves** (§9): `A` and `B` exchange values, or `A`'s value moves to a new `C` while `A` gets a fresh one. Spec 017 pairs by fingerprint, so they read as renames and XP007 is silent; XP001 may then compare unrelated tests. It takes a deliberate edit, not a copy. A later rule could flag a fingerprint pair whose old name still exists on head.
 - **NUnit overloads** sharing a copied value have one name in one file, so they read as twins (§5.1). Missed.
 - **A copy in a file the analyzer couldn't read** (a `notAnalyzed` side, a capped file, Spec 011 §7.2) isn't judged. Its original, if edited, gets only `info`. The search finds the copy only when the file parses.
+- **UTF-16 files**: `git grep -I` treats them as binary and a UTF-8 pattern can't match them, so their tests are never uses, though the analyzer reads them (Spec 011 §7.4). A copy of a test in a UTF-16 file is missed; a duplicate fix whose other half is there gates. Rare in C# repos.
 - **A matched file that doesn't parse** gives no uses. XP007 then fires at `warn` on a duplicate fix whose other half is in that file. Rare: such a file fails the build.
 - **Partial clones**: `git grep` on a commit reads every matched-extension blob. In CI a partial clone fetches them lazily (slow); outside CI `GIT_NO_LAZY_FETCH` makes the grep fail, and XP006 and XP007 fail with XPD030. Spec 038's benchmark measures grep on a commit; if it misses the target, `check` in CI can grep the working tree when it is clean and at the head commit.
 - **Body pairs can be wrong** (Spec 017 §15). A wrong body pair between a deleted test and an unrelated new one with its own fingerprint fires a false XP007 `warn`. Spec 065 measures it.
@@ -358,7 +364,10 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 15. Conflicts found while writing this spec
 
-- **Spec 004 §7.6** said `Find` returns "tests on head" with no token, and didn't say whether the searched test is in the list or what counts as a marker. `Find` takes a token; the list holds every live test with the value in any marker, the searched one included (§4.1). Spec 004 updated.
+- **Spec 004 §4.5** listed XP007's ceiling as "the old fingerprint is still in use elsewhere" and no XP006 ceiling. Narrowed to an established use (§6.2); XP006 kept added (§5.1). Spec 004 updated.
+- **Spec 018 §3.4** said the search reads the checkout. It reads the head commit, or the working tree in `--local`. Spec 018 updated.
+- **Spec 027 §9's `DiffAnalysis`** had no classification options for the search. It gains `Classification`. Spec 027 updated.
+- **Spec 004 §7.6** said `Find` returns "tests on head" with no token, and didn't say whether the searched test is in the list or what counts as a marker. `Find` takes a token; the list holds every live test with the value in any marker, the searched one included, each saying whether the value is its resolved fingerprint (§4.1). Spec 004 updated.
 - **Spec 004 §7.1** said "XP006 and XP008 look at tests whose body didn't change". XP008 doesn't judge `unchanged` tests (Q1); XP006 counts them as uses only. Spec 004 updated.
 - **Spec 012 §9.7** had Spec 033 call `CSharpTestDiscovery.Discover` directly, which `Xping.Core` can't reference. It goes through `IFingerprintMarkerReader` (§4.2). Spec 012 updated.
 - **Spec 027 §5.4** said the search is `null` until Spec 033 ships, with one grep per value. It is `GitFingerprintSearch.ForCommit`, prefetched with one grep for all values (§4.4). Spec 027 updated.

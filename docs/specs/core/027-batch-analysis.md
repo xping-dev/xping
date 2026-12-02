@@ -227,6 +227,7 @@ internal sealed record DiffAnalysis(
     ChangeSetFacts Facts,
     TestMatch Match,
     IReadOnlyList<TestChange> TestChanges,     // with ClassUnderTest set
+    ClassificationOptions Classification,     // what Changes was loaded with; Spec 033's search reuses it
     PullRequestText PullRequestText,
     IReadOnlyList<Diagnostic> Diagnostics,     // change set, config (XPD012), analysis, matcher, XPD031
     IReadOnlyList<StageTiming> Stages);        // git, analysis
