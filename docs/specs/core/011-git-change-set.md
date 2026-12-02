@@ -224,7 +224,7 @@ Each commit gives author email, committer email, co-author addresses and message
 - Each message is trimmed at the end and cut to 8 192 UTF-16 code units (never inside a surrogate pair). A commit with an empty message stays in `Commits`; `PullRequestText` leaves empty messages out.
 - `WorkingTree`: `M..HEAD`. Uncommitted changes have no message.
 - Range: `M..H`, except under rule 2, where it is `H^1..H^2` (the PR's own commits). There, `merge-base H^1 H` succeeds after one round, but the walk down H^2 may not yet reach the fork point, and `git log` would then list target-branch commits as the PR's. So under rule 2, when fetching is allowed, deepening goes on (the same three rounds in total, §4.3) until `git merge-base H^1 H^2` succeeds. If it never does, `Commits` is empty, with a verbose log line. The diff is still right; only the claim evidence (Q28) and the authorship signals (Spec 050) are lost.
-- Other rules: `git merge-base B H` succeeding means the walk from H reaches M on its first-parent line, so the first-parent walk stops at M.
+- Other rules: the first-parent walk from H stops at commits reachable from M. M need not be on that line (after a merge of the target into the PR branch it is on the merge's other parent), but the line's older commits below the fork point are reachable from M, so only the PR branch's own commits are listed, also when the shallow boundary cuts a merge's other parent.
 - The CLI builds `PullRequestText(Title, Description, CommitMessages)` from Spec 008 and the non-empty messages of this list. Messages are untrusted (Q28): matched and quoted, never interpreted (Spec 004 §7.5).
 
 ## 9. Running git
