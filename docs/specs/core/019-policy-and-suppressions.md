@@ -145,7 +145,7 @@ How a finding reaches its version: `TestSubject` gains `Version` (§11), set by 
 - So a comment naming XP005 or XP010 can never suppress anything; it gets XPD032 (§6.5) rather than failing silently. `PolicyEngine` keeps the two IDs in one list. XP009 is not in it: on a test it is a facts finding.
 - **A comment naming several rules** applies to each named rule. Rule IDs the catalog doesn't know are ignored (§6.5); the known ones still apply.
 
-The reported suppression (Spec 007 §4.3): `source: inline`, `rules` the comment's rule IDs (distinct, sorted), `reason`, `file` the version's `Path`, `line` the comment's span line. No `test` or `path`.
+The reported suppression (Spec 007 §4.3): `source: inline`, `rules` the comment's rule IDs (distinct, sorted), `reason` (§6.6), `file` the version's `Path`, `line` the comment's span line. No `test` or `path`.
 
 ### 6.2 Config
 
@@ -153,7 +153,7 @@ The reported suppression (Spec 007 §4.3): `source: inline`, `rules` the comment
 
 `Suppression.Matches(finding)` (Spec 005 §11) decides the rest: rule listed, target matches the subject or policy path.
 
-The reported suppression: `source: config`, `rules` the entry's rule IDs (distinct, sorted), `reason` and `line` head's, `file` `.xping.yml` (the root file, Spec 005 §3), `test` or `path` as written.
+The reported suppression: `source: config`, `rules` the entry's rule IDs (distinct, sorted), `reason` (§6.6) and `line` head's, `file` `.xping.yml` (the root file, Spec 005 §3), `test` or `path` as written.
 
 ### 6.3 Locked rules
 
@@ -183,7 +183,11 @@ Config errors stop the check (exit 2). A bad inline comment doesn't: it is a war
 | A rule ID the catalog doesn't know | `` `xping:ignore` names XP099, which this Xping doesn't know; that ID is ignored `` (the first unknown ID) |
 | A rule inline comments can't reach (§6.1) | `` `xping:ignore` can't suppress XP005: its findings aren't tied to a test's source; add a `test` entry to `.xping.yml` `` (XP010: `` … not tied to a test; add a `path` entry … ``) |
 
-Which comments are checked: those on head versions in `testChanges` that are **new in the change** (no paired base version has a comment naming the same rule IDs, as a set; the reason doesn't matter, as for the suppression key of Spec 005 §6.2), or that name the rule of a finding whose subject version carries them. An old, untouched broken comment in a file the PR edits isn't reported on every PR; one that would have mattered is. Each comment is reported once, by path and span: the versions of a merge share one `New`.
+Which comments are checked: only comments on **head** versions in `testChanges` (a deleted test's base comments are never read, §6.1), and of those, the ones that are **new in the change** (no paired base version has a comment naming the same rule IDs, as a set; the reason doesn't matter, as for the suppression key of Spec 005 §6.2), or that name the rule of a finding whose subject version carries them and that resolves above `off` (§4.2). A comment on a rule policy has turned off there can't matter, so it isn't reported. An old, untouched broken comment in a file the PR edits isn't reported on every PR; one that would have mattered is. Each comment is reported once, by path and span: the versions of a merge share one `New`.
+
+### 6.6 Reason text
+
+A reason is untrusted text from the PR (an inline comment, or head's `.xping.yml`) and reaches the JSON and the PR comment. Before it goes into `ReportedSuppression.reason`: control characters and runs of whitespace become one space, the result is trimmed, and it is cut at 500 UTF-16 code units with `…`, never inside a surrogate pair. The same cap as a config reason (Spec 005 §6.2), so an inline comment can't carry more. It stays plain text, not a code span: reporters escape it for their medium (Spec 004 §2, Spec 007 §2), and Spec 051 neutralizes mentions and links.
 
 ## 7. Policy summary
 
@@ -212,7 +216,8 @@ Table-driven: each row a config (YAML text, through `ConfigLoader.Parse`), a fin
 - Inline: `AnInlineSuppressionAppliesToTheWholeTest` / `ACommentWithoutAReasonSuppressesNothing` (finding kept, XPD032) / `ACommentNamingTwoRulesSuppressesBoth` / `AnUnknownRuleIdIsIgnoredWithAWarning` (the known one still applies) / `ADeletedTestsBaseCommentDoesNotApply` / `ASharedKeyFindsItsOwnVersion` (two tests with one fingerprint, a comment on one: only its finding is suppressed) / `AResultsFindingIsNotInlineSuppressed` / `TheSuppressedFixtureEndToEnd` (`samples/facts/suppressed`: the comment above and the one inside each suppress their test; the one without a reason gives XPD032)
 - Config: `ANewTestSuppressionDoesNotApplyToADeletedTest` / `ANewTestSuppressionAppliesToAResultsFinding` / `APathSuppressionMatchesTheHeadPath` / `ALockedRuleCanBeSuppressed`
 - Order and marking: `AnOffFindingIsNeverReportedAsSuppressed` / `InlineWinsOverConfig` / `TheFirstConfigSuppressionInHeadOrderWins` / `SuppressedFindingsKeepTheirLevel` / `ANewInlineSuppressionIsAddedInChange` (added test; modified test whose base had none; base had one without a reason) / `AnInlineSuppressionOnBaseIsNotAddedInChange` (a reason edited still counts as on base) / `AMergeLooksAtEveryOldVersion` / `NoDiffBaseMeansNoAddedInChange`
-- XPD032 scope: `ACommentNamingXP005OrXP010IsReported` / `AnOldBrokenCommentIsNotReported` (a reason reworded on an old comment naming XP099 is still old) / `AnOldBrokenCommentThatWouldHaveMatteredIsReported` / `EachCommentIsReportedOnce` (a merge)
+- Reasons: `AnInlineReasonIsCollapsedAndCut` (a 10 000-character reason with newlines and control characters: one line, 500 code units, `…`) / `AConfigReasonIsCollapsed`
+- XPD032 scope: `ACommentNamingXP005OrXP010IsReported` / `ADeletedTestsBaseCommentIsNeverReported` / `ACommentOnAnOffRuleIsNotReported` / `AnOldBrokenCommentIsNotReported` (a reason reworded on an old comment naming XP099 is still old) / `AnOldBrokenCommentThatWouldHaveMatteredIsReported` / `EachCommentIsReportedOnce` (a merge)
 - Summary: `AppliedIsAgentOnlyWithAnOverlay` / `SignalsArePassedThrough` / `UnknownIsTheDefaultVerdict`
 - Invariants: `HistoryNeverChangesALevel` (each finding with its history evidence, `historyConfidence` and message replaced: same levels and suppressions) / `TheOutputIsInFindingOrder` (inputs shuffled) / `AnUnknownRuleIdIsABug`
 - Exit codes: `ExitCodesFollowThePolicy` (resolved findings through `CheckOutcomes`: a `block` gives `ExitCodes.Blocked`, `warn` and `info` give `Success`, matching `docs/reference/exit-codes.md`; phase 2 adds: a suppressed `block` gives `Success`) / `FailingTestsAloneDoNotBlock` (only XP005 findings, `policy.default: block`: exit 0)
@@ -260,7 +265,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Inline on results findings | Not applied (§6.1). Results findings aren't tied to facts in general; XP005 never gates. A config `test` entry covers it. |
 | Inline on a deleted test | Not applied. Base comments of a deleted test don't count (Spec 003 §7). |
 | Unknown rule ID inline | Ignored with XPD032; the comment's known IDs still apply. Config is strict (exit 2); a comment is not (§6.5). |
-| Inline comment naming XP005 or XP010 | XPD032, pointing to `.xping.yml` (§6.1). A comment that can't work must not look like it does. |
+| Inline comment naming XP005 or XP010 | XPD032, pointing to `.xping.yml` (§6.1, §6.5). A comment that can't work must not look like it does. |
 | Off set exact or safe | Safe (§5): every override counts, hidden or not. Exact would need glob intersection; a rule left out only runs. |
 | Two matching suppressions | Inline first, then config in head's order; the first one is reported (§6). |
 | Suppressions added by the change (breakdown risk) | Applied, marked `addedInChange`, shown prominently (§6.4). Spec 005 §6.2 decided a PR can always add an inline comment for a test it keeps. |
@@ -271,7 +276,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **An agent adds `xping:ignore` with a plausible reason.** The finding moves to `suppressed[]` and the check doesn't block. It is never silent: `addedInChange: true` and the comment line show in the PR comment (Spec 035) and the JSON. A stricter option (new suppressions don't lift a `block` on agent runs) is an open product question, not v1.
 - **A suppression keyed on the declaring name follows a rename only if updated.** Renaming an unfingerprinted test drops its config `test` suppression, and XP003 or XP001 fires again. Visible and safe; XP008 nudges teams to add fingerprints.
-- **The off set saves work only.** If it disagreed with §4, a rule would be skipped that should have reported. One function resolves both, and `TheOffSetAgreesWithResolution` checks them against each other.
+- **The off set saves work only.** If it disagreed with §4, a rule would be skipped that should have reported. §5 reuses §4.1's steps per override rather than one shared call, so `TheOffSetIsSafe` checks the set against `LevelOn` over many paths.
 
 ## 14. Conflicts found while writing this spec
 
