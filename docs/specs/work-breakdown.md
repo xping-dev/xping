@@ -1800,13 +1800,13 @@ Adoption evidence without telemetry (Q6). The command prints anonymous totals fr
 - In: findings counts need a source, because PR checks don't write history. `record` analyzes the first-parent change of the commit it records with Spec 027's diff pipeline and adds one change file per commit (`changes/<xx>/<sha>.json`, per-rule counts only: no paths, names or messages).
 - In: output contains no repo names, test names, paths or users.
 - Out: any upload; the survey itself.
-- Detailed spec: [`user-facing/083-stats.md`](user-facing/083-stats.md). `StatsPipeline` in `Xping.Cli/Stats`, totals in `Xping.History/Reading`, writers in `Xping.Reporters/Stats`. `stats` reads only the local ref (Spec 026's `LocalRef`), never fetches and detects no provider; no local copy, or an unusable one, is new XPD071 `StatsHistoryUnavailable`, exit 2. Counts live in a per-commit change file, not in the run file: run files are per job and environment (a change would count once per leg) and are pruned after `retainDays`; the commit-named path deduplicates by `AlreadyExists` and is never pruned. A multi-commit push counts only its tip (lower bound). Counts are after policy: findings and suppressed findings per rule, no levels. A change `record` can't analyze is new XPD072 `ChangeNotAnalyzed` (warning); the run is still recorded. `state.prunedRuns` (Spec 006) keeps the lifetime run count after retention. JSON has its own schema, `schema/stats.schema.json` v1.0. Dates only, no times. No new exit code.
+- Detailed spec: [`user-facing/083-stats.md`](user-facing/083-stats.md). `StatsPipeline` in `Xping.Cli/Stats`, totals in `Xping.History/Reading`, writers in `Xping.Reporters/Stats`. `stats` reads only the local ref (Spec 026's `LocalRef`), never fetches and detects no provider; no local copy, or an unusable one, is new XPD071 `StatsHistoryUnavailable`, exit 2. Counts live in a per-commit change file, not in the run file: run files are per job and environment (a change would count once per leg) and are pruned after `retainDays`; the commit-named path (sharded by SHA prefix) deduplicates by `AlreadyExists`. Push runs only. `compact` folds change files older than `retainDays` into `state.changeTotals` and deletes them, so `changes/` stays bounded. A multi-commit push counts only its tip (lower bound). The change is diffed from H's first parent directly (Spec 011 `FirstParent`), so a depth-1 checkout never deepens; any failure in the stage is XPD072, never exit 70. Counts are after policy: findings and suppressed findings per rule, no levels. A change `record` can't analyze is new XPD072 `ChangeNotAnalyzed` (warning); the run is still recorded. `state.prunedRuns` (Spec 006) keeps the lifetime run count after retention. JSON has its own schema, `schema/stats.schema.json` v1.0. Dates only, no times. No new exit code.
 
 ### Dependencies
 005, 006, 007, 011, 025, 026, 027, 034, 039, 040; the rules engine (018) through 027.
 
 ### Architectural decisions
-- Counting findings in `record` adds the diff pipeline's time to the first default-branch job of each commit, and a file kind (`change`) and `state.prunedRuns` to the history format (Spec 006).
+- Counting findings in `record` adds the diff pipeline's time to the first default-branch job of each commit, a file kind (`change`), `state.prunedRuns` and `state.changeTotals` to the history format (Spec 006), and a fold step to `compact`.
 - The same per-rule counts could later feed the paid audit reports (Spec 076).
 
 ### Complexity
@@ -1830,8 +1830,8 @@ Detect tampering with history after the fact (Q7, part C). `compact` runs it fir
 
 ### Scope
 - In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and check:
-  - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning. Change files (`changes/`, Spec 083 §5) are only added, never edited or removed.
-  - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ, and a `state.prunedRuns` (Spec 083 §6) that differs.
+  - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning. Change files (`changes/`, Spec 083 §5) are added only by `record`, never edited, and removed only by a compaction that folds them into `state.changeTotals`.
+  - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ, and a `state.prunedRuns` or `state.changeTotals` (Spec 083 §6) that differs.
   - **Format:** every file validates against the history schema. An invalid file fails verification, so `compact` never folds around one (Spec 041 §4.5).
 - In: a non-zero exit code and a readable report on any mismatch, so the scheduled pipeline fails and the team is notified.
 - Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
