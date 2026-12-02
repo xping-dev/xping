@@ -31,7 +31,7 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Names | camelCase properties, camelCase enum values (as Spec 001). |
 | Unknown vs absent | Absent means the analyzer didn't produce it (not supported for this language, or not applicable). An explicit `unknown` exists only where "looked and couldn't tell" differs from "didn't look" (`valueOrigin.kind`). Never `""`, `0` or `null` as placeholders. |
 | `null` | Writers never write it; readers treat it as absent. |
-| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `cases`, `literal`) is `true` or absent. |
+| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `cases`, `literal`, `actedOn`) is `true` or absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
@@ -128,11 +128,12 @@ setup: member, returns?, span
 ### 3.5 Constructions and class under test
 
 ```
-construction:   type, variable?, via, span
+construction:   type, variable?, via, actedOn?, span
 classUnderTest: type, confidence, from[]
 ```
 
 - `via`: `new` (`new FeeCalculator(...)`), `factory` (`fixture.Create<FeeCalculator>()`) or `declared` (a local, parameter or member named like the system under test, `_sut`, with a declared type; Spec 016 §7.3). `variable` is the variable that holds it, when there is one. Constructions held in members the test uses count, as mocks do.
+- `actedOn: true` when an acting call of the test (Spec 016 §9.3) runs on this construction. Written by analyzers that compute acting calls (C#, Spec 016); others leave it absent, even where their `classUnderTest.from` has `actingCall`. XP004's "real replaced by mock" counts only such a construction (Spec 031 §5.1); one that is only passed into another is a dependency.
 - `classUnderTest` is the weak guess of Q10: `confidence` `high | medium | low`, `from` a subset of `name | construction | actingCall`, in that order. Absent when there is no guess. The rules (candidates, acting calls, ties) are Spec 016 §9. XP004's high-confidence signals never need it (Spec 031); Spec 018 uses it for the "class under test changed" flag.
 
 ### 3.6 Timeouts

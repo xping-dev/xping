@@ -294,9 +294,15 @@ The test's declaring class, or the nearest enclosing class, whose name ends with
 The calls the test acts through:
 
 1. For each assertion of §8.1, the first invocation its trace (§8.2) reaches; for each assertion with aspect `throws`, the throwing call (Spec 013 §8.3) when it is an invocation. So `var fee = calc.Calculate(order); Assert.Equal(42.50m, fee);` acts through `calc.Calculate(order)`, and `Assert.Throws<T>(() => sut.Pay(x))` through `sut.Pay(x)`.
-2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, construction or factory call. So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
+2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, or a bare construction or factory call (an invocation on one, `new FeeCalculator(t).Calculate(o);`, counts). So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
 
-The call's receiver chain is followed to its leftmost name, through the names of §8.2: `importer.ImportAsync(…).WaitAsync(…)` runs on `importer`. Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
+The call's receiver is followed leftwards, looking through `ConfigureAwait(…)` and `WaitAsync(…)` (task wrappers), and through names by §8.2 (a local whose initializer is a name or member access is followed to it; `var sut = calculator;` leads to `calculator`). It stops at the first of:
+
+- a construction of §7: an object creation or factory call, or a name that holds one (§8.2's holder rows, or a `declared` holder). The call runs on it. So `new FeeCalculator(table).Calculate(order)` and `fixture.Create<FeeCalculator>().Calculate(order)` run on that construction, never on `fixture`, and `var rule = fixture.Create<TRule>(); rule.Apply(p)` runs on `rule`'s;
+- any other invocation, inline or as a local's initializer: `builder.Build().Calculate(o)` and `var calc = builder.Build(); calc.Calculate(o)` alike run on no construction. Both forms of one test give one answer;
+- a name that leads nowhere further: the call runs on that name, as before (`importer.ImportAsync(…).WaitAsync(…)` runs on `importer`). Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
+
+Every construction an acting call runs on, directly or through its holder, is written with `actedOn: true` (Spec 003 §3.5). Spec 031's "real replaced by mock" reads it (Spec 031 §5.1; this spec's §7.1): the guess writes one winner or none, and that signal must not depend on it.
 
 ### 9.4 Pick and confidence
 
@@ -354,13 +360,14 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 
 ### 11.2 Spec 003's facts (`samples/facts/`)
 
-Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `mocks`, `constructions`, `classUnderTest` and each assertion's `valueOrigin` equal the fixture's. Problem 2 (`problem2-hollowed`) is the acceptance case: the old test has a `FeeCalculator` construction and `realCall` origins; the new one has `Mock<IFeeCalculator>` and `fee` traced to its setup. The hand-written fixtures differ from this spec in five places, corrected in phase 2 (§17; none changes a field's meaning, so `factsVersion` stays):
+Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `mocks`, `constructions`, `classUnderTest` and each assertion's `valueOrigin` equal the fixture's. Problem 2 (`problem2-hollowed`) is the acceptance case: the old test has a `FeeCalculator` construction and `realCall` origins; the new one has `Mock<IFeeCalculator>` and `fee` traced to its setup. The hand-written fixtures differ from this spec in six places, corrected in phase 2 (§17; none changes a field's meaning, so `factsVersion` stays):
 
 - `catalog`, `PriceRuleRegistryTests.Find_KnownName_ReturnsTheRule`: `rule` comes from `registry.Find(…)` on the factory-built `registry`, an acting call (§9.3). The guess becomes `high` with `name`, `construction`, `actingCall`.
 - `catalog`, `Default_HasRules`: `Assert.NotEmpty(PriceRuleRegistry.Default.Rules)` has a `count` subject and gains `valueOrigin: unknown` (a static property, §8.2).
 - `disabled` (old side, all three tests) and `not-analyzed` (old side): `Receipt.For(…)` and `TaxTable.Default` name the class in the body, so each test gains `classUnderTest` `Receipt` / `TaxTable`, `low`, from `name` (§9.2), as `Default_HasRules` already has.
 - `problem1-timeout` (both sides): `using var cts = new CancellationTokenSource(…)` is a construction (§7.1: the list is not filtered), so each side gains `CancellationTokenSource`, variable `cts`, `via: new`. The guess is unchanged (a construction alone).
 - `catalog`: a new `ParameterTests` test with a `_sut` field gives a `via: declared` construction, so every closed enum value keeps a fixture (Spec 003 §9).
+- Every C# fixture: each construction an acting call runs on gains `actedOn: true` (§9.3). Spec 031 phase 1 may add these first (Spec 031 §10.1); this phase then checks them.
 
 ## 12. Tests (`Xping.Analyzers.CSharp.Tests`)
 
@@ -376,7 +383,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 - `MockReturnNeedsASetupForThatMember` / `APartialMockWithoutASetupIsUnknown` / `AMethodOnAMockReturnIsUnknown` / `ADependencyMockGivesRealCall` / `AStaticPropertyIsUnknown` / `ANinthNameIsUnknown`
 - `ThrowsAndCallsAssertionsHaveNoValueOrigin` / `EveryValueOrCountSubjectHasAValueOrigin`
 - `TheLiteralOriginAndTheTrivialLevelAgree`: over every §11.1 and Spec 013 §14.1 source, an assertion is `trivial` because of a constant subject exactly when its origin is `literal`.
-- `AConstructionAloneIsNoGuess` / `AFullMockIsNeverACandidate` / `AGenericTestClassNamesNothing` / `ANameNotInTheBodyNamesNothing` / `ATieIsNoGuess`
+- `ActedOnMarksTheConstructionsActingCallsRunOn` (through a holder, a `declared` member and an inline creation; never a construction only passed as an argument) / `AConstructionAloneIsNoGuess` / `AFullMockIsNeverACandidate` / `AGenericTestClassNamesNothing` / `ANameNotInTheBodyNamesNothing` / `ATieIsNoGuess`
 
 `Xping.Core.Tests`: `TypeNamesMatchExactlyOrWithAnInterfacePrefix` (§9.5's examples, both directions, generic arguments, no substring), and the round-trip and `TheFixturesUseEveryField` tests cover `via: declared` once the catalog has it.
 
@@ -388,7 +395,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 | `Xping.Analyzers.CSharp/Assertions/` | Spec 013's extractor exposes, per assertion with a subject, the traced expression of §8.1 (after swap, count folding, condition root and helper substitution, with the scope of each name) and the throwing call; its `HelperResolver` follows helpers for setups too ("holds something" as Spec 014 §10 already parameterizes it); `ConstantValues` and the "never written again" check are shared. Internal. |
 | `Xping.Analyzers.CSharp/Timeouts/` | Spec 014's name lookup (§5.2 there) is shared, with the per-kind result left to the caller. Internal. |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `mocks`, `constructions`, `classUnderTest` and `valueOrigin`; its `TODO(spec)` narrows to the specs still open. |
-| `Xping.Core/Facts/MockFact.cs`, `AssertionFact.cs`, `FactsJson` | `ConstructionVia.Declared` (`declared`); the docs of `MockFact` and `ConstructionFact` say "creates or uses" (§5.3, §7.3), `MockFact.Span` says "the creation, or the declarator or parameter" (§10); the `ValueOriginKind` docs follow §8.3 (`MockReturn`: a member with a setup that configures a return; `RealCall`: a call or construction not traced to a mock). |
+| `Xping.Core/Facts/MockFact.cs`, `AssertionFact.cs`, `FactsJson` | `ConstructionVia.Declared` (`declared`); `ConstructionFact.ActedOn` (§9.3), if Spec 031 hasn't added it; the docs of `MockFact` and `ConstructionFact` say "creates or uses" (§5.3, §7.3), `MockFact.Span` says "the creation, or the declarator or parameter" (§10); the `ValueOriginKind` docs follow §8.3 (`MockReturn`: a member with a setup that configures a return; `RealCall`: a call or construction not traced to a mock). |
 | `Xping.Core/Facts/TypeNames.cs` | New: §9.5. |
 | `samples/mocks/`, `samples/README.md` | §11.1. |
 | `samples/facts/` | The §11.2 corrections. |
@@ -432,6 +439,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 - **Spec 003 didn't say which assertions get a `valueOrigin`.** Every one with a `value` or `count` subject; none for `throws`, `calls` or no subject (§8.1). Spec 003 §3.3 updated, and one `catalog` assertion corrected (§11.2).
 - **The hand-written class-under-test guesses disagreed with each other**: `Default_HasRules` guesses from the name alone, `ReceiptTests` and `TaxTableTests` don't, and `Find_KnownName_ReturnsTheRule` skips an acting call. One rule (§9), fixture corrections in §11.2.
 - **Dependencies.** The breakdown listed 003, 012, 013, 009. The trace reuses Spec 014's name lookup; breakdown dependencies and stream A updated (value origin needs Spec 013 merged, so it is phase 2).
+- **Spec 031 needs the construction an acting call runs on**, which the guess doesn't record (it writes one winner or none). Constructions gain `actedOn` (§9.3), and a receiver chain that ends at a construction (`new` or factory) acts on it. Spec 003 §3.5 updated.
 - **Nobody owned the type-matching rule** Q10 decided. It is `TypeNames` in `Xping.Core` (§9.5), so Spec 031 and the tree-sitter analyzers use the same one; breakdown's Spec 031 entry points here.
 
 ## 17. Implementation phases

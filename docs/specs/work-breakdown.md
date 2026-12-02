@@ -671,6 +671,7 @@ Give XP004 the facts it needs (Q10): what a test mocks, what it constructs for r
 - In: members and parameters the test uses, read from their declaration only: a `Mock<T>`-typed member is a mock however it is assigned; constructors and `[SetUp]` are never read.
 - In: **value origin** for each assertion with a `value` or `count` subject (from Q9): a data flow inside the test method that says whether the asserted value comes from a mock's configured return (`calc.Object.Calculate(...)` with a setup for `Calculate`), from a real call or construction, from a literal, or is unknown. None for `throws` and `calls` subjects.
 - In: a class-under-test guess from names (`FeeCalculatorTests` → `FeeCalculator`), construction and the acting call, with confidence. It is only a weak extra: XP004's high-confidence findings don't need it.
+- In: each construction an acting call runs on is marked `actedOn` (Spec 003 §3.5), so XP004's "real replaced by mock" needs no guess (Spec 031 §6).
 - In: type matching by exact name with an optional interface prefix (`IFeeCalculator` ↔ `FeeCalculator`), never by substring: `TypeNames` in `Xping.Core`, shared with Spec 031.
 - Out: semantic type resolution (Spec 071); data flow across methods or files (same-file helpers one level, as Spec 013, are in).
 - Detailed spec: [`core/016-csharp-mock-extraction.md`](core/016-csharp-mock-extraction.md).
@@ -695,7 +696,7 @@ M
 - Without semantics, same-named types in different namespaces confuse type matching.
 
 ### Why separate
-Heuristic-heavy extraction, tuned on its own; XP004 depends only on it and Spec 017.
+Heuristic-heavy extraction, tuned on its own; XP004 reads only its facts, through Spec 017's pairs.
 
 ## Spec 017: Test Change Matcher
 
@@ -1248,28 +1249,33 @@ Flag tests that stop testing the real class: it was replaced by a mock, or the t
 
 ### Scope
 - In, **high confidence** (fires at its policy level):
-  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and acts on it (an acting call, Spec 016 §9.3), and the new version mocks `X` or its interface instead. A construction only passed into another is a dependency: mocking it doesn't fire.
-  - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin).
-- In, **medium confidence** (info by default): a new test whose mocked type matches the class guessed from names or construction; partial mocks of that class.
+  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and acts on it (an acting call, Spec 016 §9.3: facts flag `construction.actedOn`), and the new version mocks `X` or its interface instead (it acts on no real `X`). A construction only passed into another is a dependency: mocking it doesn't fire.
+  - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin), new in this diff: in a paired test that had no such assertion on a mock of that type, or in an added test.
+- In, **medium confidence** (info by default): a real class replaced by a partial mock; a mock, new in this diff, whose type matches the class guessed from names, construction or the acting call (either version's guess), in a paired or added test.
 - In: every type comparison uses `TypeNames.Matches` (Spec 016 §9.5): exact, or with an `I` prefix, never a substring.
-- In: everything else doesn't fire. The message names the type and the signal.
+- In: everything else doesn't fire. XP004 reports only what the diff introduced; `unchanged` tests are not read. The message names the type and the signal.
+- Detailed spec: [`user-facing/031-xp004-sut-mocked.md`](user-facing/031-xp004-sut-mocked.md). `SutMockedRule` in `Xping.Core/Rules/SutMocked`, on Spec 028's `ChangeGroups`; each split piece judged on its own. One finding per test with one item per signal (`mockReplacedReal`, `mockReturnAsserted`, `guessedClassMocked`). No history, no new diagnostic.
 
 ### Dependencies
-004, 016, 017.
+003 (`actedOn`), 004, 016, 017, 018 (rule list, class-under-test flag), 028 (`ChangeGroups`); batch fixtures: 027.
 
 ### Architectural decisions
 - Confidence levels map to policy: high → the rule's configured level; medium → a ceiling of info (Spec 004 §4.5). No config raises it yet.
+- Decided: which construction is the real class comes from a new optional facts flag, `construction.actedOn` (Spec 003 §3.5, written by Spec 016 §9.3), not from the class-under-test guess, which writes one winner or none.
+- Decided: a mock-return assertion on a partial mock is still high (Spec 016 §8.2 already requires a setup that surely applies). Hand-written fakes are not mocks and don't fire.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- The Q10 `FeeCalculator` fixture fires with both high-confidence signals.
-- A test asserting on a mock's return in an otherwise unchanged test fires (high).
-- Mocking a dependency of the class doesn't fire; `FeeCalculatorTests` mocking `IFeeCalculatorRepository` doesn't fire; a partial mock gives an info finding.
+- The Problem 2 `FeeCalculator` fixture fires with both high-confidence signals: ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.``
+- A paired test whose only change is that an assertion now checks a mock's return fires (high).
+- Mocking a dependency of the class doesn't fire; `FeeCalculatorTests` mocking `IFeeCalculatorRepository` doesn't fire; a partial mock gives an info finding (`q10-dependency-mocked`).
 
 ### Risks
 - The value-origin data flow misses indirect cases (helpers, fields set in a constructor); those stay silent rather than guessed.
+- A real class mutating an object its mock returned reads as a mock return (Spec 016 §15): a false high, judged rare.
+- Replacing the class with a hand-written fake is not seen.
 
 ### Why separate
 Independent rule.
@@ -2408,7 +2414,7 @@ After M0, five streams can run at the same time because each codes against a con
 | Stream | Specs | Contract it codes against |
 |---|---|---|
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
-| B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
+| B. Rules & policy | 018, 019, then 028 phase 1 (`ChangeGroups`), then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
 | E. Output & providers | {034, 035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
@@ -2454,7 +2460,7 @@ Ambiguities in the pre-spec that need design work before the named specs can sta
 | Q7 | ~~**History trust**~~ — **Decided 2026-11-27:** restrict by branch, not identity (PR and default-branch jobs share one identity on GitHub and ADO). (D) History never lowers a finding; it only adds evidence (Spec 004). (A) Pushes use a writer credential that only default-branch pipelines can read, and the ref is protected against the job token (Specs 010, 026, 043). (C) `xping history verify` checks append-only and stats-vs-runs before every `compact` (Spec 084). Signed run files: not planned. | 004, 010, 019, 026, 040, 041, 043, 084 |
 | Q8 | ~~**Fork-safe flow**~~ — **Decided 2026-11-27:** v1 gives fork PRs on every provider the CI-native summary only (Spec 036); a missing token is a note, never an error. `xping comment --from <file>` is approved for GitHub, built later (Spec 051, M5): PR number only from the trusted event payload, or for fork PRs (where the payload lists none) from a provider API lookup by the payload's head SHA and head repository (Spec 008 §6), never from the artifact; the artifact treated as untrusted, and an optional trusted re-run of the diff rules behind a security review. GitLab and ADO: summary only, no relay. | 007, 035, 038, 047, 048, 051 |
 | Q9 | ~~**"Broader matcher"**~~ — **Decided 2026-11-27:** four levels (Exact, Bounded, Shape, Trivial), compared only on the same subject; a drop of one level or more is a weakening. Numeric parameters compared as ratios. The method → level mapping is a reviewable data table per library; the dataset study measures it per row. "Expected value changed, same strength" is a separate signal (Q17). Details in Specs 003, 013, 028. | 003, 013, 028, 065 |
-| Q10 | ~~**Class under test**~~ — **Decided 2026-11-27:** XP004 relies on two precise signals that need no guess about the class: a real object replaced by a mock of the same type or its interface in a paired test, and an assertion on a mock's own configured return. Both fire at the rule's policy level. A class guessed from names or construction, and partial mocks, give info findings only. Type matching is exact (interface prefix allowed), never by substring. Details in Specs 016, 031. | 003, 016, 031 |
+| Q10 | ~~**Class under test**~~ — **Decided 2026-11-27:** XP004 relies on two precise signals that need no guess about the class: a real object replaced by a mock of the same type or its interface in a paired test, and an assertion on a mock's own configured return. Both fire at the rule's policy level. A class guessed from names or construction, and partial mocks replacing the class, give info findings only (an assertion on a partial mock's configured return is still high, Spec 031 §5.2). Type matching is exact (interface prefix allowed), never by substring. Details in Specs 016, 031. | 003, 016, 031 |
 | Q11 | ~~**"Body mostly unchanged"**~~ — **Decided 2026-11-28:** Dice score of 4-token shingles (no comments or whitespace, locals normalized), comparing only tests deleted and added in the diff, one-to-one. Pair at ≥ 0.8 with a ≥ 0.1 lead over the runner-up, else "ambiguous" (no pair, no XP007). One rule for XP007 and pairing; thresholds are code constants tuned by the dataset study. Same name + new fingerprint is XP007 without any similarity check, unless it fixes a duplicate (info). Details in Specs 003, 017, 033. | 003, 017, 033, 065 |
 | Q12 | ~~**Fingerprint registry**~~ — **Decided 2026-11-28: no registry.** Targeted lookup: `git grep -F -l` per fingerprint value in the diff, then parse only the matched files. Cost grows with the diff. Non-literal fingerprints get a diagnostic. Repo-wide scan only in `xping fingerprint add --check`. **Amended 2026-11-30:** TRX and JUnit carry no fingerprints, so `record` and `check` may also scan the test sources once to build the run name → fingerprint lookup that keys their executions (Spec 002 §6.3, Spec 012). That scan only reads identities; the integrity rules keep the targeted lookup. | 002, 012, 033, 042 |
 | Q13 | ~~**Parameterized case IDs**~~ — **Decided 2026-11-29:** exact case ID from the producer (SDK) wins; else canonical argument text (no parameter names, invariant numbers, one quote style); unsafe names (truncated, type name only, in-run collision) fall back to one method-level key with a diagnostic. | 002, 020, 021, 022 |

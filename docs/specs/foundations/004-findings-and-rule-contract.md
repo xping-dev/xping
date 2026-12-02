@@ -171,12 +171,12 @@ Example (XP002):
 
 Two different things, kept apart:
 
-- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's guessed-class signals are `medium` (Q10), and so are XP001's level drops and loosened parameters next to a check XP001 can't see (Spec 028 §7), XP002's removed limits next to a new helper call (Spec 029 §5.2), and XP003's conditional skips and ambiguous deletions (Spec 030 §5). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
+- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's partial-mock replacements and guessed-class signals are `medium` (Q10, Spec 031 §5), and so are XP001's level drops and loosened parameters next to a check XP001 can't see (Spec 028 §7), XP002's removed limits next to a new helper call (Spec 029 §5.2), and XP003's conditional skips and ambiguous deletions (Spec 030 §5). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
 - **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 §7 owns the thresholds and the floor below which history isn't cited; a finding citing several history items takes the weakest. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
 
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
 
-- XP004 `medium` findings: ceiling `info` (Q10).
+- XP004 `medium` findings: ceiling `info` (Q10, Spec 031 §5).
 - XP007 when the old fingerprint is still in use elsewhere (a duplicate fix): ceiling `info` (Spec 033).
 - XP001 `medium` findings: ceiling `info` (Spec 028 §7).
 - XP002 `medium` findings: ceiling `info` (Spec 029 §5.2).
