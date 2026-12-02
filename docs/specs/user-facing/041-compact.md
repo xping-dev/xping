@@ -336,7 +336,7 @@ No new config key, package or exit code of its own.
 
 - The verification checks themselves, the full-ref replay, its cost and the full fetch's timeout, and how a team repairs a history that fails it (Spec 084).
 - The scheduled job's templates and permission steps (Specs 043, 056, 057).
-- `xping stats` showing when history was last compacted (Spec 083).
+- `xping stats` showing when history was last compacted (Spec 083). The plan's new `state.prunedRuns` counter is Spec 006 §6.1's and Spec 083 §6's; `samples/compact/after/` carries it.
 
 ## 13. Risks
 

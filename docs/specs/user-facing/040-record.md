@@ -125,9 +125,13 @@ For each `EnvironmentRun` of the `TestRun`, in order, `RunProjection.Project(env
 
 No run file left → XPD058, exit 0.
 
+### 4.7.1 Change counts
+
+Then Spec 083 §5.2's change stage: when the commit's change file isn't on the history yet, `record` analyzes H's first-parent change with Spec 027's diff pipeline and adds `changes/<H>.json` (per-rule findings counts, for `xping stats`) to the append below. A failure is XPD072 (warning) and never changes the exit code. Its stdout line follows the run lines (§4.9).
+
 ### 4.8 Append
 
-`AppendRunsAsync` with every run file: one commit and one push for the job (Spec 026 §6.2). When the files exceed one call's limits (500 files or 256 MiB, Spec 026 §6.2; only a large fan-in does), they are split, in path order, into the fewest calls within the limits, each its own commit. A call that fails stops the rest: earlier calls stay added (append-only, Spec 026 §6.6), and the failure is mapped by §6 for the files not written. Per path:
+`AppendRunsAsync` with every run file, and the change file if any (it is never XPD057: `AlreadyExists` there means a sibling job counted the change, Spec 083 §5.2): one commit and one push for the job (Spec 026 §6.2). When the files exceed one call's limits (500 files or 256 MiB, Spec 026 §6.2; only a large fan-in does), they are split, in path order, into the fewest calls within the limits, each its own commit. A call that fails stops the rest: earlier calls stay added (append-only, Spec 026 §6.6), and the failure is mapped by §6 for the files not written. Per path:
 
 - `Added` → a stdout line (§4.9).
 - `AlreadyExists` → XPD057 (warning). The message names the path and the causes: this job was recorded already (`record` ran twice, or a backfill wrote it), or two jobs share one run file name. The hint ``pass --env with the matrix values on each leg`` (Spec 006 §5.4, Spec 024) is added only when the environment is this job's own and its `keySource` isn't `override`: only then can `--env` change the name.
@@ -396,7 +400,7 @@ No new exit code, config key or package.
 
 - The writer credential's setup and the CI templates (Specs 010, 043, 056, 057).
 - Real provider API calls for job and run start times and the default branch (Specs 047, 048). Until then `record` uses the fallbacks of Spec 006 §5.1.
-- Findings counts in run files for `xping stats` (Spec 083 proposes extending `record`).
+- The change stage itself (Spec 083 §5.2, §4.7.1 here).
 - Earlier CI attempts' sessions (Spec 082).
 - `compact`, `backfill` (Specs 041, 052).
 

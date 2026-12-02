@@ -70,7 +70,7 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 
 | Job | Credential | Source |
 |---|---|---|
-| Read (`check`, `stats`, `history verify`) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none on a fork MR pipeline (`PullRequest.IsFork == true`), where the fork's job token may not read the target and anonymous works for a public one; Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
+| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none on a fork MR pipeline (`PullRequest.IsFork == true`), where the fork's job token may not read the target and anonymous works for a public one; Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
 | Write (`record`, `compact`, `backfill`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
 
 `ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`: it reads, never pushes or comments.
@@ -178,7 +178,7 @@ On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.Pus
 
 ### 6.2 Append
 
-`AppendRunsAsync(files)` adds run files in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
+`AppendRunsAsync(files)` adds run files, and `record`'s change file (Spec 083 §5.4), in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
 
 - The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
