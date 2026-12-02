@@ -238,7 +238,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Question | Decision |
 |---|---|
 | Which construction is "the real class" | One an acting call ran on: new facts flag `actedOn` (§6). Not the class-under-test guess: Q10's high signals need no guess, and the guess writes one winner or none. |
-| "Instead" | The new version acts on no real object of the matched type (§5.1). |
+| "Instead" | The new version acts on no real object of the matched type, by `actedOn` or by a guess with `construction` and `actingCall`; and its mock is one no old version had (§5.1). |
 | Disabled versions | Dropped one by one, not the whole group (§4), so disabling one split piece can't hide another. |
 | Partial mocks | `medium`, ceiling `info`, whether they replace an acted-on construction or match a guess (§5.1, §5.3). A `mockReturn` on a partial mock is still `high`: Spec 016 §8.2 already requires a setup that surely applies. |
 | "Otherwise unchanged test" (breakdown) | A paired test whose assertion now checks a mock return. XP004 reports only what the diff introduced (§5.4); Spec 017's `unchanged` tests are never read. |
