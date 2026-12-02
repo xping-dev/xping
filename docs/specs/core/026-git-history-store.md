@@ -230,7 +230,7 @@ No method edits a run file: appends add new paths only, and only `CommitCompacti
 
 - `OpenForRead(context, secrets, config, repoRoot, local)`: `local` (set by `check --local` and batch mode, Q21, whether or not a CI context exists) or no context → `LocalRef` (§5.5), never a fetch; else the adapter's remote with the read credential. Runs the ref checks (§3.2) first.
 - `OpenForVerify(...)`: as `OpenForRead` with a remote, for `FetchFullAsync`; no context → refused with a message (exit 2), since a local ref can't be replayed against the server.
-- `OpenForWrite(context, secrets, config, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Spec 040 turns into its message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential.
+- `OpenForWrite(context, secrets, config, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Specs 040 and 041 turn into their message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential.
 - No context → writes refused: nothing outside CI writes history.
 
 ## 8. C# API
@@ -311,7 +311,7 @@ The adapter maps `VcsCredential` to `GitCredential` with its provider's user nam
 
 "No history" (ref missing) is not a diagnostic, except in `check --local`, which adds info XPD055 with the fetch command (Spec 039 §4.5): it is the normal state before the first `record`, and Spec 038 notes it.
 
-Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9) and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
+Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9), except `FetchFullAsync`, which gets 30 min (it grows with the history and runs only in the scheduled `compact` and `history verify`, Spec 041 §4.5), and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
 
 ## 10. Performance
 

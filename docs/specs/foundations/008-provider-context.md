@@ -89,7 +89,7 @@ Commit messages are **not** here. They come from git over the diff range, also w
 
 There is no `Local` value: outside a supported CI there is no context (`null`), and commands run their local path. `WorkflowRun` exists for `xping comment` (Spec 051). `CommitSha` is `null`, because that run tests nothing. The PR comes only from the trusted event payload: `workflow_run.pull_requests[0]` when it has exactly one entry, with `HeadSha` from `workflow_run.head_sha`. GitHub leaves that array empty for PRs from forks, the case the relay is for; then `PullRequest` is `null` here, `TriggeringRun` still holds the head SHA, head repository and fork flag, and Spec 047 finds the PR by them through the API (§6, `PullRequestOfRun`), which fills `PullRequest` with that same head SHA. Never from the uploaded artifact (Q8).
 
-`ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026 and Spec 040 write only on `true`.
+`ProviderContext.IsDefaultBranchRun` is a `bool?`: `false` when `Event` never writes (§3.2); otherwise `true` when `Branch` and `DefaultBranch` are both known and equal, `false` when both are known and differ, and `null` when either is unknown. Spec 026, Spec 040 and Spec 041 write only on `true`.
 
 ## 4. Where each field comes from
 
@@ -156,7 +156,7 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 
 `WorkflowRun` is the exception to the fork rule: that job runs the workflow from the default branch with the base repository's token and never runs PR code, so a fork PR is what it is for (Spec 051). Its `PullRequest` may come only from the lookup, so its `Comment` capability is final only after `CompleteAsync`.
 
-A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns an unavailable capability that `check` uses into one note in the result (XPD053, Spec 038 §5.2): `Comment`, and `ApiLookups` when a needed field is still unknown; the reason picks the wording. `NotNeeded`, `NotSupported` and `NotAPullRequest` give no note: none is something the user can fix or needs to know. `HistoryWrite` is `record`'s (Spec 040).
+A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns an unavailable capability that `check` uses into one note in the result (XPD053, Spec 038 §5.2): `Comment`, and `ApiLookups` when a needed field is still unknown; the reason picks the wording. `NotNeeded`, `NotSupported` and `NotAPullRequest` give no note: none is something the user can fix or needs to know. `HistoryWrite` is `record`'s and `compact`'s (Specs 040, 041).
 
 `HistoryWrite` never falls back to `Tokens.Api` (Q7). On GitLab `CI_JOB_TOKEN` is always set, and it is never used for comments or pushes: the job token can't post notes on many versions (Spec 010) and must not write history.
 

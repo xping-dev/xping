@@ -1568,7 +1568,7 @@ Append a default-branch run to history.
 - In: on GitLab, write an empty Code Quality report (`CodeQualityReport.WriteEmpty`, Spec 036 §6.4) on every accepted run, so MR widgets have a base report to compare with. A failure is XPD051, never an exit code.
 - In: `--sarif <file>` writes an empty SARIF log (`SarifLog.WriteEmpty`, Spec 037 §10) on every accepted run, the base analysis for code scanning. A failure is XPD052 `SarifBaselineNotWritten`, never an exit code.
 - Starting point: `RecordCommand` stub.
-- Detailed spec: [`user-facing/040-record.md`](user-facing/040-record.md). `RecordPipeline` in `Xping.Cli/Record`: provider → gate (`HistoryWrite`, before any config read) → `.xping.yml` at `HEAD` and `HistoryRefGuard` → empty base reports (accepted runs only) → results (Spec 038's stage) → history read (`meta.json` for a newer major, `state.json` for stored aliases) → one projection per environment → one `AppendRunsAsync`. Refusals and setup failures (no context, not a default-branch run, default branch unknown, no `XPING_HISTORY_TOKEN`, projection refusals, a newer history, rejected credential, protected ref, a branch that isn't history) are exit 2 with XPD056 `RecordRefused`. Transient push failures are XPD059 `HistoryNotWritten`, exit 0; no `--strict`. Nothing to record is XPD058 `NothingRecorded`, exit 0; an existing path is XPD057 `RunAlreadyRecorded` with the `--env` hint. One file per environment of its own job (other jobs' results XPD060); `--fan-in` records every selected environment, for shards and session fan-in. `record` must run when tests fail. Files are split only past `AppendRunsAsync`'s limits. JUnit and TRX are recorded in the job that ran them. Empty run files aren't written; partial runs are. `--no-push` removed; no `--format`. Spec 038's provider and result stages move to `Xping.Cli/Pipeline` for both commands.
+- Detailed spec: [`user-facing/040-record.md`](user-facing/040-record.md). `RecordPipeline` in `Xping.Cli/Record`: provider → gate (`HistoryWrite`, before any config read) → `.xping.yml` at `HEAD` and `HistoryRefGuard` → empty base reports (accepted runs only) → results (Spec 038's stage) → history read (`meta.json` for a newer major, `state.json` for stored aliases) → one projection per environment → one `AppendRunsAsync`. Refusals and setup failures (no context, not a default-branch run, default branch unknown, no `XPING_HISTORY_TOKEN`, projection refusals, a newer history, rejected credential, protected ref, a branch that isn't history) are exit 2 with XPD056 `RecordRefused` (renamed `HistoryWriteRefused` by Spec 041, which shares it). Transient push failures are XPD059 `HistoryNotWritten`, exit 0; no `--strict`. Nothing to record is XPD058 `NothingRecorded`, exit 0; an existing path is XPD057 `RunAlreadyRecorded` with the `--env` hint. One file per environment of its own job (other jobs' results XPD060); `--fan-in` records every selected environment, for shards and session fan-in. `record` must run when tests fail. Files are split only past `AppendRunsAsync`'s limits. JUnit and TRX are recorded in the job that ran them. Empty run files aren't written; partial runs are. `--no-push` removed; no `--format`. Spec 038's provider and result stages move to `Xping.Cli/Pipeline` for both commands.
 
 ### Dependencies
 005, 006, 007, 008, 011 (test file listing), 012 (identity scan for TRX/JUnit), 020/021, 022, 023, 024, 026, 034 (diagnostic printer), 038 (shared stages); 036 (empty Code Quality report on GitLab); 037 (empty SARIF log).
@@ -1592,19 +1592,26 @@ Thin command, but it is the only write path — reviewed separately.
 Roll raw runs into `stats/` and prune old raw files (scheduled job).
 
 ### Scope
-- In: run `xping history verify` (Spec 084) first and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then plan the compaction with Spec 006's `HistoryCompaction` (fold pending runs past the settle time, aliases, retention) and commit it through `IHistoryStore`; a `Conflict` means another compact won the race and exits cleanly.
+- In: verify the history (Spec 084) first, in process, up to the commit it compacts, and refuse to compact on a mismatch, so tampered data isn't baked into stats. Then plan the compaction with Spec 006's `HistoryCompaction` (fold pending runs past the settle time, aliases, retention) and commit it through `IHistoryStore`; a `Conflict` means another compact won the race and exits cleanly.
+- Detailed spec: [`user-facing/041-compact.md`](user-facing/041-compact.md). `CompactPipeline` in `Xping.Cli/Compact`: provider → gate (`HistoryWrite`, before any config read; shared `WriteGate` with `record`) → `.xping.yml` at `HEAD` and `HistoryRefGuard` → open the snapshot (no ref → nothing to compact; newer, missing or invalid `meta.json` → exit 2) → full fetch and Spec 084's verification up to the snapshot's commit → `HistoryCompaction.PlanAsync` → `CommitCompactionAsync`. Setup refusals and a damaged history are exit 2 with XPD056, renamed `HistoryWriteRefused` and shared with `record`. A failed verification is new XPD061 `HistoryNotVerified` with Spec 084's exit code. Transient snapshot-fetch or push failures are XPD059, exit 0; a failed full fetch for verification is XPD061, exit 2; a newer-major file anywhere is "upgrade", exit 2; a lost race is exit 0. `--dry-run` runs every stage but the commit. No `--format`, no `--no-verify`. One daily, off-peak scheduled job with no separate `history verify` step.
 
 ### Dependencies
-006, 026, 084.
+005, 006, 008, 026, 038, 040 (shared `Xping.Cli/Pipeline`), 084.
+
+### Architectural decisions
+- Verification inside `compact`, on the snapshot's commit (decided in the spec file): a separate earlier step would verify one tip and compact a later one.
+- Transient snapshot-fetch and push failures are a warning, as `record`: the next day retries and `check` folds pending runs itself. A failed full fetch is exit 2, since it grows with history.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - Fixture history compacts to expected stats; second run is a no-op; concurrent `record` during `compact` loses nothing.
+- A history that fails verification is not compacted (XPD061).
 
 ### Risks
-- Repo growth if compaction never runs; `check` must still work from raw runs (slower) or warn.
+- Repo growth if compaction never runs; `check` still works from raw runs (slower). No warning in `check` (a PR author can't fix the scheduled job); Spec 083 can show the last compaction.
+- Verification replays the whole ref daily; its cost is Spec 084's, and `compact` waits for it.
 
 ### Why separate
 Only writer of `stats/`; distinct concurrency story.
@@ -1642,7 +1649,7 @@ Writes source code; its own safety review and goldens.
 One command that installs Xping into a repo (pre-spec §5 commands).
 
 ### Scope
-- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `history verify` before `compact`.
+- In: detect provider; write CI steps (test step wrapped in `xping capture`, with `--env` built from the matrix on GitHub matrix jobs, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class; optional run of `fingerprint add`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
 - Out: changing CI provider settings via API.
 
 ### Dependencies
@@ -1801,22 +1808,22 @@ New command with a privacy contract of its own, and a small extension to `record
 ## Spec 084: `xping history verify`
 
 ### Purpose
-Detect tampering with history after the fact (Q7, part C). Runs in the scheduled job, before `compact`.
+Detect tampering with history after the fact (Q7, part C). `compact` runs it first, in process, up to the commit it compacts (Spec 041 §4.5); the command is for ad-hoc checks.
 
 ### Scope
 - In: fetch the full history ref (`history.ref`, or `--history-ref`, Spec 005 §9; not `--depth=1`; Spec 026's `FetchFullAsync`) and check:
   - **Append-only:** no commit edits an existing run file. Run files are only added, and removed only by `compact`'s retention pruning.
   - **Stats match runs:** recompute `stats/` from the raw runs with the same deterministic code as `compact` and compare; report any test whose stats differ.
-  - **Format:** every file validates against the history schema.
+  - **Format:** every file validates against the history schema. An invalid file fails verification, so `compact` never folds around one (Spec 041 §4.5).
 - In: a non-zero exit code and a readable report on any mismatch, so the scheduled pipeline fails and the team is notified.
 - Out: preventing writes (provider setup, Specs 010 and 043); signatures (not planned).
 
 ### Dependencies
-006, 026, 041.
+006, 026. (Spec 041 depends on this one, not the reverse: the replay uses Spec 006's fold.)
 
 ### Architectural decisions
 - Replay the history ref (Q14): for each `compact` commit, previous stats folded with the runs it consumed must equal the new stats. Pruned run files are still in git history, so the check is exact for counters and window.
-- Exit code for "tampering found" (a new code; never reuse one).
+- Exit code for "tampering found" (a new code; never reuse one). `compact` exits with the same code when its verification fails (Spec 041 §6.2). A library call that verifies a full clone up to a given commit, for `compact` (Spec 041 §8).
 
 ### Complexity
 S
@@ -2167,6 +2174,7 @@ The install path for GitLab users.
 
 ### Scope
 - In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
+- In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
 - In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
 
@@ -2449,7 +2457,7 @@ After M0, five streams can run at the same time because each codes against a con
 | A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016 phase 1} in parallel; 014 phase 2, 015 phase 3 and 016 phase 2 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then 028 phase 1 (`ChangeGroups`), then {028, 029, 030, 031} in parallel, 033; 032 after 023 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | 020 phase 1 → {020 phase 2, 021}; {020, 021, 022} → 023; 024; 081 → 080 | 001, 002 |
-| D. History | 025 ∥ (026 → {040, 041}); 052 → {053, 054, 055} | 006 |
+| D. History | 025 ∥ (026 → {040, 084 → 041}); 052 → {053, 054, 055} | 006 |
 | E. Output & providers | 034 (layout helpers), then {035, 036, 037} in parallel; {047, 048, 049}; 050 | 007, 008 |
 
 Also parallel at any time: 046, 062, 063, 064, 066, 061.
