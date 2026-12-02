@@ -339,6 +339,7 @@ Every `check` with a diff base reads two files: a PR or merge request, a merge-q
 - An **invalid** base file means the defaults for the base side and `XPD012` (§8). The PR that fixes it isn't blocked by it.
 - An **invalid** head file is exit 2: the PR broke it.
 - On default-branch and scheduled runs (`record`, `compact`, `backfill`, `history verify`, `stats`) and runs without a diff base, both sides are the same file.
+- **Batch mode** (Spec 027) reads both sides from commits, never the working tree: base from the merge base, head from the head commit, through `ForPullRequest`.
 - **The commands that read config**: `check` (all of it), `record` (`results`, `history`, `analysis`), `compact` and `backfill` (`history`), `history verify` and `stats` (`history.ref`), `capture` (`capture` and `results`, both from head: it imports the first run's results to pick the tests to re-run, Spec 080). Each loads the root file before it runs (§15).
 - `max` over sides commutes with the ceiling, so Spec 019 may apply them in either order.
 
