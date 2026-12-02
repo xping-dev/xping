@@ -261,7 +261,7 @@ Existing codes only:
 
 | Code | When |
 |---|---|
-| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite`. |
+| XPD001 | `ImportAsync` called on a file whose root is not `testsuites` or `testsuite` (`ImportDiagnostics.WrongRoot`, Spec 021 §11). |
 | XPD002 | Malformed XML (§4.3), an undefined entity, a file that can't be opened. File, line and column from `XmlException`. No session. |
 | XPD004 | A `testcase` with no `name` (§5.1). File, line and testcase index. The rest is read. |
 | XPD005 | Once per file: tests with no fingerprint (Spec 002 §9). |

@@ -62,13 +62,13 @@ Registering the importer for `--results` auto-detection is the commands' job (Sp
 
 ### 4.2 Safe XML
 
-`ResultXml.CreateReader` (Spec 020 §4.2): DTDs ignored, no resolver, one streaming pass, no recursion (inner results are tracked on an explicit stack). `StdOut`, `StdErr`, `DebugTrace`, `TextMessages`, `ResultFiles`, `CollectorDataEntries`, `TestSettings`, `RunInfos` and `TestEntries`/`TestLists` are skipped without reading their text into memory.
+`ResultXml.CreateReader` (Spec 020 §4.2): DTDs ignored, no resolver, one streaming pass, no recursion (inner results are tracked on an explicit stack). `StdOut`, `StdErr`, `DebugTrace`, `TextMessages`, `ResultFiles`, `CollectorDataEntries`, `TestSettings`, `RunInfo` `Text` and `TestEntries`/`TestLists` are skipped without reading their text into memory.
 
 ### 4.3 Structure
 
 - The root is `TestRun`. Any other root gives XPD001.
-- Results come before definitions in both hosts' files. The reader keeps each leaf result as a small record (ids, names, outcome, times, failure text, line) and joins them to definitions at the end of the pass. The failure text would be in the session anyway, so this costs no more memory than the session.
-- Only `UnitTestResult` and `UnitTest` are read. Other result and test kinds (legacy ordered, generic and web tests) are ignored with their content.
+- Results usually come before definitions, but the order is not relied on. The reader keeps each leaf result as a small record (ids, names, outcome, times, failure text, line) and joins them to definitions at the end of the pass. The failure text would be in the session anyway, so this costs no more memory than the session.
+- Only `UnitTestResult` and `UnitTest` are read. Other result and test kinds (legacy ordered, generic and web tests) are ignored with their content, including any `UnitTestResult` nested in them (an ordered test's `TestResultAggregation` holds its tests that way). Each ignored result element gives one XPD004 (`its kind, TestResultAggregation, is not read`), so no test disappears silently.
 - `ResultSummary/Counters` are not read or checked (as Spec 020 §4.3). `ResultSummary outcome` is read for the state only (§9).
 - Malformed XML anywhere gives XPD002 with line and column, and **no session** (Spec 020 §4.3).
 
@@ -82,7 +82,7 @@ A leaf result's `testId` (or, when it has none, the nearest enclosing result's) 
 - two definitions have that id with different `TestMethod` `className`, `name` or `codeBase` (the first can't be trusted over the second);
 - the definition has no `TestMethod`, or its `className` or `name` is missing or blank.
 
-The message counts results (`Result 4 was skipped: it names no test definition.`; a new `ImportDiagnostics.ResultSkipped` wording). The index is the result's position among all `UnitTestResult` elements of the file, parents included, from 0. The line is the result's.
+The message counts results (`Result 4 was skipped: it names no test definition.`; a new `ImportDiagnostics.ResultSkipped` wording). The index is the result's position, from 0, among the result elements under `Results` in document order: every `UnitTestResult` at any depth, parents included, and each ignored result element once (§4.3; what it contains is not counted). The line is the result's.
 
 ### 5.2 Names
 
@@ -101,7 +101,7 @@ No TRX writer escapes the display name (`samples/identity/cases.json` lists ever
 
 TRX names no source file: `identity.source` is never set.
 
-Never read: `computerName` (the runner name, sensitive, Spec 001 §3.9), `TestRun runUser` and `name` (user and host names), `TestSettings` and its `Deployment` (machine paths), `RunInfos`, output, attachments, `adapterTypeName`, `executionId`, `testType`, `testListId`, `relativeResultsDirectory`. None of it reaches the session.
+Never read: `computerName` (the runner name, sensitive, Spec 001 §3.9), `TestRun runUser` and `name` (user and host names), `TestSettings` and its `Deployment` (machine paths), `RunInfo` text (only its `outcome` is read, §9), output, attachments, `adapterTypeName`, `executionId`, `testType`, `testListId`, `relativeResultsDirectory`. None of it reaches the session.
 
 ## 6. Outcomes and failures
 
@@ -151,7 +151,7 @@ A result with results under its `InnerResults` is a **parent**. A parent is not 
 ## 8. Durations and times
 
 - **`durationMs`** from the leaf's `duration`: `TimeSpan.TryParseExact(text, "c", CultureInfo.InvariantCulture)` (`[-][d.]hh:mm:ss[.fffffff]`). Negative or unreadable: absent, without a diagnostic. Then `TotalMilliseconds`, rounded to 4 decimals (one tick is 0.0001 ms, so nothing is lost).
-- A `skipped`, `inconclusive` or `notExecuted` execution has no `durationMs` and no `startedAt`: hosts write zeros or the scheduling time for tests that never ran (Spec 001 §2 forbids placeholders). On a run test, `0` is a real measurement and is kept.
+- A `skipped` or `notExecuted` execution has no `durationMs` and no `startedAt`: hosts write zeros or the scheduling time for tests that never ran or never finished (Spec 001 §2 forbids placeholders). Every other outcome, `inconclusive` included, ran: its values are kept, and `0` is a real measurement.
 - **Execution `startedAt`**: the leaf's `startTime` via `ResultTimestamps.Parse` (Spec 020 §8): read only with an offset or `Z`, converted to UTC. `endTime` is not read; the end is `startedAt + durationMs`.
 - **Session `startedAt`** and **`endedAt`**: `Times start` and `Times finish`, the same way. `creation` and `queuing` are not read. A `finish` earlier than `start` drops `endedAt`.
 
@@ -162,7 +162,7 @@ A result with results under its `InnerResults` is a **parent**. A parent is not 
 | `producer` | `{ name: "xping-import-trx", version: producerVersion }`. |
 | `sessionId` | `SessionIds.Derive(bytes, 0, context)` (Spec 001 §7). `TestRun id` is not read: the derived id carries the context, so a file shared between two matrix legs gets two ids, and no writer's id format is trusted. Spec 001 §3.1 updated. |
 | `startedAt`, `endedAt` | §8. |
-| `state` | `partial` when `ResultSummary outcome` is `Aborted` (the run was cancelled or its test host crashed, so some tests are missing); else `complete`. A file without `ResultSummary` is `complete`. Phase 2 confirms the rule on captured crashes (§13). |
+| `state` | `partial` when the file shows the run stopped early, so some tests may be missing: `ResultSummary outcome` is `Aborted`; or a `RunInfos/RunInfo` has `outcome="Error"` (VSTest records a test host crash there *(expected)*; only the attribute is read, never the text, which names the machine); or a leaf result's outcome is `Aborted`, `PassedButRunAborted`, `InProgress` or `Pending`. Else `complete`; a file with none of these elements is `complete`. A `RunInfo` error that isn't a crash (an adapter error) also makes it `partial`: some tests may not have run, so that is still true. Phases 1 and 2 confirm the rule on captured crashes (§13). |
 | `run`, `environment` | None from the file, as Spec 020 §9. `SessionStamping.Stamp` takes both from the context. |
 | `executions` | Leaf results in document order. |
 
@@ -192,6 +192,7 @@ One captured sample per host and framework, with retries turned on where the fra
 Everything in Spec 020 §11 is reused as it is. Two additions:
 
 - `ImportDiagnostics.ResultSkipped(path, index, reason, line)` (XPD004, §5.1).
+- `ImportDiagnostics.WrongRoot(path, expected, found)` (XPD001): `The file's root is testsuites; this importer reads TestRun.` `FormatUnknown` says no importer reads the file, which is wrong when only the one called doesn't. Spec 020 uses it too (Spec 020 §12).
 - `TrxDurations.Parse(text)` (§8) stays in `Trx/`: only TRX writes `TimeSpan` text.
 
 Spec 020 §5.3 and §11 said TRX reads `storage`; they now say `codeBase` (§5.3).
@@ -202,9 +203,9 @@ Existing codes only:
 
 | Code | When |
 |---|---|
-| XPD001 | `ImportAsync` called on a file whose root is not `TestRun`. |
+| XPD001 | `ImportAsync` called on a file whose root is not `TestRun` (`WrongRoot`, §11). |
 | XPD002 | Malformed XML, an undefined entity, a file that can't be opened. File, line and column. No session. |
-| XPD004 | A result with no usable definition (§5.1) or an unknown outcome (§6.1). File, line and result index. The rest is read. |
+| XPD004 | A result with no usable definition (§5.1), an unknown outcome (§6.1), or a result kind that is not read (§4.3). File, line and result index. The rest is read. |
 | XPD005 | Once per file: tests with no fingerprint (Spec 002 §9). |
 | XPD006 | Per demoted or indistinct method (Spec 002 §7), including data rows and top-level results that print alike (§7). |
 
@@ -214,15 +215,15 @@ Any `error` makes `ImportResult.HasErrors` true; the command maps it to exit cod
 
 | Path | Content |
 |---|---|
-| `<host>-<framework>/<case>.trx` | Real reports, one folder per row of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, an inherited test, and a retried test that fails then passes where the framework retries. MSTest also has a `[Timeout]` test and a folded data-driven test (`TestDataSourceUnfoldingStrategy.Fold`). Phase 2 adds, per host, a run whose test host crashes (`Environment.FailFast`) for §9. Captured, not hand-written. Absolute paths replaced with `/home/runner/work/acme/acme/…`; `computerName`, `runUser` and the run name with `runner`; output cut to one entry, so a test can prove it is ignored. A comment after the XML declaration names the host, framework, versions and command. |
+| `<host>-<framework>/<case>.trx` | Real reports, one folder per row of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, an inherited test, and a retried test that fails then passes where the framework retries. MSTest also has a `[Timeout]` test and a folded data-driven test (`TestDataSourceUnfoldingStrategy.Fold`). Each phase adds, per host it captures, a run whose test host crashes (`Environment.FailFast`) for §9. VSTest captures run with `--logger trx --logger junit` and keep the JunitXml.TestLogger file of the same run beside the TRX as `<case>.junit.xml`, for `TrxAndJUnitOfOneRunGiveTheSameKeys`. Captured, not hand-written. Absolute paths replaced with `/home/runner/work/acme/acme/…`; `computerName`, `runUser` and the run name with `runner`; output cut to one entry, so a test can prove it is ignored. A comment after the XML declaration names the host, framework, versions and command. |
 | `<host>-<framework>/<case>.session.json` | The expected session, as Spec 020 §13. |
 | `<host>-<framework>/<case>.fingerprints.json` | Optional lookup entries, as Spec 020 §13. |
-| `generic/` | Hand-written: `basic.trx` (moved from `samples/results/basic.trx`); a result whose `testId` names no definition; two definitions with one id; a missing and an unknown outcome; every TRX outcome of §6.1; nested inner results; data rows that print alike; retries under one parent with two `testName`s; the same top-level result twice; an `ErrorInfo` on a skipped result; durations that are negative, unreadable and over a day; timestamps with and without offset; `codeBase` missing (falls back to `storage`); no `ResultSummary`; `ResultSummary outcome="Aborted"`; output, `computerName` and `runUser` holding planted secrets. |
+| `generic/` | Hand-written: `basic.trx` (moved from `samples/results/basic.trx`); an ordered test (`TestResultAggregation`); a result whose `testId` names no definition; two definitions with one id; a missing and an unknown outcome; every TRX outcome of §6.1; nested inner results; data rows that print alike; retries under one parent with two `testName`s; the same top-level result twice; an `ErrorInfo` on a skipped result; durations that are negative, unreadable and over a day; timestamps with and without offset; `codeBase` missing (falls back to `storage`); no `ResultSummary`; `ResultSummary outcome="Aborted"`; output, `computerName` and `runUser` holding planted secrets. |
 | `invalid/*.trx` | As Spec 020 §13: truncated, unbalanced, an undefined entity, an external entity (never read), a JUnit root (XPD001). |
 
 **Fixed context** as Spec 020 §13.
 
-`samples/identity/` TRX excerpts are reused (§14). They hold each `TestMethod` inside its result, not in `TestDefinitions`, so the test turns each excerpt into a minimal TRX in memory (one definition per result) before importing it. The excerpts stay as they are.
+`samples/identity/` TRX excerpts are reused (§14). They hold each `TestMethod` inside its result, not in `TestDefinitions`, so the test turns each excerpt into a minimal TRX in memory before importing it: each result gets a fresh `testId`, `outcome="Passed"`, and one definition with that id holding its `TestMethod`. The excerpts stay as they are.
 
 Update `samples/README.md`.
 
@@ -233,11 +234,12 @@ Update `samples/README.md`.
 - `EveryExpectedTrxSessionMatchesTheSchema`.
 - `ImportingTheSameTrxTwiceGivesTheSameSession`.
 - `EveryIdentityTrxGivesItsCasesJsonNames`: each TRX in `samples/identity/` imports to the run names and case IDs `cases.json` lists for it.
-- `TrxAndJUnitOfOneRunGiveTheSameKeys`: the VSTest TRX and JunitXml.TestLogger reports of one capture give the same identity keys, assembly and target (target only where JUnit has one, Spec 020 §17).
+- `TrxAndJUnitOfOneRunGiveTheSameKeys`: each `vstest-*` capture's TRX and its `<case>.junit.xml` (§13) give the same identity keys and assembly. Not the target: JunitXml.TestLogger writes none (Spec 020 §17).
 
 **Reading**
 - `ATestRunRootIsRecognized` / `JUnitAndSessionsAreNotTrx` / `CanReadNeverThrows`
-- `MalformedTrxGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`)
+- `MalformedTrxGivesXPD002WithLineAndColumnAndNoSession` (from `invalid/`) / `AJUnitRootGivesWrongRootXPD001`
+- `AnOrderedTestGivesXPD004`
 - `AnExternalEntityIsNeverResolved`
 - `OutputComputerNameAndRunUserNeverReachTheSession`
 
@@ -263,22 +265,23 @@ Update `samples/README.md`.
 
 **Times and state**
 - `TheDurationIsReadToTheTick` / `ANegativeOrUnreadableDurationIsAbsent`
-- `ATestThatDidntRunHasNoDurationOrStart`
+- `ATestThatDidntRunHasNoDurationOrStart` / `AnInconclusiveTestKeepsItsDuration`
 - `ATimestampWithoutAnOffsetIsAbsent`
 - `TheSessionTimesComeFromTimes`
-- `AnAbortedRunIsPartial`
+- `AnAbortedRunIsPartial` / `ACrashedTestHostMakesItPartial` / `AnAbortedResultMakesItPartial`
 
 ## 15. Code changes
 
 | Where | Change |
 |---|---|
 | `Xping.Evidence/Trx` (new) | `TrxImporter` (§3); internal reader, definition join (§5.1), leaf expansion (§7), `TrxDurations` (§8). |
-| `Xping.Evidence/ImportDiagnostics` | `ResultSkipped(path, index, reason, line)` (XPD004). |
+| `Xping.Evidence/ImportDiagnostics` | `ResultSkipped(path, index, reason, line)` (XPD004); `WrongRoot(path, expected, found)` (XPD001). |
+| `Xping.Evidence/SessionIds` | Doc: importers of JUnit and TRX always derive the id; TRX's `TestRun id` is not read (§9). |
 | `Xping.Evidence/EvidenceFormat` | `TODO(spec 021-022)` becomes `TODO(spec 022)`. |
 | `samples/results/` | `basic.trx` moves to `trx/generic/basic.trx` with its expected session; §13. `samples/README.md`. |
 | `tests/Xping.Evidence.Tests` | §14. Delete `SampleResultsTests` (its last row was TRX). |
-| `docs/specs/foundations/001-session-schema.md` | §3.1 `sessionId`: importers derive it; TRX's `TestRun id` is not read. §3.4 `outcome`: TRX `NotExecuted` maps to `skipped`. |
-| `docs/specs/core/020-junit-importer.md` | §5.3, §11: TRX reads `codeBase`, not `storage`. |
+| `docs/specs/foundations/001-session-schema.md` | §3.1 `sessionId` and §7 (Deterministic): JUnit and TRX importers always derive it; TRX's `TestRun id` is not read. §3.4 `outcome`: TRX `NotExecuted` maps to `skipped`. |
+| `docs/specs/core/020-junit-importer.md` | §5.3, §11: TRX reads `codeBase`, not `storage`. §12: XPD001 uses `WrongRoot`. |
 
 No new dependency.
 
@@ -302,7 +305,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Failure site | Never set. MSTest (`Class Initialization method … threw exception`) and NUnit (`OneTimeSetUp:`) put it in the message, but MSTest's text is localized and neither is captured yet. A later change can add exact, captured prefixes, as Spec 020 §6.3 does for pytest. |
 | Inner results | Parents are summaries; leaves are executions; data rows never retry; retries need the same parent, definition and `testName`; top-level results never group (§7). |
 | Session id | Derived, `TestRun id` not read (§9). |
-| Partial state | From `ResultSummary outcome="Aborted"` (§9). |
+| Partial state | From `ResultSummary`, a `RunInfo` error's outcome attribute, or an aborted leaf (§9). |
 | Assembly path | `codeBase`, `storage` as fallback (§5.3). |
 | Times on tests that didn't run | Dropped (§8). |
 | New diagnostic codes | None (§12). |
@@ -312,8 +315,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **MSTest `[Retry]` shape unknown.** If MSTest writes retries as top-level results, they become collisions (indistinct or demoted), not attempts. Visible, never mixed; phase 1 captures it and adjusts §7 if a safe grouping exists.
 - **Hosts that keep only the last attempt** hide flakiness, as in JUnit. XP005 uses `capture` (Q3).
 - **TRX and JUnit of the same failure sign differently**: TRX has no exception type (§6.2) and says `timeout` where JUnit says `failed`. Spec 020 §17 already accepts this; a team that switches formats starts new failure modes once.
-- **`partial` may be missed.** If a host writes something other than `Aborted` on a crash, the session reads `complete` and the missing tests look absent rather than lost. Phase 2's crash captures settle it.
-- **`storage` lowercase.** Only when `codeBase` is missing; the assembly then differs in case from JUnit's. Display only; keys have no assembly (Spec 002 §3).
+- **`partial` may be missed or overcalled.** If a host marks a crash in none of §9's places, the session reads `complete` and the missing tests look absent rather than lost; an adapter error with every test run reads `partial`. The crash captures settle the first; the second costs only caution.
+- **`storage` lowercase.** Only when `codeBase` is missing; the assembly then differs in case from JUnit's. Keys have no assembly (Spec 002 §3), and within one file the case is consistent, so Spec 002 §7's collision check is unaffected. Anything that compares `assembly` across a TRX and a JUnit session (Spec 023) must compare without case.
 - **Large files**: as Spec 020 §17.
 
 ## 18. Conflicts found while writing this spec
@@ -330,5 +333,5 @@ Built on `feat/spec-021-trx-importer` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Importer and VSTest | `1-vstest` | §3–§9, §11, §12; captures for the four `vstest-*` folders; `generic/`, `invalid/`; `basic.trx` moved; `SampleResultsTests` deleted. Confirms the VSTest rows of §10 and MSTest's retry shape (§17). | All except `AnAbortedRunIsPartial` on captured crashes. | Spec 020 phase 1 |
-| 2. MTP | `2-mtp` | Captures for the three `mtp-*` folders, retry files included; crash captures for both hosts (§9). Confirms the MTP rows and the host differences of §10. | Golden for the new folders; `AnAbortedRunIsPartial` on the crash captures. | 1 |
+| 1. Importer and VSTest | `1-vstest` | §3–§9, §11, §12; captures for the four `vstest-*` folders; `generic/`, `invalid/`; `basic.trx` moved; `SampleResultsTests` deleted. Confirms the VSTest rows of §10 and MSTest's retry shape (§17). | All; the crash tests on the VSTest captures. | Spec 020 phase 1 |
+| 2. MTP | `2-mtp` | Captures for the three `mtp-*` folders, retry files and a crash included (§9). Confirms the MTP rows and the host differences of §10. | Golden for the new folders; the crash tests on the MTP captures. | 1 |
