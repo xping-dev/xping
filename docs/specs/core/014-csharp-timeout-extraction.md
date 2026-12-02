@@ -32,7 +32,7 @@ As Spec 003 §2, Spec 012 §2 and Spec 013 §2 (type name, normalized text). Als
 |---|---|
 | Limit | A time after which the test fails, stops waiting, or is cancelled. One `timeout` fact each. |
 | Pattern | One row of the table (§4): the syntax that sets a limit and which argument holds it. |
-| Fold | Turn an expression into a value (§5): a number, a duration, `infinite`, or `unresolved`. |
+| Fold | Turn an expression into a value (§5): a number, a duration, or `unresolved`. |
 | Duration | A folded `TimeSpan`, kept in milliseconds as a `double`. |
 
 Every integer limit in the BCL and test framework APIs this spec reads is in milliseconds. So a folded number is milliseconds, and a folded duration is converted to milliseconds. The one exception is NUnit's `.After(n)` with a unit link (§9).
@@ -61,16 +61,16 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Timeouts/timeouts.json`), l
       "framework": "xunit", "member": "Timeout", "infinite": "nonPositive" },
     { "id": "nunit:Timeout", "source": "frameworkAttribute", "kind": "attribute",
       "framework": "nunit", "member": "Timeout", "on": ["method", "class"],
-      "params": [{ "name": "timeout", "role": "limit" }], "infinite": "nonPositive" },
+      "params": [{ "names": ["timeout"], "role": "limit" }], "infinite": "nonPositive" },
     { "id": "bcl:CancellationTokenSource", "source": "cancellationToken", "kind": "creation",
       "member": "CancellationTokenSource",
-      "params": [{ "name": "delay", "role": "limit" },
-                 { "name": "timeProvider", "role": "ignored", "optional": true }],
+      "params": [{ "names": ["millisecondsDelay", "delay"], "role": "limit" },
+                 { "names": ["timeProvider"], "role": "ignored", "optional": true }],
       "infinite": "minusOne" },
     { "id": "bcl:WaitAsync", "source": "waitAsync", "kind": "instanceCall", "member": "WaitAsync",
-      "params": [{ "name": "timeout", "role": "limit", "ifUnknown": "token" },
-                 { "name": "timeProviderOrToken", "role": "ignored", "optional": true },
-                 { "name": "cancellationToken", "role": "ignored", "optional": true }],
+      "params": [{ "names": ["millisecondsTimeout", "timeout"], "role": "limit", "ifUnknown": "token" },
+                 { "names": ["timeProvider", "cancellationToken"], "role": "ignored", "optional": true },
+                 { "names": ["cancellationToken"], "role": "ignored", "optional": true }],
       "infinite": "minusOne" }
   ]
 }
@@ -83,15 +83,16 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Timeouts/timeouts.json`), l
 | `id` | Unique. Not written to the facts (Spec 003's `timeout` has no matcher); the coverage test (§13) reports rows by it. |
 | `source` | Spec 003 §3.6's `source`, written to the fact. |
 | `kind` | `testAttributeArgument` (a named argument on the attribute that made the method a test, Spec 012 §4.2), `attribute` (its own attribute), `creation` (`new T(…)`, and target-typed `new(…)` where the declared type is written as `T`), `instanceCall` (`<any receiver>.M(…)`), `staticCall` (`T.M(…)`, `T` by type name). |
+| `excludeReceivers` | For `instanceCall`: receivers, as normalized text, that make the call not match, because they are static classes with a method of the same name (`Monitor` for `Monitor.Wait(obj, 1000)`). |
 | `framework` | The test's framework (Spec 012 §4.3) the row applies to. Absent: every framework. |
-| `member` | The attribute name (Spec 012 §2), type name, method name or named argument, as written in the source. |
+| `member` | The attribute name (Spec 012 §2), the created type name, the method name (`instanceCall`), `T.M` with `T`'s type name (`staticCall`: `Task.WaitAll`, `WaitHandle.WaitAll`, `Should.CompleteIn`), or the named argument (`testAttributeArgument`). |
 | `on` | For `attribute`: `method`, `class` or both (§6.2). Default `method`. |
-| `params` | The parameters in declaration order: `name` (for named arguments), `role` (`limit` or `ignored`), `optional`, `ifUnknown` (§7.3). |
+| `params` | The parameters in declaration order: `names` (every name the overloads the row covers give that position, for named arguments: `millisecondsDelay` and `delay`), `role` (`limit` or `ignored`), `optional`, `ifUnknown` (§7.3). |
 | `infinite` | Which folded values mean "no limit" for this API: `minusOne` (the BCL's `-1` ms), `nonPositive` (zero or less), `maxInt` (`2147483647`, MSTest's `TestTimeout.Infinite`), or a list of these. Absent: none. |
 
 ### 4.3 Matching
 
-A call, creation or attribute matches a row when its kind and member match, the framework applies, and its arguments bind to the row's `params` as C# binds them: positional in order, then named by `name`. Every parameter that isn't `optional` must be bound; no argument may be left over. An `await` around the call and a `.ConfigureAwait(…)` after it are ignored. A match gives one fact; the `limit` argument is folded (§5) and judged (§5.4).
+A call, creation or attribute matches a row when its kind and member match, the framework applies, and its arguments bind to the row's `params` as C# binds them: positional in order, then named by any of a parameter's `names`. Every parameter that isn't `optional` must be bound; no argument may be left over. An `await` around the call and a `.ConfigureAwait(…)` after it are ignored. A match gives one fact; the `limit` argument is folded (§5) and judged (§5.4).
 
 Unlike Spec 013, overloads need no argument classes: the limit is at the same position in every overload a row covers, and the fold tells an `int` from a `TimeSpan`. A call that matches no row gives nothing. There is no "unrecognized timeout": a missed limit costs one XP002 finding, a guessed one costs a false one.
 
@@ -116,11 +117,11 @@ The loader refuses the table (a test failure, never a user error) when: a field,
 | `TimeSpan.Zero` | duration 0 |
 | `n.Milliseconds()`, `n.Seconds()`, `n.Minutes()`, `n.Hours()`, `n.Days()`, `n.Ticks()` on a number (FluentAssertions.Extensions, Humanizer) | duration |
 | `a + b`, `a - b` on durations; `d * n`, `n * d`, `d / n` | duration |
-| `Timeout.Infinite`, `Timeout.InfiniteTimeSpan`, `TestTimeout.Infinite` (any qualifier, `global::` dropped) | `infinite` |
+| `Timeout.Infinite`, `Timeout.InfiniteTimeSpan`, `TestTimeout.Infinite` (any qualifier, `global::` dropped) | their values: number `-1`, duration `-1`, number `2147483647`. The row's `infinite` decides what they mean (§5.4): `TestTimeout.Infinite` is a real 24.8-day delay to a `CancellationTokenSource`. |
 | A name | §5.2 |
-| Anything else (a call, `TimeSpan.Parse(…)`, a `Theory` parameter, an interpolated value, `infinite` inside arithmetic, a duration where a number is needed or back) | `unresolved` |
+| Anything else (a call, `TimeSpan.Parse(…)`, a `Theory` parameter, an interpolated value, a duration where a number is needed or back) | `unresolved` |
 
-Arithmetic is in `double`. A result that isn't finite is `unresolved`. Ticks are 100 ns (`FromTicks(10_000)` is 1 ms).
+A number is an integer or a real: a literal by its token kind, a name by its declared type when written (`double`, `float`, `decimal` are real; integer types are integer), else by its initializer; a cast sets it. Arithmetic is in `double`. A result that isn't finite is `unresolved`. Ticks are 100 ns (`FromTicks(10_000)` is 1 ms).
 
 ### 5.2 Names
 
@@ -132,7 +133,7 @@ A simple name or `T.N` folds through its declaration when it is found in this fi
    - a `readonly` or `static readonly` field with an initializer and no assignment anywhere in the file outside its declaration;
    - a get-only property with an expression body (`=> expr`) or a `get` whose body is only `return expr;`;
    - a get-only auto-property with an initializer and no assignment in the file.
-   Its initializer or expression is folded in the scope of the class that declares it.
+   A `virtual`, `abstract` or `override` property is `unresolved`: the value that runs may be a derived class's. Its initializer or expression is folded in the scope of the class that declares it.
 3. Anything else, including a parameter of the test (a `Theory` or `TestCase` value) and a name declared in another file: `unresolved`.
 
 A value may pass through at most 8 names. A cycle, or a ninth name, is `unresolved`.
@@ -147,7 +148,6 @@ The breakdown named "simple local constants". Test classes often keep limits in 
 
 | Folded | Fact `value` |
 |---|---|
-| `infinite` | `{ kind: infinite }` |
 | a number or duration the row's `infinite` names (`-1` for `minusOne`, `≤ 0` for `nonPositive`, `2147483647` for `maxInt`) | `{ kind: infinite }` |
 | another number or duration ≤ 0 | `{ kind: unresolved }`: a negative one throws, and zero is no limit to compare (the BCL gives up at once; MSTest falls back to the run settings) |
 | any other number or duration | `{ kind: declared, ms }`, `-0` written as `0` |
@@ -188,7 +188,7 @@ A `[Timeout]` or `[CancelAfter]` on the class that **declares** the test applies
 | Source | Syntax | Limit |
 |---|---|---|
 | `waitAsync` | `<x>.WaitAsync(limit)`, `WaitAsync(limit, cancellationToken)`, `WaitAsync(limit, timeProvider)`, `WaitAsync(limit, timeProvider, cancellationToken)` (`Task`, `Task<T>`, `SemaphoreSlim`) | first argument, `ifUnknown: token` |
-| `wait` | `<x>.Wait(limit)`, `Wait(limit, cancellationToken)` (`Task`, `SemaphoreSlim`, `ManualResetEventSlim`, `CountdownEvent`) | first argument, `ifUnknown: token` |
+| `wait` | `<x>.Wait(limit)`, `Wait(limit, cancellationToken)` (`Task`, `SemaphoreSlim`, `ManualResetEventSlim`, `CountdownEvent`) | first argument, `ifUnknown: token`; `excludeReceivers: ["Monitor"]` (`Monitor.Wait(obj, 1000)` takes the lock first) |
 | `wait` | `<x>.WaitOne(limit)`, `WaitOne(limit, exitContext)` | first argument |
 | `wait` | `Task.WaitAll(tasks, limit)`, `Task.WaitAny(tasks, limit)`, the same with a trailing `cancellationToken`; `WaitHandle.WaitAll(handles, limit)`, `WaitHandle.WaitAny(handles, limit)`, with a trailing `exitContext` | second argument, `ifUnknown: skip` |
 
@@ -231,9 +231,11 @@ An expression is **elapsed** when its normalized text (Spec 013 §2) has one of 
 For each assertion Spec 013 recognizes with a row (not unrecognized), its extractor hands this spec the **upper-bound operands** (an internal hook, Spec 013 §16; no change to the facts):
 
 - the argument bound to an `upperBound` role (`Assert.InRange(e, 0, 250)`, `BeLessThan`, `BeLessThanOrEqualTo`, `ShouldBeLessThan`, `Is.LessThan`, `Is.AtMost`, `Assert.Less`, `IsLessThan`, …);
-- for a condition (Spec 013 §9), the right side of each `a < b` or `a <= b` after mirroring and `!` push-through, in each `&&` part. `||` parts give none.
+- for a condition (Spec 013 §9), the right side of each `a < b` or `a <= b` after mirroring and `!` push-through, in each `&&` part.
 
-When the assertion's subject (or `a`) is elapsed, each upper-bound operand gives one fact. The operand is folded (§5) and read in the subject's unit: a number for a ms or scaled subject, a duration for a duration subject. A mismatch is `unresolved`. No row `infinite`. `<` and `<=` are not told apart (Spec 003 §3.3).
+None from a negative row or constraint (Spec 013 §7.2 rule 1: `NotInRange`, `Is.Not.LessThan(250)` is a lower bound), nor from `||`, NUnit `.Or` or `|`: neither is a limit.
+
+When the assertion's subject (or `a`) is elapsed, each upper-bound operand gives one fact, with `subject`: the assertion's `subject.root` (Spec 013 §8), so a rule can tell which bound it is. The operand is folded (§5) and read in the subject's unit: a number for a ms or scaled subject, a duration for a duration subject. A mismatch is `unresolved`. No row `infinite`. `<` and `<=` are not told apart (Spec 003 §3.3).
 
 Lower bounds, exact checks and negative checks on elapsed time are no limit: they stay assertions only.
 
@@ -248,7 +250,7 @@ These are rows (§4), source `elapsedAssertion`. Spec 013 has no row for them, s
 
 ### 8.4 Overlap with XP001
 
-`Assert.True(sw.ElapsedMilliseconds < 250)` is an assertion with `upperBound` 250 (Spec 013 §9) and a timeout here, with the **same span** (§11). Raising 250 to 2000 would otherwise give XP001 "bound loosened" and XP002 "timeout raised 8×" on one line. XP002 owns it: Spec 028 doesn't report a parameter change on an assertion whose span equals an `elapsedAssertion` timeout's span (breakdown updated). The assertion still counts for "assertions removed".
+`Assert.True(sw.ElapsedMilliseconds < 250)` is an assertion with `upperBound` 250 (Spec 013 §9) and a timeout here, with the **same span** (§11). Raising 250 to 2000 would otherwise give XP001 "bound loosened" and XP002 "timeout raised 8×" on one line. XP002 owns it: Spec 028 doesn't report an `upperBound` change on an assertion whose span **and** `subject.root` equal an `elapsedAssertion` timeout's span and `subject` (breakdown updated). Other bounds in the same call stay XP001's: the lower bound of `Assert.InRange(sw.ElapsedMilliseconds, 100, 250)`, and `result.Count <= 10` in `Assert.True(sw.ElapsedMilliseconds < 250 && result.Count <= 10)` (a separate fact on another root with the same span, Spec 013 §13). The assertion still counts for "assertions removed".
 
 ## 9. Polling (`polling`)
 
@@ -263,7 +265,7 @@ NUnit's row applies to `nunit` tests only. `pollingInterval` and `PollEvery` are
 
 ## 10. Helpers
 
-Same-file helpers are found and followed exactly as Spec 013 §12.1–§12.2 says: one level, once per call site, the call's arguments substituted into the helper's syntax before §5 folds. So `RunWithin(TimeSpan.FromMilliseconds(250), …)` around `new CancellationTokenSource(limit)` gives a declared 250, and raising the argument at the call site reads as a raised timeout. A helper's facts keep their spans in the helper.
+Same-file helpers are found and followed exactly as Spec 013 §12.1–§12.2 says: one level, once per call site, the call's arguments substituted into the helper's syntax before §5 folds. Two differences: a helper counts as holding something (Spec 013 §12.1) when it holds a timeout pattern too, and a parameter that can't be mapped (Spec 013 §12.2) makes a limit that mentions it `unresolved`, not absent: the pattern matched, only the value is unknown. So `RunWithin(TimeSpan.FromMilliseconds(250), …)` around `new CancellationTokenSource(limit)` gives a declared 250, and raising the argument at the call site reads as a raised timeout. A helper's facts keep their spans in the helper.
 
 A helper this spec doesn't follow (deeper, overloaded, in another file) gives nothing; Spec 003 has no "timeout may be elsewhere" signal. §16 lists the risk.
 
@@ -277,7 +279,7 @@ A helper this spec doesn't follow (deeper, overloaded, in another file) gives no
 | `instanceCall` | From the member name to the closing `)` (`WaitAsync(Settings.ImportTimeout)`): the receiver is code under test. |
 | `staticCall` | From the type name to the closing `)` (`Task.WaitAll(tasks, 1000)`). |
 | delay race | The `Task.Delay(…)` call. |
-| inside an assertion (§8, §9, and §8.3's rows) | The assertion's span as Spec 013 §13 gives it, so §8.4 can match the two. |
+| inside an assertion (§8, §9, and §8.3's rows) | The assertion's span as Spec 013 §13 gives it, so §8.4 can match the two. This wins over the kind's span above. |
 
 `text` is the source at the span (Spec 003 §2). Facts are ordered by span (Spec 003 §2); a class attribute's span comes before the test's, so it sorts first. Facts with the same span (two upper bounds of one assertion, two call sites of one helper) keep source order.
 
@@ -292,16 +294,16 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | Folder | Shows |
 |---|---|
 | `slow-runner` | Pre-spec §4 Problem 1 (250 ms → 2 s), and the same raise through a `const` field, a `static readonly TimeSpan` field and a local. |
-| `framework-attributes` | xUnit `Timeout =` on `Fact` and `Theory`, `0` and `Timeout.Infinite`; NUnit `Timeout`, `CancelAfter`, `MaxTime`, a class `[Timeout]`, a method attribute that overrides it; MSTest `Timeout(n)`, `TestTimeout.Infinite`, `Timeout(0)` (unresolved); an NUnit `[Timeout]` in an xUnit test (nothing). |
-| `cancellation` | `new CancellationTokenSource(int)`, `(TimeSpan)`, with a `TimeProvider`, target-typed `new(…)`; `CancelAfter`; `-1`; `new CancellationTokenSource()` alone (nothing); a linked source. |
+| `framework-attributes` | xUnit `Timeout =` on `Fact` and `Theory`, `0` and `Timeout.Infinite`; NUnit `Timeout`, `CancelAfter`, `MaxTime`, a class `[Timeout]`, a method attribute that overrides it; MSTest `Timeout(n)`, `TestTimeout.Infinite`, `Timeout(0)` and `Timeout(Timeout.Infinite)` (unresolved); an NUnit `[Timeout]` in an xUnit test (nothing). |
+| `cancellation` | `new CancellationTokenSource(millisecondsDelay: 250)`, `(TestTimeout.Infinite)` (declared); `new CancellationTokenSource(int)`, `(TimeSpan)`, with a `TimeProvider`, target-typed `new(…)`; `CancelAfter`; `-1`; `new CancellationTokenSource()` alone (nothing); a linked source. |
 | `waits` | `WaitAsync` with a limit, with a limit and a token, with a token only (nothing), with an unknown name (unresolved); `Wait`, `WaitOne`, `Task.WaitAll` with a limit and with tasks only (nothing); `Assert.True(evt.WaitOne(1000))`. |
 | `delay-race` | `Task.WhenAny(work, Task.Delay(250))`, an array argument, a delay local; a bare `await Task.Delay(100)` (nothing). |
-| `elapsed` | Each subject form of §8.1 with each upper-bound form of §8.2 (xUnit condition and `InRange`, NUnit `Is.LessThan`, FluentAssertions `BeLessThan` on `Elapsed` and `ExecutionTime()`, Shouldly `ShouldBeLessThan`), a mirrored condition, an `&&` with a lower bound, `ElapsedTicks` (unresolved), a lower bound alone (nothing). |
+| `elapsed` | `Is.Not.LessThan` and an `\|\|` (nothing); an `&&` with a bound on another root; each subject form of §8.1 with each upper-bound form of §8.2 (xUnit condition and `InRange`, NUnit `Is.LessThan`, FluentAssertions `BeLessThan` on `Elapsed` and `ExecutionTime()`, Shouldly `ShouldBeLessThan`), a mirrored condition, an `&&` with a lower bound, `ElapsedTicks` (unresolved), a lower bound alone (nothing). |
 | `completion` | `CompleteWithin`, `CompleteWithinAsync`, `Should.CompleteIn`. |
 | `polling` | NUnit `.After(n)` with and without each unit link, with `PollEvery`; FluentAssertions `NotThrowAfter`. |
-| `values` | Every row of §5.1; .NET 9 overloads with named arguments; FA extensions; arithmetic (`2 * 1000`, `TimeSpan.FromSeconds(1) * 2`); §5.2 locals, fields, properties; a local written again, a field assigned in a constructor, a `Theory` parameter, a name from another file (each unresolved); a cycle; zero and a negative value. |
-| `helpers` | A helper with a CTS from its parameter, two call sites, a nested helper (nothing). |
-| `not-limits` | `client.Timeout = …`, `Thread.Sleep`, a timeout in a constructor or `[SetUp]`, a field initializer `CancellationTokenSource`. |
+| `values` | Every row of §5.1; a `double` constant divided (real, not truncated); a `virtual` property overridden in the file (unresolved); .NET 9 overloads with named arguments; FA extensions; arithmetic (`2 * 1000`, `TimeSpan.FromSeconds(1) * 2`); §5.2 locals, fields, properties; a local written again, a field assigned in a constructor, a `Theory` parameter, a name from another file (each unresolved); a cycle; zero and a negative value. |
+| `helpers` | A helper with a CTS from its parameter, two call sites, a `params` helper (unresolved), a nested helper (nothing). |
+| `not-limits` | `Monitor.Wait(obj, 1000)`, `client.Timeout = …`, `Thread.Sleep`, a timeout in a constructor or `[SetUp]`, a field initializer `CancellationTokenSource`. |
 | `preprocessor` | A timeout under `#if` inside a test body, read from the tree Spec 012 §3.2 picks. |
 
 ### 12.2 Spec 003's facts (`samples/facts/`)
@@ -318,12 +320,13 @@ Golden output for the field this spec owns: for every C# fixture side, the analy
 - `EveryTimeSpanFormFoldsToMilliseconds` (every row of §5.1)
 - `SameFileConstantsFoldAndOthersAreUnresolved` / `AFieldAssignedOutsideItsDeclarationIsUnresolved` / `ACycleIsUnresolved`
 - `InfiniteValuesFollowTheirApi` (`-1` for the BCL, `≤ 0` for xUnit and NUnit, `TestTimeout.Infinite` for MSTest) / `ZeroOrANegativeValueIsUnresolved`
+- `NamedArgumentsBindByEveryOverloadsName` / `MonitorWaitIsNotATimeout` / `AVirtualPropertyIsUnresolved`
 - `ATokenArgumentIsNotATimeout` / `AnUnknownWaitArgumentIsUnresolved` / `WaitAllWithTasksOnlyIsNothing`
 - `AClassTimeoutAppliesUnlessTheMethodHasItsOwn`
 - `ADelayIsARaceOnlyInsideWhenAny`
-- `AnElapsedUpperBoundIsATimeoutWithTheAssertionsSpan` / `ALowerBoundOnElapsedIsNotATimeout` / `ElapsedUnitsConvertToMilliseconds`
+- `AnElapsedUpperBoundIsATimeoutWithTheAssertionsSpanAndSubject` / `ANegatedOrOredElapsedBoundIsNotATimeout` / `ALowerBoundOnElapsedIsNotATimeout` / `ElapsedUnitsConvertToMilliseconds`
 - `PollingUnitLinksScaleTheLimit`
-- `AHelperTimeoutIsFoldedWithTheCallersArgument`
+- `AHelperTimeoutIsFoldedWithTheCallersArgument` / `AnUnmappedHelperParameterMakesTheTimeoutUnresolved`
 - `TheSameTextGivesTheSameFacts` (determinism, byte for byte)
 
 ## 14. Code changes
@@ -333,11 +336,11 @@ Golden output for the field this spec owns: for every C# fixture side, the analy
 | `Xping.Analyzers.CSharp/Timeouts/` | New: `timeouts.json` (§4, §6–§9 rows) as an embedded resource; `TimeoutPatterns` (load, validate, index by kind and member); `TimeoutExtractor` (§3, §4.3, §7.3, §7.4, §11); `TimeValues` (§5); `ElapsedReader` (§8.1, §8.2, §9's NUnit chain). |
 | `Xping.Analyzers.CSharp/Assertions/` | Spec 013's extractor exposes the upper-bound operands (§8.2) and its `HelperResolver` (§10) to this spec. Internal. The "never written again" check is shared with Spec 013's `ConstantValues` (§5.2). |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `timeouts`; its `TODO(spec)` narrows to the specs still open. |
-| `Xping.Core/Facts/TimeoutFact.cs` | The `Source` doc lists `wait` and `polling` (§17). |
+| `Xping.Core/Facts/TimeoutFact.cs`, `FactsJson` | Optional `Subject` (§8.2), written after `value`; the `Source` doc lists `wait` and `polling` (§17). |
 | `samples/timeouts/`, `samples/README.md` | §12.1. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §13. |
 
-No new package. No new diagnostic: an unresolved value is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). Spec 003's model doesn't change; `source` is an open set, so new values need no `factsVersion` bump (Spec 003 §5).
+No new package. No new diagnostic: an unresolved value is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). Spec 003's model gains one optional field (`timeout.subject`); `source` is an open set. Neither bumps `factsVersion` (Spec 003 §5).
 
 ## 15. Decisions
 
@@ -347,10 +350,10 @@ No new package. No new diagnostic: an unresolved value is a fact, and a broken t
 | Pattern catalogue | One reviewable JSON table (§4), as Spec 013's tables. Delay races, elapsed subjects and NUnit polling are shapes, not members: fixed in code (§7.4, §8, §9). |
 | Units | A folded number is ms; a duration is converted; NUnit `.After` unit links scale (§2, §9). |
 | Constants | Literals, `TimeSpan` forms, arithmetic, locals never written again, and same-file `const`, `readonly` fields and get-only properties; everything else `unresolved` (§5). |
-| Infinite | Per API: `-1` for the BCL, `≤ 0` for xUnit and NUnit attributes, `TestTimeout.Infinite` for MSTest; the `Timeout.Infinite*` names always. Other values ≤ 0 are `unresolved` (§5.4). |
+| Infinite | Per API: `-1` for the BCL, `≤ 0` for xUnit and NUnit attributes, `TestTimeout.Infinite` for MSTest. The `Timeout.Infinite*` names fold to their values, so the API decides. Other values ≤ 0 are `unresolved` (§5.4). |
 | Token or limit | A declared type decides; else a `…Token`/`ct` name is a token; else `unresolved` (§7.3). |
 | Blocking waits and polling | Limits, with new sources `wait` and `polling` (§7.2, §9). |
-| Elapsed assertions | Upper bounds only; XP002 owns them over XP001 by matching spans (§8.4). |
+| Elapsed assertions | Upper bounds only, not from negative or `or` forms; XP002 owns them over XP001 by span and subject (§8.4). |
 | NUnit class attributes | Only on the declaring class, and only when the method has none of the same name (§6.2). |
 | Helpers | Spec 013's: same file, one level, arguments substituted (§10). |
 | Unknown calls | Nothing. No "unrecognized timeout" (§4.3). |
@@ -368,7 +371,7 @@ No new package. No new diagnostic: an unresolved value is a fact, and a broken t
 
 - **The breakdown's starting point, `TimeoutBudgetSource`, no longer exists.** Spec 001 deleted it; the session's `timeoutBudget` is runtime data XP002 doesn't read in v1 (Spec 029, Out). Nothing in `src/` to start from. Breakdown fixed.
 - **Spec 003 §3.6's `source` list** has no value for blocking waits (`WaitOne(1000)`) or polling (NUnit `.After`, which Spec 013 §6.3 hands here). Added `wait` and `polling` (open set, no version bump); Spec 003 updated.
-- **XP001 and XP002 on one elapsed assertion.** Spec 013 §9 records `sw.ElapsedMilliseconds < 250` as an assertion with an upper bound; this spec records it as a timeout. XP002 owns it by span (§8.4); the breakdown's Spec 028 entry updated.
+- **XP001 and XP002 on one elapsed assertion.** Spec 013 §9 records `sw.ElapsedMilliseconds < 250` as an assertion with an upper bound; this spec records it as a timeout. XP002 owns it by span and subject (§8.4). Spec 003's `timeout` gains an optional `subject` for this (additive, no version bump); Spec 003 and the breakdown's Spec 028 entry updated.
 - **"Simple local constants"** in the breakdown, but Spec 009's C4 counts only values that aren't "literals or same-file constants". Same-file fields and properties are in (§5.3).
 - **Dependencies.** The breakdown listed 003 and 012. Helpers and elapsed assertions reuse Spec 013's code, so phase 2 needs Spec 013 (§18). Breakdown dependencies and stream A updated; Spec 013 §16 names the hook.
 - **The breakdown listed `[Timeout]` twice** (NUnit and MSTest). Both are rows (§6.1), with different `infinite` rules.
@@ -382,6 +385,6 @@ Built on `feat/spec-014-csharp-timeouts` off `main`, one branch per phase (`phas
 | 1. Engine and calls | `1-engine` | §3–§7, §11: the table and loader, folding, same-file constants, framework attributes, cancellation, waits, delay races; the `slow-runner`, `framework-attributes`, `cancellation`, `waits`, `delay-race`, `values`, `not-limits`, `preprocessor` folders; §12.2. | All but elapsed, completion, polling and helpers. | Spec 012 |
 | 2. Assertions and helpers | `2-assertions` | §8–§10: elapsed subjects through Spec 013's hook, completion rows, NUnit and FluentAssertions polling, helpers; the `elapsed`, `completion`, `polling`, `helpers` folders. | The rest. | 1, Spec 013 merged into `main` |
 
-If Spec 013 is merged before phase 1 starts, phase 1 reuses its "never written again" check; otherwise phase 1 builds it and Spec 013 reuses it. Phase 1 carries the slow-runner acceptance case, so its fixtures matter most.
+If Spec 013 is merged before phase 1 starts, phase 1 reuses its "never written again" check; otherwise phase 1 builds it and Spec 013 reuses it. `EveryTimeoutFolderTheSpecListsExists` checks the folders of the phases merged so far, and `EveryPatternRowIsUsedByAFixture` runs over the rows and folders that exist, so each phase is green on its own (as Spec 013 §20). Phase 1 carries the slow-runner acceptance case, so its fixtures matter most.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

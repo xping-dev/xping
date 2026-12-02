@@ -137,11 +137,12 @@ classUnderTest: type, confidence, from[]
 ### 3.6 Timeouts
 
 ```
-timeout: source, value, span, text
+timeout: source, value, subject?, span, text
 value:   { kind: declared, ms } | { kind: infinite } | { kind: unresolved }
 ```
 
 - `source`: `frameworkAttribute | cancellationToken | waitAsync | wait | delayRace | elapsedAssertion | polling`. Open set. `wait` is a blocking wait with a limit (`WaitOne(1000)`), `polling` a retry limit (NUnit `.After`); Spec 014 owns the C# patterns.
+- `subject`: for an `elapsedAssertion` read from an assertion's upper bound, that assertion's `subject.root`, so XP001 can leave that bound to XP002 (Spec 014 §8.4). Absent otherwise.
 - `ms` is a JSON number of milliseconds (`TimeSpan.FromSeconds(2)` → `2000`).
 - `infinite`: the code sets an explicit unbounded limit (`Timeout.Infinite`, `Timeout.InfiniteTimeSpan`).
 - `unresolved`: a limit is set but its value couldn't be folded (a constant from another file, config). XP002 never compares it.
