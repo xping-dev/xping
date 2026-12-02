@@ -90,7 +90,7 @@ Each run is checked again on the client, since a filter the server ignores must 
 | `head_branch` | exactly `defaultBranch` (ordinal). |
 | `repository.full_name`, `head_repository.full_name` | both equal `context.Repository` (ordinal ignoring case: GitHub names are case-insensitive). A push run is never from a fork; this guards the listing. |
 | `id`, `run_attempt` | positive integers. |
-| `path` | present; with `--workflow`, equal to `.github/workflows/<file>` (ordinal, after cutting anything from the first `@`). |
+| `path` | present, and starting `.github/workflows/`. The **workflow file** is `path` with anything from the first `@` cut and that prefix removed (`ci.yml`), as Spec 024 §5.1 cuts `GITHUB_WORKFLOW_REF`; §5.1 and §5.4 use it. With `--workflow`, equal to one of them (ordinal). |
 | `created_at`, `run_started_at` | present; `created_at` in `[since, until)`. |
 | `head_sha` | as given; Spec 052 §5.1 checks its shape. |
 
@@ -123,7 +123,7 @@ An artifact is **read** when its name matches one of these rules, first match wi
 
 | Name | Job | What is imported |
 |---|---|---|
-| a `--artifact` name with a job, and the run's `path` is `.github/workflows/<its workflow>` | that workflow, job and leg | every file |
+| a `--artifact` name with a job, and the run's workflow file (§4.2) is its workflow | that workflow, job and leg | every file |
 | a `--artifact` name without a job | none | session files only |
 | `xping-results`, or `xping-results-<anything>` (matrix legs and shards of `init`'s layout, Spec 043 §7.7) | none | session files only |
 | `xping-results.<job id>` | the run's workflow, `<job id>` | every file |
@@ -131,7 +131,7 @@ An artifact is **read** when its name matches one of these rules, first match wi
 
 The last four are the **convention** `init`'s templates follow (Spec 043 §7.2, updated) and `docs/reference/history.md` documents for teams that upload results by hand. Names are matched ordinal ignoring case; `<job id>` and `<leg>` are validated as in §3.1. A job id has no `.`, so the split is exact; a leg may hold `.` (`net8.0`). Any other artifact (a build output, Spec 051's `xping-check-result`, which only fork PR runs upload) is not Xping's and is ignored without a mention. A name that starts `xping-results.` but breaks the rules goes to the unattributed job's reason.
 
-**Session files only** means: after extraction, every file whose name doesn't end in `.json` (ignoring case) is deleted before core reads the directory, and counted in the job's `Reason`. Session files and `capture`'s groups are `.json` (Spec 001 §2, Spec 080 §5.1); a JUnit or TRX file without a job would take a coarse key that matches no job's (Spec 052 O3). A `.json` that isn't a session is skipped by core's walk, as `record` would skip it.
+**Session files only** means: after extraction, every file whose name ends in neither `.json` nor `.json.gz` (ignoring case) is deleted before core reads the directory, and counted in the job's `Reason`. Session files are one or the other (`capture` and the SDK's store write `session-*.json.gz`, Spec 080 §5.1, Spec 022), and a `capture` group's `summary.json` is `.json`; a JUnit or TRX file without a job would take a coarse key that matches no job's (Spec 052 O3). A `.json` that isn't a session is skipped by core's walk, as `record` would skip it.
 
 No artifact read → an empty list and no further call. Core counts the run "without results" (Spec 052 §4.7 step 8); the decision costs one call and no download (Spec 052 §15).
 
@@ -140,7 +140,7 @@ No artifact read → an empty list and no further call. Core counts the run "wit
 Every read artifact is bound to exactly one attempt:
 
 1. The **attempt starts**: the run's latest attempt `n` started at the listing's `run_started_at`. For each `k` from 1 to `n − 1`: `GET /repos/{repo}/actions/runs/{runId}/attempts/{k}` → `run_started_at` and `conclusion`. Made only for runs with `run_attempt` > 1 and at least one artifact read, so a run never re-run costs nothing here.
-2. An artifact belongs to attempt `k` when `start(k) ≤ created_at < start(k + 1)` (`start(n + 1)` is unbounded). An artifact with `created_at` equal to an attempt's start, or before `start(1)`, is unattributed: GitHub's whole seconds can't order it.
+2. An artifact belongs to attempt `k` when `start(k) < created_at < start(k + 1)` (`start(n + 1)` is unbounded). An artifact with `created_at` equal to an attempt's start, or before `start(1)`, is unattributed: GitHub's whole seconds can't order it.
 
 This is exact, not a heuristic: a re-run starts only after the run completed, and an artifact can only be uploaded by a running job (the upload uses the job's runtime token), so attempts' windows never overlap and an artifact's creation lies in its uploader's attempt *(expected; check 2: an overwritten artifact is a new artifact with a new `created_at`)*.
 
@@ -166,7 +166,7 @@ Read and bound artifacts are grouped by `(attempt, job identity)`, the identity 
 | `JobAttempt` | the attempt, invariant (Spec 052 §7.2: the run attempt on GitHub) |
 | `AttemptStartedAt` | the attempt's `run_started_at` (§5.2), as `record` reads it live (Spec 047 §4.1). New in Spec 052 §7.1 for this source: core uses it for the run file's run start. |
 | `JobStartedAt` | the uploader's `started_at` when every artifact of the group has the same known uploader; else `null` |
-| `Job` | `null` for a session-only group. Otherwise `EnvironmentCapture.ReadJob(CiProvider.GitHub, variables)` (Spec 024 §5.1) over `GITHUB_WORKFLOW_REF` = `<repository>/.github/workflows/<workflow>@refs/heads/<defaultBranch>` and `GITHUB_JOB` = the job id, so the live rule builds `ci.yml:test`; then `MatrixLeg` = the leg, as `--env` sets it (Spec 024 §7). |
+| `Job` | `null` for a session-only group. Otherwise `EnvironmentCapture.ReadJob(CiProvider.GitHub, variables)` (Spec 024 §5.1) over `GITHUB_WORKFLOW_REF` = `<repository>/.github/workflows/<workflow file>@refs/heads/<defaultBranch>` (§4.2's cut file) and `GITHUB_JOB` = the job id, so the live rule builds `ci.yml:test`; then `MatrixLeg` = the leg, as `--env` sets it (Spec 024 §7). |
 | `Runner` | `RunnerFacts` with only `Name` = the uploader's `runner_name` (blank → `null`), under the same condition as `JobStartedAt`; `null` when unknown |
 | `KeyIsExact` | `false`, always (§8) |
 | `SourceId` | `<runId>:<n>`, `n` the group's index in this run's list. The source keeps a table per run in memory: each group's artifacts (id, name, size, digest, expired, whether session-only), or a broken or unattributed reason. `FetchAsync` reads only that table. |
@@ -196,7 +196,7 @@ Then each artifact, ids ascending:
 
 | Case | `BackfillFetch` |
 |---|---|
-| Every artifact extracted | `Fetched`. `Reason`: artifact names, file counts, non-`.json` files dropped. |
+| Every artifact extracted | `Fetched`. `Reason`: artifact names, file counts, other files dropped by the session-only rule. |
 | `ExtractAsync` refuses with `ArchiveRefusal.Limit` | `NoResults` with that reason, the directory emptied. The rest of the run is still imported. |
 | `ArchiveRefusal.Corrupt`, a digest or size mismatch, an empty body | `Failed`: the run is retried next time (Spec 052 §4.7 step 5). |
 | `410` on the API call, or `404` and `GET /repos/{repo}/actions/artifacts/{id}` (one call) answers `404` or `expired: true` | `Expired`, the directory emptied: retention deleted the artifact between the listing and the download. |
@@ -216,7 +216,7 @@ Core's walk (Spec 023 §4.2.1, §4.3) then imports what it recognizes; `capture`
 
 Through Spec 052 §7.4's client (no automatic redirects, 30 s per request, 5 min per download, 8 MiB per JSON body, one line per request in the verbose log) and Spec 047 §7's `GitHubApi.Request`: `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Authorization: Bearer <token>`, `User-Agent: xping/<version>`. Not Spec 047's 30 s lookup budget (Spec 052 §7.4). One request at a time.
 
-- **Refused token.** `401`; a `403` that isn't a rate limit; a `404` on the first run listing (GitHub answers 404 for a repository or workflow the token can't see, or a `--workflow` file that doesn't exist: the message names both); a `text/html` body on a `2xx`. An HTML error page on a `5xx` is a server failure, retried, never `Denied`. XPD079's permission text: "map `GITHUB_TOKEN` into the backfill step with `actions: read` and `contents: read`".
+- **Refused token.** `401`; a `403` that isn't a rate limit; a `404` on any run listing (GitHub answers 404 for a repository or workflow the token can't see, or a `--workflow` file that doesn't exist: the message names the repository or the file and both causes); a `text/html` body on a `2xx`. An HTML error page on a `5xx` is a server failure, retried, never `Denied`. XPD079's permission text: "map `GITHUB_TOKEN` into the backfill step with `actions: read` and `contents: read`".
 - **Redirects.** A `3xx` on any call but the artifact download is `Unreachable` ("unexpected redirect").
 - **Rate limits.** As Spec 047 §7 and Spec 035 §9.3: a `429`, or a `403` with `x-ratelimit-remaining: 0` or `retry-after` (GitHub's primary and secondary limits), is a rate limit; its reset is `retry-after` (seconds) or `x-ratelimit-reset` (epoch seconds). Spec 052 §7.2's rule: one retry, waiting the reset when it is 60 s or less, else 1 s when none is given; a longer reset, or a rate limit after the retry → `RateLimited` with the reset time. `x-ratelimit-remaining` on a success is ignored.
 
@@ -228,8 +228,8 @@ GitHub documents `GET /repos/{repo}/actions/artifacts/{id}/zip` as a `302` whose
 2. The answer must be a `302` with one absolute `Location`. Anything else: `200` (a server that serves the zip itself, as GitHub Enterprise Server may) is read as the body from `ApiUrl`; `410`, `404` and the rest are §6's table; another `3xx` code is `Unreachable`.
 3. The `Location` is followed **once**, when all hold, else `Unreachable` ("GitHub sent the artifact to `<host>`, which Xping doesn't download from (Spec 055 O1)"):
    - scheme `https`, default port, no user info;
-   - the host is `<account>.blob.core.windows.net` (exactly one label before `blob.core.windows.net`) or `results-receiver.actions.githubusercontent.com`: the hosts GitHub documents for "uploading/downloading … workflow artifacts" (its self-hosted runner network docs) *(check 1 records which one serves downloads)*; or the host of `ApiUrl` itself, which needs no exception.
-4. The second request is a new `GET` to that URL with **no `Authorization` header and no GitHub headers** but `User-Agent`, through the same client, so it follows nothing further: a `3xx` there is `Unreachable`, as above. The URL's query is a signed access token: it never reaches a log, a diagnostic or a `Reason`; the verbose log line names the host and status only.
+   - the host is `<account>.blob.core.windows.net` (exactly one label before `blob.core.windows.net`), the storage host GitHub documents for "uploading/downloading … workflow artifacts" (its self-hosted runner network docs); or the host of `ApiUrl` itself, which needs no exception. GitHub's other documented artifact host, `results-receiver.actions.githubusercontent.com`, receives uploads and is not allowed; if check 1 shows downloads served from it, adding it needs O1's decision to cover it.
+4. The second request is a new `GET` to that URL with **no `Authorization` header and no GitHub headers** but `User-Agent`, through the same client, so it follows nothing further: a `3xx` there is `Unreachable`, as above. The URL's query is a signed access token: it never reaches a log, a diagnostic or a `Reason`; the verbose log line names the method, the host and the status, never the path or query (an exception to Spec 052 §7.4's line format, which logs the path).
 5. Its body is read as a stream (Spec 052 §7.4's 5 min) into §6's temporary file, with §6's 256 MiB cap counted as bytes arrive.
 6. Failures of the second request: `403` (the one-minute link expired, for example after a slow first request) → steps 1–5 once more; a second `403`, a `404`, a `5xx` after one retry (§7.1's wait rule), a timeout or a network error → `Failed`. Never `Denied`: no token is sent there.
 
@@ -329,7 +329,7 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 
 - Breakdown acceptance: `RecordedResponsesMapToTheExpectedSessions` (theory over §9's runs): the source's runs, jobs and fetched files, imported by core's `ResultReader` with Spec 052 §6's environment, equal `expected/<run>.json` / `ExpiredArtifactsAreSkippedWithoutADownload` (and core counts them, Spec 052 §12.2) / `BackfillAndRecordGiveTheSameTestKeys` (the job's own files imported with its `.env` values as `record` would: same keys, signatures, targets; session environments identical; JUnit differs only by the runner class, §8).
 - Runs: `OnlyFinishedDefaultBranchPushScheduleAndDispatchRunsAreListed` / `CancelledAndSkippedRunsAreNotListed` / `ARunOfAnotherRepositoryIsNotListed` / `AWindowOverAThousandRunsIsSplit` / `TheSplitIsDeterministic` / `AOneSecondWindowOverTheCapIsUnreachable` / `WindowBoundariesReadARunOnce` / `TheListingIsNewestFirst` / `WorkflowListingsMergeNewestFirst` / `AnUnknownWorkflowIsDenied` / `RunValuesAreWhatALiveJobReads` (against the `.env` files).
-- Artifacts: `TheConventionNamesTheJob` / `ADashSuffixIsSessionOnly` / `ALegMayHoldADot` / `AnArtifactRuleNamesTheJobOnlyInItsWorkflow` / `ANameWithoutAJobKeepsOnlyJsonFiles` / `OtherArtifactsAreIgnored` / `AMalformedConventionNameIsUnattributed` / `NoXpingArtifactIsAnEmptyListWithOneCall` / `ArtifactsOfOneJobShareADirectory`.
+- Artifacts: `TheConventionNamesTheJob` / `ADashSuffixIsSessionOnly` / `ALegMayHoldADot` / `AnArtifactRuleNamesTheJobOnlyInItsWorkflow` / `ANameWithoutAJobKeepsOnlySessionFiles` (`.json.gz` sessions and `summary.json` kept, `.xml` and `.trx` dropped) / `OtherArtifactsAreIgnored` / `AMalformedConventionNameIsUnattributed` / `NoXpingArtifactIsAnEmptyListWithOneCall` / `ArtifactsOfOneJobShareADirectory`.
 - Attempts: `AnArtifactBelongsToTheAttemptWhoseWindowHoldsIt` / `ARunNeverReRunMakesNoAttemptCall` / `AnArtifactAtAnAttemptStartIsUnattributed` / `ACancelledAttemptsArtifactIsLeftOut` / `TheAttemptStartIsTheAttemptsOwn` / `TheUploaderIsTheOneJobRunningAtUpload` / `OverlappingJobsLeaveTheUploaderUnknown` / `OnlyJobsOfTheAttemptAreCompared` / `KeyIsNeverExact`.
 - Fetch: `ADigestMismatchFails` / `ASizeMismatchFailsWithoutADigest` / `AnOversizedArtifactIsNoResultsWithoutADownload` / `AnArtifactDeletedAfterTheListingIsExpired` / `A404ForAListedArtifactFails` / `ACorruptZipFailsAndEmptiesTheDirectory` / `AnArtifactNameIsNeverAPath` / `TheSameResponsesWriteTheSameBytes`.
 - Download (`GitHubArtifactDownload`): `TheRedirectIsFollowedOnceWithoutAuthorization` (the handler records the second request's headers) / theory `ARedirectElsewhereStopsTheWalk` (`http`, another host, two labels before `blob.core.windows.net`, a port, user info) / `ARedirectFromTheBlobStopsTheWalk` / `AnExpiredLinkIsFetchedAgainOnce` / `ABlob404Fails` / `TheSignedQueryNeverReachesALog` (verbose log, `Reason`, exception messages) / `ARedirectToTheApiHostNeedsNoException` / `NoOtherCallFollowsARedirect`.

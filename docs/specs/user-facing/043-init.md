@@ -213,7 +213,7 @@ Details:
 - `--env` is every matrix dimension except shard dimensions, in the order the `matrix` block lists them, joined with `-`: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
 - A dimension is a shard dimension when its name, lowercased with `-` and `_` removed, is one of `shard`, `shards`, `shardindex`, `chunk`, `chunks`, `partition`, `slice`, `split`, `nodeindex`, `cinodeindex`. Shards of one job are one environment (Spec 024 §5); Spec 023 merges them.
 - A key that only `include` adds is a dimension too.
-- Each leg, shards included, uploads its own artifact, `xping-results-${{ github.job }}-${{ strategy.job-index }}` (`overwrite: true`), and the fan-in jobs download them with `pattern: xping-results*` and `merge-multiple: true`. The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
+- Each leg, shards included, uploads its own artifact, `xping-results-${{ github.job }}-${{ strategy.job-index }}` (`overwrite: true`), and the fan-in jobs download them with `pattern: xping-results-*` and `merge-multiple: true`, which leaves out the `xping-results.<job>` JUnit and TRX artifacts of Spec 055's convention: they must not reach a fan-in (§7.1). The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
 
 GitLab and Azure DevOps name the leg themselves (Spec 024 §5.2, §5.3): no `--env`. Code that reads an existing matrix comes with an edit mode, if ever (§16).
 

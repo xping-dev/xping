@@ -258,7 +258,11 @@ public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, Unsupporte
 
 // §3's source options, parsed by the CLI (Spec 055 §3.1). A source that has none returns OptionNotSupported
 // unless options.IsEmpty.
-public sealed record BackfillSourceOptions(IReadOnlyList<BackfillArtifactRule> Artifacts, IReadOnlyList<string> Workflows);
+public sealed record BackfillSourceOptions(IReadOnlyList<BackfillArtifactRule> Artifacts, IReadOnlyList<string> Workflows)
+{
+    public static BackfillSourceOptions None { get; }   // both lists empty
+    public bool IsEmpty { get; }
+}
 public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, string? JobId, string? Leg);
 ```
 
@@ -269,7 +273,7 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 ### 7.2 What a source must do
 
 - **Values a live run has** (Spec 008 §10). `RunId`, `RunAttempt`, `JobAttempt`, `CommitSha`, `Branch` exactly as Spec 008 §4 reads them in a live job of that run: GitHub run id, run attempt, and the run attempt as job attempt; GitLab pipeline id, no run attempt, and the job id as job attempt; Azure DevOps build id, `System.JobAttempt`. `JobStartedAt` is the job's start, as Spec 047 §4, Spec 048 and Spec 049 (GitLab `CI_JOB_STARTED_AT`) read it live. Otherwise `record` and backfill name one job differently.
-- **Files belong to one job.** Core gives every JUnit or TRX file the environment of the job it was fetched for (§6), so a source puts into a job's directory only files it knows that job wrote. Where the provider keeps results per run, not per job (GitHub artifacts), the source attributes each artifact by a name convention the job's upload step follows, or a mapping the user gives (Spec 055 §5.1: `xping-results.<job>[.<leg>]`, `--artifact`), reads only session files from an artifact it can't attribute, and names what it left out in a `Reason`. It never guesses: one leg's results under another leg's key would mix two baselines. Session files carry their own job and are exempt.
+- **Files belong to one job.** Core gives every JUnit or TRX file the environment of the job it was fetched for (§6), so a source puts into a job's directory only files it knows that job wrote. Where the provider keeps results per run, not per job (GitHub artifacts), the source attributes each artifact by a name convention the job's upload step follows, or a mapping the user gives (Spec 055 §5.1: `xping-results.<job>[.<leg>]`, `--artifact <name>=<job>`); reads only session files from the convention's and the user's artifacts that name no job (`xping-results`, `xping-results-*`, `--artifact <name>`), which `init`'s templates upload; ignores every other artifact; and names what it left out in a `Reason`. It never guesses: one leg's results under another leg's key would mix two baselines. Session files carry their own job and are exempt.
 - **Files only.** Results reach core as files in the directory, in a format Spec 023's reader knows (session, TRX, JUnit), so one import path serves every source. A source whose API returns results only as data (none today: Spec 053 downloads the files Azure DevOps keeps with each test run) writes Xping session files with `Xping.Session`'s serializer: no `environment` block (core's, §6, is stamped), ids derived from the provider, repository, run id, job attempt and an index (SHA-256, never random), so a repeated backfill writes the same bytes.
 - **Archives.** A zip (GitHub artifacts) is extracted with `BackfillArchive.ExtractAsync`, a gzip stream of one or more members (GitLab's JUnit report, Spec 054 §6) with `BackfillArchive.ExtractGzipAsync` (§7.3), never by hand.
 - **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time. The one exception is Spec 055 §7.2's artifact download, pending O1.
@@ -302,10 +306,10 @@ public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit;
 
 Built by the CLI for `CreateBackfillSource`, separate from `IProviderApi`'s (Spec 047 §7: its 30 s total budget fits a lookup, not a backfill):
 
-- `AllowAutoRedirect = false`: a `3xx` is a failed call, so no host other than `ApiUrl` is ever called. A source that needs a download served by redirect (GitHub artifacts; GitLab artifacts in object storage) waits for open point O1. No client-wide download mode is added: Spec 055 §7.2 follows GitHub's one redirect in its own class, with this client, and a later source that needs the same specifies its own.
+- `AllowAutoRedirect = false`: the client never follows a `3xx` itself, so no host other than `ApiUrl` is called, except by Spec 055 §7.2's explicit second request (pending O1), which is why the client has no host guard. A source that needs a download served by redirect (GitHub artifacts; GitLab artifacts in object storage) waits for open point O1. No client-wide download mode is added: Spec 055 §7.2 follows GitHub's one redirect in its own class, with this client, and a later source that needs the same specifies its own.
 - 30 s per request; a download (a response read as a stream) 5 min.
 - JSON bodies over 8 MiB are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
-- The verbose log gets one line per request: method, path without query, status, milliseconds. Never a header or a body.
+- The verbose log gets one line per request: method, path without query, status, milliseconds. Never a header or a body. Spec 055 §7.2's blob request logs its host instead of its path.
 
 ## 8. Exit codes
 
@@ -448,7 +452,7 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 
 - **O1. Downloads served by redirect** (Spec 051 O1, Specs 055, 082). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the provider documents, without the `Authorization` header, counts as the provider's API. Spec 055 §7.2 specifies it for GitHub and carries the decision as its O1; if refused, GitHub backfill imports nothing (Spec 055 §15). Not decided here; AGENTS.md is unchanged.
 - **O2. Approximate keys** (§6). Recommended: write them (they feed cross-environment baselines and `stats`, and nothing better exists for those jobs). Alternative: skip such jobs, so history holds only exact keys but less of it.
-- **O3. Results kept per run, not per job** (GitHub artifacts). Settled by Spec 055 §5.1: an artifact name convention with the job and leg in it (`xping-results.<job>[.<leg>]`), which `init`'s templates follow, plus `--artifact` rules for artifacts that predate it; any other artifact gives session files only, which carry their own job.
+- **O3. Results kept per run, not per job** (GitHub artifacts). Settled by Spec 055 §5.1: an artifact name convention with the job and leg in it (`xping-results.<job>[.<leg>]`) for JUnit and TRX, plus `--artifact` rules for artifacts that predate it; `init`'s `xping-results` and `xping-results-*` artifacts give session files only, which carry their own job; every other artifact is ignored.
 - **Short provider retention.** GitHub keeps artifacts 90 days by default, GitLab job artifacts 30 days by default, Azure DevOps runs per its retention policy. Backfill gives at most that.
 - **No results to find.** A team that never uploaded results (GitHub) gets nothing; the summary says "without results".
 - **API cost.** A few calls per run; GitHub's `GITHUB_TOKEN` allows 1 000 an hour per repository, so a large backfill needs several runs (§9). The stop is clean, so the cost is time, not data.
