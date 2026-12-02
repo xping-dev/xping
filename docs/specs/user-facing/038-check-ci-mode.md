@@ -110,7 +110,7 @@ The ref missing is "no history": `inputs.history.state: missing`, no diagnostic 
 
 ### 4.6 Rules and policy (`rules`, `policy`)
 
-`CheckEvaluation.Evaluate` (Spec 027 §9): `(diff, null, run, baselines, fingerprints, authorship, time, ct)` with a diff, `(null, ConfigSides.Single(head), …)` without one. Passing both or neither throws. Authorship: Spec 050's detection over the change set's commits and the context; `AuthorshipVerdict.Unknown` until Spec 050 ships, and on a run without a diff. The verbose log gets one line per rule from `Evaluation.Runs` (Spec 018 §3.7; a field added to Spec 027 §9): `XP001 ran 14 ms, 2 findings`, and the stack trace of a rule that threw.
+`CheckEvaluation.Evaluate` (Spec 027 §9): `(diff, null, run, baselines, fingerprints, authorship, time, ct)` with a diff, `(null, ConfigSides.Single(head), …)` without one. Passing both or neither throws. Authorship: Spec 050's detection over the change set's commits (only when `CommitsComplete`) and the context (Spec 050 §3.3); `AuthorshipVerdict.Unknown` until Spec 050 ships, on a run without a diff, on a run with a provider context but no `PullRequest` (pushes, schedules), and on a merge queue (a GitHub merge group or GitLab merge train, which may carry other PRs' commits). The verbose log gets one line per rule from `Evaluation.Runs` (Spec 018 §3.7; a field added to Spec 027 §9): `XP001 ran 14 ms, 2 findings`, and the stack trace of a rule that threw.
 
 ### 4.7 Result
 

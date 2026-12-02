@@ -70,10 +70,10 @@ public sealed record PolicyResult(
     PolicySummary Summary,                        // Spec 007 §5
     IReadOnlyList<Diagnostic> Diagnostics);       // XPD032 (§6.5)
 
-// Spec 050's output. Shape owned here until Spec 050 is written; it may add fields.
+// Spec 050's output (Spec 050 §5, §8); the shape stays here, in Xping.Core/Policy.
 public sealed record AuthorshipVerdict(Authorship Authorship, IReadOnlyList<PolicySignal> Signals)
 {
-    public static AuthorshipVerdict Unknown { get; }   // unknown, no signals: until Spec 050 ships
+    public static AuthorshipVerdict Unknown { get; }   // unknown, no signals: no change set, a push or a merge queue (Spec 050 §3.3), or before Spec 050 ships
 }
 ```
 
@@ -208,7 +208,7 @@ A reason is untrusted text from the PR (an inline comment, or head's `.xping.yml
 
 - `authorship`: the verdict's.
 - `applied`: `agent` when the run is an agent run and **any** policy side has `policy.agents`; else `base`. On an agent run without an overlay, the base policy applies and `applied` says so.
-- `signals`: the verdict's, as given. Spec 050 owns their kinds and builds each `text` with `FindingText` (they quote commit text). `--local --agent` passes one signal, kind `agentFlag` (Spec 039).
+- `signals`: the verdict's, as given. Spec 050 owns their kinds and builds each `text` with `FindingText` from catalog values only (Spec 050 §5.3). `--local --agent` passes one signal, kind `agentFlag` (Spec 039).
 
 Reporters render it: "agent policy: `Co-authored-by: Claude` in 3 commits" (Specs 034, 035).
 
@@ -298,7 +298,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Nothing linked a finding to its inline comments.** Spec 004's subject carries a key, not the facts. `TestSubject.Version` added (§6.1); Spec 004 §4.1 updated.
 - **Breakdown: "outcome → exit code" in 019.** Spec 007 §6 already owns it (`CheckOutcomes`). This spec only supplies levels and suppressions (§8); breakdown updated.
 - **`addedInChange` for a reasonless base comment** wasn't defined (Spec 007 §4.3). It counts as new (§6.4); Spec 007 updated.
-- **The authorship input** has no shape yet (Spec 050 isn't written). `AuthorshipVerdict` here, with `Unknown` until 050 ships (§3).
+- **The authorship input** had no shape (Spec 050 wasn't written). `AuthorshipVerdict` here, with `Unknown` until 050 ships (§3); Spec 050 kept the shape and fills it.
 
 ## 15. Implementation phases
 

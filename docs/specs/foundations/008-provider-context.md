@@ -35,7 +35,8 @@ As Spec 004 §2: camelCase enum values where serialized, absent instead of place
 providerContext: provider, serverUrl, apiUrl?, repository?, repositoryOnProvider, runProject?, event, runId?, runAttempt?,
                  jobAttempt, jobId?, runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
                  pullRequest?, triggeringRun?, diffBase?, job, runner, tokens, capabilities
-pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?
+pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?, author?
+author:          login, isBot
 triggeringRun:   headSha?, headRepository?, isFork?, isPullRequest
 diffBase:        sha?, ref?
 job:             name?, matrixLeg?
@@ -68,6 +69,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `PullRequest.IsFork` | `bool?` | `null`: unknown. Spec 038 treats unknown like a fork for commenting: summary only. |
 | `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository`, `IsFork` and `IsPullRequest` (its `workflow_run.event` is `pull_request`; not `pull_request_target`, whose head is the base branch's) from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
+| `PullRequest.Author` | `PullRequestAuthor?` | `Login` and `IsBot`, for Spec 050's authorship only. GitHub only; never stamped, logged or written (Spec 050 §3.2). |
 | `DiffBase` | `DiffBase?` | Where the provider says the PR or merge queue entry starts: a `Sha`, or only a `Ref` (`main`) when the provider gives no SHA. Spec 011 resolves it to a merge base. `null` on runs without a diff. `--base` overrides it (Spec 038). |
 | `Job` | `JobIdentity` | Job name and matrix leg, read by Spec 024's `EnvironmentCapture.ReadJob` (`Xping.Session`, shared with the SDK): qualified by workflow or pipeline, shard suffixes dropped (Spec 024 §5). |
 | `Runner` | `RunnerFacts` | Runner values (§4), read by `EnvironmentCapture.ReadRunner` (Spec 024 §4.2), including OS and architecture where the provider has variables for them; else they come from the process (§9). CPU count always comes from the process. |
@@ -124,6 +126,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`, `IsPullRequest` from `.event`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab cuts it at 2 700 characters; used as is. Empty or unset: `null`, no XPD020; Spec 049 §4.2) | API |
+| `PullRequest.Author` | event `pull_request.user.login`, `IsBot` when `.user.type` is `Bot`, on `pull_request` and `pull_request_target`; a login not matching Spec 050 §3.2's shape, or no `user`, is `null` without XPD020; `null` on `workflow_run` | — | — |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` (Spec 049 §4.6) | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
 | `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
 | `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
@@ -291,7 +294,7 @@ The redesign dropped all of these (Q4, Q18, Q23; R3 names three providers):
 | What | Why |
 |---|---|
 | `Environment/IEnvironmentDetector`, `EnvironmentDetector`, `NoOpEnvironmentDetector`, `EnvironmentInfo`, `EnvironmentInfoBuilder`, `EnvironmentDetectorOptions` | Machine name, runtime version, time zone and custom properties are no longer stored; six other CI systems are out of scope. The useful env parsing moves into the readers. |
-| `PullRequest/*` (`PullRequestContext`, `PullRequestPlatform`, `IPullRequestContextDetector`, composite, no-op, the three detectors, `IGitRepositoryReader`, `GitRepositoryReader`) | Replaced by `ProviderContext`. `Author` goes (Q18: authorship is Spec 050's). Git reads belong to Spec 011, which shells out to git instead of reading `.git` files. |
+| `PullRequest/*` (`PullRequestContext`, `PullRequestPlatform`, `IPullRequestContextDetector`, composite, no-op, the three detectors, `IGitRepositoryReader`, `GitRepositoryReader`) | Replaced by `ProviderContext`. `Author` goes (Q18: authorship is Spec 050's, which reads GitHub's PR author into `PullRequest.Author`). Git reads belong to Spec 011, which shells out to git instead of reading `.git` files. |
 | `Xping.Providers.CiProvider` | Duplicate of the session's enum. Phase 2 moves the comment types (`IVcsProvider`, `IMarkdownDialect`, `GfmMarkdownDialect`, `VcsRepositoryRef`, the three `*VcsProvider` and `*MarkdownDialect`) to the session's enum; `PlainTextDialect.Provider` becomes `null` (`IMarkdownDialect.Provider` is `CiProvider?`), since the session enum has no `None`. `CiProviderTests` goes. |
 | Their tests in `Xping.Providers.Abstractions.Tests` | Replaced by §13. Cases worth keeping (malformed server URL, BOM in the event file, missing event file) are ported. |
 
@@ -318,7 +321,7 @@ No new package. No new exit code.
 
 Per provider test project (`Xping.Providers.GitHub.Tests` and so on), each over `samples/providers/<provider>/`, with a fake `IEnvironmentVariableProvider` (no real CI variables, AGENTS.md):
 
-- GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / `AScheduleRunsOnTheDefaultBranch` (no `repository` in the payload, `DefaultBranch` from `GITHUB_REF_NAME`) / `AWorkflowRunTakesThePrAndHeadShaFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AForkWorkflowRunKeepsItsTriggeringRun` / `AWorkflowRunTakesPrBranchesFromThePayload` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
+- GitHub: `APullRequestGivesTheMergeCommitAndThePrHead` / `AForkPullRequestIsAFork` / `ADeletedForkIsAFork` / `PullRequestTargetHasNoCommitSha` / `AMergeGroupIsAMergeQueueWithItsBase` / `APushToTheDefaultBranchIsADefaultBranchRun` / `ATagPushIsOther` / the PR author tests of Spec 050 §9 (`ThePrAuthorComesFromTheEvent` and four more) / `AScheduleRunsOnTheDefaultBranch` (no `repository` in the payload, `DefaultBranch` from `GITHUB_REF_NAME`) / `AWorkflowRunTakesThePrAndHeadShaFromThePayload` / `AForkWorkflowRunHasNoPrInTheContext` / `AWorkflowRunKnowsWhetherItIsAFork` / `AForkWorkflowRunKeepsItsTriggeringRun` / `AWorkflowRunTakesPrBranchesFromThePayload` / `AMissingEventFileGivesXPD020` / `AnOversizedEventFileIsNotRead` / `AnEventFileWithABomReads` / `ALongDescriptionIsCutAtACodePointBoundary`.
 - GitLab: `AMergeRequestPipeline` / `AForkMergeRequest` / `AForkPipelineNamesTheTargetProject` (pipeline in the fork: `Repository` is the target, `DefaultBranch` `null`) / `AChildPipelineOfAnMrIsAPullRequest` / `AChildPipelineOfABranchIsAPush` / `AMergeTrainIsAMergeQueueWithItsMergeRequest` / `ADefaultBranchPush` / `AScheduledPipeline` / `RunnerTagsAreSorted` / `TheJobIdIsTheJobAttempt` / `StartTimesComeFromEnv` / `ATagPipelineIsOther`.
 - Azure DevOps: `APullRequestBuildHasARefOnlyDiffBase` / `AForkBuild` / `AnIndividualCiBuild` / `ATagBuildIsOtherWithNoBranch` / `TheOrgComesFromEveryCollectionUriShape` (`dev.azure.com`, `visualstudio.com`, Server incl. a percent-encoded collection; anything else XPD020) / `AGitHubRepoBuildIsUnsupportedForComments` / `TheDefaultBranchIsUnknownWithoutTheApi`.
 

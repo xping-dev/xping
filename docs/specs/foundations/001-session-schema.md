@@ -62,7 +62,7 @@ Where the session came from in CI. Filled from `ProviderContext` (Spec 008). The
 | `runAttempt` | integer ≥ 1 | | CI-level re-run number ("Re-run failed jobs"). |
 | `commitSha` | string | | The commit actually checked out and tested. On GitHub PRs that is the merge commit (`GITHUB_SHA`). |
 | `branch` | string | | The branch the run belongs to; for PRs the head branch. |
-| `pullRequest` | object | | `{ number, baseBranch, headBranch }`. No author: authorship comes from the provider API at check time (Q18). |
+| `pullRequest` | object | | `{ number, baseBranch, headBranch }`. No author: authorship is detected at check time (Q18, Spec 050). |
 
 No job fields: the job is part of the environment.
 

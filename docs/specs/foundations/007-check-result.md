@@ -145,7 +145,7 @@ policy:   authorship: agent | human | unknown,  applied: base | agent,  signals[
 ```
 
 - `authorship` is Spec 050's verdict; `applied` is which policy was used (`agent` only when authorship is `agent` and the config has an `agents` overlay, Q18).
-- `signals` say why, for example kind `coAuthoredBy` with the text ``` `Co-authored-by: Claude` in 3 commits. ```. `kind` is an open set owned by Spec 050; `text` is one sentence built with `FindingText`, since it quotes commit text. Empty for `human` without signals.
+- `signals` say why, for example kind `coAuthoredBy` with the text ``` `Co-authored-by: Claude` in 3 commits. ```. `kind` is an open set owned by Spec 050; `text` is one sentence built with `FindingText` from catalog values only (Spec 050 §5.3). Empty for `human` without signals.
 
 C# types Spec 019 returns, defined here in `Xping.Core/Results`:
 

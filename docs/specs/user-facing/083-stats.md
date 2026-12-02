@@ -178,7 +178,7 @@ Failures never change `record`'s exit code:
 
 The stage logs its time as `change` through Spec 038's `StageClock`. It adds the diff pipeline's time to the default-branch job (seconds for a typical change, Spec 011 §12; Spec 009). `record` has no budget. Step 2 only sees files already on the snapshot, so matrix legs that record at the same moment each run the analysis, and all but one get `AlreadyExists`.
 
-The authorship verdict is `unknown`: on a push there is no PR text, so the agent overlay (Q18) never applies, and levels may differ from what the PR check showed. The counts don't depend on levels (§5.3).
+The authorship verdict is `unknown`: a push is no PR, so `stats` doesn't run Spec 050's detection and the agent overlay (Q18) never applies, and levels may differ from what the PR check showed. The counts don't depend on levels (§5.3).
 
 ### 5.3 The file
 

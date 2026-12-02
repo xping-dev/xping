@@ -49,6 +49,7 @@ One fixture per row, recorded on github.com hosted runners in a dedicated throwa
 | `workflow-run-push` | `workflow_run` after `push-default` | no PR; `TriggeringRun.IsPullRequest: false`, so no lookup |
 | `reusable` | `push`; two caller jobs in `ci.yml` call one reusable workflow `test.yml` | what `GITHUB_WORKFLOW_REF` and `GITHUB_JOB` hold (Spec 024 §14) |
 | `container` | `push`; a job with `container: mcr.microsoft.com/dotnet/sdk` | whether `ImageOS` and `RUNNER_*` reach the container (Spec 024 §14) |
+| `pr-copilot` | `pull_request` `opened` by Copilot's coding agent (Spec 050 §7.3) | `PullRequest.Author` `Copilot`, `IsBot`; the Copilot account's login and id are kept by the scrub |
 | `rerun` | `push-default` re-run with "Re-run failed jobs" | `GITHUB_RUN_ATTEMPT=2`, the jobs API for attempt 2 (§4.1) |
 
 Each fixture is three files in `samples/providers/github/<fixture>/`: `env` (`KEY=value` lines, Spec 008 §12.2's format), `event.json` (the file at `GITHUB_EVENT_PATH`), and `expected.json`: the `ProviderContext` the reader must produce, written by a test-only serializer (camelCase, absent for `null`, `Tokens` as presence only, no `Capabilities`). These replace Spec 008's hand-written GitHub fixtures. Hand-written ones stay only for what a real run can't produce: a missing, oversized or BOM-prefixed event file, a malformed SHA or PR number, a description over 65 536 code units.
@@ -68,7 +69,7 @@ A maintainer downloads the artifacts and runs `samples/providers/github/recorder
 
 - the org, repo, maintainer and contributor names → `xping-fixtures`, `context-fixtures`, `maintainer`, `contributor`, in every string (URLs included, any case, also inside longer words such as `<login>-patch-1`) and in every recorded env value (`RUNNER_WORKSPACE` holds the repo name);
 - every `email` → `<login>@example.com`; `name` of a person → the login; `avatar_url`, `gravatar_id` → empty strings;
-- numeric ids of the two accounts, the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`), since the accounts and org outlive the repo; every `node_id` → `N_<n>` in order of appearance (GraphQL `node(id:)` resolves them globally). Run, job and PR ids are kept: they belong to the deleted repo;
+- numeric ids of the two accounts (not of GitHub's own `Copilot` account), the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`), since the accounts and org outlive the repo; every `node_id` → `N_<n>` in order of appearance (GraphQL `node(id:)` resolves them globally). Run, job and PR ids are kept: they belong to the deleted repo;
 - `RUNNER_NAME` kept (a hosted runner name, not a person's), `RUNNER_TEMP`, `RUNNER_TOOL_CACHE` and paths under `/home/runner` kept.
 
 SHAs are kept: they are commits of the deleted repo and its deleted fork, which commit search no longer finds. Before committing, `scrub.sh --check <dir> <names-file>` greps the fixtures for every name and id in a file the maintainer keeps outside the repo (case-insensitive, also inside longer words); a hit fails the scrub. The real names never enter the repo, not even hashed.
@@ -76,7 +77,7 @@ SHAs are kept: they are commits of the deleted repo and its deleted fork, which 
 ### 3.3 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` and `event.json` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders; no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders, or `Copilot` with its id in the `pr-copilot` fixture (a GitHub-owned account, Spec 050 §7.3); no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
 
 Spec 008 §13's GitHub reader tests stay; those whose case is now recorded read the recorded fixture.
 

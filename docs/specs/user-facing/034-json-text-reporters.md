@@ -176,7 +176,7 @@ Up to three lines, each left out when it has nothing to say.
 | `applied` absent (a read file) | Read as `base`, then the rows above. |
 | `applied: agent` with `authorship` other than `agent` | Not written by `check` (Spec 019 §7); from a read file it reads as the first row. |
 
-`<signals>` are the signal `text`s joined with `; `, each without its final period. Spec 050 builds them with `FindingText`, so quoted commit text is already a code span.
+`<signals>` are the signal `text`s joined with `; `, each without its final period. Spec 050 builds them with `FindingText` from catalog values only (Spec 050 §5.3), so every quoted value is already a code span.
 
 ### 6.2 Findings
 
