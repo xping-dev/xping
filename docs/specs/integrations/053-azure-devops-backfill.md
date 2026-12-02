@@ -20,7 +20,7 @@ Rules of thumb, as Spec 048's: **only `ApiUrl` is called, no redirect is followe
 
 ## 2. Conventions
 
-As Spec 048 §2: `ApiUrl` is `SYSTEM_COLLECTIONURI`, joined the same way; every request carries `api-version=7.1` (Azure DevOps Server 2022.1 or later); Microsoft documents every call here, the test attachment calls included, as released at 7.1, not preview (check 3 confirms it on a real run; if Azure DevOps refuses 7.1 there, those two calls send `7.1-preview.1` and this spec says so). Builds, timelines and test runs live in the **pipeline's** project, so every call uses `{runProject}` (`ProviderContext.RunProject`, escaped with `Uri.EscapeDataString`) except the repository call (§4.1), which uses the repo's `{project}` and `{repo}` (the second and third segments of `ProviderContext.Repository`). Timestamps are parsed as Spec 048 §4.2.
+As Spec 048 §2: `ApiUrl` is `SYSTEM_COLLECTIONURI`, joined the same way; every request carries `api-version=7.1` (Azure DevOps Server 2022.1 or later); Microsoft documents every call here, the test attachment calls included, as released at 7.1, not preview (check 3 confirms it on a real run; if Azure DevOps refuses 7.1 there, those two calls send `7.1-preview.1` and this spec says so). Builds, timelines and test runs live in the **pipeline's** project, so every call uses `{runProject}` (`ProviderContext.RunProject`, escaped with `Uri.EscapeDataString`) except the repository call (§4.1), which uses the repo's `{project}` and `{repo}` (the second and third segments of `ProviderContext.Repository`). Timestamps are parsed as Spec 047 §4.2 (up to seven fraction digits, Spec 048 §4.2).
 
 Terms: a **build** is Spec 052's run (Azure DevOps has no run attempt, Spec 008 §3.1); a **job** is one attempt of one job of it (`System.JobAttempt`); a **test run** is the Test Management object one publish step creates (one per `PublishTestResults` call, or per `VSTest` task), not to be confused with Xping's run.
 
@@ -111,14 +111,15 @@ Kept test runs are grouped by `(stageName, phaseName, jobName, attempt)` (names 
 
 - its `attempt` equals the group's → that record;
 - else an entry of its `previousAttempts` with that `attempt` → `GET {runProject}/_apis/build/builds/{buildId}/timeline/{timelineId}` (once per `timelineId`, a GUID), and the record there whose `id` is the entry's `recordId`;
-- none, or two records with that identifier → no job record.
+- none, or two records with that identifier → no job record: the build is skipped as **permanent** (below), "job not found in the timeline". Without the record the job start and the slice position (§5.4) are unknown, and a guessed key would land for good.
 
-From the job record: `startTime` → `JobStartedAt` (Spec 048 §4: the live job start comes from the same record); `workerName` → `Runner.Name`. No job record in a timeline that loaded → both `null`, and the run file's start falls back to the build's start (Spec 006 §5.1).
+From the job record: `startTime` → `JobStartedAt` (Spec 048 §4: the live job start comes from the same record); `workerName` → `Runner.Name`. A record without `startTime` gives `JobStartedAt` `null`, and the run file's start falls back to the build's start (Spec 006 §5.1).
 
 The build is never written without its timeline: the slice count (§5.4) and the job starts would then be wrong, and a run lands only once (Spec 052 §5.2), so nothing would correct it. A failure of the test-run listing, the timeline or an earlier attempt's timeline is handled by kind:
 
-- **Transient** (a 5xx, timeout or network error after §7's retry, a rate limit, a refused token): thrown as Spec 052 §7.2 says for a listing call (`Unreachable`, `RateLimited`, `Denied`), so the walk stops and a rerun continues.
-- **Permanent for this build** (a 404, a body over 8 MiB, a body that doesn't parse or lacks the fields this spec reads): the build alone is skipped with XPD080. `ListJobsAsync` returns the test-run groups it has (or, when the test-run listing itself failed, one job with `JobAttempt` `1` and no identity) marked broken in their `SourceId`, and `FetchAsync` returns `Failed` with the reason for them without a call. Core then skips the whole run (Spec 052 §4.7 step 5) and the walk goes on, so one broken old build never blocks the newer ones. A rerun tries it again.
+- **Transient** (a 5xx, timeout or network error after §7's retry, a rate limit): thrown as Spec 052 §7.2 says for a listing call (`Unreachable`, `RateLimited`), so the walk stops and a rerun continues.
+- **Refused token** (§7): `Denied`, XPD079 and exit 2 (Spec 052 §5.3); no rerun fixes it.
+- **Permanent for this build** (a 404, a body over 8 MiB, a body that doesn't parse or lacks the fields this spec reads): the build alone is skipped with XPD080 (an exception to Spec 052 §7.2 and §7.4's `Unreachable` for listings, added there). `ListJobsAsync` returns the test-run groups it has (or, when the test-run listing itself failed, one job with `JobAttempt` `1` and no identity) marked broken (§5.5), and `FetchAsync` returns `Failed` with the reason for them without a call. Core then skips the whole run (Spec 052 §4.7 step 5) and the walk goes on, so one broken old build never blocks the newer ones. A rerun tries it again.
 
 ### 5.4 Job identity
 
@@ -141,7 +142,7 @@ The build is never written without its timeline: the slice count (§5.4) and the
 | `JobStartedAt` | §5.3 |
 | `Job`, `Runner` | §5.4 |
 | `KeyIsExact` | `false`, always (§8) |
-| `SourceId` | `<buildId>:<testRunId>,<testRunId>,…`, test run ids ascending |
+| `SourceId` | `<buildId>:<n>`, `n` the job's index in this build's list. The source keeps a table per build in memory: each job's test run ids (ascending), the test runs §5.1 left out, and a broken reason when §5.3 skipped the build. `FetchAsync` reads only that table; core keeps the source for the whole walk. |
 
 Jobs are returned in start order (Spec 052 §7.1): `JobStartedAt` ascending, `null` last, then stage, phase and job name (ordinal), then attempt.
 
@@ -159,13 +160,13 @@ Returned states:
 
 | Case | `BackfillFetch` |
 |---|---|
-| At least one file written | `Fetched`. `Reason` names test runs that had no result attachment, duplicates removed, and test runs §5.1 left out. |
-| No test run has a result attachment | `NoResults`, "no TRX or JUnit file attached to the test run (`publishRunAttachments: false`?)". Decided from the attachment listing, without a download. |
+| Every test run has a result attachment, and the files are written | `Fetched`. `Reason` names duplicates removed and test runs §5.1 left out. |
+| A test run of the job has no result attachment | `NoResults`, "test run <id> has no TRX or JUnit file attached (`publishRunAttachments: false`?)", the directory emptied. Decided from the attachment listings before any download. A job is imported whole or not at all: its other files would make it look as if the missing tests didn't run, and a run lands only once. |
 | A result attachment over 256 MiB (`size` in the listing, or counted) or the job's files over 1 GiB | `NoResults` with that reason, and the directory emptied: the limit won't change, so a retry would fail the same way. The rest of the build is still imported. |
 | A test run's listing or one of its attachments answers 404 | `Expired`, the directory emptied: retention deleted part of the job between the listing and the download, and a job is imported whole or not at all, so it never lands with part of its tests missing. The rest of the build is still imported. |
 | Any other failure after the retry (§7) | `Failed`: the build is retried next time (Spec 052 §4.7 step 5). |
 
-Thrown (`BackfillSourceException`, Spec 052 §5.3): `Denied` for a refused token (a `401`, `403`, `203` or `text/html` body), `RateLimited` (§7), and `Unreachable` for a redirect on a download (§7).
+Thrown (`BackfillSourceException`, Spec 052 §5.3): `Denied` for a refused token (a `401`, `403`, `203` or `text/html` body), `RateLimited` (§7), and `Unreachable` for a redirect on an attachment listing or download, and for an API version the server refuses (§7).
 
 A job's files are complete or the job is not `Fetched`: a failed download empties the directory before returning `Failed`.
 
@@ -176,7 +177,7 @@ Through Spec 052 §7.4's client (no redirects, 30 s per request, 5 min per downl
 - **Refused token.** `401`, `403`, `203`, or a `text/html` body on a call that should return JSON or bytes → `BackfillSourceException(Denied)`. XPD079's permission text: "map `SYSTEM_ACCESSTOKEN` into the backfill step; the build service needs \"View builds\" and \"View test runs\" on the project and \"Read\" on the repository".
 - **Redirects.** A `3xx` on a listing call is `Unreachable` ("unexpected redirect"). A `3xx` on a test attachment listing or download stops the walk too (`Unreachable`, "Azure DevOps served a test attachment by redirect, which Xping doesn't follow (Spec 052 O1)"), instead of failing every remaining build one by one (an exception to Spec 052 §7.2's `Failed`, added there). Microsoft documents both attachment calls as `200` with the body on the collection URI, so none is expected (§10 check 3).
 - **Rate limits.** Azure DevOps throttles by delaying responses and, past its limit, answers `429` with `Retry-After` (and `X-RateLimit-Reset`, epoch seconds). Spec 052 §7.2's rule: one retry on 429 or 5xx, waiting the reset when one is given and it is 60 s or less, or 1 s when none is given; a reset over 60 s, or a 429 after the retry → `RateLimited` with the reset time. `X-RateLimit-Remaining: 0` on a success is ignored.
-- **Server versions.** A `400` naming the API version (Azure DevOps Server older than 2022.1) on the first call is `Unreachable` with "this Azure DevOps Server doesn't support API version 7.1". It stops the walk (XPD081); a rerun fails the same way, which the message makes plain.
+- **Server versions.** A `400` naming the API version (Azure DevOps Server older than 2022.1, or a call this server serves only as preview) on any call is `Unreachable` with "this Azure DevOps Server doesn't support API version 7.1". It stops the walk (XPD081); a rerun fails the same way, which the message makes plain.
 
 **Calls.** One repository call; one build page per 100 builds; per build with results: one test-run page per 100 test runs, one timeline (plus one per earlier attempt of a retried job), and per test run one attachment listing and one download per result file. A build without automated test runs costs one call.
 
@@ -248,7 +249,7 @@ internal static class AzureDevOpsBackfillRules
     public static RunEvent? Event(string? buildReason);                                   // §4.2
     public static bool IsListed(BuildRow build, string repositoryId, string defaultBranch, DateTimeOffset since, DateTimeOffset until);   // §4.2's rows
     public static bool IsKept(TestRunRow testRun, int buildId);                           // §5.1
-    public static IReadOnlyDictionary<string, string> JobVariables(string definitionName, PipelineReferenceRow reference, int? jobsInPhase);   // §5.4
+    public static IReadOnlyDictionary<string, string> JobVariables(string definitionName, PipelineReferenceRow reference, int positionInPhase, int jobsInPhase);   // §5.4
     public static bool IsResultAttachment(AttachmentRow attachment);                      // §6
 }
 
@@ -265,9 +266,9 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 `Xping.Providers.AzureDevOps.Tests/Backfill`, over §9's recordings with Spec 048 §8's fake handler (fails on any request it has no file for) and a fake `TimeProvider`:
 
 - Breakdown acceptance: `RecordedResponsesMapToTheExpectedSessions` (theory over §9's builds): the source's runs, jobs and fetched files, imported by core's `ResultReader` with Spec 052 §6's environment, equal `expected/<build>.json` / `BackfillAndRecordGiveTheSameTestKeys` (the files the job wrote, imported with the job's `.env` values as `record` would, give the same identity keys, signatures and targets; only the environment key differs, §8).
-- Runs: `OnlyCompletedDefaultBranchBuildsOfThisRepositoryAreListed` / `CancelledAndPullRequestBuildsAreNotListed` / `ReasonsMapToEvents` / `BuildsArePagedByTheContinuationHeader` / `AContinuationThatDoesNotAdvanceIsUnreachable` / `TheListingIsNewestFirst` / `ABuildOutsideTheRangeIsDroppedAndEndsPaging` / `RunValuesAreWhatALiveJobReads` (against the `.env` files) / `ABuildWithoutAStartHasNoRunStart`.
-- Jobs: `TestRunsAreGroupedByJobAttempt` / `ARetriedJobGivesTwoJobsWithTheirOwnStarts` (previous-attempt timeline) / `MatrixLegsAndParallelSlicesFollowSpec024` / `ANoStagesPipelineDropsDefault` / `ATestRunWithoutAPipelineReferenceIsLeftOut` / `AnAbortedTestRunIsLeftOut` / `ABuildWithoutTestRunsHasNoJobsAndNoTimelineCall` / `AMissingTimelineRecordLeavesTheJobStartNull` / `ATransientTimelineFailureStopsTheWalk` / `APermanentTimelineFailureSkipsOnlyThatBuild` / `AMatrixLegNamedJob2KeepsItsLeg` / `TestRunsArePagedUntilAnEmptyPage` / `KeyIsNeverExact`.
-- Fetch: `ResultAttachmentsAreDownloadedUnderIdNames` / `AFilePublishedTwiceIsImportedOnce` / `ADeletedTestRunExpiresTheWholeJob` / `CoverageAndConsoleLogsAreNotDownloaded` / `ATrxOfAnyOtherAttachmentTypeIsDownloaded` / `AHostileAttachmentNameIsNeverAPath` (`../../x.trx`) / `NoResultAttachmentIsNoResultsWithoutADownload` / `AnOversizedAttachmentIsNoResults` / `ATruncatedDownloadEmptiesTheDirectoryAndFails` / `AJobWhoseOnlyTestRunWasDeletedIsExpired` / `TheSameResponsesWriteTheSameBytes`.
+- Runs: `OnlyCompletedDefaultBranchBuildsOfThisRepositoryAreListed` / `CancelledAndPullRequestBuildsAreNotListed` / `ReasonsMapToEvents` / `BuildsArePagedByTheContinuationHeader` / `AContinuationThatDoesNotAdvanceIsUnreachable` / `TheListingIsNewestFirst` / `ABuildInTheSettleTimeIsDroppedAndPagingGoesOn` / `ABuildBeforeSinceEndsPaging` / `RunValuesAreWhatALiveJobReads` (against the `.env` files) / `ABuildWithoutAStartHasNoRunStart`.
+- Jobs: `TestRunsAreGroupedByJobAttempt` / `ARetriedJobGivesTwoJobsWithTheirOwnStarts` (previous-attempt timeline) / `MatrixLegsAndParallelSlicesFollowSpec024` / `ANoStagesPipelineDropsDefault` / `ATestRunWithoutAPipelineReferenceIsLeftOut` / `AnAbortedTestRunIsLeftOut` / `ABuildWithoutTestRunsHasNoJobsAndNoTimelineCall` / `AJobMissingFromTheTimelineSkipsOnlyThatBuild` / `ATransientTimelineFailureStopsTheWalk` / `APermanentTimelineFailureSkipsOnlyThatBuild` / `AMatrixLegNamedJob2KeepsItsLeg` / `TestRunsArePagedUntilAnEmptyPage` / `KeyIsNeverExact`.
+- Fetch: `ResultAttachmentsAreDownloadedUnderIdNames` / `AFilePublishedTwiceIsImportedOnce` / `ADeletedTestRunExpiresTheWholeJob` / `CoverageAndConsoleLogsAreNotDownloaded` / `ATrxOfAnyOtherAttachmentTypeIsDownloaded` / `AHostileAttachmentNameIsNeverAPath` (`../../x.trx`) / `NoResultAttachmentIsNoResultsWithoutADownload` / `ATestRunWithoutFilesMakesTheWholeJobNoResults` / `AnOversizedAttachmentIsNoResults` / `ATruncatedDownloadEmptiesTheDirectoryAndFails` / `AJobWhoseOnlyTestRunWasDeletedIsExpired` / `TheSameResponsesWriteTheSameBytes`.
 - Requests: `OnlyTheCollectionUriIsCalled` / `ARedirectOnADownloadStopsTheWalk` / `TheSignInPageIsDenied` / `A429IsRetriedOnceThenRateLimited` / `ALongRetryAfterIsRateLimitedWithItsResetTime` / `AnOldServerIsUnreachableWithItsReason` / `ARepositoryThatAnswers404IsDenied` / `TheTokenIsNeverInAMessage`.
 - Adapter: `ARepoOffAzureReposIsUnsupported` / `NoTokenNamesTheVariableAndPermissions` / `AnOddRepositoryNameIsUnsupported`.
 
@@ -325,7 +326,7 @@ Filled in by phase 1 (§10). Until then every check is open.
 
 ## 17. Conflicts found while writing this spec
 
-- **Spec 052 §7.2** said this source writes session files from the API's result data. It downloads the published files instead (§14). Updated, with the exception that a redirect on a download stops the walk (§7) instead of failing one job.
+- **Spec 052 §7.2** said this source writes session files from the API's result data. It downloads the published files instead (§14). Updated, with the exception that a redirect on an attachment call stops the walk (§7) instead of failing one job. §7.2 and §7.4 also gain: a source may skip one run for a listing failure that is permanent for that run (Spec 053 §5.3), and `Denied` covers a provider's other refusal forms (Azure DevOps' `203` sign-in page, a `text/html` body, a 404 that hides a resource).
 - **The breakdown's scope** ("read test runs/results, map to sessions") is updated to the same, with this spec's link.
 - **Breakdown dependencies** missed 020, 021, 023 and 024. Updated.
 
