@@ -1220,10 +1220,10 @@ Flag tests that stop running and check "flaky" claims against history.
 002 (`DeclarationKeys`), 003, 004, 008 and 011 (PR text), 015, 017, 018 (rule list, class-under-test flag), 019 (inline suppressions), 028 (`ChangeGroups`); verification: 025; batch fixtures: 027.
 
 ### Architectural decisions
-- Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the deleted class. XP003 reads `changedFiles` to tell "deleted" from "changed".
+- Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the class and its deleted files. XP003 reads `changedFiles` for file status.
 - Decided: a skip fires when it is new, or wider in scope (cases → whole test) or firmness (conditional → unconditional). `how` and `reason` changes are silent. A conditional skip and an ambiguous deletion are `medium`, ceiling `info`; everything else is `high`, every disabled `how` included.
-- Decided: keywords match case-insensitively at a word start, any suffix (`flakes`, `intermittently`). A skip reason is the test's own claim. PR text that names a finding's test (its member name, whole word, case-sensitive) goes only to the tests it names; PR text that names none goes to every XP003 finding.
-- Decided: history (`failureHistory`) is cited for every finding, with or without a claim; the verdict only with one. "0 failures" only when every environment is clean (the one with the most runs is cited); otherwise the one with the most first-attempt failures. Flaky runs count as failures (Q16).
+- Decided: keywords match case-insensitively at a word start, any suffix (`flakes`, `intermittently`). A skip reason is the test's own claim. When any PR source names a finding's test (its member name, whole word, case-sensitive), PR claims are targeted: each finding gets only the sources that name it. When none does, every PR claim goes to every XP003 finding. Deleting or disabling a test that already had an unconditional whole-test skip is silent.
+- Decided: history (`failureHistory`) is cited for every finding, with or without a claim; the verdict only with one. History is read for every old version the signal compared (each merge source). "0 failures" only when every environment is clean, below the floor included (the one with the most runs is cited); otherwise the one with a confidence and the most first-attempt failures; nothing when only environments below the floor failed. Flaky runs count as failures (Q16).
 
 ### Complexity
 M (S before claims and targeting)
