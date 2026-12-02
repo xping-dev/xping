@@ -387,11 +387,11 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Deleted with its class (Q17) | Not lowered. The message names the class and its deleted files (§8.2); needs `changedFiles`. |
 | Already skipped, then deleted or disabled | Silent when the old test had an unconditional whole-test skip: it wasn't running (§5.2, §5.3). |
 | Keywords | The breakdown's five plus `flakiness`; prefix match at a word start, case-insensitive (§6.1). Code constant. |
-| PR text that names no test | Applies to every XP003 finding. When any PR source names a finding's test, PR claims go only to the tests they name (§6.3). |
+| PR text and which test it means | A source that names a changed test goes only to the findings it names; a source that names none goes to every finding no source names (§6.3). |
 | History without a claim | Cited (`failureHistory`), no verdict (§7.3). The stability of what stopped running is useful on its own. |
 | Which environment | Every one; "0 failures" only when every group is clean, below the floor included; else the group with a confidence and the most first-attempt failures; none when only groups below the floor failed (§7.2, Spec 025 §6.2). |
 | Merge history | Every compared old version, so a flaky source isn't hidden (§7.1). Spec 029 cites one version because it needs one old limit; XP003 asks whether any source was flaky. |
-| Verdict and level | Never linked (Q7, Q28). `flaky` asks for an issue link; it doesn't lower the finding. |
+| Verdict and level | Never linked (Q7, Q28). `flaky` asks for an issue link; it doesn't lower the finding. Only final failures give `failedNotFlaky`: a breakage doesn't back a flakiness claim. |
 
 ## 16. Risks
 
