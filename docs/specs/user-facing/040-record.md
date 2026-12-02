@@ -98,8 +98,8 @@ No result files at all, or no environment left: XPD058 (§4.9), exit 0. The hist
    - `NewerMajor` in either → XPD014 and XPD056 ("upgrade Xping"), exit 2. An older CLI never writes into a newer tree (Spec 006 §4).
    - `state.json` missing (nothing compacted) → no stored aliases.
    - `state.json` invalid → XPD013, no stored aliases: the run file lists every alias, which is harmless (Spec 006 §8.1).
-   - `meta.json` missing on an existing ref → nothing here; the append refuses it as `NotHistory` (§6.1).
-   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; record writes nothing into it.``), exit 2. Readers see no history there, and `record` can't rule out a newer major; `compact` writes nothing either: its verification fails on it (Spec 041 §4.4, Spec 084 §4.2).
+   - `meta.json` missing on an existing ref → nothing here; the append refuses it as `NotHistory` (§6.1). When the tip has `runs/` or `stats/`, the `NotHistory` message adds Spec 041 §4.4's hint (`history verify`, `history repair`).
+   - `meta.json` invalid → XPD013 and XPD056 (``History on `<ref>` has an invalid meta.json; record writes nothing into it.``), exit 2. Readers see no history there, and `record` can't rule out a newer major; `compact` writes nothing either: its verification fails on it (Spec 041 §4.4; Spec 084 §4.2 for a later edit, §4.4 for one the root commit wrote).
 4. `StoredAliases` = every `(from, to)` pair of `state.aliases`, whatever its status.
 
 A `HistoryStoreException` here is mapped as in §6 (the tip fetch uses the writer credential, so a bad token fails here first).

@@ -74,7 +74,7 @@ The job checks out the default branch, so `HEAD` is its tip. A shallow checkout 
 2. `OpenAsync` → the **snapshot**. `null` (no ref) → stdout ``No history on `<ref>` yet; nothing to compact.``, exit 0. Nothing else runs.
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`, as Spec 040 §4.6:
    - `NewerMajor` in either → XPD014 and XPD056 (``History on `<ref>` was written by a newer Xping; upgrade to compact.``), exit 2.
-   - `meta.json` missing and nothing under `runs/` or `stats/` → XPD056 (``Branch `<ref>` exists and isn't Xping history (no meta.json); compact never writes into it.``), exit 2. With `runs/` or `stats/` present, the file was deleted: left to verification (§4.5), exit 4, and `history repair` restores it (Spec 084 §4.2). The store would refuse the commit anyway (`NotHistory`, Spec 026 §3.2); checking here refuses before the full fetch.
+   - `meta.json` missing → XPD056 (``Branch `<ref>` exists and isn't Xping history (no meta.json); compact never writes into it.``), exit 2. When the tip has `runs/` or `stats/`, the message adds ``If meta.json was deleted, `xping history verify` reports it and `xping history repair` restores it.`` (Spec 084 §4.2). The store would refuse the commit anyway (`NotHistory`, Spec 026 §3.2); checking here refuses before the full fetch.
    - `meta.json` invalid → left to verification (§4.5), which fails on it: exit 4 with XPD061, as any other tampering. `history repair` rolls back a later change to it; one the root commit wrote can only be reset (Spec 084 §12).
    - `state.json` missing → fine: nothing compacted yet.
    - `state.json` invalid → left to verification (§4.5), which fails on it.
@@ -156,7 +156,7 @@ The same runs that may `record` (Spec 040 §5): a default-branch run of any even
 
 | Code | Cause | Owner |
 |---|---|---|
-| XPD056 | §5's refusals; a newer `meta.json`, or none on a branch without history files (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
+| XPD056 | §5's refusals; a newer or missing `meta.json` (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
 | XPD009, XPD003 | `.xping.yml` at `HEAD` invalid, or of another major | 005 |
 | XPD017 | Not a git repository | 007 |
 | XPD019 | Several CI providers with `auto` | 008 |
@@ -255,7 +255,7 @@ internal static class WriteRefusals
 |---|---|
 | `history verify` before `compact`: a separate step or inside? | Inside, on the snapshot's commit (§4.5). A separate step verifies one tip and compacts a later one, and records landing in between would be folded unverified. One step can't be left out of a hand-written pipeline either. The pre-spec says "runs before every `compact`". |
 | Verify when there's nothing to fold? | Yes (§4.5). It is also the daily tamper detection. |
-| Which verification findings block? | Exactly the ones that make `history verify` fail. Every invalid file is one (§4.5). Warnings pass through. |
+| Which verification findings block? | Exactly the ones that make `history verify` fail. Every invalid file is one (§4.5). Spec 084 returns no other warning. |
 | Bypass for a history that fails verification? | None (§3). Repair first (§13). |
 | The ref deleted during the run | A verification failure, not "no history" (§4.5). |
 | Lost race with another `compact` | `Conflict`, exit 0 (§4.7). No retry: the winner folded the same runs. |
@@ -305,7 +305,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
 - `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaFailsVerification` **(real verifier)** (XPD061, exit 4).
-- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged) / `AVerificationWarningDoesNotBlock`.
+- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged).
 - `VerificationStopsAtTheSnapshot` (a recording fake verifier gets the snapshot; a run appended after it is outside it) / `VerificationRunsWhenThePlanIsEmpty`.
 - `AnInvalidRunFileBlocksTheCompaction` **(real verifier)** (XPD061, the tip unchanged) / `ThePlanGuardsAnInvalidRunFile` (fake verifier passing: the plan's XPD013 warning, the file still on the tip, the rest folded) / `ThePlanGuardsADamagedState` (fake verifier passing, invalid `state.json`: XPD056, exit 2).
 - `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`) / `AFailedFullFetchIsXPD061AndExit2` / `ANewerRunFileSaysUpgrade` **(real verifier)** (a run file of major 2: XPD014, XPD056, exit 2, no XPD061).

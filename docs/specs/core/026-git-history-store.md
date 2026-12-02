@@ -62,7 +62,7 @@ At run time, before any read or write, `HistoryRefGuard` refuses a `history.ref`
 
 An unknown value isn't checked. A refusal is XPD043 (error, exit 2): the config is wrong, and reading a code branch as history would give nonsense.
 
-On every write, the store also refuses a tip that exists and has no `meta.json` (`HistoryStoreFailure.NotHistory`, exit 2 in the command): the ref names a branch that isn't Xping history, and the store must never commit run files into it. Readers don't need this check: a code branch has no `runs/` or `stats/` and reads as empty history.
+On every write, the store also refuses a tip that exists and has no `meta.json` (`HistoryStoreFailure.NotHistory`, exit 2 in the command); `PushFromCloneAsync` checks the pushed commit instead, so Spec 084's rollback can restore a deleted `meta.json` (§6.6): the ref names a branch that isn't Xping history, and the store must never commit run files into it. Readers don't need this check: a code branch has no `runs/` or `stats/` and reads as empty history.
 
 ## 4. Credentials
 
