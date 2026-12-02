@@ -142,7 +142,7 @@ public sealed class CaseResolutionTests
             .Build();
         Assert.All(pinned.Executions, e => Assert.True(e.Identity.Indistinct));
         Assert.Null(IdentityAliases.Of(pinned.Executions[0].Identity));
-        Assert.Empty(IdentityAliases.Collect([pinned]));
+        Assert.Empty(IdentityAliases.Collect([[pinned]]));
     }
 
     [Fact]

@@ -1,0 +1,5 @@
+{"schemaVersion":"1.0","kind":"shard","entries":[
+{"key":"fqn:Acme.Shop.Tests.CartTests.RemovesItem","environmentKey":"linux-x64/test","target":"net8.0","runs":1,"flakyRuns":1,"finalFailures":1,"runsSinceLastFailure":0,"firstSeen":"2026-11-27T10:00:00.000Z","lastFailure":"2026-11-27T10:00:00.000Z","window":[
+[1795773600000,"flaky",38.75,2]
+]}
+]}

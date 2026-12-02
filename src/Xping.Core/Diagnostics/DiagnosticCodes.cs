@@ -57,6 +57,18 @@ public static class DiagnosticCodes
     /// </summary>
     public const string BaseConfigUnusable = "XPD012";
 
+    /// <summary>
+    /// A history file is invalid (Spec 006 §9.3): too large, not JSON, against the schema or breaking
+    /// an invariant. Names the path. The check goes on without that history.
+    /// </summary>
+    public const string HistoryFileInvalid = "XPD013";
+
+    /// <summary>
+    /// A history file is of a newer major (Spec 006 §4): the whole history is unavailable. Reported
+    /// once; the check goes on without history.
+    /// </summary>
+    public const string HistoryVersionUnsupported = "XPD014";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -65,7 +77,8 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
-            or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable => DiagnosticSeverity.Warning,
+            or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
+            or HistoryFileInvalid or HistoryVersionUnsupported => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

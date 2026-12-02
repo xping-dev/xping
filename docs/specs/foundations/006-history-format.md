@@ -1,6 +1,6 @@
 ---
 spec: "006"
-status: ready
+status: done
 depends_on: ["001", "002", "004"]
 ---
 
@@ -31,9 +31,9 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 |---|---|
 | Names | camelCase properties, as the other contracts. |
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
-| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases`; no other whitespace. The same input gives the same bytes. |
+| Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded` and `state.aliases` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded` and `aliases` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
-| Durations | Milliseconds, rounded half away from zero to 0.01 ms. |
+| Durations | Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
 | Order | Lists are sorted ordinal unless a section says otherwise. |
 
@@ -55,7 +55,7 @@ One history branch per repo, monorepos included (Q25). Test keys are unique acro
 ## 4. Versioning
 
 - Every file carries `schemaVersion: "major.minor"`, now `"1.0"`, and `kind` (`meta`, `run`, `state`, `shard`).
-- Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3).
+- Same rules as `schema/README.md`: additions only within a major; readers ignore unknown properties and read an unknown optional enum value as absent. An unknown value in a required enum makes that file invalid (§9.3). The blocks shared with sessions keep Spec 001 §5's rules for their own required values: an unknown `environment.keySource` reads as `auto`, an unknown `timeoutBudget.kind` drops the budget, an unknown signature `dialect` drops the signature and an unknown `quality` reads as `degraded`. The schema's objects are open (no `additionalProperties: false`), since readers validate every file against it and a newer minor must still pass.
 - A file of a newer major: readers treat the **whole history** as unavailable and report `XPD014 HistoryVersionUnsupported` (warning) once; `check` goes on without history. `compact` and `record` refuse to write (exit 2), so an older CLI never rewrites a newer tree.
 - Writers emit the current version only.
 
@@ -107,7 +107,9 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | `aliases` | | §8.1. |
 | `tests` | yes | §5.2, sorted by `key`, then `target` (absent first). May be empty. |
 
-**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`) It refuses, writing nothing, when no start time is set, when `JobAttempt` is empty or whitespace, or when `commitSha` isn't valid hex (§5.4); see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `RunAttempt`, `RecordedAt`, `Backfilled` and `FailureMessages`. The session schema is unchanged.
+**Job input.** Sessions carry no job fields (Spec 001 §3.2), so the caller passes them: `RunProjectionOptions.Job` is a `RunJob(string JobAttempt, DateTimeOffset? JobStartedAt, DateTimeOffset? RunStartedAt)`. Spec 040 fills it from Spec 008's `ProviderContext`, Spec 052 from the provider API. The projection applies the `startedAt` fallbacks above (job start, run start, earliest session `startedAt`). The `run` block is the first session's that has one with a `runId`. It refuses, writing nothing, when no session has a `run` block with a `runId`, when `commitSha` isn't valid hex (§5.4), when `JobAttempt` is empty or whitespace, or when no start time is set; see `RunProjectionResult` (§15). `RunProjectionOptions` also carries `RunAttempt` (§5.1, §5.2 step 1), `Producer`, `RecordedAt`, `Backfilled`, `FailureMessages` and `StoredAliases` (the pairs already in `state.aliases`, left out of `aliases`, §8.1; empty when the history couldn't be read). Sessions without an `environment` block key as `default`. The session schema is unchanged.
+
+**Built so far.** Phase 2 built the projection over the job's sessions (`RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)`), before Spec 023 existed. Spec 023 switches its input to `EnvironmentRun` and adds `RunAttempt` and the steps of §5.2 that depend on assembly (1, 2, 4, 5): `TODO(spec 023)`, tracked as `FU-006-0002`.
 
 Never written: failure message, stack trace, display name, source file and line, assembly, runner name, custom properties, session IDs. A test checks the projection against the sensitive list of Spec 001 §3.9 (§14).
 
@@ -123,7 +125,7 @@ The projection takes one environment of the assembled run (Spec 023's `Environme
 6. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
 7. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
 8. Copies `timeoutBudget` from the last attempt.
-9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3).
+9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded to 0.01 ms (§2); a negative one, or one over the 1e14 bound, is left out as unknown.
 
 ### 5.3 Failure message excerpt
 
@@ -140,7 +142,7 @@ Patterns, case-insensitive where it says so, applied in this order:
 | `-----BEGIN [A-Z ]*PRIVATE KEY-----` up to the matching `END` line or end of text | PEM keys |
 | `://[^/\s:@]+:[^/\s@]+@` → `://<secret>@` | Credentials in URLs |
 | `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers, also after a key (`token: Bearer …`); runs before the `key=value` row, which would otherwise mask only the word `Bearer` |
-| `(?i)[A-Za-z0-9_]*(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`, `accessToken:`) |
+| `(?i)(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`, `accessToken:`) |
 | `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
 | `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
 | `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |
@@ -281,7 +283,7 @@ Readers use the stored windows as they are; `state.window` says what the last co
 
 ### 7.6 Compaction
 
-`HistoryCompaction.Plan(state?, shards, runs, options, now)` → a `CompactionPlan`: files to write, files to delete, the new state. Spec 041 runs `history verify` first, then calls this, then `IHistoryStore.CommitCompactionAsync`.
+`HistoryCompaction.Plan(meta?, state?, shards, runs, options, now)` → a `CompactionPlan`: files to write, files to delete, the new state, or a `CompactionRefusal` (`DamagedHistory`, `NewerMajor`) with its diagnostics. The inputs are files already read (`HistoryRead<T>`); `HistoryCompaction.PlanAsync(IHistorySnapshot, options, now, ct)` reads them in two batches (`meta.json` and `state.json`, then every shard and pending run) and calls it. `HistoryOptions` carries `Producer` (for `state.json`), `Window`, `RetainDays` and `FailureMessages`. `CompactionPlan.Changes()` serializes the plan into the dictionary `CommitCompactionAsync` takes, throwing `HistoryWriteException` naming the file when one would be rejected (§9.3). Spec 041 runs `history verify` first, then calls this, then `IHistoryStore.CommitCompactionAsync`.
 
 0. **Refuse** (exit 2, nothing written) when `meta.json`, `state.json` or any shard is invalid (§9.3), when shards exist without `state.json`, or when any file is of a newer major (§4). Folding over a damaged state would double-count runs or lose counters; the team repairs or resets the branch (Spec 084 names the file).
 1. **Pending** = run files under `runs/` not in `state.folded`, **except** runs with `startedAt` before `prunedBefore` (§10): those are deleted unfolded, never folded.
@@ -321,11 +323,11 @@ A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprint
 
 ### 9.1 The view
 
-`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in two batches: `state.json`, then every shard and pending run it needs in one `ReadManyAsync` call (§11), so a lazily fetched store makes two round trips, not one per file. So `check` sees a run as soon as `record` pushed it.
+`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `meta.json`, `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in two batches: `meta.json` and `state.json`, then every shard and pending run it needs in one `ReadManyAsync` call (§11), so a lazily fetched store makes two round trips, not one per file. The one exception: a pending alias's pairs are known only once its run is read, so when a pending alias into a requested key needs the shard of its `from` key and that shard wasn't requested, a third batch reads it. So `check` sees a run as soon as `record` pushed it. The view never throws for bad content: an unusable history is an empty view with its `XPD013` or `XPD014` (§9.3).
 
 `HistoryReadOptions.Window`: required, from `history.window` like `HistoryOptions.Window`. When it is smaller than the stored windows, the reader cuts them first (§7.5), as the next compaction will; when larger, windows grow from pending runs only. So the view equals what compaction will write.
 
-`HistoryReadOptions.DeclarationKeys`: when set, only those keys' shards are loaded, plus the shard of each `from` key of an alias whose `to` is requested (a pending alias merges it in). Null loads all shards. Spec 038 passes the declaration keys of the diff's tests and of the failing executions, so it reads a few shards, not all of them.
+`HistoryReadOptions.DeclarationKeys`: when set, only those keys' shards are loaded, plus the shard of each `from` key of a pending alias whose `to` is requested (it merges that entry in, and decides lateness from it). Stored aliases need no extra shard: an applied one is already merged, and a late `from` run is redirected from its run file. The view holds only entries of the requested declarations, so a partly loaded shard never shows. Null loads all shards. Spec 038 passes the declaration keys of the diff's tests and of the failing executions, so it reads a few shards, not all of them.
 
 ### 9.2 `HistoryBaselines : IBaselineSource`
 
@@ -336,13 +338,14 @@ Built from a `HistoryView` and the name of the branch the history was recorded o
 Anyone with the writer credential can write history (Q7), so readers treat it as untrusted data:
 
 - Size limits: a run file, a shard or `state.json` over 64 MiB is invalid. Writers check the same limits before writing: `record` refuses a run file over the limit (about 900 000 tests in one job) and `compact` refuses a plan with an oversized file, each with a message naming the file, so nothing is written that readers would skip.
-- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse).
+- Every file is validated against the schema and the §6.3 invariants (counters ≥ 0; `flakyRuns + finalFailures ≤ runs`; `runsSinceLastFailure ≤ runs`; window length ≤ `min(runs, state.window)`, the stored value, never the configured one; timestamps parse). A list keyed by the spec holds each key once: one run test per `(key, target)`, one entry per `(key, environmentKey, target)`, one `folded` entry per path, one stored alias per `(from, to)`. A repeated JSON property, a missing or malformed `schemaVersion`, an older major, or a `kind` other than the one expected also make the file invalid.
+- `HistoryJson` reads one file at a time and never throws for bad content: it returns a `HistoryRead<T>` with `Valid`, `Invalid` (with `XPD013`) or `NewerMajor` (with `XPD014`), and the reader of the whole history (§9.1) applies the rules below. Its writers run the same checks on what they produce and throw `HistoryWriteException`, without the path, which the caller adds.
 - An invalid run file is skipped. An invalid shard drops that shard only. An invalid `state.json` or `meta.json`, or shards without `state.json`, means no history. These rules are for readers; `compact` refuses instead (§7.6 step 0). Each is one `XPD013 HistoryFileInvalid` warning naming the path; `check` goes on without that history.
 - History never lowers a finding (Spec 004 §8), so a forged file can change wording, not outcomes.
 
 ## 10. Retention
 
-During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this compaction deleted at least one file, `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
+During compaction (§7.6 step 6), a run file is deleted when it's in `folded` (after this compaction's folding) and its `startedAt` is before `now − retainDays`. It leaves `folded` with it. Then, **only if** this step deleted at least one file (dropping a pending run at §7.6 step 1 doesn't count), `prunedBefore` becomes the cutoff (`now − retainDays`) when that is later than the stored one. A compaction that deletes nothing leaves it as it is, so a backfill after the first `compact` is still folded.
 
 Pending files are never deleted, with one exception: a pending run whose `startedAt` is before `prunedBefore`. Its job may already be in the counters from a file retention deleted, and nothing can tell a re-import from a new run, so `compact` drops it at §7.6 step 1, before folding, deletes it and lists it in its report; readers skip it the same way (§9.1). Backfill at adoption runs before any pruning, so it isn't affected. A pruned run's numbers live on in the counters; the file stays in git history (Spec 084 replays it).
 
@@ -388,8 +391,9 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 
 - **Snapshot**: every read sees one state; changes after `OpenAsync` aren't visible.
 - **Batch read**: `ReadManyAsync` returns the same bytes as `ReadAsync` for each path. A store that fetches lazily (Spec 026's blobless fetch) fetches all missing paths in one request.
-- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` is an `ArgumentException`.
-- **Compaction commit**: atomic. Only `stats/` writes and `runs/` deletions are allowed; anything else is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
+- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
+- **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
+- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
 - **No method edits a run file.** Spec 084 relies on it.
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
@@ -407,12 +411,56 @@ Back-of-envelope for 5 000 tests × 3 environments, one target, 10 default-branc
 | Run file | ~350 KB (5 000 lines of ~70 bytes) |
 | Runs per year | ~7 800 files, ~2.7 GB plain |
 
-Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (up to about two days' worth, just before the daily compaction) and a few shards. Parsing 55 MB with `System.Text.Json` should take well under 1 s, inside the 5 s history-stage target (Q24); `check` usually loads a few shards anyway (§9.1). The clone-size growth from a year of git history is the open number. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
+Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (up to about two days' worth, just before the daily compaction) and a few shards. Loading all shards and the pending runs through `HistoryView` measured 8.5 s, over the 5 s history-stage target (Q24); only `compact`, `history verify` and `stats` load everything. `check` loads a few shards (§9.1) and measured 1.36 s. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
 
-Phase 4 measures, rather than trusts, these numbers. A generator builds that history in a local bare repo (one commit per run, daily compaction) and records: fetch `--depth=1` size (shards and runs separately), the size of a blobless fetch (`--filter=blob:none`) plus the blobs `check` actually reads (`state.json`, 20 declarations' shards, pending runs), time to load all shards, time to load 20 declarations, and the `.git` size after `git gc` for one year. Results go in this section, below the estimate, and are compared with Spec 010 §11's numbers from real providers. **Read path (proposed, provisional until phase 4 and Spec 010 measure it):** Spec 026 reads through a blobless partial fetch (`--filter=blob:none`), so only the files `HistoryView` opens are downloaded, in one batch (`ReadManyAsync`, §11), and retained run files cost `check` nothing. Spec 010 checks partial-clone support on each provider; phase 4 measures the sizes. Fallbacks, chosen from the measurements:
+Phase 4 measures, rather than trusts, these numbers. A generator builds that history in a local bare repo (one commit per run, daily compaction) and records: fetch `--depth=1` size (shards and runs separately), the size of a blobless fetch (`--filter=blob:none`) plus the blobs `check` actually reads (`state.json`, 20 declarations' shards, pending runs), time to load all shards, time to load 20 declarations, and the `.git` size after `git repack -a -d -f --window=250 --depth=50` for one year (the import's own packs are poorly deltified). Results are in §12.1 and are compared with Spec 010 §11's numbers from real providers. `check` downloads 2.6 MB blobless (120.7 MB at plain `--depth=1`) and loads in 1.36 s; a year adds up to 2.75 GB to a full clone (an upper bound, §12.1), accepted for v1 (developer clones exclude the branch, Q15; CI reads blobless), with a follow-up to shrink it before first release. **Read path (measured; provisional only on Spec 010's provider check):** Spec 026 reads through a blobless partial fetch (`--filter=blob:none`), so only the files `HistoryView` opens are downloaded, in one batch (`ReadManyAsync`, §11), and retained run files cost `check` nothing. Spec 010 checks partial-clone support on each provider. Fallbacks, chosen from the measurements:
 
-- **Blobless fetch too big** (over ~20 MB for `check`), or a provider without partial clone (Spec 010): a shorter default `history.retainDays` (Spec 005).
+- **Blobless fetch too big** (over ~20 MB for `check`), or a provider without partial clone (Spec 010): a `history.retainDays` of about 7–10 for that provider only (shards ~9 MB plus ~1.2 MB per retained day); the default stays 90.
 - **Loading over 2 s or a year adding more than 1 GB to a full clone**: a per-shard run table instead of a timestamp per sample, coarser duration rounding, or a smaller default window. Spec 010 measures the same thing on real providers.
+
+### 12.1 Measured
+
+`TheFullSizeEstimate` (`tests/Xping.History.Tests/Size/`), run once on 2026-12-01 on an Apple Silicon Mac (arm64, .NET 10, Release): 1 h 34 min. It builds the history in a local bare repo with the real writers and fold (one commit per run, daily compaction) and measures it with the local `git` CLI. No provider was involved; Spec 010 measures the same on real providers.
+
+**The one-year repository size is an upper bound.** The generator writes commits with `git fast-import`, whose packs only delta a blob against the previous version at the same path, with no window search. This run measured the repository after a plain `git gc`, which reuses those deltas. Run files share most of their bytes across paths, so a full delta search could shrink the number a lot. The generator now runs `git repack -a -d -f --window=250 --depth=50` before measuring, as git-fast-import(1) recommends; the 1.5 h run was not repeated, so the 2 753 MB below is fast-import's packing. Every other number is unaffected.
+
+Scenario: 5 000 tests × 3 environments, one target, 10 default-branch runs per weekday per environment, window 100, `retainDays` 90, 365 days, 20 declarations read by `check`.
+
+| Measure | Value | §12 estimate |
+|---|---|---|
+| Run files written | 7 830, 4 566 MB plain, 583 KB each | ~7 800, ~2.7 GB, ~350 KB each |
+| Run files on the branch at the end | 1 950 (30 pending), ~1 137 MB plain | ~1 900, ~670 MB |
+| Entries | 15 000, 52.2 MB plain in shards, 3.5 KB each | ~55 MB, ~3.7 KB each |
+| Fetch `--depth=1` (received pack) | 120.7 MB | 100+ MB |
+| … shards and `state.json` alone | 8.9 MB | ~8 MB |
+| … run files alone | 111.7 MB | |
+| Blobless fetch `--depth=1 --filter=blob:none` | 0.1 MB | |
+| Blobs `check` reads (`state.json`, 20 declarations' shards, pending runs) | 2.5 MB packed, 21.8 MB plain | |
+| **Blobless total for `check`** | **2.6 MB** | |
+| Load 20 declarations and pending runs (`HistoryView`, best of 3) | **1 360 ms** | |
+| Load all shards and pending runs | 8 533 ms | well under 1 s (shards only) |
+| **Repository after `git gc`, one year** (fast-import's packing; upper bound) | **≤ 2 753 MB** | open |
+| Generation, of which compaction | 5 605 s, 5 122 s (≈ 14 s per daily compaction) | |
+
+**Against the budgets above:**
+
+| Budget | Measured | Verdict |
+|---|---|---|
+| `check` fetch ≤ ~20 MB | 2.6 MB blobless; 120.7 MB at plain `--depth=1` | Met with the blobless read path; missed without it. |
+| `check` load ≤ 2 s | 1.36 s (20 declarations + pending runs) | Met. Loading everything takes 8.5 s, but only `compact`, `history verify` and `stats` do that, outside the PR budget. |
+| A year adds ≤ 1 GB to a full clone | ≤ 2.75 GB (upper bound) | **Not shown met.** The upper bound misses by 2.75×; a repacked measurement may come in lower. |
+
+Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
+
+**Decision:**
+
+1. **Read path: blobless partial fetch, confirmed by measurement.** `check` downloads 2.6 MB instead of 120.7 MB. It stays provisional on Spec 010's per-provider partial-clone check.
+2. **Plain `--depth=1` fallback** (a provider without partial clone): shards cost ~9 MB and each retained day of runs ~1.2 MB, so staying under ~20 MB needs `history.retainDays` of about 7–10. Spec 026 lowers retention to that only for such a provider; the default stays 90.
+3. **Clone growth (up to 2.75 GB/year): accepted for v1 (option a).** The options were:
+   - **(a) Accept for v1.** Developer clones exclude the branch with the negative refspec (Q15, printed by `init`), and CI reads depth-1 blobless. The full history is fetched only by `history verify` (Spec 084) and by anyone who clones every branch. The number is recorded in `docs/reference/history.md` (Size).
+   - **(b) Shrink before v1.** Run files are 1.7× the estimate, and the daily rewrite of every shard churns git. Candidates from §12: coarser duration rounding (0.01 ms → 1 ms), leaner run lines, a per-shard run table instead of a timestamp per sample, a smaller default window. Needs a second measurement to show which one pays, and the run doesn't record how the 2.75 GB splits between run files and shards.
+
+   Chosen: (a). Follow-up `FU-006-0001` (target Spec 026, after Spec 010) first reruns `TheFullSizeEstimate` with the repack to replace the upper bound, then measures the split between run files and shards and shrinks whichever dominates, before the format becomes a public contract at first release.
 
 ## 13. Decisions
 
@@ -451,8 +499,8 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `OversizedFilesAreInvalid` / `WritersRefuseFilesReadersWouldReject` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
 - Projection (phase 2):
   - `PlantedSecretsPathsAndMachineNamesNeverReachTheRunFile` (a session full of them: messages, stack traces, runner name, display names, source paths; the run file contains none)
-  - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs`
-  - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
+  - `WithExcerptOnlyTheRedactedCutMessageAppears` / `EachRedactionPatternMasksItsSecret` (theory, including `DB_PASSWORD=hunter2`, `access_token=abc`, `id_token: x`, `github_token=…`, `dbPassword=hunter`, `accessToken=abc`, `refreshToken: x`, `authToken=x`, `token: Bearer abc123def456ghi`) / `TheExcerptCutKeepsSurrogatePairs` / `ALongWordRunIsRedactedInLinearTime`
+  - `RetriesBecomeOneFlakyTest` / `AFinalFailureIsFail` / `TimeoutCountsAsFailure` / `TheRunBlockIsTheFirstWithARunId` / `SkippedAndNotExecutedAreNotRecorded` / `IndistinctExecutionsAreNotRecorded` / `TargetsAreSeparateTests`
   - `ASinglePassingAttemptHasNoAttemptsList` / `AFailedTestHasNoDuration`
   - `StartedAtIsTheJobStartThenRunStartThenSessionsNeverTheClock` / `ARetryThatPassesIsInOrderAfterTheFailedAttempt` / `RecordAndBackfillOfOneJobGetOneName` / `TwoLegsWithoutLegIdentityCollide` / `MatrixLegsWithLegIdentityGetTwoNames` / `ACiReRunGetsANewName` / `AJobRetriedInsideOneRunGetsANewName` / `UnsafeRunIdCharactersAreReplaced` / `ACommitShaThatIsNotHexIsRefused` / `AnEmptyJobAttemptIsRefused` / `NoStartTimeIsRefused`
 - Fold (phase 3):
@@ -469,18 +517,19 @@ Phase 4 measures, rather than trusts, these numbers. A generator builds that his
   - `TheViewUsesTheConfiguredWindow` / `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
   - `HistoryBaselinesAnswersFindAndForDeclaration` / `HistoryBaselinesReportsTheBranch` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
-  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `ACompactionAfterAnotherConflicts`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
-  - `TheSizeEstimateRuns` (the generator at a small scale; the full-scale run is a manual step whose result goes in §12)
+  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `AnEmptyStoreHasNoHistory`, `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsIsRefused`, `TheFirstAppendCreatesMeta`, `TheSecondAppendKeepsMeta`, `ACompactionWritesAndDeletesStatsAndDeletesRuns`, `ACompactionAfterAnotherConflicts`, `ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `ASnapshotFromAnotherStoreIsRefused`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
+  - `TheSizeEstimateRuns` (the generator at a small scale, through a local bare repo and the real `git`); `TheFullSizeEstimate` (explicit: `-- --filter-method "*TheFullSizeEstimate" --explicit only`) is the manual full-scale run whose result goes in §12.1
 
 ## 15. Code changes
 
 | Where | Change |
 |---|---|
 | `schema/history.schema.json`, `schema/README.md` | Rewritten for §3–§6 (`meta`, `run`, `state`, `shard`), `schemaVersion` `"1.0"`; README status "v1.0 (Spec 006), unreleased". |
-| `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `StatsState`, `FoldedRun`, `AliasRecord`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. |
-| `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits); the schema as an embedded resource linked from `schema/`. |
-| `Xping.History/Projection` | `RunProjection.Project(EnvironmentRun, RunProjectionOptions)` (Spec 023's assembled environment) → `RunProjectionResult`: the `RunFile`, or a `RunProjectionRefusal` (`NoStartTime`, `InvalidJobAttempt`, `InvalidCommitSha`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` (with `RunAttempt`) and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
-| `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan`, `AliasResolution`, `HistoryOptions` (window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
+| `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `HistoryProducer`, `StatsState`, `FoldedRun`, `AliasRecord`, `AliasStatus`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. The environment, timeout budget and signature are Session's `SessionEnvironment`, `TimeoutBudget` and `FailureSignature`; the writer never writes `runner.name`, and the schema refuses a file that has it. |
+| `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
+| `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
+| `Xping.History/Projection` | Built: `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)`; Spec 023 changes it to `Project(EnvironmentRun, RunProjectionOptions)` with `RunAttempt` (§5.1, `FU-006-0002`). → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
+| `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan` + `CompactionRefusal`, `AliasResolution` (internal), `HistoryOptions` (producer, window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
 | `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
 | `Xping.History/HistoryStoreKind.cs` | Deleted. |
@@ -502,7 +551,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 16. Open questions and risks
 
-- **Size** (§12): the clone-size growth is the number most likely to be wrong. Phase 4 measures it before the feature branch merges.
+- **Size** (§12): measured. A year adds up to 2.75 GB to a full clone (upper bound from fast-import's packing), over the 1 GB budget; accepted for v1. Remeasuring with a full repack and shrinking is `FU-006-0001`.
 - **Settle time** of 24 h, measured from the job start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job running longer than 24 h folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 should backfill before the first `compact` where it can.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
@@ -514,7 +563,7 @@ Built on `feat/spec-006-history-format` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`. | Schema and JSON tests. | — |
+| 1. Schema and model | `1-schema` | §2–§4, §6 shapes, §9.3: schema, model, `HistoryJson`, `samples/history/`, XPD013, XPD014, delete `HistoryStoreKind`; `IdentityAliases.Collect` takes runs, first pair wins (§15, follow-up FU-002-0001). | Schema and JSON tests; Spec 002's alias tests. | — |
 | 2. Projection | `2-projection` | §5: projection, outcomes, excerpt and redaction, names. | Projection tests. | 1 |
-| 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. | Fold tests. | 1, 2 |
-| 4. Store contract and size | `4-store` | §11, §12: store interfaces, `InMemoryHistoryStore`, contract suite; then the size generator and the measured results in §12, which need phase 3's fold and are built after it merges. | Store tests. | 1 |
+| 3. Fold and reading | `3-fold` | §7–§10: fold, compaction plan, aliases, retention, `HistoryView`, `HistoryBaselines`; `BaselineSample.DurationMs` nullable; `TestBaseline.FirstAttemptFailures` removed. `IHistorySnapshot` (§11) is pulled in here, since `HistoryView` reads through it. | Fold tests. | 1, 2 |
+| 4. Store contract and size | `4-store` | §11, §12: `IHistoryStore`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`, contract suite; then the size generator and the measured results in §12.1, which need phase 3's fold and are built after it merges. | Store tests. | 1 |

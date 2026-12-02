@@ -56,10 +56,46 @@
   target_phase: null
   depends_on:
   - '002'
-  status: open
+  status: done
   needs_human: false
   summary: 'Keep the adoption alias when an already-fingerprinted test is later renamed: define how a
     rename is told apart from a copied fingerprint (including copies split across shards or jobs) and
     whether a stored or merged alias can be revoked, then update Spec 002 §8 and IdentityAliases.Collect,
     which today drops every alias to a fingerprint key that two FQN keys map to.'
   created: '2026-11-30'
+- id: FU-006-0001
+  from:
+    spec: '006'
+    phase: 4
+    pr: 61
+    finding: R1-1
+  target_spec: '026'
+  target_phase: null
+  depends_on:
+  - '010'
+  status: open
+  needs_human: false
+  summary: 'A year of history adds up to 2.75 GB to a full clone (Spec 006 §12.1), over
+    the 1 GB budget in Spec 006 §12; accepted for v1. That is an upper bound from fast-import''s packing
+    after a plain git gc; first rerun TheFullSizeEstimate, which now repacks with -a -d -f --window=250
+    --depth=50, for the real number. Then measure how it splits between run files (583 KB each,
+    1.7x the estimate) and the daily shard rewrites, then shrink whichever dominates (coarser duration
+    rounding, leaner run lines, a per-shard run table, a smaller default window) before the history
+    schema becomes a public contract at first release.'
+  created: '2026-12-01'
+- id: FU-006-0002
+  from:
+    spec: '006'
+    phase: null
+    pr: 56
+    finding: null
+  target_spec: '023'
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: false
+  summary: 'RunProjection was built over the job''s sessions (Project(IReadOnlyList<TestSession>, RunProjectionOptions))
+    before Spec 023 existed. Switch it to Project(EnvironmentRun, RunProjectionOptions), add RunProjectionOptions.RunAttempt
+    and the assembly-dependent steps of Spec 006 §5.2 (1 run-attempt filter, 2 Indistinct drop, 4 first-in-Tests-order
+    grouping, 5 assembled attempt order and Number), as Spec 006 §5.1, §5.2 and §15 now say.'
+  created: '2026-12-02'

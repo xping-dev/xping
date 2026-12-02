@@ -20,6 +20,9 @@ samples/sessions/**/*.json text eol=lf
 # Static facts fixtures are compared byte for byte too, and their spans point into the sources.
 samples/facts/** text eol=lf
 
+# History fixtures are compared byte for byte with the canonical writer's LF output.
+samples/history/** text eol=lf
+
 ###############################################################################
 # A fixture that must keep its CRLF line endings: the importer contract tests read it to check a
 # Windows-written file imports like any other.

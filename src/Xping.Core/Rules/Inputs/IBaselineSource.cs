@@ -41,19 +41,17 @@ public interface IBaselineSource
 /// <param name="EnvironmentKey">The environment key.</param>
 /// <param name="Target">The target; null when the executions had none.</param>
 /// <param name="Runs">Runs recorded.</param>
-/// <param name="FirstAttemptFailures">Runs whose first attempt failed.</param>
 /// <param name="FlakyRuns">Runs that failed and then passed on a re-run.</param>
 /// <param name="FinalFailures">Runs that ended failed.</param>
-/// <param name="RunsSinceLastFailure">Runs since the last final failure.</param>
+/// <param name="RunsSinceLastFailure">Runs after the last fail or flaky run, or all runs when there was none.</param>
 /// <param name="FirstSeen">When the test was first recorded.</param>
-/// <param name="LastFailure">When it last failed; null when it never did.</param>
+/// <param name="LastFailure">When it last failed or was flaky; null when it never did.</param>
 /// <param name="Window">The most recent runs, oldest first.</param>
 public sealed record TestBaseline(
     string TestKey,
     string EnvironmentKey,
     string? Target,
     int Runs,
-    int FirstAttemptFailures,
     int FlakyRuns,
     int FinalFailures,
     int RunsSinceLastFailure,
@@ -63,10 +61,10 @@ public sealed record TestBaseline(
 
 /// <summary>One run in a baseline's window (Spec 004 §7.4).</summary>
 /// <param name="Outcome">How the run ended.</param>
-/// <param name="DurationMs">The duration in milliseconds.</param>
+/// <param name="DurationMs">The last attempt's duration in milliseconds; null for <see cref="RunOutcome.Fail"/> or when unknown.</param>
 /// <param name="Attempts">Attempts made.</param>
 /// <param name="Signature">The first failing attempt's signature; null for a pass or when none was written.</param>
-public sealed record BaselineSample(RunOutcome Outcome, double DurationMs, int Attempts, FailureSignature? Signature);
+public sealed record BaselineSample(RunOutcome Outcome, double? DurationMs, int Attempts, FailureSignature? Signature);
 
 /// <summary>How a run in a baseline ended.</summary>
 public enum RunOutcome
