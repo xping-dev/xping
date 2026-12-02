@@ -47,7 +47,7 @@ Sibling records with a `private protected` base constructor, as `FindingSubject`
 - **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)`, Unicode in tests unless set). `XpingApp.Run` gains an optional `Stream? outputStream`: `Program` passes `Console.OpenStandardOutput()`; when it is null (every test), `OutputStream` is a write-only adapter that decodes UTF-8 into the `output` writer. So the CLI tests keep reading stdout from one `StringWriter`, and Spec 007's `ACheckWithAnInvalidConfigWritesAnErrorResult` and `AnErrorResultGoesToTheOutputFile` (stdout empty) still see everything.
 - **`--output <file>`.** Both formats write UTF-8 to the file, text with Unicode glyphs. Missing parent directories are created (an agent writes `--output .xping/check.json` before `.xping/` exists). The reporter writes `<file>.<pid>.tmp` in the same directory, then moves it over `<file>`, so a reader never sees half a report. Nothing goes to stdout.
 - **Write failure.** A directory that can't be created, a file that can't be written or moved: the reporter deletes its temp file if it exists and returns one `XPD046 OutputUnwritable` (error, Spec 027 §11) naming the path, scrubbed, and the OS error. The CLI exits 2 (Spec 007 §11). Stdout that is closed (a broken pipe) is not an error: the reader went away, and the exit code still says what happened.
-- **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). Spec 038 prints them; the text report doesn't repeat them (§6.5).
+- **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). This spec's CLI wiring makes that hold: `CliContext` keeps the diagnostics already printed (`RepoConfig` prints config errors as it finds them and records them), and before the `--format` reporter runs, the CLI prints every diagnostic of the result that isn't recorded. Spec 038 keeps this mechanism. The text report on stdout doesn't repeat them (§6.5).
 
 `ReporterFactory.Create(ReportFormat, ReportDestination, MessageScrubber)` in `Xping.Reporters` returns the reporter for a format. `Sarif` returns the text reporter until Spec 037 replaces it.
 
@@ -204,7 +204,7 @@ One block per section of §4.1 that has findings, in §4.1's order:
   - **Hint values keep what a command keeps.** The rule ID, `fp:` value, name and path in a hint go through `TerminalText.Printable(value, TerminalCharset.Command)`, not the ASCII charset: Spec 005 §6.2 matches a `test` value exactly, so `Größe_Berechnung` printed as `Gr??e_Berechnung` would suppress nothing. On an ASCII console the hint may then show mojibake; the value pasted from a UTF-8 source is still right. Controls and format characters are still replaced.
   - ``(applies once merged)`` goes with a deleted test's `test` target and every `path` target (Spec 005 §6.2). XP005's `test` target applies from head, but XP005 is `info` and gets no hint in text.
 - **`FailingTests` counts tests, not findings.** XP005 gives one finding per test per environment and target (Spec 004 §4.1). The section title's count and the summary count distinct `subject.key`s; each finding still prints its own line, and `FindingOrder` keeps a test's findings next to each other (same path and line). The evidence lines name the environment (Spec 032).
-- **`FailingTests` and `ExpectationsChanged`** have one rule each, so the rule header line is left out; the section title says it.
+- **`FailingTests` and `ExpectationsChanged`** have one rule each, so the rule header line is left out; the section title says it. Their finding lines keep the 4-space indent (evidence at 6), as in every section, so a line looks the same wherever it sits.
 
 ### 6.3 Suppressed
 
@@ -217,7 +217,7 @@ One block per section of §4.1 that has findings, in §4.1's order:
 ```
 
 - Order: `suppressed[]` order. Not grouped: suppressed findings are few, and each line names its rule.
-- `<where>`: ``inline at <file>:<line>`` or ``in .xping.yml:<line>``.
+- `<where>`: ``inline at <file>:<line>`` or ``in .xping.yml:<line>``; ``at <file>:<line>`` when `source` is absent (a read file with an unknown value, Spec 007 §9).
 - `addedInChange: true` gets the Warning glyph in front and ``, added in this change``. These are how an agent would silence Xping (Spec 019 risk); a reviewer must see them without opening the JSON.
 - The reason is quoted with `"` as is: Spec 019 §6.6 already removed control characters, and `Printable` runs anyway (§7).
 - No evidence lines and no hint: the finding is handled.
@@ -231,7 +231,7 @@ The last block, two lines:
 | `block` | ``Blocked: 3 blocking, 1 warning, 2 info, 1 suppressed (1 added in this change). Exit 1.`` |
 | `warn` | ``Passed with warnings: 1 warning, 2 failing tests. Exit 0.`` |
 | `pass` with findings | ``Passed: 2 failing tests. Exit 0.`` |
-| `pass` without | ``Passed: no findings. Exit 0.`` |
+| `pass`, nothing to count | ``Passed: no findings. Exit 0.`` Only when `findings` and `suppressed` are both empty; a pass with only suppressed findings uses the count list: ``Passed: 1 suppressed (1 added in this change). Exit 0.`` |
 | `error` | ``Check failed: invalid input. Exit 2.`` / ``Check failed: internal error. Exit 70.`` |
 
 - The count list names, in §4.1's order then suppressed: `N blocking`, `N warning(s)`, `N failing test(s)`, `N expectation(s) changed`, `N info`, `N suppressed`. Zero counts are left out. The exit code is `exitCode` from the result.
@@ -295,10 +295,12 @@ public sealed class JsonReporter(ReportDestination destination, MessageScrubber 
 public sealed class TextReporter(ReportDestination destination, MessageScrubber scrubber) : IReporter;   // Name "text"
 public static class ReporterFactory { public static IReporter Create(ReportFormat format, ReportDestination destination, MessageScrubber scrubber); }
 
-public static class TextReport { public static void Write(CheckResult result, TextWriter writer, ReportGlyphs glyphs); }  // §5–§7, no IO beyond the writer
+public enum DiagnosticsForm { Count, List }   // §6.5: count line (stderr beside it) or the full block (a file)
+public static class TextReport { public static void Write(CheckResult result, TextWriter writer, ReportGlyphs glyphs, DiagnosticsForm diagnostics); }  // §5–§7, no IO beyond the writer
 ```
 
-- `TextReport.Write` is the whole layout; `TextReporter` adds the destination. Spec 036's collapsible log section calls `TextReport.Write` inside its group markers rather than building its own layout. It writes it only when the `--format` output isn't already the text report on stdout (`--format json` or `sarif`, or `--output`), so the log never holds the report twice.
+- `TextReport.Write` is the whole layout; `TextReporter` adds the destination and picks `Count` for stdout, `List` for a file. Spec 036's collapsible log section calls `TextReport.Write` with `Count` inside its group markers rather than building its own layout.
+- **The log section is written only with `--output`.** Without it, stdout belongs to the `--format` reporter: the text report is already in the log (`text`, and `sarif` while it falls back to text), or stdout must carry only the JSON (Spec 007 §7), and group markers in front would break an agent's parse. With `--output`, stdout is empty and the log section gives the log its report. So the log never holds the report twice, and JSON on stdout is never mixed.
 - `MessageScrubber` (Spec 007 §12) scrubs the XPD046 path and OS message, as every diagnostic.
 - Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2).
 
@@ -316,7 +318,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 | JSON on stdout | Raw UTF-8 bytes on the stdout stream, not the console writer (§3). |
 | `--output` | Created with parent directories, written atomically; failure is XPD046, exit 2 (§3). |
 | Suppression hints | Data in `Xping.Reporters/Layout`, worded per medium; only for `warn` and `block` in text; exact or absent (§4.3). |
-| Text report and Spec 036's log section | One of them, never both: the log section is written only when the `--format` output isn't the text report on stdout (§10). |
+| Text report and Spec 036's log section | One of them, never both: the log section is written only with `--output`, when stdout is otherwise empty (§10). |
 | `ReportGlyphs` and `TerminalText` | Kept, moved to `Xping.Reporters/Text`, Cloud-era glyphs removed (§8). Spec 062 doesn't need to delete them. |
 | Shared hostile fixture | `hostile-claim.json` here, reused by 035–037 (§9). |
 
@@ -355,7 +357,9 @@ public static class TextReport { public static void Write(CheckResult result, Te
 - `CheckWithFormatJsonWritesOneJsonDocument` / `CheckWithOutputWritesNothingToStdout` / `AnUnwritableOutputExits2` (with Spec 007's error path; full `check` runs come with Spec 038)
 - `ModuleBoundaryTests` unchanged: `Xping.Reporters` still references only Core and Session.
 
-`Xping.Cli.Tests/Reporting/TerminalTextTests.cs` moves to `Xping.Reporters.Tests/Text`.
+`Xping.Cli.Tests/Reporting/TerminalTextTests.cs` moves to `Xping.Reporters.Tests/Text`, without `HeadNeverEndsOnHalfASurrogatePair` and `TailNeverStartsOnHalfASurrogatePair`: `Head` and `Tail` are deleted (§8).
+
+`Xping.Cli.IntegrationTests`, diagnostics: `EveryDiagnosticReachesStderrOnce` (a config warning printed by `RepoConfig` and an XPD029 in the result: each once on stderr, with `--format text` and `json`).
 
 ## 13. Code changes
 
@@ -367,7 +371,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 | `Xping.Reporters` | `ReportDestination`, `ReporterFactory`. |
 | `Xping.Cli/Reporting` | Deleted (moved). |
 | `Xping.Cli/Hosting/ConsoleIO.cs`, `XpingApp.cs`, `Program.cs` | `OutputStream`, `OutputGlyphs`; `XpingApp.Run`'s `outputStream` and the UTF-8 adapter (§3). |
-| `Xping.Cli/Commands/CheckCommand.cs` | `--output` and `--format` build the destination and reporter (§10). |
+| `Xping.Cli/Commands/CheckCommand.cs`, `RepoConfig.cs`, `CliContext.cs` | `--output` and `--format` build the destination and reporter (§10); the printed-diagnostics record and the stderr pass before the reporter (§3). |
 | `Xping.Cli/Commands/AnalyzeCommand.cs` (Spec 027) | The single form's `--format text\|json` and `--output <file>` use the same destination and `ReporterFactory`, replacing its stderr-only `text`. If Spec 027 lands after this spec, it wires them so. |
 | `samples/check-results/`, `samples/README.md` | `*.txt` twins, `problem2-hollowed.ascii.txt`, `hostile-claim.json`/`.txt` (§9). |
 | `tests/` | §12; `TerminalTextTests` moved. |
@@ -378,7 +382,6 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ### Out of scope
 
-- Printing diagnostics to stderr during a run (Spec 038; Spec 005 §8's format).
 - Rule page links (Spec 046 has no URL yet).
 - Text output for other commands (`record`, `compact`, `capture`).
 - Colour, terminal width detection, paging.
@@ -393,6 +396,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 15. Conflicts found while writing this spec
 
+- **Spec 020 said reporters shorten names** ("cut only outside brackets"). The text report never cuts a name (§2). Spec 020's risk now says so; Specs 035 and 036 decide their own limits.
 - **Spec 015 named Spec 034 for XP010** (§11 and §17 there). XP010 is Spec 086 (Q27). Fixed there.
 - **Spec 062 deletes `ReportGlyphs`/`TerminalText` "if Spec 034 doesn't use them".** It uses them (§8); Spec 062's line is updated.
 - **Spec 039 wants the base's age in the output** ("last fetched 3 days ago"). `inputs.base` has no age field. Not added here: Spec 039 adds it additively to `inputs.base` (Spec 007 §3.2 allows it) and to §6.1's line 1.

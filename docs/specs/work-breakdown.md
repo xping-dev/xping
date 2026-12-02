@@ -1427,7 +1427,7 @@ Show results on the CI run or MR page without a write token, so they are visible
   - **GitHub:** Markdown summary to `GITHUB_STEP_SUMMARY`.
   - **Azure DevOps:** Markdown file uploaded with `##vso[task.uploadsummary]`.
   - **GitLab:** a Code Quality report (CodeClimate JSON, for `artifacts:reports:codequality`), always written. The MR widget shows the findings with file and line. GitLab compares with the base branch's report; Xping's findings are diff-only, so all of them show as new.
-- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), always written, except when `--format text` already prints the report to stdout. Its body is Spec 034's `TextReport.Write`.
+- In, all providers: a collapsible findings section in the job log (`::group::`, GitLab `section_start`/`section_end`, `##[group]`), written only with `--output` (Spec 034 §10): otherwise stdout already carries the text report, or must carry only the JSON. Its body is Spec 034's `TextReport.Write`.
 - In: Code Quality fields: description, `check_name` (rule ID), `fingerprint` (the stable finding ID from Spec 004), severity, path and line. The description is short and links the rule page; the full evidence stays in the log and, when a token exists, in the MR comment (Spec 035).
 - Out: MR comments (Spec 035); the HTML report link (`artifacts:expose_as`), not planned.
 
@@ -1442,7 +1442,7 @@ Show results on the CI run or MR page without a write token, so they are visible
 M
 
 ### Acceptance Criteria
-- With env fixtures per provider, writes the right file or command; the log section is written on every provider.
+- With env fixtures per provider, writes the right file or command; with `--output`, the log section is written on every provider.
 - The Code Quality JSON validates against GitLab's documented format; finding fingerprints are stable across re-runs of the same commit.
 - A GitLab fork-MR fixture (no token) produces the report and the log section, and no comment attempt.
 - Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, in each provider's summary format.
@@ -1463,7 +1463,7 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 - In: SARIF 2.1.0 with rule metadata from the registry (slug as `name`, category in `properties.tags`, Q19), locations, suppressions as SARIF suppressions.
 
 ### Dependencies
-007, 046 (rule metadata).
+007, 034 (`hostile-claim.json` golden), 046 (rule metadata).
 
 ### Complexity
 S
