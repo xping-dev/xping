@@ -238,8 +238,9 @@ internal sealed class DiffPipeline
         IReadOnlyList<IDeclaredTypeReader> readers, TimeProvider time);
 
     // §5.2–§5.4 steps 1–3. An input error (XPD024 from Spec 011, an invalid head config from
-    // ConfigSides.ForPullRequest) throws DiffInputException with its diagnostics.
-    public DiffAnalysis Analyze(DiffRequest request, CancellationToken cancellationToken);
+    // ConfigSides.ForPullRequest) throws DiffInputException with its diagnostics. Null when Spec 011's
+    // Resolve returns null (a check run without a diff base, Spec 038 §4.3); never in batch, which has a base.
+    public DiffAnalysis? Analyze(DiffRequest request, CancellationToken cancellationToken);
 }
 
 internal sealed class DiffInputException : Exception { public IReadOnlyList<Diagnostic> Diagnostics { get; } }
@@ -263,7 +264,8 @@ internal static class CheckEvaluation
 internal sealed record Evaluation(
     PolicyResult Policy,                        // Spec 019: resolved findings and summary
     IReadOnlyList<Diagnostic> Diagnostics,      // diff's, then the engine's (XPD029, XPD030), then policy's
-    IReadOnlyList<StageTiming> Stages);         // diff's stages, then rules, policy
+    IReadOnlyList<StageTiming> Stages,          // diff's stages, then rules, policy
+    IReadOnlyList<RuleRun> Runs);               // Spec 018 §3.7, for the verbose log (Spec 038 §4.6)
 
 internal static class BatchManifest
 {
@@ -279,7 +281,7 @@ internal sealed record BatchTuple(int Line, string Id, string Repo, string Base,
 - `RepoRoot` is already resolved (§5.1); `AnalyzeCommand` gives XPD017 itself when it can't be.
 - `DiffInputException` maps to an error result with exit 2 (§6.3), in `analyze` and in `check`.
 - Internal to the CLI: Spec 038 and Spec 039 call `DiffPipeline` and `CheckEvaluation`; nothing outside `Xping.Cli` does.
-- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, then calls `CheckResults.Build(CheckMode.Batch, inputs, evaluation.Policy.Summary, evaluation.Policy.Findings, diagnostics, timing, …)` itself, and writes the result (§6) and the dump (§7). The caller builds the result, so `check` adds its own diagnostics (provider, import, history, reporters) and stages (`startup`, `history`, `import`, `posting`) to the evaluation's before `Build`.
+- `AnalyzeCommand` builds the `ChangeRequest` of §5.2, runs both, then calls `CheckResults.Build(CheckMode.Batch, inputs, evaluation.Policy.Summary, evaluation.Policy.Findings, diagnostics, timing, …)` itself, and writes the result (§6) and the dump (§7). The caller builds the result, so `check` adds its own diagnostics (provider, import, history, reporters) and stages (`startup`, `provider`, `import`, `history`, `posting`, the identity scan's time in `analysis`, and the `git` time of an `Analyze` that returns `null`; Spec 038 §7.1, §9). The fingerprint prefetch is already in `DiffAnalysis.Stages` (§5.4) to the evaluation's before `Build`.
 - Only `CheckEvaluation` references `CheckRules.All` (Spec 018 §4), so `check` and `analyze` can't run different lists.
 
 ## 10. Decisions
@@ -332,7 +334,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `TheFactsDumpRoundTrips` (`FactsJson.Write` of `FactsJson.Read(facts.json)` gives the file's bytes, and the same bytes as writing the pipeline's facts) / `PairsListChangesAndCandidates` (Spec 017's `renamed-reformatted` source)
 - `AnUnwritableOutputIsXPD046`
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
-- `ThePipelineIsCheckOwn`: a guard that `CheckCommand` and `AnalyzeCommand` both call `CheckEvaluation`, and `DiffPipeline` whenever there is a diff base (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
+- `ThePipelineIsCheckOwn`: a guard that Spec 038's `CheckPipeline` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
 **Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 

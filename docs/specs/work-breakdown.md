@@ -1497,9 +1497,10 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - Starting point: `CheckCommand` stub (options exist), and Spec 027's `DiffPipeline` and `CheckEvaluation` (`Xping.Cli/Analysis`): `check` adds provider context, identity scan, import, history and side reporters around them, and does not rebuild those steps.
 - In: the PR comment (Spec 035's `PrCommentReporter`) runs in the `posting` stage when the `Comment` capability is available and `--no-comment` isn't set; its XPD050 goes into the result.
 - In: the CI summary (Spec 036's `JobSummaryReporter`) runs in the `posting` stage after the comment, whenever a provider context exists; its XPD051 goes into the result. With `--output`, Spec 036's log section is written after the `--format` reporter, from the final result.
+- Detailed spec: [`user-facing/038-check-ci-mode.md`](user-facing/038-check-ci-mode.md). `CheckPipeline` in `Xping.Cli/Check`: provider → `DiffPipeline` (config sides from commits; `null` on a push without `--base`, then the head config alone) → result listing → identity scan (only with JUnit or TRX; Spec 023's reader split into `ListAsync`/`ImportAsync`) → import → history (base side's `history`, shards of the diff's and failing tests only) → `CheckEvaluation` → result → comment → summary (each rebuilds the result with its diagnostics) → `--format` reporter → log section. Without a provider context `check` still runs, for unsupported CI, but needs `--base`, never fetches and reads the local history ref. Exit 2 only for XPD009/XPD003 (head config), XPD017, XPD019, XPD024, XPD043, import errors (FU-001-0003) and XPD046; the pipeline stops at the first, and an error result is still posted. Exceptions degrade in optional stages (XPD021, XPD042, XPD050, XPD051) and are exit 70 elsewhere. Precedence: 130 > 64 > XPD046 (2, even after 70) > 70 > 2 > the outcome. Stages listed once in a fixed order, with a new untargeted `provider` stage; `CheckBudget` in `Xping.Core/Results` holds the 30 s and the targets, and Spec 034 reads it. New info XPD053 `CapabilityUnavailable` for the `Comment` and `ApiLookups` notes (Q8). One `check` per PR (fan-in for matrix legs). CI benchmark: the published binary, cold, 2 CPUs, `--provider none` on a generated typical PR, in `benchmark.yml` on PRs touching `src/`.
 
 ### Dependencies
-008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional; summary 036.
+005, 006, 007, 008, 011, 012 (and the extractors 013–016 through it), 017–019, 020–024, 025/026 (history read), 027 (shared pipeline), 033 (fingerprint search), 034, 035 (comment), 036 (summary), 037 (`--format sarif`); the rules 028–032 for the worked examples. 050 optional: `check` passes `AuthorshipVerdict.Unknown` until it ships.
 
 ### Architectural decisions
 - Failure of one input (e.g. history fetch) degrades, never fails the check. Only invalid user input → exit 2.
@@ -1508,9 +1509,10 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 M
 
 ### Acceptance Criteria
-- End-to-end tests with a temp git repo + sample results + fake provider; three worked examples produce expected exit codes and JSON.
+- End-to-end tests with a temp git repo + sample results + fake provider + a history branch in a local bare repo; three worked examples (pre-spec Problems 1–3, in CI) produce expected exit codes and JSON.
+- Malformed JUnit through `--results` → XPD002 with file, line and column, exit 2 (FU-001-0003).
 - Stage timings in verbose output.
-- Benchmark on a fixture of the typical PR (Q24): 40 changed files (15 test files), a repo with 5 000 tests and a year of history. Finishes < 30 s on CI hardware; the CI benchmark fails if any stage exceeds 1.5× its target.
+- Benchmark on a fixture of the typical PR (Q24): 40 changed files (15 test files), a repo with 5 000 tests and a year of history. Finishes < 30 s on CI hardware; the CI benchmark fails if any stage exceeds 1.5× its target. No network in the benchmark: the history fetch is Spec 010 S1's, posting is not measured.
 
 ### Risks
 - Integration surprises between contracts; keep fakes in sync with real modules.

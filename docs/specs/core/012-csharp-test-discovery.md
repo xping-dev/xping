@@ -180,7 +180,7 @@ Tests by `span.line`, then `name`, then span end (Spec 003 §2, which this spec 
 
 ### 9.1 When
 
-`record` and `check` (CI and `--local`) build the lookup only when an input has no fingerprints of its own: at least one TRX or JUnit file. SDK sessions carry the attribute's fingerprint (Spec 002 §6.3) and are stored with their keys, never re-keyed (Spec 002 §1). The SDK can't see `// xping:fp` comments, so a comment-only test is fingerprint-keyed in TRX and JUnit results and FQN-keyed in SDK results; Spec 002 §6.2 says so and recommends the attribute in .NET. Batch mode (Spec 027) imports no results and doesn't scan.
+`record` and `check` (CI and `--local`) build the lookup only when an input has no fingerprints of its own: at least one TRX or JUnit file. SDK sessions carry the attribute's fingerprint (Spec 002 §6.3) and are stored with their keys, never re-keyed (Spec 002 §1). The SDK can't see `// xping:fp` comments, so a comment-only test is fingerprint-keyed in TRX and JUnit results and FQN-keyed in SDK results; Spec 002 §6.2 says so and recommends the attribute in .NET. The command knows this after Spec 023's `ResultReader.ListAsync` (`ResultListing.HasJUnitOrTrx`) and before `ImportAsync`, which takes the lookup (Spec 038 §4.4). Batch mode (Spec 027) imports no results and doesn't scan.
 
 ### 9.2 Which files (`Xping.Core/Changes/TestFiles`)
 

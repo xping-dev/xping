@@ -314,7 +314,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 ## 12. Performance
 
-The git stage target is 3 s (Q24, Spec 038), deepening excluded. A typical CI run is about seven git processes: `rev-parse`, `cat-file commit`, `merge-base`, `diff`, two `cat-file` batches, `log`. A 40-file diff, all text loaded, takes under 1 s on a laptop (§14 benchmark). Over the target prints timings and never fails (Q24).
+The git stage target is 3 s (Q24, Spec 038), for a checkout that needs no deepening. Deepening still counts in the `git` stage and in the 30 s (Spec 038 §7.1). A typical CI run is about seven git processes: `rev-parse`, `cat-file commit`, `merge-base`, `diff`, two `cat-file` batches, `log`. A 40-file diff, all text loaded, takes under 1 s on a laptop (§14 benchmark). Over the target prints timings and never fails (Q24).
 
 ## 13. Decisions
 

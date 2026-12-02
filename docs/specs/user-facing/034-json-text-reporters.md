@@ -235,7 +235,7 @@ The last block, two lines:
 | `error` | ``Check failed: invalid input. Exit 2.`` / ``Check failed: internal error. Exit 70.`` |
 
 - The count list names, in §4.1's order then suppressed: `N blocking`, `N warning(s)`, `N failing test(s)`, `N expectation(s) changed`, `N info`, `N suppressed`. Zero counts are left out. The exit code is `exitCode` from the result.
-- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over 30 000 (Q24's budget, a constant until Spec 038 owns one), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038).
+- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over `CheckBudget.Total` (30 s, Q24; Spec 038 §7.2), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038).
 
 ### 6.5 Diagnostics
 
@@ -401,7 +401,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 015 named Spec 034 for XP010** (§11 and §17 there). XP010 is Spec 086 (Q27). Fixed there.
 - **Spec 062 deletes `ReportGlyphs`/`TerminalText` "if Spec 034 doesn't use them".** It uses them (§8); Spec 062's line is updated.
 - **Spec 039 wants the base's age in the output** ("last fetched 3 days ago"). `inputs.base` has no age field. Not added here: Spec 039 adds it additively to `inputs.base` (Spec 007 §3.2 allows it) and to §6.1's line 1.
-- **Spec 038's over-budget message** ("took 48 s (history fetch 31 s)") is printed by this reporter from `timing` (§6.4); Spec 038 owns the budget constant when it lands.
+- **Spec 038's over-budget message** ("took 48 s (history fetch 31 s)") is printed by this reporter from `timing` (§6.4); the budget is Spec 038's `CheckBudget.Total`.
 
 ## 16. Implementation phases
 
