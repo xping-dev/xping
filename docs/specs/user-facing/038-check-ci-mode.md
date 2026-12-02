@@ -299,7 +299,8 @@ public static class CheckBudget
 ```
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
-- `IHistoryStoreFactory` wraps Spec 026's `OpenForRead`, so tests pass a store over a temp bare repo.
+- `IHistoryStoreFactory` wraps Spec 026's `OpenForRead` (and `OpenForWrite` for `record`, Spec 040 §8), so tests pass a store over a temp bare repo.
+- Spec 040 phase 1 moves the provider stage (§4.2) and the result stage (§4.4) to `Xping.Cli/Pipeline` as `ProviderStage` and `ResultStage`, shared with `record` (Spec 040 §8). `CheckPipeline` calls them, with `PullRequestText` only on a PR; the capability notes (§5.2) stay in `CheckPipeline`.
 - `StageClock` adds `DiffAnalysis.Stages` (`git`, `analysis`) as soon as `Analyze` returns, so an error result that stops later still lists them and the verbose log prints them when they end. From `Evaluation.Stages` (Spec 027 §9: the diff's stages, then `rules`, `policy`) it adds only `rules` and `policy`, so nothing counts twice. An `Analyze` that throws or returns `null` is timed as `git`.
 - `gitRunner` serves `TestFiles.List` and the XPD011 listing; `git` the head config read and `FingerprintSearches.Create`; `readers` the fingerprint search (Spec 033). `formatReporter` is `ReporterFactory.Create` in production (Spec 034 §3).
 - Tests drive `CheckPipeline` through `XpingApp.Run` with Spec 008's `FakeProviderAdapter` and Spec 007's `FakeReporter` as `formatReporter`.

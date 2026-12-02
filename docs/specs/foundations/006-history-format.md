@@ -61,7 +61,7 @@ One history branch per repo, monorepos included (Q25). Test keys are unique acro
 
 ## 5. Run file
 
-One file per `record` call: one job on the default branch (Q25). It holds only tests that ran. A missing test means "not run", never "skipped" or "deleted".
+One file per job and environment key on the default branch (Q25): `record` writes one per environment of its job, and with `--fan-in` one per leg it reads (Spec 040 §7.1). It holds only tests that ran. A missing test means "not run", never "skipped" or "deleted".
 
 ### 5.1 Content
 
@@ -100,7 +100,7 @@ One file per `record` call: one job on the default branch (Q25). It holds only t
 | `run.runAttempt` | | `RunProjectionOptions.RunAttempt`: the current job's, from Spec 008's context (Spec 040), never read from a session, since one environment can hold sessions of earlier attempts (Spec 023 §6.2). Absent when the provider has none. |
 | `run.jobAttempt` | yes | `RunProjectionOptions.Job.JobAttempt` (below). The job-level attempt, as a string, from Spec 008: GitHub `GITHUB_RUN_ATTEMPT`, Azure DevOps `System.JobAttempt`, GitLab `CI_JOB_ID` (GitLab has no retry counter; a retried job gets a new id). Backfill sources read the same value from the provider API. When the provider has none, the caller (Spec 008) passes `"1"`; the projection never defaults it. |
 | `run.runId` | yes | Provider run id. `record` without one refuses (Spec 040); backfill always has one. |
-| `run.startedAt` | yes | From `RunProjectionOptions.Job` (below). The **job's** start time from the provider (Spec 008: GitLab `CI_JOB_STARTED_AT`; GitHub and Azure DevOps through the provider API, the only outbound call allowed). Backfill sources read the same value from the API. Fallbacks in order: the provider's run start time, then the earliest `startedAt` among the job's sessions of `RunProjectionOptions.RunAttempt`. So `record` and backfill of one job give the same value, and a job retried inside a run, or held behind an approval gate, gets a later time than its first attempt. Never the time `record` or `backfill` ran (Spec 001 §3.1): the value decides the run's order (§7.1). With none of these, `record` refuses (Spec 040). |
+| `run.startedAt` | yes | From `RunProjectionOptions.Job` (below). The **job's** start time from the provider (Spec 008: GitLab `CI_JOB_STARTED_AT`; GitHub and Azure DevOps through the provider API, the only outbound call allowed). Backfill sources read the same value from the API. Fallbacks in order: the provider's run start time, then the earliest `startedAt` among the job's sessions of `RunProjectionOptions.RunAttempt`. So `record` and backfill of one job give the same value (not for `record --fan-in`, which takes the start of the job it runs in, Spec 040 §7.1), and a job retried inside a run, or held behind an approval gate, gets a later time than its first attempt. Never the time `record` or `backfill` ran (Spec 001 §3.1): the value decides the run's order (§7.1). With none of these, `record` refuses (Spec 040). |
 | `run.recordedAt` | yes | `RunProjectionOptions.RecordedAt`: when `record` wrote the file. Information only. |
 | `backfilled` | | `true` when written by `xping backfill` (Spec 052). Absent otherwise. |
 | `environment` | yes | The session `environment` block (Spec 001 §3.3) **without** `runner.name`, which is sensitive. All sessions in a job share one environment key; if they don't, `record` writes one file per key. |
@@ -162,7 +162,7 @@ Redaction is best effort: it can't know the CI's own masked values. That is why 
 - `jobAttempt` (§5.1) with the same character rule as `runId`. Job-level, so a job retried inside one run (GitLab, Azure DevOps) gets a new name, as does a GitHub re-run.
 - `hash`: the first 8 lowercase hex characters of SHA-256 over the UTF-8 text `<environment key>\n<job.name>\n<job.matrixLeg>` (an absent part is empty). Nothing else: session IDs differ between `record` (SDK IDs) and backfill (derived IDs, Spec 001).
 
-So a CI re-run or a job retry (new `jobAttempt`) and two jobs of one run get different names. Recording a job twice, by `record` or by backfill, gives the same name, so the second append is `AlreadyExists` (§11) and is never folded twice. Two matrix legs with no leg identity and one environment key (GitHub without `--env`, Spec 024) collide: the second leg gets `AlreadyExists`, and Spec 040 reports it with a hint to pass `--env`. Such legs already share one baseline, so the setup is wrong either way.
+So a CI re-run or a job retry (new `jobAttempt`) and two jobs of one run get different names. Exception: `record --fan-in` takes `jobAttempt` and the start time from the job it runs in, not the leg's, so on GitLab and Azure DevOps its files don't match a backfill of the legs (Spec 040 §7.1). Recording a job twice, by `record` or by backfill, gives the same name, so the second append is `AlreadyExists` (§11) and is never folded twice. Two matrix legs with no leg identity and one environment key (GitHub without `--env`, Spec 024) collide: the second leg gets `AlreadyExists`, and Spec 040 reports it with a hint to pass `--env`. Such legs already share one baseline, so the setup is wrong either way.
 
 A run file is never edited. Its path, once written, holds the same bytes until retention deletes it.
 
