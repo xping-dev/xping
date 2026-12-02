@@ -57,10 +57,10 @@ xping analyze --manifest <file> --output <dir> [--facts <dir>] [--skip-existing]
 | `--format` | single | `text \| json`, default `text`. `text` is Spec 034's reporter; until it ships, `text` prints the diagnostics to stderr, as Spec 007 §7 says for `check`. No `sarif`: nobody needs it here. |
 | `--output` | both | Single: write the report to this file instead of stdout. Manifest, required: the directory for the results (§6.2), created if missing. |
 | `--manifest <file>` | manifest | The manifest (§4). Excludes `--repo`, `--base`, `--head`, `--agent` and `--format`: a usage error (exit 64) names the clash. |
-| `--facts <dir>` | both | Also write the facts and pairs dump (§7) into this directory, created if missing. |
+| `--facts <dir>` | both | Also write the facts and pairs dump (§7) into this directory, created if missing. Manifest form: not the `--output` directory. |
 | `--skip-existing` | manifest | Don't run a tuple whose result file already exists (§6.2), so a stopped run can resume. |
 
-`--base` and `--head` without `--manifest`, or `--manifest` without `--output`, is exit 64 as any parse error (AGENTS.md: parse errors exit 64).
+Without `--manifest`, a missing `--base` or `--head` is exit 64, as any parse error (AGENTS.md: parse errors exit 64). So is `--manifest` without `--output`, and `--facts` naming the same directory as `--output` (compared after resolving both), so dump and result names can never meet.
 
 ## 4. Manifest
 
@@ -87,7 +87,7 @@ The whole manifest is read and checked before any tuple runs. Any problem is **X
 
 A `repo` that doesn't exist, or a revision git can't resolve, is not a manifest problem: it is that tuple's input error (§6.3). A study manifest names clones made earlier; one may be gone.
 
-Tuples run **in manifest order, one at a time** (§10). To use more cores, split the manifest and run one process per part into the same `--output` directory; ids are unique, so the parts never write the same file.
+Tuples run **in manifest order, one at a time** (§10). To use more cores, split a manifest that has passed the check above (`split -l`) and run one process per part into the same `--output` directory. Ids are unique, so the parts never write the same result. A duplicate across parts of a manifest that was split unchecked is not detected; temp files carry the process ID (§6.2), so even then each final file is one process's complete write.
 
 ## 5. The diff pipeline (`Xping.Cli/Analysis`)
 
@@ -95,7 +95,9 @@ Tuples run **in manifest order, one at a time** (§10). To use more cores, split
 
 ### 5.1 Repository
 
-`--repo` (or the manifest's `repo`) is resolved to an absolute path. `git rev-parse --is-bare-repository` picks the root: the path itself for a bare repo, `git rev-parse --show-toplevel` otherwise. Not a git repo → **XPD017** `WorkspaceUnavailable` (Spec 007 §7), an input error for that tuple.
+`--repo` (or the manifest's `repo`) is resolved to an absolute path. `git rev-parse --is-bare-repository` picks the root: the path itself for a bare repo, `git rev-parse --show-toplevel` otherwise. Missing or not a git repo → **XPD017** `WorkspaceUnavailable` (Spec 007 §7), an input error for that tuple. Its message names the repo as the tuple wrote it (the manifest's `repo` value or `--repo`), never the resolved absolute path: there is no repo root yet to scrub it with.
+
+A **partial clone** is refused with XPD024 before anything is read: `git config --get-regexp` finds `extensions.partialClone` or any `remote.<name>.promisor` set to true. Git only honours `GIT_NO_LAZY_FETCH` from 2.44 (Spec 011 §9); on older git a missing blob would be fetched from a third-party remote, against AGENTS.md's hard rule. Refusing the clone holds on every git version.
 
 A bare repo works because batch reads only objects (§5.2–§5.3). In a worktree, the working tree, the index and untracked files are never read; what is checked out doesn't change the result.
 
@@ -105,7 +107,7 @@ Spec 011 `Commits` mode with `ChangeRequest(RepoRoot, Commits, ExplicitBase: bas
 
 - B and H are resolved locally (`rev-parse --verify --end-of-options <rev>^{commit}`). Either missing → XPD024. M is `git merge-base B H`; none (unrelated histories, or a shallow clone cut above it) → XPD024 at once (Spec 011 §4.3: no deepening in batch).
 - So the diff is GitHub's "files changed" view of a PR: `M..H`, the same three-dot diff `check` gets from a merge commit's first parent.
-- `GIT_NO_LAZY_FETCH=1` (Spec 011 §9): a blob missing from a partial clone is XPD024, never a download. Spec 065's tooling makes full clones, or fetches the PR refs into one.
+- No download: partial clones are refused (§5.1), and `GIT_NO_LAZY_FETCH=1` (Spec 011 §9) stays as a second guard. Spec 065's tooling makes full clones, or fetches the PR refs into one.
 - Same caps as `check`: the file cap, the per-file size limit, the rename limit (Spec 011 §5, §7.3). A study PR over the cap gets the diagnostics a real PR would.
 - Commit messages: Spec 011 §8 over `M..H`.
 
@@ -151,7 +153,7 @@ Paths go through Spec 007's `MessageScrubber` with the tuple's repo root, so no 
 
 ### 6.2 Files (manifest form)
 
-- `<output>/<id>.json`: the result, `CheckResultJson.Write`. Written to `<id>.json.tmp` in the same directory, then renamed over the target, so a file that exists is complete. `--skip-existing` skips a tuple when `<id>.json` exists and leaves stale `.tmp` files to be overwritten.
+- `<output>/<id>.json`: the result, `CheckResultJson.Write`. Written to `<id>.json.<pid>.tmp` in the same directory, then renamed over the target, so a file that exists is complete. It is the tuple's **last** write: the facts dump (§7) is renamed into place first, so a result file means every file of the tuple is there. `--skip-existing` skips a tuple when `<id>.json` exists. On cancellation the running tuple's temp files are deleted; a killed process can leave `.tmp` files, which a later run ignores and never reads as results.
 - stdout: one line per tuple, `<id> <outcome> <n> findings` (`<id> skipped` with `--skip-existing`), then `<n> tuples: <a> pass, <b> warn, <c> block, <d> error, <e> skipped`. Tuple diagnostics go into its result only, not to stderr: a 10 000-tuple run would otherwise print one XPD029 per tuple.
 - Output files are only ever written under `--output` and `--facts`, by `id`, which §4 limits to safe names.
 
@@ -162,6 +164,7 @@ A tuple that fails gets an error result (Spec 007 §7) and the run goes on:
 | Cause | Result |
 |---|---|
 | Repo missing or not a repo | XPD017, `exitCode: 2`. |
+| A partial clone (§5.1) | XPD024, `exitCode: 2`. |
 | A revision or blob missing, no merge base | XPD024, `exitCode: 2`. |
 | Invalid head `.xping.yml` | XPD009, `exitCode: 2`. |
 | An exception in the pipeline | XPD018 with the exception type and the scrubbed message, `exitCode: 70`. The stack trace goes to the verbose log. |
@@ -170,7 +173,7 @@ Rule failures are already contained by the engine (XPD030, Spec 018 §3.4) and a
 
 ## 7. Facts dump (`--facts`)
 
-Written after the result, by the same temp-and-rename rule. Manifest form: `<facts>/<id>.facts.json` and `<id>.pairs.json`. Single form: `facts.json` and `pairs.json`. Facts quote source; they stay on the machine that ran the batch (Spec 003 §5).
+Written before the result (§6.2), by the same temp-and-rename rule. Manifest form: `<facts>/<id>.facts.json` and `<facts>/<id>.pairs.json`. Single form: `<facts>/facts.json` and `<facts>/pairs.json`. Facts quote source; they stay on the machine that ran the batch (Spec 003 §5).
 
 ### 7.1 `facts.json`
 
@@ -204,9 +207,9 @@ classUnderTest: type, changed?, paths[]
 | 2 | Input error (§6.3) or an output file that can't be written (XPD046) | XPD045, or XPD046; the run stops at the first unwritable file. |
 | 64 | Parse error | Parse error |
 | 70 | Internal error | At least one tuple had one (§6.3). All tuples still run first. |
-| 130 | Cancelled | Cancelled: the running tuple stops, no partial file is left (§6.2). |
+| 130 | Cancelled | Cancelled: the running tuple stops and its temp files are deleted (§6.2). |
 
-No new codes (AGENTS.md). The single form follows `check` so a precision test asserts `check`'s exit code.
+No new codes (AGENTS.md). The single form follows `check` so a precision test asserts `check`'s exit code. Exit 2 for an output that can't be written is Spec 007 §11's meaning for `check --output` already; `ExitCodes.InputError` and `docs/reference/exit-codes.md` say so in this spec's phase 1 (§13), since today they name inputs only.
 
 ## 9. C# API (`Xping.Cli/Analysis`)
 
@@ -295,23 +298,23 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `AValidManifestReads` / `RelativeRepoPathsAreRelativeToTheManifest` / `BlankLinesAreSkipped`
 - `AnUnknownPropertyIsInvalid` / `AMissingHeadIsInvalid` / `ABadIdIsInvalid` (`../x`, `.x`, 101 characters) / `IdsThatDifferOnlyInCaseClash` / `EveryProblemIsReportedWithItsLine` / `ATooLargeManifestIsInvalid`
 - `TitleAndDescriptionAreCutLikeSpec008`
-- `ManifestAndSingleFormOptionsDontMix` (exit 64) / `ManifestNeedsAnOutputDirectory`
+- `ManifestAndSingleFormOptionsDontMix` (exit 64) / `ManifestNeedsAnOutputDirectory` / `FactsAndOutputMustDiffer` / `TheSingleFormNeedsBaseAndHead`
 
 `Xping.Cli.IntegrationTests/Analyze` (`TempGitRepo`, Spec 011):
 
 - `TheSingleFormPrintsACheckResult` (`mode: batch`, `inputs.base.sha` is M, `inputs.changes` counts) / `TheSingleFormExitsAsCheckWould`
 - `TheDiffIsFromTheMergeBase` (base advanced after the branch point: its later commits are not in the change set)
 - `ABareCloneGivesTheSameResult` / `TheCheckoutDoesNotMatter` (a dirty worktree on another branch: same bytes) / `ConfigComesFromTheCommits` (an uncommitted `.xping.yml` that turns everything off is ignored)
-- `AnInvalidHeadConfigIsATupleError` / `AMissingCommitIsATupleErrorAndTheRunGoesOn` / `AMissingRepoIsATupleError` / `AnInternalErrorInOneTupleExits70AfterTheRest` (a fake analyzer that throws an unexpected exception from the pipeline, not from inside `StaticAnalysis`'s per-file isolation)
+- `AnInvalidHeadConfigIsATupleError` / `AMissingCommitIsATupleErrorAndTheRunGoesOn` / `AMissingRepoIsATupleError` (the message holds the manifest's relative path: same bytes from two working directories) / `APartialCloneIsRefused` (`extensions.partialClone` set, any git version) / `AnInternalErrorInOneTupleExits70AfterTheRest` (a fake analyzer that throws an unexpected exception from the pipeline, not from inside `StaticAnalysis`'s per-file isolation)
 - `ManifestOrderDoesNotChangeAnyResult` / `TheSameManifestTwiceGivesTheSameBytes` (results through `CheckResultJson.ForComparison`, facts and pairs as they are) / `TheClonePathIsNotInTheOutput` (same tuple from two directories)
-- `SkipExistingSkipsCompleteResults` / `ATempFileIsNeverTakenForAResult`
-- `CiVariablesAreIgnored` (GitHub and GitLab PR variables set: no `provider` in `inputs`, same bytes) / `NothingIsFetched` (a partial clone missing a blob, with an `origin` that would serve it: XPD024, and the remote saw no request)
+- `SkipExistingSkipsCompleteResults` / `ATempFileIsNeverTakenForAResult` / `FactsAreWrittenBeforeTheResult` (a writer that fails on the result: facts present, no result, so a resume runs it again) / `CancellingDeletesTheTempFiles`
+- `CiVariablesAreIgnored` (GitHub and GitLab PR variables set: no `provider` in `inputs`, same bytes) / `NothingIsFetched` (a partial clone with an `origin` that would serve its missing blob: XPD024 from §5.1's check, and the remote saw no request)
 - `TheFactsDumpRoundTrips` (`FactsJson.Read` of `facts.json` equals the pipeline's facts) / `PairsListChangesAndCandidates` (Spec 017's `renamed-reformatted` source)
 - `AnUnwritableOutputIsXPD046`
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
 - `ThePipelineIsCheckOwn`: a guard that `CheckCommand` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
-**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (no findings: a pure rename). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
+**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 
 Diagnostics sync: `DiagnosticCodesMatchTheReferencePage` covers XPD045–XPD046.
 
@@ -327,6 +330,8 @@ Diagnostics sync: `DiagnosticCodesMatchTheReferencePage` covers XPD045–XPD046.
 | `schema/check-result.schema.json` | `mode` enum gains `batch`; `inputs.changes`. Spec 007 phase 1 writes the schema with both if it lands after this spec's text (Spec 007 §3 already lists them); otherwise this spec adds them and refreshes the baseline (Spec 007 §10). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD045, XPD046. |
 | `samples/batch/`, `samples/README.md` | §12's fixtures. |
+| `samples/check-results/batch.json`, `full.json` | The `batch.json` golden and `inputs.changes` in `full.json` (Spec 007 §15), so `EveryEnumValueIsInAGolden` and `ARoundTripIsLossless` cover them. |
+| `Xping.Core/ExitCodes.cs`, `docs/reference/exit-codes.md` | `InputError`'s text: "an input is missing or unreadable, or an output can't be written" (§8). Same code, wording made to match Spec 007 §11. |
 
 No new package, no new exit code. `check` stays as it is until Spec 038 moves onto the pipeline.
 
@@ -350,6 +355,9 @@ No new package, no new exit code. `check` stays as it is until Spec 038 moves on
 - **Spec 007 `mode` had `ci | local` only.** Batch results need to be told apart from CI ones; `batch` added (additive, Spec 007 §3.1, §12).
 - **Q24 asks Spec 065 to measure the p90 PR size**, but no output carried it. `inputs.changes` added to Spec 007 §3.2, filled by every mode.
 - **Spec 033 looks fingerprints up "on the checked-out head".** Batch has no checkout (bare clones, any worktree state). Spec 033's breakdown now says the lookup runs over a commit, HEAD for `check`.
+- **Spec 018 §4 said only `check` references `CheckRules.All`**, and **Spec 004 §7.6 said `IFingerprintSearch` reads the checkout.** Both updated: `CheckEvaluation` passes the list for both commands, and the search reads the head commit outside `--local`.
+- **Exit 2's documented text named inputs only**, while Spec 007 §11 already used it for an unwritable `--output`. The text is widened (§8, §13); the meaning `check` gives it is unchanged.
+- **Spec 007's goldens** need a `mode: batch` file and `inputs.changes` in `full.json`; Spec 007 §15 updated.
 - **Spec 038 said nothing about sharing.** Its breakdown entry now starts from `DiffPipeline` and `CheckEvaluation`, so `check` and the study can't diverge.
 - **Spec 005 §10 listed the commands that read two config sides** without batch. Added: batch reads both sides from commits.
 - **Breakdown dependencies** listed 011, 017, 018, 007. Policy (019) and config sides (005) are needed too, since batch applies policy. Updated.

@@ -374,11 +374,12 @@ Golden files, each written byte-for-byte by the writer, except the two `future-*
 | `problem3-triage.json` | Problem 3, `mode: local`: two XP005 `info` findings, `triageVerdict` `rerun` (6.1 % on main, unrelated) and `investigate` (0 in 377 runs, covers a changed file), one without locations. Outcome `pass`, exit 0. |
 | `error-config.json` | `outcome: error`, exit 2, two XPD009 diagnostics with line and column (`file` is `.xping.yml`, repo-relative), no `policy`. |
 | `no-history.json` | A human PR with no history ref: `authorship: human`, `applied: base`, `history.state: missing`, one XP008 `info`. Outcome `pass`. |
+| `batch.json` | `mode: batch` (Spec 027): no provider fields, `inputs.base` and `inputs.head` with `ref`, `inputs.changes`, `results: []`, no `history`, one XPD029 ("No test results: skipped XP005."). Outcome `pass`, exit 0. |
 | `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
 | `future-minor.json` | `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design. |
 | `future-major.json` | `schemaVersion: "2.0"`. |
 
-Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
+Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, `batch` `batch`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
 
 `samples/README.md` gets these rows.
 

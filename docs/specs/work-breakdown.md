@@ -1086,7 +1086,7 @@ S
 
 ### Acceptance Criteria
 - Runs over a manifest of local clones and writes one JSON per tuple; deterministic (same bytes after `CheckResultJson.ForComparison`, whatever the clone path, manifest order or CI variables).
-- No network: a partial clone with a missing blob gives XPD024, never a fetch.
+- No network: a partial clone is refused with XPD024 on any git version, never fetched from.
 - `samples/batch/` precision fixtures; each rule spec adds its worked example.
 
 ### Risks
