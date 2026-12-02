@@ -79,14 +79,15 @@ public sealed record RerunInvocation(
     IReadOnlyList<string> Argv,
     string? ResultsDirectory,         // where the results land; null: in place, through `results` (§7.3)
     RerunScope Scope,
-    IReadOnlyList<string> Keys);      // the selected keys this invocation covers, ordinal order
+    IReadOnlyList<string> Keys,       // the selected keys this invocation covers, ordinal order
+    bool CmdSafe);                    // no argument holds a cmd.exe metacharacter (§5.5)
 
 public enum RerunScope { Method, Test }
 
 public sealed record RerunSkip(string Key, RerunSkipReason Reason);
 public enum RerunSkipReason { Indistinct, CustomName, TooLong, NoValue }
 
-public sealed record RerunUnavailable(RerunUnavailableReason Reason, string Program);   // Program: argv[0]'s file name
+public sealed record RerunUnavailable(RerunUnavailableReason Reason, string? Program);  // argv[0]'s file name; null for EmptyCommand
 public enum RerunUnavailableReason { UnknownRunner, NotBuilt, EmptyCommand }
 
 public sealed class RerunTemplate
@@ -96,7 +97,7 @@ public sealed class RerunTemplate
 public sealed record RerunTemplateParse(RerunTemplate? Template, IReadOnlyList<string> Errors);
 ```
 
-`Plan` is deterministic: the same request gives the same plan, whatever the order of `Tests`. Tests are deduplicated by key, and every list it returns is in ordinal order.
+`Plan` is deterministic: the same request gives the same plan, whatever the order of `Tests`. Every list it returns is in ordinal order. Tests are deduplicated by key: Spec 080 selects by `(key, target)`, so one key can arrive once per target with different fields. The merged test is `Indistinct` when any copy is; its other fields come from the copy whose `(FullyQualifiedName, ConcreteClass, DisplayName, SourceFile)` is least in ordinal order, null first.
 
 Code lives in `Xping.Core` because the config loader (Spec 005, also `Xping.Core`) validates the template with `RerunTemplate.Parse` (§7.1), and `Xping.Core` may reference `Xping.Session` for `TestExecution`.
 
@@ -142,11 +143,11 @@ Run names keep what the runner printed: `+` for nested classes (`Acme.Shop.Tests
 FullyQualifiedName=<m>|FullyQualifiedName~<m>\(|FullyQualifiedName~<m><
 ```
 
-`<m>` is the run name with VSTest's filter characters escaped by a backslash: `\ ( ) & | = ! ~`. The `~` clauses can over-select a method whose run name extends `<m>`; that is allowed (§1).
+`<m>` is the run name with VSTest's filter characters escaped by a backslash: `\ ( ) & | = ! ~`. Then, because `dotnet test` hands the filter to MSBuild as a property and MSBuild splits property values at `,` and `;`, `%` becomes `%25`, `,` becomes `%2C` and `;` becomes `%3B` *(expected)*: a closed generic fixture with two type arguments (`GenericFixture<Int32,String>`) would otherwise be cut. The `~` clauses can over-select a method whose run name extends `<m>`; that is allowed (§1).
 
 ### 5.2 Rewriting the argv
 
-The argv splits at its first `--`: options before it, RunSettings arguments after it (`-- MSTest.Parallelize.Workers=1`). The tail is kept as it is. In the head:
+The argv splits at its first `--`: options before it, RunSettings arguments after it (`-- MSTest.Parallelize.Workers=1`). The tail is kept, except `RunConfiguration.ResultsDirectory=…` and `RunConfiguration.TestCaseFilter=…`, which would compete with the added directory and filter. In the head:
 
 | Removed | Why |
 |---|---|
@@ -158,7 +159,7 @@ Each in all three spellings: `--opt value`, `--opt=value`, `--opt:value`. Everyt
 
 Then added, in this order, before the tail:
 
-1. `--no-build`, unless the head already has it or its first positional argument ends in `.dll` or `.exe`. Safe: capture re-runs only after the first run wrote results, so the build it needs exists, with the same configuration and framework options.
+1. `--no-build`, unless the head already has it or any token that doesn't start with `-` ends in `.dll` or `.exe` (an option's value never does). Safe: capture re-runs only after the first run wrote results, so the build it needs exists, with the same configuration and framework options.
 2. `--filter`, the batch's clauses (§5.1) joined by `|`.
 3. `--logger`, `trx`. No `LogFileName`: a fixed name is overwritten by each project of a solution. The default name is unique per project.
 4. `--results-directory`, the invocation's directory (§5.4).
@@ -182,9 +183,13 @@ Results: TRX, read by Spec 021. Keys match the first run's even when it was read
 
 ### 5.4 Batches
 
-A Windows command line is limited, and `.cmd` wrappers (`dotnet` installed as a shim, `npx.cmd`, `mvnw.cmd`) go through `cmd.exe`, whose limit is 8,191 characters. The budget is **8,000 characters** of the command line as `ProcessStartInfo.ArgumentList` quotes it on Windows (the `CommandLineToArgvW` rules), on every OS, so goldens don't depend on the OS.
+A Windows command line is limited, and batch files (`npx.cmd`, `mvnw.cmd`, a template's program) go through `cmd.exe`, whose limit is 8,191 characters. The budget is **8,000 characters** of the command line as `ProcessStartInfo.ArgumentList` quotes it on Windows (the `CommandLineToArgvW` rules), on every OS, so goldens don't depend on the OS.
 
 Run names are taken in ordinal order and added to the current batch while the whole argv fits. A batch that would overflow is closed and a new one opened. A run name whose own filter doesn't fit with the rest of the argv is skipped, `TooLong`. Invocation `n` (from 1) writes to `<ResultsDirectory>/<n>`.
+
+### 5.5 Batch files on Windows
+
+Without a shell, an argument reaches the program as it is, except when the program is a `.cmd` or `.bat` file: Windows starts those through `cmd.exe`, which reads `% ^ & | < > ( ) " !` as syntax even inside an argument. A VSTest filter is full of `|`, and a template value is a test name nobody vetted (`x & calc`). So every invocation carries `CmdSafe`: true when no argument holds one of those characters. Spec 080 never starts an invocation whose program resolves to a batch file unless it is `CmdSafe`; its keys are reported as not re-run, with the reason. Escaping for `cmd.exe` is not attempted: its rules differ by context and a mistake runs a command.
 
 ## 6. `dotnet test` with Microsoft.Testing.Platform
 
@@ -221,8 +226,8 @@ The template is split into argv without a shell:
 | Unbalanced quote; `{` without `}`; empty `{}` | |
 | Unknown placeholder or modifier | Lists the valid ones. |
 | No test placeholder (`{name}`, `{fqn}`, `{class}`, `{method}`, `{file}`) | It would re-run every test, not the failed ones. |
-| A token that is a shell operator: `&&`, `\|\|`, `\|`, `;`, `>`, `>>`, `<`, `2>&1` | There is no shell: it would reach the runner as an argument. |
-| `$NAME` or `${NAME}` outside quotes | Not expanded. A literal `$` is written inside `'…'`. |
+| Shell syntax outside quotes: a token that is `&`, `&&`, `\|`, `\|\|`, `\|&` or `;`; a token that starts with `>`, `<`, `1>` or `2>`; a token that contains `&&`, `\|\|`, `` ` `` or `$(` | There is no shell: it would reach the runner as an argument. |
+| `$NAME` or `${NAME}` outside `'…'` (bare or inside `"…"`) | Not expanded. A literal `$` is written inside `'…'`. |
 | No program (template is only whitespace) | |
 
 ### 7.2 Placeholders
@@ -231,7 +236,7 @@ The template is split into argv without a shell:
 |---|---|---|
 | `{name}` | `displayName`: the name the runner printed (`test_total[2-3]`, `adds one item`) | the result had no display name |
 | `{fqn}` | The run name (§2): `classname.name` outside .NET (Spec 020 §5.1) | — |
-| `{class}`, `{method}` | The two parts of a .NET run name (§5.1 steps 2–3) | not a .NET result, or a custom name |
+| `{class}`, `{method}` | The run name split at its last `.` outside `<…>` (§5.1 steps 2–3) | the part after it is not an identifier (a custom name, a jest title) |
 | `{file}` | `source.file`, repo-relative | the result had no source |
 | `{results}` | `<ResultsDirectory>/<n>` | — |
 
@@ -241,13 +246,13 @@ The template is split into argv without a shell:
 
 One invocation **per test**, scope `Test`: placeholders take one test's values, and runners disagree on how to pass several (`-t` takes one pattern, pytest takes many ids). A test with a missing value for a placeholder the template uses is skipped, `NoValue`; one whose argv exceeds §5.4's budget, `TooLong`. Invocations are numbered in key order.
 
-Without `{results}`, the runner writes where it always does: `ResultsDirectory` is null and capture reads the re-run through `results` (Spec 005 §6.3). Those are the first run's paths, so capture moves the first run's files aside before the invocation and puts them back after (Spec 080). With `{results}`, capture reads that directory.
+Without `{results}`, the runner writes where it always does: `ResultsDirectory` is null and capture reads the re-run through `results` (Spec 005 §6.3). Those are the first run's paths, and every invocation of the attempt writes to them. So capture moves the first run's files aside before the first invocation, reads (and moves aside) each invocation's results before the next one starts, and puts the first run's files back after the last (Spec 080). With `{results}`, capture reads that directory.
 
 ## 8. Can't re-run
 
 | Plan | Diagnostic (emitted by `capture`, Spec 080) |
 |---|---|
-| `Unavailable`: `UnknownRunner`, `NotBuilt` or `EmptyCommand` | XPD048, once |
+| `Unavailable`: `UnknownRunner`, `NotBuilt` or `EmptyCommand` | XPD048, once. `UnknownRunner` names `Program`; `NotBuilt` names the runner (`RerunPlan.Runner`), not the launcher (`npx jest` is jest). |
 | Tests in `Skipped` | XPD049, once per attempt plan, with the count by reason and the first five keys |
 
 Messages:
@@ -307,7 +312,7 @@ Template errors reuse XPD009 `ConfigInvalid`.
 | `<case>.plan.json` | The expected plan. |
 | `xunit-v3/` | A small xUnit v3 project for phase 2's end-to-end test: a passing test, a failing test, a theory with one failing case, a nested class's failing test. References `xunit.v3` through `Directory.Packages.props`, so restoring it needs no package the repo's own tests don't already use. Not in `Xping.slnx`. |
 
-Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nested class; a closed generic fixture; an inherited test (`ConcreteClass`); a custom display name (skipped); an indistinct test (skipped); filter characters in a run name (escaped); a team `--filter`, `--results-directory`, TRX logger with absolute path, console logger and RunSettings tail; `--no-build` already present; a `.dll` argument; 400 tests (three batches); one run name longer than the budget; MTP with xUnit and MSTest flags to remove; each unknown and not-built program, with and without a launcher; a template with each placeholder, `:regex`, quotes, `{{`, no `{results}`, a missing value.
+Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nested class; a closed generic fixture with one and with two type arguments (`%2C`); an inherited test (`ConcreteClass`); a custom display name (skipped); an indistinct test (skipped); filter characters in a run name (escaped); a team `--filter`, `--results-directory`, TRX logger with absolute path, console logger and RunSettings tail with `RunConfiguration.ResultsDirectory`; `--no-build` already present; `-c Release bin/Tests.dll`; one key twice with different fields (merged); a template value with `&` (not `CmdSafe`); 400 tests (three batches); one run name longer than the budget; MTP with xUnit and MSTest flags to remove; each unknown and not-built program, with and without a launcher; a template with each placeholder, `:regex`, quotes, `{{`, no `{results}`, a missing value.
 
 ## 13. Tests
 
@@ -320,6 +325,7 @@ Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nes
 - `FilterCharactersAreEscaped` / `ACustomDisplayNameIsSkipped` / `IndistinctTestsAreSkipped`
 - `TheTeamsFilterResultsDirectoryAndFileLoggersAreReplaced` / `AConsoleLoggerIsKept` / `RunSettingsArgumentsStayAfterTheSeparator`
 - `NoBuildIsAddedOnce` / `NoBuildIsNotAddedForADll`
+- `MsBuildSeparatorsAreEncodedInVSTestFilters` / `TailResultsDirectoryAndFilterAreDropped` / `DuplicateKeysMergeTheSameWayInAnyOrder` / `CmdMetacharactersMakeAnInvocationUnsafe`
 - `BatchesStayWithinTheBudget` / `ARunNameLongerThanTheBudgetIsSkipped` / `EachInvocationHasItsOwnResultsDirectory`
 - `MtpGivesOneInvocationPerFilterSyntax` / `MtpRemovesMultiValueFilterOptions`
 - `GlobalJsonSelectsMtp` / `AnUnreadableGlobalJsonIsVSTest`
@@ -335,7 +341,7 @@ Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nes
 - `AFailingTheoryCaseReRunsItsMethod`: the theory's two cases run; the failed case's key is among them.
 - `TheOtherFrameworksInvocationRunsNothing`: invocation A against the xUnit sample exits without results for any test.
 
-The mixed-solution case (§6: an MSTest and an xUnit project in one run, each failing test in exactly one invocation's results) needs MSTest packages the repo doesn't restore, so phase 2 checks it by hand once and records the command, versions and outcome in `samples/rerun/README.md`, as Specs 020 and 021 record their captures.
+The mixed-solution case (§6: an MSTest and an xUnit project in one run, each failing test in exactly one invocation's results) needs MSTest packages the repo doesn't restore, so phase 2 checks it by hand once and records the command, versions and outcome in `samples/rerun/README.md`, as Specs 020 and 021 record their captures. The same goes for VSTest (§4's bridge, §5.1's NUnit and generic clauses with the MSBuild encoding, §5.2's tail and §5.3's directory precedence): the repo's `global.json` selects MTP and its packages have no VSTest adapter, so these are recorded runs on a copy of the samples with its own `global.json`, not integration tests.
 
 ## 14. Risks
 
@@ -378,6 +384,6 @@ Built on `feat/spec-081-rerun-commands` off `main`, one branch per phase (`phase
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
 | 1. Planner | `1-planner` | §3–§8, §11; goldens; the config check. | `Xping.Core.Tests` | Spec 005 (in `main`) |
-| 2. Captures | `2-captures` | The `xunit-v3/` sample and the recorded mixed-solution check; confirms every *(expected)* in §4–§6 with real runs, correcting this spec and the goldens in the same PR. | `Xping.Cli.IntegrationTests` | 1; Spec 020 phase 1 (xUnit JUnit), Spec 021 phase 2 (MTP TRX) |
+| 2. Captures | `2-captures` | The `xunit-v3/` sample and the recorded runs (§13); confirms every *(expected)* in §4–§6 with real runs, correcting this spec and the goldens in the same PR. | `Xping.Cli.IntegrationTests` | 1; Spec 020 phase 1 (xUnit JUnit), Spec 021 phase 2 (MTP TRX) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
