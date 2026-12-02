@@ -142,9 +142,9 @@ value:   { kind: declared, ms } | { kind: infinite } | { kind: unresolved }
 ```
 
 - `source`: `frameworkAttribute | cancellationToken | waitAsync | wait | delayRace | elapsedAssertion | polling`. Open set. `wait` is a blocking wait with a limit (`WaitOne(1000)`), `polling` a retry limit (NUnit `.After`); Spec 014 owns the C# patterns.
-- `subject`: for an `elapsedAssertion` read from an assertion's upper bound, that assertion's `subject.root`, so XP001 can leave that bound to XP002 (Spec 014 §8.4). Absent otherwise.
+- `subject`: for an `elapsedAssertion` read from an assertion's upper bound, the elapsed operand's root (normalized as an assertion's `subject.root`), so XP001 can leave that bound to XP002 (Spec 014 §8.4). Absent otherwise.
 - `ms` is a JSON number of milliseconds (`TimeSpan.FromSeconds(2)` → `2000`).
-- `infinite`: the code sets an explicit unbounded limit (`Timeout.Infinite`, `Timeout.InfiniteTimeSpan`).
+- `infinite`: the code sets an explicit unbounded limit. Which values mean that depends on the API (`Timeout.Infinite` to a `CancellationTokenSource`, `Timeout = 0` on xUnit's `Fact`); Spec 014 §5.4 has the C# rules.
 - `unresolved`: a limit is set but its value couldn't be folded (a constant from another file, config). XP002 never compares it.
 - **No timeout is an empty list.** "Timeout removed" is the rule's view: old version has one, new has none. That settles Spec 014's open question.
 

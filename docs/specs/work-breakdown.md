@@ -605,7 +605,7 @@ Find every way a test limits time, with values, so XP002 can compare.
 003, 009, 012; phase 2 (elapsed assertions, helpers): 013.
 
 ### Architectural decisions
-- "Unbounded" vs "unknown": decided in Spec 003 §3.6 (`infinite`, `unresolved`; no timeout is an empty list). What counts as infinite is per API: `-1` for the BCL, `≤ 0` for xUnit and NUnit attributes, `TestTimeout.Infinite` for MSTest; the `Timeout.Infinite*` names fold to their values; other values ≤ 0 are `unresolved`.
+- "Unbounded" vs "unknown": decided in Spec 003 §3.6 (`infinite`, `unresolved`; no timeout is an empty list). What counts as infinite is per API: `-1` for the BCL, `≤ 0` for xUnit and NUnit attributes, `TestTimeout.Infinite` for MSTest; the `Timeout.Infinite*` names fold to their values; other negatives and MSTest's `≤ 0` are `unresolved`; zero is a real limit for waits.
 - New open-set sources `wait` (blocking waits) and `polling` (Spec 003 §3.6 updated).
 - An elapsed-time assertion is both a Spec 013 assertion and a timeout; XP002 owns its upper bound (Spec 028 skips it by span and subject; Spec 003 `timeout.subject`).
 
@@ -1082,7 +1082,7 @@ The headline rule: flag tests that check less than before.
 
 ### Architectural decisions
 - Is "assertions moved to a new helper" a weakening? Proposed: no if the helper is in the same diff and analyzable.
-- An `upperBound` on an assertion whose span and `subject.root` equal an `elapsedAssertion` timeout's span and `subject` (Spec 014 §8.4) is XP002's: XP001 doesn't report its change. Other bounds in the same call stay XP001's; the assertion still counts for "assertions removed".
+- An `upperBound` on an assertion whose span and `subject.root` equal an `elapsedAssertion` timeout's span and `subject` (Spec 014 §8.4) is XP002's when that timeout is `declared` or `infinite` on both sides: XP001 doesn't report its change. Other bounds in the same call stay XP001's; the assertion still counts for "assertions removed".
 
 ### Complexity
 M
