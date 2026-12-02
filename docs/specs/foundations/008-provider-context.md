@@ -32,8 +32,8 @@ As Spec 004 §2: camelCase enum values where serialized, absent instead of place
 ## 3. `ProviderContext`
 
 ```
-providerContext: provider, serverUrl, apiUrl?, repository?, event, runId?, runAttempt?, jobAttempt,
-                 runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
+providerContext: provider, serverUrl, apiUrl?, repository?, repositoryOnProvider, event, runId?, runAttempt?,
+                 jobAttempt, jobId?, runStartedAt?, jobStartedAt?, commitSha?, branch?, defaultBranch?,
                  pullRequest?, triggeringRun?, diffBase?, job, runner, tokens, capabilities
 pullRequest:     number, baseBranch?, headBranch?, headSha?, isFork?, title?, description?
 triggeringRun:   headSha?, headRepository?, isFork?, isPullRequest
@@ -51,10 +51,12 @@ tokens:          api, historyWriter          (each: present | absent)
 | `ServerUrl` | `Uri?` | Web root (`https://github.com`, a self-managed GitLab, `https://dev.azure.com/org/`). Required for a usable context. When it is missing, the context is still read with the other fields, and XPD020 names the variable (§8). |
 | `ApiUrl` | `Uri?` | API root. The only host `IProviderApi` may call (§6). |
 | `Repository` | `string?` | As the provider names it (Spec 001 §3.2): `owner/name`, `group/sub/project`, `org/project/repo`. |
+| `RepositoryOnProvider` | `bool` | `false` only on Azure DevOps building a repo outside Azure Repos (`BUILD_REPOSITORY_PROVIDER` other than `TfsGit`): no provider API, comment or history remote for it (§4 notes, §5, Spec 026 §3.1). `true` everywhere else. |
 | `Event` | `RunEvent` | §3.2. |
 | `RunId` | `string?` | Pipeline or workflow run id. |
 | `RunAttempt` | `int?` | CI-level re-run number. GitHub only; `null` elsewhere (Spec 001 says absent). |
 | `JobAttempt` | `string` | Spec 006 §5.1. Never empty: `"1"` when the provider has none. |
+| `JobId` | `string?` | Azure DevOps `SYSTEM_JOBID`, the id of this job attempt, a GUID; `null` elsewhere. Spec 048 finds the job's timeline record by it. Not stamped into the session. |
 | `RunStartedAt`, `JobStartedAt` | `DateTimeOffset?` | Spec 006 §5.1 order. From env where the provider has it, else from §6. |
 | `CommitSha` | `string?` | The commit the provider says it checked out and tests. On GitHub and Azure DevOps PRs, the merge commit. `null` on `pull_request_target`, where the workflow picks what to check out. Spec 011 compares it with `git rev-parse HEAD` and warns on a mismatch; HEAD wins for the diff, this value is what `run.commitSha` records. |
 | `Branch` | `string?` | The branch the run belongs to; for PRs the head branch. |
@@ -102,15 +104,17 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | active when | `GITHUB_ACTIONS=true` | `GITLAB_CI=true` | `TF_BUILD=True` |
 | `ServerUrl` / `ApiUrl` | `GITHUB_SERVER_URL` / `GITHUB_API_URL` | `CI_SERVER_URL` / `CI_API_V4_URL` | `SYSTEM_COLLECTIONURI` / same |
 | `Repository` | `GITHUB_REPOSITORY` | `CI_MERGE_REQUEST_PROJECT_PATH` on MRs (the target; a fork MR's pipeline runs in the fork, where `CI_PROJECT_PATH` is the fork), else `CI_PROJECT_PATH` | org from `SYSTEM_COLLECTIONURI` + `SYSTEM_TEAMPROJECT` + `BUILD_REPOSITORY_NAME`. The org is the first path segment of `https://dev.azure.com/<org>/`, the subdomain of `https://<org>.visualstudio.com/`, or the last path segment on Azure DevOps Server (`https://host/tfs/<collection>/`), URL-decoded (`Default%20Collection` → `Default Collection`); any other shape gives `null` and XPD020 |
+| `RepositoryOnProvider` | `true` | `true` | `BUILD_REPOSITORY_PROVIDER` is `TfsGit` |
 | `RunId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
 | `RunAttempt` | `GITHUB_RUN_ATTEMPT` | — | — |
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
-| `RunStartedAt` | API | `CI_PIPELINE_CREATED_AT` | `SYSTEM_PIPELINESTARTTIME` † |
+| `JobId` | — | — | `SYSTEM_JOBID` (GUID) |
+| `RunStartedAt` | API | `CI_PIPELINE_CREATED_AT` | `SYSTEM_PIPELINESTARTTIME` † (undocumented), else API (Spec 048 §4) |
 | `JobStartedAt` | API | `CI_JOB_STARTED_AT` | API |
 | `CommitSha` | `GITHUB_SHA` (`null` on `pull_request_target`, `workflow_run`) | `CI_COMMIT_SHA` | `BUILD_SOURCEVERSION` |
 | `Branch` | `GITHUB_HEAD_REF` on PRs, else `GITHUB_REF_NAME` when `GITHUB_REF_TYPE=branch` | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` on MRs, else `CI_COMMIT_BRANCH` | `SYSTEM_PULLREQUEST_SOURCEBRANCH` on PRs, else `BUILD_SOURCEBRANCH` (stripped; a `refs/tags/` value gives `null`) |
 | `DefaultBranch` | event `repository.default_branch` when the payload has it; on `schedule`, `Branch` (scheduled workflows run only on the default branch); else API | `CI_DEFAULT_BRANCH`, except `null` when `CI_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` (a pipeline in the fork, where it is the fork's) | API |
-| `PullRequest.Number` | event `pull_request.number`; on `workflow_run`, `workflow_run.pull_requests[0].number` when the array has one entry, else API | `CI_MERGE_REQUEST_IID` | `SYSTEM_PULLREQUEST_PULLREQUESTID` |
+| `PullRequest.Number` | event `pull_request.number`; on `workflow_run`, `workflow_run.pull_requests[0].number` when the array has one entry, else API | `CI_MERGE_REQUEST_IID` | `SYSTEM_PULLREQUEST_PULLREQUESTID`; on a GitHub repo `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (there `PULLREQUESTID` is GitHub's internal id, Spec 048 §9) |
 | `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF`; on `workflow_run` (empty there), `workflow_run.pull_requests[0].base.ref` / `.head.ref` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
 | `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
@@ -132,7 +136,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 Notes:
 
 - **GitHub `DiffBase` is the base branch tip when the event fired**, not the merge base. Spec 011 diffs from the merge base, so a later tip doesn't widen the diff; on a PR's merge checkout it uses the merge commit's first parent (Spec 011 §4.2).
-- **Azure DevOps pipelines that build a GitHub or Bitbucket repo** (`BUILD_REPOSITORY_PROVIDER` other than `TfsGit`) get `Repository` and the PR number, but no PR text, comments or default branch from the Azure DevOps API. Their capabilities say `UnsupportedRepository` (§5).
+- **Azure DevOps pipelines that build a GitHub or Bitbucket repo** (`BUILD_REPOSITORY_PROVIDER` other than `TfsGit`) get `Repository` (`org/project/<BUILD_REPOSITORY_NAME>`, unparsed) and the PR number, but no PR text, comments, default branch or history from the Azure DevOps API. The reader sets `RepositoryOnProvider: false`; their capabilities say `UnsupportedRepository` (§5) and `CreateApi` returns `NoProviderApi` (Spec 048 §7).
 - **`Runner.Name` is sensitive** (Spec 001). It goes into the session only, never into history or the check result.
 
 ### 4.4 Untrusted values
@@ -149,10 +153,10 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 
 | Capability | Available when | Otherwise |
 |---|---|---|
-| `Comment` | `PullRequest` set, `IsFork == false` (not checked on `WorkflowRun`, below), `Tokens.Api` present, `ServerUrl` and `ApiUrl` known, repository supported | `NotAPullRequest`, `ForkPullRequest`, `ForkUnknown`, `NoToken`, `UnsupportedRepository` (first that applies, in this order; a missing URL is `UnsupportedRepository`) |
+| `Comment` | `PullRequest` set, `IsFork == false` (not checked on `WorkflowRun`, below), `Tokens.Api` present, `ServerUrl` and `ApiUrl` known, `RepositoryOnProvider` | `UnsupportedRepository` when `RepositoryOnProvider` is `false`; else `NotAPullRequest`, `ForkPullRequest`, `ForkUnknown`, `NoToken`, `UnsupportedRepository` (first that applies, in this order; a missing URL is `UnsupportedRepository`) |
 | `Summary` | always in CI (GitHub step summary, Azure DevOps summary upload, GitLab Code Quality on MR pipelines; the job-log section with `--output`; Spec 036) | — |
 | `HistoryWrite` | `IsDefaultBranchRun == true` and `Tokens.HistoryWriter` present | `NotDefaultBranch`, `DefaultBranchUnknown`, `NoToken` |
-| `ApiLookups` | `Tokens.Api` present and `ApiUrl` known | `NotNeeded` on GitLab (everything is in env, §6), else `NotSupported` (the adapter's API is still `NoProviderApi`: `IProviderApi.IsSupported` is `false`), `NoToken`, `UnsupportedRepository` |
+| `ApiLookups` | `Tokens.Api` present, `ApiUrl` known and `RepositoryOnProvider` | `UnsupportedRepository` first when `RepositoryOnProvider` is `false` (Spec 048 §9); else `NotNeeded` on GitLab (everything is in env, §6), else `NotSupported` (the adapter's API is still `NoProviderApi`: `IProviderApi.IsSupported` is `false`), `NoToken`, `UnsupportedRepository` |
 
 `WorkflowRun` is the exception to the fork rule: that job runs the workflow from the default branch with the base repository's token and never runs PR code, so a fork PR is what it is for (Spec 051). Its `PullRequest` may come only from the lookup, so its `Comment` capability is final only after `CompleteAsync`.
 
@@ -188,7 +192,7 @@ public static class ProviderContextLookups
 - `CompleteAsync` calls only for needs whose field is still `null`, then derives `Capabilities` again from the completed context. PR text counts as filled when `PullRequest.Title` is set: titles are required on every provider, so a `null` description next to a title is an empty one, not an unread one (Spec 047 §5.3). A lookup may fill part of its record (GitHub's run start without the job start); each field it leaves `null` carries its reason, reported as one XPD021 per field (Spec 047 §4.2). `PullRequestOfRun` runs only when `TriggeringRun.HeadSha` and `.HeadRepository` are known and `TriggeringRun.IsPullRequest` is `true` (a push-triggered run has no PR to find, Spec 047 §6); the API returns the PR whose head SHA and head repository match them, and `CompleteAsync` sets its `HeadSha` and `IsFork` from `TriggeringRun`, not from the response. `CreateApi` gets the whole context, so the lookup reads `TriggeringRun` from there. A failed lookup leaves the field `null` with one XPD021 warning (HTTP status, the field, the permission it needs; never a token or a response body). Spec 006 §5.1's start-time fallbacks then apply.
 - `IProviderApi` calls only `ApiUrl`, with the provider's own token, over `https` (`http` only when `ApiUrl` is `http`, for self-hosted servers). That is the one outbound call AGENTS.md allows. One `HttpClient`, a 10-second timeout per call, no retry beyond one on 429, 5xx or a provider's rate-limit 403 (GitHub's, Spec 047 §7). Redirects are not followed (`AllowAutoRedirect = false` on the CLI's handler): a `3xx` is a failed lookup, so no other host is ever called (Spec 047 §7).
 - `PullRequestDetails` is title and description only; commit messages are Spec 011's (§3.1).
-- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, PR text on a `workflow_run` (`pull-requests: read`), and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start, default branch and PR text (`System.AccessToken`) in Spec 048. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up.
+- This spec builds the contract, `CompleteAsync` and a fake. The real calls are the provider specs': GitHub job and run start time (`actions: read`), the default branch when the event file lacks it, PR text on a `workflow_run` (`pull-requests: read`), and the PR of a fork `workflow_run` (`pull-requests: read`, matched on head SHA and head repository; a fork PR's head commit is in the base repo's `refs/pull/N/head`) in Spec 047; Azure DevOps job start (timeline, by `JobId`), run start when `SYSTEM_PIPELINESTARTTIME` is missing, default branch and PR text (`System.AccessToken`) in Spec 048. Until then the CLI uses `NoProviderApi`, which returns "not supported" for every lookup, without a diagnostic. GitLab's `CreateApi` returns `NoProviderApi` for good: everything Xping reads on GitLab is in env, and a fork pipeline's default branch stays `null` on purpose (§4), so there is nothing to look up.
 
 GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the one with `runner_name == RUNNER_NAME` and status `in_progress`. A runner runs one job at a time, so that one is this job. Spec 047 confirms it.
 

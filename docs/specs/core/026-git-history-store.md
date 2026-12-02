@@ -49,7 +49,7 @@ Each adapter builds the clone URL from the context (`ICiProviderAdapter.HistoryR
 | GitLab | As GitHub. `Repository` is the MR's target project on MR pipelines (Spec 008 §4), so a fork pipeline reads the target's history. |
 | Azure DevOps | `{ServerUrl}/{project}/_git/{repo}`. `ServerUrl` is the collection URI without its trailing `/`; `project` and `repo` are the last two segments of `Repository`, each percent-encoded (RFC 3986 unreserved characters kept). |
 
-No remote, and so no history, when `ServerUrl` or `Repository` is missing, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`BUILD_REPOSITORY_PROVIDER` other than `TfsGit`; Spec 008 §4). The command goes on without history with XPD042 naming the reason.
+No remote, and so no history, when `ServerUrl` or `Repository` is missing, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`ProviderContext.RepositoryOnProvider` is `false`; Spec 008 §3.1). The command goes on without history with XPD042 naming the reason.
 
 The URL is `https` (or `http` when `ServerUrl` is `http`, for self-hosted servers). It never holds a user name or token.
 
