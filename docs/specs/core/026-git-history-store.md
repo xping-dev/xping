@@ -143,7 +143,7 @@ A snapshot is pinned to its commit: later appends don't change what it lists or 
 
 ### 5.5 Local read
 
-`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1` (git ≥ 2.44; on older git a partial clone may still fetch a missing blob lazily from `origin`, as Spec 011 §9 accepts), read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history". A blob missing from a partial clone (`cat-file` says `missing`) makes the history unavailable with XPD042 and the hint `git fetch --refetch --no-filter origin <ref>` (git ≥ 2.36; on older git, a fresh full clone): a plain fetch in a blobless clone applies the clone's filter and, with the commit already local, downloads nothing.
+`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1` (git ≥ 2.44; on older git a partial clone may still fetch a missing blob lazily from `origin`, as Spec 011 §9 accepts), read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history"; `check --local` adds info XPD055 with the fetch command (Spec 039 §4.5). A blob missing from a partial clone (`cat-file` says `missing`) makes the history unavailable with XPD042 and the hint `git fetch --refetch --no-filter origin <ref>` (git ≥ 2.36; on older git, a fresh full clone): a plain fetch in a blobless clone applies the clone's filter and, with the commit already local, downloads nothing.
 
 ### 5.6 Full fetch
 
@@ -305,11 +305,11 @@ The adapter maps `VcsCredential` to `GitCredential` with its provider's user nam
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD042 | `HistoryUnavailable` | warning | A read failed: no remote (§3.1), fetch failed (network, auth, timeout), tree too large, a local blob missing. Names the URL (no secret) and the reason, with a hint per case: GitHub `contents: read`; Azure DevOps map `SYSTEM_ACCESSTOKEN`; GitLab the job token allowlist; local, ref missing: `git fetch origin <ref>`; local, blob missing: §5.5's `--refetch --no-filter` command. The command goes on without history (Spec 038). |
+| XPD042 | `HistoryUnavailable` | warning | A read failed: no remote (§3.1), fetch failed (network, auth, timeout), tree too large, a local blob missing. Names the URL (no secret) and the reason, with a hint per case: GitHub `contents: read`; Azure DevOps map `SYSTEM_ACCESSTOKEN`; GitLab the job token allowlist; local, blob missing: §5.5's `--refetch --no-filter` command. The command goes on without history (Spec 038). |
 | XPD043 | `HistoryRefRefused` | error | §3.2: `history.ref` equals the default or current branch. Exit 2. |
 | XPD044 | `HistoryPartialCloneUnsupported` | info | §5.2: the server ignored `--filter=blob:none` or refused blobs by ID. The read downloads the whole tip; the hint is a shorter `history.retainDays` (Spec 006 §12: about 7–10 days stays under ~20 MB). |
 
-"No history" (ref missing) is not a diagnostic: it is the normal state before the first `record`, and Spec 038 notes it.
+"No history" (ref missing) is not a diagnostic, except in `check --local`, which adds info XPD055 with the fetch command (Spec 039 §4.5): it is the normal state before the first `record`, and Spec 038 notes it.
 
 Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052) map `Failure` to their messages and exit codes. `NotHistory` is a config error (exit 2). Timeouts: 120 s per fetch (Spec 011 §9) and per push (set through `GitRunOptions.Timeout`, since Spec 011's default for other calls is 30 s and a 256 MiB batch can take longer), 30 s for local calls. A fired timeout is `Timeout`.
 

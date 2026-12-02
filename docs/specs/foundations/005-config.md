@@ -330,7 +330,7 @@ Every `check` with a diff base reads two files: a PR or merge request, a merge-q
 |---|---|---|
 | `policy`, `overrides` | **both**: Spec 019 resolves the level under each and takes the stricter | A PR can't lower the policy that checks it; lowering takes effect once merged. Raising takes effect at once. |
 | `suppressions` | narrow (`test`): head. Wide (every `path`): only those whose key (§6.2) is in **both** sides, as head writes them (head's `reason` and `line`) | A reasoned suppression for one test has to be addable in the PR it is for, as an inline one is. A `path` one added in the PR would switch rules off for that PR on files no inline comment can reach, so it takes effect once merged; one removed in the PR stops applying at once. Spec 019 reports suppressions whose key is new in head. |
-| `results` | head | The paths of this pipeline's own artifacts. |
+| `results` | head | The paths of this pipeline's own artifacts. `--local` doesn't read it: locally the globs would match every earlier run's reports (Spec 039 §4.4). |
 | `history` | base | A PR must not point the check at a branch it controls. For the same reason `check` has no `--history-ref` (§9). |
 | `analysis` | base | A PR must not reclassify files to escape rules. Since `tests` only adds (§6.5), a test moved anywhere is still a test. |
 | `capture` | head | `xping capture` wraps the PR's own test step (Spec 080) and has no base to read. Head can't weaken anything: a pass on re-run never changes the exit code (Q30), XP005 is locked at `info`, and the PR already controls the test code and the wrapped command. |

@@ -114,6 +114,7 @@ git diff --raw -z --no-abbrev --no-ext-diff --no-textconv --no-color --ignore-su
 
 - Every tracked change counts: committed since M, staged, unstaged. Q21's "uncommitted changes in test globs" is the part that matters; uncommitted pipeline or production edits come along so an agent sees XP010 and the class-under-test flag before it commits.
 - Untracked files: `git ls-files --others --exclude-standard -z`, kept only when their role is `Test` (§6). Gitignored files never count. Other untracked files (scratch files, build output that isn't ignored) are not part of the change. An untracked file is `Added`; it is never paired with a deleted file as a rename.
+- The diff runs with `-c diff.autoRefreshIndex=false`, so it never writes the index (porcelain `git diff` ignores `GIT_OPTIONAL_LOCKS`). A stat-dirty file then comes out as modified; when its decoded text equals the base side's, it is dropped (Spec 039 §5).
 - A new-side blob id of all zeros means "differs from the index": the head text is read from disk. A symlink on disk (`lstat`) is read as absent, so a link to a file outside the repo is never read.
 
 Files are ordered by path (ordinal). Rules don't rely on it (Spec 004 §6.1); the order only makes output stable.
@@ -223,7 +224,7 @@ git log --no-merges -n 250 --reverse -z --format=%B <M>..<H> --
 
 - Run as `git -C <repo root>` with arguments in `ArgumentList`, never a shell. User values that could start with `-` (`--base`) follow `--end-of-options`; paths follow `--`.
 - Fixed config on every call: `-c core.quotePath=false -c i18n.logOutputEncoding=UTF-8 -c color.ui=false -c log.showSignature=false`. With `--no-ext-diff --no-textconv` on `diff`, no diff driver, external diff or textconv from user or system config runs.
-- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold), and outside CI `Commits` mode `GIT_NO_LAZY_FETCH=1`, so a partial clone never fetches a blob in `--local` or batch mode (git ≥ 2.44 honours it; older git may still fetch). A blob that can't be read gives XPD024. In CI a partial clone may fetch blobs lazily from `origin`. Removed, because they override `-C`: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`. Config from the environment (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_PARAMETERS`) is kept, because container jobs pass `safe.directory` and auth headers that way; the fixed `-c` keys above still win, since git applies the command line last. A git hook that runs `dotnet test` exports `GIT_DIR`, which would otherwise point `TempGitRepo` at the xping repo itself. Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
+- Environment: `LC_ALL=C` and `LANGUAGE=C` (stderr can be matched, as `GitWorkspace` does today), `GIT_TERMINAL_PROMPT=0` (a fetch never waits for a password), `GIT_OPTIONAL_LOCKS=0` (reading doesn't take the index lock a developer's editor may hold), and outside CI `Commits` mode `GIT_NO_LAZY_FETCH=1`, so a partial clone never fetches a blob in `--local` or batch mode (git ≥ 2.44 honours it; older git may still fetch). A blob that can't be read gives XPD024; in a partial clone outside CI its hint is `git fetch --refetch --no-filter origin` (Spec 039 §8). In CI a partial clone may fetch blobs lazily from `origin`. Removed, because they override `-C`: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`. Config from the environment (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_PARAMETERS`) is kept, because container jobs pass `safe.directory` and auth headers that way; the fixed `-c` keys above still win, since git applies the command line last. A git hook that runs `dotnet test` exports `GIT_DIR`, which would otherwise point `TempGitRepo` at the xping repo itself. Every other variable is inherited, so the runner's credential helper and `safe.directory` settings apply.
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
@@ -263,7 +264,8 @@ public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
     IReadOnlyList<string> CommitMessages,    // §8
-    IReadOnlyList<Diagnostic> Diagnostics);  // Range.Diagnostics, then XPD022, XPD025
+    IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
+    bool HasUncommitted);                    // WorkingTree: an untracked test file in Files, or a Files path `git status` lists as changed (Spec 039 §4.3); Commits: false
 
 public sealed record ClassificationOptions(AnalysisConfig Analysis, IReadOnlySet<string> AnalyzedLanguages);
 

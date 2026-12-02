@@ -1529,16 +1529,18 @@ Same verdict for agents and developers on their machine, from the working tree a
 - In: inputs (Q21, decided):
   - **Base:** merge-base of HEAD with `origin/<default>` (default branch from `refs/remotes/origin/HEAD`), not the branch's own upstream, which would hide commits already pushed. No fetch; the output states the base and how old it is ("base `origin/main`, last fetched 3 days ago"). `--base <ref>` overrides; no base found → exit 2 with a hint.
   - **Changes:** every tracked change since the merge base (committed, staged, unstaged), plus untracked files classified as tests; gitignored files excluded (Spec 011 §5).
-  - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
-  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note. A local run's environment key never equals a CI key (Spec 024 §4.3): XP002 compares with every environment (Spec 029 §7.1), XP005 with the one Spec 032 §6.1 picks.
+  - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If a changed test or production file was modified after the results it is compared with ended, warn "results predate your changes, re-run tests" (XPD054, Spec 039 §6).
+  - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history` (the short form updates the remote-tracking ref only when the remote's fetch refspec maps the branch), read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing → diff-only verdicts with info XPD055 giving that command. A local run's environment key never equals a CI key (Spec 024 §4.3): XP002 compares with every environment (Spec 029 §7.1), XP005 with the one Spec 032 §6.1 picks.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
-- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `agentFlag`, Spec 019 §7; batch mode's `--agent` uses the same, Spec 027 §5.4); never writes anywhere outside `.xping/`.
+- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `agentFlag`, Spec 019 §7; batch mode's `--agent` uses the same, Spec 027 §5.4); writes nothing but `--output`, not even to `.xping/`.
+- Detailed spec: [`user-facing/039-check-local.md`](user-facing/039-check-local.md). A mode of Spec 038's `CheckPipeline`: no provider stage (even in a CI job), `WorkingTree` change set, base never fetched, head config from the working tree, no posting. `--provider`, `--env`, `--no-comment` with `--local`, and `--agent` without it, are parse errors (64). Config `results` isn't read locally (CI artifact globs would mix old runs): `--results`, else the store's latest run (a capture group instead when it is newer, Spec 080). A changed test or production file modified after the results it is compared with (a test file: the oldest of the sessions that ran it; anything else: the oldest session) gives warning XPD054 `ResultsPredateChanges`. History: the local ref only; missing → info XPD055 `LocalHistoryMissing` with the full-refspec fetch command. New `inputs.base.fetchedAt` (newest reflog entry of the remote-tracking base ref, or a `FETCH_HEAD` listing its branch) printed as "fetched 3 days ago" on the text header; `head.workingTree` from `ChangeSet.HasUncommitted`. Exit 2: XPD009/XPD003 (working-tree config), XPD017, XPD024 (no `origin/HEAD` and no `--base`, no merge base), XPD043, import errors, XPD046.
 
 ### Dependencies
-038, 011 (local mode), 022.
+038, 011 (local mode), 022; also 005, 007, 012, 019, 023, 024, 026, 027, 029, 032, 033, 034.
 
 ### Architectural decisions
 - Base, changes, current results and history as above (Q21).
+- A mode of `check`, not a second pipeline: everything after the inputs is Spec 038's.
 
 ### Complexity
 M
@@ -1547,7 +1549,8 @@ M
 - Temp repo with uncommitted test weakening → finding in JSON; no network calls (guard test).
 - A branch with 2 pushed commits and uncommitted edits: findings cover all three, measured from the merge-base with `origin/main`.
 - 15 local sessions with a loosened timeout don't change the XP002 verdict; with no history branch, the verdict is diff-only.
-- Results older than the newest test edit give the "re-run tests" warning.
+- Results older than a changed test's edit give the "re-run tests" warning (XPD054).
+- `check --local` in a CI job reads no provider variables and calls no provider API.
 
 ### Risks
 - A stale `origin/<default>` widens the diff; the base's age is printed so the user can fetch.

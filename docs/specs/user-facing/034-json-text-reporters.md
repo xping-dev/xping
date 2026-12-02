@@ -152,7 +152,7 @@ Up to three lines, each left out when it has nothing to say.
 |---|---|
 | CI with a PR | ``Pull request #128 in acme/shop: base main 1a2b3c4, head agent/refactor-fees 5d6e7f8.`` Branches from `pullRequest`, else `base.ref`/`head.ref`; a side without a name shows its short SHA only. |
 | CI without a `pullRequest` | ``Push to acme/shop: base 1a2b3c4, head main 5d6e7f8.`` The event word: `Push`, `Merge queue run`, `Scheduled run`, `Manual run`, `Workflow run`, `Pull request run` (`pullRequest` without a `pullRequest` object), `Run` (for `other`, or no event). |
-| `mode: local` | ``Local check: base origin/main 1a2b3c4, head 5d6e7f8 plus uncommitted changes.`` (`plus uncommitted changes` when `head.workingTree`) |
+| `mode: local` | ``Local check: base origin/main 1a2b3c4 (fetched 3 days ago), head 5d6e7f8 plus uncommitted changes.`` (`plus uncommitted changes` when `head.workingTree`; the age from `base.fetchedAt` and `timing.startedAt`, worded as Spec 039 §7.2, left out when either is absent) |
 | `mode: batch` | ``Batch analysis: base v1.4.0 1a2b3c4, head v1.5.0 5d6e7f8.`` |
 | No `base` (no diff made) | Ends after the subject: ``Pull request #128 in acme/shop.`` / ``Local check.`` |
 | No `repository` | `` in acme/shop`` / `` to acme/shop`` left out: ``Pull request #128: base …`` |
@@ -400,7 +400,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 020 said reporters shorten names** ("cut only outside brackets"). The text report never cuts a name (§2). Spec 020's risk now says so; Specs 035 and 036 decide their own limits.
 - **Spec 015 named Spec 034 for XP010** (§11 and §17 there). XP010 is Spec 086 (Q27). Fixed there.
 - **Spec 062 deletes `ReportGlyphs`/`TerminalText` "if Spec 034 doesn't use them".** It uses them (§8); Spec 062's line is updated.
-- **Spec 039 wants the base's age in the output** ("last fetched 3 days ago"). `inputs.base` has no age field. Not added here: Spec 039 adds it additively to `inputs.base` (Spec 007 §3.2 allows it) and to §6.1's line 1.
+- **Spec 039 wants the base's age in the output** ("last fetched 3 days ago"). `inputs.base` had no age field. Spec 039 added `fetchedAt` (Spec 007 §3.2) and the age in §6.1's line 1.
 - **Spec 038's over-budget message** ("took 48 s (history fetch 31 s)") is printed by this reporter from `timing` (§6.4); the budget is Spec 038's `CheckBudget.Total`.
 
 ## 16. Implementation phases
