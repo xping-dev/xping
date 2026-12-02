@@ -30,7 +30,7 @@ As Spec 034 §2 (numbers, short SHA, `\n` line ends). Also:
 | Length | Counted in UTF-16 code units, as the budget (§8). |
 | No timing | The body holds no duration and no clock value, so a re-run of the same commit renders the same body and the update is skipped (§9.3). Timing stays in the log and the JSON. |
 | Length of values | Every string from the result is cut at **200** UTF-16 code units, with `…`, never inside a surrogate pair, before it is escaped. `check` writes messages and evidence texts within that already (Spec 004 §4.3); names, paths, reasons, rule IDs and anything from a forged file (Spec 051) may be longer. Hint values are never cut: a hint whose value is over 200 is left out, so hints stay exact or absent (Spec 034 §4.3). |
-| Links | Only the feedback link (§6), a constant. No link is built from a result value: the result holds no server URL, and in Spec 051 it is untrusted. |
+| Links | The feedback link (§6), a constant, and each rule group's page link (§5.3), `RuleCatalog.HelpUri` for a rule ID found in the catalog (Spec 046). No link takes text from the result: the result holds no server URL, and in Spec 051 it is untrusted. |
 | Dialect | GitHub and GitLab render the same GFM body. Azure DevOps differs only in line breaks (§11). |
 
 ## 3. When a comment is written
@@ -322,7 +322,7 @@ The clients copied from the dashboard (migration plan §1.2) change:
 - `MarkdownDialects.For(CiProvider)`: GitHub and GitLab → GFM; Azure DevOps → GFM with `LineBreak()` = `"\n"` (a newline is already a hard break there).
 - `CiProvider` is Session's (Spec 008 §3.1).
 - `ReportEmoji` keeps `Pass` ✅, `Fail` ❌, `Warning` ⚠️ and gains `Info` ℹ️ and `Suppressed` 🔕, mirroring `ReportGlyphs` (Spec 034 §8). `Running` and `Unclear` go.
-- `EscapeCell` and `Link` go: no tables (§7), and the only link is the constant footer, written as is. `PlainTextDialect` goes: it served the Portal.
+- `EscapeCell` and `Link` go: no tables (§7), and the only links are the constant footer and the catalog's rule page URLs, written as is. `PlainTextDialect` goes: it served the Portal.
 - `InlineCode` is replaced by `MarkdownText.Code` (§7), which handles every backtick run, not just one.
 
 ## 12. C# API

@@ -123,7 +123,7 @@ Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder
 
 | Field | Value |
 |---|---|
-| `description` | ``<ruleId> <title>: <message>``, through `CodeQualityText.Plain` (§6.3). |
+| `description` | ``<ruleId> <title>: <message>``, through `CodeQualityText.Plain` (§6.3), then `` See <url>.`` (below), appended after `Plain` so the URL keeps no word joiners. |
 | `check_name` | `ruleId`. |
 | `fingerprint` | The finding `id` (Spec 004 §5). It survives re-runs of the same commit and line moves, so GitLab matches a finding across pipelines. |
 | `severity` | §6.2. |
@@ -134,7 +134,7 @@ Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder
 - **No location, no entry.** GitLab requires a path. A finding without one (XP005 on a JUnit test without a source file, Spec 004 §4.2) is left out of the report; the log, the comment and the step summary still show it. The rule already falls back to the test's declaration when it can (Spec 032 §9); the reporter reads the result only and can't do better.
 - **Suppressed findings are left out.** They are handled, and GitLab has no "suppressed" state. The log and the comment show them, with those added in this change marked.
 - No `categories`, `type`, `content` or `other_locations`. GitLab doesn't need them, and `content` would carry the full evidence the widget can't render well.
-- The description ends with ``See <url>.``, the rule's `RuleCatalog.HelpUri` (Spec 046 §3.3, §9). The URL comes from the catalog, never the result; a rule not in the catalog gets none. If this spec is built before Spec 046 phase 1, `TODO(spec)` in `CodeQualityReport`, and that phase adds it.
+- The description ends with ``See <url>.``, appended after `CodeQualityText.Plain`, with the rule's `RuleCatalog.HelpUri` (Spec 046 §3.3, §9). The URL comes from the catalog, never the result; a rule not in the catalog gets none. If this spec is built before Spec 046 phase 1, `TODO(spec)` in `CodeQualityReport`, and that phase adds it.
 
 ### 6.2 Severity
 

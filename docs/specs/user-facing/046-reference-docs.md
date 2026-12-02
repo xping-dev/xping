@@ -51,9 +51,9 @@ public sealed record RuleDescriptor(
     PolicyLevel DefaultLevel, bool LevelLocked, IReadOnlyList<RuleInputRequirement> Inputs,
     string Summary,                          // §3.2
     bool InlineSuppressible,                 // false: an xping:ignore comment can't reach its findings
-    SuppressionKey SuggestedSuppressionKey); // the config key docs and messages suggest
+    SuppressionTargetKind SuggestedSuppressionKey); // the config key docs and messages suggest
 
-public enum SuppressionKey { Test, Path }
+public enum SuppressionTargetKind { Test, Path }   // the YAML key of Spec 005's SuppressionTarget
 ```
 
 - `Summary`: what the rule reports, in one or two sentences. Plain text: no Markdown, no backticks, no line breaks. At most 200 characters. Ends with a period. Read by SARIF `fullDescription` and `help.text`, the rule index, and the rule page lead.
@@ -70,7 +70,7 @@ The starting text. The PR that adds them may polish wording; a change of meaning
 | XP002 | A test gave itself more time: a timeout was raised at least twofold, made unlimited or removed. |
 | XP003 | A test stopped running: it was skipped, disabled or deleted. A claim that it is flaky is checked against history. |
 | XP004 | A test no longer tests the real class: the class under test is mocked, or the test asserts a value its own mock returns. |
-| XP005 | Each failing test gets a verdict (flaky, likely real, order dependent or already broken on the default branch) with the evidence behind it. |
+| XP005 | Each failing test gets a verdict: flaky, likely real, order dependent, already broken on the default branch, or not enough evidence to say. |
 | XP006 | A test in the change carries a fingerprint that another test also carries, so their histories would mix. |
 | XP007 | A test kept its identity, but its fingerprint changed or was removed, so its history would be lost. |
 | XP008 | A test added or changed in the change has no fingerprint, so renaming it would start a new history. |
@@ -104,6 +104,7 @@ One Markdown file per rule, `src/Xping.Core/Rules/Guides/XP001.md`, embedded in 
 | `## How to fix` | What to do: restore the check, or keep the change and say why (suppression is generated, §4.2). |
 
 - Headings below level 2 are free inside a section. No level-1 heading: the page renders its own.
+- Links in a guide are absolute `https://docs.xping.io/` URLs: "Why it matters" and "How to fix" ship in SARIF `help.markdown`, where a relative link is dead.
 - XP003's guide lists every `FlakinessClaims.Keywords` entry, and XP005's names each verdict, each reason and `FlakyRateFloor` (Specs 030, 032). Tests check both (§10).
 - XP009's and XP010's guides are written from the breakdown entries of Specs 085 and 086; those specs update them when they are built.
 - Shipped on purpose: SARIF puts "Why it matters" and "How to fix" in `help.markdown`, which code scanning shows next to each alert with no network (§9). About 3 KB per rule.
@@ -257,7 +258,7 @@ One `###` section per key path, depth-first in schema order: `policy`, `policy.d
 - **`oneOf`/`anyOf`** in the schema today are constraints, not alternative types: each branch has only `required`, and maybe `properties` that add `minProperties` to a key already declared. They render as one line on the parent: `oneOf` "Exactly one of `test`, `path`."; `anyOf` "At least one of `default`, non-empty `categories`, non-empty `rules`." Branch-local `properties` add no key sections. A branch with a `type` (a real alternative) throws until someone decides how to show it.
 - **Required**: only when the parent's `required` lists it.
 - **Default**: from `default`, as YAML flow (`{}`, `[]`, `warn`).
-- **Values**: `enum` as a list of code spans; `pattern`, `minimum`/`maximum`, `minLength`/`maxLength`, `minItems`, `minProperties` as one plain line ("1 to 50 items").
+- **Values**: `enum` as a list of code spans; `pattern`, `minimum`/`maximum`, `minLength`/`maxLength`, `minItems`, `minProperties` as one plain line ("1 to 3650", "at least 1 item").
 - **Description**: the use site's `description`, else the `$ref` target's.
 
 Supported keywords are the ones the schema uses today (`$schema`, `$id`, `$ref`, `$defs`, `title`, `description`, `type`, `properties`, `additionalProperties`, `propertyNames`, `required`, `items`, `oneOf`, `anyOf`, `enum`, `default`, `pattern`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `minProperties`), plus `x-xping-version`, which Spec 007 adds at the root and the page leaves out (it is metadata, not a key). Any other keyword throws, naming it and its path. A schema change the page can't show fails the test, and whoever made it decides how to render it. `additionalProperties: false` isn't repeated per key; the root description and the fixed lines say mappings are closed.
@@ -350,13 +351,13 @@ This repo doesn't depend on that PR: the pages are correct Markdown here either 
 
 ## 9. Consumers
 
-Specs 035–037 are not built yet. Each uses the fields directly when it is built; if one is in `main` when phase 1 lands, phase 1 wires it and removes its `TODO(spec)`.
+Specs 019 phase 2 and 035–037 are not built yet. Phase 1 here is small and needs nothing, so it comes first: Spec 019 phase 2 and Spec 037 depend on it (they read `InlineSuppressible` and `SuggestedSuppressionKey`). Specs 035 and 036 only add a link; if one is built first, it leaves a `TODO(spec)` and phase 1 wires it.
 
 | Consumer | Uses |
 |---|---|
 | SARIF (Spec 037 §5.1) | `fullDescription.text` = `Summary`; `help.text` = `Summary` + the suppression sentence; `help.markdown` = "Why it matters" + "How to fix" + the suppression sentence; `helpUri` = `HelpUri`. `shortDescription` stays `title`. |
 | PR comment (Spec 035 §5.3) | The rule group line links the ID: `**[XP001](<HelpUri>) <title>**`. The URL comes from the catalog, never the result; a rule not in the catalog gets no link. |
-| Code Quality (Spec 036 §6.1) | The description ends with ``See <HelpUri>.`` |
+| Code Quality (Spec 036 §6.1) | The description ends with ``See <HelpUri>.``, appended after `CodeQualityText.Plain`, so the URL gets no word joiners and stays a working link. |
 | Text output (Spec 034) | Nothing: no links in a log. |
 | JSON (Spec 007) | Nothing: an agent maps the rule ID to the URL itself; the contract doesn't change. |
 
@@ -366,6 +367,7 @@ Specs 035–037 are not built yet. Each uses the fields directly when it is buil
 
 - `EverySummaryIsPlainAndShort` (≤ 200 characters, ends with `.`, no `` ` ``, `*`, `[`, `<`, `#` or line break)
 - `EveryRuleHasAGuideWithTheFixedSections` / `EveryGuideIsARule` (embedded resource names equal the catalog IDs) / `AGuideWithAMissingSectionThrows` / `AHeadingInsideAFenceIsNotASection`
+- `GuideLinksAreAbsolute` (every Markdown link in a guide starts with `https://docs.xping.io/`)
 - `EachExampleHasCodeAndAMessage` (each `###` under Examples has at least one fenced block with a language and one quote line)
 - `TheHelpUriIsTheLowercaseIdPage`
 - `OnlyXP005AndXP010AreNotInlineSuppressible` / `OnlyXP010SuggestsAPath`
@@ -386,7 +388,7 @@ Specs 035–037 are not built yet. Each uses the fields directly when it is buil
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/RuleDescriptor.cs`, `RuleCatalog.cs`, `SuppressionKey.cs` | `Summary`, `InlineSuppressible`, `SuggestedSuppressionKey` (§3.1, §3.2); `DocsBaseUrl`, `HelpUri` (§3.3). |
+| `Xping.Core/Rules/RuleDescriptor.cs`, `RuleCatalog.cs`, `SuppressionTargetKind.cs` | `Summary`, `InlineSuppressible`, `SuggestedSuppressionKey` (§3.1, §3.2); `DocsBaseUrl`, `HelpUri` (§3.3). |
 | `Xping.Core/Rules/Guides/XP001.md` … `XP010.md`, `RuleGuides.cs`, `RuleGuideSection.cs` | §3.4; `<EmbeddedResource>` in `Xping.Core.csproj`. |
 | `Xping.Core/Policy` (Spec 019, when built) | `InlineUnreachableRuleIds` derived from the catalog (§3.1). |
 | `Xping.Cli/Commands/CommonOptions.cs`, `XpingApp.cs` | `CommonOptions.Verbose()` (§6). |
@@ -426,11 +428,12 @@ Module rule: the generator is test code in `Xping.Cli.Tests`, which already sees
 ## 14. Changes to other specs
 
 - **Spec 004 §3.2:** "Docs fields are added by Spec 046" now names `Summary`, `InlineSuppressible`, `SuggestedSuppressionKey` and the guides.
-- **Spec 019 §3, §6.1, §6.5:** `InlineUnreachableRuleIds` is derived from `RuleDescriptor.InlineSuppressible`; XPD032's "add a … entry" names the key from `SuggestedSuppressionKey`.
+- **Spec 019 §3, §6.1, §6.5, phases:** `InlineUnreachableRuleIds` is derived from `RuleDescriptor.InlineSuppressible`; XPD032 has one reason clause for every such rule and names the key from `SuggestedSuppressionKey`. Phase 2 needs this spec's phase 1.
 - **Spec 034:** the Out item "rule page links" is decided: text output has none. The "agents parsing text" risk points at `commands.md`'s preamble.
-- **Spec 035:** rule group lines link `HelpUri` (§9); removed from Out of scope.
+- **Spec 035 §2, §5.3, §11:** rule group lines link `HelpUri` (§9); the Links row and §11 allow that one catalog-built link; removed from Out of scope.
 - **Spec 036 §6.1:** the Code Quality description ends with ``See <HelpUri>.``; the `TODO(spec)` names phase 1 of this spec. Its pointers to "the docs (Spec 046)" for CI layout go to Spec 043's `docs/reference/ci.md`; so does Spec 038's.
-- **Spec 037 §5.1, §10:** `fullDescription`, `help` and `helpUri` from §9, in the table and the example; the suppression key from `SuggestedSuppressionKey`, not by ID; `sarif.md` stays hand-written.
+- **Spec 037 §5.1, §10, §18:** `fullDescription`, `help` and `helpUri` from §9, in the table and the example; the suppression key from `SuggestedSuppressionKey`, not by ID; `sarif.md` stays hand-written. It now waits for this spec's phase 1.
+- **Spec 043 §10.4 scope of `ci.md`:** gains the CI notes Specs 036 and 038 sent to Spec 046: `--output` when `failOnStderr` is on, one `check` per GitLab job, and the fan-in `--no-comment` layout.
 - **Specs 028–033:** "rule pages are Spec 046's" now points at the guide files they feed; a PR that changes a rule's behaviour updates its guide.
 - **Work breakdown, Spec 046:** link, scope and decisions folded in; Specs 085 and 086 write their guides.
 
@@ -447,7 +450,7 @@ Feature branch `feat/spec-046-reference-docs` off `main`. Phase branches `phase/
 
 | Phase | Branch suffix | Covers | Tests | Needs |
 |---|---|---|---|---|
-| 1. Rule metadata | `1-metadata` | §3: descriptor fields, summaries, `HelpUri`, the ten guides, `RuleGuides`; wires any of §9's consumers already in `main`. | `Xping.Core.Tests/Rules` (§10). | — |
+| 1. Rule metadata | `1-metadata` | §3: descriptor fields, summaries, `HelpUri`, the ten guides, `RuleGuides`; wires any of §9's consumers already in `main`. Lands before Spec 019 phase 2 and Spec 037. | `Xping.Core.Tests/Rules` (§10). | — |
 | 2. Generator | `2-generator` | §4–§7: the three renderers, the generated pages, `.gitattributes`, AGENTS.md line. Then the `xping-dev/docs` PR (§8). | `Xping.Cli.Tests/ReferenceDocs` (§10). | Phase 1 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and `docs/reference/` holds the generated pages with the sync test green.

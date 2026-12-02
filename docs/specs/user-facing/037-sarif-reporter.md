@@ -1,7 +1,7 @@
 ---
 spec: "037"
 status: ready
-depends_on: ["004", "007", "019", "034", "035"]
+depends_on: ["004", "007", "019", "034", "035", "046"]
 ---
 
 # Spec 037: SARIF Reporter
@@ -108,7 +108,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 
 - `help.markdown`: the guide's "Why it matters" and "How to fix" sections (`RuleGuides.Section`, Spec 046 §3.4), then the suppression sentence. Code scanning shows it next to the alert, offline.
 - `helpUri`: `RuleCatalog.HelpUri` (Spec 046 §3.3).
-- These come from Spec 046 phase 1. If this spec is built first, `fullDescription` and `help.text` fall back to `title` and the suppression sentence (GitHub requires both), with a `TODO(spec)` in `SarifLog`; Spec 046 phase 1 then wires them (Spec 046 §9).
+- These come from Spec 046 phase 1, which this spec waits for (§18).
 - A finding whose rule isn't in the catalog can't come from `check` (`CheckResults.Build` throws). The writer still never throws on one: it appends a rule after the catalog's, with `id`, `name` = `slug`, `shortDescription` and `fullDescription` = `title`, the most-rules help sentence, and no `help.markdown` or `helpUri`, in first-seen order.
 
 ## 6. Results
@@ -362,7 +362,6 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **GitLab merges findings that share a location.** It keys on rule plus `file:startLine:endLine`, so three deleted tests in one file are one vulnerability there. Accepted: GitLab's SARIF is Ultimate-only; Code Quality, keyed on the finding ID, shows each.
 - **Deleted files don't show on GitHub** (§6.3). The other outputs show them.
 - **PR annotations only for changed lines.** GitHub shows an alert on a PR only when all its lines are added or edited. With a one-line region (§6.3.1) that is the test's first line; a finding whose first line didn't change (XP001 on one edited assertion) shows in the alert list and the PR's code-scanning check, not on the diff. Pointing at the changed line instead needs a rule-specific location; Spec 004's evidence spans could give one later. Accepted for a secondary output: the comment shows every finding.
-- **Spec 046's metadata may come later** if this spec is built first. Until then the rule help in code scanning is one sentence. Low impact for a secondary output.
 
 ## 17. Conflicts found while writing this spec
 
@@ -378,5 +377,5 @@ One phase on `feat/spec-037-sarif-reporter`. It starts when these are in `main`:
 
 - Spec 007 (model, writer with the `##` rule, `IReporter`) and Spec 034 (`ReportDestination`, `ReporterFactory`, `JsonReporter`, the goldens and `hostile-claim`).
 - Spec 035 phase 1 for `MarkdownText`.
-- Spec 019 phase 2 for `PolicyEngine.InlineUnreachableRuleIds` (§5.1).
+- Spec 019 phase 2 for `PolicyEngine.InlineUnreachableRuleIds`, and Spec 046 phase 1 for `Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, the guides and `HelpUri` (§5.1).
 - Not Spec 036: `CodeQualityText` isn't reused (`SarifText.Plain` is the same first step, three lines). Whichever of 036 and 037 lands second makes `stdoutCarriesDocument` true for `sarif` and adds `AzureDevOpsSendsItsCommandToStderrWithSarif`.
