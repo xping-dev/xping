@@ -288,7 +288,7 @@ Built by the CLI for `CreateBackfillSource`, separate from `IProviderApi`'s (Spe
 | Exit | When |
 |---|---|
 | 0 | Done, nothing to do, or stopped early (§5.3); runs skipped for a failure (XPD080). |
-| 2 | XPD056 (gate, no remote, newer or invalid `meta.json`, store setup failures), XPD079, XPD009, XPD003, XPD017, XPD019, XPD043. |
+| 2 | XPD056 (gate, no remote, newer or invalid `meta.json`, invalid `state.json`, store setup failures), XPD079, XPD009, XPD003, XPD017, XPD019, XPD043. |
 | 64 | Parse errors (§3). |
 | 70 | XPD018: an unexpected exception (as Spec 040 §6.3). |
 | 130 | Cancelled. |
@@ -369,7 +369,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 - Content: `FilesAreMarkedBackfilled` / `JobAttemptAndStartComeFromTheJob` / `EachAttemptOfARunGetsItsOwnFile` / `SessionFilesKeepTheirOwnKey` / `JUnitGetsTheJobsKeyAndFqnKeys` / `AnApproximateKeyIsXPD083` / `TwoJobsWithOnePathKeepTheFirst` / `TheSameDataGivesTheSameBytes` (two backfills into two empty remotes) / `TheRunFileHoldsNoSensitiveField`.
 - Range and budget: `MaxRunsCountsOnlyAddedRuns` / `TheWalkIsOldestFirst` / `ARunWithoutAnyStartTimeIsInvalid` / `ABadJobAttemptSkipsTheWholeRun` / `ARunRecordedDuringTheBackfillIsDropped` (the re-read before an append) / `APersistentRateLimitStopsTheWalk` / `SinceDefaultsToRetainDays` / `NothingInRangeIsExit0`.
 - Batches: `ABatchHoldsAHundredRuns` / `ABatchSplitsBeforeTheStoreLimit` / `ARunOverTheLimitIsXPD080`.
-- Refusals: `APullRequestRefusesWithXPD056` / `NoWriterTokenRefuses` / `NoSourceIsXPD079` / `NoProviderTokenIsXPD079` / `ADeniedTokenFlushesThenExits2` / `ANewerHistoryRefuses` / `ARejectedPushIsXPD056AndExit2` / `ATransientPushFailureIsXPD081AndExit0`.
+- Refusals: `APullRequestRefusesWithXPD056` / `NoWriterTokenRefuses` / `NoSourceIsXPD079` / `NoProviderTokenIsXPD079` / `ADeniedTokenFlushesThenExits2` / `ANewerHistoryRefuses` / `AnInvalidStateRefuses` / `AJobStartedInTheSettleTimeSkipsTheRun` / `ARejectedPushIsXPD056AndExit2` / `ATransientPushFailureIsXPD081AndExit0`.
 - `ACompactedHistoryIsXPD082` / `DryRunWritesNothing` / `ACancelDoesNotFlush` / `TempFoldersAreRemoved`.
 
 Existing tests that change, since `backfill` now gates before reading config (§4.2), as `record` and `compact` do:
