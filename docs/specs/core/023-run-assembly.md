@@ -371,7 +371,7 @@ Update `samples/README.md`.
 | `Xping.Core/Rules/Inputs/TestRun.cs` | Replaced by §3's `TestRun`, `EnvironmentRun`, `AssembledTest`, `AssembledAttempt`. |
 | `Xping.Core/Runs` (new) | `RunAssembler`, `RunInput`, `RunAssembly` (§5). |
 | `Xping.Core/Diagnostics/DiagnosticCodes`, `docs/reference/diagnostics.md` | XPD036–XPD041 (§7). |
-| `Xping.Evidence/Results` (new; Spec 020's shared helpers live here too) | `ResultReader`, `ResultRead`, `ResultFile`, `ResultFileState`, `ResultPatternSyntax` (§4). |
+| `Xping.Evidence/Results` (new; Spec 020's shared helpers live here too) | `ResultReader` (`ListAsync`, `ImportAsync`), `ResultListing`, `ListedFile`, `ResultRead`, `ResultFile`, `ResultFileState`, `ResultPatternSyntax` (§4). |
 | `Xping.Evidence/ImportDiagnostics` | XPD036, XPD037, XPD041 wordings. |
 | Callers of `TestRun(Sessions)` | Rule tests and the Spec 004 test kit build runs with `RunAssembler`. |
 | `samples/runs/`, `samples/README.md` | §8. |

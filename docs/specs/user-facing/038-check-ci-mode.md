@@ -1,7 +1,7 @@
 ---
 spec: "038"
 status: ready
-depends_on: ["005", "006", "007", "008", "011", "012", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "033", "034", "035", "036", "037"]
+depends_on: ["005", "006", "007", "008", "011", "012", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037"]
 ---
 
 # Spec 038: `xping check` (CI Mode)
@@ -108,11 +108,11 @@ The ref missing is "no history": `inputs.history.state: missing`, no diagnostic 
 
 ### 4.6 Rules and policy (`rules`, `policy`)
 
-`CheckEvaluation.Evaluate(diff, sides, run, baselines, fingerprints, authorship, time, ct)` (Spec 027 §9). Authorship: Spec 050's detection over the change set's commits and the context; `AuthorshipVerdict.Unknown` until Spec 050 ships, and on a run without a diff. The verbose log gets one line per rule from `Evaluation.Runs` (Spec 018 §3.7; a field added to Spec 027 §9): `XP001 ran 14 ms, 2 findings`, and the stack trace of a rule that threw.
+`CheckEvaluation.Evaluate` (Spec 027 §9): `(diff, null, run, baselines, fingerprints, authorship, time, ct)` with a diff, `(null, ConfigSides.Single(head), …)` without one. Passing both or neither throws. Authorship: Spec 050's detection over the change set's commits and the context; `AuthorshipVerdict.Unknown` until Spec 050 ships, and on a run without a diff. The verbose log gets one line per rule from `Evaluation.Runs` (Spec 018 §3.7; a field added to Spec 027 §9): `XP001 ran 14 ms, 2 findings`, and the stack trace of a rule that threw.
 
 ### 4.7 Result
 
-`CheckResults.Build(CheckMode.Ci, inputs, policy, findings, diagnostics, timing, producer, scrubber)` (Spec 007 §12). Diagnostics: provider, diff, scan, import, history, then the evaluation's. Stages: §7.1, with everything measured so far.
+`CheckResults.Build(CheckMode.Ci, inputs, policy, findings, diagnostics, timing, producer, scrubber)` (Spec 007 §12). Diagnostics: `check`'s own (provider, XPD011, the head config read on a run without a diff, scan, import, history), then the evaluation's, which already start with the diff's (Spec 027 §9), so none is added twice. When the pipeline stopped before `CheckEvaluation`, `DiffAnalysis.Diagnostics` (or `DiffInputException.Diagnostics`) take the evaluation's place. Stages: §7.1, with everything measured so far.
 
 `inputs` from the context (Spec 008 §9), the change set and the reads:
 
@@ -162,12 +162,13 @@ The `--format` reporter (Spec 034 `ReporterFactory`) gets the final result. Befo
 
 Spec 008 §5 asks for one note per capability that isn't available. `check` uses two capabilities, so it notes at most two:
 
-| Capability | Note when | Text (GitHub names shown) |
+| Capability | Note when | Text |
 |---|---|---|
 | `Comment` | not available, `--no-comment` not set, reason `NoToken`, `ForkPullRequest`, `ForkUnknown` or `UnsupportedRepository` | ``No PR comment: GITHUB_TOKEN is not set; the CI summary has the report.`` / ``No PR comment: pull requests from forks get the CI summary only.`` / ``No PR comment: Xping can't tell whether this pull request is from a fork, so it gets the CI summary only.`` / ``No PR comment: comments aren't supported for this repository host.`` |
 | `ApiLookups` | a field `check` needs is still `null` after §4.2 and the reason is `NoToken` or `UnsupportedRepository` | ``PR title and description not read: SYSTEM_ACCESSTOKEN is not set.`` / ``Default branch not read: SYSTEM_ACCESSTOKEN is not set.`` For `UnsupportedRepository`: ``…: the provider API isn't supported for this repository host.`` |
 
-- The token's name is the provider's `Tokens.Api` variable (Spec 008 §4): `GITHUB_TOKEN`, `XPING_GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN`.
+- The token's name is the provider's `Tokens.Api` variable (Spec 008 §4): `GITHUB_TOKEN`, `XPING_GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN`; the table shows one of each.
+- One note per capability. When both PR text and default branch are missing, the `ApiLookups` note names both: ``PR title, description and default branch not read: SYSTEM_ACCESSTOKEN is not set.``
 - No note for `NotAPullRequest` (a push or merge-queue run has nothing to comment on), `NotNeeded` or `NotSupported` (Spec 008 §5), or `HistoryWrite` (that is `record`'s).
 - Info, not warning: a missing token is the normal state of fork PRs and of teams that don't want comments (Q8). The comment's check notes leave `info` out (Spec 035 §5.2).
 
@@ -209,8 +210,8 @@ The type only, not the message, as XPD030 does (Spec 018 §3.4): these warnings 
 
 1. **130** (cancelled) wins over everything. No result is written (Spec 007 §7).
 2. **64** happens before the pipeline starts.
-3. **70** and **2** can't both come from the pipeline, since it stops at the first (§6.2).
-4. **XPD046** makes the exit `2`, whatever the result's code: the report the job relies on wasn't written. That holds after a `70` result too, as Spec 007 §11, Spec 034 §3 and Spec 027 §8 already say; stderr still has the XPD018. The result's `exitCode` can't record it, since the file is what failed.
+3. **XPD046** makes the exit `2`, whatever the result's code: the report the job relies on wasn't written. That holds after a `70` result too, as Spec 007 §11, Spec 034 §3 and Spec 027 §8 already say; stderr still has the XPD018. The result's `exitCode` can't record it, since the file is what failed.
+4. **70** and **2** from the pipeline can't both happen, since it stops at the first (§6.2).
 5. Otherwise the result's `exitCode` (Spec 007 §6): `1` for any `block` finding, else `0`.
 
 Side reporters, notes and time never change the code.
@@ -295,7 +296,7 @@ public static class CheckBudget
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039.
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead`, so tests pass a store over a temp bare repo.
-- `StageClock` adds `Evaluation.Stages` (Spec 027 §9: the diff's `git` and `analysis`, then `rules`, `policy`) to its entries by name. `DiffAnalysis.Stages` is not added on its own: `Evaluation.Stages` already holds it, and adding both would count `git` and `analysis` twice.
+- `StageClock` adds `DiffAnalysis.Stages` (`git`, `analysis`) as soon as `Analyze` returns, so an error result that stops later still lists them and the verbose log prints them when they end. From `Evaluation.Stages` (Spec 027 §9: the diff's stages, then `rules`, `policy`) it adds only `rules` and `policy`, so nothing counts twice. An `Analyze` that throws or returns `null` is timed as `git`.
 - `gitRunner` serves `TestFiles.List` and the XPD011 listing; `git` the head config read and `FingerprintSearches.Create`; `readers` the fingerprint search (Spec 033). `formatReporter` is `ReporterFactory.Create` in production (Spec 034 §3).
 - Tests drive `CheckPipeline` through `XpingApp.Run` with Spec 008's `FakeProviderAdapter` and Spec 007's `FakeReporter` as `formatReporter`.
 
@@ -330,14 +331,14 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 ### 12.1 Unit (`Xping.Cli.Tests/Check`)
 
-- `StagesAreListedOnceInTheFixedOrder` / `TimeBetweenStagesIsAddedToItsOwnStage` / `StartedAtIsTheProcessStart`
-- `TheBudgetTargetsSumTo27Seconds` / `TheReporterUsesTheBudgetConstant`
+- `StagesAreListedOnceInTheFixedOrder` / `TimeBetweenStagesIsAddedToItsOwnStage` / `StartedAtIsTheProcessStart` / `AnErrorAfterAnalysisStillListsGitAndAnalysis`
+- In `Xping.Core.Tests/Results`: `TheBudgetTargetsSumTo27Seconds`. In `Xping.Reporters.Tests/Text`: `TheOverBudgetLineUsesTheBudgetConstant`.
 - `CapabilityNotesFollowTheReason` (each row of §5.2; `NotAPullRequest`, `NotSupported` and `--no-comment` give none)
 - `InputsComeFromTheContextAndTheChangeSet` (each row of §4.7)
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Check`)
 
-`TempGitRepo` (Spec 011), results from `samples/`, `FakeProviderAdapter` (Spec 008) and a history branch built with Spec 006's writer in a local bare repo that the fake adapter names as the history remote. No network.
+`TempGitRepo` (Spec 011), results from `samples/`, `FakeProviderAdapter` (Spec 008), and a history branch built with Spec 006's writer in a local bare repo, opened through a test `IHistoryStoreFactory` (§9). The adapter can't name a `file://` remote (Spec 026 §3.1 builds https URLs), so the factory is the seam. No network.
 
 **Worked examples** (`samples/check/<case>/`: `base/` and `head/` trees, results, history runs, `event.json`, `expected.json` through `CheckResultJson.ForComparison`):
 
@@ -349,7 +350,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 Then:
 
-- `ThePipelineIsCheckOwn` (Spec 027 §12): `CheckCommand` calls `CheckEvaluation`, and `DiffPipeline` whenever there is a diff base.
+- `ThePipelineIsCheckOwn` (Spec 027 §12): `CheckPipeline` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation`, and nothing else in `Xping.Cli` references `CheckRules.All`.
 - `EveryCatalogRuleIsListed` (Spec 018 §4): every `RuleCatalog` entry is in `CheckRules.All`. Rules not built yet are in an explicit list with `TODO(spec)`; the list is empty once Specs 085 and 086 ship.
 - Missing inputs, one test per row of §5.1: `NoResultsIsAPassWithXPD029` / `NoHistoryRefGivesDiffOnlyVerdicts` / `AFailedHistoryFetchIsAWarning` / `AForkPullRequestGetsASummaryAndANote` / `AMissingTokenIsANoteNeverAnError` / `NoCommentSkipsTheCommentAndItsNote` / `APushRunHasNoDiff` / `AnInvalidBaseConfigUsesTheDefaults`.
 - Exit 2, one per row of §6.1: `MalformedJUnitExits2WithFileLineAndColumn` (FU-001-0003) / `AnInvalidHeadConfigExits2` / `AShallowCloneWithoutTheBaseExits2` / `TwoProvidersExit2` / `AHistoryRefOnTheDefaultBranchExits2` / `NoContextAndNoBaseExits2WithAHint` / `AnUnwritableOutputAfterABlockExits2`.

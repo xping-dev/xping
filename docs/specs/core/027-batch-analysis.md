@@ -334,7 +334,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `TheFactsDumpRoundTrips` (`FactsJson.Write` of `FactsJson.Read(facts.json)` gives the file's bytes, and the same bytes as writing the pipeline's facts) / `PairsListChangesAndCandidates` (Spec 017's `renamed-reformatted` source)
 - `AnUnwritableOutputIsXPD046`
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
-- `ThePipelineIsCheckOwn`: a guard that `CheckCommand` and `AnalyzeCommand` both call `CheckEvaluation`, and `DiffPipeline` whenever there is a diff base (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
+- `ThePipelineIsCheckOwn`: a guard that Spec 038's `CheckPipeline` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
 **Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 
