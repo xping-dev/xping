@@ -106,7 +106,7 @@ Each file `init` writes is one of:
 | `unchanged` | same bytes as rendered | nothing | nothing |
 | `kept` | different bytes | left alone, XPD065 | replaced (pipeline files), or left alone (`.xping.yml`) |
 
-"Same bytes" ignores nothing: a re-run after an upgrade that changes a template reports `kept` until `--force`. That is how a team picks up new templates.
+"Same bytes" ignores only line ends (CRLF equals LF: a Windows clone with `core.autocrlf=true` checks the LF files out with CRLF); nothing else: a re-run after an upgrade that changes a template reports `kept` until `--force`. That is how a team picks up new templates.
 
 ### 6.2 Appends
 
@@ -255,7 +255,7 @@ results:
 ```
 
 - Markers are whole lines. A file with a begin marker and no end marker, or two blocks, is `kept` with XPD065 (`markers`): `init` doesn't guess where the block ends.
-- Only AGENTS.md. Agent-specific files (`CLAUDE.md`, `.github/copilot-instructions.md`, skills) are `xping skills install`'s (Spec 044); the report suggests it (§11).
+- Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the report suggests it (§11).
 
 ### 9.2 `.gitignore`
 
