@@ -160,8 +160,9 @@ Example (XP002):
   "data": { "newMs": 2000, "oldMs": 250, "ratio": 8 },
   "text": "Timeout raised from 250 ms to 2000 ms (8×)." }
 { "kind": "durationBaseline", "source": "history",
-  "data": { "p99Ms": 236, "runs": 412, "window": 100 },
-  "text": "p99 236 ms over the last 100 of 412 runs on main." }
+  "data": { "dispersion": 0.12, "p50Ms": 181, "p95Ms": 224, "p99Ms": 236, "quantile": "p99",
+            "runs": 412, "samples": 100, "window": 100 },
+  "text": "p99 236 ms over the last 100 of 412 runs on `main`." }
 ```
 
 ### 4.5 Confidence and ceiling
@@ -169,7 +170,7 @@ Example (XP002):
 Two different things, kept apart:
 
 - **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's guessed-class signals are `medium` (Q10). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
-- **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 owns the thresholds. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
+- **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 §7 owns the thresholds and the floor below which history isn't cited; a finding citing several history items takes the weakest. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
 
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
 
@@ -380,9 +381,9 @@ Diff findings are keyed by declaration, but history is stored under execution ke
 - `DeclarationKeys.Subject(TestFacts test)` in `Xping.Core/Rules`: the one declaration key a facts subject uses (§4.1), `fp:<fingerprint>` or else `fqn:<name>`. `TestSubject.From(TestChange)` and `FindingIds.ForTest` both call it.
 - `DeclarationKeys.Of(TestFacts test)` in `Xping.Core/Rules`. With a fingerprint it returns `[fp:<fingerprint>]`. Without one it returns `fqn:<name>` plus `fqn:<concrete>.<method>` for each of the facts' `concreteClasses`, ordinal and without duplicates, because an unfingerprinted inherited test's execution key uses the concrete class's run name. Every value is built with `IdentityKeys`, so escaping matches. A concrete class in another file isn't in the facts (Spec 003 §3.2), so its history isn't found: the rule just gets less evidence.
 
-XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 says how to combine them.
+XP002 on a parameterized test calls `ForDeclaration(DeclarationKeys.Of(test))` and gets one baseline per case, environment and target. Spec 025 §6 combines the cases of one environment and target; environments and targets are never combined.
 
-The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles) are Spec 025's pure functions over a `TestBaseline`, not fields here. The runner slowdown factor is Spec 024's `RunnerSlowdown` (§9 there), over the assembled run and these baselines.
+The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbers (rates, Wilson intervals, quantiles) are Spec 025's pure functions over a `TestBaseline` (`BaselineStatistics`), not fields here; so are the shared history evidence kinds `failureHistory`, `recentFailures` and `durationBaseline` (Spec 025 §8). The runner slowdown factor is Spec 024's `RunnerSlowdown` (§9 there), over the assembled run and these baselines.
 
 ### 7.5 `PullRequestText` (owners: Spec 008 for title and description, Spec 011 for commit messages)
 
