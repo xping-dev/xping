@@ -133,7 +133,7 @@ A glob or a config pattern that matches no file gives one XPD036 warning naming 
 
 #### 4.2.1 Walks
 
-A literal directory is walked with these rules, so `--results .` or `--results artifacts` reads results, not caches or other runs:
+A literal directory is walked with these rules. A walk reads every report in the folder, old ones included (a local `TestResults/` keeps earlier runs' TRX files): pass the folder of this run's results.
 
 - A directory named `.git` is not entered.
 - A directory named `.xping` is not entered as files. Its `sessions/`, when present, goes through store selection (Spec 022 §7) as if passed by itself; `capture/` is skipped (Spec 080's). Without this, a walk would read every old run in a local store. A `sessions/` folder under any other name is read as files, as Spec 022 §8 says.
@@ -153,6 +153,7 @@ Each file's first 4 KiB go to each importer's `CanRead`, in the order the CLI pa
 - The head of a **literal file** can't be read (IO or access error) → XPD002 (error).
 - The head of a file found by a glob or a walk can't be read → skipped, with one XPD041 (warning) per file naming it and the reason. A locked file somewhere in a tree must not fail the check; a warning, because it may hold this run's results.
 - A file found by a **walk** that an importer accepts but can't import (XPD002, XPD003) → the import's diagnostic becomes one XPD041 (warning) carrying its message; the file is `Failed` in `ResultFile`. A walk is "whatever is in this folder", which may hold test fixtures or old files.
+- An **empty** (0-byte) file found by a glob → XPD002 (error), as an import failure: a crashed writer often leaves one. In a walk, XPD041.
 - A file found by a **glob** that fails to import keeps its error: the pattern asked for that kind of file, and a truncated report (a crashed shard) must not pass quietly.
 
 ### 4.4 Import
@@ -165,7 +166,7 @@ Every file is imported with the one `ImportContext` the command built (Specs 008
 
 ### 5.1 Sessions
 
-1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last) is kept, the rest dropped silently, so input order changes nothing. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
+1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last; with no file on either, the smaller session JSON as `SessionDocument` writes it, ordinal) is kept, the rest dropped silently, so input order changes nothing. **Except** when their `environment.runner.name` are both present and different: then they are two legs or shards with one key and byte-identical reports (Spec 001 §7), both are kept, and their executions collide (§5.5, XPD038) rather than one leg vanishing. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
 2. **Run order** of sessions: `run.runAttempt` ascending (absent first); then start (`startedAt`, else `endedAt`) ascending, sessions with neither last; then `sessionId` ordinal. Only content decides it, so the order doesn't depend on file names or input order.
 3. Sessions with no executions stay: they count in `Sessions` and can make an environment partial (§5.7).
 
@@ -187,18 +188,21 @@ Within one session, the producer already resolved its executions: same-slot exec
 | **Rerun**: the same test run again in the same job | MTP's retry extension (one TRX per attempt, each `initial`, Spec 021 §10); two test steps over one project; overlapping shards on one runner | Two attempts (§5.6) |
 | **Collision**: two tests, or two jobs, that look alike | Two packages' jest tests that print alike, with no assembly (Spec 020 §7.2); two GitHub matrix legs without leg identity sharing one key (Q4) | Indistinct (§5.5) |
 
-The rules below decide on positive signs only. Executions are taken in run order. Each is first checked for a duplicate (§5.4) against every execution kept so far from other sessions; a match drops it and ends its checks. Only an execution that duplicates nothing is then checked against the kept same-slot executions for a rerun or a collision (§5.5).
+The rules below decide on positive signs only, in two passes per environment and run attempt, so the result doesn't depend on which session comes first:
+
+1. **Duplicates** (§5.4). Every pair of executions from different sessions is checked, in both directions. Pairs that match link executions into groups; each group keeps one execution, chosen by content (§5.4), and the rest are dropped.
+2. **Reruns and collisions** (§5.5), over the executions left. Every same-slot pair from different sessions is checked; one collision makes the test's attempts in that run attempt indistinct.
 
 ### 5.4 Duplicates
 
-Two same-slot executions from different sessions are a duplicate when their **outcome class** is equal and either:
+Two same-slot executions from different sessions are a duplicate when their **outcome class** is equal, their sessions' `environment.runner.name` are not both present and different (two runners ran two executions, §5.5 rule 2), and either:
 
 - **Two writers:** their sessions have different `producer.name`, and their time ranges (§2) are not both known and disjoint (one run's reports overlap in time); or
 - **One writer, twice:** the same `producer.name`, equal `durationMs`, equal `startedAt` (absent equal to absent), and the test has an `assembly` or a fingerprint key (one writer's report given twice in different files, such as a merged JUnit file and a per-project one). Without an assembly or fingerprint, two tests that print alike and both took 0 ms are not merged: they go on to §5.5 and collide.
 
-**Last attempt only.** Some writers keep only a test's final attempt (JunitXml.TestLogger, Spec 020 §10), where the SDK and TRX keep every one. So when a test has exactly one execution in one session and several attempts in the same run attempt of another session from a different writer, the single execution is compared with that session's last attempt instead of its own slot, under the two-writers rule above.
+**Last attempt only.** Some writers keep only a test's final attempt (JunitXml.TestLogger, Spec 020 §10), where the SDK and TRX keep every one. So when a test has exactly one execution in one session and several attempts in the same run attempt of another session from a different writer, the single execution is also compared with that session's last attempt, whatever their slots, under the two-writers rule above. The check is symmetric: it applies whichever session comes first.
 
-The execution kept is the one with a `target` when only one has one (§5.2); otherwise the one from the more specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; on a tie, the earlier session in run order. The other is dropped. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
+The execution a group keeps is the one with a `target` when some have one and some don't (§5.2); then the one from the most specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; then the earliest session in run order. All others are dropped. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
 
 A duplicate check never looks at failure messages or signatures: two writers sign one failure differently (Spec 021 §17).
 
@@ -329,6 +333,7 @@ Update `samples/README.md`.
 - `DiagnosticCodesMatchTheReferencePage` (existing, covers XPD036–XPD041)
 
 **`Xping.Evidence.Tests/Results`**
+- `AnEmptyGlobbedFileIsXPD002` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
 - `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSkipsCapture` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
@@ -373,6 +378,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Equal timing in one writer's two runs** (§5.4): a 0 ms test run twice by a writer without start times reads as one report given twice. Its outcome class was equal, so only the attempt count is lost.
 - **An earlier attempt's runs are not recorded twice, and may be recorded never.** §6.2 projects only the run file's own run attempt. If the attempt-1 job that held a leg's results never ran `record` (it failed before), those runs are in no run file. Recording them under attempt 2 would double them whenever attempt 1 did record, which is worse.
 - **Two assemblies with one FQN** (§6.2): the first with counted attempts is written, so which project's run lands under the shared FQN key can change between runs. Spec 002 §3 already accepts that such tests share history.
+- **A walk over an old folder** reads old reports as this run's (§4.2.1). Their times are disjoint from today's, so with a target and assembly an old failure and today's pass read as a rerun. CI checkouts are fresh; locally, pass this run's folder.
+- **A report cut before its root element** is rejected by every `CanRead` and only counted in XPD037 (info). Rare: writers open the root element first. An empty file is an error (§4.3).
 - **Large walks.** A literal directory or `**` over a big tree reads 4 KiB of every file. Within Q24's 3 s import target for a typical CI results folder; Spec 038's benchmark measures it.
 
 ## 13. Conflicts found while writing this spec
@@ -384,7 +391,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 024** didn't say the shard index stays out of the key (§12). Breakdown updated.
 - **Spec 022 §7.1** said Spec 023 tells legs sharing a key apart by target or not at all. §5.5 also uses runner names and time ranges; Spec 022 updated.
 - **Spec 006 §5.2** projected every attempt of the job's sessions. It now keeps the run file's own run attempt (§6.2); Spec 006 updated.
-- **Spec 001 §7** said shards with byte-identical files get different session ids. Shards of one job now share a key (Spec 024 update), so they don't; Spec 001 corrected.
+- **Spec 001 §7** said legs and shards with byte-identical files get different session ids. Legs or shards that share a key don't; Spec 001 corrected, and §5.1 keeps both when their runners differ.
+- **Spec 006 §15** defined the projection over raw sessions. It now takes an `EnvironmentRun`; Spec 006 updated.
 - **Spec 002 §7** covers collisions within one session. §5.5 applies the same caution across sessions; Spec 002 points to it.
 
 ## 14. Implementation phases
