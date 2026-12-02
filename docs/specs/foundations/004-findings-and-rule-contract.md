@@ -404,7 +404,7 @@ public interface IFingerprintSearch
 public sealed record FingerprintUse(string Path, string TestName, Span Span);
 ```
 
-- This is the one context member whose implementation reads the checkout (`git grep` plus a parse, Q12). It is read-only, and for a given checkout it is deterministic, so the rule stays a pure function of its context. Tests use an in-memory fake.
+- This is the one context member whose implementation reads the repository (`git grep` plus a parse, Q12): the head commit in `check` and batch mode (Spec 027 §5.4), the working tree in `--local`. It is read-only, and for a given commit or working tree it is deterministic, so the rule stays a pure function of its context. Tests use an in-memory fake.
 - It's named `Search`, not `Lookup`, because Spec 002's `IFingerprintLookup` maps run names to fingerprints at import.
 
 ## 8. History never lowers a finding (Q7)

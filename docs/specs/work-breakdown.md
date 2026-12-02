@@ -1067,23 +1067,30 @@ The most complex IO in the product, with its own concurrency tests.
 Run the diff engine over many (repo, base, head) tuples outside CI — needed for the public-PR study (pre-spec §12.4–5) and for precision regression tests.
 
 ### Scope
-- In: hidden command (e.g. `xping analyze --repo <path> --base <sha> --head <sha> --format json`) or a manifest of tuples; diff-only rules; facts dump option; no provider, no history, no network.
-- Out: fetching PRs from GitHub (lives in the study tooling, Spec 065).
+- In: hidden command `xping analyze`: one tuple (`--base <rev> --head <rev> [--repo <path>]`, output like `check`) or a JSON Lines manifest of tuples (`--manifest <file> --output <dir>`), one Spec 007 check result per tuple with `mode: batch`. Optional PR title, description and `agent` per tuple, supplied by the caller.
+- In: the diff pipeline shared with `check` (Spec 038): change set (Spec 011 `Commits` mode, no fetch) → both `.xping.yml` sides from the commits → analyzers → matcher → class-under-test flag → rules (`CheckRules.All`; rules needing results or history skip with XPD029) → policy. No provider, no CI variables, no history, no results, no working tree; bare clones work.
+- In: `--facts <dir>`: Spec 003 facts and an internal `pairs.json` (Spec 017 changes and candidates with scores). `--skip-existing` to resume.
+- In: `inputs.changes { files, testFiles }` on every check result, for Q24's p90 PR size.
+- Out: fetching PRs from GitHub (lives in the study tooling, Spec 065). Parallel tuples in one process (split the manifest instead).
+- Detailed spec: [`core/027-batch-analysis.md`](core/027-batch-analysis.md). New diagnostics XPD045 `BatchManifestInvalid`, XPD046 `OutputUnwritable`, XPD047 `PartialCloneRefused`.
 
 ### Dependencies
-011, 017, 018, 007 (JSON). Rules 028–031 to be useful.
+005, 007, 011, 017, 018, 019. Rules 028–031 to be useful.
 
 ### Architectural decisions
-- Command in the CLI vs separate tool in this repo. Proposed: hidden CLI command so the study measures the shipped engine.
+- Hidden CLI command, so the study measures the shipped engine (decided in the spec file). `check` reuses the same pipeline code, so they can't drift.
+- Sequential tuples; per-tuple failures give an error result and the run goes on.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- Runs over a manifest of local clones and writes one JSON per tuple; deterministic.
+- Runs over a manifest of local clones and writes one JSON per tuple; deterministic (same bytes after `CheckResultJson.ForComparison`, whatever the clone path, manifest order or CI variables).
+- No network: a partial clone is refused with XPD047 on any git version, never fetched from.
+- `samples/batch/` precision fixtures; each rule spec adds its worked example.
 
 ### Risks
-- Low.
+- Low. Untrusted clones: only object reads under Spec 011's fixed git config.
 
 ### Why separate
 Unlocks the validation track before any CI work exists.
@@ -1297,7 +1304,7 @@ Keep fingerprints trustworthy: duplicated, changed, missing (pre-spec §7).
 ### Scope
 - In: XP006 duplicate fingerprint, XP007 fingerprint changed (Q11): same name and a new fingerprint fires always; a renamed test with a new fingerprint fires when Spec 017 pairs it by body similarity or by method name after a class rename (`PairedBy: body` or `name`; never `containment`: a split part or merge source is new and may have a new fingerprint). Exception: if the old fingerprint still exists elsewhere in the repo, it is a fix for a duplicate (XP006), reported as info. XP008 test without fingerprint (info level by default).
 - In: diff scope (Q1). XP006 fires only when a test in the diff takes part in the duplicate. XP008 fires only for tests added or changed in the diff. Pre-existing problems in untouched tests stay silent in PRs.
-- In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the checked-out head (`--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a fingerprint marker (Spec 002 §6.2: a `[TestFingerprint]` attribute or an `// xping:fp` comment directly above a test), not in other comments or strings. The same lookup serves XP006 and the XP007 duplicate-fix exception.
+- In: fingerprint lookup (Q12). No registry. For each fingerprint value on a test in the diff (new values, plus old values a changed test dropped), run `git grep -F -l <value>` on the head commit (`HEAD` in `check`, the tuple's head in batch mode, Spec 027 §5.4; the working tree with `--untracked` in `--local` mode), then parse only the matched files (Spec 012) to confirm the value sits in a fingerprint marker (Spec 002 §6.2: a `[TestFingerprint]` attribute or an `// xping:fp` comment directly above a test), not in other comments or strings. The same lookup serves XP006 and the XP007 duplicate-fix exception.
 - Out: the codemod (Spec 042).
 
 ### Dependencies
@@ -1445,7 +1452,7 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - In: the 30 s budget (Q24, decided) covers the whole `xping check` process, start to exit: startup, git (diff, deepen), history fetch, result import, analysis, rules, policy, summary and comment posting. Not the test run, `capture` re-runs or binary download.
 - In: per-stage targets: startup 1 s, git 3 s, history 5 s, import 3 s, analysis 10 s (incl. the identity scan, Spec 012, which runs only when TRX or JUnit inputs are present), rules 2 s, posting 3 s (27 s).
 - In: going over budget never fails the check; it prints the timings ("took 48 s (history fetch 31 s)").
-- Starting point: `CheckCommand` stub (options exist).
+- Starting point: `CheckCommand` stub (options exist), and Spec 027's `DiffPipeline` and `CheckEvaluation` (`Xping.Cli/Analysis`): `check` adds provider context, identity scan, import, history and side reporters around them, and does not rebuild those steps.
 
 ### Dependencies
 008, 011, 012–016, 017–019, 020/021, 023, 034; history read 026 optional; comment 035 optional.
@@ -1479,7 +1486,7 @@ Same verdict for agents and developers on their machine, from the working tree a
   - **Current results:** the latest run only (the newest group of SDK sessions, Spec 022 §7.2, or the newest `capture` group), or `--results`. If it predates the newest edit to a test in the diff, warn "results predate your changes, re-run tests".
   - **History:** only the local copy of the history branch (`refs/remotes/origin/xping-history`); refreshed by the developer with `git fetch origin xping-history`, read through Spec 026's `GitHistoryStore.LocalRef` (never fetched). Missing (e.g. excluded by the Q15 negative refspec) → diff-only verdicts with a note.
   - **Local sessions are never history.** They mix branches and include the agent's own weakened runs, which would make a loosened timeout look normal (the Q7 poisoning risk).
-- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata; never writes anywhere outside `.xping/`.
+- In: JSON for agents; `--agent` applies the agent overlay (Q18), since local runs have no PR metadata (signal kind `agentFlag`, Spec 019 §7; batch mode's `--agent` uses the same, Spec 027 §5.4); never writes anywhere outside `.xping/`.
 
 ### Dependencies
 038, 011 (local mode), 022.

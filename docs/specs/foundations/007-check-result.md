@@ -39,7 +39,7 @@ As Spec 004 §2: camelCase names and enum values, absent instead of `null` or pl
 ```
 checkResult:  schemaVersion, producer, mode, outcome, exitCode, inputs, policy?, findings[], suppressed[], diagnostics[], timing?
 producer:     name, version
-inputs:       provider?, repository?, event?, run?, pullRequest?, base?, head?, results[], history?
+inputs:       provider?, repository?, event?, run?, pullRequest?, base?, head?, changes?, results[], history?
 finding:      id, ruleId, slug, title, category, level, message, subject, locations[], evidence[], confidence, ceiling?, historyConfidence?, discriminator?
 suppressed:   finding + suppression
 diagnostic:   code, severity, message, file?, line?, column?
@@ -55,9 +55,9 @@ Properties are written in the order listed in this section. `schemaVersion` is f
 |---|---|---|
 | `schemaVersion` | string `"1.0"` | `major.minor` (Q22). |
 | `producer` | `{ name: "xping", version }` | `version` is the CLI's informational version (`0.4.0+abc1234`). |
-| `mode` | `ci \| local` | `local` for `check --local` (Spec 039). The same schema for both. |
+| `mode` | `ci \| local \| batch` | `local` for `check --local` (Spec 039), `batch` for the hidden `analyze` command (Spec 027). The same schema for all three. |
 | `outcome` | `pass \| warn \| block \| error` | §6. |
-| `exitCode` | integer | The process exit code that goes with this result (`0`, `1`, `2` or `70`, §7). Agents read it from the file when they only have the file. |
+| `exitCode` | integer | The process exit code that goes with this result (`0`, `1`, `2` or `70`, §7). Agents read it from the file when they only have the file. For `mode: batch` it is the code `check` would exit for this result; a manifest run writes many results from one process with its own code (Spec 027 §8). |
 | `inputs` | object | §3.2. Always present; may be `{ "results": [] }` when `check` failed early. |
 | `policy` | object | §5. Absent when `outcome` is `error` and policy wasn't resolved. |
 | `findings` | array | Findings after policy, not suppressed, level `info`, `warn` or `block` (findings at `off` are dropped by Spec 019 and aren't written). Order: §8. |
@@ -78,6 +78,7 @@ What `check` looked at. Specs 008 (provider context), 023 (results) and 026 (his
 | `pullRequest` | `{ number, baseBranch?, headBranch? }` | PR or MR. Absent on a non-PR run and locally. |
 | `base` | `{ sha, ref? }` | The diff base. Absent when no diff was made. |
 | `head` | `{ sha, ref?, workingTree? }` | The checked-out commit. `workingTree: true` locally, when uncommitted changes were analyzed too (Spec 039). |
+| `changes` | `{ files, testFiles }` | Counts from the change set (Spec 011): changed files, and those with role `Test`. Absent when no diff was made. Spec 065 measures PR sizes from it (Q24, Spec 027 §6.1). |
 | `results[]` | `{ path, format, state, sessions?, executions? }` | One per result file. `format`: `junit \| trx \| xpingSession` (open set). `state`: `imported \| failed`; a failed file has a diagnostic. `sessions` and `executions` are counts. Order: by `path`, ordinal. |
 | `history` | `{ state, ref?, runs? }` | `state`: `available \| missing \| unreadable`. `missing` means no history ref; `unreadable` has a diagnostic. `runs` is the number of default-branch runs the baselines cover. Absent when `check` didn't get as far as reading history. |
 
@@ -310,7 +311,7 @@ public static class CheckResults
 | Question (breakdown) | Decision |
 |---|---|
 | How much evidence to include | Both: `data` for agents, `text` for people, `text` derived from `data` (Spec 004 §4.4). Nothing is only in prose. |
-| Same schema for `--local` and CI | Yes; `mode` tells them apart, provider fields are absent locally. |
+| Same schema for `--local` and CI | Yes; `mode` tells them apart, provider fields are absent locally. Batch mode (Spec 027) uses it too, with `mode: batch`. |
 | Where `RunEvent` lives | `Xping.Core/Runs`, owned here: Core and Reporters can't reference `Xping.Providers.Abstractions`; Spec 008 uses it from Core. |
 | Secret scrubbing | In the builders, through `MessageScrubber` with an explicit secret snapshot: no caller can skip it, and no global state leaks into the bytes. One pattern list (`SecretScrubber`) for check results, stderr and history excerpts (§12). |
 | 007 ↔ 019 cycle | 007 owns the shapes (`ResolvedFinding`, `PolicySummary`, `ReportedSuppression`, outcome); 019 fills them. 007 depends on 004, 005 and 006 (history schema only). |
@@ -373,11 +374,12 @@ Golden files, each written byte-for-byte by the writer, except the two `future-*
 | `problem3-triage.json` | Problem 3, `mode: local`: two XP005 `info` findings, `triageVerdict` `rerun` (6.1 % on main, unrelated) and `investigate` (0 in 377 runs, covers a changed file), one without locations. Outcome `pass`, exit 0. |
 | `error-config.json` | `outcome: error`, exit 2, two XPD009 diagnostics with line and column (`file` is `.xping.yml`, repo-relative), no `policy`. |
 | `no-history.json` | A human PR with no history ref: `authorship: human`, `applied: base`, `history.state: missing`, one XP008 `info`. Outcome `pass`. |
+| `batch.json` | `mode: batch` (Spec 027): no provider fields, `inputs.base` and `inputs.head` with `ref`, `inputs.changes`, `results: []`, no `history`, one XPD029 ("No test results: skipped XP005."). Outcome `pass`, exit 0. |
 | `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
 | `future-minor.json` | `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design. |
 | `future-major.json` | `schemaVersion: "2.0"`. |
 
-Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
+Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, `batch` `batch`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
 
 `samples/README.md` gets these rows.
 
