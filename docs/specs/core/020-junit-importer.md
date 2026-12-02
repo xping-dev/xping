@@ -37,7 +37,7 @@ As Spec 001 §2. Also:
 | Suite chain | The `name` attributes of every `testsuite` around a testcase, outermost first. A missing name is an empty string. |
 | Element names | Matched by local name, ordinal, in any namespace. Attribute names: local name, no namespace. |
 | Rooted | Starts with `/`, `\\` (UNC), or a drive letter followed by `:\` or `:/`. The same on every host: never `Path.IsPathRooted`, so a Windows report reads alike on a Linux runner. |
-| .NET suite | The nearest `testsuite` around a testcase whose `name` ends in `.dll` or `.exe` (ordinal, ignoring case). Both .NET writers (JunitXml.TestLogger, xUnit's own) write one; no other writer does. |
+| .NET suite | Walking outward from a testcase, the first enclosing `testsuite` whose `name` ends in `.dll` or `.exe` (ordinal, ignoring case), however deep; class-named suites nested inside it don't stop the walk. JunitXml.TestLogger and xUnit's own writers write one. .NET converters that don't (trx2junit, NUnit's JUnit transform) are not recognized (§10, §17). |
 
 ## 3. API (`Xping.Evidence/JUnit`)
 
@@ -92,7 +92,7 @@ The importer reads the file's bytes once: they feed the session id hash (Spec 00
 
 For each `testcase`:
 
-1. `name`, trimmed. Missing or blank: the testcase is skipped with XPD004, at the line of the `testcase`; its index is the testcase's position among all `testcase` elements of the file, from 0.
+1. `name`, trimmed. Missing or blank: the testcase is skipped with XPD004, at the line of the `testcase`. The message counts testcases, not executions (`Testcase 4 was skipped: it has no name.`; a new `ImportDiagnostics.TestcaseSkipped` wording), since one testcase can expand into several executions (§7.1). Its index is the testcase's position among all `testcase` elements of the file, from 0.
 2. `classname`, trimmed. Missing or blank: the nearest suite name that is not a binary or a path (doesn't end in `.dll` or `.exe`, contains no `/` or `\`). If there is none, the class is absent.
 3. **In a .NET suite:** `TestNames.FromResult(class, name, escaping)` (Spec 002 §4.3) gives the run name, escaping per §5.2. Then `ResultIdentities.Builder(resultName, displayName: raw name attribute, escaping, context.Fingerprints)` (Spec 002 §6.3) parses the case (§5.1 there), joins the fingerprint lookup, and sets `fullyQualifiedName`, `concreteClass`, `fingerprint` and `displayName`.
 4. **Anywhere else:** the run name is `class + "." + name` (just `name` without a class), whitespace runs collapsed to one space. No case ID, no lookup (`ResultIdentities.Builder` gets a `parseCase: false` flag and a `ResultName` with `MethodRecovered: false`). `displayName` is the raw name.
@@ -104,7 +104,7 @@ The display name is kept raw (Q13). The importer never decides that a name is un
 
 ### 5.2 Display-name escaping
 
-Only xUnit's own JUnit writers (v3 in-process `--report-junit`, v2 console `-junit`) escape the display name once more (Spec 002 §5.1). They are told apart by the .NET suite's name: a rooted path (§2: `/home/…/Tests.dll`, `D:\a\…\Tests.dll`). JunitXml.TestLogger writes the file name only (`Tests.dll`). Such a testcase gets `DisplayNameEscaping.Backslash`; every other one `None`.
+Only xUnit's own JUnit writers (v3 in-process `--report-junit`, v2 console `-junit`) escape the display name once more (Spec 002 §5.1). They are told apart by the .NET suite's name: a rooted path (§2), ending in `.dll` or `.exe` like every .NET suite name (`/home/…/Tests.dll`, `D:\a\…\Tests.exe`). JunitXml.TestLogger writes the file name only (`Tests.dll`). Such a testcase gets `DisplayNameEscaping.Backslash`; every other one `None`.
 
 The rule is per suite, not per file: a merged file can hold both writers. Phase 1 confirms it on full captures (§13); if a writer breaks it, this section and the fixture change in the same PR.
 
@@ -123,8 +123,8 @@ No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results n
 
 `identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `ResultSources.RepoRelative(file, context.RepositoryRoot)`:
 
-- `\` → `/`, a leading `./` dropped.
-- Rooted (§2) and under the repository root (compared without case when the root has a drive letter): made relative.
+- `\` → `/`, a leading `./` dropped. The repository root is normalized the same way, without a trailing `/`.
+- Rooted (§2) and under the repository root: made relative. "Under" means the root followed by `/`, so `/home/r/acme` never matches `/home/r/acme-other/x.js`. Compared without case when the root has a drive letter.
 - Anything else is dropped (no `source`): rooted elsewhere, a `..` segment, no repository root, or **relative**. A relative path is relative to the runner's working directory, which the file doesn't name: pytest run in `services/api` writes `tests/test_orders.py`. Read against the repository root it would point at the wrong file.
 
 `line` is never read. Writers disagree on whether it counts from 0 or 1 (pytest's legacy family writes 0-based lines), and a wrong line points a reviewer at the wrong code.
@@ -152,7 +152,7 @@ The `testcase`'s own result, from its children:
 
 ### 6.2 Failure fields
 
-From the first `failure` or `error` child, in document order. Later ones are ignored (pytest adds an `error` for a teardown failure after a call `failure`).
+From the first `failure` or `error` child, in document order. Later ones are ignored.
 
 | Field | From |
 |---|---|
@@ -189,6 +189,8 @@ A skipped testcase is one skipped attempt; retry children on it are ignored. Wit
 
 Some writers repeat the `testcase` instead (Gradle's test-retry plugin, §10). Testcases are one test's attempts when they share the **attempt group**: the same `testsuite` **element** (not just its name), the `file` attribute, and the class and name as read in §5.1 steps 1–2 (trimmed, before any parsing). Their attempts are concatenated in document order.
 
+**pytest's teardown error** is the one exception. When a test fails in its call and then errors in teardown, pytest closes the first `testcase` and writes a second one with the same names in the same suite, holding only an `error` whose message starts with `failed on teardown with `. That is the same run, not a retry: such a testcase, when it follows another in its group, adds no attempt and is ignored (the call failure already explains the run).
+
 The group is the element, not the suite name, so that two tests that print alike in different suites are never read as attempts of one test: jest-junit writes one `<testsuite name="utils">` per file that has a top `describe('utils')`, and doesn't name the file. They then share a key with attempt 1 each, which Spec 002 §7 sees as a collision when their assembly and target also match (outside .NET suites both are absent, so they always do): the method is demoted or marked `indistinct`, with XPD006. Coarse, never mixed. The same text twice in one suite of one file is still read as retries (§17).
 
 ### 7.3 Numbering
@@ -199,7 +201,7 @@ Within an attempt group, attempts are numbered from 1 in order. Attempt 1 has or
 
 ## 8. Durations and times
 
-- **`durationMs`** from the `testcase`'s `time` attribute: seconds, invariant culture, `NumberStyles.Float` (pytest and jest-junit write plain decimals; exponents are allowed). × 1000, rounded to 4 decimals; kept when the result is finite and ≥ 0 (checked after scaling, so `1e306` is absent, not infinite). Anything else (`1,234.5`, empty, negative, `NaN`) is absent, without a diagnostic.
+- **`durationMs`** from the `testcase`'s `time` attribute: seconds, invariant culture, `NumberStyles.Float` (pytest and jest-junit write plain decimals; exponents are allowed). Negative values are rejected before scaling. Then × 1000, rounded to 4 decimals, kept when the result is finite (checked after scaling, so `1e306` is absent, not infinite); a `-0` from rounding is written `0`. Anything else (`1,234.5`, empty, negative, `NaN`) is absent, without a diagnostic.
 - A **skipped** attempt has no `durationMs`: writers put `time="0"` on tests that never ran, and Spec 001 §2 forbids `0` as a placeholder. On a run test, `0` is a real measurement rounded by the writer and is kept.
 - A testcase that expands into several attempts (§7.1) has one `time` for all of them, and writers don't say which run it measured. Every attempt's duration is then absent, unless the retry element carries its own `time`, which goes to that attempt. Coarse: durations come only from passing attempts anyway (Q16).
 - **Timestamps** (`testsuite timestamp`, and a `testcase timestamp` some writers add) are read only with an offset or `Z` (`2026-11-30T09:15:02Z`, `…+01:00`), via `ResultTimestamps.Parse`, and converted to UTC. Without an offset the time zone is unknown (Surefire writes local time, Gradle and jest-junit UTC, with the same shape), so the value is absent. Never the import time.
@@ -225,6 +227,7 @@ One captured sample per writer, with retries turned on where the writer has them
 
 | Writer (version pinned at capture) | Folder | Retries turned on with | In the file | Keeps |
 |---|---|---|---|---|
+| trx2junit, NUnit's JUnit transform, other .NET converters | — | — | Suites named after classes, so not a .NET suite (§2): whole names, no case, no fingerprint (§17) | — |
 | JunitXml.TestLogger 8 over VSTest (xUnit v3, NUnit 4, MSTest 4) | `junitxml-logger/` | NUnit `[Retry(3)]`, MSTest `[Retry(3)]` (xUnit has no built-in retry) | One `testcase`; the framework retries inside the test | Last only *(expected)* |
 | xUnit v3 in-process `--report-junit`; xUnit v2 console `-junit` | `xunit/` | MTP `--retry-failed-tests` (Microsoft.Testing.Extensions.Retry), v3 only | One report per attempt, or the last only | To capture |
 | Maven Surefire 3, JUnit 5 | `surefire/` | `-Dsurefire.rerunFailingTestsCount=2` | `flakyFailure`/`rerunFailure` children (§7.1) | Every attempt *(expected)* |
@@ -270,7 +273,7 @@ Existing codes only:
 
 | Path | Content |
 |---|---|
-| `<writer>/<case>.xml` | Real reports, one folder per writer of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, and a retried test that fails then passes (where the writer retries). Captured, not hand-written, except `generic/`. Absolute paths replaced with `/home/runner/work/acme/acme/…`; host names with `runner`; `properties` and output cut to one entry each, so a test can prove they are ignored. A comment after the XML declaration names the writer, its version and the command. |
+| `<writer>/<case>.xml` | Real reports, one folder per writer of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, and a retried test that fails then passes (where the writer retries). `pytest/` also has a test that fails in its call and errors in teardown. Captured, not hand-written, except `generic/`. Absolute paths replaced with `/home/runner/work/acme/acme/…`; host names with `runner`; `properties` and output cut to one entry each, so a test can prove they are ignored. A comment after the XML declaration names the writer, its version and the command. |
 | `<writer>/<case>.session.json` | The expected session: the import with the fixed context below, serialized by `SessionDocument`. |
 | `<writer>/<case>.fingerprints.json` | Optional. A list of `{ runName, fingerprint, declaringFullyQualifiedName, isParameterized }` for the lookup, so .NET samples show fingerprint keys and an inherited test. |
 | `generic/` | Hand-written: a `testsuite` root; three-level nested suites; `file` attributes (relative, under the root, outside it); a missing `classname`; repeated testcases (§7.2) and the same name in two suites; a `type="failure"`; timestamps with and without offset; unreadable `time` values; a testcase without `name`. |
@@ -301,12 +304,13 @@ Update `samples/README.md`.
 - `PropertiesOutputAndHostnameNeverReachTheSession` (planted secrets absent from the serialized session)
 
 **Identity**
-- `ATestcaseWithoutANameIsSkippedWithXPD004`
+- `ATestcaseWithoutANameIsSkippedWithXPD004` (counting testcases, not executions)
+- `ATestcaseInAClassSuiteUnderADllSuiteIsDotNet`
 - `AMissingClassnameFallsBackToTheSuiteNameButNeverToAPath`
 - `OnlyXunitsOwnWriterIsUnescaped` (a Windows path too, on any host)
 - `OutsideADotNetSuiteATitleIsOneWholeName` (jest `adds (once)` / `adds (twice)` are two keys with no case)
 - `TheAssemblyAndTargetComeFromADllPath` (with and without a runtime identifier folder)
-- `AFileAttributeBecomesARepoRelativeSource` / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
+- `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
 - `AnUnsafeDisplayNameIsXPD006NotAnError`
 - `AFingerprintFromTheLookupKeysTheTest`
 
@@ -314,6 +318,7 @@ Update `samples/README.md`.
 - `ErrorAndFailureBothMeanFailed` / `AFailureOutranksASkip`
 - `ATypeThatOnlyNamesTheElementIsNoExceptionType`
 - `OnlyTheFirstFailureIsRead`
+- `PytestsTeardownTestcaseIsNotARetry`
 - `PytestSetupAndTeardownErrorsSetTheSite`
 - `NoTimeoutIsInferred`
 
@@ -325,7 +330,7 @@ Update `samples/README.md`.
 - `TheFirstAttemptIsInitialAndLaterOnesFrameworkRetries`
 
 **Times**
-- `AnUnreadableTimeIsAbsent` / `ATimestampWithoutAnOffsetIsAbsent`
+- `AnUnreadableTimeIsAbsent` / `ANegativeTimeIsAbsent` / `ATimestampWithoutAnOffsetIsAbsent`
 - `SessionBoundsNeedEveryLeafSuite`
 - `AnExpandedTestcaseHasNoDurationsOrStartTimes`
 - `ASkippedTestHasNoDuration` / `AHugeTimeIsAbsentNotInfinite`
@@ -341,9 +346,9 @@ Update `samples/README.md`.
 | `Xping.Evidence/Results` (new) | §11 helpers. |
 | `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
 | `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
-| `Xping.Evidence/ImportDiagnostics` | `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
+| `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
 | `Xping.Evidence/EvidenceFormat` | `TODO(spec 020-022)` becomes `TODO(spec 021-022)`. |
-| `samples/results/` | §13; `basic.junit.xml` moved. `samples/README.md`. |
+| `samples/results/` | §13; `basic.junit.xml` moved, and `basic.trx`'s header comment points at its new path. `samples/README.md`. |
 | `samples/signatures/{jvm,python,javascript}` | Phase 2, FU-001-0002 (§13). |
 | `tests/Xping.Evidence.Tests` | §14; `SampleResultsTests` loses its JUnit row (TRX stays until Spec 021). |
 
@@ -384,7 +389,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **The same testcase twice in one suite element** is read as retries (§7.2). A writer that prints two distinct tests alike in one suite mixes them as attempts. Spec 002 §13 accepts the same for xUnit.
 - **Writers that keep only the last attempt** hide flakiness (§10). XP005 uses `capture` (Q3).
 - **JUnit and TRX of the same failure sign differently** when TRX says `timeout` (§6.1), and when the `type` or message differs between writers. Signatures compare within one producer's history in practice; a team that switches writers starts new failure modes once.
-- **xUnit escaping by suite path** (§5.2) may misfire on an unknown writer that also writes rooted `.dll` paths. It would only unescape `\"` and `\\` in display names: case IDs for that writer would be consistent across its runs.
+- **.NET converters without a `.dll` suite** (trx2junit, common on GitLab; NUnit's JUnit transform) get the non-.NET rules: no case IDs, no fingerprint lookup, keys that differ from a TRX import of the same tests. Teams with TRX should import TRX (Spec 021). A fallback signal (a .NET trace dialect, .NET-shaped class names) can be added later; guessing now risks applying the .NET case rules to other languages.
+- **xUnit escaping by suite path** (§5.2) may misfire on an unknown writer that also writes rooted `.dll` or `.exe` paths. It would only unescape `\"` and `\\` in display names: case IDs for that writer would be consistent across its runs.
 - **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Worse, two such reports merged into one file hold two `Tests.dll` suites with the same tests: every test collides, theories are demoted and plain tests marked indistinct (kept out of history), with one XPD006 per method. Visible, never mixed. Phase 1 checks whether the logger's full report names the framework elsewhere.
 - **Dotted names outside .NET suites.** `test_total[1.5-2]` or `renders v1.2 header` hold dots, and helpers that split a run name at its last `.` (`ShortNames`, `IdentityKeys.ClassOf`) show fragments in reports. Display only; keys are whole. Reporters (Specs 034–036) shorten names; they should cut only outside brackets.
 - **Large files.** Reading the bytes once keeps the file in memory (a 100 MB report is 100 MB). Measured in phase 1 against Q24's import stage (3 s): 5 000 testcases must import in well under it.
