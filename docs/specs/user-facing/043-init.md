@@ -153,7 +153,7 @@ Details:
 - `permissions: {}` at the top; each job lists its own. `test`: `contents: read`. `check`: `contents: read`, `pull-requests: write` (the comment), `actions: read`. `record`: `contents: read`, `actions: read` (Spec 008 §6 job-time lookup). `compact`: `contents: read`.
 - `concurrency`: group `xping-${{ github.event.pull_request.number || github.run_id }}`, `cancel-in-progress: true`, so a new push to a PR cancels the older run (Spec 035 §17). Other events get a group of their own: GitHub drops a pending run when a newer one joins its group, even without `cancel-in-progress`, and a dropped default-branch run is a run `record` never writes.
 - `actions/checkout` at depth 1. `check` keeps the default `persist-credentials: true`: it deepens to the merge base itself (Spec 011 §4.3), which needs them. `test` sets `persist-credentials: false`, so test code can't read the job token from `.git/config` (as Azure DevOps, §7.4). `record` and `compact` set it to `false` too: they read history with their own credentials (Spec 026 §4).
-- Xping is installed with `xping-dev/action` (install only, Spec 056), with `version` set to the CLI's version. Commands then run as plain `run:` steps, so the YAML shows what runs.
+- Xping is installed with `xping-dev/action` (install only, Spec 056), with `version` set to the CLI's version, right after checkout and the toolchain setup actions and before any step that runs repository code (Spec 056 §5); a template test checks the order. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - The upload step sets `include-hidden-files: true`: `actions/upload-artifact` skips hidden folders such as `.xping/` by default and would upload nothing.
 - The artifact is named `xping-results` with `overwrite: true`; `check` and `record` download `name: xping-results`. The name is Spec 055 §5.1's convention, so `xping backfill` reads it later. `overwrite` because artifact names are unique per run, not per attempt: without it a re-run of the test job fails with 409 (as Spec 051 §7.1 found). A fixed name lets `check` and `record` find it in any attempt, also one that didn't re-run the test job.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
@@ -463,7 +463,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 |---|---|
 | Edit existing pipelines or write new ones | New files only (breakdown risk). Teams that would rather add steps to their own test job copy them from `docs/reference/ci.md`. |
 | Job layout | test → check / record fan-in; compact on its own schedule (§7.1). Keeps the writer credential and comment token out of test code. |
-| Install | The wrappers' install mode (Specs 056–058), then plain `xping` commands. The wrappers stay logic-free. |
+| Install | The install-only wrappers (Specs 056–058), then plain `xping` commands. The wrappers stay logic-free. |
 | Pinning | Third-party actions and wrappers by SHA or version from `pins.json`, updated per release; `version` = the CLI's own (§7.6). |
 | Provider detection | CI files, then `origin`'s host; no env, no API (§5.1). |
 | Test command | Detected for one root .NET solution or project; otherwise `--test-command` (§5.3). |
@@ -498,7 +498,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 
 - **Spec 044's entry owned "the AGENTS.md text used by `init`"**, and Spec 043's listed 044 as its source, but 044 is unwritten and `init` needs the text first. This spec owns it (§9.1); Spec 044 updated.
 - **The breakdown's "test step wrapped in `xping capture`" vs Spec 040 §7.2's credential rule.** On GitHub an environment secret needs a job of its own, which a PR run would fail; so `record` and `check` are fan-in jobs over `capture`'s sessions (§7.1). The breakdown entry says so.
-- **The action and component skeletons run one command per step** with the binary inside the wrapper. `capture` needs Xping inside the team's test job. Specs 056–058 get an install mode (§15).
+- **The action and component skeletons run one command per step** with the binary inside the wrapper. `capture` needs Xping inside the team's test job. Specs 056–058 install only (§15).
 - **The GitLab component skeleton maps the token to `GITLAB_TOKEN`** and `compact.yml` runs only on `schedule`. Spec 041 §7 already lists the fixes for Spec 057; this spec adds `$XPING_COMPACT`.
 - **The action README's `record` example** gives the default-branch job `contents: write` with `GITHUB_TOKEN`. That is the job token Q7 forbids; the templates use the writer credential. Spec 056 rewrites the README.
 - **`--force` in the stub** overwrote "files Xping created before", `.xping.yml` included. Narrowed (§3).
@@ -513,7 +513,7 @@ Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
 | 1. Files | `1-files` | §3–§6, §8, §9, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, fingerprints, writing, XPD064, XPD065. | All but the template and setup tests. | Spec 042 phase 2, Spec 005 |
-| 2. Templates | `2-templates` | §7, §10 for GitHub, GitLab and Azure DevOps; `pins.json`; `docs/reference/ci.md`; the `samples/init/` provider fixtures. | The template, setup and golden tests. | 1; the install modes of Specs 056–058 named (their inputs, not their release) |
+| 2. Templates | `2-templates` | §7, §10 for GitHub, GitLab and Azure DevOps; `pins.json`; `docs/reference/ci.md`; the `samples/init/` provider fixtures. | The template, setup and golden tests. | 1; the install-only wrappers of Specs 056–058 named (their inputs, not their release) |
 | 3. Provider record | `3-spec-010` | §8's retention table, §10's final steps and the refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `retain-days`, `TheSetupStepsMatchTheCiReferencePage`. | 2, Spec 010 §11 |
 
 The feature branch merges into `main` after phase 3: provisional setup steps never ship.
