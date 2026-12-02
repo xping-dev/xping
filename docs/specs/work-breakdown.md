@@ -671,6 +671,7 @@ Give XP004 the facts it needs (Q10): what a test mocks, what it constructs for r
 - In: members and parameters the test uses, read from their declaration only: a `Mock<T>`-typed member is a mock however it is assigned; constructors and `[SetUp]` are never read.
 - In: **value origin** for each assertion with a `value` or `count` subject (from Q9): a data flow inside the test method that says whether the asserted value comes from a mock's configured return (`calc.Object.Calculate(...)` with a setup for `Calculate`), from a real call or construction, from a literal, or is unknown. None for `throws` and `calls` subjects.
 - In: a class-under-test guess from names (`FeeCalculatorTests` → `FeeCalculator`), construction and the acting call, with confidence. It is only a weak extra: XP004's high-confidence findings don't need it.
+- In: each construction an acting call runs on is marked `actedOn` (Spec 003 §3.5), so XP004's "real replaced by mock" needs no guess (Spec 031 §6).
 - In: type matching by exact name with an optional interface prefix (`IFeeCalculator` ↔ `FeeCalculator`), never by substring: `TypeNames` in `Xping.Core`, shared with Spec 031.
 - Out: semantic type resolution (Spec 071); data flow across methods or files (same-file helpers one level, as Spec 013, are in).
 - Detailed spec: [`core/016-csharp-mock-extraction.md`](core/016-csharp-mock-extraction.md).
@@ -1248,28 +1249,33 @@ Flag tests that stop testing the real class: it was replaced by a mock, or the t
 
 ### Scope
 - In, **high confidence** (fires at its policy level):
-  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and acts on it (an acting call, Spec 016 §9.3), and the new version mocks `X` or its interface instead. A construction only passed into another is a dependency: mocking it doesn't fire.
-  - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin).
-- In, **medium confidence** (info by default): a new test whose mocked type matches the class guessed from names or construction; partial mocks of that class.
+  - **Real replaced by mock:** in a paired test (Spec 017), the old version constructs `X` for real and acts on it (an acting call, Spec 016 §9.3: facts flag `construction.actedOn`), and the new version mocks `X` or its interface instead (it acts on no real `X`). A construction only passed into another is a dependency: mocking it doesn't fire.
+  - **Asserting the mock's own return:** an assertion's subject comes from a mock's configured return value (Spec 016 value origin), new in this diff: in a paired test that had no such assertion on a mock of that type, or in an added test.
+- In, **medium confidence** (info by default): a real class replaced by a partial mock; a mock, new in this diff, whose type matches the class guessed from names, construction or the acting call (either version's guess), in a paired or added test.
 - In: every type comparison uses `TypeNames.Matches` (Spec 016 §9.5): exact, or with an `I` prefix, never a substring.
-- In: everything else doesn't fire. The message names the type and the signal.
+- In: everything else doesn't fire. XP004 reports only what the diff introduced; `unchanged` tests are not read. The message names the type and the signal.
+- Detailed spec: [`user-facing/031-xp004-sut-mocked.md`](user-facing/031-xp004-sut-mocked.md). `SutMockedRule` in `Xping.Core/Rules/SutMocked`, on Spec 028's `ChangeGroups`; each split piece judged on its own. One finding per test with one item per signal (`mockReplacedReal`, `mockReturnAsserted`, `guessedClassMocked`). No history, no new diagnostic.
 
 ### Dependencies
-004, 016, 017.
+003 (`actedOn`), 004, 016, 017, 018 (rule list, class-under-test flag), 028 (`ChangeGroups`); batch fixtures: 027.
 
 ### Architectural decisions
 - Confidence levels map to policy: high → the rule's configured level; medium → a ceiling of info (Spec 004 §4.5). No config raises it yet.
+- Decided: which construction is the real class comes from a new optional facts flag, `construction.actedOn` (Spec 003 §3.5, written by Spec 016 §9.3), not from the class-under-test guess, which writes one winner or none.
+- Decided: a mock-return assertion on a partial mock is still high (Spec 016 §8.2 already requires a setup that surely applies). Hand-written fakes are not mocks and don't fire.
 
 ### Complexity
 S
 
 ### Acceptance Criteria
-- The Q10 `FeeCalculator` fixture fires with both high-confidence signals.
-- A test asserting on a mock's return in an otherwise unchanged test fires (high).
-- Mocking a dependency of the class doesn't fire; `FeeCalculatorTests` mocking `IFeeCalculatorRepository` doesn't fire; a partial mock gives an info finding.
+- The Problem 2 `FeeCalculator` fixture fires with both high-confidence signals: ``Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.``
+- A paired test whose only change is that an assertion now checks a mock's return fires (high).
+- Mocking a dependency of the class doesn't fire; `FeeCalculatorTests` mocking `IFeeCalculatorRepository` doesn't fire; a partial mock gives an info finding (`q10-dependency-mocked`).
 
 ### Risks
 - The value-origin data flow misses indirect cases (helpers, fields set in a constructor); those stay silent rather than guessed.
+- A real class mutating an object its mock returned reads as a mock return (Spec 016 §15): a false high, judged rare.
+- Replacing the class with a hand-written fake is not seen.
 
 ### Why separate
 Independent rule.
