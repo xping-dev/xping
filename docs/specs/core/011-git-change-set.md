@@ -263,7 +263,8 @@ public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
     IReadOnlyList<string> CommitMessages,    // §8
-    IReadOnlyList<Diagnostic> Diagnostics);  // Range.Diagnostics, then XPD022, XPD025
+    IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
+    bool HasUncommitted);                    // WorkingTree: an untracked test file, or `git diff --quiet HEAD --` exits 1 (Spec 039 §4.3); Commits: false
 
 public sealed record ClassificationOptions(AnalysisConfig Analysis, IReadOnlySet<string> AnalyzedLanguages);
 

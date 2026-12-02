@@ -298,7 +298,7 @@ public static class CheckBudget
 }
 ```
 
-- `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039.
+- `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead`, so tests pass a store over a temp bare repo.
 - `StageClock` adds `DiffAnalysis.Stages` (`git`, `analysis`) as soon as `Analyze` returns, so an error result that stops later still lists them and the verbose log prints them when they end. From `Evaluation.Stages` (Spec 027 §9: the diff's stages, then `rules`, `policy`) it adds only `rules` and `policy`, so nothing counts twice. An `Analyze` that throws or returns `null` is timed as `git`.
 - `gitRunner` serves `TestFiles.List` and the XPD011 listing; `git` the head config read and `FingerprintSearches.Create`; `readers` the fingerprint search (Spec 033). `formatReporter` is `ReporterFactory.Create` in production (Spec 034 §3).

@@ -62,7 +62,6 @@ public sealed class SessionStoreReader
 public sealed record StoreSelection(
     IReadOnlyList<TestSession> Sessions,      // stamped, newest first
     IReadOnlyList<string> Files,              // the files they came from, same order
-    DateTime? LatestEnd,                      // the newest end among them, for Spec 039's "results predate your changes"
     IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
@@ -175,9 +174,9 @@ Locally the store holds every run the developer made, on every branch. Q21: only
 
 The 2-minute gap is measured from one session's end to the run's earliest start so far, so long test projects don't break a run, and parallel test hosts overlap. Step 4 is what makes a quick re-run safe: a developer who re-runs one project a minute later chains with the previous run, but only the newer session of that project is read. Projects the re-run didn't cover keep their sessions from moments before. A run on another branch more than 2 minutes before is never read.
 
-No XPD034 in local mode: not reading older runs is the point. `LatestEnd` is the newest end among the selected sessions; Spec 039 compares it with the newest edit to a test in the diff.
+No XPD034 in local mode: not reading older runs is the point. Spec 039 §6 compares the newest end among the sessions it read with the newest edit in the diff.
 
-`.xping/capture/` is not a store and is never selected this way. Its attempt groups are Spec 080's, and Spec 039 decides between the newest capture group and the store.
+`.xping/capture/` is not a store and is never selected this way. Its attempt groups are Spec 080's, and Spec 039 §4.4 decides between the newest capture group and the store.
 
 ## 8. `--results` and stores
 
@@ -268,7 +267,7 @@ Update `samples/README.md`.
 
 **Selection** (from `stores/`)
 - `EveryStoreCaseSelectsItsExpectedSessions`
-- Local: `ASolutionRunIsReadWhole` / `AGapEndsTheRun` / `AReRunReadsOnlyTheNewerSessionOfItsProject` / `TwoTargetsOfOneProjectAreBothRead` / `OlderFilesAreNotOpened` (counts opens) / `LatestEndIsTheNewestEnd`
+- Local: `ASolutionRunIsReadWhole` / `AGapEndsTheRun` / `AReRunReadsOnlyTheNewerSessionOfItsProject` / `TwoTargetsOfOneProjectAreBothRead` / `OlderFilesAreNotOpened` (counts opens)
 - Local: `ALongProjectThatOverlapsTheAnchorJoinsWhateverTheReadingOrder` / `FilesTooOldToJoinAreNotOpened`
 - CI: `OnlyThisRunsSessionsAreSelected` / `OtherJobsOfTheRunAreSelected` / `LegsThatWerentReRunKeepTheirFirstAttempt` / `AReRunLegsEarlierAttemptIsSuperseded` / `TheFilesAttemptIsKeptWhenStampedOnlyForThisRun` / `AnAttemptOnOneSideOnlyIsNoMatch` / `ALegSharingTheKeyIsNotSupersededUnlessCovered` / `RunlessSessionsAreReadByTimeOnlyWhenNothingMatches` (XPD035) / `AnUnparsableFileNameIsXPD033` / `ASessionWithoutARunIsNotSelectedInCI` / `NotSelectedSessionsGiveOneXPD034`
 - `ExecutionsWithoutAnAssemblyAreNeverDeduplicated` / `AnEmptySessionsDirectoryUnderXpingIsAnEmptyStore`
