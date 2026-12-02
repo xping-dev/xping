@@ -76,7 +76,7 @@ When `git merge-base` finds nothing:
 
 A round count, not a time limit, bounds the loop, so the same checkout always gives the same answer. Each fetch has its own timeout (§9). Deepening runs before Spec 038 reads the base config (Spec 005 §10), which needs M.
 
-Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows exactly this (amended in this spec's PR): `origin` is where the CI job cloned from, usually the provider's git host, or the repo's own host when Azure DevOps builds a GitHub repo. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it, which is why Spec 008 never takes `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (a target-branch commit the fork may lack) there (Spec 049 §4.6).
+Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows exactly this (amended in this spec's PR): `origin` is where the CI job cloned from, usually the provider's git host, or the repo's own host when Azure DevOps builds a GitHub repo. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it.
 
 ### 4.4 HEAD check
 
@@ -396,7 +396,7 @@ No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires
 - **The test-folder rule guesses.** A production folder named `Test` (`src/Acme.Test/` holding test utilities shipped as a package) is classified as tests: analysis finds no tests or reports its tests, no false finding from the role alone. A test project outside every pattern needs `analysis.tests`.
 - **The file cap is provisional** (500). A huge refactor over the cap loses findings on the files past it, with XPD008 for each.
 - **A test file made unanalyzable on head** (padded past 1 MiB, a NUL byte added) hides its weakenings: Spec 004 §7.1 drops deletions next to a `notAnalyzed` side, and the only signal is XPD008, a warning. Per-side omission (§7.3) keeps the base side, but nothing blocks. Whether this should be a finding is open (PR open points).
-- **GitLab fast-forward merge trains** may build single-parent commits, so rule 2 doesn't apply and the base falls back to `CI_MERGE_REQUEST_DIFF_BASE_SHA`, which can include earlier train cars. Spec 049 checks it with a real train (§10 item 6), including `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (19.7+, an experiment behind a flag), which Spec 008's `DiffBase` now prefers (Spec 049 §4.6). Whether it names the previous car's commit, and so excludes earlier cars, is what the check decides; until then this risk stands.
+- **GitLab fast-forward merge trains** may build single-parent commits, so rule 2 doesn't apply and the base falls back to `CI_MERGE_REQUEST_DIFF_BASE_SHA`, which can include earlier train cars. Spec 049 checks it with a real train (§10 item 6), including `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (19.7+, an experiment behind a flag), which GitLab documents as the base for an MR's changes. If it names the previous car's commit, Spec 008 takes it for such trains (Spec 049 §4.6); until then this risk stands.
 - **Git versions on self-hosted runners** may be older than 2.30. The error names git's own message; the docs state the minimum.
 
 ## 17. Conflicts found while writing this spec
