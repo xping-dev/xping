@@ -80,7 +80,7 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Mocks/mocks.json`), loaded 
 |---|---|
 | `id` | `<library>:<form as written>`. Unique. The coverage test (§12) counts rows by it. |
 | `library` | The library; its `when` gates every row of it (§4.3). |
-| `kind` | `creation` (makes a mock, §5.1), `partial` (marks a mock partial after creation, §5.2), `setup` (starts a setup, §6.1), `link` (a call chained after a setup, §6.3), `factory` (an AutoFixture construction, §7.2). |
+| `kind` | `creation` (makes a mock, §5.1), `partial` (marks a mock partial after creation, §5.1), `setup` (starts a setup, §6.1), `link` (a call chained after a setup, §6.3), `factory` (an AutoFixture construction, §7.2). |
 | `form` | `new` (`new T<…>(…)`), `static` (`T.M<…>(…)`), `wrapperCall` (`w.M(…)` on a Moq or FakeItEasy wrapper), `handleCall` (`h.M(…)` on a mock's handle, `M` an extension), `receiverCall` (`<call on a handle>.M(…)`: NSubstitute's `sub.Calculate(x).Returns(…)`), `option` (a call inside a creation's options lambda), `assignment` (`w.P = value;` or `P = value` in an object initializer). |
 | `type`, `member` | The type name of a `new`, or the member as written (`Mock.Of`, `Setup`, `Returns`). |
 | `mocked` | Where the mocked type (for a `factory`, the constructed type) comes from: `typeArg` (the first type argument: `Mock<T>`, `Fake<T>`, `Create<T>`), `typeArgInner` (`Freeze<Mock<T>>`: the inner argument). |
@@ -162,7 +162,7 @@ As Spec 013 §8.4: the member path the lambda body reaches from its parameter (`
 
 ### 6.3 Returns
 
-`returns` is written exactly as Spec 013 §10.2 writes an expected value (fingerprint, `literal`), so `Returns(42.50m)` and `Assert.Equal(42.50m, fee)` have the same fingerprint `42.5`. Locals are not resolved (`Returns(expected)` has fingerprint `expected`). Absent when the setup configures no return, configures `many`, or the argument is a lambda or method group. `ReturnsAsync(v)` and `Returns(Task.FromResult(v))` both read `v`; the second as its tokens, `Task.FromResult(v)`, since only `ReturnsAsync` is a row that unwraps it.
+`returns` is written exactly as Spec 013 §10.2 writes an expected value (fingerprint, `literal`), so `Returns(42.50m)` and `Assert.Equal(42.50m, fee)` have the same fingerprint `42.5`. Locals are not resolved (`Returns(expected)` has fingerprint `expected`). Absent when the setup configures no return, configures `many`, or the argument is a lambda or method group. `ReturnsAsync(v)` reads `v`. `Returns(Task.FromResult(v))` reads its tokens, `Task.FromResult(v)`: only `ReturnsAsync` is a row that unwraps a task.
 
 ### 6.4 Not setups
 
@@ -218,11 +218,11 @@ The trace gives each expression one **state**; the first row that applies decide
 |---|---|
 | A constant (Spec 013 §7.3, `ConstantValues`) | `literal` |
 | A name: a holder of a mock (§5.1, §5.3) | `wrapper(m)` or `handle(m)`, by the row's `handle`; `m` is the mock's `variable` |
+| A name: a holder of a construction (§7, so a `declared` one too) | `real` |
 | A name: a local with an initializer, never written again (Spec 013 §7.3), or a `using` variable | its initializer's state |
 | A name: a `foreach` variable | the collection's state |
 | A name: a pattern variable (`x is Foo f`) | the tested expression's state |
 | A name: a deconstructed local (`var (a, b) = e`) | `e`'s state; for a tuple literal, the matching element's |
-| A name: a holder of a construction (§7) | `real` |
 | A name: anything else found by lookup (a local written again, an `out var`, a `catch` variable, a lambda parameter, a test parameter that holds no construction or mock, any other member) | `unknown` |
 | A name not found in this file | `static`: a type, or a member declared in another file |
 | `w.Object` / `w.FakedObject` with `w` in state `wrapper(m)` | `handle(m)` |
