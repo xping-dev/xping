@@ -137,8 +137,8 @@ The job name says which job of which pipeline ran the tests; the leg says which 
 ### 5.1 GitHub Actions
 
 - `job.name` = `<workflow file>:<job id>`. The workflow file is the path in `GITHUB_WORKFLOW_REF` (`owner/repo/.github/workflows/ci.yml@refs/heads/main`) with the `owner/repo/` prefix, everything from the first `@` (branch names may contain `@`; workflow paths don't), and a leading `.github/workflows/` removed: `ci.yml`. The job id is `GITHUB_JOB`. Two workflows that each have a job `test` are two jobs. The ref is cut off because a PR runs the same workflow from another ref and must get the default branch's key. Without `GITHUB_WORKFLOW_REF` (older GitHub Enterprise Server), `GITHUB_WORKFLOW` (the workflow's name) is used instead.
-- `job.matrixLeg`: absent. GitHub exports no matrix values or leg name. Matrix jobs pass the leg with `--env` (§7); `init` writes it (Spec 043).
-- Shards are matrix legs on GitHub (`shard: [1, 2, 3]`), so they are left out of the `--env` value `init` writes (§7).
+- `job.matrixLeg`: absent. GitHub exports no matrix values or leg name. Matrix jobs pass the leg with `--env` (§7), by the rule Spec 043 §7.7 documents.
+- Shards are matrix legs on GitHub (`shard: [1, 2, 3]`), so they are left out of the `--env` value (§7, Spec 043 §7.7).
 
 ### 5.2 GitLab CI
 
@@ -193,7 +193,7 @@ The key is a list of segments joined by `/`, in this order, each present only wh
 - `--env <value>` on `check` and `record` (and `capture`, Spec 080) names the matrix leg. `WithOverride` sets `job.matrixLeg` to the value, replacing any leg the provider gave, builds the key again from the environment's stored parts (§6), and sets `keySource: override`. The runner class and job name stay as captured. There is no config key (Spec 005 §6.7).
 - Why the leg and not the whole key: a whole-key override drops the runner class. A job moved from `ubuntu-latest` to `windows-latest`, or to a new image, would keep its key and compare Windows durations with Linux baselines; two jobs passing the same matrix values would share one. With the leg, `--env` still always wins over the automatic leg (Q4), and nothing else is lost.
 - The value is trimmed. Blank is no override: the key is built as usual. A value longer than 256 UTF-16 code units or with a character below U+0020 or equal to U+007F is a usage error: XPD009, exit 64, checked before anything runs. Otherwise it is escaped like any part (§6).
-- The value `init` writes on a GitHub matrix job is every matrix dimension except a shard dimension, for example `--env "${{ matrix.os }}-${{ matrix.db }}"`. Spec 043 owns the template and how it recognizes a shard dimension.
+- The value a GitHub matrix job passes is every matrix dimension except a shard dimension, for example `--env "${{ matrix.os }}-${{ matrix.db }}"`. `init` writes one test job with no matrix; Spec 043 §7.7 documents this rule, and how to recognize a shard dimension, for teams that add one.
 - `--env` applies to the context's environment (JUnit, TRX) and to a session file's own environment when it was written in this job: its `job.name`, `job.matrixLeg` (as captured) and `runner.name` all equal the context's, absent equal to absent. That covers the SDK's sessions, which can't see `--env`. A session from another job or leg (legs uploading their `.xping/` to one fan-in job, Spec 008 §9; another leg's leftovers in an uncleaned self-hosted workspace) keeps its own leg and key, so one `--env` never relabels another leg. On GitHub, then, the leg must be passed in the job that ran the tests.
 - Stamping needs no extra input: `ImportContext.Environment` already carries the override. When its `keySource` is `override`, `SessionStamping` copies its `job.matrixLeg` into a matching file environment and rebuilds that file's key with `WithOverride`.
 - The same `--env` on two legs of one job (a shared template passing a constant) merges them: the user's explicit leg replaces the provider's. Accepted; it is what `--env` is for.
@@ -262,7 +262,7 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 | Where the capture lives | `Xping.Session`, shared by the SDK, `capture` and the provider readers, so every writer of one job builds one key (§3). |
 | Job scope on GitHub | Workflow file + job id; the ref is dropped (§5.1). Two workflows with a job `test` don't merge. |
 | Job scope on Azure Pipelines | Pipeline + stage + job (§5.3). |
-| Shards | GitLab's ` i/n` suffix and Azure DevOps `parallel` slices are dropped (§5.2, §5.3). GitHub shards are matrix values `init` leaves out of `--env` (§7). |
+| Shards | GitLab's ` i/n` suffix and Azure DevOps `parallel` slices are dropped (§5.2, §5.3). GitHub shards are matrix values left out of `--env` (Spec 043 §7.7) (§7). |
 | Key format | Labelled segments, percent-escaping of `%`, `/` and controls; `default` when empty (§6). Unambiguous, still readable. |
 | Image | GitHub and Microsoft-hosted `ImageOS`; not `ImageVersion` or GitLab's job image (§4.2). |
 | Pool | Only from a variable, never the API: key parts must not depend on a token (§4.2). |
@@ -322,14 +322,14 @@ No new package, no new exit code, no new diagnostic code.
 
 - The provider readers' other fields and verifying the `†` variables (Specs 008, 047–049).
 - Statistics beyond the factor (Spec 025); XP002's wording (Spec 029); which CI environment a local run is compared with (Specs 029 §7.1, 032 §6.1).
-- The `--env` template `init` writes and how it spots a shard dimension (Spec 043).
+- The `--env` rule for matrix jobs and how to spot a shard dimension (Spec 043 §7.7).
 - Container steps without the job's variables (Spec 080, Spec 008 §15).
 
 ## 14. Risks
 
 - **Self-hosted machines of mixed hardware under one job** share a key and mix baselines. The stored runner name (session only) and CPU count make it visible; `--env` separates them.
 - **A shared-code slowdown looks like a slow runner** (§9.2). Spec 029's wording.
-- **GitHub matrix jobs without `--env` merge legs.** `init` writes it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
+- **GitHub matrix jobs without `--env` merge legs.** Spec 043 §7.7 documents it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
 - **Reusable GitHub workflows.** Two caller jobs calling one reusable workflow may see the same workflow ref and inner job id, so they share a key. `--env` separates them. Spec 047 checks what `GITHUB_WORKFLOW_REF` and `GITHUB_JOB` hold there.
 - **Renaming a workflow file, pipeline or job starts new baselines.** Accepted: the name is all the provider gives, and a rename is rare.
 - **`†` variables may be wrong** (Azure DevOps job names, GitLab matrix naming). A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
