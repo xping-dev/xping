@@ -286,7 +286,9 @@ public sealed record TestChange(
     TestChangeKind Kind,          // unchanged | modified | renamed | moved | split | merged | added | deleted
     TestVersion? Old,             // absent for added
     TestVersion? New,             // absent for deleted
-    double? Similarity,           // when paired by body similarity
+    TestPairing? PairedBy,        // fingerprint | name | body | containment; absent for added and deleted
+    double? Score,                // Dice or containment score, when PairedBy is body or containment
+    IReadOnlyList<TestVersion> AmbiguousWith, // added and deleted only (Spec 017 §4.3)
     bool? ClassUnderTestChanged)  // Spec 018's flag (Q17); absent when unknown
 {
     // The subject version (§4.1): New, or Old for a deleted test.
@@ -305,14 +307,15 @@ public sealed record TestVersion(FileFacts File, LocationSide Side, TestFacts Te
 ```
 
 - `Side` says which version of the file the test is in, so a location and the shared-key check (§4.1) use the right path. `TestVersion` refuses a side the file doesn't have (base of an added file, head of a deleted one) and a test that isn't among that side's `Tests`.
-- `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head.
+- `TestChange` refuses a shape its kind can't have: only `added` has no `Old`, only `deleted` has no `New`, `Old` is on base and `New` on head. Spec 017 §9 adds the checks for `PairedBy`, `Score` and `AmbiguousWith`, and says what each means.
 - `FindingLocation.From(TestVersion)` builds a test's location: the test's span at `Path` on its side, with `headPath` set on a base location in a renamed file (§4.2).
 - Split and merged are one `TestChange` per pair: a test split into two gives two changes with the same `Old`.
 - The list holds every test in the change set's analyzed test files, `unchanged` included (XP006 and XP008 look at tests whose body didn't change).
 - Tests in a file with a `notAnalyzed` side never appear, on either side (Spec 003 §3.1: "its tests get no findings"). The matcher drops them.
 - A test can move into a file that wasn't analyzed. So the matcher reports no `deleted` change for a test while a test file **of the same language** has a `notAnalyzed` head side, and no `added` change while one has a `notAnalyzed` base side. A test can't move across languages, so an unparsable Python file or an unsupported `go` file doesn't hide a C# deletion. A missed finding beats a false "test deleted" (XPD008 already says what wasn't analyzed).
-- An ambiguous pairing gives one `deleted` and one `added` (Spec 017).
-- Until Spec 017 ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
+- An ambiguous pairing gives one `deleted` and one `added`, each listing the other in `AmbiguousWith` (Spec 017 §4.3).
+- A live test that was disabled is a pair, not `deleted`; its `New.Test.Disabled` is set (Spec 017 §6).
+- Spec 017 (`TestChangeMatcher`) builds the list. Until it ships, tests build `TestChange` lists by hand from the Spec 003 fixtures.
 
 ### 7.2 `TestRun` (owner: Spec 023)
 
