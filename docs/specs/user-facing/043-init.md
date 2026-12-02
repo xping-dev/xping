@@ -155,6 +155,7 @@ Details:
 - `actions/checkout` at depth 1. `check` keeps the default `persist-credentials: true`: it deepens to the merge base itself (Spec 011 §4.3), which needs them. `test` sets `persist-credentials: false`, so test code can't read the job token from `.git/config` (as Azure DevOps, §7.4). `record` and `compact` set it to `false` too: they read history with their own credentials (Spec 026 §4).
 - Xping is installed with `xping-dev/action` in its install mode (Spec 056), with `version` set to the CLI's version. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - The upload step sets `include-hidden-files: true`: `actions/upload-artifact` skips hidden folders such as `.xping/` by default and would upload nothing.
+- The artifact is named `xping-results` with `overwrite: true`; `check` and `record` download `name: xping-results`. The name is Spec 055 §5.1's convention, so `xping backfill` reads it later. `overwrite` because artifact names are unique per run, not per attempt: without it a re-run of the test job fails with 409 (as Spec 051 §7.1 found). A fixed name lets `check` and `record` find it in any attempt, also one that didn't re-run the test job.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
 - `check` and `record`: `needs: test`, `if: ${{ !cancelled() && <event> }}`. The upload step in `test`: `if: ${{ !cancelled() }}`.
 - `record` and `compact` declare `environment: xping-history` and mint the writer token there (§10.1). `XPING_HISTORY_TOKEN` is set on the `xping` step only.
@@ -212,6 +213,7 @@ Details:
 - `--env` is every matrix dimension except shard dimensions, in the order the `matrix` block lists them, joined with `-`: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
 - A dimension is a shard dimension when its name, lowercased with `-` and `_` removed, is one of `shard`, `shards`, `shardindex`, `chunk`, `chunks`, `partition`, `slice`, `split`, `nodeindex`, `cinodeindex`. Shards of one job are one environment (Spec 024 §5); Spec 023 merges them.
 - A key that only `include` adds is a dimension too.
+- Each leg, shards included, uploads its own artifact, `xping-results-${{ github.job }}-${{ strategy.job-index }}` (`overwrite: true`), and the fan-in jobs download them with `pattern: xping-results*` and `merge-multiple: true`. The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
 
 GitLab and Azure DevOps name the leg themselves (Spec 024 §5.2, §5.3): no `--env`. Code that reads an existing matrix comes with an edit mode, if ever (§16).
 
@@ -426,7 +428,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `RecordAndCheckRunWhenTestsFail` (each provider's condition) / `OnlyPullRequestRunsShareAConcurrencyGroup` (the group is `run_id` for every other event)
 - `TheRenderedConfigLoadsWithoutDiagnostics` (Spec 005's loader, each variant)
 - `TheScheduleIsStableAndNeverOnTheHour` (fixed URLs → fixed times; HTTPS, SSH, `.git`, user-info, case and every Azure DevOps form of one URL → one time; 10 000 URLs: minute ≠ 0, hour 1–5)
-- `TheUploadIncludesHiddenFiles` / `GitLabTestArtifactsAreKeptOnFailure` / `FanInJobsReadAFreshDownloadFolder` / `AzureCheckDependsOnTest` / `TheCommentTokenIsScopedToTheCheckJob`
+- `TheUploadIncludesHiddenFiles` / `TheGitHubArtifactFollowsTheBackfillConvention` (`name: xping-results`, `overwrite: true`, the same name downloaded) / `GitLabTestArtifactsAreKeptOnFailure` / `FanInJobsReadAFreshDownloadFolder` / `AzureCheckDependsOnTest` / `TheCommentTokenIsScopedToTheCheckJob`
 - `AShellOperatorInTheTestCommandIsAUsageError` (`&&`, `|`, `;`, `>`, unbalanced quotes) / `MtpWithoutTheTrxExtensionIsXPD064` / `AGlobalJsonWithoutSdkVersionGetsNoToolchainStep`
 - `AnExistingGitlabCiIsNeverReplaced` (with `--force`) / `AGitlabCiThatIncludesXpingGetsNoHint` / `AHistoryRefWithAQuoteIsXPD064`
 - `MtpNeedsTheTrxExtensionInEveryTestProject` (one MSTest.Sdk and one xUnit v3 project: XPD064) / `UncommittedProjectsCount`
@@ -451,6 +453,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 057:** an install job that hands the verified binary to a job on another image (the `xping-test` job runs on the toolchain image), and `compact.yml`'s rule takes `$XPING_COMPACT` (§7.3). Breakdown entry updated.
 - **Spec 058:** the task installs only, as Spec 056's install mode; `init`'s pipelines run `xping` in script steps. Breakdown entry updated.
 - **Spec 024 §7:** the shard-dimension rule is §7.7 here.
+- **Spec 055:** the GitHub test artifact's name and `overwrite` (§7.2) and the matrix artifact names (§7.7) follow its convention, so `backfill` can attribute them.
 - **Spec 080:** `init` passes `--results` with the downloaded capture folder to fan-in jobs (§7.1); Spec 080 §5 fixes the layout and §6.3 how the folder is read.
 - **Specs 036, 038 (via Spec 046):** `docs/reference/ci.md` also says: on Azure DevOps with `failOnStderr: true`, use `--output` with `--format json` (Spec 036 §15); one `check` per GitLab job (Spec 036 §15); matrix legs use a fan-in `check` or `--no-comment` on all legs but one (Spec 038).
 

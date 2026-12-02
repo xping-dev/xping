@@ -2172,9 +2172,10 @@ Backfill from GitHub Actions artifacts.
 
 ### Scope
 - In: list workflow runs on default branch, download result artifacts matching a name pattern, unzip, import.
+- Detailed spec: [`integrations/055-github-artifacts-backfill.md`](integrations/055-github-artifacts-backfill.md). **Blocked on its open point O1:** every artifact download is a `302` from the API to Azure Blob Storage; the spec follows that one redirect (once, `https`, only to the documented `<account>.blob.core.windows.net` or `ApiUrl`'s own host, without `Authorization`, same caps) in one internal class, `GitHubArtifactDownload`, and no other client. If O1 is refused, the source imports nothing (no GitHub API returns test results); the only fallback is a different design where the workflow downloads with `gh run download` and Xping reads the folder. `GitHubBackfillSource` in `Xping.Providers.GitHub/Backfill`. Runs: `actions/runs` (or `workflows/{file}/runs` with `--workflow`) by `branch`, `status=completed`, `created` windows halved on `total_count` to stay under GitHub's 1 000-result cap; `push`/`schedule`/`workflow_dispatch`, `success`/`failure`/`timed_out`, checked on the client. Artifacts are per run: an artifact's attempt is the one whose start window holds its `created_at` (attempts never overlap); its job comes from its name, the convention `xping-results.<job>[.<leg>]` or a user rule `--artifact <name>=<workflow>:<job>[:<leg>]`; `xping-results` and `xping-results-*` (and `--artifact <name>` alone) give session files only. Job start and runner name from the one job running at upload, else unknown. `digest` checked; expired artifacts `Expired` from the listing, counted. JUnit and TRX keys lack the runner class (XPD083); `capture` sessions are exact. No new diagnostic or exit code. Updates Specs 043 §7.2, §7.7, §14, 052 §3, §4.4, §4.7, §4.9, §5.1, §7.1, §7.2, §7.4, §11, §12.2, §13, §15, 053 §3, §11, 054 §3, §11, §15.
 
 ### Dependencies
-052, 047.
+020, 021, 022, 023, 024, 043, 047, 052.
 
 ### Complexity
 M
@@ -2184,6 +2185,7 @@ M
 
 ### Risks
 - ~90-day retention limits the value; teams that don't upload results get nothing.
+- Blocked until the user decides whether following GitHub's artifact redirect to blob storage counts as the CI provider's API (Spec 055 O1).
 
 ### Why separate
 As 053.

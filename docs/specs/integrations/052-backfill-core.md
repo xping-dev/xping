@@ -40,7 +40,7 @@ xping backfill [--since <date>] [--max-runs <n>] [--history-ref <branch>] [--pro
 - `--dry-run`: every stage, nothing appended; the lines of §4.9 say `Would add`. It needs the same context and credentials as a real run, as `compact --dry-run` (Spec 041 §3).
 - `--history-ref` (Spec 005 §9), `--provider` (Spec 008 §8).
 - Parse errors are exit 64: a bad date, `--max-runs` below 1, a bad `--history-ref`.
-- No `--format`, as `record` (Spec 040 §3). No `--env`: a past job's matrix leg is the source's to rebuild (§6). Source-specific options (an artifact name pattern, a pipeline filter) are added by Specs 053–055 and passed to their source only.
+- No `--format`, as `record` (Spec 040 §3). No `--env`: a past job's matrix leg is the source's to rebuild (§6). Source-specific options are added by Specs 053–055 and passed to their source only, in `BackfillSourceOptions` (§7.1): Spec 055's `--artifact` and `--workflow` (GitHub). Given with another provider, they are XPD079 `OptionNotSupported` (§4.4), exit 2: the provider is known only after detection.
 
 ## 4. Pipeline
 
@@ -60,13 +60,14 @@ As Spec 041 §4.3: repo root (XPD017), `.xping.yml` at `HEAD` as `ConfigSides.Si
 
 ### 4.4 Source
 
-`adapter.CreateBackfillSource(context, secrets, http, time)` (§7.1), with the backfill HTTP client of §7.4. An unavailable source is XPD079 with its reason, exit 2:
+`adapter.CreateBackfillSource(context, secrets, http, time, options)` (§7.1), with the backfill HTTP client of §7.4 and the source options of §3. An unavailable source is XPD079 with its reason, exit 2:
 
 | `BackfillUnavailableReason` | XPD079 message |
 |---|---|
 | `NotBuilt` | ``backfill isn't available for <provider> yet.`` (until Specs 053–055 land) |
 | `NoToken` | ``backfill reads past runs with <variable>, which is not set.`` (Spec 008 §4's `Tokens.Api` variable: `GITHUB_TOKEN`, `XPING_GITLAB_TOKEN`, `SYSTEM_ACCESSTOKEN`) + the permission it needs, from the source spec |
 | `UnsupportedRepository` | ``backfill can't read past runs of this repository: <reason>.`` (`RepositoryOnProvider` false, or `ApiUrl` unknown; Spec 008 §5) |
+| `OptionNotSupported` | ``backfill option <option> applies to <provider> only.`` (a source option given with another provider, §3) |
 
 The secrets are already registered with `Redaction` (Spec 040 §4.1). Spec 008 §5's `ApiLookups` capability is not used: it is `NotNeeded` on GitLab, where backfill still needs a token.
 
@@ -104,7 +105,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 | Option | From |
 |---|---|
 | `RunAttempt` | `job.RunAttempt` |
-| `Job` | `RunJob(job.JobAttempt, job.JobStartedAt, run.RunStartedAt)` |
+| `Job` | `RunJob(job.JobAttempt, job.JobStartedAt, job.AttemptStartedAt ?? run.RunStartedAt)` (GitHub restarts the run clock per attempt, Spec 055 §5.4) |
 | `RecordedAt` | The clock |
 | `Producer` | This CLI's name and version |
 | `Backfilled` | `true` |
@@ -112,7 +113,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 | `StoredAliases` | §4.5 |
 
    A refusal (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`), or a file over 64 MiB (`HistoryWriteException`), skips the run (XPD080). A run file with no tests is dropped, as Spec 040 §4.7. Two files of one run with the same path (two jobs with one key and attempt: GitHub matrix legs without leg identity, Spec 006 §5.4) keep the first in job order; the others are counted and named in the verbose log.
-8. **Done**: the run's files, sorted by path, join the batch (§4.8). A run with no file left (every job `NoResults` or `Expired`, or only empty files) is counted "without results" and written nowhere; the next backfill lists it again.
+8. **Done**: the run's files, sorted by path, join the batch (§4.8). A run with no file left (every job `NoResults` or `Expired`, or only empty files) is written nowhere, and the next backfill lists it again. It is counted "expired" when any of its jobs was `Expired` (the provider's retention deleted its results), else "without results".
 
 Each job's directory is deleted when its import ends, and the whole temp folder when the pipeline ends, however it ends.
 
@@ -135,7 +136,7 @@ Stdout, one line per batch, then one summary line:
 
 ```
 Added 100 runs (212 run files) started 2026-10-02 to 2026-11-29.
-Backfill done: 412 runs added, 30 already in history, 12 without results, 2 in settle time, 5 not imported (XPD080).
+Backfill done: 412 runs added, 30 already in history, 12 without results, 40 expired, 2 in settle time, 5 not imported (XPD080).
 ```
 
 - The summary leaves out zero counts. When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
@@ -159,7 +160,7 @@ The source is the provider's API and is trusted; the checks catch a source bug b
 | `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. |
 | Jobs (after `ListJobsAsync`): every `JobAttempt` matches `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | As the run id. |
 | Jobs: when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). |
-| Jobs: every `JobStartedAt`, when set, is before `until` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. Not a source bug: such a run is counted as **in settle time** (no XPD080, a summary count) and imported by a later backfill. |
+| Jobs: every `JobStartedAt` and `AttemptStartedAt`, when set, is before `until` | A job retried or queued into the settle time may not have its `record` yet (§4.6), and would land twice under two keys. Not a source bug: such a run is counted as **in settle time** (no XPD080, a summary count) and imported by a later backfill. |
 
 Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Failed runs are listed: history needs their failures.
 
@@ -230,9 +231,12 @@ public sealed record BackfillQuery(string DefaultBranch, DateTimeOffset Since, D
 // Run.RunAttempt is unused: each job carries its own.
 public sealed record BackfillRun(RunContext Run, RunEvent Event, DateTimeOffset? RunStartedAt, string SourceId);   // RunEvent: Spec 008 §3.2
 
+// AttemptStartedAt: the start of the job's run attempt where the provider restarts the run clock per
+// attempt (GitHub, Spec 055 §5.4); null: run.RunStartedAt.
 public sealed record BackfillJob(
     int? RunAttempt, string JobAttempt, DateTimeOffset? JobStartedAt,
-    JobIdentity? Job, RunnerFacts? Runner, bool KeyIsExact, string SourceId);
+    JobIdentity? Job, RunnerFacts? Runner, bool KeyIsExact, string SourceId,
+    DateTimeOffset? AttemptStartedAt = null);
 
 public sealed record BackfillFetch(BackfillFetchState State, string? Reason);   // Reason: for the verbose log
 public enum BackfillFetchState { Fetched, NoResults, Expired, Failed }
@@ -247,9 +251,15 @@ public sealed class BackfillSourceException : Exception
 public enum BackfillSourceFailure { RateLimited, Unreachable, Denied }
 
 // ICiProviderAdapter gains (Spec 008 §8: later specs add their members):
-BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time);
+BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time,
+    BackfillSourceOptions options);
 public sealed record BackfillSourceResult(IBackfillSource? Source, BackfillUnavailableReason Reason);
-public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, UnsupportedRepository }
+public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, UnsupportedRepository, OptionNotSupported }
+
+// §3's source options, parsed by the CLI (Spec 055 §3.1). A source that has none returns OptionNotSupported
+// unless options.IsEmpty.
+public sealed record BackfillSourceOptions(IReadOnlyList<BackfillArtifactRule> Artifacts, IReadOnlyList<string> Workflows);
+public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, string? JobId, string? Leg);
 ```
 
 - `SourceId` is opaque to core and handed back to the source (`ListJobsAsync`, `FetchAsync`).
@@ -259,10 +269,10 @@ public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, Unsupporte
 ### 7.2 What a source must do
 
 - **Values a live run has** (Spec 008 §10). `RunId`, `RunAttempt`, `JobAttempt`, `CommitSha`, `Branch` exactly as Spec 008 §4 reads them in a live job of that run: GitHub run id, run attempt, and the run attempt as job attempt; GitLab pipeline id, no run attempt, and the job id as job attempt; Azure DevOps build id, `System.JobAttempt`. `JobStartedAt` is the job's start, as Spec 047 §4, Spec 048 and Spec 049 (GitLab `CI_JOB_STARTED_AT`) read it live. Otherwise `record` and backfill name one job differently.
-- **Files belong to one job.** Core gives every JUnit or TRX file the environment of the job it was fetched for (§6), so a source puts into a job's directory only files it knows that job wrote. Where the provider keeps results per run, not per job (GitHub artifacts), the source attributes each artifact by a name convention the job's upload step follows (Spec 055 sets it with `init`'s templates, Spec 043) and skips artifacts it can't attribute, counting them in the job's `Reason`. It never guesses: one leg's results under another leg's key would mix two baselines. Session files carry their own job and are exempt.
+- **Files belong to one job.** Core gives every JUnit or TRX file the environment of the job it was fetched for (§6), so a source puts into a job's directory only files it knows that job wrote. Where the provider keeps results per run, not per job (GitHub artifacts), the source attributes each artifact by a name convention the job's upload step follows, or a mapping the user gives (Spec 055 §5.1: `xping-results.<job>[.<leg>]`, `--artifact`), reads only session files from an artifact it can't attribute, and names what it left out in a `Reason`. It never guesses: one leg's results under another leg's key would mix two baselines. Session files carry their own job and are exempt.
 - **Files only.** Results reach core as files in the directory, in a format Spec 023's reader knows (session, TRX, JUnit), so one import path serves every source. A source whose API returns results only as data (none today: Spec 053 downloads the files Azure DevOps keeps with each test run) writes Xping session files with `Xping.Session`'s serializer: no `environment` block (core's, §6, is stamped), ids derived from the provider, repository, run id, job attempt and an index (SHA-256, never random), so a repeated backfill writes the same bytes.
 - **Archives.** A zip (GitHub artifacts) is extracted with `BackfillArchive.ExtractAsync`, a gzip stream of one or more members (GitLab's JUnit report, Spec 054 §6) with `BackfillArchive.ExtractGzipAsync` (§7.3), never by hand.
-- **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time.
+- **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time. The one exception is Spec 055 §7.2's artifact download, pending O1.
 - **Rate limits.** One retry on 429, 5xx or the provider's rate-limit response, waiting its reset (`Retry-After`, `X-RateLimit-Reset`, `RateLimit-Reset`) through `time` when it is 60 s or less, else 1 s when none is given. Longer → `BackfillSourceException(RateLimited, …, retryAt)`. A rate-limit response still there after the retry is `RateLimited`, on any call, so the walk stops (§5.3) instead of failing every remaining run. Any other failure after the retry → `Unreachable` for listing calls; `Failed` for one job's fetch, except a `3xx` on an attachment listing or download (Spec 053 §7), or a report download that shows the server can't serve reports (a `3xx` or a zip body; Spec 054 §6), which is `Unreachable`: every job would hit it, so the walk stops. A source may treat a listing failure that is permanent for one run (a 404, an oversized or unparseable body) as that run's failure, so one broken run doesn't block the rest (Spec 053 §5.3). 401, a 403 that isn't a rate limit, or the provider's other refusal forms its source spec names (Spec 053 §7) → `Denied`, except where a source spec shows the provider refuses one job's file while the token is valid (GitLab's `artifacts:access`, Spec 054 §6): that job's `Failed`.
 - **Untrusted content.** The result files were written by default-branch jobs, the same trust as `record`'s input, and are read with the same hostile-input rules (Spec 020 §4.2, Spec 023). File names in an archive are untrusted (§7.3).
 - **Fixtures.** Each source spec records scrubbed API responses (Spec 047 §8's format) and tests them through core's fake-HTTP harness (§12.2).
@@ -292,7 +302,7 @@ public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit;
 
 Built by the CLI for `CreateBackfillSource`, separate from `IProviderApi`'s (Spec 047 §7: its 30 s total budget fits a lookup, not a backfill):
 
-- `AllowAutoRedirect = false`: a `3xx` is a failed call, so no host other than `ApiUrl` is ever called. A source that needs a download served by redirect (GitHub artifacts; GitLab artifacts in object storage) waits for open point O1.
+- `AllowAutoRedirect = false`: a `3xx` is a failed call, so no host other than `ApiUrl` is ever called. A source that needs a download served by redirect (GitHub artifacts; GitLab artifacts in object storage) waits for open point O1. No client-wide download mode is added: Spec 055 §7.2 follows GitHub's one redirect in its own class, with this client, and a later source that needs the same specifies its own.
 - 30 s per request; a download (a response read as a stream) 5 min.
 - JSON bodies over 8 MiB are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
 - The verbose log gets one line per request: method, path without query, status, milliseconds. Never a header or a body.
@@ -358,7 +368,7 @@ internal static class BackfillRuns
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD079 | `BackfillUnavailable` | error | No source for the provider, no provider token, an unsupported repository (§4.4), or the provider refused the token (§5.3). Exit 2. |
+| XPD079 | `BackfillUnavailable` | error | No source for the provider, no provider token, an unsupported repository, a source option for another provider (§4.4), or the provider refused the token (§5.3). Exit 2. |
 | XPD080 | `RunsNotBackfilled` | warning | Runs skipped for a reason: `invalid` (§5.1), `fetch failed`, `import failed`, `projection refused`, `too large` (§4.7, §4.8). One per backfill: counts per reason and the first 20 run ids with theirs. |
 | XPD081 | `BackfillStopped` | warning | The walk stopped early on a rate limit, an unreachable provider or a lost push (§5.3). Names the cause and says to run again. |
 | XPD082 | `BackfillIntoCompactedHistory` | info | The history is already compacted, so backfilled runs fold late (§4.5). |
@@ -379,7 +389,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 
 - **Breakdown acceptance:** `AHundredRunsGiveAHundredRunFiles` / `ASecondBackfillAddsNothingAndFetchesNothing` (the fake counts `FetchAsync` calls: zero) / `AnInterruptedBackfillResumes` (the source throws `RateLimited` at the 60th run walked, with `BackfillLimits(25)`: the stopped run flushes 59 runs, XPD081, exit 0; a second run adds the other 41; 100 files, none twice).
 - Idempotence: `ARunRecordedByRecordIsSkipped` (a `record`-written file of that run under another key and job attempt: nothing added) / `AFanInRunIsNotDoubled` (GitLab, `record --fan-in`'s job attempt) / `RunsBeforePrunedBeforeAreNotListed` / `TheLast24HoursAreLeftToRecord`.
-- Whole runs: `AFailedFetchSkipsTheWholeRun` (XPD080; the next backfill writes it) / `ABrokenReportSkipsTheWholeRun` / `AJobWithoutResultsLeavesTheRestOfTheRun` / `AnExpiredJobLeavesTheRestOfTheRun` / `ARunsFilesAreOneCommit`.
+- Whole runs: `AFailedFetchSkipsTheWholeRun` (XPD080; the next backfill writes it) / `ABrokenReportSkipsTheWholeRun` / `AJobWithoutResultsLeavesTheRestOfTheRun` / `AnExpiredJobLeavesTheRestOfTheRun` / `ARunWhoseResultsExpiredIsCountedExpired` / `ARunsFilesAreOneCommit`.
 - Content: `FilesAreMarkedBackfilled` / `JobAttemptAndStartComeFromTheJob` / `EachAttemptOfARunGetsItsOwnFile` / `SessionFilesKeepTheirOwnKey` / `JUnitGetsTheJobsKeyAndFqnKeys` / `AnApproximateKeyIsXPD083` / `TwoJobsWithOnePathKeepTheFirst` / `TheSameDataGivesTheSameBytes` (two backfills into two empty remotes) / `TheRunFileHoldsNoSensitiveField`.
 - Range and budget: `MaxRunsCountsOnlyAddedRuns` / `TheWalkIsOldestFirst` / `ARunWithoutAnyStartTimeIsInvalid` / `ABadJobAttemptSkipsTheWholeRun` / `ARunRecordedDuringTheBackfillIsDropped` (the re-read before an append) / `APersistentRateLimitStopsTheWalk` / `SinceDefaultsToRetainDays` / `NothingInRangeIsExit0`.
 - Batches: `ABatchHoldsAHundredRuns` / `ABatchSplitsBeforeTheStoreLimit` / `ARunOverTheLimitIsXPD080`.
@@ -395,7 +405,7 @@ Existing tests that change, since `backfill` now gates before reading config (§
 
 | Where | Change |
 |---|---|
-| `Xping.Providers.Abstractions/Backfill` | New: §7.1's types, `BackfillArchive`; `ICiProviderAdapter.CreateBackfillSource` (the three adapters return `NotBuilt`). Spec 008 §10's sketch was never built. |
+| `Xping.Providers.Abstractions/Backfill` | New: §7.1's types (with Spec 055's `BackfillSourceOptions` and `AttemptStartedAt`), `BackfillArchive`; `ICiProviderAdapter.CreateBackfillSource` (the three adapters return `NotBuilt`). Spec 008 §10's sketch was never built. |
 | `Xping.Cli/Backfill` | New: `BackfillOptions`, `BackfillPipeline`, `BackfillRuns`. |
 | `Xping.Cli/Commands/BackfillCommand.cs` | Calls the pipeline; `--provider` added; `--since` and `--max-runs` validated (§3); no `RepoConfig.TryLoad`. |
 | `Xping.Cli/Hosting` | The backfill `HttpClient` (§7.4). |
@@ -436,9 +446,9 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 
 ## 15. Risks and open points
 
-- **O1. Downloads served by redirect** (Spec 051 O1, Specs 055, 082). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the response names, counts as the provider's API; if yes, §7.4 gets a download mode for it (the `Authorization` header dropped on the redirect). If not, GitHub backfill can read only results a source can get without a download, and Spec 055 shrinks to near nothing. Not decided here; AGENTS.md is unchanged.
+- **O1. Downloads served by redirect** (Spec 051 O1, Specs 055, 082). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the provider documents, without the `Authorization` header, counts as the provider's API. Spec 055 §7.2 specifies it for GitHub and carries the decision as its O1; if refused, GitHub backfill imports nothing (Spec 055 §15). Not decided here; AGENTS.md is unchanged.
 - **O2. Approximate keys** (§6). Recommended: write them (they feed cross-environment baselines and `stats`, and nothing better exists for those jobs). Alternative: skip such jobs, so history holds only exact keys but less of it.
-- **O3. Results kept per run, not per job** (GitHub artifacts). A source must attribute each file to the job that wrote it (§7.2). Recommended: Spec 055 fixes an artifact name convention with the job and leg in it, which `init`'s templates follow; runs uploaded before it are imported only from session files, which carry their own job. Alternative: import unattributed JUnit and TRX under a run-level key, which pollutes no job's baseline but matches none either.
+- **O3. Results kept per run, not per job** (GitHub artifacts). Settled by Spec 055 §5.1: an artifact name convention with the job and leg in it (`xping-results.<job>[.<leg>]`), which `init`'s templates follow, plus `--artifact` rules for artifacts that predate it; any other artifact gives session files only, which carry their own job.
 - **Short provider retention.** GitHub keeps artifacts 90 days by default, GitLab job artifacts 30 days by default, Azure DevOps runs per its retention policy. Backfill gives at most that.
 - **No results to find.** A team that never uploaded results (GitHub) gets nothing; the summary says "without results".
 - **API cost.** A few calls per run; GitHub's `GITHUB_TOKEN` allows 1 000 an hour per repository, so a large backfill needs several runs (§9). The stop is clean, so the cost is time, not data.

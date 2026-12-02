@@ -26,10 +26,11 @@ Terms: a **pipeline** is Spec 052's run (GitLab has no run attempt, Spec 008 §3
 
 ## 3. Creating the source
 
-`GitLabAdapter.CreateBackfillSource(context, secrets, http, time)` (Spec 052 §7.1) returns, in this order:
+`GitLabAdapter.CreateBackfillSource(context, secrets, http, time, options)` (Spec 052 §7.1) returns, in this order:
 
 | Case | Result |
 |---|---|
+| `options` not empty (Spec 055's GitHub options) | `OptionNotSupported` |
 | `ApiUrl` unknown, or `Repository` blank | `UnsupportedRepository` with that reason |
 | `secrets.Api` (`XPING_GITLAB_TOKEN`) absent | `NoToken`; the permission text is §7's |
 | Otherwise | `Available`, a `GitLabBackfillSource` |
@@ -254,7 +255,7 @@ internal static class GitLabBackfillRules
 
 public sealed class GitLabAdapter : ICiProviderAdapter
 {
-    public BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time);   // §3; no longer NotBuilt
+    public BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options);   // §3; no longer NotBuilt
 }
 ```
 
@@ -317,7 +318,7 @@ No new package: `System.IO.Compression` and `System.Text.Json` are in the BCL.
 
 ## 15. Risks and open points
 
-- **O1. Nothing is imported on gitlab.com until Spec 052 O1 is decided.** GitLab documents that artifact downloads on gitlab.com may redirect through a CDN, and object storage without `proxy_download` redirects to pre-signed URLs; Xping follows no redirect (AGENTS.md: the CI provider's API only). Check 1 confirms what gitlab.com does. Recommended: the user decides Spec 052 O1; if a redirect from `ApiUrl` to the provider's own storage counts as the provider's API, this source uses Spec 052 §7.4's download mode for the report download only, unchanged otherwise. Alternative, if the answer is no: a second source mode over the test report API (§1), importing only suites with exactly one job (`test_report_summary`'s `build_ids`) as session files written from the API data (Spec 052 §7.2), so legs and retried attempts are skipped and keys and signatures may differ from `record`'s, splitting those tests' history in two. Not recommended; not specified here.
+- **O1. Nothing is imported on gitlab.com until Spec 052 O1 is decided.** GitLab documents that artifact downloads on gitlab.com may redirect through a CDN, and object storage without `proxy_download` redirects to pre-signed URLs; Xping follows no redirect (AGENTS.md: the CI provider's API only). Check 1 confirms what gitlab.com does. Recommended: the user decides Spec 052 O1; if a redirect from `ApiUrl` to the provider's own storage counts as the provider's API, this source follows it for the report download only, in its own class as Spec 055 §7.2 does for GitHub (once, `https`, a host GitLab documents, no token), specified here when that happens; unchanged otherwise. Alternative, if the answer is no: a second source mode over the test report API (§1), importing only suites with exactly one job (`test_report_summary`'s `build_ids`) as session files written from the API data (Spec 052 §7.2), so legs and retried attempts are skipped and keys and signatures may differ from `record`'s, splitting those tests' history in two. Not recommended; not specified here.
 - **Short retention.** GitLab expires job artifacts after the instance default (30 days unless changed) or the job's `expire_in`; reports of the latest successful pipeline per ref are kept. Backfill gives at most what is left. A pipeline whose reports expired reads as "without results" and costs one job listing on every rerun (Spec 052 §15); the docs suggest a `--since` matching the project's retention.
 - **No report, no history.** Teams that never declared `reports:junit` (or used it only for MR widgets on MR pipelines) get nothing.
 - **Hand-named ` k/n` jobs** merge into one key (§5.2). Coarser, not wrong; rare.

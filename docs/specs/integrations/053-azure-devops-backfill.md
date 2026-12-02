@@ -26,10 +26,11 @@ Terms: a **build** is Spec 052's run (Azure DevOps has no run attempt, Spec 008 
 
 ## 3. Creating the source
 
-`AzureDevOpsAdapter.CreateBackfillSource(context, secrets, http, time)` (Spec 052 §7.1) returns, in this order:
+`AzureDevOpsAdapter.CreateBackfillSource(context, secrets, http, time, options)` (Spec 052 §7.1) returns, in this order:
 
 | Case | Result |
 |---|---|
+| `options` not empty (Spec 055's GitHub options) | `OptionNotSupported` |
 | `context.RepositoryOnProvider` is `false` (a GitHub or Bitbucket repo built on Azure Pipelines, Spec 048 §9) | `UnsupportedRepository`: "the repository isn't in Azure Repos" |
 | `ApiUrl` unknown, `Repository` without exactly three segments, or `RunProject` unknown | `UnsupportedRepository` with that reason |
 | `secrets.Api` (`SYSTEM_ACCESSTOKEN`) absent | `NoToken`; the permission text is §7's |
@@ -255,7 +256,7 @@ internal static class AzureDevOpsBackfillRules
 
 public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 {
-    public BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time);   // §3; no longer NotBuilt
+    public BackfillSourceResult CreateBackfillSource(ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options);   // §3; no longer NotBuilt
 }
 ```
 
