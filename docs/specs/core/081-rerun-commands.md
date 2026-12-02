@@ -1,0 +1,383 @@
+---
+spec: "081"
+status: ready
+depends_on: ["001", "002", "005", "020", "021"]
+---
+
+# Spec 081: Re-run Command Builders
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-081-re-run-command-builders) (Q3). This file says exactly what to build.
+> Contract: `RerunPlanner.Plan` and `RerunTemplate.Parse` in `Xping.Core/Rerun`; the placeholders of `capture.rerunCommand` (Spec 005 §6.6). Pure functions: no processes, no IO, no clock, no environment. Two new diagnostic codes (XPD048, XPD049). No new package, no new exit code, no schema change.
+
+## 1. Summary
+
+`xping capture` (Spec 080) runs the test command once, imports its results and picks the failed tests. This spec turns that list into the commands that re-run only those tests:
+
+- detect the runner from the wrapped command's argv (§4);
+- for `dotnet test`, rewrite the argv: a filter for the selected tests, a results directory of its own, no build (§5, §6);
+- for any other runner, fill the team's template, `capture.rerunCommand` (§7);
+- otherwise say why it can't re-run, never guess a command (§8).
+
+Two rules shape everything:
+
+- **Select too much rather than too little.** A filter may run more tests than asked (a parameterized method's other cases, a method of the same name in another target). Capture keeps only executions whose key it selected, so extra tests cost time, never evidence. A selected test that didn't run is visible: it has no re-run execution (Spec 080).
+- **Evidence comes only from result files.** A re-run's exit code means nothing here: a test that fails again exits non-zero, and a project that matched no test may exit 8. Capture imports the re-run's results and ignores its exit code.
+
+.NET is built first (Q3, M4). pytest, Maven, Gradle, jest and vitest are detected now, but their builders wait for their language's run-name rule (Specs 072–074, §9): until then, a result name can't be turned back into a filter without guessing.
+
+## 2. Conventions
+
+As Spec 001 §2. Also:
+
+| Term | Meaning |
+|---|---|
+| Argv | The command as a list of strings, as `capture` got it after `--`. Never joined into a shell line. |
+| Run name | The class the test ran on, `.`, the method (Spec 002 §4.3). `concreteClass` when present, else the class part of `fullyQualifiedName`. |
+| Method filter | Selects every case of one method in one run class. |
+| Invocation | One process `capture` starts for one re-run attempt. An attempt can need several (§5.4, §6). |
+| *(expected)* | Runner behaviour from documentation, not yet seen on a capture. Phase 2 confirms or corrects it in the same PR (§15). |
+
+## 3. API (`Xping.Core/Rerun`)
+
+```csharp
+public static class RerunPlanner
+{
+    public static RerunPlan Plan(RerunRequest request);   // pure
+}
+
+public sealed record RerunRequest(
+    IReadOnlyList<string> Command,        // the wrapped argv
+    IReadOnlyList<RerunTest> Tests,       // chosen by Spec 080, any order
+    string ResultsDirectory,              // this attempt's, chosen by Spec 080; opaque here
+    DotnetTestMode DotnetMode,            // from DotnetTestModes.FromGlobalJson; ignored for other commands
+    RerunTemplate? Template);             // parsed capture.rerunCommand, head side (Spec 005 §10)
+
+public sealed record RerunTest(
+    string Key, string FullyQualifiedName, string? ConcreteClass,
+    string? DisplayName, string? SourceFile, bool Indistinct)
+{
+    public static RerunTest From(TestExecution execution);   // identity fields; Indistinct = identity.indistinct == true
+}
+
+public enum DotnetTestMode { VSTest, Mtp }
+
+public static class DotnetTestModes
+{
+    // "test": { "runner": "Microsoft.Testing.Platform" } → Mtp; anything else, null or unreadable → VSTest
+    public static DotnetTestMode FromGlobalJson(string? globalJsonText);
+}
+
+public sealed record RerunPlan(
+    RerunRunner Runner,
+    IReadOnlyList<RerunInvocation> Invocations,   // empty when Unavailable is set or every test is skipped
+    IReadOnlyList<RerunSkip> Skipped,
+    RerunUnavailable? Unavailable);
+
+public enum RerunRunner { Unknown, Template, DotnetTestVSTest, DotnetTestMtp, Pytest, Maven, Gradle, Jest, Vitest }
+
+public sealed record RerunInvocation(
+    IReadOnlyList<string> Argv,
+    string? ResultsDirectory,         // where the results land; null: in place, through `results` (§7.3)
+    RerunScope Scope,
+    IReadOnlyList<string> Keys);      // the selected keys this invocation covers, ordinal order
+
+public enum RerunScope { Method, Test }
+
+public sealed record RerunSkip(string Key, RerunSkipReason Reason);
+public enum RerunSkipReason { Indistinct, CustomName, TooLong, NoValue }
+
+public sealed record RerunUnavailable(RerunUnavailableReason Reason, string Program);   // Program: argv[0]'s file name
+public enum RerunUnavailableReason { UnknownRunner, NotBuilt, EmptyCommand }
+
+public sealed class RerunTemplate
+{
+    public static RerunTemplateParse Parse(string text);   // §7.1
+}
+public sealed record RerunTemplateParse(RerunTemplate? Template, IReadOnlyList<string> Errors);
+```
+
+`Plan` is deterministic: the same request gives the same plan, whatever the order of `Tests`. Tests are deduplicated by key, and every list it returns is in ordinal order.
+
+Code lives in `Xping.Core` because the config loader (Spec 005, also `Xping.Core`) validates the template with `RerunTemplate.Parse` (§7.1), and `Xping.Core` may reference `Xping.Session` for `TestExecution`.
+
+## 4. Runner detection
+
+Order:
+
+1. A template is set: `Template` (§7). It wins over a built-in builder, so a team can always correct one.
+2. `Command` is empty: `EmptyCommand`.
+3. `argv[0]`'s file name, case-insensitive, without a `.exe`, `.cmd` or `.bat` extension:
+
+| Program | Rest of argv | Runner | v1 |
+|---|---|---|---|
+| `dotnet` | `argv[1]` is `test` | `DotnetTestVSTest` or `DotnetTestMtp`, by `DotnetMode` | Built (§5, §6) |
+| `pytest`, `py.test` | — | `Pytest` | `NotBuilt` (Spec 073) |
+| `python`, `python3`, `python3.N` | `-m pytest` | `Pytest` | `NotBuilt` |
+| `mvn`, `mvnw` | — | `Maven` | `NotBuilt` (Spec 072) |
+| `gradle`, `gradlew` | — | `Gradle` | `NotBuilt` (Spec 072) |
+| `jest` | — | `Jest` | `NotBuilt` (Spec 074) |
+| `vitest` | — | `Vitest` | `NotBuilt` (Spec 074) |
+| anything else | | `Unknown` | `UnknownRunner` |
+
+Before step 3, one launcher prefix is dropped: `npx`, `pnpm exec`, `yarn`, `bunx`, `uv run`, `poetry run`, `pipenv run`. `npx jest` is `Jest`; `npm test` and `make test` run a script whose content Xping can't see, so they are `UnknownRunner`. Global options of `dotnet` before the verb (`dotnet --diagnostics test`) are not recognized: the verb must be `argv[1]`.
+
+`DotnetMode` comes from the `global.json` the .NET SDK itself would use: Spec 080 finds it (the nearest one from the working directory up) and passes its text to `DotnetTestModes.FromGlobalJson`. Projects that run Microsoft.Testing.Platform (MTP) through VSTest's bridge (`TestingPlatformDotnetTestSupport` without the `global.json` switch) are `VSTest` here: `dotnet test` treats them as VSTest and translates `--filter` *(expected)*.
+
+## 5. `dotnet test` with VSTest
+
+### 5.1 Selecting tests
+
+Per test, in order:
+
+1. `Indistinct` → skipped, `Indistinct`. Its re-run couldn't be told apart from another test's (Spec 002 §7, Spec 023 §5.5).
+2. The run name. With `ConcreteClass`: `ConcreteClass + "." + method`, where the method is the text after the last `.` outside `<…>` in `FullyQualifiedName`. Without: `FullyQualifiedName` itself, and the method is found the same way.
+3. The method must be a C# identifier (letters, digits, `_`, not starting with a digit). Otherwise the result carried a custom display name (Spec 002 §4.3 step 4: `Adds 1.5 items`) and VSTest's `FullyQualifiedName` holds something else → skipped, `CustomName`.
+4. Grouped by run name. Two failed cases of one method share one filter, and the invocation's `Keys` lists both.
+
+Run names keep what the runner printed: `+` for nested classes (`Acme.Shop.Tests.Outer+Inner.Works`) and closed generic fixtures (`Acme.Shop.Tests.GenericFixture<Int32>.Works`). Inherited tests use the class they ran on, which is what every runner reports (Spec 002 §4.4).
+
+**Always a method filter.** VSTest's `FullyQualifiedName` is the same for every case of an xUnit theory or an MSTest data row, so one case can't be selected. The whole method re-runs; capture keeps the failed case's execution by its key. A run name filter per method is three clauses, so NUnit's case names (`Ns.C.M(1,"a")`) and generic methods (`Ns.C.M<Int32>(5)`) match too *(expected)*:
+
+```
+FullyQualifiedName=<m>|FullyQualifiedName~<m>\(|FullyQualifiedName~<m><
+```
+
+`<m>` is the run name with VSTest's filter characters escaped by a backslash: `\ ( ) & | = ! ~`. The `~` clauses can over-select a method whose run name extends `<m>`; that is allowed (§1).
+
+### 5.2 Rewriting the argv
+
+The argv splits at its first `--`: options before it, RunSettings arguments after it (`-- MSTest.Parallelize.Workers=1`). The tail is kept as it is. In the head:
+
+| Removed | Why |
+|---|---|
+| `--filter` | Replaced. The selected tests already passed the team's own filter in the first run. |
+| `--results-directory` | Replaced. |
+| `--logger`, `-l`, except a `console` logger | A TRX, JUnit or HTML logger with an absolute `LogFilePath` would overwrite the first run's file, which `check` reads later. A GitHub annotation logger would report the failure twice. |
+
+Each in all three spellings: `--opt value`, `--opt=value`, `--opt:value`. Everything else stays: configuration, framework, runtime, `--settings`, `--blame*`, `--collect`, `--diag`, positional project or solution paths.
+
+Then added, in this order, before the tail:
+
+1. `--no-build`, unless the head already has it or its first positional argument ends in `.dll` or `.exe`. Safe: capture re-runs only after the first run wrote results, so the build it needs exists, with the same configuration and framework options.
+2. `--filter`, the batch's clauses (§5.1) joined by `|`.
+3. `--logger`, `trx`. No `LogFileName`: a fixed name is overwritten by each project of a solution. The default name is unique per project.
+4. `--results-directory`, the invocation's directory (§5.4).
+
+Example. Command `dotnet test Acme.sln -c Release --logger "trx;LogFileName=/out/r.trx" --logger "console;verbosity=normal" -- RunConfiguration.TreatNoTestsAsError=true`, failed tests `Acme.Shop.Tests.CartTests.AddsItem` and case `(qty: 2)` of `Acme.Shop.Tests.PriceTests.Rounds`:
+
+```
+dotnet test Acme.sln -c Release --logger console;verbosity=normal --no-build
+  --filter FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds\(|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds<
+  --logger trx --results-directory <dir>/1 -- RunConfiguration.TreatNoTestsAsError=true
+```
+
+(Shown wrapped; one argv element per token, the filter one element.) `TreatNoTestsAsError` may fail projects with no selected test; their exit code is ignored (§1).
+
+Results: TRX, read by Spec 021. Keys match the first run's even when it was read from JUnit (Spec 021's `TrxAndJUnitOfOneRunGiveTheSameKeys`).
+
+### 5.3 What is not added
+
+- No `--framework`. Restricting a solution to one target fails projects that don't have it. A multi-target project re-runs every target; capture keeps the target it selected, by `(key, target)`.
+- Loggers and a `ResultsDirectory` in a `.runsettings` file are not touched. The command-line directory wins over the file's *(expected)*; a logger configured there with an absolute path can still overwrite a first-run file (§14).
+
+### 5.4 Batches
+
+A Windows command line is limited, and `.cmd` wrappers (`dotnet` installed as a shim, `npx.cmd`, `mvnw.cmd`) go through `cmd.exe`, whose limit is 8,191 characters. The budget is **8,000 characters** of the command line as `ProcessStartInfo.ArgumentList` quotes it on Windows (the `CommandLineToArgvW` rules), on every OS, so goldens don't depend on the OS.
+
+Run names are taken in ordinal order and added to the current batch while the whole argv fits. A batch that would overflow is closed and a new one opened. A run name whose own filter doesn't fit with the rest of the argv is skipped, `TooLong`. Invocation `n` (from 1) writes to `<ResultsDirectory>/<n>`.
+
+## 6. `dotnet test` with Microsoft.Testing.Platform
+
+In MTP mode (.NET 10 SDK, `global.json` switch), `dotnet test` passes its options to each test application, and filter options differ per framework: MSTest and NUnit read VSTest's syntax through `--filter`; xUnit v3 has `--filter-method` and no `--filter`. An application rejects an option it doesn't know with exit code 5 before it runs any test *(expected)*. So each batch is **two invocations** with the same selection, and each project accepts exactly one of them:
+
+| Invocation | Filter | Results | For |
+|---|---|---|---|
+| A | `--filter` with §5.1's clauses | `--report-trx` | MSTest, NUnit |
+| B | `--filter-method` followed by each run name (`Acme.Shop.Tests.Outer+Inner.Works`), one value per run name | `--report-junit` (xUnit's built-in writer, read by Spec 020; no extra package) | xUnit v3 |
+
+This needs no knowledge of which framework a project uses. `--report-trx` needs the Microsoft.Testing.Extensions.TrxReport package, which MSTest's SDK brings and NUnit projects add *(expected)*; a project without it rejects the option, and its tests show as not re-run. A project of the other framework exits 5 without running anything; a project with no matching test runs none. A test that ran in both would be two sessions of one attempt; no framework is known to accept both options, and phase 2 checks it on a solution with both (§13).
+
+TUnit (`--treenode-filter`) and frameworks not listed reject both, so their tests show as not re-run. Added by demand.
+
+**Rewriting.** The same split at `--` as §5.2. Removed from the head: `--filter`, every `--filter-*`, `--treenode-filter`, `--results-directory`, every `--report-*`. A removed option takes the tokens after it up to the next token that starts with `-` (xUnit's filters take several values; MTP mode has no positional arguments). Added: `--no-build` (unless present), the filter, the report option, `--results-directory <ResultsDirectory>/<n>`. Invocations are numbered A then B per batch: batch 1 gives `1` and `2`.
+
+Batches as §5.4, sized by the longer of the two invocations.
+
+## 7. Templates (`capture.rerunCommand`)
+
+For any runner without a builder: `npm test -- -t {name}`, `pytest {file}::{name} --junitxml={results}/r.xml`.
+
+### 7.1 Parsing
+
+The template is split into argv without a shell:
+
+- Whitespace separates tokens. `"…"` and `'…'` group; inside `"…"`, `\"` and `\\` are the only escapes; `'…'` has none. The quotes are removed.
+- `{placeholder}` and `{placeholder:regex}` are replaced inside a token; the value never splits the token, so a name with spaces stays one argument. `{{` and `}}` are literal braces.
+
+`Parse` returns errors, each a sentence; Spec 005's loader turns each into an XPD009 at the key's location (Spec 005 §8, pass 1):
+
+| Error | Why |
+|---|---|
+| Unbalanced quote; `{` without `}`; empty `{}` | |
+| Unknown placeholder or modifier | Lists the valid ones. |
+| No test placeholder (`{name}`, `{fqn}`, `{class}`, `{method}`, `{file}`) | It would re-run every test, not the failed ones. |
+| A token that is a shell operator: `&&`, `\|\|`, `\|`, `;`, `>`, `>>`, `<`, `2>&1` | There is no shell: it would reach the runner as an argument. |
+| `$NAME` or `${NAME}` outside quotes | Not expanded. A literal `$` is written inside `'…'`. |
+| No program (template is only whitespace) | |
+
+### 7.2 Placeholders
+
+| Placeholder | Value | Missing when |
+|---|---|---|
+| `{name}` | `displayName`: the name the runner printed (`test_total[2-3]`, `adds one item`) | the result had no display name |
+| `{fqn}` | The run name (§2): `classname.name` outside .NET (Spec 020 §5.1) | — |
+| `{class}`, `{method}` | The two parts of a .NET run name (§5.1 steps 2–3) | not a .NET result, or a custom name |
+| `{file}` | `source.file`, repo-relative | the result had no source |
+| `{results}` | `<ResultsDirectory>/<n>` | — |
+
+`:regex` escapes the value for a regular expression (`\ ^ $ . | ? * + ( ) [ ] { } /` get a backslash), for runners whose filter is a pattern (`jest -t`, `vitest -t`). Anchoring is up to the template: `-t ^{name:regex}$`.
+
+### 7.3 Invocations
+
+One invocation **per test**, scope `Test`: placeholders take one test's values, and runners disagree on how to pass several (`-t` takes one pattern, pytest takes many ids). A test with a missing value for a placeholder the template uses is skipped, `NoValue`; one whose argv exceeds §5.4's budget, `TooLong`. Invocations are numbered in key order.
+
+Without `{results}`, the runner writes where it always does: `ResultsDirectory` is null and capture reads the re-run through `results` (Spec 005 §6.3). Those are the first run's paths, so capture moves the first run's files aside before the invocation and puts them back after (Spec 080). With `{results}`, capture reads that directory.
+
+## 8. Can't re-run
+
+| Plan | Diagnostic (emitted by `capture`, Spec 080) |
+|---|---|
+| `Unavailable`: `UnknownRunner`, `NotBuilt` or `EmptyCommand` | XPD048, once |
+| Tests in `Skipped` | XPD049, once per attempt plan, with the count by reason and the first five keys |
+
+Messages:
+
+```
+can't re-run failed tests: 'npm' is not a test runner Xping knows; set capture.rerunCommand in .xping.yml
+can't re-run failed tests: re-runs for pytest are not built yet; set capture.rerunCommand in .xping.yml
+3 failed tests can't be re-run: 2 have a custom display name, 1 is indistinct (Acme.Tests.A#…, …)
+```
+
+Capture still exits with the test command's code (Spec 080).
+
+## 9. Other runners: what their builders will do
+
+Recorded now so Specs 072–074 start from it. None is built in v1: each needs its language's run-name rule (Spec 002 §4.5) to turn a result back into a filter. Until then, `classname.name` outside .NET can't be split reliably (pytest's `tests.test_cart.TestCart.test_total`: which part is the file?). Each language spec adds its builder to this spec, with goldens, in its own PR.
+
+| Runner | Filter | Results | Skip the build |
+|---|---|---|---|
+| pytest | node ids as arguments, `path/test_x.py::Class::test[id]` (case-level) | `--junitxml=<dir>/r.xml`, replacing the team's | — |
+| Maven Surefire | `-Dtest=pkg.Class#method+method2,…` and `-Dsurefire.failIfNoSpecifiedTests=false` for multi-module builds | none: reports go to `target/surefire-reports`, in place (§7.3) | not safe (other modules) |
+| Gradle | `--tests pkg.Class.method`, one per method | in place, `build/test-results` | Gradle decides |
+| jest | `-t <regex of the full title>` plus the test file as a path pattern | `jest-junit` through `JEST_JUNIT_OUTPUT_DIR` | — |
+| vitest | `-t <regex>` plus the file | `--reporter=junit --outputFile=<dir>/r.xml` | — |
+
+Templates (§7) cover these runners until then.
+
+## 10. Decisions
+
+| Question | Decision |
+|---|---|
+| A parameterized case that can't be filtered (breakdown) | Every .NET re-run is a method filter (§5.1). The failed case's evidence stays per case: the runner reports each case, and capture keeps only selected keys. Nothing is marked in the session: `xpingRerun` still means "ran apart from the rest" (Spec 001 §3.6), true for a method re-run. The plan's `Scope` tells Spec 080, which records it in `summary.json`. |
+| Over- or under-select | Over (§1). Under-selection loses evidence silently unless capture reports it; over-selection costs time only. |
+| VSTest vs MTP | `global.json`, read the way the SDK reads it (§4). MTP framework differences are handled by two invocations (§6), not by detecting the framework: detection would need the test binary's path or package references, neither of which the session holds. |
+| Template vs built-in | Template wins (§4). |
+| Template: one invocation per test, or all tests in one | Per test (§7.3). No join syntax in v1. |
+| Template errors | Config errors at load time (XPD009, exit 2), like any other bad value. A broken base-side template never blocks (Spec 005 §8). |
+| Length budget | 8,000 characters everywhere (§5.4). |
+| Where the code lives | `Xping.Core/Rerun` (§3). |
+| Non-.NET runners | Detected now, built with their language specs (§9). The breakdown's ".NET first; other runners by demand". |
+
+## 11. Diagnostics
+
+Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`:
+
+| Code | Name | Severity | When |
+|---|---|---|---|
+| XPD048 | `RerunUnavailable` | warning | The plan has `Unavailable` (§8). |
+| XPD049 | `RerunTestsSkipped` | info | The plan skipped tests (§8). |
+
+Template errors reuse XPD009 `ConfigInvalid`.
+
+## 12. Fixtures (`samples/rerun/`)
+
+| Path | Content |
+|---|---|
+| `<case>.request.json` | A request: `command`, `dotnetMode`, `template`, `resultsDirectory` (`/r`), `tests` (`RerunTest` fields). |
+| `<case>.plan.json` | The expected plan. |
+| `xunit-v3/` | A small xUnit v3 project for phase 2's end-to-end test: a passing test, a failing test, a theory with one failing case, a nested class's failing test. References `xunit.v3` through `Directory.Packages.props`, so restoring it needs no package the repo's own tests don't already use. Not in `Xping.slnx`. |
+
+Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nested class; a closed generic fixture; an inherited test (`ConcreteClass`); a custom display name (skipped); an indistinct test (skipped); filter characters in a run name (escaped); a team `--filter`, `--results-directory`, TRX logger with absolute path, console logger and RunSettings tail; `--no-build` already present; a `.dll` argument; 400 tests (three batches); one run name longer than the budget; MTP with xUnit and MSTest flags to remove; each unknown and not-built program, with and without a launcher; a template with each placeholder, `:regex`, quotes, `{{`, no `{results}`, a missing value.
+
+## 13. Tests
+
+`Xping.Core.Tests/Rerun`:
+
+- `GoldenPlansMatch` (theory over `samples/rerun/*.request.json`).
+- `PlansDontDependOnTestOrder` (each golden request, tests shuffled).
+- `AFailedCaseReRunsItsWholeMethod` / `TwoCasesOfOneMethodShareOneFilter`
+- `TheRunClassIsUsedForInheritedTests` / `NestedAndGenericRunNamesAreKeptAsPrinted`
+- `FilterCharactersAreEscaped` / `ACustomDisplayNameIsSkipped` / `IndistinctTestsAreSkipped`
+- `TheTeamsFilterResultsDirectoryAndFileLoggersAreReplaced` / `AConsoleLoggerIsKept` / `RunSettingsArgumentsStayAfterTheSeparator`
+- `NoBuildIsAddedOnce` / `NoBuildIsNotAddedForADll`
+- `BatchesStayWithinTheBudget` / `ARunNameLongerThanTheBudgetIsSkipped` / `EachInvocationHasItsOwnResultsDirectory`
+- `MtpGivesOneInvocationPerFilterSyntax` / `MtpRemovesMultiValueFilterOptions`
+- `GlobalJsonSelectsMtp` / `AnUnreadableGlobalJsonIsVSTest`
+- `UnknownProgramsCantReRun` / `KnownRunnersWithoutABuilderSayNotBuilt` / `LaunchersAreSeenThrough` / `AnEmptyCommandCantReRun`
+- `ATemplateWinsOverABuiltInRunner` / `TemplateTokensAreSplitWithoutAShell` / `AValueWithSpacesStaysOneArgument` / `RegexValuesAreEscaped` / `AMissingValueSkipsTheTest` / `WithoutResultsTheRunIsReadInPlace`
+- `TemplateErrors` (theory: each row of §7.1).
+
+`Xping.Core.Tests/Config`: `AnInvalidRerunCommandIsAConfigError` (XPD009 at the key's line and column).
+
+`Xping.Cli.IntegrationTests/Rerun` (phase 2, real processes, no network):
+
+- `AFailingXunitTestIsReRunAlone`: `dotnet test --project samples/rerun/xunit-v3` once (it fails), then the plan's invocations for the failing test; the re-run's results hold that test and no other method.
+- `AFailingTheoryCaseReRunsItsMethod`: the theory's two cases run; the failed case's key is among them.
+- `TheOtherFrameworksInvocationRunsNothing`: invocation A against the xUnit sample exits without results for any test.
+
+The mixed-solution case (§6: an MSTest and an xUnit project in one run, each failing test in exactly one invocation's results) needs MSTest packages the repo doesn't restore, so phase 2 checks it by hand once and records the command, versions and outcome in `samples/rerun/README.md`, as Specs 020 and 021 record their captures.
+
+## 14. Risks
+
+- **Runner flags change** (breakdown). Goldens pin today's flags; phase 2's captures confirm them, and every *(expected)* is a place to look when a runner version breaks re-runs. A wrong flag shows as "not re-run", never as wrong evidence.
+- **Over-selection costs time.** A theory with 500 cases re-runs all of them. Spec 080's time cap bounds it.
+- **A file logger configured in `.runsettings` with an absolute path** overwrites the first run's file (§5.3). Rare; documented.
+- **MTP rejection behaviour** (§6) is documented, not yet captured. If an application ran tests despite an unknown option, the two invocations would run some tests twice; phase 2's mixed-solution check catches it, and the fallback is one invocation per framework detected from build output.
+- **Order-dependent tests** pass when re-run alone. That is evidence, not noise: XP005 says "order-dependent" (Spec 080).
+- **Templates run per test.** Ten failed tests with `npm test -- -t …` is ten full `npm test` start-ups per attempt.
+
+## 15. Conflicts found while writing this spec
+
+- **Breakdown: "mark the evidence as such"** for a method-level re-run. The session needs no mark: each case is reported on its own, and capture keeps only selected keys (§10). The plan's scope goes to Spec 080's `summary.json`. Breakdown updated.
+- **Breakdown scope listed pytest, Maven, Gradle, jest and vitest as built.** Their result names can't be turned into filters before Specs 072–074 define run names (Spec 002 §4.5, Spec 020 §5.1). Detected now, built with those specs (§9). Breakdown updated; Specs 072–074's rows note it.
+- **Spec 080 assumed a re-run's exit code shows whether the phase failed.** It doesn't: tests failing again is the normal case (§1). Spec 080's entry now reads evidence from results only, keeps only selected keys from re-run sessions, reports selected keys that didn't run, and restores in-place result files (§7.3).
+- **Spec 005 §6.6** left placeholders and validation to this spec. They are §7; the loader calls `RerunTemplate.Parse` in pass 1. Spec 005 updated.
+- **Breakdown dependencies** listed 002 and 005. This spec also reads Spec 020's and 021's identity output (run names, display names, TRX keys). Updated.
+
+## 16. Code changes
+
+| Where | Change |
+|---|---|
+| `Xping.Core/Rerun/` (new) | §3–§7. |
+| `Xping.Core/Config/ConfigChecks.cs` | `capture.rerunCommand` through `RerunTemplate.Parse` (§7.1). |
+| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD048, XPD049. |
+| `samples/rerun/`, `samples/README.md` | §12. |
+| `tests/Xping.Core.Tests/Rerun/`, `tests/Xping.Cli.IntegrationTests/Rerun/` | §13. |
+
+### Out of scope
+
+- Starting processes, timeouts, caps, choosing the failed tests, `summary.json`, moving in-place result files aside (Spec 080).
+- CI-level re-runs (Spec 082).
+- The local `Repro` command in `Xping.Core/Triage` (Spec 060 decides whether it stays).
+- Builders for pytest, Maven, Gradle, jest, vitest (Specs 072–074, §9); TUnit and other .NET frameworks (by demand).
+
+## 17. Implementation phases
+
+Built on `feat/spec-081-rerun-commands` off `main`, one branch per phase (`phase/spec-081-rerun-commands/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Tests from §13 | Depends on |
+|---|---|---|---|---|
+| 1. Planner | `1-planner` | §3–§8, §11; goldens; the config check. | `Xping.Core.Tests` | Spec 005 (in `main`) |
+| 2. Captures | `2-captures` | The `xunit-v3/` sample and the recorded mixed-solution check; confirms every *(expected)* in §4–§6 with real runs, correcting this spec and the goldens in the same PR. | `Xping.Cli.IntegrationTests` | 1; Spec 020 phase 1 (xUnit JUnit), Spec 021 phase 2 (MTP TRX) |
+
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
