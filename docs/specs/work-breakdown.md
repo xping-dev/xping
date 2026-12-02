@@ -1211,18 +1211,22 @@ Independent rule; its history half can ship later than its detection half.
 Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
-- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017; merge sources are not deleted, and an ambiguous deletion names its candidates), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
-- In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
+- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017; merge sources are not deleted, and an ambiguous deletion names its candidates), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion: XP003 doesn't read results.
+- In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `flakiness`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
 - In: `--local` uses commit messages only; ADO without a token has no PR text.
+- Detailed spec: [`user-facing/030-xp003-test-skipped.md`](user-facing/030-xp003-test-skipped.md). `TestSkippedRule` in `Xping.Core/Rules/TestSkipped`, on Spec 028's `ChangeGroups`. Three signals (skipped, disabled, deleted), one finding per test. Claims as a `flakinessClaim` item; verdict `notFlaky` or `flaky` as a `flakinessVerdict` item. XP003 also declares `changedFiles` (optional). No new diagnostic.
 
 ### Dependencies
-004, 015, 017; verification: 025.
+002 (`DeclarationKeys`), 003, 004, 008 and 011 (PR text), 015, 017, 018 (rule list, class-under-test flag), 019 (inline suppressions), 028 (`ChangeGroups`); verification: 025; batch fixtures: 027.
 
 ### Architectural decisions
-- Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the deleted class.
+- Deleting a test together with the production code it covers: not lowered (Q17, Spec 004 §4.5); the message names the class and its deleted files. XP003 reads `changedFiles` for file status.
+- Decided: a skip fires when it is new, or wider in scope (cases → whole test) or firmness (conditional → unconditional). `how` and `reason` changes are silent. A conditional skip and an ambiguous deletion are `medium`, ceiling `info`; everything else is `high`, every disabled `how` included.
+- Decided: keywords match case-insensitively at a word start, any suffix (`flakes`, `intermittently`). A skip reason is the test's own claim. When any PR source names a finding's test (its short name, Spec 030 §2: whole word, case-sensitive), that source goes only to the tests it names. Sources that name no test go to every finding no source names. Deleting or disabling a test that already had an unconditional whole-test skip is silent.
+- Decided: history (`failureHistory`) is cited for every finding, with or without a claim; the verdict only with one. History is read for every old version the signal compared (each merge source). "0 failures" only when every environment is clean, below the floor included (the one with the most runs is cited); otherwise the one with a confidence and the most first-attempt failures; nothing when only environments below the floor failed. Flaky runs count as failures (Q16).
 
 ### Complexity
-S
+M (S before claims and targeting)
 
 ### Acceptance Criteria
 - Problem 2 fixture: skip "as flaky" with 0/380 failures produces the evidence line.
@@ -1232,6 +1236,7 @@ S
 
 ### Risks
 - Deleted tests for deleted features flagged noisily.
+- Keyword matching reads no meaning ("not flaky" is a claim); a claim only adds evidence.
 
 ### Why separate
 Independent rule with its own evidence.
@@ -1354,6 +1359,7 @@ S
 
 ### Acceptance Criteria
 - Goldens for the three worked examples in both formats; JSON validates against the schema.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky"): JSON stays valid and keeps the message's code span; text output prints it as plain text with control characters removed.
 
 ### Risks
 - Low.
@@ -1385,6 +1391,7 @@ M
 
 ### Acceptance Criteria
 - Snapshot tests per dialect; truncation under each provider's limit; re-run updates the same comment (fake HTTP).
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, with no live mention or link.
 
 ### Risks
 - Noise: comment on every PR even when clean. Proposed: no comment when clean and none existed.
@@ -1420,6 +1427,7 @@ M
 - With env fixtures per provider, writes the right file or command; the log section is written on every provider.
 - The Code Quality JSON validates against GitLab's documented format; finding fingerprints are stable across re-runs of the same commit.
 - A GitLab fork-MR fixture (no token) produces the report and the log section, and no comment attempt.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky") renders as code, escaped, in each provider's summary format.
 
 ### Risks
 - Which GitLab tiers show Code Quality in the MR widget vs inline in the diff needs checking per version.
@@ -1444,6 +1452,7 @@ S
 
 ### Acceptance Criteria
 - Output validates against the SARIF schema; uploads accepted by `github/codeql-action/upload-sarif` in a dry run doc.
+- Spec 030's `hostile-claim` finding (PR text with markdown, HTML and a mention next to "flaky"): `message.markdown` holds it in a code span; `message.text` is plain.
 
 ### Risks
 - Low; low priority.
