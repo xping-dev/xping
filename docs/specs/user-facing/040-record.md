@@ -229,7 +229,7 @@ The filter can't tell apart siblings that share the job name and leg: GitHub mat
 
 `--fan-in` keeps every selected environment, one file each (Spec 006 §5.1). That is for one `record` job over sessions uploaded by other jobs (`xping capture`, the SDK; Spec 008 §9: a session's own environment wins). It is needed for shards on GitHub and Azure DevOps: shards share job name, leg and attempt, so per-shard `record`s write the same path and every shard after the first is lost (XPD057).
 
-What a fan-in gives up: each leg's file carries the `record` job's attempt and start time (Spec 006 §5.1 takes them from the context), not the leg's. On GitHub the job attempt is the run attempt, the same for every job, so paths still match the leg's own. On GitLab and Azure DevOps they don't: a backfill of that run (Spec 052) names the legs' files after the legs' jobs, and the fold counts the run twice. Teams that fan in on those providers shouldn't backfill runs already recorded (§13).
+What a fan-in gives up: each leg's file carries the `record` job's attempt and start time (Spec 006 §5.1 takes them from the context), not the leg's. On GitHub the job attempt is the run attempt, the same for every job, so paths still match the leg's own. On GitLab and Azure DevOps they don't: a backfill of that run would name the legs' files after the legs' jobs. Backfill skips every run that already has a file in history, whatever its name (Spec 052 §5.2), so the run isn't doubled.
 
 ### 7.2 Layouts
 
@@ -244,7 +244,7 @@ What a fan-in gives up: each leg's file carries the `record` job's attempt and s
 
 Spec 043's `init` writes these steps; `docs/reference/history.md` explains them.
 
-The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` and `compact` jobs, and a manual `history repair` job, declare (Specs 041 §7, 084 §12), and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
+The writer credential goes only into the `record` step's environment, after the tests: test code never sees it (Spec 010 §10). GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so there the variable is scoped to an environment only the `record` and `compact` jobs, and manual `history repair` and `backfill` jobs, declare (Specs 041 §7, 084 §12, 052 §9), and `record` runs in its own job: tests write sessions with `xping capture` (Spec 080), and a `record --fan-in` job reads them. JUnit or TRX imported in that job would get its key (above), so GitLab teams use `capture`, or accept the credential in the test job.
 
 ### 7.3 Re-runs
 
@@ -407,7 +407,7 @@ No new exit code, config key or package.
 
 ## 13. Risks
 
-- **A fan-in on GitLab or Azure DevOps doubles a run** when the `record` job is retried alone (§7.3) or the run is later backfilled (§7.1). The job attempt and start time come from the job `record` runs in, and sessions carry none of the leg's. A session field with the leg's job attempt and start (Spec 001, additive) would fix both; left until a team hits it. Spec 052 should say that backfill and a GitLab or Azure DevOps fan-in don't mix.
+- **A fan-in on GitLab or Azure DevOps doubles a run** when the `record` job is retried alone (§7.3). The job attempt and start time come from the job `record` runs in, and sessions carry none of the leg's. A session field with the leg's job attempt and start (Spec 001, additive) would fix it; left until a team hits it. A later backfill doesn't double it: it skips runs already in history (Spec 052 §5.2).
 - **Same-name siblings pass the own-job filter** (§7.1): on a self-hosted runner that keeps `.xping/`, a shard's or leg's leftover sessions are recorded by the next one, and counted twice. `--results` with the job's own folder avoids it; a job id in sessions (Spec 001, additive) would fix it.
 - **A `record` skipped on failure** leaves history all green (§7.2). `init` writes the conditions; hand-written pipelines may miss them.
 - **No job start time on GitHub until Spec 047.** `startedAt` falls back to the earliest session start (Spec 006 §5.1). JUnit files without timestamps then give no start time and `record` refuses (§5). TRX and session files always have one.
@@ -418,7 +418,7 @@ No new exit code, config key or package.
 ## 14. Conflicts found while writing this spec
 
 - **Spec 022 §7.1 left open whether `record` keeps only its own job's environment.** Yes by default; `--fan-in` keeps all (§7.1). Spec 022 updated.
-- **Spec 006 §5.4 promises that `record` and a backfill of one job give the same path.** Not for a fan-in on GitLab or Azure DevOps (§7.1). Recorded as a risk (§13); Spec 052's breakdown entry gets the caveat.
+- **Spec 006 §5.4 promises that `record` and a backfill of one job give the same path.** Not for a fan-in on GitLab or Azure DevOps (§7.1). Recorded as a risk (§13); Spec 052 §5.2 later made backfill skip whole runs already in history, so it can't double one.
 - **The `RecordCommand` stub had `--no-push`**, which Spec 026's store can't honour (no local ref). Removed (§3).
 - **The stub loaded `.xping.yml` from the working tree** (`RepoConfig.TryLoad`). `record` reads it at `HEAD`, as `check` (§4.3). Spec 005 §15's table row updated.
 - **Spec 006 §5 says "one file per `record` call: one job".** With `--fan-in` one call writes one file per leg (Spec 006 §5.1 already says "one file per key"). Spec 006 §5 reworded.
