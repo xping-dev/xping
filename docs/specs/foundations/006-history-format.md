@@ -114,14 +114,15 @@ Never written: failure message, stack trace, display name, source file and line,
 
 The projection takes one environment of the assembled run (Spec 023's `EnvironmentRun`, §6.2 there) and:
 
-1. Drops `Indistinct` tests: those with an execution marked `identity.indistinct` (Spec 002 §7) and those Spec 023 §5.5 couldn't tell apart across sessions.
-2. Groups tests by `(key, target)`. When two share it (two assemblies with one FQN), the first in Spec 023's order is written.
-3. Keeps **counted attempts** only: outcome `passed` → `pass`; `failed` → `fail`; `timeout` → `timeout`. `skipped`, `notExecuted` and `inconclusive` aren't counted. A group with no counted attempt isn't written.
-4. Keeps Spec 023's attempt order (run attempt, session, origin, number) and writes its assembled `Number` as `number`. Duplicates across files are already removed there.
-5. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
-6. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
-7. Copies `timeoutBudget` from the last attempt.
-8. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3).
+1. Keeps only attempts whose session's `run.runAttempt` equals the run file's. Earlier attempts' runs (legs a re-run didn't repeat, Spec 022 §7.1; Spec 082) belong to the file their own job wrote.
+2. Drops `Indistinct` tests: those with an execution marked `identity.indistinct` (Spec 002 §7) and those Spec 023 §5.5 couldn't tell apart across sessions.
+3. Keeps **counted attempts** only: outcome `passed` → `pass`; `failed` → `fail`; `timeout` → `timeout`. `skipped`, `notExecuted` and `inconclusive` aren't counted. A test with no counted attempt isn't written.
+4. Groups the tests left by `(key, target)`. When two share it (two assemblies with one FQN), the first in Spec 023's order is written.
+5. Keeps Spec 023's attempt order (session, origin, number) and writes its assembled `Number` as `number`. Duplicates across files are already removed there.
+6. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
+7. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
+8. Copies `timeoutBudget` from the last attempt.
+9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3).
 
 ### 5.3 Failure message excerpt
 
@@ -226,7 +227,7 @@ A window sample is an array, so 1.5 M of them stay small:
 [<startedAt as Unix ms>, "<fail|flaky>", <durationMs or null>, <counted attempts>, <signature>]
 ```
 
-The fifth element is the **first failing attempt's** signature (Spec 001 §3.8 object), present when the outcome is `fail` or `flaky` and that attempt had one. `durationMs` is `null` for `fail` (§5.2 step 6). The `null` here is the one exception to "no `null`" (§2): it keeps the array positional.
+The fifth element is the **first failing attempt's** signature (Spec 001 §3.8 object), present when the outcome is `fail` or `flaky` and that attempt had one. `durationMs` is `null` for `fail` (§5.2 step 7). The `null` here is the one exception to "no `null`" (§2): it keeps the array positional.
 
 ## 7. The fold
 
