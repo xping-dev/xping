@@ -271,10 +271,16 @@ public sealed record ChangeRange(
     int DeepenRounds,        // 0–3 (§4.3, §8)
     IReadOnlyList<Diagnostic> Diagnostics); // XPD023 (§4.4)
 
+public sealed record CommitInfo(            // §8; read by Spec 050
+    string AuthorEmail,                      // lower-cased; empty when git gives none
+    string CommitterEmail,
+    IReadOnlyList<string> CoAuthorEmails,    // Spec 050 §3.1
+    string Message);                         // trimmed and cut, may be empty
+
 public sealed record ChangeSet(
     ChangeRange Range,
     IReadOnlyList<ChangedFile> Files,        // Spec 004 §7.3, by path
-    IReadOnlyList<CommitInfo> Commits,       // §8; CommitInfo is Spec 050 §8's
+    IReadOnlyList<CommitInfo> Commits,       // §8
     bool CommitsComplete,                    // §8: the walk provably stopped at the fork point
     IReadOnlyList<Diagnostic> Diagnostics,   // Range.Diagnostics, then XPD022, XPD025
     bool HasUncommitted);                    // WorkingTree: an untracked test file in Files, or a Files path `git status` lists as changed (Spec 039 §4.3); Commits: false

@@ -73,7 +73,7 @@ public sealed record PolicyResult(
 // Spec 050's output (Spec 050 §5, §8); the shape stays here, in Xping.Core/Policy.
 public sealed record AuthorshipVerdict(Authorship Authorship, IReadOnlyList<PolicySignal> Signals)
 {
-    public static AuthorshipVerdict Unknown { get; }   // unknown, no signals: no change set, or before Spec 050 ships
+    public static AuthorshipVerdict Unknown { get; }   // unknown, no signals: no change set, a push or a merge queue (Spec 050 §3.3), or before Spec 050 ships
 }
 ```
 

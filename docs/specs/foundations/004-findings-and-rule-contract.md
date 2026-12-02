@@ -398,7 +398,7 @@ The fields are Spec 006's lifetime counters and window (Q14, Q16). Derived numbe
 public sealed record PullRequestText(string? Title, string? Description, IReadOnlyList<string> CommitMessages);
 ```
 
-Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`. `CommitMessages` is oldest first, at most 250, merges left out, each at most 8 192 UTF-16 code units (Spec 011 §8).
+Untrusted data (Q28): rules match keywords in it and quote it. They never interpret it. `--local` fills only `CommitMessages`. `CommitMessages` is oldest first, at most 250, first parent only, merges left out, each at most 8 192 UTF-16 code units (Spec 011 §8).
 
 ### 7.6 `IFingerprintSearch` (owner: Spec 033)
 
