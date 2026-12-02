@@ -448,9 +448,9 @@ Module rule: the generator is test code in `Xping.Cli.Tests`, which already sees
 
 Feature branch `feat/spec-046-reference-docs` off `main`. Phase branches `phase/spec-046-reference-docs/<suffix>`. Can start now: Specs 004 and 005 are in `main`.
 
-| Phase | Branch suffix | Covers | Tests | Needs |
+| Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
 | 1. Rule metadata | `1-metadata` | §3: descriptor fields, summaries, `HelpUri`, the ten guides, `RuleGuides`; wires any of §9's consumers already in `main`. Lands before Spec 019 phase 2 and Spec 037. | `Xping.Core.Tests/Rules` (§10). | — |
-| 2. Generator | `2-generator` | §4–§7: the three renderers, the generated pages, `.gitattributes`, AGENTS.md line. Then the `xping-dev/docs` PR (§8). | `Xping.Cli.Tests/ReferenceDocs` (§10). | Phase 1 |
+| 2. Generator | `2-generator` | §4–§7: the three renderers, the generated pages, `.gitattributes`, AGENTS.md line. Then the `xping-dev/docs` PR (§8). | `Xping.Cli.Tests/ReferenceDocs` (§10). | 1 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and `docs/reference/` holds the generated pages with the sync test green.
