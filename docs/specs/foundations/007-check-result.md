@@ -135,7 +135,7 @@ suppression:  source, rules[], reason, file, line, test?, path?, addedInChange?
 | `reason` | The reason. A suppression without one isn't applied (Spec 019 gives a diagnostic), so it's never here. |
 | `file`, `line` | Where it is: the test file and the comment's line (inline), or `.xping.yml` and the entry's line (config, Spec 005 §6.2). |
 | `test` / `path` | Config only: the entry's target, as written. |
-| `addedInChange` | `true` when the suppression is new in this change: inline, the test's base version has no suppression naming the rule; config, the suppression key isn't on base (`AppliedSuppression.InBase`, Spec 005 §10). Absent when there is no base. Reporters show these prominently (Spec 019 risk: agents silencing Xping). |
+| `addedInChange` | `true` when the suppression is new in this change: inline, no paired base version of the test has a suppression with a reason naming the rule (Spec 019 §6.4); config, the suppression key isn't on base (`AppliedSuppression.InBase`, Spec 005 §10). Absent when there is no base. Reporters show these prominently (Spec 019 risk: agents silencing Xping). |
 
 ## 5. Policy and the Spec 019 interface
 

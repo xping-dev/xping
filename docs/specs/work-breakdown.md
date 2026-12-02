@@ -776,7 +776,7 @@ Small, generic, needed before any rule can be wired end to end.
 Turn findings into warn/block outcomes and let teams silence false positives with a reason (pre-spec §11.1).
 
 ### Scope
-- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by the finding's policy path, Spec 004 §4.2; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result; outcome → exit code (0 / 1).
+- In: policy resolution: rule default → config default → per category (Q19) → per rule → path override (Q25; the last matching override wins, as CODEOWNERS, by the finding's policy path, Spec 004 §4.2; Spec 005 §6.1) → agent overlay; inline suppressions (`// xping:ignore XP001: reason`, Spec 003 §7) read from facts; config suppressions; reason is mandatory; suppressed findings kept in the result. Outcome and exit code (0 / 1) come from Spec 007's `CheckOutcomes` over the resolved findings.
 - In: no policy input comes from history: a finding's level is never lowered by baselines (Q7, Spec 004).
 - In: no policy can turn a test failure into a pass (Q30): failing tests are the test step's gate, not Xping's.
 - In: locked levels (Q20): a policy entry, category entry, agent overlay entry or path override entry for a `levelLocked` rule (XP005) is a config error (exit 2), so nobody believes it gates. Rejected when `.xping.yml` is loaded (Spec 005 §8); Spec 019 never sees such a file. Defaults don't apply to it: a locked rule always resolves to its default level (Spec 004 §3.2).
@@ -786,9 +786,10 @@ Turn findings into warn/block outcomes and let teams silence false positives wit
 - In: the set of rules that resolve to `off` for every finding they could make (base policy, every path override, and the agent overlay whether or not it applies, so the set doesn't depend on authorship; on a PR, off on both base and head sides, Spec 005 §10, so a PR can't switch a rule off for itself), passed to the engine so it doesn't run them (Spec 018 §3.2). Never a locked rule.
 - In: returns Spec 007's `ResolvedFinding`s and `PolicySummary` (Spec 007 §5); defines no output shape of its own.
 - Out: authorship detection (Spec 050) — consumes its output.
+- Detailed spec: [`core/019-policy-and-suppressions.md`](core/019-policy-and-suppressions.md). `PolicyEngine` in `Xping.Core/Policy`: `OffRuleIds(sides)` for the engine, `Resolve(findings, sides, hasDiffBase, testChanges, authorship)` after it. Each policy side resolves with its own overlay, the stricter side wins, then the ceiling; `off` findings are dropped. Suppressions: inline first (head version only, through a new `TestSubject.Version`; never on results or file findings, never a deleted test's base comment), then config in head's order; first match is reported. `addedInChange` marks suppressions the change brought in (a reasonless base comment counts as new). A bad inline comment (no reason, unknown rule ID) is XPD032 (warning), reported only when new or when it would have mattered. `applied: agent` needs an agent run and an overlay on either side. Authorship comes in as `AuthorshipVerdict` (`Unknown` until Spec 050).
 
 ### Dependencies
-004, 005, 007.
+003, 004, 005, 007.
 
 ### Architectural decisions
 - Suppression scope (test, file, path): keyed on rule ID plus test or path (Q19), never on the finding ID, so line moves don't matter. Inline suppressions apply to the whole test (Spec 003 §7).
@@ -800,7 +801,7 @@ M
 - Table-driven tests over policy combinations, including: agent overlay raises warn → block; unknown authorship gets the base; an overlay that lowers a level is exit 2; suppression without reason is itself a diagnostic; exit codes match `docs/reference/exit-codes.md`.
 
 ### Risks
-- Suppression comments added by agents to silence Xping. Proposed: suppressions added in the same PR are reported (visible, never silent).
+- Suppression comments added by agents to silence Xping. Decided: they apply, and are reported with `addedInChange` (visible, never silent). Whether they should lift a `block` on agent runs is open.
 
 ### Why separate
 Pure logic with many combinations; separate from rules and from reporters.
