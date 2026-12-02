@@ -238,8 +238,9 @@ internal sealed class DiffPipeline
         IReadOnlyList<IDeclaredTypeReader> readers, TimeProvider time);
 
     // §5.2–§5.4 steps 1–3. An input error (XPD024 from Spec 011, an invalid head config from
-    // ConfigSides.ForPullRequest) throws DiffInputException with its diagnostics.
-    public DiffAnalysis Analyze(DiffRequest request, CancellationToken cancellationToken);
+    // ConfigSides.ForPullRequest) throws DiffInputException with its diagnostics. Null when Spec 011's
+    // Resolve returns null (a check run without a diff base, Spec 038 §4.3); never in batch, which has a base.
+    public DiffAnalysis? Analyze(DiffRequest request, CancellationToken cancellationToken);
 }
 
 internal sealed class DiffInputException : Exception { public IReadOnlyList<Diagnostic> Diagnostics { get; } }
@@ -263,7 +264,8 @@ internal static class CheckEvaluation
 internal sealed record Evaluation(
     PolicyResult Policy,                        // Spec 019: resolved findings and summary
     IReadOnlyList<Diagnostic> Diagnostics,      // diff's, then the engine's (XPD029, XPD030), then policy's
-    IReadOnlyList<StageTiming> Stages);         // diff's stages, then rules, policy
+    IReadOnlyList<StageTiming> Stages,          // diff's stages, then rules, policy
+    IReadOnlyList<RuleRun> Runs);               // Spec 018 §3.7, for the verbose log (Spec 038 §4.6)
 
 internal static class BatchManifest
 {

@@ -90,7 +90,7 @@ How sure history is about each finding is per finding (`historyConfidence`, §4)
 
 ### 3.4 `timing`
 
-`startedAt` (UTC, ISO 8601 with `Z`, millisecond precision), `durationMs` (integer), and `stages[] { name, durationMs }` in the order they ran. Stage names are an open set owned by Spec 038 (`startup`, `git`, `history`, `import`, `analysis`, `rules`, `policy`, `posting`). The result is written by the last reporter (§11), so stages after it (none today) are not in it. Absent only when the caller passes none (tests).
+`startedAt` (UTC, ISO 8601 with `Z`, millisecond precision), `durationMs` (integer), and `stages[] { name, durationMs }`, each stage once with its total time, in the order Spec 038 §7.1 fixes. Stage names are an open set owned by Spec 038 (`startup`, `provider`, `git`, `analysis`, `import`, `history`, `rules`, `policy`, `posting`). The result is written by the last reporter (§11), so stages after it (none today) are not in it. Absent only when the caller passes none (tests).
 
 ## 4. Finding
 
@@ -267,7 +267,7 @@ public interface IReporter
 ```
 
 - A reporter is built with its destination (stdout, `--output` file, provider client); the result is its only input.
-- Expected failures (no token, fork PR, Q8) are returned as diagnostics, never thrown. An exception is a bug; Spec 038 catches it, adds a warning and keeps going. Exit code unchanged, except that failing to write the `--format` output (a bad `--output` path) is exit 2.
+- Expected failures (no token, fork PR, Q8) are returned as diagnostics, never thrown. An exception is a bug; Spec 038 catches it, adds a warning (XPD050 for the comment, XPD051 for the summary, Spec 038 §6.2) and keeps going. Exit code unchanged, except that failing to write the `--format` output (a bad `--output` path) is exit 2.
 - **Order.** Side reporters (comment, summary) run first, the `--format` reporter last, so the JSON includes their diagnostics and the `posting` stage. Spec 036's job-log section comes after it: it isn't a reporter and adds no diagnostic (Spec 036 §7).
 - **`--format`** is `text | json | sarif`, one value, default `text`. `ReportFormat` keeps only `Text`, `Json`, `Sarif`: the PR comment and CI summary are side outputs chosen by provider and capability (Specs 035, 036), not formats.
 - `FakeReporter` in `tests/Xping.Cli.IntegrationTests` records every result it's given. CLI tests use it. Not in `tests/Shared`: `Directory.Build.targets` compiles that folder into every test project, and most don't reference `Xping.Reporters`.
