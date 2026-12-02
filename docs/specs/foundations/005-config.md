@@ -178,7 +178,7 @@ L = max(L, A)                 if the PR is agent-authored (Spec 050) and A is se
 | `rules` | non-empty list of rule IDs | Rules suppressed. Each must be in the catalog. |
 | `test` | string | A test: `fp:<value>` for a fingerprint, otherwise the test's **declaring name** (below). Exact match. |
 | `path` | glob (§7) | A file or files, matched against the finding's policy path (Spec 004 §4.2). |
-| `reason` | string | Required. Non-empty after trim, at most 500 characters. |
+| `reason` | string | Required. Non-empty after cleaning (control and format characters and whitespace runs collapsed, trimmed; Spec 019 §6.6), at most 500 characters. |
 
 - **Matching a `test` target** against a finding's `TestSubject` (Spec 004 §4.1); a finding with a `FileSubject` never matches one:
   - `fp:<value>`: the value after `fp:`, trimmed, equals the subject's `Fingerprint` (ordinal, Spec 002).
