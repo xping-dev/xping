@@ -71,7 +71,7 @@ then uploads `env` as an artifact named `<fixture>-$CI_JOB_NAME_SLUG-$CI_JOB_ID`
 
 A maintainer downloads the artifacts and runs `samples/providers/gitlab/recorder/scrub.sh <dir>` (`jq` and `sed` only), shared in shape with Spec 047's:
 
-- names, each to its own placeholder: group → `xping-fixtures`, project → `context-fixtures`, private project → `private-fixtures`, the contributor's namespace and fork → `contributor` and `context-fixtures`, maintainer → `maintainer`, the project access token's bot user (`project_<id>_bot_<hash>`) → `xping-bot`, the self-managed host → `gitlab.example.com` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
+- names, each to its own placeholder (never in a value of a key ending `_SHA`, which stay as recorded; `--check` fails if any such value isn't 40 or 64 hex characters): group → `xping-fixtures`, project → `context-fixtures`, private project → `private-fixtures`, the contributor's namespace and fork → `contributor` and `context-fixtures`, maintainer → `maintainer`, the project access token's bot user (`project_<id>_bot_<hash>`) → `xping-bot`, the self-managed host → `gitlab.example.com` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
 - `GITLAB_USER_EMAIL`, `CI_COMMIT_AUTHOR`'s address and every `email` or `public_email` in responses → `<login>@example.com`; `GITLAB_USER_NAME`, `CI_COMMIT_AUTHOR`'s name and a person's `name` in responses → the login; `avatar_url` → empty string;
 - user ids (`GITLAB_USER_ID`, `author.id`, `id` of `/user`) → fixed values `1` to `4`: the accounts outlive the group. Project, group, pipeline, job, MR and note ids are kept: they belong to the deleted group;
 - `CI_RUNNER_SHORT_TOKEN` (the start of the runner's authentication token) → `xxxxxxxx`; the self-managed runner's `CI_RUNNER_DESCRIPTION` → `runner-1` and its `CI_RUNNER_ID` → `1`; paths under its builds directory → `/builds`. gitlab.com hosted runner descriptions and ids are kept.
@@ -85,7 +85,7 @@ GitLab documents no variable that says whether a runner is GitLab-hosted. Phase 
 ### 3.4 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` gives `expected.json` byte for byte, and no XPD020, except `self-managed` when §16 records a variable the old version lacks (its `expected.json` lists the XPD020 then).
-- `TheFixturesAreScrubbed`: no email outside `@example.com`; user ids are `1` to `4`; names are only the placeholders; no `CI_JOB_TOKEN`, `CI_BUILD_TOKEN`, `CI_JOB_JWT*`, `CI_REPOSITORY_URL`, `CI_REGISTRY_PASSWORD`, `CI_DEPENDENCY_PROXY_PASSWORD` or `CI_DEPLOY_PASSWORD` key; no `gitlab-ci-token:`, `glpat-`, `glcbt-`, `glrt-`, `glptt-` or `gldt-` anywhere; no JWT shape (Spec 048 §3.4).
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; user ids are `1` to `4`; names are only the placeholders; no `CI_JOB_TOKEN`, `CI_BUILD_TOKEN`, `CI_JOB_JWT*`, `CI_REPOSITORY_URL`, `CI_REGISTRY_PASSWORD`, `CI_DEPENDENCY_PROXY_PASSWORD` or `CI_DEPLOY_PASSWORD` key; no `gitlab-ci-token:`, `glpat-`, `glcbt-`, `glrt-`, `glptt-` or `gldt-` anywhere; no JWT shape (Spec 048 §3.4); `CI_RUNNER_SHORT_TOKEN`, where present, is `xxxxxxxx` (also in `scrub.sh --check`); every `*_SHA` value is 40 or 64 hex characters.
 - `AMultiLineValueRoundTrips` (`tests/Shared`): with the GitLab option, a JSON-string value reads back with its line breaks and a plain value with `=` and spaces reads as is; without it, a value starting with `"` reads as is.
 
 Spec 008 §13's GitLab reader tests stay; those whose case is now recorded read the recorded fixture.
@@ -100,11 +100,12 @@ Spec 008 §3.2 holds, with one change. GitLab child pipelines (`trigger: include
 |---|---|
 | `CI_MERGE_REQUEST_IID` and `CI_MERGE_REQUEST_EVENT_TYPE=merge_train` | `MergeQueue` |
 | `CI_MERGE_REQUEST_IID` otherwise | `PullRequest` |
+| `CI_EXTERNAL_PULL_REQUEST_IID` † (a child of an external PR pipeline; whether GitLab passes it down is unrecorded, §3.1 has no external repo) | `Other` |
 | `CI_COMMIT_TAG` | `Other` |
 | `CI_COMMIT_BRANCH` | `Push` |
 | nothing of the above | `Other` |
 
-A child of a schedule or a manual run reads as `Push`: the three write history alike (only on the default branch), and the child can't see its parent's source. `pipeline` (a multi-project downstream) and `external_pull_request_event` (CI for a GitHub repo) stay `Other` themselves. Their children can't be told apart from a push's by variables, with one exception: a child with `CI_EXTERNAL_PULL_REQUEST_IID` set is `Other`. So a child of a multi-project downstream (or of a security policy pipeline) on the default branch reads as `Push` and may write history. Accepted: it ran this project's tests on this project's default-branch commit (`CI_COMMIT_SHA`), which is what a default-branch history holds; only the trigger differs. A branch pipeline of a branch with an open MR stays `Push`: `CI_OPEN_MERGE_REQUESTS` may list several MRs and isn't read.
+A child of a schedule or a manual run reads as `Push`: the three write history alike (only on the default branch), and the child can't see its parent's source. `pipeline` (a multi-project downstream) and `external_pull_request_event` (CI for a GitHub repo) stay `Other` themselves. Their children can't be told apart from a push's by variables, except by the external PR row above. If GitLab doesn't pass `CI_EXTERNAL_PULL_REQUEST_IID` to children, an external PR's child with a branch reads as `Push`; a GitHub PR's branch named like the default branch would then write history from untrusted results. Teams that run GitLab CI for a GitHub repo are out of scope (§13), and `docs/reference/ci.md` says not to run `record` in such children. So a child of a multi-project downstream (or of a security policy pipeline) on the default branch reads as `Push` and may write history. Accepted: it ran this project's tests on this project's default-branch commit (`CI_COMMIT_SHA`), which is what a default-branch history holds; only the trigger differs. A branch pipeline of a branch with an open MR stays `Push`: `CI_OPEN_MERGE_REQUESTS` may list several MRs and isn't read.
 
 ### 4.2 MR title and description
 
@@ -142,7 +143,7 @@ Verdict: the assumption holds for the shell `init`'s templates use (bash, Spec 0
 
 ### 4.6 Diff base
 
-Spec 008 §4 reads `DiffBase` from `CI_MERGE_REQUEST_DIFF_BASE_SHA`. GitLab 19.7 added `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (an experiment, behind a feature flag off by default): "the SHA of the target branch commit that the pipeline is based on", set in every MR pipeline type, which GitLab names as the base for "only the changes of the merge request". The reader takes it when it is a valid SHA, else `CI_MERGE_REQUEST_DIFF_BASE_SHA`. Spec 011 takes the merge base with it either way, so on detached and merged results pipelines both give the same diff. On a fast-forward merge train (no merge commit, Spec 011 §16) it helps only if it names the commit the car is built on (the previous car), not the target branch tip under the train: with the tip, `merge-base` is the tip and earlier cars' changes stay in the diff. GitLab's wording ("the target branch commit") doesn't say which; §10 item 6 records it, and until then Spec 011 §16's risk stands.
+Spec 008 §4 reads `DiffBase` from `CI_MERGE_REQUEST_DIFF_BASE_SHA`. GitLab 19.7 added `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (an experiment, behind a feature flag off by default): "the SHA of the target branch commit that the pipeline is based on", set in every MR pipeline type, which GitLab names as the base for "only the changes of the merge request". The reader takes it when it is a valid SHA and the pipeline doesn't run in the fork, else `CI_MERGE_REQUEST_DIFF_BASE_SHA`. In the fork, `origin` is the fork (Spec 011 §4.3), which has the diff base (it branched from it) but may not have a newer target commit, so the fetch by SHA would fail with XPD024. Spec 011 takes the merge base with it either way, so on detached and merged results pipelines both give the same diff. On a fast-forward merge train (no merge commit, Spec 011 §16) it helps only if it names the commit the car is built on (the previous car), not the target branch tip under the train: with the tip, `merge-base` is the tip and earlier cars' changes stay in the diff. GitLab's wording ("the target branch commit") doesn't say which; §10 item 6 records it, and until then Spec 011 §16's risk stands.
 
 ## 5. No provider API
 
@@ -201,7 +202,7 @@ These replace Spec 035's hand-written GitLab responses. Response headers are kep
 | Change | Why |
 |---|---|
 | `parent_pipeline` read by its variables (§4.1) | A child pipeline of an MR read as `Other`: no PR, diff or history. |
-| `DiffBase.Sha`: `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` when set, else `CI_MERGE_REQUEST_DIFF_BASE_SHA` (§4.6) | The one value that is right on a fast-forward merge train, where it exists. |
+| `DiffBase.Sha`: `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` when set, a valid SHA and not in the fork, else `CI_MERGE_REQUEST_DIFF_BASE_SHA` (§4.6) | The one value that is right on a fast-forward merge train, where it exists. |
 | `Description`: an empty or unset variable is `null` without XPD020; the truncation flag isn't read (§4.2) | Older versions lack it; Spec 008's † on the flag is settled. |
 | `ProviderSecrets.HistoryReader`: `CI_JOB_TOKEN` unless the pipeline runs in the fork (§6) | A fork MR pipeline run in the parent reads history like any MR pipeline. |
 
@@ -209,7 +210,7 @@ Spec 008 §3.2, §4 and §13 updated in this PR; Spec 026 §4.1 and its tests to
 
 ## 10. Real-run checks
 
-Done once in the test group (§3.1) and on the self-managed instance after Specs 011, 026, 035 and 036 are built, with a pre-release `xping` binary and Spec 057's component (or the binary on `PATH` if it isn't built). Each result is written into the spec named, in the same PR, and summarized in §16 here.
+Done once in the test group (§3.1) and on the self-managed instance after Specs 011, 026, 035, 036, 038 and 040 are built, with a pre-release `xping` binary and Spec 057's component (or the binary on `PATH` if it isn't built). Each result is written into the spec named, in the same PR, and summarized in §16 here.
 
 | # | Check | Result goes to |
 |---|---|---|
@@ -218,7 +219,7 @@ Done once in the test group (§3.1) and on the self-managed instance after Specs
 | 3 | The MR note: written by the token's bot user, found and updated on a re-run (`sort=desc`); the 403 text with a `read_api` token; the job token's answer to a note `POST` | Spec 035 §9.2, §9.4; Spec 010 T9 |
 | 4 | A note and a Code Quality description holding `@user`, `!12`, `#1`, `~label`, `%m`, `$12`, `&12` and a URL, each behind U+2060: nothing links or notifies | Spec 035 §17, Spec 036 §15 |
 | 5 | Shallow MR pipelines (`GIT_DEPTH` 20, the default, and 1), detached, merged results and merge train: Spec 011's fetch by SHA and deepening from `origin`, with the runner's default credential setup and with `FF_GIT_URLS_WITHOUT_TOKENS` on | Spec 011 §16 |
-| 6 | `merge-train-ff`: whether `CI_COMMIT_SHA` has one parent; what `CI_MERGE_REQUEST_DIFF_BASE_SHA` and `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` hold for the second car; `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` with its flag on (self-managed, a version that has it) | Spec 011 §4.2, §16; §4.6 |
+| 6 | `merge-train-ff`: whether `CI_COMMIT_SHA` has one parent; what `CI_MERGE_REQUEST_DIFF_BASE_SHA` and `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` hold for the second car; `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` with its flag on (self-managed, a version that has it), on the train and on a shallow fork MR pipeline run in the parent | Spec 011 §4.2, §16; §4.6 |
 | 7 | `dotnet test \| tee log` with a failing test: the job fails under bash (the .NET SDK image), BusyBox sh (an Alpine image without bash) and `pwsh` (a gitlab.com Windows runner) | Spec 086 §5.5, §15; §4.5 |
 | 8 | Fork MR pipelines in the fork and run in the parent: no note in either; Code Quality in both; history read anonymously from the public project and refused (XPD042) from the private one in the fork; read with the job token when run in the parent | Spec 026 §4.1; §4.3 |
 | 9 | `child-mr`: the MR variables reach the child, and `check` there finds the MR; whether the child's Code Quality report shows on the MR (if not, `docs/reference/ci.md` says to run `check` in the parent pipeline) | §4.1, Spec 036 §15 |
@@ -237,7 +238,7 @@ No new type. `GitLabAdapter.CreateApi` keeps returning `NoProviderApi` (Spec 008
 `Xping.Providers.GitLab.Tests/Context`: §3.4, and
 
 - `AChildPipelineOfAnMrIsAPullRequest` / `AChildPipelineOfAMergeTrainIsAMergeQueue` / `AChildPipelineOfABranchIsAPush` / `AChildPipelineOfATagIsOther` / `AChildPipelineOfAnExternalPullRequestIsOther` / `AMultiProjectDownstreamIsOther` / `AChildOfAMultiProjectDownstreamIsAPush`
-- `ThePipelineBaseShaWinsOverTheDiffBase` (hand-written until §10 item 6 records one) / `AnInvalidPipelineBaseShaFallsBack`
+- `ThePipelineBaseShaWinsOverTheDiffBase` (hand-written until §10 item 6 records one) / `AnInvalidPipelineBaseShaFallsBack` / `AForkPipelineIgnoresThePipelineBaseSha`
 - `AnEmptyDescriptionIsNullWithoutXPD020` / `AMissingDescriptionIsNullWithoutXPD020` / `ATruncatedDescriptionIsUsedAsIs` / `AMissingTitleOnAnMrIsXPD020`
 - `AForkPipelineRunInTheParentKnowsTheDefaultBranch` / `TheJobNameParseAgreesWithTheGroupName`
 
@@ -260,7 +261,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 
 ### Out of scope
 
-- The note client (Spec 035), Code Quality and the log section (Spec 036), the history remote and credentials (Spec 026), the writer credential's form (Spec 010), the component (Spec 057).
+- The note client (Spec 035), Code Quality and the log section (Spec 036), the history remote and the writer credential (Spec 026), the writer credential's form (Spec 010), the component (Spec 057). The read credential's GitLab rule is this spec's (§6).
 - Backfill from pipeline test reports (Spec 054) and the attempt store (Spec 082).
 - `external_pull_request_event` pipelines (GitLab CI for a GitHub repo): `Other`, no recording.
 - Self-managed versions older than the oldest one still getting security fixes.
@@ -275,7 +276,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 | A truncated description | Used as is; no call to read the rest (§4.2). |
 | Child pipelines | Read by their MR and branch variables (§4.1). |
 | Fork pipelines run in the parent | Still a fork: no note (Q8); they read history with the job token (§6). |
-| Diff base | `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` when set, else `CI_MERGE_REQUEST_DIFF_BASE_SHA` (§4.6). |
+| Diff base | `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` when set, a valid SHA and not in the fork, else `CI_MERGE_REQUEST_DIFF_BASE_SHA` (§4.6). |
 | `CI_JOB_GROUP_NAME` | Not read; Spec 024's parse stays (§4.4). |
 | Credential form on the API | `PRIVATE-TOKEN`; `User-Agent` added (§7). |
 | Redirects, retries, time limits | Spec 035 §9.3 and Spec 047 §7 for the note client; no lookups, so no lookup budget or size cap (§7). |
@@ -318,6 +319,6 @@ Built on `feat/spec-049-gitlab-adapter` off `main`, one branch per phase (`phase
 |---|---|---|---|---|
 | 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`, the loader change; §4 and §9's reader and secrets changes; the † cells of Spec 008 §4 and Spec 024 §4.2, §5.2 settled; §8's API recordings made in the same runs. | §3.4, `Context`, `Secrets`. | Spec 008 phase 2 (the reader), Spec 024 (`EnvironmentCapture`) |
 | 2. Client | `2-client` | §7, §11, §13 except the fixtures. | `Api`. | 1; Spec 035 phase 2 (the reshaped `GitLabApi`, `ApiUrl` join) |
-| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 011, 026, 035, 036 built |
+| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 010 (T9), 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 011, 026, 035, 036, 038, 040 built |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every GitLab field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, no † is left on a GitLab cell, and §16 has a result for every check in §10.

@@ -76,7 +76,7 @@ When `git merge-base` finds nothing:
 
 A round count, not a time limit, bounds the loop, so the same checkout always gives the same answer. Each fetch has its own timeout (§9). Deepening runs before Spec 038 reads the base config (Spec 005 §10), which needs M.
 
-Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows exactly this (amended in this spec's PR): `origin` is where the CI job cloned from, usually the provider's git host, or the repo's own host when Azure DevOps builds a GitHub repo. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it.
+Fetches go to `origin`, the checkout's own remote. AGENTS.md's hard rule allows exactly this (amended in this spec's PR): `origin` is where the CI job cloned from, usually the provider's git host, or the repo's own host when Azure DevOps builds a GitHub repo. On a GitLab fork pipeline `origin` is the fork; `CI_MERGE_REQUEST_DIFF_BASE_SHA` is in the fork's history because the fork branched from it, which is why Spec 008 never takes `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (a target-branch commit the fork may lack) there (Spec 049 §4.6).
 
 ### 4.4 HEAD check
 

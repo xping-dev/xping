@@ -73,7 +73,7 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 | Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; the token then stays in `RedactOnly`), where the fork's job token may not read the target and anonymous works for a public one (a fork MR pipeline a member runs in the parent project has the parent's token and uses it, Spec 049 §6); Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
 | Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
 
-`ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`: it reads, never pushes or comments.
+`ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`, except when the pipeline runs in the fork, where it stays in `RedactOnly` (§4.1): it reads, never pushes or comments.
 
 A write job uses only the writer credential. If the writer can't read the ref, the job fails visibly instead of mixing identities.
 
