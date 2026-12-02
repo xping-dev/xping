@@ -374,7 +374,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 Existing tests that change, since `record` now refuses outside CI before reading config and `--no-push` is gone:
 
-- `ConfigWiringTests` (Spec 005): the `record` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` move to `backfill` (`compact` gates first too, Spec 041 §11.2).
+- `ConfigWiringTests` (Spec 005): the `record` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` are removed (`backfill`'s row stays) and `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill` (`compact` gates first too, Spec 041 §11.2).
 - `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` instead of `record` (Spec 041 §11.2); the `record` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed (`record` is built).
 
 ## 12. Code changes
@@ -383,7 +383,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 |---|---|
 | `Xping.Cli/Commands/RecordCommand.cs` | Calls `RecordPipeline`; `--no-push` removed; `--env`, `--provider`, `--fan-in`, `--sarif` added. |
 | `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. |
-| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated) Spec 041 phase 1 later moves the shared refusals and the gate here (Spec 041 §8). |
+| `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated). Spec 041 phase 1 later moves the shared refusals and the gate here (Spec 041 §8). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
 | `docs/reference/exit-codes.md`, `Xping.Core/ExitCodes.cs` | A short section on `record`: what is exit 2 (§6.1), what is only a warning (§6.2). `InputError`'s meaning widens to "an input or the setup (results, history, configuration, CI environment) is missing, unreadable or refused": `check`'s XPD019 and XPD043 already use it that way. Same failure class, so not a new meaning. |

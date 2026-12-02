@@ -71,7 +71,6 @@ The job checks out the default branch, so `HEAD` is its tip. A shallow checkout 
 ### 4.4 Open
 
 1. `HistoryStores.OpenForWrite(context, secrets, config, repoRoot)` (Spec 026 §7). No history remote → XPD056 with the reason, exit 2. Any other refusal here is a bug (exit 70), as Spec 040 §4.6.
-   The factory returns the `GitHistoryStore` itself (§8), since verification needs its `FetchFullAsync`.
 2. `OpenAsync` → the **snapshot**. `null` (no ref) → stdout ``No history on `<ref>` yet; nothing to compact.``, exit 0. Nothing else runs.
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`, as Spec 040 §4.6:
    - `NewerMajor` in either → XPD014 and XPD056 (``History on `<ref>` was written by a newer Xping; upgrade to compact.``), exit 2.
@@ -91,6 +90,10 @@ This check runs before verification so that a newer history gets "upgrade Xping"
 3. Every diagnostic of the report goes to stderr. A failed report → XPD061 (§10) and Spec 084's mismatch exit code. Nothing is written.
 
 The ref gone at step 1 (`null`), after §4.4 saw it, is a deletion during the run, not "no history": XPD061 (``History on `<ref>` was deleted while compact ran.``) and Spec 084's code.
+
+A `HistoryStoreException` in the full fetch (any failure, timeouts included) is XPD061 (``History on `<ref>` couldn't be verified: <reason>; compact writes nothing.``), **exit 2**, not a transient warning. The full fetch grows with the history; once it can't finish, it fails the same way every day, and a green job would hide that compaction stopped.
+
+A file of a **newer major** (a run file or shard written by a newer Xping under a current `meta.json`) is not tampering. The verifier reports it apart (`HistoryVerification.NewerMajor`, §8); `compact` gives XPD014 and §4.4's "upgrade to compact" XPD056, exit 2, not XPD061.
 
 **Every invalid file fails verification**, as Spec 084's format check: a run file, a shard, `state.json`. Writers validate before writing (Spec 006 §9.3), so an invalid file on the branch was written by something else. Readers skip it (Spec 006 §9.3), but `compact` doesn't fold around it: the team repairs it (§13).
 
@@ -151,11 +154,12 @@ The same runs that may `record` (Spec 040 §5): a default-branch run of any even
 
 | Code | Cause | Owner |
 |---|---|---|
-| XPD056 | §5's refusals; a newer, invalid or missing `meta.json` (§4.4); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
+| XPD056 | §5's refusals; a newer, invalid or missing `meta.json` (§4.4); any file of a newer major (§4.5, §4.6); a damaged history the plan refuses (§4.6, only if verification missed it); a file over 64 MiB (§4.6); the store's setup failures `AuthenticationFailed`, `RefProtected`, `NotHistory`, with Spec 040 §6.1's messages | 040, this spec |
 | XPD009, XPD003 | `.xping.yml` at `HEAD` invalid, or of another major | 005 |
 | XPD017 | Not a git repository | 007 |
 | XPD019 | Several CI providers with `auto` | 008 |
 | XPD043 | `history.ref` is the default or current branch | 026 |
+| XPD061 | The full fetch for verification failed (§4.5) | this spec |
 
 ### 6.2 Verification failed
 
@@ -168,10 +172,10 @@ XPD061 with Spec 084's report, or for a ref deleted during the run (§4.5): Spec
 | No history ref yet (§4.4) | stdout line |
 | Nothing to compact (§4.6) | stdout line |
 | Another compaction won (§4.7) | stdout line |
-| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted`, `Unreadable`, in the fetch (§4.4, §4.5) or the push (§4.7) | XPD059: ``Compaction not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; the next compact retries.`` |
+| The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted`, `Unreadable`, in the snapshot fetch (§4.4) or the push (§4.7). Not the full fetch (§4.5): that is exit 2. | XPD059: ``Compaction not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; the next compact retries.`` |
 | The server ignored the blob filter | XPD044 (info, Spec 026) |
 
-A transient failure is a warning, as for `record`: one missed day costs nothing, since `check` folds pending runs itself (Spec 006 §9) and the next run folds two days. A failure on every run is the risk (§13).
+A transient failure is a warning, as for `record`: one missed day costs nothing, since `check` folds pending runs itself (Spec 006 §9) and the next run folds two days. These fetches and pushes are small and don't grow with the history; a failure on every run is the risk (§13).
 
 `compact` never exits 1: it has no findings.
 
@@ -186,7 +190,7 @@ As Spec 040 §6.3 and §6.4. An unexpected exception is XPD018, exit 70. 130 (ca
 - **Daily.** Runs fold only after the 24 h settle time (Spec 006 §7.6), so pending runs reach about two days just before each compaction; Spec 006 §12 and Spec 010 M4 measure `check` at that point. Compacting more often folds little more. Less often lets pending runs grow, and `check` reads every pending run.
 - **Off-peak.** Fewer `record` pushes race the compaction (each lost race rebuilds, Spec 026 §6.4). `init` picks a fixed minute, not `:00`, since provider schedulers are busiest on the hour.
 - **Manual runs** on the default branch are allowed (GitHub `workflow_dispatch`, a GitLab pipeline run, an Azure DevOps manual run). Two at once: one wins, the other is `Conflict`, exit 0.
-- **GitLab:** the writer credential is scoped to an environment that only the `record` and `compact` jobs declare, never a test job (Spec 040 §7.2); `compact` runs in its own job. Spec 057's `compact.yml` already runs only on scheduled default-branch pipelines.
+- **GitLab:** the writer credential is scoped to an environment that only the `record` and `compact` jobs declare, never a test job (Spec 040 §7.2); `compact` runs in its own job. Spec 057's `compact.yml` skeleton doesn't match yet: it runs only on `schedule` (not manual runs), declares no environment, and exports the token as `GITLAB_TOKEN`, not `XPING_HISTORY_TOKEN`. Spec 057's breakdown entry now lists the fixes.
 - **No partial clone** on the provider: XPD044, and `init` writes a lower `history.retainDays` (Spec 026 §11). `compact` honours whatever the config says.
 
 ## 8. C# API (`Xping.Cli/Compact`)
@@ -207,10 +211,12 @@ internal sealed class CompactPipeline
 internal interface IHistoryVerifier
 {
     // FetchFullAsync on the store, then Spec 084's checks up to upTo.Version. null: the ref is gone (§4.5).
-    // Test fakes skip the fetch.
-    Task<HistoryVerification?> VerifyAsync(GitHistoryStore store, IHistorySnapshot upTo, CancellationToken ct);
+    // The real one needs a GitHistoryStore (anything else is InvalidOperationException); test fakes skip the fetch,
+    // so tests can wrap the store.
+    Task<HistoryVerification?> VerifyAsync(IHistoryStore store, IHistorySnapshot upTo, CancellationToken ct);
 }
-internal sealed record HistoryVerification(bool Passed, IReadOnlyList<Diagnostic> Diagnostics);
+// NewerMajor: a file of a newer major was found; Passed is then false and compact says "upgrade" (§4.5).
+internal sealed record HistoryVerification(bool Passed, bool NewerMajor, IReadOnlyList<Diagnostic> Diagnostics);
 ```
 
 What `compact` needs from Spec 084 (its spec fixes the names): a library call that verifies a full clone up to a given commit and returns pass or fail with diagnostics, the same call `history verify` uses at the clone's tip, and an exit code for "failed". The CLI's `IHistoryVerifier` wraps it.
@@ -237,8 +243,8 @@ internal static class WriteRefusals
 ```
 
 - `RecordRefusals` keeps only the projection refusals and `TooLarge` (Spec 040 §8).
-- `compact` uses `ProviderStage` and `IHistoryStoreFactory.OpenForWrite` as `record` does. `OpenForWrite` returns `GitHistoryStore` (tests open one over a temp bare repo, Spec 038 §12.2), so `compact` can pass it to the verifier. It doesn't use `ResultStage`.
-- Spec 041 phase 1 does the move and the rename: `record` (Spec 040) is built with `RecordRefusals` and `RecordRefused`, or with these types if 041 phase 1 landed first. One owner, so parallel branches don't create two copies.
+- `compact` uses `ProviderStage` and `IHistoryStoreFactory.OpenForWrite` as `record` does; `OpenForWrite` keeps returning `IHistoryStore`, so tests can wrap it. It doesn't use `ResultStage`.
+- Spec 041 phase 1 does the move and the rename, after Spec 040 is on `main`: `record` is built with `RecordRefusals` and `RecordRefused`. One owner, so no two copies.
 - `CompactionPlan` already has what §4.6 and §4.8 read (Spec 006 §11): `IsEmpty`, `Refusal`, `Shards` (`null` value = delete), `FoldedRuns`, `DeletedRuns` (pruned **and** dropped runs), `DroppedRuns`, `Diagnostics`.
 - `CompactCommand` builds `CompactOptions` and calls `CompactPipeline`; it no longer calls `RepoConfig.TryLoad`.
 
@@ -252,7 +258,8 @@ internal static class WriteRefusals
 | Bypass for a history that fails verification? | None (§3). Repair first (§13). |
 | The ref deleted during the run | A verification failure, not "no history" (§4.5). |
 | Lost race with another `compact` | `Conflict`, exit 0 (§4.7). No retry: the winner folded the same runs. |
-| Transient push or fetch failure | XPD059, exit 0, as `record` (§6.3). |
+| Transient push or snapshot-fetch failure | XPD059, exit 0, as `record` (§6.3). A failed full fetch is exit 2 (§4.5): it grows with history and would fail silently every day. |
+| A file of a newer major | "Upgrade", exit 2, never XPD061 (§4.5). |
 | Who may compact | The same runs that may `record` (§5), through one shared gate (§8). |
 | Config source | `.xping.yml` at `HEAD`, after the gate, as `record` (§4.3). The stub loaded the working tree. |
 | `--dry-run` | Kept; same gate and verification, no commit (§3). |
@@ -264,7 +271,7 @@ internal static class WriteRefusals
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD061 | `HistoryNotVerified` | error | `compact` found the history fails verification up to the snapshot (§4.5) and wrote nothing. ``History on `<ref>` failed verification; compact writes nothing until it is repaired.`` with the hint ``see docs/reference/history.md#repairing-history``. Exits with Spec 084's code. |
+| XPD061 | `HistoryNotVerified` | error | `compact` couldn't verify the history up to the snapshot and wrote nothing (§4.5). Failed verification: ``History on `<ref>` failed verification; compact writes nothing until it is repaired.`` with the hint ``see docs/reference/history.md#repairing-history``, or the ref deleted during the run; both exit with Spec 084's code. The full fetch failed: §4.5's message, exit 2. |
 
 Changed:
 
@@ -291,21 +298,21 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Breakdown acceptance:**
   - `AFixtureHistoryCompactsToTheExpectedStats`: `samples/compact/before/` (a `meta.json`, runs over 120 days in two environments, a stored `state.json` and shards from an earlier compaction) is pushed to the bare repo; after `compact` at a fixed `now`, the tip's tree equals `samples/compact/after/` byte for byte.
   - `ASecondRunIsANoOp`: the same `now` again → ``Nothing to compact.``, no new commit.
-  - `ARecordDuringCompactLosesNothing`: a hook in the test factory appends a run file through a second store after the snapshot opens and before the push; the run is on the tip after the compaction, pending (not in `state.folded`).
+  - `ARecordDuringCompactLosesNothing`: the test factory wraps the store, and its `CommitCompactionAsync` first appends a run file through a second store over the same remote, then delegates (fake verifier passing); the run is on the tip after the compaction, pending (not in `state.folded`).
 - `TheIdentityFixtureCompactsIntoOneBaseline` (`samples/identity/history/`, as Spec 006 §14, end to end: one `fp:` entry with six runs).
 - `RunsInsideTheSettleTimeStayPending` / `RetentionDeletesOnlyFoldedRuns` / `ARunAlreadyPassedByRetentionIsDropped` (the stdout line names it).
-- `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store: one commit, both exit 0, the loser prints the conflict line).
+- `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
 - `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaIsRefused`.
 - **Verification:** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` (real verifier; XPD061, Spec 084's code, the tip unchanged) / `VerificationStopsAtTheSnapshot` (a fake verifier records `upTo`; a run appended after the snapshot is outside it) / `VerificationRunsWhenThePlanIsEmpty` / `AVerificationWarningDoesNotBlock`.
 - `AnInvalidRunFileBlocksTheCompaction` (real verifier: XPD061, the tip unchanged) / `ThePlanGuardsAnInvalidRunFile` (fake verifier passing: the plan's XPD013 warning, the file still on the tip, the rest folded) / `ThePlanGuardsADamagedState` (fake verifier passing, invalid `state.json`: XPD056, exit 2).
-- `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`).
+- `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`) / `AFailedFullFetchIsXPD061AndExit2` / `ANewerRunFileSaysUpgrade` (real verifier, a run file of major 2: XPD014, XPD056, exit 2, no XPD061).
 - `APullRequestRefusesBeforeReadingConfig` (invalid `.xping.yml`, PR context: XPD056, no XPD009) / `NoWriterTokenRefuses` / `ConfigComesFromHead`.
-- `ATransientPushFailureIsXPD059AndExit0` / `AFailedFullFetchIsXPD059AndWritesNothing` / `ARejectedTokenIsXPD056AndExit2` / `AProtectedRefIsXPD056AndExit2`.
+- `ATransientPushFailureIsXPD059AndExit0` / `ARejectedTokenIsXPD056AndExit2` / `AProtectedRefIsXPD056AndExit2`.
 
 Existing tests that change, since `compact` now refuses outside CI before reading config (Spec 040 §11.2 had moved `record`'s rows to `compact`):
 
-- `ConfigWiringTests`: the `compact` rows of `AnInvalidConfigExitsWithInputError` and `OutsideARepoTheCurrentDirectoryIsUsed` go to `backfill`; `AGoodHistoryRefAndRetainDaysAreAccepted` expects XPD056 and exit 2 (parsed, then refused outside CI), not exit 69. `ABadHistoryRefOrRetainDaysIsAUsageError` is unchanged (parse errors come first).
+- `ConfigWiringTests`: the `compact` row of `AnInvalidConfigExitsWithInputError` is removed (`backfill`'s row stays; Spec 052 decides its own); `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill`; `AGoodHistoryRefAndRetainDaysAreAccepted` expects XPD056 and exit 2 (parsed, then refused outside CI), not exit 69. `ABadHistoryRefOrRetainDaysIsAUsageError` is unchanged (parse errors come first).
 - `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill`; the `compact` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed.
 
 ## 12. Code changes
@@ -315,7 +322,6 @@ Existing tests that change, since `compact` now refuses outside CI before readin
 | `Xping.Cli/Commands/CompactCommand.cs` | Calls `CompactPipeline`; `--provider` added; `--history-ref`, `--retain-days`, `--dry-run` kept. |
 | `Xping.Cli/Compact` | New: `CompactOptions`, `CompactPipeline`, `IHistoryVerifier` and its Spec 084 implementation. |
 | `Xping.Cli/Pipeline` | New: `WriteGate`, `WriteRefusals` (moved from Spec 040's `Xping.Cli/Record`). |
-| `Xping.Cli/Check/IHistoryStoreFactory` | `OpenForWrite` returns `GitHistoryStore`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD061; XPD056 renamed; XPD059 and XPD014 rows. |
 | `docs/reference/exit-codes.md` | A short section on `compact`: exit 2 (§6.1), Spec 084's code (§6.2), warnings (§6.3). |
 | `docs/reference/history.md` | "Compacting": the daily job, verification inside it, what a dry run shows, and a "Repairing history" section pointing at Spec 084's steps. |
@@ -326,7 +332,7 @@ No new config key, package or exit code of its own.
 
 ### Out of scope
 
-- The verification checks themselves, the full-ref replay and its cost, and how a team repairs a history that fails it (Spec 084).
+- The verification checks themselves, the full-ref replay, its cost and the full fetch's timeout, and how a team repairs a history that fails it (Spec 084).
 - The scheduled job's templates and permission steps (Specs 043, 056, 057).
 - `xping stats` showing when history was last compacted (Spec 083).
 
@@ -334,6 +340,8 @@ No new config key, package or exit code of its own.
 
 - **Verification cost grows with history.** `compact` replays the whole ref every day (Spec 084), with Spec 010 M5's full fetch. If that outgrows a scheduled job's time limit, compaction stops. Spec 084 owns the cost; this spec only fixes that `compact` waits for it.
 - **A history that fails verification is never compacted** until repaired. Pending runs grow, `check` reads more of them each day, and the repo grows. That is intended (tampered data must not reach stats), but the repair must be quick: Spec 084 documents it.
+- **Deleting the whole ref before a run** reads as "no history yet", exit 0: `compact` can't tell a deleted ref from one never written. Spec 010's branch protection blocks deletion; without it (plans that lack protection, Spec 010 §11) this goes unseen until `check` shows no baselines.
+- **The full fetch outgrows its timeout** (Spec 026's fetch timeout). `compact` then fails every day with XPD061, exit 2 (§4.5): visible, but compaction stops until Spec 084 or 026 raises the limit.
 - **Compaction that silently stops.** A failing scheduled job notifies its owner, but transient failures are only XPD059 (§6.3), and GitHub disables schedules in repos with no activity for 60 days (no new runs then, so nothing is lost). If every run loses its push, nobody sees it. `check` still works from pending runs (Spec 006 §9), slower as they grow. `xping stats` (Spec 083) can show the last `compactedAt`.
 - **The writer credential in the scheduled job.** Same exposure as `record`, mapped into the `compact` step only (§7).
 - **Server commit rules** may refuse the fixed commit identity: `RefProtected`, exit 2, as Spec 026 §14.
@@ -357,7 +365,7 @@ Built on `feat/spec-041-compact` off `main`, one branch per phase (`phase/spec-0
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Compact | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | Spec 026 phase 2, Spec 040 phase 1 |
+| 1. Compact (off `main` with Spec 040 merged) | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | Spec 026 phase 2, Spec 040 phase 1 |
 | 2. Verify | `2-verify` | §4.5 with Spec 084's verifier, XPD061, §6.2. | The real-verifier tests. | 1, Spec 084 |
 
 The feature branch merges into `main` only after phase 2: `compact` never ships without verification.
