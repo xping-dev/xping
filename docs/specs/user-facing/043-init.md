@@ -47,7 +47,7 @@ xping init [--provider github|gitlab|azure-devops] [--default-branch <branch>] [
 One `InitPipeline.RunAsync` call, in this order. Every check comes before the first write, so a run that stops on an error has changed nothing.
 
 1. **Repository.** `git rev-parse --show-toplevel` through `GitRunner` (Spec 011 §9). Not a repository: XPD017, exit 2.
-2. **Config.** `.xping.yml` from the working tree, if there is one, through Spec 005's loader. Invalid: XPD009, exit 2 (the codemod would stop on it later, after files were written). Its `history.ref` names the branch in the setup steps (§10).
+2. **Config.** `.xping.yml` from the working tree, if there is one, through Spec 005's loader. Invalid: XPD009, exit 2 (the codemod would stop on it later, after files were written). Its `history.ref` names the branch in the templates and setup steps (§7, §10), so it gets the `--default-branch` character rule (§3, §7.6) too. Spec 005 allows more (`'`, `#`, non-ASCII); such a ref is XPD064 (`historyRef`, "history.ref has characters init can't write into a pipeline file; rename it or write the files by hand"), exit 2.
 3. **Detect.** Provider (§5.1), default branch (§5.2), test command and toolchain (§5.3). Anything unknown: XPD064 naming the option to pass, exit 2. Every unknown is reported, not only the first.
 4. **Render.** Every file of §7–§9.2 in memory, from the templates (§7.6).
 5. **Compare.** Each rendered file against the disk (§6).
@@ -88,9 +88,9 @@ Needed on GitHub and Azure DevOps, whose triggers name the branch. GitLab templa
 | exactly one `*.sln` or `*.slnx` otherwise | `dotnet test <file> --logger trx` |
 | no solution, exactly one `*.csproj` | as above, with the project (`--project <file>` under MTP) |
 
-The command must write result files: `capture` imports the first run from them (Spec 080), and nothing else would. Under MTP, `--report-trx` exists only with `Microsoft.Testing.Extensions.TrxReport` (Spec 081 §5): MSTest's SDK brings it, xUnit v3 doesn't. "Referenced" means `git grep` finds `Microsoft.Testing.Extensions.TrxReport` or `MSTest.Sdk` in a tracked `*.csproj`, `Directory.Packages.props` or `Directory.Build.props`. Not found: XPD064 (`testCommand`, "MTP without the TRX extension; add Microsoft.Testing.Extensions.TrxReport or pass --test-command").
+The command must write result files: `capture` imports the first run from them (Spec 080), and nothing else would. Under MTP, `--report-trx` exists only with `Microsoft.Testing.Extensions.TrxReport` (Spec 081 §5): MSTest's SDK brings it, xUnit v3 doesn't. "Referenced" means every test project has it, since under MTP each test app rejects an option it doesn't know. A test project is a `*.csproj` whose text names `xunit.v3`, `xunit`, `MSTest`, `NUnit` or `TUnit` (`git grep --untracked`, as Spec 042 §7.2, so uncommitted projects count). Each must name `Microsoft.Testing.Extensions.TrxReport` or `MSTest.Sdk` itself, or a `Directory.Build.props` in its folder or above must (`Directory.Packages.props` only sets versions and doesn't count). Not found: XPD064 (`testCommand`, "MTP without the TRX extension; add Microsoft.Testing.Extensions.TrxReport or pass --test-command").
 
-A root `global.json` with `sdk.version` sets the toolchain step: `actions/setup-dotnet` with `global-json-file`, `UseDotNet@2` with `useGlobalJson`, GitLab's `mcr.microsoft.com/dotnet/sdk:<major>.<minor>` from that version. Without `sdk.version` (no `global.json`, or one with only `test` or `msbuild-sdks`), the hosted image's SDK is used on GitHub and Azure DevOps, and `mcr.microsoft.com/dotnet/sdk:10.0` on GitLab.
+A root `global.json` with `sdk.version` sets the toolchain step: `actions/setup-dotnet` with `global-json-file`, `UseDotNet@2` with `useGlobalJson`, GitLab's `mcr.microsoft.com/dotnet/sdk:<sdk.version>`, the exact version (a `<major>.<minor>` tag follows the newest feature band, which `global.json`'s default `rollForward: latestPatch` refuses). Without `sdk.version` (no `global.json`, or one with only `test` or `msbuild-sdks`), the hosted image's SDK is used on GitHub and Azure DevOps, and `mcr.microsoft.com/dotnet/sdk:10.0` on GitLab.
 
 Anything else (several solutions, none, another language): XPD064 (`testCommand`, "no single .NET solution at the root; pass --test-command"). `global.json` is read as Spec 081 reads it (comments and trailing commas allowed).
 
@@ -139,7 +139,7 @@ Why three jobs and not one:
 - **One `check` per PR** (Spec 038 §8).
 - **`check` and `record` run when tests fail**, or history counts no failures (Spec 040 §7.2) and the PR gets no report.
 
-The artifact is downloaded into a fresh folder outside the workspace (GitHub `$RUNNER_TEMP/xping-sessions`, Azure DevOps `$(Agent.TempDirectory)/xping-sessions`; GitLab restores artifacts to their path, and its default `GIT_CLEAN_FLAGS` remove ignored leftovers). A self-hosted agent that keeps `.xping/` between runs would otherwise hand an earlier run's sessions to the fan-in (Spec 040 §7.3). `<sessions>` is the pattern for the session files of Spec 080's capture folder in that download. `TODO(spec)`: Spec 080 fixes the folder layout and the pattern; until then the templates name `.xping/capture/`. `init` passes `--results` explicitly so `check` and `record` don't depend on how `results` in `.xping.yml` and the capture folder combine (§8).
+The artifact is downloaded into a fresh folder outside the workspace (GitHub `$RUNNER_TEMP/xping-sessions`, Azure DevOps `$(Agent.TempDirectory)/xping-sessions`; GitLab restores artifacts to their path, and its default `GIT_CLEAN_FLAGS` remove ignored leftovers). A self-hosted agent that keeps `.xping/` between runs would otherwise hand an earlier run's sessions to the fan-in (Spec 040 §7.3). `<sessions>` is the pattern for the session files in that download, which differs per provider: `actions/upload-artifact` and `PublishPipelineArtifact` upload the capture folder's contents, so on GitHub and Azure DevOps the files sit at the download folder's root (`$RUNNER_TEMP/xping-sessions/**`); GitLab restores the full path (`.xping/capture/**`). `TODO(spec)`: Spec 080 fixes the folder layout and the session file names; until then the templates upload `.xping/capture/`. A template test downloads a fixture artifact layout per provider and checks the pattern matches (§14). `init` passes `--results` explicitly so `check` and `record` don't depend on how `results` in `.xping.yml` and the capture folder combine (§8).
 
 ### 7.2 GitHub
 
@@ -152,7 +152,7 @@ Details:
 
 - `permissions: {}` at the top; each job lists its own. `test`: `contents: read`. `check`: `contents: read`, `pull-requests: write` (the comment), `actions: read`. `record`: `contents: read`, `actions: read` (Spec 008 §6 job-time lookup). `compact`: `contents: read`.
 - `concurrency`: group `xping-${{ github.event.pull_request.number || github.run_id }}`, `cancel-in-progress: true`, so a new push to a PR cancels the older run (Spec 035 §17). Other events get a group of their own: GitHub drops a pending run when a newer one joins its group, even without `cancel-in-progress`, and a dropped default-branch run is a run `record` never writes.
-- `actions/checkout` keeps its defaults: credentials persisted, depth 1. `check` deepens to the merge base itself (Spec 011 §4.3), which needs those credentials.
+- `actions/checkout` at depth 1. `check` keeps the default `persist-credentials: true`: it deepens to the merge base itself (Spec 011 §4.3), which needs them. `test` sets `persist-credentials: false`, so test code can't read the job token from `.git/config` (as Azure DevOps, §7.4). `record` and `compact` set it to `false` too: they read history with their own credentials (Spec 026 §4).
 - Xping is installed with `xping-dev/action` in its install mode (Spec 056), with `version` set to the CLI's version. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - The upload step sets `include-hidden-files: true`: `actions/upload-artifact` skips hidden folders such as `.xping/` by default and would upload nothing.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
@@ -166,7 +166,7 @@ Fork PRs get a read-only token: `check` writes the step summary, no comment (Q8)
 ### 7.3 GitLab
 
 - `.gitlab/xping.yml`: jobs `xping-test`, `xping-check`, `xping-record`, `xping-compact`.
-- `.gitlab-ci.yml`: when absent, created with `include: [{ local: .gitlab/xping.yml }]` and nothing else. When present, it is not one of `init`'s files: not rendered, compared or replaced, `--force` included. The report says to add the include (§11).
+- `.gitlab-ci.yml`: when absent, created with `include: [{ local: .gitlab/xping.yml }]` and nothing else. When present and byte-equal to that render, it is `Unchanged`. Otherwise it is not one of `init`'s files: not compared as one, never replaced, `--force` included. The report says to add the include (§11), unless the file already names `.gitlab/xping.yml`.
 
 Details:
 
@@ -288,7 +288,7 @@ Printed after the files, per provider, numbered. `init` can't do them: they are 
 1. Create a project access token, role Maintainer, scope `write_repository`. Add it as the CI/CD variable `XPING_HISTORY_TOKEN`: masked, protected, environment scope `xping-history`.
 2. Protect `<history ref>`: allowed to push = the token's bot user (Premium) or Maintainers (Free), allowed to merge = no one, force push off.
 3. Settings → CI/CD → Job token permissions: turn off Git push for the job token.
-4. Create a pipeline schedule on the default branch, cron `<m> <h> * * *`, timezone UTC, variable `XPING_COMPACT` = `1`.
+4. Create a pipeline schedule on the default branch, cron `<m> <h> * * *`, timezone UTC, variable `XPING_COMPACT` = `1`. The schedule runs every job whose rules match a default-branch pipeline, not only `xping-compact`: add `- if: $XPING_COMPACT == "1"` with `when: never` first in the rules of jobs that shouldn't run nightly (deploys, the full suite).
 5. Optional, for MR notes: a project access token with scope `api` in the masked variable `XPING_GITLAB_TOKEN`, environment scope `xping-comment` (Q5). It can't be protected: MR pipelines run on unprotected branches.
 6. Settings → Merge requests: "Pipelines must succeed". It blocks a failing `xping-check`, not an MR that removes the job; for that, see 10.4.
 
@@ -336,7 +336,7 @@ Next: commit these files, then do the one-time setup.
 ```
 
 - The provider line names its source: `--provider`, `CI files`, or `origin <host>`.
-- One line per file, status first: `Created`, `Unchanged`, `Kept` (with `differs; --force replaces it` or, for `.xping.yml`, `exists; init never replaces it`), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
+- One line per file, status first: `Created`, `Unchanged`, `Kept` with its XPD065 reason: `differs; --force replaces it`, `exists; init never replaces it` (`.xping.yml`), `xping:begin/end markers broken; fix them by hand` (`markers`), `changed during the run; run init again` (`changed`), `Replaced`, `Updated`. With `--dry-run`: `Would create`, `Would replace`, `Would update`, and the setup steps still print.
 - GitLab with an existing `.gitlab-ci.yml`: a line `Add to .gitlab-ci.yml: include: [{ local: .gitlab/xping.yml }]`, and, unless its `workflow:` already selects MR pipelines, the `workflow: rules` snippet with the note that the team's test jobs need rules for MR pipelines first (§7.3).
 - With `--no-fingerprints`: `Fingerprints: skipped; run xping fingerprint add --attribute when ready.`
 - A failure after some writes lists what was written, then the error.
@@ -424,9 +424,11 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `RecordAndCheckRunWhenTestsFail` (each provider's condition) / `OnlyPullRequestRunsShareAConcurrencyGroup` (the group is `run_id` for every other event)
 - `TheRenderedConfigLoadsWithoutDiagnostics` (Spec 005's loader, each variant)
 - `TheScheduleIsStableAndNeverOnTheHour` (fixed URLs → fixed times; HTTPS, SSH, `.git`, user-info, case and every Azure DevOps form of one URL → one time; 10 000 URLs: minute ≠ 0, hour 1–5)
-- `TheUploadIncludesHiddenFiles` / `GitLabTestArtifactsAreKeptOnFailure` / `FanInJobsReadAFreshDownloadFolder` / `AzureCheckDependsOnTest` / `OnlyFanInJobsPersistCredentials` / `TheCommentTokenIsScopedToTheCheckJob`
+- `TheUploadIncludesHiddenFiles` / `GitLabTestArtifactsAreKeptOnFailure` / `FanInJobsReadAFreshDownloadFolder` / `AzureCheckDependsOnTest` / `TheCommentTokenIsScopedToTheCheckJob`
 - `AShellOperatorInTheTestCommandIsAUsageError` (`&&`, `|`, `;`, `>`, unbalanced quotes) / `MtpWithoutTheTrxExtensionIsXPD064` / `AGlobalJsonWithoutSdkVersionGetsNoToolchainStep`
-- `AnExistingGitlabCiIsNeverRenderedOrReplaced` (with `--force`)
+- `AnExistingGitlabCiIsNeverReplaced` (with `--force`) / `AGitlabCiThatIncludesXpingGetsNoHint` / `AHistoryRefWithAQuoteIsXPD064`
+- `MtpNeedsTheTrxExtensionInEveryTestProject` (one MSTest.Sdk and one xUnit v3 project: XPD064) / `UncommittedProjectsCount`
+- `TheSessionsPatternMatchesEachProvidersDownload` / `OnlyTheCheckJobPersistsCredentials`
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
 - `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds`
 - `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
@@ -476,6 +478,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Tests run twice.** `init`'s workflow runs the tests next to the team's existing test job. Teams fold the steps into their job by hand, from the docs. An edit mode that does this (parsing a team's YAML) is out of scope.
 - **Spec 010 hasn't run.** The setup steps, the GitHub token step and the GitLab environment scope are provisional (§10). If a deploy key wins, the templates change.
 - **Pins go stale.** `pins.json` is updated per release; between releases a pinned action may get a security fix. Dependabot updates the team's copy once committed.
+- **The GitLab compact schedule runs the team's default-branch jobs** too, unless they exclude `$XPING_COMPACT` (§10.2 step 4). `init` can't edit their jobs.
 - **GitLab `stage: test`** fails on a project whose `stages:` omit it; the template comment says what to change.
 - **The test command may not write TRX where `results` looks** (a custom `--results-directory` in a `.runsettings`). `capture` then finds nothing and says so (Spec 080).
 - **The GitLab install job** needs a binary that runs on the toolchain image (glibc vs musl). Spec 057 owns it.
