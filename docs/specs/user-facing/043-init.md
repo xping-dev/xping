@@ -103,7 +103,7 @@ Each file `init` writes is one of:
 | Status | When | Without `--force` | With `--force` |
 |---|---|---|---|
 | `created` | absent | written | written |
-| `unchanged` | same bytes as rendered | nothing | nothing |
+| `unchanged` | same bytes as rendered, line ends ignored | nothing | nothing |
 | `kept` | different bytes | left alone, XPD065 | replaced (pipeline files), or left alone (`.xping.yml`) |
 
 "Same bytes" ignores only line ends (CRLF equals LF: a Windows clone with `core.autocrlf=true` checks the LF files out with CRLF); nothing else: a re-run after an upgrade that changes a template reports `kept` until `--force`. That is how a team picks up new templates.
@@ -250,7 +250,7 @@ results:
 - If a test seems wrong, leave it and say why in your report.
 - Before you finish, run `xping check --local --agent` and report what it finds.
 - Never change, copy or remove a test fingerprint (`[TestFingerprint("…")]` or `// xping:fp …`). For a new test, run `xping fingerprint add <file>`; never write a fingerprint by hand.
-- Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or change the CI files that run Xping. A new suppression is shown to the reviewer as added in this change.
+- Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or remove or change the `xping` steps in CI files. A new suppression is shown to the reviewer as added in this change.
 <!-- xping:end -->
 ```
 
@@ -314,7 +314,7 @@ Printed after the files, per provider, numbered. `init` can't do them: they are 
     - Everywhere: without branch protection and the required check, any pipeline that can push may write history and a change can remove Xping's check unseen. Spec 084's verification still detects edits to history after the fact.
 - **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
-- **Coding agents**: `xping skills install` (Spec 044).
+- **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4); `init` ships in M2.
 
 ## 11. Output
 

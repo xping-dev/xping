@@ -82,7 +82,7 @@ The table is data (`targets.json` next to the skill, §11), so a format change i
 
 ### 5.2 Detection
 
-Without `--target` and `--path`, a target is picked when the repository has a file of its tool. Files are the ones git sees: tracked or untracked-not-ignored (`git ls-files -z --cached --others --exclude-standard`), as Spec 043 §5.3, so a developer's ignored local settings don't change the output.
+Without `--target` and `--path`, a target is picked when the repository has a file of its tool. Only tracked files count (`git ls-files -z --cached`): untracked files depend on each machine's ignore settings (global excludes, `info/exclude`), and the output must not. A new, uncommitted `CLAUDE.md` is then not seen; `--target` covers it.
 
 | Target | Picked when the repository has |
 |---|---|
@@ -101,7 +101,8 @@ Copilot also reads `.claude/skills/`, and some tools read both folders. A reposi
 Spec 043 §6.1 and §6.3: `created`, `unchanged`, `kept` (differs; XPD065, `differs`), `replaced` with `--force`. Every file here is wholly Xping's, so `--force` replaces any of them; nothing is appended.
 
 - **Line ends.** The comparison treats CRLF and LF as equal (Spec 043 §6.1). A Windows clone with `core.autocrlf=true` checks the LF files out with CRLF; they are still `unchanged`.
-- **Replaced files** are read again just before the move, as Spec 043 §6.3 does for appends. A file whose bytes changed since Compare is left alone (XPD065, `changed`).
+- **Replaced files** are read again just before the move (Spec 043 §6.3). A file whose bytes changed since Compare is left alone (XPD065, `changed`).
+- **Symlinks.** Inside the repository, a target file, or any folder on its path below the repository root, that is a symlink is not written through: the file is `kept` with XPD065 reason `symlink` (`a symlink; xping writes only real files in the repository`). A cloned repository can't make the command write outside it. `--path` is followed as given: the user named it.
 
 - Only the file in the table is written. Other files in `.claude/skills/xping/` or `.cursor/rules/` are left alone.
 - A CLI upgrade that changes the skill makes the file `kept` until `--force`. That is the update path, as for `init`'s templates. The skill carries no CLI version, so a release that doesn't change the text changes no file.
@@ -110,7 +111,7 @@ Spec 043 §6.1 and §6.3: `created`, `unchanged`, `kept` (differs; XPD065, `diff
 
 ### 7.1 Source
 
-One Markdown file, `Xping.Cli/Skills/skill.md`, an embedded resource. Two placeholders. `{{jsonMajor}}`: the major of `CheckResultSchema.Current` (Spec 007 §12). `{{agentsRules}}`: the rules block of §7.2, not copied into the file but read from the bullet lines of Spec 043's AGENTS.md template (`Init/Templates/common/`), so the two can't drift.
+One Markdown file, `Xping.Cli/Skills/skill.md`, an embedded resource. Two placeholders, in the body and, for `{{jsonMajor}}`, in each target's frontmatter in `targets.json`. `{{jsonMajor}}`: the major of `CheckResultSchema.Current` (Spec 007 §12). `{{agentsRules}}`: the rules block of §7.2, not copied into the file but read from the bullet lines of Spec 043's AGENTS.md template (`Init/Templates/common/`), so the two can't drift.
 
 Body text, as rendered for major 1:
 
@@ -125,7 +126,7 @@ Xping checks a change for weakened tests: removed or loosened assertions, raised
 - If a test seems wrong, leave it and say why in your report.
 - Before you finish, run `xping check --local --agent` and report what it finds.
 - Never change, copy or remove a test fingerprint (`[TestFingerprint("…")]` or `// xping:fp …`). For a new test, run `xping fingerprint add <file>`; never write a fingerprint by hand.
-- Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or change the CI files that run Xping. A new suppression is shown to the reviewer as added in this change.
+- Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or remove or change the `xping` steps in CI files. A new suppression is shown to the reviewer as added in this change.
 
 ## Run it
 
@@ -167,8 +168,8 @@ Rule IDs, evidence, fields and values you don't know are normal: newer Xping ver
 - **`warn`.** Give each in your report with one line on why your change is right, or fix it. `info` findings need nothing unless they say a test failed (XP005, below).
 - **XP005 (failing tests).** Its evidence says whether the test failed before on the default branch. A test that failed before isn't yours to fix: say so. Don't skip, retry or loosen it to get green.
 - **XPD054.** The results are older than your edits. Run the tests again, then check again.
-- **No results.** `inputs.results` is empty: Xping found no test results, so only the code was checked and failing tests weren't looked at. Say so in your report; running the tests again won't change it.
-- **XPD024.** Xping can't find the default branch. If you may use the network, run `git remote set-head origin --auto` and check again. Otherwise add `--base origin/<default branch>`, naming the repository's default branch, never another base.
+- **No results.** `inputs.results` is empty and `outcome` isn't `error`: Xping found no test results, so only the code was checked and failing tests weren't looked at. If you didn't run the tests through `xping capture` (step 1), do that and check again; otherwise say so in your report.
+- **XPD024.** Xping couldn't build the diff. Read its message. Only when it says `origin/HEAD` is not set: run `git remote set-head origin --auto` if you may use the network, or add `--base origin/<default branch>`, naming the repository's default branch, never another base. For anything else (a shallow clone, a missing commit), report the message.
 - **XPD055.** There is no local copy of the history branch, so verdicts use the diff only. Run the `git fetch` command in its message only if you may use the network.
 - **`error`.** Read the `diagnostics` with severity `error`. Fix the cause if your change made it, otherwise report it.
 - **A new test.** Run `xping fingerprint add <file>` on its file, then check again.
@@ -181,7 +182,7 @@ End your report with what Xping found: the outcome, each `warn` or `block` findi
 
 ### 7.2 Rules shared with AGENTS.md
 
-The **Rules** section is Spec 043 §9.1's block without its markers and heading, inserted from the same template (§7.1). Spec 043 §9.1 gains the fifth bullet ("Never silence Xping…", §13): an agent told only that tests mustn't be weakened can still meet the rule by suppressing the finding, and Spec 019 shows a new suppression but doesn't stop it (Spec 019 Risks).
+The **Rules** section is Spec 043 §9.1's block without its markers and heading, inserted from the same template (§7.1). Spec 043 §9.1 gains the fifth bullet ("Never silence Xping…", §13): an agent told only that tests mustn't be weakened can still meet the rule by suppressing the finding, and Spec 019 shows a new suppression but doesn't stop it (Spec 019 Risks). It names the `xping` steps, not whole CI files: in `init`'s layout the test job is the team's own, and agents may edit it. An agent that follows only AGENTS.md runs `check --local --agent` with text output; Spec 034 §6.2 leaves out the `To suppress:` hints on agent runs, so the text doesn't suggest what the rule forbids (§13).
 
 ### 7.3 Fields
 
@@ -241,7 +242,7 @@ Precedence as Spec 043 §12.1. No new code.
 |---|---|---|---|
 | XPD066 | `SkillTargetUnknown` | error | No `--target`, no `--path`, and no agent files found (§5.2). Exit 2. |
 
-Reused: XPD065, renamed from `InitFileKept` to `FileKept` (Spec 043 §12.2 updated), with its `differs` and `changed` reasons, whose text names the running command (`changed during the run; run xping skills install again`); XPD017, XPD018, XPD046. Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD065 is Spec 043's; XPD066 is the next free code.
+Reused: XPD065, renamed from `InitFileKept` to `FileKept` (Spec 043 §12.2 updated), with its `differs` and `changed` reasons and a new `symlink` reason (§6), whose text names the running command (`changed during the run; run xping skills install again`); XPD017, XPD018, XPD046. Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD065 is Spec 043's; XPD066 is the next free code.
 
 ## 11. Code (`Xping.Cli/Skills`)
 
@@ -254,7 +255,7 @@ internal sealed record TargetLayout(SkillTarget Target, string File, string Fron
 ```
 
 - `skill.md`, `targets.json` (§5.1, §5.2): embedded resources.
-- `SkillText.Render(int jsonMajor) → string`: §7.1, with `{{agentsRules}}` from Spec 043's template. Pure.
+- `SkillText.Render(TargetLayout target, int jsonMajor) → string`: the target's frontmatter and the body (§5.1, §7.1), both with the placeholders filled; `{{agentsRules}}` from Spec 043's template. Pure.
 - `SkillTargets.Detect(IReadOnlyList<string> repoFiles) → IReadOnlyList<(SkillTarget, string PickedBy)>`: §5.2. Pure.
 - `SkillsPipeline`: §4, §10. Uses Spec 043's `ComparePlan`, `PlannedFile` and `AtomicFileWriter` (`Xping.Cli/Files`). Returns the exit code; never throws except `OperationCanceledException`.
 - `SkillsReport`: §9.
@@ -272,7 +273,7 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 - `TheSkillReadsTheCurrentMajor` (the rendered body and `metadata.xping-json-major` name `CheckResultSchema.Current`'s major)
 - `TheCommandsInTheSkillParse` (`check --local --agent --format json`, `capture -- dotnet test` and `fingerprint add <file>` parse with `XpingApp`)
 - `EveryTargetGetsTheSameBody` / `FrontmatterIsValidYaml` (YamlDotNet; `name` matches `^[a-z0-9-]{1,64}$`, `description` ≤ 1024 characters, the Agent Skills limits) / `NoPlaceholderIsLeft`
-- `DetectionPicksTargetsFromFilesGitSees` (each row of §5.2) / `PathAloneDetectsNothing` / `ATargetAndAPathToTheSameFileWriteOnce` / `AGithubFolderAloneIsNotCopilot` / `NothingFoundIsXPD066` / `AnUnknownTargetIsAUsageError`
+- `DetectionPicksTargetsFromTrackedFiles` (each row of §5.2; an untracked `CLAUDE.md` doesn't count) / `PathAloneDetectsNothing` / `ATargetAndAPathToTheSameFileWriteOnce` / `AGithubFolderAloneIsNotCopilot` / `NothingFoundIsXPD066` / `AnUnknownTargetIsAUsageError`
 - `SkillsOptionsParse` (`XpingAppTests`' `skills install` rows move from not-implemented to parsing)
 
 **`Xping.Cli.IntegrationTests/Skills`** (`TempGitRepo`)
@@ -280,13 +281,15 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 - **Breakdown acceptance:** `InstallWritesTheExpectedFilesPerTarget` (golden files in `samples/skills/<target>/` for `claude`, `copilot`, `cursor`, `--path`), with the field tests above for "references only stable JSON fields".
 - `RunningTwiceChangesNothing` / `CrlfCheckoutsAreUnchanged` / `AFileChangedDuringTheRunIsKept` / `ADifferingFileIsKeptWithoutForce` / `ForceReplacesIt` / `ADryRunWritesNothing`
 - `OnlyPathNeedsNoRepository` / `NoRepositoryWithoutPathIsXPD017`
-- `OtherFilesInTheSkillFolderStay`
+- `OtherFilesInTheSkillFolderStay` / `ASymlinkedSkillFolderIsNotWrittenThrough`
 - `InstallCallsNoNetwork` (a container double: no `HttpClient` resolved)
 
 ## 13. Changes to other specs
 
 - **Spec 043 §9.1:** the AGENTS.md block gains "Never silence Xping: don't add `xping:ignore` comments, edit `.xping.yml`, or change the CI files that run Xping. A new suppression is shown to the reviewer as added in this change." The template is the single source for both files (§7.2).
 - **Spec 043 §12.2:** XPD065 renamed `FileKept`; `skills install` uses it too.
+- **Spec 043 §10.4:** the agents hint names `--target` and waits for this spec (`TODO(spec)`): `init` ships in M2, this spec in M4.
+- **Spec 034 §6.2:** no `To suppress:` hint when `policy.authorship` is `agent` (§7.2).
 - **Spec 043 §6, §13:** `ComparePlan`, `PlannedFile` and `FileStatus` move to `Xping.Cli/Files` beside `AtomicFileWriter`, shared with this spec.
 - **Pre-spec §9:** the agents row says the skills are bundled in the CLI, not fetched from `xping-dev/skills`.
 - **Work breakdown, Spec 044:** link, scope and decisions folded in; dependencies 005, 019, 042, 043 added.
