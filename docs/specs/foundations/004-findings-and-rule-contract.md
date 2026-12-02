@@ -171,7 +171,7 @@ Example (XP002):
 
 Two different things, kept apart:
 
-- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's partial-mock replacements and guessed-class signals are `medium` (Q10, Spec 031 §5), and so are XP001's level drops and loosened parameters next to a check XP001 can't see (Spec 028 §7), XP002's removed limits next to a new helper call (Spec 029 §5.2), and XP003's conditional skips and ambiguous deletions (Spec 030 §5). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
+- **`confidence`**: `high | medium`. How sure the rule is that the pattern is real, decided from the diff and results. Most findings are `high`. XP004's partial-mock replacements and guessed-class signals are `medium` (Q10, Spec 031 §5), and so are XP001's level drops and loosened parameters next to a check XP001 can't see (Spec 028 §7), XP002's removed limits next to a new helper call (Spec 029 §5.2), XP003's conditional skips and ambiguous deletions (Spec 030 §5), and XP010's changed test filters (Spec 086 §5.5). A `medium` finding never gates, so it always carries ceiling `info`; config can't raise it (Spec 005 §6.7). A locked rule's findings are `high`: XP005 is sure the test failed, and how sure the verdict is goes in `historyConfidence`.
 - **`historyConfidence`**: how much history backs the history evidence. `level`: `low | medium | high`, and `runs`, the sample size behind it. Spec 025 §7 owns the thresholds and the floor below which history isn't cited; a finding citing several history items takes the weakest. Absent when no history evidence was used. This is the "12 runs: low confidence" of pre-spec §11.9.
 
 **`ceiling`**: `info | warn`, optional. The highest level this finding may reach, set by the rule. Spec 019 takes the lower of the resolved policy level and the ceiling. A ceiling only lowers. Rules use it for signals that must never gate:
@@ -182,6 +182,7 @@ Two different things, kept apart:
 - XP001 `medium` findings: ceiling `info` (Spec 028 §7).
 - XP002 `medium` findings: ceiling `info` (Spec 029 §5.2).
 - XP003 `medium` findings: ceiling `info` (Spec 030 §5).
+- XP010 `testFilterChanged` findings (`medium`): ceiling `info`; a changed filter may run more tests or fewer (Spec 086 §5.5).
 
 A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message.
 
@@ -196,7 +197,7 @@ anchor = subject.test.key | "file:" + subject.path
 
 - **`discriminator`**: empty by default. It tells two findings of one rule on one anchor apart, and it is stored on the finding so the ID can be checked. It must not contain line numbers, columns or anything else that moves when unrelated lines change. It has two parts, joined with `\n`:
   - The shared-key part from §4.1 (`side|path|name|n`), added by `FindingIds.ForTest` only when the key is shared.
-  - The rule's own part. XP005 uses the environment key, plus `\n` and the target when the execution has one (an execution without an `environment` uses the empty string). XP010 uses the pattern ID plus the changed line's text with whitespace collapsed. Identical lines in one file are **one** finding with one evidence item per occurrence. XP009 on a snapshot file uses nothing.
+  - The rule's own part. XP005 uses the environment key, plus `\n` and the target when the execution has one (an execution without an `environment` uses the empty string). XP010 uses the pattern ID (its evidence kind), `|`, and the changed line's text with whitespace collapsed (Spec 086 §9.1). Identical lines in one file are **one** finding with one evidence item per occurrence. XP009 on a snapshot file uses nothing.
   - Either part may be empty. With both present, the shared-key part comes first.
 - Three builders make both the discriminator and the ID. Rules don't hash by hand:
   - `FindingIds.ForTest(ruleId, TestVersion version, IReadOnlyList<TestChange> changes, string? ruleDiscriminator)`: facts findings. It looks through the distinct subject versions of `changes`, on either side, for another one with the same declaration key (§4.1).

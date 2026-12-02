@@ -315,7 +315,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Strict roots** (Spec 013 §8): a renamed local or added `?.` makes two assertions not comparable; a changed value on them is missed.
 - **Pairing guesses with several changes on one root.** Old `a`, `b` → new `c`, `d` reads as `a` → `c`, `b` → `d` in source order. Both are changes either way; only the pairing in the message may be wrong.
 - **Snapshot class guess** is a name convention. A custom Verify file name (`UseFileName`) gives a wrong or no class: grouping only, never a level.
-- **A deleted snapshot with an auto-accepting setup** (Verify's `AutoVerify` in CI) lets the next run accept any output. Not reported in v1 (§6); `AutoVerify` in CI config is an XP010 pattern candidate (Spec 086).
+- **A deleted snapshot with an auto-accepting setup** (Verify's `AutoVerify` in CI) lets the next run accept any output. Not reported in v1 (§6), and not by XP010 either: `AutoVerify` is set in test code, not in a pipeline or config file (Spec 086 §10).
 
 ## 14. Conflicts found while writing this spec
 

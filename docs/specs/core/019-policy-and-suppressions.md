@@ -53,9 +53,17 @@ public static class PolicyEngine
         IReadOnlyList<TestChange>? testChanges,   // the engine's input; null when there are no facts
         AuthorshipVerdict authorship);            // Spec 050
 
-    // §4.1. One side, one rule, one policy path. Spec 086 reuses it to compare sides.
+    // §4.1. One side, one rule, one policy path. LevelOn is Decide(…).Level.
     public static PolicyLevel LevelOn(XpingConfig side, RuleDescriptor rule, string? policyPath, bool agentRun);
+
+    // §4.1, with the entry that set the level. Spec 086 (XP010) compares sides with it.
+    public static PolicyDecision Decide(XpingConfig side, RuleDescriptor rule, string? policyPath, bool agentRun);
 }
+
+// EntryPath: the key that set Level, dotted, with list indexes: `policy.rules.XP001`,
+// `overrides[2].policy.default`, `policy.agents.categories.weakening`. Null for the catalog default and
+// for a locked rule. The overlay's entry only when it raised the level (max took it).
+public sealed record PolicyDecision(PolicyLevel Level, string? EntryPath);
 
 public sealed record PolicyResult(
     IReadOnlyList<ResolvedFinding> Findings,      // Spec 007 §5; never Off; FindingOrder
@@ -92,6 +100,7 @@ return L
 
 - The overlay is `max`, never a replacement. Spec 005 §8 refuses an overlay entry below the root, but `max` holds even for a config built in code that skipped that check: the overlay can't lower a level at run time.
 - On a run that isn't an agent run, `agents` is never read.
+- `Decide` walks the same steps and returns, with the level, the **entry path** of the last step that set it: `policy.default`, `policy.categories.<c>`, `policy.rules.<r>`, `overrides[<i>].policy.…` (the matching override's zero-based index in document order of that side's file), or `policy.agents.…` when the overlay raised the level (strictly; a tie keeps the base entry). Null when no key set it (the catalog default) and for a locked rule. `LevelOn` is `Decide(…).Level`.
 
 ### 4.2 Both sides
 
@@ -211,7 +220,7 @@ Not computed here. `CheckResults.Build` (Spec 007 §12) takes `PolicyResult.Find
 
 Table-driven: each row a config (YAML text, through `ConfigLoader.Parse`), a finding (rule, path, ceiling), an authorship and the expected level. Suppression tests build `TestChange` lists by hand (as Spec 004 §7.1 allows until Spec 017 ships); one end-to-end case reads `samples/facts/suppressed` (Spec 003 §9). Rows:
 
-- Resolution order: `CatalogDefaultApplies` / `DefaultThenCategoryThenRule` / `AnOverrideDefaultBeatsARootRule` (`legacy/**: default: info`, root `XP001: block` → `info` under `legacy/`) / `TheLastMatchingOverrideWins` / `AFindingWithoutALocationGetsTheRootPolicy` / `ABaseLocationUsesItsHeadPath` (a deleted test in a renamed file falls under the head path's override)
+- Resolution order: `CatalogDefaultApplies` / `DefaultThenCategoryThenRule` / `AnOverrideDefaultBeatsARootRule` (`legacy/**: default: info`, root `XP001: block` → `info` under `legacy/`) / `TheLastMatchingOverrideWins` / `AFindingWithoutALocationGetsTheRootPolicy` / `ABaseLocationUsesItsHeadPath` (a deleted test in a renamed file falls under the head path's override) / `DecideNamesTheDecidingEntry` (each step of §4.1, an override by index, the overlay only when it raised, null for the catalog default and a locked rule) / `LevelOnIsDecidesLevel`
 - Agents: `TheOverlayRaisesWarnToBlockOnAnAgentRun` / `HumanAndUnknownGetTheBasePolicy` / `TheOverlayNeverLowers` (a config built in code with an overlay below the root: `max` keeps the root) / `TheOverlayAppliesAfterOverrides` / `AnOverlayThatLowersIsAConfigError` (through `ConfigLoader.Parse`: exit 2, Spec 005 §8; this spec never sees the file)
 - Sides: `TheStricterSideWins` (head lowers XP001 to `info`, base `block` → `block`; head raises to `block`, base `warn` → `block`) / `EachSideAppliesItsOwnOverlay` / `OneSideWhenBothAreTheSameFile`
 - Ceiling and off: `ACeilingCapsTheResolvedLevel` (XP004 `medium`, policy `block` → `info`) / `OffFindingsAreDropped` (in neither list)
