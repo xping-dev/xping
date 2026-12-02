@@ -143,7 +143,7 @@ The artifact is downloaded into a fresh folder outside the workspace (GitHub `$R
 
 ### 7.2 GitHub
 
-Two new files:
+Two new files (three from Spec 051's phase 3, below):
 
 - `.github/workflows/xping.yml`: `on: pull_request`, `merge_group`, `push` to the default branch. Jobs `test`, `check` (`name: xping check`), `record`.
 - `.github/workflows/xping-compact.yml`: `on: schedule` (§7.5) and `workflow_dispatch`. Job `compact`.

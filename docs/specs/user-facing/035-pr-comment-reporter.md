@@ -239,7 +239,7 @@ Counts in the title and the summary line always count everything, capped or not.
 
 ### 8.3 Truncation
 
-The body is built in order. The **frame** always goes in: marker, title, summary, header, check notes, suppressions added in this change, footer, plus a 400-unit reserve for the truncation note and the closing `</details>` of a collapsed section. The frame is bounded: every string is cut at 200 units (§2) and its lists are capped (10 notes, 5 signals, 5 added suppressions), so even escaped at the worst rate (`&` → `&amp;` and a joiner, 6×) it stays under 40 000 units. Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
+The body is built in order. The **frame** always goes in: marker, title, summary, header, the relay notice when there is one (Spec 051 §6), check notes, suppressions added in this change, footer, plus a 400-unit reserve for the truncation note and the closing `</details>` of a collapsed section. The frame is bounded: every string is cut at 200 units (§2) and its lists are capped (10 notes, 5 signals, 5 added suppressions), so even escaped at the worst rate (`&` → `&amp;` and a joiner, 6×) it stays under 40 000 units (40 250 with Spec 051's relay notice). Then each finding block is added while it fits. The first finding that doesn't fit stops the body: nothing after it is added, so a later small finding never jumps ahead of a larger one, and the order stays the reviewer's priority order.
 
 When anything was left out, one line goes before the footer:
 
