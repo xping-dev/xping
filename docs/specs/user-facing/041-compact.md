@@ -237,6 +237,7 @@ internal static class WriteRefusals
     public static Diagnostic For(CapabilityReason reason, ProviderContext context, string command);
     public static Diagnostic NoRemote(string reason);
     public static Diagnostic NewerHistory(string historyRef, string command);
+    public static Diagnostic InvalidMeta(string historyRef, string command);   // record only; compact leaves it to verification
     public static Diagnostic NotHistory(string historyRef, string command);
     public static Diagnostic? For(HistoryStoreException exception, string historyRef, string command);   // null: transient
 }
