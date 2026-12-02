@@ -196,7 +196,7 @@ A local, a test parameter or a used member (§5.3) **named** `sut`, `subject` or
 
 - its declared type is `var`, `Mock<…>` or `Fake<…>`;
 - its initializer is already a construction (`via: new` or `factory`) or a mock: that fact wins;
-- its initializer traces (§8.2) to a mock's `wrapper` or `handle` (`IFeeCalculator sut = mock.Object;`): it is the mock;
+- its initializer traces (§8.2) to a mock's `wrapper` or `handle` (`IFeeCalculator sut = mock.Object;`), or §5.1/§5.3 make it a mock holder wherever the mock is assigned (`_sut = Substitute.For<IFeeCalculator>();` in the test): it is the mock;
 - it is a test parameter whose declared type's last name is an interface name: AutoFixture's auto-mocking fills it with a mock, as §7.2 says.
 
 The name is the author saying "this is the real object under test", so `private readonly IFeeCalculator _sut;` set in a constructor counts. It is the one case where a value set outside the test is trusted, and only by name.
@@ -220,13 +220,14 @@ The trace gives each expression one **state**; the first row that applies decide
 | Expression | State |
 |---|---|
 | A constant (Spec 013 §7.3, `ConstantValues`) | `literal` |
-| A name: a holder of a mock (§5.1, §5.3) | `wrapper(m)` or `handle(m)`, by the row's `handle`; `m` is the mock's `variable` |
-| A name: a holder of a construction (§7, so a `declared` one too) | `real` |
+| A name: a type declared in this file (a builder, a nested fake) | `static` |
+| A name: a holder of a mock (§5.1, §5.3) that is written only once (a local: by its declaration or one assignment, never again; a member: as §5.3 says) | `wrapper(m)` or `handle(m)`, by the row's `handle`; `m` is the mock's `variable` |
+| A name: a holder of a construction (§7, so a `declared` one too), written only once in the same sense | `real` |
 | A name: a local with an initializer, never written again (Spec 013 §7.3), or a `using` variable | its initializer's state |
 | A name: a `foreach` variable | the collection's state |
 | A name: a pattern variable (`x is Foo f`) | the tested expression's state |
 | A name: a deconstructed local (`var (a, b) = e`) | `e`'s state; for a tuple literal, the matching element's |
-| A name: anything else found by lookup (a local written again, an `out var`, a `catch` variable, a lambda parameter, a test parameter that holds no construction or mock, any other member) | `unknown` |
+| A name: anything else found by lookup (a holder or local written again, an `out var`, a `catch` variable, a lambda parameter, a test parameter that holds no construction or mock, any other member) | `unknown` |
 | A name not found in this file | `static`: a type, or a member declared in another file |
 | `w.Object` / `w.FakedObject` with `w` in state `wrapper(m)` | `handle(m)` |
 | `Mock.Get(h)` (Moq in play) with `h` in state `handle(m)` | `wrapper(m)` |
@@ -245,7 +246,7 @@ The trace gives each expression one **state**; the first row that applies decide
 
 `literal` comes only from the first row, so it agrees with Spec 013's trivial level (§7.3 there). A constant reached through a `foreach`, pattern or deconstruction row (`var (a, b) = (1, 2)`, `foreach (var c in "abc")`) is `unknown`: Spec 013 doesn't call such a name constant.
 
-A setup counts wherever it is in the test or a followed helper, before or after the call: either way the value never came from real code. A name may lead through at most 8 names (Spec 014 §5.2's limit); a cycle or a ninth name is `unknown`.
+Only a setup that **configures a return** counts: its row (or link) has a `returns` index or `many`, whatever the fact's `returns` field shows (`Returns(x => …)` counts; `Throws`, `Callback`, `When(…).Do(…)`, `Invokes`, `DoesNothing` don't, since on a partial mock the real member may still run). For a full mock, such a setup counts wherever it is in the test or a followed helper: a full mock never runs real code. For a partial mock, it counts only when it starts before the traced member access or call in source order: before the setup, the real member ran. A name may lead through at most 8 names (Spec 014 §5.2's limit); a cycle or a ninth name is `unknown`.
 
 ### 8.3 From a state to a fact
 
@@ -256,7 +257,7 @@ A setup counts wherever it is in the test or a followed helper, before or after 
 | `real` | `{ kind: realCall }` |
 | `static`, `unknown`, `wrapper(m)`, `handle(m)` | `{ kind: unknown }` |
 
-`realCall` means "a call or construction, and no mock the analyzer can see is involved". A base-class mock from another file reads as `static`, so calls on it read `realCall`. No rule fires on `realCall` (Spec 031 reads only `mockReturn`), so the error is safe. A static member read without a call (`Sandbox.RatesAge`) stays `unknown`: no code was seen to run.
+`realCall` means "a call or construction whose value isn't traced to a mock's handle or setup". A mock passed in as a dependency (`new FeeCalculator(repo.Object)`) doesn't count: the value still comes from the real class. A base-class mock from another file reads as `static`, so calls on it read `realCall`. No rule fires on `realCall` (Spec 031 reads only `mockReturn`), so the error is safe. A static member read without a call (`Sandbox.RatesAge`) stays `unknown`: no code was seen to run.
 
 ### 8.4 Examples
 
@@ -284,7 +285,7 @@ Candidates are grouped by type text without generic arguments (`Repository<Order
 
 ### 9.2 Name
 
-The test's declaring class, or the nearest enclosing class, whose name ends with `Tests`, `Test`, `Specs`, `Spec`, `Should` or `Fixture` (ordinal, longest first) gives the name `N`: the class name without the suffix (`FeeCalculatorTests` → `FeeCalculator`). No name when `N` is empty, when that class is generic (`PriceRuleTests<TRule>` names a family; the class under test is its type argument), or when neither `N` nor `I` + `N` is a token of the test's body (Spec 012 §8.2 tokens, so a local named `N` doesn't count): `SiteTests` with no `Site` in its body names nothing.
+The test's declaring class, or the nearest enclosing class, whose name ends with `Tests`, `Test`, `Specs`, `Spec`, `Should` or `Fixture` (ordinal, longest first) gives the name `N`: the class name without the suffix (`FeeCalculatorTests` → `FeeCalculator`). No name when `N` is empty, when that class is generic (`PriceRuleTests<TRule>` names a family; the class under test is its type argument), or when neither `N` nor `I` + `N` is a token of the test's body (Spec 012 §8.2 tokens, so a local named `N` doesn't count) or of the declared type of a member or parameter the test uses (§5.3, §7.3; `private readonly IFeeCalculator _sut;`): `SiteTests` with no `Site` in its body names nothing.
 
 `N` gets the `name` signal on every candidate whose type matches it by `TypeNames.Matches` (§9.5) after `WithoutTypeArguments`, so a `declared` `IFeeCalculator _sut` in `FeeCalculatorTests` gets it. When none does, `N` is a candidate of its own.
 
@@ -346,18 +347,19 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | `autofixture` | `Create<T>`, `Freeze<T>`, `Build<T>()…Create()`, `Create<Mock<T>>`, `Freeze<Mock<T>>`, `Create<IFoo>` (nothing), `CreateMany<T>` (nothing), a `Setup` on a frozen `Mock<T>` (a Moq setup), the same calls without `using AutoFixture` (nothing). |
 | `constructions` | `new` with arguments and an initializer, nested (no variable), target-typed with and without a written type; arrays, anonymous objects, `with` (nothing); a mock creation (a mock, not a construction); `declared` for a local, a parameter and a field named `sut`, `_sut`, `Subject`, `systemUnderTest`; `var sut = CreateSut();` (nothing); `IFoo sut = mock.Object;` and an `IFoo sut` test parameter (nothing). |
 | `members` | A `Mock<T>` field assigned in the constructor; a field with a `Substitute.For` initializer; one also assigned in a method (not a mock); a construction initializer; a member of a same-file base; a `Mock<T>` test parameter (AutoFixture `[Frozen]`); a member the test doesn't use (not listed). |
-| `value-origin` | Every row of §8.2 and each example of §8.4: literal and constant local; a mock return through zero, one and two locals; `var h = m.Object;` then `h.M()`; a property setup; `Mock.Of`; a full and a partial mock without a setup for the member (`unknown`); a property and a method on a mock return; a static call and a static property; a construction asserted itself; `foreach`, a pattern variable, deconstruction, `out var`; a local written again; a constant through deconstruction, `foreach` and a pattern (`unknown`); a ninth name; a test parameter; arithmetic; a helper with substitution; a setup in a same-file helper; a count subject; `throws` and `calls` assertions (no `valueOrigin`). |
+| `value-origin` | Every row of §8.2 and each example of §8.4: literal and constant local; a mock return through zero, one and two locals; `var h = m.Object;` then `h.M()`; a property setup; `Mock.Of`; a full and a partial mock without a setup for the member (`unknown`); a property and a method on a mock return; a static call and a static property; a construction asserted itself; `foreach`, a pattern variable, deconstruction, `out var`; a local written again; a mock local reassigned to a real object (`unknown`); a partial mock set up after the call (`unknown`) and before it (`mockReturn`); `When(…).Do(…)` and `Throws` setups (`unknown`); a same-file type's static call; a constant through deconstruction, `foreach` and a pattern (`unknown`); a ninth name; a test parameter; arithmetic; a helper with substitution; a setup in a same-file helper; a count subject; `throws` and `calls` assertions (no `valueOrigin`). |
 | `class-under-test` | Each row of §9.4's table; every suffix; a nested test class; a generic test class; a name not in the body; a construction alone (no guess); a tie (no guess); a tie broken by the name; a type parameter; the fallback acting call; a static acting call (no signal). |
 | `imports` | Moq and NSubstitute without their `using` (nothing); a `using` of a sub-namespace; FakeItEasy without one (read). |
 | `negative` | The breakdown's negative cases: `FeeCalculatorTests` mocking `IFeeCalculatorRepository` (a mock, no type match with the guessed `FeeCalculator`); a mocked dependency of a real `FeeCalculator` (`realCall`, high guess); a partial mock of the class (`partial: true`, medium guess). |
 
 ### 11.2 Spec 003's facts (`samples/facts/`)
 
-Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `mocks`, `constructions`, `classUnderTest` and each assertion's `valueOrigin` equal the fixture's. Problem 2 (`problem2-hollowed`) is the acceptance case: the old test has a `FeeCalculator` construction and `realCall` origins; the new one has `Mock<IFeeCalculator>` and `fee` traced to its setup. The hand-written fixtures differ from this spec in four places, corrected in phase 2 (§17; none changes a field's meaning, so `factsVersion` stays):
+Golden output for the fields this spec owns: for every C# fixture side, the analyzer's `mocks`, `constructions`, `classUnderTest` and each assertion's `valueOrigin` equal the fixture's. Problem 2 (`problem2-hollowed`) is the acceptance case: the old test has a `FeeCalculator` construction and `realCall` origins; the new one has `Mock<IFeeCalculator>` and `fee` traced to its setup. The hand-written fixtures differ from this spec in five places, corrected in phase 2 (§17; none changes a field's meaning, so `factsVersion` stays):
 
 - `catalog`, `PriceRuleRegistryTests.Find_KnownName_ReturnsTheRule`: `rule` comes from `registry.Find(…)` on the factory-built `registry`, an acting call (§9.3). The guess becomes `high` with `name`, `construction`, `actingCall`.
 - `catalog`, `Default_HasRules`: `Assert.NotEmpty(PriceRuleRegistry.Default.Rules)` has a `count` subject and gains `valueOrigin: unknown` (a static property, §8.2).
 - `disabled` (old side, all three tests) and `not-analyzed` (old side): `Receipt.For(…)` and `TaxTable.Default` name the class in the body, so each test gains `classUnderTest` `Receipt` / `TaxTable`, `low`, from `name` (§9.2), as `Default_HasRules` already has.
+- `problem1-timeout` (both sides): `using var cts = new CancellationTokenSource(…)` is a construction (§7.1: the list is not filtered), so each side gains `CancellationTokenSource`, variable `cts`, `via: new`. The guess is unchanged (a construction alone).
 - `catalog`: a new `ParameterTests` test with a `_sut` field gives a `via: declared` construction, so every closed enum value keeps a fixture (Spec 003 §9).
 
 ## 12. Tests (`Xping.Analyzers.CSharp.Tests`)
@@ -428,7 +430,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 - **Spec 003 §3.5 had no `via` for `_sut`**, which the breakdown names and which is usually a field. New closed value `declared` (§7.3); Spec 003 §3.5 updated.
 - **Spec 003 §3.4 and §3.5 said "the test creates"**. Mocks and constructions held in members the test uses count too (§5.3, §7.3); Spec 003 updated.
 - **Spec 003 didn't say which assertions get a `valueOrigin`.** Every one with a `value` or `count` subject; none for `throws`, `calls` or no subject (§8.1). Spec 003 §3.3 updated, and one `catalog` assertion corrected (§11.2).
-- **The hand-written class-under-test guesses disagreed with each other**: `Default_HasRules` guesses from the name alone, `ReceiptTests` and `TaxTableTests` don't, and `Find_KnownName_ReturnsTheRule` skips an acting call. One rule (§9), four fixture corrections (§11.2).
+- **The hand-written class-under-test guesses disagreed with each other**: `Default_HasRules` guesses from the name alone, `ReceiptTests` and `TaxTableTests` don't, and `Find_KnownName_ReturnsTheRule` skips an acting call. One rule (§9), fixture corrections in §11.2.
 - **Dependencies.** The breakdown listed 003, 012, 013, 009. The trace reuses Spec 014's name lookup; breakdown dependencies and stream A updated (value origin needs Spec 013 merged, so it is phase 2).
 - **Nobody owned the type-matching rule** Q10 decided. It is `TypeNames` in `Xping.Core` (§9.5), so Spec 031 and the tree-sitter analyzers use the same one; breakdown's Spec 031 entry points here.
 
@@ -438,8 +440,8 @@ Built on `feat/spec-016-csharp-mocks` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Mocks and constructions | `1-mocks` | §3–§7, §10: the table and loader, creations, partial marks, setups, members and parameters, constructions (`new`, `factory`, `declared`); `ConstructionVia.Declared`, `TypeNames`; the `moq`, `nsubstitute`, `fakeiteasy`, `autofixture`, `constructions`, `members`, `imports` folders. | All but value origin, the guess and the §11.2 check. | Spec 012 |
-| 2. Value origin and guess | `2-origin` | §8, §9: the tracer through Spec 013's hook, acting calls, the guess; the `value-origin`, `class-under-test`, `negative` folders; §11.2's corrections and golden check. | The rest. | 1, Spec 013 merged into `main` |
+| 1. Mocks and constructions | `1-mocks` | §4–§7, §10 for the test's own body and declarations (no helpers): the table and loader, creations, partial marks, setups, members and parameters, constructions (`new`, `factory`, `declared`); the name part of §8.2 (lookup, written once, `.Object`, `Mock.Get`), which §4.3 and §7.3 need; `ConstructionVia.Declared`, `TypeNames`; the `moq`, `nsubstitute`, `fakeiteasy`, `autofixture`, `constructions`, `members`, `imports` folders. | All but value origin, the guess, helpers and the §11.2 check. | Spec 012 |
+| 2. Value origin and guess | `2-origin` | §3's helpers (setups and partial marks in same-file helpers, through Spec 013's `HelperResolver`); §8, §9: the rest of the tracer through Spec 013's hook, acting calls, the guess; the `value-origin`, `class-under-test`, `negative` folders; §11.2's corrections and golden check. | The rest. | 1, Spec 013 merged into `main` |
 
 Spec 014's name lookup is needed from phase 1 (members, §5.3). If Spec 014 isn't merged when phase 1 starts, phase 1 builds the lookup in a shared place and Spec 014 reuses it, as Spec 014 §18 does with Spec 013's "never written again" check. `EveryMockFolderTheSpecListsExists` checks the folders of the phases merged so far, and `EveryMockRowIsUsedByAFixture` runs over the folders that exist, so each phase is green on its own. Phase 2 carries the XP004 risk: a wrong `mockReturn` is a false finding at policy level, so review its fixtures as closely as the code.
 
