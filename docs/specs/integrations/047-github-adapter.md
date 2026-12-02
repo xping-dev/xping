@@ -36,7 +36,7 @@ One fixture per row, recorded on github.com hosted runners in Spec 010's GitHub 
 | `pr-same-repo` | `pull_request` `opened` from a branch | PR number, merge `CommitSha`, head SHA, `DiffBase`, title and body, `IsFork: false` |
 | `pr-same-repo-empty-body` | `pull_request` with no description | `body: null` reads as `Description: null` (§5.3) |
 | `pr-fork` | `pull_request` from the contributor's fork | `IsFork: true`, fork branch name |
-| `pr-fork-deleted` | fork PR closed, fork deleted, PR reopened | `head.repo: null` → `IsFork: true` |
+| `pr-fork-deleted` | fork deleted while its PR stays open, then a label added (the recorder listens to `pull_request` `types: [opened, synchronize, labeled]`) | `head.repo: null` → `IsFork: true`. If GitHub runs no workflow for it, the fixture is hand-written from `pr-fork` with `head.repo: null` and says so in a `README` line |
 | `pr-target` | `pull_request_target` from the fork | `CommitSha: null` |
 | `push-default` | `push` to `main` | default-branch run, `DefaultBranch` from `repository.default_branch` |
 | `push-branch` | `push` to another branch | `IsDefaultBranchRun: false` |
@@ -66,9 +66,9 @@ then uploads both as an artifact named after the fixture. No token is mapped int
 
 A maintainer downloads the artifacts and runs `samples/providers/github/recorder/scrub.sh <dir>`, which uses `jq` and `sed` only:
 
-- the org, repo, maintainer and contributor names → `xping-fixtures`, `context-fixtures`, `maintainer`, `contributor`, in every string (URLs included) and in `GITHUB_*` values;
+- the org, repo, maintainer and contributor names → `xping-fixtures`, `context-fixtures`, `maintainer`, `contributor`, in every string (URLs included, any case, also inside longer words such as `<login>-patch-1`) and in `GITHUB_*` values;
 - every `email` → `<login>@example.com`; `name` of a person → the login; `avatar_url`, `gravatar_id` → empty strings;
-- numeric account ids and `node_id`s of the two accounts and the org → fixed values (`1`, `2`, `3`); repository, run, job and PR ids are kept (they identify throwaway objects);
+- numeric account ids and `node_id`s of the two accounts and the org → fixed values (`1`, `2`, `3`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`); repository, run, job and PR ids are kept (they identify throwaway objects);
 - `RUNNER_NAME` kept (a hosted runner name, not a person's), `RUNNER_TEMP`, `RUNNER_TOOL_CACHE` and paths under `/home/runner` kept.
 
 SHAs are kept: they are commits of the throwaway repo.
@@ -76,7 +76,7 @@ SHAs are kept: they are commits of the throwaway repo.
 ### 3.3 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` and `event.json` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesHoldNoPersonalData`: no email outside `@example.com`, none of the real names (the test holds their SHA-256 hashes, not the names), no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7).
+- `TheFixturesHoldNoPersonalData`: no email outside `@example.com`, none of the real names or account ids (the test holds SHA-256 hashes of them, not the values, and hashes every lowercased word of the fixtures split on non-alphanumerics, so `RealLogin-patch-1` is caught), no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7).
 
 Spec 008 §13's GitHub reader tests stay; those whose case is now recorded read the recorded fixture.
 
@@ -87,7 +87,7 @@ Needs `RunId` and `RunAttempt` (else XPD021 "run id or attempt unknown", no call
 ### 4.1 Calls
 
 1. `GET /repos/{repo}/actions/runs/{runId}/attempts/{runAttempt}` → `run_started_at` = `RunStartedAt`. The attempt's own start: on a re-run, the re-run's start, not the first attempt's.
-2. `GET /repos/{repo}/actions/runs/{runId}/attempts/{runAttempt}/jobs?per_page=100&page=n`, n = 1, 2, … until the job is found, a page has fewer than 100 jobs, or 10 pages (1 000 jobs) are read.
+2. Whatever call 1 gave: `GET /repos/{repo}/actions/runs/{runId}/attempts/{runAttempt}/jobs?per_page=100&page=n`, n = 1, 2, … until the job is found, a page has fewer than 100 jobs, or 10 pages (1 000 jobs) are read.
 
 The job is the one with `status: in_progress` and `runner_name` equal to `RUNNER_NAME` (ordinal). A runner runs one job at a time, so while this process runs, exactly one job holds it (Spec 008 §6). Its `started_at` is `JobStartedAt`.
 
@@ -96,8 +96,8 @@ The job is the one with `status: in_progress` and `runner_name` equal to `RUNNER
 | Case | `RunStartedAt` | `JobStartedAt` | XPD021 |
 |---|---|---|---|
 | Both found | set | set | — |
-| Call 1 fails | `null` | not tried | the status, "`actions: read`" for 401/403 |
-| Call 2 fails | set | `null` | as above |
+| Call 1 fails | `null` | (call 2 still runs) | the status, "`actions: read`" for 401/403 |
+| Call 2 fails | (call 1's outcome) | `null` | as above |
 | No in-progress job on this runner, or `Runner.Name` unknown | set | `null` | "no running job on this runner" |
 | Two or more | set | `null` | "several running jobs on this runner" |
 | 10 pages without a match | set | `null` | "job not found in the first 1 000 jobs" |
@@ -120,16 +120,16 @@ When it runs: only when the event file lacks `repository.default_branch` and the
 
 ### 5.3 When PR text counts as filled
 
-A GitHub PR may have no description: the event's `body` is `null`. Spec 008 §6 calls a lookup only for a field "still `null`", which would call the API on every PR with an empty description. **PR text counts as filled when `Title` is set**; titles are required on all three providers, so a `null` description next to a title is an empty one (Spec 008 §6, updated). On GitHub the event file always has the title, so the PR text lookup runs only on a `workflow_run` whose PR came from §6, and only if a command asks for it (none does in v1).
+A GitHub PR may have no description: the event's `body` is `null`. Spec 008 §6 calls a lookup only for a field "still `null`", which would call the API on every PR with an empty description. **PR text counts as filled when `Title` is set**; titles are required on all three providers, so a `null` description next to a title is an empty one (Spec 008 §6, updated). On GitHub the `pull_request`, `pull_request_target` events always have the title. A `workflow_run`'s PR never does: `workflow_run.pull_requests[]` holds number, head and base only, and a PR from §6 has none either. So the PR text lookup runs only on `workflow_run`, and only when a command asks for it. None does in v1: `comment` asks for `PullRequestOfRun` only (Spec 008 §6).
 
 ## 6. The PR of a fork `workflow_run` (`GetPullRequestOfRunAsync`)
 
-GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read` (and `contents: read` for call 1, which every Xping job has).
+GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Runs only when `PullRequest` is still `null` and `TriggeringRun.IsFork` is not `false` (a fork or unknown): a same-repo PR is already in the payload, and a push-triggered run has no PR to find, so neither makes a call or an XPD021 (Spec 008 §6, updated). Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read` (and `contents: read` for call 1, which every Xping job has).
 
 ### 6.1 Calls
 
 1. `GET /repos/{repo}/commits/{headSha}/pulls?per_page=100`.
-2. When call 1 matches nothing: `GET /repos/{repo}/pulls?state=open&sort=updated&direction=desc&per_page=100&page=n`, n = 1 to 3.
+2. When call 1 matches nothing, or fails with 404 or 422 (GitHub answers "No commit found for SHA" for a commit it doesn't index in the base repository): `GET /repos/{repo}/pulls?state=open&sort=updated&direction=desc&per_page=100&page=n`, n = 1 to 3.
 
 Only `{repo}` and the hex SHA enter a URL. The head branch and the head repository's name come from the fork author and are never sent (Spec 008 §4.4); they are only compared.
 
@@ -150,7 +150,7 @@ Exactly one match → `PullRequestRef(Number, BaseBranch: base.ref, HeadBranch: 
 | One match | the PR | — |
 | None (the PR was closed, or got a new push after this run: its head moved on) | `null` | "no open pull request has this head" |
 | Several (two open PRs from one fork commit) | `null` | "several pull requests have this head" |
-| A call fails | `null` | the status; "`pull-requests: read`" for 401/403 |
+| Call 2 fails, or call 1 fails with anything but 404 or 422 | `null` | the status; "`pull-requests: read`" for 401/403 |
 
 A stale head finds nothing on purpose: the run for the newer head comments instead.
 
@@ -159,7 +159,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 `GitHubProviderApi(ProviderContext context, VcsCredential? token, HttpClient http, TimeProvider time)`, internal, built by `GitHubAdapter.CreateApi` from `ProviderSecrets.Api`. `IsSupported` is `true`. Without a token every lookup returns "no token" without a call or an XPD021; Spec 008 §5's `ApiLookups: NoToken` already says why.
 
 - Every request goes through `GitHubApi.Request` (shared with Spec 035's comment client): `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Authorization: Bearer <token>`, and **`User-Agent: xping/<informational version>`**. GitHub refuses API requests without a `User-Agent`; the dashboard set it on its named client, which Spec 035 removes. The value names the product only.
-- Spec 008 §6's `HttpClient`: 10 s per call. **Redirects are not followed**: the CLI builds its one handler with `AllowAutoRedirect = false`, so a `3xx` is a failure ("unexpected redirect") and no other host is ever called (AGENTS.md hard rule; Spec 008 §6, updated). This covers Spec 035's comment client too.
+- Spec 008 §6's `HttpClient`: 10 s per call. **Redirects are not followed**: the CLI builds the handler of the API client (the one `IProviderApi` and Spec 035's comment clients get) with `AllowAutoRedirect = false`, so a `3xx` is a failure ("unexpected redirect") and no other host is ever called (AGENTS.md hard rule; Spec 008 §6, updated). Artifact downloads (Specs 055, 082) redirect to the provider's blob storage by design; they get their own client and decide their redirect rule there (§16).
 - Retries as Spec 035 §9.3, which every lookup is safe for (all are `GET`s): one retry on 429, 5xx or GitHub's rate-limit 403 (`GitHubApi.RateLimitAsync`), after `Retry-After` or `X-RateLimit-Reset`, else 1 s; a wait over 10 s is not waited and is XPD021 "rate limited". The wait goes through `time`.
 - A response body over 8 MiB is not parsed (XPD021 "response too large"). Bodies are parsed with `System.Text.Json`, unknown properties ignored, a wrong type read as absent.
 - The verbose log gets one line per call: method, path without query, status, milliseconds. Never a header or a body.
@@ -167,7 +167,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 
 ## 8. Recorded API responses
 
-`samples/providers/github/api/<name>.json`: `{ "request": "GET /repos/...", "status": 200, "headers": { … }, "body": … }`, recorded with `curl` in the same test repo jobs as §3.1 and scrubbed by `scrub.sh`. A fake `HttpMessageHandler` in `Xping.Providers.GitHub.Tests` serves them by method and path, and fails the test on any request it has no file for.
+`samples/providers/github/api/<name>.json`: `{ "request": "GET /repos/...", "status": 200, "headers": { … }, "body": … }`, recorded with `curl -sS -D` by a second workflow in the test repo, `record-api.yml`, and scrubbed by `scrub.sh`. Its jobs never dump env: the token is mapped into the `curl` step only (`env: GH_TOKEN: ${{ github.token }}`), and only response headers and bodies are saved. One job per permission set: `actions: read` + `pull-requests: write` for the successful responses (it runs while a PR from §3.1 is open and while the run is in progress, for `jobs-page-1`); `permissions: {}` for `jobs-forbidden`; `pull-requests: read` only for `comment-forbidden`. `user-forbidden` comes from any of them. A fake `HttpMessageHandler` in `Xping.Providers.GitHub.Tests` serves them by method and path, and fails the test on any request it has no file for.
 
 | Name | Used by |
 |---|---|
@@ -210,22 +210,32 @@ public sealed class GitHubAdapter : ICiProviderAdapter
 }
 ```
 
-`CreateApi`'s signature is Spec 008 §8's. `TimeProvider` comes from the adapter's constructor (`TimeProvider.System` by default), as Spec 035's `CreateCommentClient` takes it.
+`CreateApi`'s signature is Spec 008 §8's, which has no clock, so `GitHubAdapter` takes a `TimeProvider` in its constructor (`TimeProvider.System` by default) for it. Spec 035's `CreateCommentClient(HttpClient, TimeProvider)` keeps its parameter; the CLI passes the same instance to both.
+
+```csharp
+// Xping.Providers.Abstractions (Spec 008 §6 names ApiLookup<T> without a shape; this is it)
+public sealed record ApiLookup<T>(T? Value, ApiLookupStatus Status, IReadOnlyList<LookupGap> Gaps);
+public enum ApiLookupStatus { Found, Partial, NotFound, Failed, NoToken, NotSupported }
+public sealed record LookupGap(string Field, int? HttpStatus, string Reason, string? Permission);
+public sealed record RunTimes(DateTimeOffset? RunStartedAt, DateTimeOffset? JobStartedAt);
+```
+
+`Gaps` has one entry per field the lookup covers and left `null`; `CompleteAsync` turns each into one XPD021 (field, status, reason, permission). `NoToken` and `NotSupported` have no gaps and give no diagnostic.
 
 ## 11. Tests
 
 `Xping.Providers.GitHub.Tests/Api` (the fake handler of §8, a fake `TimeProvider`):
 
-- Run times: `TheRunStartIsThisAttempts` / `TheJobIsTheRunningOneOnThisRunner` / `JobsArePagedUntilTheJobIsFound` / `PagingStopsAtTenPages` / `NoRunningJobOnThisRunnerLeavesTheJobStartNull` / `TwoRunningJobsOnOneRunnerAreAmbiguous` / `AForbiddenJobsCallNamesActionsRead` / `AFailedJobsCallKeepsTheRunStart` / `AnUnparseableTimestampReadsAsNull`
+- Run times: `TheRunStartIsThisAttempts` / `TheJobIsTheRunningOneOnThisRunner` / `JobsArePagedUntilTheJobIsFound` / `PagingStopsAtTenPages` / `NoRunningJobOnThisRunnerLeavesTheJobStartNull` / `TwoRunningJobsOnOneRunnerAreAmbiguous` / `AForbiddenJobsCallNamesActionsRead` / `AFailedJobsCallKeepsTheRunStart` / `AFailedRunCallStillReadsTheJobStart` / `AnUnparseableTimestampReadsAsNull`
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `ARefsHeadsDefaultBranchIsStripped` / `PullRequestTextComesFromThePull`
-- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
+- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `TheOpenListIsTriedWhenTheCommitIsUnknown` (422 and 404) / `AForbiddenCommitCallFailsTheLookup` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
 - Requests: `EveryRequestCarriesTheGitHubHeaders` (incl. `User-Agent`) / `OnlyTheApiUrlIsCalled` (GHES `https://ghes.example/api/v3` keeps `/api/v3`) / `ARedirectIsAFailure` / `OneRetryOn5xxAndRateLimits` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `TheTokenIsNeverInADiagnostic`
 
 `Xping.Providers.GitHub.Tests/Context`: §3.3.
 
 `Xping.Providers.Abstractions.Tests`:
 
-- `ATitleMeansThePullRequestTextIsFilled` (a PR with a title and `null` description makes no lookup) / `APartialLookupWarnsOncePerMissingField`
+- `ATitleMeansThePullRequestTextIsFilled` (a PR with a title and `null` description makes no lookup) / `APartialLookupWarnsOncePerMissingField` / `ASameRepoOrPushWorkflowRunMakesNoPullRequestLookup`
 
 `Xping.Cli.Tests`:
 
@@ -238,8 +248,8 @@ No test touches the network; recorded files only (AGENTS.md).
 | Where | Change |
 |---|---|
 | `Xping.Providers.GitHub` | `GitHubProviderApi`; `GitHubAdapter.CreateApi` returns it; `GitHubApi.Request` adds `User-Agent`. |
-| `Xping.Providers.Abstractions` | `ProviderContextLookups.CompleteAsync`: PR text filled by a title (§5.3); a partial lookup's per-field reasons (§4.2). |
-| `Xping.Cli/Hosting` | The one `HttpClient` gets a `SocketsHttpHandler` with `AllowAutoRedirect = false` (§7). |
+| `Xping.Providers.Abstractions` | `ApiLookup<T>`, `LookupGap`, `RunTimes` shapes (§10); `ProviderContextLookups.CompleteAsync`: PR text filled by a title (§5.3), XPD021 per gap (§4.2), `PullRequestOfRun` skipped on a non-fork run (§6). |
+| `Xping.Cli/Hosting` | The API `HttpClient` (Spec 008 §6, Spec 035 §9.3) gets a `SocketsHttpHandler` with `AllowAutoRedirect = false` (§7). |
 | `samples/providers/github/` | §3's fixtures and recorder, §8's responses; a row in `samples/README.md`. |
 | `tests/Xping.Providers.GitHub.Tests` | §11; the fake handler. |
 
@@ -261,10 +271,10 @@ No new package: `jq` and `sed` run only on a maintainer's machine, not in tests 
 | Which job is this job | The running job on `RUNNER_NAME` in this attempt's job list, as Spec 008 §6 proposed; ambiguous → `null` (§4). |
 | Run start | This attempt's `run_started_at`, not the first attempt's (§4.1). |
 | A partial run-times answer | Keep what was found; one XPD021 per missing field (§4.2). |
-| Finding a fork PR | Commit's PRs, then open PRs, matched on head SHA, head repo and base repo; exactly one or nothing (§6). |
+| Finding a fork PR | Only for a fork or unknown `workflow_run` without a PR. Commit's PRs (404/422 read as none), then open PRs, matched on head SHA, head repo and base repo; exactly one or nothing (§6). |
 | Untrusted values in requests | None: only repository, ids and SHAs (§6.1). The fork's branch name is never a query parameter, though `?head=owner:branch` would be one call. |
 | PR text with an empty description | Filled when the title is set; no call (§5.3). |
-| Redirects | Not followed, CLI-wide (§7). |
+| Redirects | Not followed by the API and comment clients (§7). Artifact downloads are their specs' call. |
 | `User-Agent` | `xping/<version>`, required by GitHub (§7). |
 | History push credentials (breakdown) | Not here: Spec 026 builds `HistoryRemote`, Spec 010 picks the credential. |
 | Comment client (breakdown, "exists") | Spec 035 reshapes it; this spec only records its responses (§8). |
@@ -288,6 +298,8 @@ Filled in by phase 3 (§9). Until then every check is open.
 - **The breakdown** listed "comment client (exists), history push credentials" and "check Spec 036's step summary". Spec 035 owns the client and Spec 026 `HistoryRemote`; the summary is a real-run check (§9). Scope line updated.
 - **Spec 008 §6** called a lookup for any field "still `null`", which makes a PR-text call for every GitHub PR with an empty description, and had no way for one lookup to fill part of a record. PR text now counts as filled when the title is set (§5.3), and a partial lookup warns per missing field (§4.2). Spec 008 §6 updated.
 - **Spec 008 §6** said `IProviderApi` calls only `ApiUrl` but not that redirects are refused; .NET's default handler follows them to any host. Added (§7); Spec 008 §6 updated.
+- **One shared `HttpClient` without redirects** would break artifact downloads: GitHub's `actions/artifacts/{id}/zip` and GitLab's job artifacts answer with a redirect to blob storage (Specs 055, 082). The no-redirect rule covers only the API and comment clients; those specs choose their download client, and whether a blob-storage host counts as "the CI provider's own API" under AGENTS.md is theirs to settle.
+- **Spec 008 §6** ran `PullRequestOfRun` on any `workflow_run` with a triggering head, which makes calls and an XPD021 after every push-triggered run. Now only on a fork or unknown run without a PR. Its retry rule also lacked GitHub's rate-limit 403. Spec 008 §6 updated.
 - **Spec 035's `GitHubApi.Request`** had no `User-Agent`; the dashboard's named client set it. Added here, since both clients share the helper (§7).
 
 ## 17. Implementation phases
