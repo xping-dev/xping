@@ -155,11 +155,11 @@ A file never mixes new attributes and new comments. Existing markers are never c
 ### 6.3 Text
 
 - Attribute: `[<name>("<value>")]`. One attribute list of its own, the value as the first positional argument, a single-line regular literal with no escapes. That is exactly Spec 012 §6.1's plain literal, so `git grep -F` finds it (Q12).
-- Comment: `// xping:fp <value>`, one space each side of `xping:fp` (Spec 002 §6.2).
+- Comment: `// xping:fp <value>`: one space after `//` and one after `xping:fp` (Spec 002 §6.2).
 
 ### 6.4 Place
 
-New markers go on a line of their own, indented with the anchor line's leading whitespace copied as it is (tabs stay tabs), and ended with the anchor line's own line end (`\r\n` or `\n`).
+New markers go on a line of their own, indented with the anchor line's leading whitespace copied as it is (tabs stay tabs), and ended with the anchor line's own line end (`\r\n`, `\n` or a lone `\r`).
 
 **Attribute.** The anchor is the first token after the attribute lists (a modifier or the return type). When it is the first non-whitespace on its line, the attribute goes on a new line directly above it, so it is the last attribute:
 
