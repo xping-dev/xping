@@ -21,7 +21,7 @@ Every part is specified elsewhere: provider context (008), config (005), result 
 - which failures are exit 2, and which are only a warning (§6);
 - where `record` runs so that a job's run lands once and under the right key (§7).
 
-Rules of thumb: **refuse loudly, fail softly.** A setup that can never write (a PR job, no writer credential, a protected ref) is exit 2, so a team sees it the first day instead of finding an empty history a month later. A network failure on one run is a warning: history is a sample, and a red default branch for a lost push makes teams remove `record`. **Write nothing rather than something wrong.** Any doubt about the run's identity (run id, commit, start time) refuses the whole run.
+Rules of thumb: **refuse loudly, fail softly.** A setup that can never write (a PR job, no writer credential, a protected ref) is exit 2, so a team sees it the first day instead of finding an empty history a month later. A network failure on one run is a warning: history is a sample, and a red default branch for a lost push makes teams remove `record`. **Write nothing rather than something wrong.** Any doubt about a run's identity (run id, commit, start time) refuses that run file.
 
 ## 2. Conventions
 
