@@ -102,7 +102,7 @@ Attributes on a class, a parameter or an assembly are not markers.
 `// xping:fp <value>` (Spec 002 §6.2), parsed by `FingerprintMarkers.ParseComment`. It belongs to a test when it is in the **attached comment block** of the declaration:
 
 - the leading trivia of each attribute list's `[` and of the first token after the attribute lists (a modifier or the return type);
-- walked backwards from the token: single-line comments (`//`, and `///`, which `DocumentationMode.None` makes plain comments) and whitespace are read; the walk stops at a blank line (two line ends with only whitespace between), a block comment, a preprocessor directive, disabled text or the start of the trivia.
+- walked backwards from the token: single-line comments (`//`, and `///`, which `DocumentationMode.None` makes plain comments) and whitespace are read; the walk stops at a blank line (two line ends with only whitespace between), a block comment, a preprocessor directive, disabled text or the start of the trivia. It also stops at the last line of a comment run that Spec 015 §10.2 parses as a commented-out member: that run's markers are the commented test's.
 
 So a marker separated from its test by a blank line or by code reads as no fingerprint, never as another test's. The same block holds the test's `xping:ignore` comments (§8.3).
 
