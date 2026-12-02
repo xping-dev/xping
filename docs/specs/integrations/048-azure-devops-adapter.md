@@ -1,7 +1,7 @@
 ---
 spec: "048"
 status: ready
-depends_on: ["008", "026", "035", "036", "047"]
+depends_on: ["008", "011", "024", "026", "035", "036", "047"]
 ---
 
 # Spec 048: Azure DevOps Provider Adapter
@@ -47,10 +47,10 @@ Recorded on Azure DevOps Services in a throwaway organization (`ContextFixtures`
 | `no-stages` | `ci-default`'s pipeline without `stages:` | `SYSTEM_STAGENAME=__default`, left out of `Job.Name` (Spec 024 §5.3) |
 | `matrix` | a job with `strategy: matrix` of two legs | `SYSTEM_JOBNAME` is the leg; `SYSTEM_PHASENAME` the job (Spec 024 §5.3) |
 | `parallel` | a job with `strategy: parallel: 2` | `SYSTEM_JOBPOSITIONINPHASE`, `SYSTEM_TOTALJOBSINPHASE` (undocumented) and the slice's `SYSTEM_JOBNAME`; the slice is dropped from the key |
-| `retry` | `ci-default` with its job retried after a forced failure | `SYSTEM_JOBATTEMPT=2`, a new `SYSTEM_JOBID` |
+| `retry` | `ci-default` with its job retried after a forced failure | `SYSTEM_JOBATTEMPT=2`; whether `SYSTEM_JOBID` changes from attempt 1 (§10, item 3) |
 | `windows`, `macos-arm64` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`; what an Arm64 Mac reports), `ImageOS` |
 | `self-hosted` | `ci-default` on a self-hosted agent in pool `fixture-pool` (a container agent on the maintainer's machine, removed with the organization) | candidates for `Runner.Pool` and `Runner.Type` (§3.3) |
-| `github-repo-pr` | a pipeline in the organization building a throwaway GitHub repo through a GitHub service connection, PR trigger | `BUILD_REPOSITORY_PROVIDER=GitHub` → `RepositoryOnProvider: false`; PR number from `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9) |
+| `github-repo-pr` | a pipeline in the organization building a throwaway GitHub repo through a GitHub service connection, PR trigger | `BUILD_REPOSITORY_PROVIDER=GitHub` (the same rule covers `GitHubEnterprise`, hand-written) → `RepositoryOnProvider: false`; PR number from `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9) |
 
 Each fixture is two files in `samples/providers/azure-devops/<fixture>/`: `env` (`KEY=value` lines, Spec 008 §12.2's format) and `expected.json`, the `ProviderContext` the reader must produce, written as Spec 047 §3.1 says (camelCase, absent for `null`, `Tokens` as presence only, no `Capabilities`). Matrix and parallel fixtures hold one folder per leg (`matrix-leg1`, …). These replace Spec 008's hand-written Azure DevOps fixtures. Hand-written ones stay only for what a real run can't produce: the visualstudio.com and Server collection URIs (Spec 008 §13's `TheOrgComesFromEveryCollectionUriShape`), a malformed SHA, PR id or job id.
 
@@ -66,7 +66,7 @@ then `PublishPipelineArtifact` named after the fixture and, in a matrix or paral
 
 A maintainer downloads the artifacts and runs `samples/providers/azure-devops/recorder/scrub.sh <dir>` (`jq` and `sed` only), shared in shape with Spec 047's:
 
-- organization, project, repository, fork, the GitHub owner and repo of `github-repo-pr`, maintainer and contributor names → `xping-fixtures`, `ContextFixtures`, `context-fixtures`, `context-fixtures-fork`, `maintainer`, `contributor`, in every value (URLs included, any case, also inside longer words);
+- names, each to its own placeholder: organization → `xping-fixtures`, project → `ContextFixtures`, repository → `context-fixtures`, fork → `context-fixtures-fork`, the GitHub owner and repo of `github-repo-pr` → `fixtures-owner` and `context-fixtures-gh`, maintainer → `maintainer`, contributor → `contributor` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
 - every email → `<login>@example.com` (`BUILD_REQUESTEDFOREMAIL`, `uniqueName` in responses); display names (`BUILD_REQUESTEDFOR`, `BUILD_QUEUEDBY`, `BUILD_SOURCEVERSIONAUTHOR`, `displayName`) → the login; `imageUrl` and avatar links → empty strings;
 - **every GUID** → `00000000-0000-0000-0000-<n, 12 digits>` in order of first appearance, **with one map across all env and response files of a run of the scrubber**, so `SYSTEM_JOBID` still equals its timeline record's `id` (§8). Identity ids may outlive the organization; one rule for all GUIDs is simpler than sorting them. Identity descriptors (`aad.…`, `msa.…`, `vssgp.…`) → `D_<n>` likewise;
 - the self-hosted agent: `AGENT_MACHINENAME`, `AGENT_NAME` → `agent-1`, its home directory and paths under it → `/agent`. Microsoft-hosted agent names (`Azure Pipelines 3`) and paths are kept.
@@ -143,7 +143,7 @@ Spec 047 §7 holds, with these differences:
 - Every request goes through `AzureDevOpsApi.Request`, shared with Spec 035's thread client: `Accept: application/json`, `User-Agent: xping/<informational version>` (not required by Azure DevOps; the same value as GitHub's, so an admin can tell Xping's calls apart in the audit log), and the credential in the form Spec 026 §4.2 picks: **`Bearer`** when the value has JWT form (`System.AccessToken`, an Entra token), else `Basic` with an empty user (a PAT a team mapped instead). Today's helper always sends `Basic`; the build token works that way too, but `Bearer` is the form Microsoft documents for it and the form git gets (Spec 026), so one rule covers both.
 - **The sign-in page.** Azure DevOps answers a missing, expired or wrong token with `203` and its HTML sign-in page, or with a `302` to it. Both are failures: a `203` or a `text/html` body is "the token was refused", a `3xx` is "unexpected redirect" (redirects aren't followed, Spec 047 §7). Both name the permission as 401/403 do. Spec 035's client already reads `203` this way.
 - **Retries**: one on 429 or 5xx, after `Retry-After`, else 1 s; over 10 s is not waited ("rate limited"). Azure DevOps has no rate-limit 403. Its `X-RateLimit-Remaining: 0` on a successful call is ignored here: the call went through.
-- **30 s for all lookups of one `AzureDevOpsProviderApi`**, as Spec 047 §7: at most four calls, each with the 10 s per-call timeout. The same limit as GitHub keeps one rule for both.
+- **30 s for all lookups of one `AzureDevOpsProviderApi`**, as Spec 047 §7: at most four calls (eight requests with retries), each request with the 10 s timeout; whatever the deadline cuts off is a "lookup time limit" gap. The same limit as GitHub keeps one rule for both.
 - A response over 8 MiB is not parsed (XPD021 "response too large"). A timeline of a large pipeline (hundreds of jobs and tasks) is well under it.
 - The verbose log line is Spec 047 §7's: method, path without query, status, milliseconds.
 - XPD021 permission texts: "map `SYSTEM_ACCESSTOKEN`; the build service needs \"View builds\" on the pipeline" (§4) and "… \"Read\" on the repository" (§5). Never the token, never a response body; through `MessageScrubber`.
@@ -171,10 +171,10 @@ The recordings and this spec's lookups need three things Spec 008's reader doesn
 | Change | Why |
 |---|---|
 | `ProviderContext.JobId` (`string?`): `SYSTEM_JOBID` on Azure DevOps, a GUID (any other shape reads as `null` with XPD020); `null` on GitHub and GitLab | §4.1 finds the job by it. Not stamped into the session or history: it names one attempt, and the key and paths already use `JobAttempt`. |
-| `ProviderContext.RepositoryOnProvider` (`bool`): `false` only on Azure DevOps when `BUILD_REPOSITORY_PROVIDER` isn't `TfsGit` | Spec 008 §4's note gave such builds `UnsupportedRepository` and Spec 026 §3.1 no history remote, but the context had nothing to derive them from. `Comment` and `ApiLookups` are `UnsupportedRepository` when it is `false`, checked before every other reason; `HistoryRemote` reads it. |
+| `ProviderContext.RepositoryOnProvider` (`bool`): `false` only on Azure DevOps when `BUILD_REPOSITORY_PROVIDER` isn't `TfsGit` | Spec 008 §4's note gave such builds `UnsupportedRepository` and Spec 026 §3.1 no history remote, but the context had nothing to derive them from. When it is `false`, `ApiLookups` is `UnsupportedRepository` before every other reason and `Comment` right after `NotAPullRequest`; `HistoryRemote` reads it. |
 | `PullRequest.Number`: `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` when the repository is on GitHub, else `SYSTEM_PULLREQUEST_PULLREQUESTID` | On a GitHub repo `PULLREQUESTID` is GitHub's internal id, not the number users see (Microsoft's docs; today's detector already does this). `run.pullRequest.number` would otherwise hold a number no one can find. |
 
-Spec 008 §3, §4, §5 updated in this PR. `Repository` on such a build stays `org/project/<BUILD_REPOSITORY_NAME>` (`…/owner/name` for GitHub): nothing parses it there, since every consumer checks `RepositoryOnProvider` first.
+"On GitHub" means `BUILD_REPOSITORY_PROVIDER` is `GitHub` or `GitHubEnterprise` (ignoring case), as today's detector reads it. Spec 008 §3, §4, §5 updated in this PR. `Repository` on such a build stays `org/project/<BUILD_REPOSITORY_NAME>` (`…/owner/name` for GitHub) and is stamped into `run.repository` as is; nothing splits it into project and repo, since the lookups, comments and history remote check `RepositoryOnProvider` first. `Comment` checks `NotAPullRequest` before `UnsupportedRepository`, so a push build of such a repo gets no note (Spec 038 §5.2).
 
 ## 10. Real-run checks
 
@@ -185,7 +185,7 @@ Done once in the test project after Specs 026, 035, 036 and 011 are built, with 
 | 1 | `##vso[task.uploadsummary]` on stdout (`--format text`) and on stderr (`--format json`): both attach the file; the section is named "Xping"; two `check` steps in one job give two sections; `<details>`, `<summary>` and `<sub>` render | Spec 036 §15 (the fallback: drop the HTML in the Azure DevOps dialect) |
 | 2 | A PR build with `fetchDepth: 1`: `check` deepens to the merge base by SHA from Azure Repos, and the merge commit's first parent is found (Spec 011 §4.2, §4.3) | Spec 011 §16 |
 | 3 | The job-start lookup (§4) finds the right record on a plain job, each leg of `matrix` and `parallel`, and a retried job; `SYSTEM_PIPELINESTARTTIME` and the build's `startTime` on the retry | §4 |
-| 4 | API calls: `check` on `pr` (expected 2: repository, pull request) and `record` on `ci-default` (expected 2: timeline, repository; 3 without `SYSTEM_PIPELINESTARTTIME`), and their time | Spec 038 §7.1 (`provider` stage target) |
+| 4 | Lookup calls only (Spec 035's thread client counted apart, in `posting`): `check` on `pr` (expected 2: repository, pull request) and `record` on `ci-default` (expected 2: timeline, repository; 3 without `SYSTEM_PIPELINESTARTTIME`), and their time | Spec 038 §7.1 (`provider` stage target) |
 | 5 | Spec 024 † names from the recordings: job name, matrix leg, parallel slice, `ImageOS`, `AGENT_OSARCHITECTURE` on Arm64, pool and runner type (§3.3); whether hosted agents of one run share one `AGENT_NAME` | Spec 024 §4.2, §5.3, §14 and Spec 008 §4 |
 | 6 | `pr-fork`: whether a mapped `System.AccessToken` is set, whether the lookups succeed with it, and that no thread is posted | §5.3 |
 | 7 | The PR thread: created closed, written by the build service, found and updated on a re-run; the 403 text with "Contribute to pull requests" denied | Spec 035 §9.2, §9.4 |
@@ -215,9 +215,9 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `AnEmptyRepositoryHasNoDefaultBranch` / `PullRequestTextComesFromThePullRequest` / `NoDescriptionIsAnEmptyDescription`
 - Requests: `ABuildTokenIsSentAsBearer` / `APatIsSentAsBasicWithAnEmptyUser` / `EveryRequestCarriesTheApiVersionAndUserAgent` / `OnlyTheCollectionUriIsCalled` (dev.azure.com, visualstudio.com, a Server URI with a virtual directory; a project and repository with spaces and non-ASCII escaped once) / `TheSignInPageIsARefusedToken` (203 and `text/html`) / `ARedirectIsAFailure` / `OneRetryOn429And5xx` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `LookupsStopAtTheDeadline` / `TheCallersCancellationPropagates` / `TheTokenIsNeverInADiagnostic` / `ThePullRequestOfARunIsNotSupported`
 
-`Xping.Providers.AzureDevOps.Tests/Context`: §3.4, and `TheJobIdIsReadAndShapeChecked` / `AGitHubRepoTakesThePullRequestNumber` / `AGitHubRepoIsNotOnTheProvider` / `AGitHubRepoGetsNoProviderApi`.
+`Xping.Providers.AzureDevOps.Tests/Context`: §3.4, and `TheJobIdIsReadAndShapeChecked` / `AGitHubRepoTakesThePullRequestNumber` (`GitHub` and `GitHubEnterprise`) / `AGitHubRepoIsNotOnTheProvider` / `AGitHubRepoGetsNoProviderApi`.
 
-`Xping.Providers.Abstractions.Tests`: `ARepositoryOffTheProviderIsUnsupportedFirst` (`Comment` and `ApiLookups` say `UnsupportedRepository` even without a token).
+`Xping.Providers.Abstractions.Tests`: `ARepositoryOffTheProviderIsUnsupported` (`ApiLookups` says `UnsupportedRepository` even without a token; `Comment` says it on a PR without a token, and `NotAPullRequest` on a push).
 
 No test touches the network; recorded files only (AGENTS.md).
 
