@@ -624,32 +624,41 @@ M
 ### Why separate
 Independent extractor with its own pattern catalogue; XP002 depends only on it.
 
-## Spec 015: C# Skip & Deletion Extraction
+## Spec 015: C# Skip & Disabled-Test Extraction
 
 ### Purpose
-Detect tests that stop running: skipped, ignored, conditionally skipped, commented out, deleted.
+Detect tests that stop running while they stay in the file: skipped, ignored, conditionally skipped, commented out, compiled out, test attribute removed.
 
 ### Scope
-- In: `Skip=` on xUnit, `[Ignore]`, `[Explicit]`, `Assert.Skip*`, `Assert.Inconclusive`, `#if false`, test attribute removed while method stays, method commented out; skip reason text.
-- Out: deletion as such (that's a change-set fact handled by Spec 017).
+- In: one reviewable skip table per Spec 013's model: xUnit `Skip =`, v3 `SkipWhen`/`SkipUnless`/`SkipExceptions`/`Explicit`, `Assert.Skip*`, Xunit.SkippableFact `Skip.If`; NUnit `[Ignore]` (incl. `Until`), `[Explicit]`, `[Platform]`, `Assert.Ignore`, `Assert.Inconclusive`, `Assume.That`; MSTest `[Ignore]`, condition attributes, `Assert.Inconclusive`; skips on data attributes (`InlineData`, `TestCase`, `DataRow`) as case skips; class-level skips on the declaring class; same-file helpers one level; skip reason text, verbatim.
+- In: disabled tests (Spec 003 §3.8): commented out (comment runs parsed as members), compiled out (constant-false `#if` branches), test attribute removed while the method stays (also MSTest `[TestClass]` removed).
+- Out: deletion as such (the matcher sees it, Spec 017); category exclusion (`[Trait("Category","Slow")]` + CI filter); skips in setup, constructors, fixtures or other files; early exits (`return;`, `Assert.Pass()`).
+- Detailed spec: [`core/015-csharp-skip-extraction.md`](core/015-csharp-skip-extraction.md).
 
 ### Dependencies
-003, 012.
+003, 009, 012; reasons from same-file constants reuse 014's name lookup; phase 3 (helpers): 013.
 
 ### Architectural decisions
-- Whether "category exclusion" (`[Trait("Category","Slow")]` + CI filter) counts. Proposed: out of scope v1, noted.
+- Category exclusion: out of scope in v1. The attribute alone skips nothing; the CI filter is pipeline config, which XP010 reads.
+- One `skip` per test: whole-test unconditional, then conditional, then case skips. Case skips set a new optional flag `skip.cases` (Spec 003 §3.7 updated, no version bump).
+- Conditional: by the row, a non-literal condition, or a runtime skip not reached on every run (under `if`, in a `catch`, a lambda, …). A dated NUnit ignore is conditional (no clock).
+- A disabled test carries name, fingerprint, span, suppressions and body; only XP003 reads it, paired or not (Spec 003 §3.8 updated). A disabled copy next to a live test of the same name is dropped.
+- Compiled out means constant-false under every symbol assignment, provisional with Spec 012's P4: `#if DISABLED` reads as live until Spec 009 decides.
 
 ### Complexity
-S
+M
 
 ### Acceptance Criteria
 - Fixture per pattern; skip reason captured verbatim (feeds the "flaky" claim check in XP003).
+- A test checks that every table row is used by a fixture.
+- The analyzer reproduces the skips and disabled tests of every C# `samples/facts/` fixture.
 
 ### Risks
 - CI-side filters (`--filter`) skip tests without any source change; not detectable here.
+- Commented-out code is read by heuristics: a commented test that doesn't parse cleanly reads as deleted (also XP003).
 
 ### Why separate
-Small and independent; XP003 depends only on it and Spec 017.
+Independent extractor with its own table; XP003 depends only on it and Spec 017.
 
 ## Spec 016: C# Mock, Construction & Value-Origin Extraction
 
@@ -694,6 +703,7 @@ Pair old and new versions of each test across a diff so rules compare like with 
 - In: body similarity: the Dice score of the token shingles (Spec 003). Compare only tests deleted in this diff with tests added in this diff, one-to-one. A pair needs a score ≥ 0.8 **and** a lead of ≥ 0.1 over the second-best candidate; otherwise the result is "ambiguous": no pair (the tests count as deleted + added) and no XP007. Tests in one class are often near-copies, so precision comes first.
 - In: every pair and every rejected candidate carries its score in the output, so the dataset study (Spec 065) can tune 0.8 and 0.1. Both are constants in code, not `.xping.yml` settings.
 - In: language-neutral — works only on Spec 003 facts.
+- In: disabled tests (Spec 003 §3.8, Spec 015) pair like live ones (fingerprint, name, body); a live → disabled pair is "disabled", not "deleted", and only XP003 reads a disabled test, paired or not.
 - Out: fingerprint integrity findings (Spec 033) — but it emits the facts they need (pairs with name and fingerprint changes, scores).
 
 ### Dependencies
@@ -1133,7 +1143,7 @@ Independent rule; its history half can ship later than its detection half.
 Flag tests that stop running and check "flaky" claims against history.
 
 ### Scope
-- In: skip added, test deleted without a replacement (per Spec 017), commented out — all from the source diff. A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
+- In: skip added (to the whole test or to some cases, Spec 003 `skip.cases`), test deleted without a replacement (per Spec 017), disabled (commented out, compiled out, test attribute removed; Spec 015) — all from the source diff. A disabled test, paired or not, is XP003's alone (Spec 003 §3.8). A test missing from the results is "not run" (partial monorepo runs, Q25), never a skip or a deletion; if the reason or PR text claims flakiness, compare with history ("0 failures in 380 runs — not flaky").
 - In: flakiness claims (Q28, decided) from the skip reason, the PR title and description, and commit messages (Spec 008), by a deterministic keyword match (`flaky`, `flake`, `intermittent`, `unstable`, `randomly fail`). A claim adds evidence against history ("PR says flaky, but 0 failures in 380 runs"); it never changes the level (Q7). If history confirms flakiness, the message softens ("6 % flaky on main; link an issue"), the level stays.
 - In: `--local` uses commit messages only; ADO without a token has no PR text.
 
@@ -2314,7 +2324,7 @@ After M0, five streams can run at the same time because each codes against a con
 
 | Stream | Specs | Contract it codes against |
 |---|---|---|
-| A. Analysis | 011 → 012 → {013, 014 phase 1, 015, 016} in parallel; 014 phase 2 after 013 → 017 | 003 facts |
+| A. Analysis | 011 → 012 → {013, 014 phase 1, 015 phases 1–2, 016} in parallel; 014 phase 2 and 015 phase 3 after 013 → 017 | 003 facts |
 | B. Rules & policy | 018, 019, then {028, 029, 030, 031} in parallel, 033 | 003, 004 (fixtures, no Roslyn) |
 | C. Evidence | {020, 021, 022} in parallel → 023; 024; 081 → 080 | 001, 002 |
 | D. History | 025 ∥ 026 → {040, 041}; 052 → {053, 054, 055} | 006 |

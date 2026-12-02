@@ -31,7 +31,7 @@ Rules of thumb behind every choice: **a fact the analyzer isn't sure of is absen
 | Names | camelCase properties, camelCase enum values (as Spec 001). |
 | Unknown vs absent | Absent means the analyzer didn't produce it (not supported for this language, or not applicable). An explicit `unknown` exists only where "looked and couldn't tell" differs from "didn't look" (`valueOrigin.kind`). Never `""`, `0` or `null` as placeholders. |
 | `null` | Writers never write it; readers treat it as absent. |
-| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `literal`) is `true` or absent. |
+| Empty and false | An empty list and a `false` flag are never written; absent reads back as empty or `false`. So every flag below (`parameterized`, `partial`, `swallowed`, `inLoop`, `conditional`, `cases`, `literal`) is `true` or absent. |
 | Paths | Repo-relative, `/` separators, as git prints them. |
 | Positions | `span { line, column, endLine, endColumn }`, 1-based, columns in UTF-16 code units. The end is **exclusive**: it points one past the last character. Tree-sitter analyzers convert from bytes. |
 | Source text | `text` on a fact is the source as written, whitespace runs collapsed to one space; longer than 200 UTF-16 code units, it is cut to its first 200 and a `…` is appended. For messages only; no rule compares it. |
@@ -151,24 +151,26 @@ value:   { kind: declared, ms } | { kind: infinite } | { kind: unresolved }
 ### 3.7 Skip
 
 ```
-skip: how?, conditional?, reason?, span
+skip: how?, conditional?, cases?, reason?, span
 ```
 
 `how` is optional only so that a value this version doesn't know reads as absent (§5) while the test stays skipped; writers always write it. The same holds for `disabled.how` (§3.8) and `subject.aspect` (§3.3).
 
-- `how`: `attribute` (`[Fact(Skip = …)]`, `[Ignore]`, `@Disabled`, `pytest.mark.skip`, `it.skip`), `explicit` (NUnit `[Explicit]`), `runtime` (`Assert.Skip`, `pytest.skip()`), `inconclusive` (`Assert.Inconclusive`).
-- `conditional: true` when it depends on a condition (`SkipWhen`, `skipif`, `Assume`).
+- `how`: `attribute` (`[Fact(Skip = …)]`, `[Ignore]`, `@Disabled`, `pytest.mark.skip`, `it.skip`), `explicit` (NUnit `[Explicit]`, xUnit v3 `Explicit = true`), `runtime` (`Assert.Skip`, `pytest.skip()`), `inconclusive` (`Assert.Inconclusive`).
+- `conditional: true` when it depends on a condition (`SkipWhen`, `skipif`, `Assume`, a skip call under an `if`).
+- `cases: true` when only some cases of a parameterized test are skipped (a skip on a data attribute: `[InlineData(…, Skip = …)]`, `[TestCase(…, Ignore = …)]`, `pytest.param(…, marks=skip)`). Written only when no skip applies to the whole test.
 - `reason`: verbatim, untrimmed except for the language's own quoting. XP003 matches flakiness keywords in it (Q28).
+- One `skip` per test. When several apply, the analyzer writes one: whole-test unconditional first, then whole-test conditional, then case skips; source order within each (Spec 015 §8).
 
 ### 3.8 Disabled tests
 
-A test that stopped being a test but is still in the file. It has `disabled { how? }` and whatever facts the analyzer could still read (usually `name` and `body`, so the matcher can pair it).
+A test that stopped being a test but is still in the file. It has `disabled { how? }`, `name`, `span`, and the facts that help pair and suppress it when the analyzer can read them: `fingerprint`, `suppressions`, `body` (Spec 015 §10.1). No other field: empty lists are absent (§2), so a disabled test's missing assertions would read as "none". **Only XP003 reads a disabled test**; every other rule ignores every disabled test, paired or not (no XP008 for a commented-out WIP test). A disabled declaration with the same `name` as a live test on the same side is not written.
 
 | `how` | When |
 |---|---|
 | `commentedOut` | A comment block that parses as a test declaration. |
 | `preprocessor` | A test declaration inside a region whose condition is false under every symbol assignment (`#if false`, `#if A && !A`; Spec 012 §3.2). |
-| `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. |
+| `attributeRemoved` | The method is still there without its test attribute, and the **old side** of the same file had it as a test with the same `name`. Also a test whose class lost a marker the framework needs to run it (MSTest's `[TestClass]`; Spec 015 §10.4). |
 
 `attributeRemoved` is the one fact that needs the other version: the analyzer gets the file pair (§4) for this reason. Everything else is read from one side.
 
@@ -288,7 +290,7 @@ What the hand-written spans cover, for Specs 012–016 to keep or correct: a tes
 | `disabled` | One test commented out, one under `#if false`, one with its `[Fact]` removed. | 030 |
 | `suppressed` | An `xping:ignore` above one test and inside another; one without a reason. | 019 |
 | `not-analyzed` | A modified file whose new side doesn't parse: `notAnalyzed`, `parseError`, XPD008, no tests on that side. | 017 |
-| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
+| `catalog` | No reader: several small files (one per subfolder) so every closed enum value has a fixture: added, deleted and renamed files; every `notAnalyzedReason`; `infinite` and `unresolved` timeouts; every skip `how`; a case skip (`cases`); every parameter role; every `valueOrigin.kind`; `via: factory`; every `confidence`; `swallowed`, `inLoop`, `viaHelper`; `concreteClasses`; an `other` file (Spec 011 §6.1) kept as `unsupportedLanguage`. | — |
 | `jest-weakened` | **The non-C# review** (breakdown risk): a Jest file, nested `describe`, `// xping:fp` marker, `expect(total).toBe(42)` → `expect(total).toBeDefined()`, `expect(items).toHaveLength(3)` → `expect(items.length).toBeGreaterThan(0)`, an `it.skip`. | 028, 074 |
 
 Pre-spec Problem 3 (flaky or broken) has no facts fixture: it is decided from results and history, not source.
