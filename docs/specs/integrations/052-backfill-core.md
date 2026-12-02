@@ -36,7 +36,7 @@ xping backfill [--since <date>] [--max-runs <n>] [--history-ref <branch>] [--pro
 ```
 
 - `--since <date>`: import runs whose run started on or after it (ISO 8601; a date alone is midnight UTC). Default: now − `history.retainDays` (Spec 005, 90). Older runs are still allowed: they fold into the counters and are pruned by the next `compact` (Spec 006 §10).
-- `--max-runs <n>`: fetch at most n runs (1 or more), counting only runs that reach the fetch (§4.7): runs skipped as already in history cost no fetch and don't count. Default: no limit. A later backfill continues where this one stopped (§5.3).
+- `--max-runs <n>`: add at most n runs (1 or more). Only added runs count, so a rerun never spends its budget on runs it can't add (already in history, without results, failed). Default: no limit. A later backfill continues where this one stopped (§5.3).
 - `--dry-run`: every stage, nothing appended; the lines of §4.9 say `Would add`. It needs the same context and credentials as a real run, as `compact --dry-run` (Spec 041 §3).
 - `--history-ref` (Spec 005 §9), `--provider` (Spec 008 §8).
 - Parse errors are exit 64: a bad date, `--max-runs` below 1, a bad `--history-ref`.
@@ -79,7 +79,7 @@ As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), 
 - **Runs in history**: from `snapshot.List("runs/")`, the set of `(commitSha, runId)` taken from each path's first two parts (Spec 006 §5.4). Valid because `RunFileNames` writes `<commitSha>-<runId>-…` and every source's run id is digits only (§7.2), as every provider's live run id is, so the first `-` after the SHA ends the run id. A path that doesn't parse is ignored here.
 - **Compacted**: `state.json` lists at least one folded run → one XPD082 (info): ``History on `<ref>` is already compacted: backfilled runs fold as late runs, so "runs since last failure" can be a lower bound (Spec 006 §7.3).``
 
-The listing is read once. Concurrent writers can't double a run: `record` writes only runs too recent for the range (§4.6), and two backfills write the same paths (`AlreadyExists`).
+Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, and runs that landed meanwhile are dropped from the batch and counted as already in history. That covers a `record` of an older run's re-run attempt (GitHub allows re-runs for 30 days) landing during a long backfill. Two backfills at once write the same paths (`AlreadyExists`). A `record` that lands between that re-read and the push can still double one run; rare, and accepted (§15).
 
 ### 4.6 Range
 
@@ -91,12 +91,12 @@ The listing is read once. Concurrent writers can't double a run: `record` writes
 
 ### 4.7 Walk
 
-`source.ListRunsAsync(new BackfillQuery(context.DefaultBranch, since, until), ct)`, newest first. For each run, in order:
+`source.ListRunsAsync(new BackfillQuery(context.DefaultBranch, since, until), ct)` is read to the end first (one call per page of runs, no job calls), then walked **oldest first**: the reverse of the source's order, which is newest first. So a backfill stopped early and resumed after a `compact` (§9) imports runs newer than the ones already folded, never older, and they fold in order. For each run:
 
-1. **Check** (§5.1). A run that fails a check is skipped with its reason; nothing is fetched.
+1. **Check** (§5.1, `BackfillRuns.Check`). A run that fails a check is skipped with its reason; nothing is fetched.
 2. **In history** (§5.2): `(commitSha, runId)` in the set from §4.5, or already written by this backfill → skipped, counted, no fetch.
-3. **Budget**: `--max-runs` reached → the walk ends (§4.9's last line says so).
-4. **Jobs**: `source.ListJobsAsync(run, ct)`. Jobs with a run attempt or job attempt the check refuses (§5.1) are dropped with the run's reason.
+3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so).
+4. **Jobs**: `source.ListJobsAsync(run, ct)`, then `BackfillRuns.CheckJobs` (§5.1's job rows). Any job failing them skips the whole run with reason `invalid`.
 5. **Fetch**, each job in the order listed: a new empty directory under the system temp folder; `source.FetchAsync(job, directory, ct)` (§7.2). `NoResults` and `Expired` leave the job out; `Failed` skips the whole run (XPD080).
 6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, or `ResultRead.HasErrors` → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
 7. **Assemble and project**: `RunAssembler.Assemble`, then `RunProjection.Project` for every `EnvironmentRun` (a job's results may hold several, as a fan-in's do, Spec 040 §7.1), with:
@@ -120,7 +120,7 @@ JUnit and TRX results get FQN keys (no fingerprint lookup): the lookup reads tes
 
 ### 4.8 Batches and append
 
-A batch is flushed with one `AppendRunsAsync` (one commit, one push; Spec 026 §6.2) when it holds 100 runs, or when the next run's files would take it past the store's per-call limits (500 files, 256 MiB). A run's files are never split: a run alone over the limits is skipped (XPD080). The last batch is flushed when the walk ends, and also when it stops early (§5.3), before the stop is reported. With `--dry-run`, batches are counted and printed, never appended.
+A batch is flushed with one `AppendRunsAsync` (one commit, one push; Spec 026 §6.2) when it holds 100 runs (`BackfillLimits.BatchRuns`, §10), or when the next run's files would take it past the store's per-call limits (500 files, 256 MiB). A run's files are never split: a run alone over the limits is skipped (XPD080). The last batch is flushed when the walk ends, and also when it stops early (§5.3), before the stop is reported. With `--dry-run`, batches are counted and printed, never appended.
 
 Per path, `Added` counts; `AlreadyExists` (a concurrent backfill, or a file of another run with the same path) is counted with the runs already in history and named in the verbose log. Never XPD057: it is the expected result of a repeated backfill.
 
@@ -147,15 +147,17 @@ Backfill done: 412 runs added, 30 already in history, 12 without results, 5 not 
 
 ### 5.1 Checks
 
-The source is the provider's API and is trusted; the checks catch a source bug before it writes history that `record` would never write. Each failure skips the run with XPD080's reason `invalid`, naming the field.
+The source is the provider's API and is trusted; the checks catch a source bug before it writes history that `record` would never write. Each failure skips the whole run (§1: whole or not at all) with XPD080's reason `invalid`, naming the field. The run rows are checked before any job call, the job rows after `ListJobsAsync` (§4.7 steps 1 and 4).
 
 | Check | Why |
 |---|---|
 | `Run.Provider` and `Run.Repository` equal the context's (ordinal) | Only the repository the job runs for (AGENTS.md; Q7). |
 | `Run.Branch` equals `context.DefaultBranch`; `Run.PullRequest` is `null` | History is default-branch only (Q7). A source filters PR runs and fork runs out; this catches a branch named like the default in a fork. |
 | `Run.CommitSha` is valid (`RunFileNames.IsValidCommitSha`) | Spec 006 §5.4. |
-| `Run.RunId` and every `JobAttempt` match `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | §4.5's prefix parse. Every provider's ids are numbers (Spec 006 §5.1). |
-| `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. A run without a start time is checked by its jobs' start times. |
+| `Run.RunId` matches `^[0-9]{1,20}$` | §4.5's prefix parse. Every provider's ids are numbers (Spec 006 §5.1). |
+| `RunStartedAt`, when set, is in `[since, until)` | The source pages by time; one off-by-one page must not write outside the range. |
+| Jobs (after `ListJobsAsync`): every `JobAttempt` matches `^[0-9]{1,20}$`; `RunAttempt` is `null` or ≥ 1 | As the run id. |
+| Jobs: when `RunStartedAt` is `null`, every `JobStartedAt` is set and in `[since, until)` | A run with no start of its own is placed by its jobs; one with no start at all can't be ordered or kept out of `prunedBefore` (Spec 006 §7.6 step 1). |
 
 Runs a source never lists (Specs 053–055 decide how, per provider): runs not on the default branch, PR and merge-queue runs, runs of forks, cancelled runs (`record` doesn't run when a run is cancelled, Spec 040 §7.2), runs still in progress. Failed runs are listed: history needs their failures.
 
@@ -182,7 +184,7 @@ The walk stops early, after flushing the batch:
 | The provider refuses the token (`Denied`: 401, or 403 that isn't a rate limit) | XPD079 naming the permission | 2 |
 | Cancelled (Ctrl+C, CI cancel) | none; the batch is **not** flushed, so a cancel stops at once | 130 |
 
-Running `xping backfill` again continues: runs already added are skipped by §5.2 without a fetch, so a rerun costs only listing pages (GitHub lists 100 runs per page) before it reaches new work. Runs skipped for a failure are tried again.
+Running `xping backfill` again continues: runs already added are skipped by §5.2 without a fetch, so a rerun costs the listing pages (GitHub lists 100 runs per page) plus the job and fetch calls of runs it can't add. Runs skipped for a failure are tried again.
 
 ### 5.4 Determinism
 
@@ -252,7 +254,7 @@ public enum BackfillUnavailableReason { Available, NotBuilt, NoToken, Unsupporte
 - **Files only.** Results reach core as files in the directory, in a format Spec 023's reader knows (session, TRX, JUnit), so one import path serves every source. A source whose API returns results as data (Azure DevOps, Spec 053) writes Xping session files with `Xping.Session`'s serializer: no `environment` block (core's, §6, is stamped), ids derived from the provider, repository, run id, job attempt and an index (SHA-256, never random), so a repeated backfill writes the same bytes.
 - **Archives.** A zip (GitHub artifacts, GitLab job artifacts) is extracted with `BackfillArchive.ExtractAsync` (§7.3), never by hand.
 - **HTTP.** Only the client core passes (§7.4), only `context.ApiUrl` (AGENTS.md). One request at a time.
-- **Rate limits.** One retry on 429, 5xx or the provider's rate-limit response, waiting its reset (`Retry-After`, `X-RateLimit-Reset`, `RateLimit-Reset`) through `time` when it is 60 s or less, else 1 s when none is given. Longer → `BackfillSourceException(RateLimited, …, retryAt)`. Still failing after the retry → `Unreachable` for listing calls; `Failed` for one job's fetch. 401, or a 403 that isn't a rate limit → `Denied`.
+- **Rate limits.** One retry on 429, 5xx or the provider's rate-limit response, waiting its reset (`Retry-After`, `X-RateLimit-Reset`, `RateLimit-Reset`) through `time` when it is 60 s or less, else 1 s when none is given. Longer → `BackfillSourceException(RateLimited, …, retryAt)`. A rate-limit response still there after the retry is `RateLimited`, on any call, so the walk stops (§5.3) instead of failing every remaining run. Any other failure after the retry → `Unreachable` for listing calls; `Failed` for one job's fetch. 401, or a 403 that isn't a rate limit → `Denied`.
 - **Untrusted content.** The result files were written by default-branch jobs, the same trust as `record`'s input, and are read with the same hostile-input rules (Spec 020 §4.2, Spec 023). File names in an archive are untrusted (§7.3).
 - **Fixtures.** Each source spec records scrubbed API responses (Spec 047 §8's format) and tests them through core's fake-HTTP harness (§12.2).
 
@@ -302,7 +304,7 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 - `check` reads every pending run (Spec 006 §9.1); thousands of backfilled files would slow every PR check until the daily `compact` folds them. Backfilled runs are older than the settle time, so one `compact` folds them all.
 - Before the first scheduled `compact` where possible (Spec 006 §16): runs folded first make backfilled ones late (XPD082). `init` (Spec 043) is the natural moment; the docs say so.
 - GitLab: the job declares the environment that holds `XPING_HISTORY_TOKEN` (Spec 040 §7.2) and has `XPING_GITLAB_TOKEN`.
-- Re-run the job after XPD081 or `--max-runs`. A provider's rate limit resets hourly (GitHub's `GITHUB_TOKEN`: 1 000 requests per hour per repository), so a large backfill may take a few runs.
+- Re-run the job after XPD081 or `--max-runs`. A provider's rate limit resets hourly (GitHub's `GITHUB_TOKEN`: 1 000 requests per hour per repository), so a large backfill may take a few runs. Each walks oldest first (§4.7), so what a rerun adds is newer than what the previous job's `compact` folded.
 
 `docs/reference/history.md` gets a "Backfill" section with this job per provider. `init` doesn't write it (§14).
 
@@ -311,10 +313,14 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 ```csharp
 internal sealed record BackfillOptions(DateTimeOffset? Since, int? MaxRuns, string? HistoryRef, ProviderChoice Provider, bool DryRun);
 
+// §4.8's batch size; tests lower it. The store's own per-call limits are Spec 026 §6.2's.
+internal sealed record BackfillLimits(int BatchRuns = 100);
+
 internal sealed class BackfillPipeline
 {
     public BackfillPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        ResultReader results, IHistoryStoreFactory history, HttpClient backfillHttp, TimeProvider time);
+        ResultReader results, IHistoryStoreFactory history, HttpClient backfillHttp, TimeProvider time,
+        BackfillLimits? limits = null);
 
     // §4–§8. Returns the exit code. Never throws except OperationCanceledException.
     public Task<int> RunAsync(BackfillOptions options, CancellationToken cancellationToken);
@@ -324,7 +330,8 @@ internal sealed class BackfillPipeline
 internal static class BackfillRuns
 {
     public static IReadOnlySet<(string CommitSha, string RunId)> InHistory(IReadOnlyList<string> runPaths);   // §4.5
-    public static string? Check(BackfillRun run, ProviderContext context, DateTimeOffset since, DateTimeOffset until);   // §5.1; null: ok
+    public static string? Check(BackfillRun run, ProviderContext context, DateTimeOffset since, DateTimeOffset until);   // §5.1 run rows; null: ok
+    public static string? CheckJobs(BackfillRun run, IReadOnlyList<BackfillJob> jobs, DateTimeOffset since, DateTimeOffset until);   // §5.1 job rows
     public static SessionEnvironment Environment(BackfillJob job);   // §6
 }
 ```
@@ -356,11 +363,11 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 
 `TempGitRepo`, Spec 008's `FakeProviderAdapter` for a default-branch manual run whose `CreateBackfillSource` returns a `FakeBackfillSource` (runs and jobs in memory, results copied from `samples/`), a bare repo as the history remote, a fixed `TimeProvider`. No network, no sleeps.
 
-- **Breakdown acceptance:** `AHundredRunsGiveAHundredRunFiles` / `ASecondBackfillAddsNothingAndFetchesNothing` (the fake counts `FetchAsync` calls: zero) / `AnInterruptedBackfillResumes` (the source throws `RateLimited` at run 60 with batches of 25: the stopped run flushes 59 runs, XPD081, exit 0; a second run adds the other 41; 100 files, none twice).
+- **Breakdown acceptance:** `AHundredRunsGiveAHundredRunFiles` / `ASecondBackfillAddsNothingAndFetchesNothing` (the fake counts `FetchAsync` calls: zero) / `AnInterruptedBackfillResumes` (the source throws `RateLimited` at the 60th run walked, with `BackfillLimits(25)`: the stopped run flushes 59 runs, XPD081, exit 0; a second run adds the other 41; 100 files, none twice).
 - Idempotence: `ARunRecordedByRecordIsSkipped` (a `record`-written file of that run under another key and job attempt: nothing added) / `AFanInRunIsNotDoubled` (GitLab, `record --fan-in`'s job attempt) / `RunsBeforePrunedBeforeAreNotListed` / `TheLast24HoursAreLeftToRecord`.
 - Whole runs: `AFailedFetchSkipsTheWholeRun` (XPD080; the next backfill writes it) / `ABrokenReportSkipsTheWholeRun` / `AJobWithoutResultsLeavesTheRestOfTheRun` / `AnExpiredJobLeavesTheRestOfTheRun` / `ARunsFilesAreOneCommit`.
 - Content: `FilesAreMarkedBackfilled` / `JobAttemptAndStartComeFromTheJob` / `EachAttemptOfARunGetsItsOwnFile` / `SessionFilesKeepTheirOwnKey` / `JUnitGetsTheJobsKeyAndFqnKeys` / `AnApproximateKeyIsXPD083` / `TwoJobsWithOnePathKeepTheFirst` / `TheSameDataGivesTheSameBytes` (two backfills into two empty remotes) / `TheRunFileHoldsNoSensitiveField`.
-- Range and budget: `MaxRunsCountsOnlyFetchedRuns` / `SinceDefaultsToRetainDays` / `NothingInRangeIsExit0`.
+- Range and budget: `MaxRunsCountsOnlyAddedRuns` / `TheWalkIsOldestFirst` / `ARunWithoutAnyStartTimeIsInvalid` / `ABadJobAttemptSkipsTheWholeRun` / `ARunRecordedDuringTheBackfillIsDropped` (the re-read before an append) / `APersistentRateLimitStopsTheWalk` / `SinceDefaultsToRetainDays` / `NothingInRangeIsExit0`.
 - Batches: `ABatchHoldsAHundredRuns` / `ABatchSplitsBeforeTheStoreLimit` / `ARunOverTheLimitIsXPD080`.
 - Refusals: `APullRequestRefusesWithXPD056` / `NoWriterTokenRefuses` / `NoSourceIsXPD079` / `NoProviderTokenIsXPD079` / `ADeniedTokenFlushesThenExits2` / `ANewerHistoryRefuses` / `ARejectedPushIsXPD056AndExit2` / `ATransientPushFailureIsXPD081AndExit0`.
 - `ACompactedHistoryIsXPD082` / `DryRunWritesNothing` / `ACancelDoesNotFlush` / `TempFoldersAreRemoved`.
@@ -402,7 +409,8 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 | Resume | No state file; the history is the state (§5.3). |
 | Batch size | 100 runs, or the store's limits (§4.8). Small enough that a killed job loses little, large enough that a year is tens of commits, not thousands (Spec 084 walks each). |
 | Range | `[max(--since or now − retainDays, prunedBefore), now − 24 h)` (§4.6). |
-| `--max-runs` | Counts fetched runs only, so a rerun isn't used up on skipped ones. |
+| `--max-runs` | Counts added runs only, so a rerun isn't used up on runs it can't add. |
+| Walk order | The listing is read whole, then walked oldest first (§4.7), so a resumed backfill after a `compact` adds newer runs, not late ones. |
 | Stopping early | Exit 0 with XPD081; the summary says to run again (§8). |
 | A run with a broken report | Skipped whole, retried next time (§4.7 step 6). |
 | Fingerprints for JUnit and TRX | None: FQN keys, carried over by aliases (§4.7). Scanning each old commit's sources costs a checkout per run. |
@@ -421,6 +429,8 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 - **API cost.** A few calls per run; GitHub's `GITHUB_TOKEN` allows 1 000 an hour per repository, so a large backfill needs several runs (§9). The stop is clean, so the cost is time, not data.
 - **A run `record` missed in part** is not completed by backfill (§5.2). One sample.
 - **Pending files after a backfill** slow `check` until `compact` (§9). The docs' job compacts right after.
+- **Runs without results are fetched again on every rerun**, since nothing records that they had none (no state file, §5.3). A source keeps this cheap by deciding `NoResults` from its job or artifact listing, without a download. A repo with many such runs spends part of each rerun's rate limit on them.
+- **A `record` landing in the moment between the re-read and the push** (§4.5) of an older run's re-run attempt can double that attempt. Needs a re-run of a days-old run during a backfill; accepted.
 - **Late runs** when backfilling into a compacted history: "runs since last failure" can be a lower bound (Spec 006 §7.3); XPD082 says so.
 
 ## 16. Conflicts found while writing this spec
