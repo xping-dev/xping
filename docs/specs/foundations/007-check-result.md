@@ -181,7 +181,7 @@ Suppressed findings never count. `CheckOutcomes.From(findings)` computes the out
 
 - `json`: the error result, to stdout or `--output`. Built in this spec.
 - `text`: the diagnostics, as today (stderr). Spec 034 adds any stdout text.
-- `sarif`: Spec 037 writes a log with `invocations[0].executionSuccessful: false` and the diagnostics as `toolExecutionNotifications`. Until then, `sarif` behaves as `text`.
+- `sarif`: Spec 037 writes a log with `invocations[0].executionSuccessful: false`, the diagnostics as `toolExecutionNotifications`, and no `results` (SARIF's "unknown", so an upload can't close alerts; Spec 037 §8). Until then, `sarif` behaves as `text`.
 
 With `--format json`, stdout carries only the JSON (or nothing, with `--output`); diagnostics still go to stderr as text for the log. A failure to locate the repository (today a bare stderr line in `RepoConfig`) becomes diagnostic `XPD017 WorkspaceUnavailable`, so an error result always has a coded diagnostic.
 
