@@ -344,7 +344,7 @@ Built on `feat/spec-025-baseline-statistics` off `main`, one branch per phase (`
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Measures and confidence | `1-measures` | §3–§7, §9 | Measures, combining, confidence, hostile input, determinism | Spec 006 phase 3 (`TestBaseline` without `FirstAttemptFailures`, nullable `DurationMs`) |
+| 1. Measures and confidence | `1-measures` | §3–§7, §9 | Measures, combining, confidence, hostile input, determinism | — (needs Spec 006 phase 3: `TestBaseline` without `FirstAttemptFailures`, nullable `DurationMs`) |
 | 2. Evidence | `2-evidence` | §8; `docs/reference/baselines.md` | Evidence | 1 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
