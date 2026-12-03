@@ -74,6 +74,7 @@ Enforced by `.editorconfig` and `Directory.Build.props` (`AnalysisMode=All`, war
 
 - Branch off `main`. Conventional commits: `feat(cli): …`, `fix(session): …`, `docs: …`, `ci: …`.
 - Each spec is built on a feature branch off `main` (`feat/spec-001-session-schema`). If the spec has phases, each phase gets its own branch off the feature branch (`phase/spec-001-session-schema/1-model`; git can't nest a branch under another branch's name) and a PR into the feature branch. The feature branch merges into `main` only when the whole spec is done and its acceptance criteria pass.
+- Exception: an `on-hold` spec built interactively may merge into `main` stage by stage, each after human review. Its status stays `on-hold` until every stage is done.
 - Every phase PR leaves the feature branch building with its tests passing, so the feature branch is green at every merge and `main` is green when it lands.
 - Code that diverges from a spec updates the spec in the same PR.
 - Spec files live in `docs/specs/<section>/`, where `<section>` matches the spec's section in `work-breakdown.md`. Write a spec's file only when work on it starts, and link it from its section there. The number is the ID: moving a file never renumbers it. A spec that needs more than one file becomes a folder `NNN-name/` with a `README.md`.

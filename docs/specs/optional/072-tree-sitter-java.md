@@ -524,7 +524,7 @@ Built on `feat/spec-072-tree-sitter-java` off `main`, one branch per phase (`pha
 | 2. Discovery and identity | `2-identity` | §5.1, §5.3–§5.4, §6–§8, §10.4–§10.5, §11.5: tests, names, fingerprints, inheritance, body, suppressions, disabled tests, scan, marker reader, writer, declared types; `JvmNames`, the importer's JVM rule; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1 (Specs 012, 020, 033, 042 built) |
 | 3. Assertions | `3-assertions` | §5.2, §9: tables (model moved to Core if needed), matching, helpers, site. | Tables; assertion goldens. | 2 (Spec 013 built) |
 | 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; `samples/facts/java-weakened/`. | Their goldens; end to end. | 3 (Specs 014–016 built) |
-| 5. Around the analyzer | `5-integration` | §13, §14, §21's spec updates; `init`'s Java detection; reference docs. | Rerun and XP010 tests. | 2 (Specs 043, 081, 086 built) |
+| 5. Around the analyzer | `5-integration` | §13, §14, §21's spec updates; `init`'s Java detection; reference docs. | Rerun and XP010 tests. | 2 (Spec 043 stage 4, Specs 081, 086 built) |
 
 Phase 1 carries the risk: if the gate fails, the fallback replaces `TreeSitter.DotNet` before any Java code is written.
 
