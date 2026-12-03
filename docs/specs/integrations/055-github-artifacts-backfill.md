@@ -269,7 +269,7 @@ Same caps, timeouts and retry as every other call. Under O1's exception nothing 
 |---|---|---|
 | `init-layout` | `init`'s test job: `capture`, upload `.xping/capture/` as `xping-results-test-0-1` (Spec 043 §7.2) | session-only, exact keys |
 | `junit-named` | a job uploading JUnit as `xping-results.test` | job from the name |
-| `matrix` | two legs uploading JUnit as `xping-results.test.ubuntu-net8.0`, `…windows-net8.0`; two capture legs as `xping-results-test-0`, `…-1` | legs, a `.` in a leg; session-only names |
+| `matrix` | two legs uploading JUnit as `xping-results.test.ubuntu-net8.0`, `…windows-net8.0`; two capture legs as `xping-results-test-0-1`, `xping-results-test-1-1` | legs, a `.` in a leg; session-only names |
 | `mapped` | a job uploading TRX as `test-results` | read only with `--artifact test-results=tests.yml:test` |
 | `rerun` | `init-layout` with a test failing on attempt 1, "Re-run failed jobs" | two attempts, each with its own artifact (`…-1`, `…-2`, Spec 082 §4.1), each bound to its attempt |
 | `parallel` | two jobs uploading at overlapping times | uploader unknown, `JobStartedAt` `null` |

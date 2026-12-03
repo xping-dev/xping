@@ -250,7 +250,7 @@ Used wherever the capture folder itself is read (§6.3), never for a group named
 |---|---|
 | No `--results`, CI | The capture folder's selected groups. **When any is selected, config `results` and the store are not read:** `capture` already read them for this run, and reading them again would add files written outside the captured run (another step, an old file). When none is selected: config `results`, else the store, as before (Spec 023 §4.1). |
 | No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The chained groups §6.2 selects locally when the anchor's `endedAt` is at or after the start of the store's latest run (Spec 022 §7.2's `floor`), or the store has no run; otherwise the store's latest run. One, never both. |
-| `--results` naming a group | That group, whole, without selection. |
+| `--results` naming a group | That group, whole, without selection; only Spec 082 §5's attempt check applies, as to every session file. |
 | `--results` naming a capture folder (a directory named `capture` whose parent is named `.xping`) | §6.2's selection. |
 | A walk (Spec 023 §4.2.1) meeting a group | That group, whole; it is not entered as files. |
 | A walk meeting `.xping/capture/` | §6.2's selection (replacing Spec 023's "`capture/` is skipped"). |
