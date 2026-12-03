@@ -72,6 +72,19 @@ public sealed class JUnitTimeTests : IDisposable
     }
 
     [Fact]
+    public async Task AnExpandedTestcaseHasNoDurationsOrStartTimes()
+    {
+        TestSession session = await JUnitSamples.SessionAsync("surefire/cart.xml");
+
+        // One time for several runs: the writer doesn't say which it measured.
+        Assert.All(JUnitSamples.Named(session, "totalIncludesTax"), e => Assert.Equal((null, null), (e.Duration, e.StartedAt)));
+        Assert.All(JUnitSamples.Named(session, "failsOnceThenPasses"), e => Assert.Null(e.Duration));
+
+        // A testcase with one run keeps its time.
+        Assert.Equal(TimeSpan.FromMilliseconds(7), Assert.Single(JUnitSamples.Named(session, "pricedItem(int, String)[1]")).Duration);
+    }
+
+    [Fact]
     public async Task ATimestampWithoutAnOffsetIsAbsent()
     {
         TestSession session = await JUnitSamples.SessionAsync("generic/times.xml");

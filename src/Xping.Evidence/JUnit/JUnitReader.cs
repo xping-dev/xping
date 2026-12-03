@@ -23,6 +23,7 @@ internal static partial class JUnitReader
     public const string Testsuite = "testsuite";
 
     private const string Testcase = "testcase";
+    private const string SetupError = "failed on setup with ";
     private const string TeardownError = "failed on teardown with ";
 
     /// <summary>Reads the file into the session.</summary>
@@ -49,9 +50,10 @@ internal static partial class JUnitReader
         session.WithStartedAt(startedAt).WithEndedAt(endedAt);
 
         List<Case> cases = WithoutTeardownErrors(document.Cases);
-        IReadOnlyList<Attempt> attempts = Attempts.Number(cases.Select(c => c.Group));
-        for (int i = 0; i < cases.Count; i++)
-            session.AddExecution(Execution(cases[i], attempts[i], context));
+        List<(Case Case, Run Run)> runs = [.. cases.SelectMany((c, i) => Runs(c, i, cases))];
+        IReadOnlyList<Attempt> attempts = Attempts.Number(runs.Select(r => r.Case.Group));
+        for (int i = 0; i < runs.Count; i++)
+            session.AddExecution(Execution(runs[i].Case, runs[i].Run, attempts[i], context));
 
         return null;
     }
@@ -137,6 +139,7 @@ internal static partial class JUnitReader
         DateTime? startedAt = ResultTimestamps.Parse(reader.GetAttribute("timestamp", string.Empty));
 
         Result? first = null;
+        List<Retry> retries = [];
         bool failure = false, error = false, skipped = false;
 
         if (!reader.IsEmptyElement)
@@ -159,8 +162,8 @@ internal static partial class JUnitReader
                         case "skipped":
                             skipped = true;
                             break;
-                        default:
-                            // TODO(spec 020 phase 2): Surefire's flaky* and rerun* attempts (§7.1).
+                        case "flakyFailure" or "flakyError" or "rerunFailure" or "rerunError":
+                            retries.Add(ReadRetry(reader));
                             break;
                     }
                 }
@@ -192,13 +195,14 @@ internal static partial class JUnitReader
             duration,
             startedAt,
             first,
+            retries,
             skipped,
             teardownOnly);
     }
 
-    // Reads the failure's attributes; leaves the reader on the element so the caller skips past it.
-    // The text is read from a subtree reader, which never moves the outer reader past the element.
-    private static Result ReadResult(XmlReader reader, bool isError)
+    // Reads the failure's attributes and text: the element's own, or only its textIn child's.
+    // Leaves the reader on the element's end tag, or on the element when it is empty.
+    private static Result ReadResult(XmlReader reader, bool isError, string? textIn = null)
     {
         string? type = Trimmed(reader.GetAttribute("type", string.Empty));
         if (type is not null
@@ -212,67 +216,140 @@ internal static partial class JUnitReader
         if (string.IsNullOrWhiteSpace(message))
             message = null;
 
-        string? text = null;
-        if (!reader.IsEmptyElement)
+        return new Result(isError, type, message, Text(reader, textIn));
+    }
+
+    // Surefire's flaky* and rerun* children (§7.1): the failure's attributes, the trace from the
+    // stackTrace child, and a time or timestamp of their own when the writer gives one (§8).
+    private static Retry ReadRetry(XmlReader reader)
+    {
+        TimeSpan? duration = Seconds(reader.GetAttribute("time", string.Empty));
+        DateTime? startedAt = ResultTimestamps.Parse(reader.GetAttribute("timestamp", string.Empty));
+        Result result = ReadResult(reader, reader.LocalName.EndsWith("Error", StringComparison.Ordinal), textIn: "stackTrace");
+
+        return new Retry(result, duration, startedAt);
+    }
+
+    // The element's text (text and CDATA), or only its named child's, trimmed. Read from a subtree
+    // reader, which leaves the outer reader on the element's end tag.
+    private static string? Text(XmlReader reader, string? onlyIn)
+    {
+        if (reader.IsEmptyElement)
+            return null;
+
+        StringBuilder builder = new();
+        using XmlReader inner = reader.ReadSubtree();
+        bool inChild = false;
+        while (inner.Read())
         {
-            StringBuilder builder = new();
-            using XmlReader inner = reader.ReadSubtree();
-            while (inner.Read())
+            if (onlyIn is not null && inner.Depth == 1 && inner.NodeType is XmlNodeType.Element or XmlNodeType.EndElement)
             {
-                if (inner.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
-                    builder.Append(inner.Value);
+                inChild = inner.NodeType == XmlNodeType.Element && !inner.IsEmptyElement && inner.LocalName == onlyIn;
+                continue;
             }
 
-            text = Trimmed(builder.ToString());
+            if ((onlyIn is null || inChild)
+                && inner.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            {
+                builder.Append(inner.Value);
+            }
         }
 
-        return new Result(isError, type, message, text);
+        return Trimmed(builder.ToString());
     }
 
     // pytest writes a test that fails in its call and errors in teardown as two testcases. The
-    // second is the same run, not a retry (§7.2).
+    // second is the same run, not a retry (§7.2). After a run with no failure it is a run of its
+    // own: pytest-rerunfailures writes the runs it re-ran as empty testcases before it.
     private static List<Case> WithoutTeardownErrors(List<Case> cases)
     {
-        HashSet<Group> seen = [];
+        Dictionary<Group, Case> last = [];
         List<Case> kept = [];
         foreach (Case c in cases)
         {
-            if (!seen.Add(c.Group) && c.TeardownOnly)
-                continue;
-
-            kept.Add(c);
+            bool sameRun = c.TeardownOnly && last.TryGetValue(c.Group, out Case? before) && before.Result is not null;
+            last[c.Group] = c;
+            if (!sameRun)
+                kept.Add(c);
         }
 
         return kept;
     }
 
-    private static TestExecution Execution(Case c, Attempt attempt, ImportContext context)
+    // A testcase's attempts (§7.1), and the reading of a run followed by its retry (§7.2).
+    private static IEnumerable<(Case Case, Run Run)> Runs(Case c, int index, IReadOnlyList<Case> cases)
+    {
+        if (c.Result is null && c.Skipped)
+        {
+            // Retry children on a skipped testcase are ignored. Writers put time="0" on tests that
+            // never ran; 0 is no placeholder (Spec 001 §2).
+            yield return (c, new Run(TestOutcome.Skipped, null, null, null));
+            yield break;
+        }
+
+        if (c.Retries.Count == 0)
+        {
+            TestOutcome outcome = c.Result is not null || RetriedLater(c, index, cases) ? TestOutcome.Failed : TestOutcome.Passed;
+            yield return (c, new Run(outcome, c.Result, c.Duration, c.StartedAt));
+            yield break;
+        }
+
+        // One time and timestamp for several runs: writers don't say which run they measured (§8).
+        if (c.Result is { } result)
+            yield return (c, new Run(TestOutcome.Failed, result, null, null));
+
+        foreach (Retry retry in c.Retries)
+            yield return (c, new Run(TestOutcome.Failed, retry.Result, retry.Duration, retry.StartedAt));
+
+        if (c.Result is null)
+            yield return (c, new Run(TestOutcome.Passed, null, null, null));
+    }
+
+    // pytest-rerunfailures writes each failed run it re-ran as an empty testcase. Writers only retry
+    // failures, so a run followed by another of its group didn't pass (§7.2). Not in .NET suites:
+    // there, two cases printed alike in one suite are one test's two cases (Spec 002 §13), and no
+    // .NET writer repeats a testcase for a retry.
+    private static bool RetriedLater(Case c, int index, IReadOnlyList<Case> cases)
+    {
+        if (DotNetSuiteOf(c.Group.Suite) is not null)
+            return false;
+
+        for (int i = index + 1; i < cases.Count; i++)
+        {
+            if (cases[i].Group == c.Group)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static TestExecution Execution(Case c, Run run, Attempt attempt, ImportContext context)
     {
         TestExecutionBuilder execution = new TestExecutionBuilder()
             .WithIdentity(Identity(c, context, out string? target))
             .WithTarget(target)
             .WithAttempt(attempt.Number, attempt.Origin)
             .WithRepositoryRoot(context.RepositoryRoot)
-            .WithStartedAt(c.StartedAt);
+            .WithStartedAt(run.StartedAt)
+            .WithOutcome(run.Outcome)
+            .WithDuration(run.Duration);
 
-        if (c.Result is { } result)
-        {
-            execution
-                .WithOutcome(TestOutcome.Failed)
-                .WithDuration(c.Duration)
-                .WithException(result.Type, result.Message, result.Text);
-        }
-        else if (c.Skipped)
-        {
-            // Writers put time="0" on tests that never ran; 0 is no placeholder (Spec 001 §2).
-            execution.WithOutcome(TestOutcome.Skipped);
-        }
-        else
-        {
-            execution.WithOutcome(TestOutcome.Passed).WithDuration(c.Duration);
-        }
+        if (run.Result is { } result)
+            execution.WithException(result.Type, result.Message, result.Text).WithFailureSite(SiteOf(result));
 
         return execution.Build();
+    }
+
+    // Only pytest states a site in JUnit, in its error messages (§6.3).
+    private static FailureSite? SiteOf(Result result)
+    {
+        if (!result.IsError || result.Message is not { } message)
+            return null;
+
+        if (message.StartsWith(SetupError, StringComparison.Ordinal))
+            return FailureSite.TestSetup;
+
+        return message.StartsWith(TeardownError, StringComparison.Ordinal) ? FailureSite.TestTeardown : null;
     }
 
     private static TestIdentity Identity(Case c, ImportContext context, out string? target)
@@ -405,6 +482,10 @@ internal static partial class JUnitReader
 
     private sealed record Result(bool IsError, string? Type, string? Message, string? Text);
 
+    private sealed record Retry(Result Result, TimeSpan? Duration, DateTime? StartedAt);
+
+    private sealed record Run(TestOutcome Outcome, Result? Result, TimeSpan? Duration, DateTime? StartedAt);
+
     private sealed record Case(
         Group Group,
         string RawName,
@@ -412,6 +493,7 @@ internal static partial class JUnitReader
         TimeSpan? Duration,
         DateTime? StartedAt,
         Result? Result,
+        IReadOnlyList<Retry> Retries,
         bool Skipped,
         bool TeardownOnly);
 }

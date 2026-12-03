@@ -69,16 +69,39 @@ public sealed class JUnitOutcomeTests
     [Fact]
     public async Task PytestsTeardownTestcaseIsNotARetry()
     {
-        TestSession session = await JUnitSamples.SessionAsync("generic/pytest-teardown.xml");
+        TestSession session = await JUnitSamples.SessionAsync("pytest/rerunfailures.xml");
 
-        // The call failure explains the run; the teardown testcase that follows it adds nothing.
-        TestExecution total = Assert.Single(JUnitSamples.Named(session, "test_total"));
-        Assert.Equal("assert 2 == 3", total.Failure!.Message);
+        // After the call failure, the teardown testcase is the same run and adds nothing.
+        IReadOnlyList<TestExecution> fails = JUnitSamples.Named(session, "test_fails_then_errors_in_teardown");
+        Assert.Equal(3, fails.Count);
+        Assert.StartsWith("AssertionError: assert 'db' == 'other'", fails[2].Failure!.Message, StringComparison.Ordinal);
 
-        // Alone in its group, a teardown error is the run.
-        TestExecution close = Assert.Single(JUnitSamples.Named(session, "test_close"));
-        Assert.Equal(TestOutcome.Failed, close.Outcome);
-        Assert.Equal(1, close.Attempt.Number);
+        // After runs with no failure, it is a run of its own.
+        IReadOnlyList<TestExecution> passes = JUnitSamples.Named(session, "test_passes_then_errors_in_teardown");
+        Assert.Equal(3, passes.Count);
+        Assert.StartsWith("failed on teardown with ", passes[2].Failure!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PytestSetupAndTeardownErrorsSetTheSite()
+    {
+        TestSession session = await JUnitSamples.SessionAsync("pytest/rerunfailures.xml");
+
+        Assert.Equal(FailureSite.TestSetup, JUnitSamples.Named(session, "test_errors_in_setup")[^1].Failure!.Site);
+        Assert.Equal(FailureSite.TestTeardown, JUnitSamples.Named(session, "test_passes_then_errors_in_teardown")[^1].Failure!.Site);
+
+        // A failure in the call states no site.
+        Assert.Null(JUnitSamples.Named(session, "test_total")[^1].Failure!.Site);
+    }
+
+    [Fact]
+    public async Task NoOtherWriterStatesASite()
+    {
+        foreach (string report in new[] { "surefire/cart.xml", "gradle/cart.xml", "jest-junit/retry.xml", "generic/gitlab.xml" })
+        {
+            TestSession session = await JUnitSamples.SessionAsync(report);
+            Assert.All(session.Executions, e => Assert.Null(e.Failure?.Site));
+        }
     }
 
     [Fact]

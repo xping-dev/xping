@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): maven-surefire-plugin 3.6.1, JUnit Jupiter 5.14.5, Maven 3.9.16, Temurin 21. Image maven:3.9.16-eclipse-temurin-21, host name runner, checkout /home/runner/work/acme/acme.
+     Command: mvn -B -q test -Dsurefire.rerunFailingTestsCount=2
+     One report per class, in target/surefire-reports. Normalized per Spec 020 §13: properties cut to one entry, output cut to one line. -->
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.acme.shop.CartTest" time="0.003" tests="7" errors="1" skipped="1" failures="1" flakes="1">
+  <properties><property name="java.specification.version" value="21"/></properties>
+  <testcase name="appliesADiscount" classname="com.acme.shop.CartTest" time="0.0">
+    <skipped message="Waiting for the pricing service"/>
+  </testcase>
+  <testcase name="totalIncludesTax" classname="com.acme.shop.CartTest" time="0.005">
+    <failure message="expected: &lt;42&gt; but was: &lt;41&gt;" type="org.opentest4j.AssertionFailedError"><![CDATA[org.opentest4j.AssertionFailedError: expected: <42> but was: <41>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></failure>
+    <rerunFailure message="expected: &lt;42&gt; but was: &lt;41&gt;" type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: expected: <42> but was: <41>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></stackTrace>
+    </rerunFailure>
+    <rerunFailure message="expected: &lt;42&gt; but was: &lt;41&gt;" type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: expected: <42> but was: <41>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></stackTrace>
+    </rerunFailure>
+  </testcase>
+  <testcase name="failsOnceThenPasses" classname="com.acme.shop.CartTest" time="0.0">
+    <flakyFailure message="First attempt fails." type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: First attempt fails.
+	at org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+	at org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+	at com.acme.shop.CartTest.failsOnceThenPasses(CartTest.java:49)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></stackTrace>
+    </flakyFailure>
+  </testcase>
+  <testcase name="pricedItem(int, String)[1]" classname="com.acme.shop.CartTest" time="0.007"/>
+  <testcase name="pricedItem(int, String)[2]" classname="com.acme.shop.CartTest" time="0.001"/>
+  <testcase name="throwsUnexpectedly" classname="com.acme.shop.CartTest" time="0.001">
+    <error message="The cart is closed." type="java.lang.IllegalStateException"><![CDATA[java.lang.IllegalStateException: The cart is closed.
+	at com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></error>
+    <rerunError message="The cart is closed." type="java.lang.IllegalStateException">
+      <stackTrace><![CDATA[java.lang.IllegalStateException: The cart is closed.
+	at com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></stackTrace>
+    </rerunError>
+    <rerunError message="The cart is closed." type="java.lang.IllegalStateException">
+      <stackTrace><![CDATA[java.lang.IllegalStateException: The cart is closed.
+	at com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+]]></stackTrace>
+    </rerunError>
+  </testcase>
+  <testcase name="addsAnItem" classname="com.acme.shop.CartTest" time="0.001"/>
+</testsuite>
