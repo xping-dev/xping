@@ -1,0 +1,266 @@
+{
+  "old": [
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.Multiple",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Items",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 13,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 42
+          },
+          "text": "Assert.Equal(2, cart.Items.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "25",
+            "literal": true
+          },
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 41
+          },
+          "text": "Assert.Equal(25.00m, cart.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.Collection",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Collection",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Items",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 15
+          },
+          "text": "Assert.Collection(cart.Items, item =\u003E Assert.Equal(\u0022Widget\u0022, item.Sku), item =\u003E { Assert.Equal(\u0022Gadget\u0022, item.Sku); Assert.Equal(2, item.Quantity); })"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "item.Sku",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 22,
+            "column": 21,
+            "endLine": 22,
+            "endColumn": 53
+          },
+          "text": "Assert.Equal(\u0022Widget\u0022, item.Sku)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "item.Sku",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Gadget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 25,
+            "column": 17,
+            "endLine": 25,
+            "endColumn": 49
+          },
+          "text": "Assert.Equal(\u0022Gadget\u0022, item.Sku)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "item.Quantity",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 26,
+            "column": 17,
+            "endLine": 26,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(2, item.Quantity)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.AllAsync",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "await Prices.IsKnownAsync(item.Sku)",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "site": {
+            "inLoop": true
+          },
+          "span": {
+            "line": 34,
+            "column": 57,
+            "endLine": 34,
+            "endColumn": 105
+          },
+          "text": "Assert.True(await Prices.IsKnownAsync(item.Sku))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.Multiple",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Items",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 14,
+            "column": 19,
+            "endLine": 14,
+            "endColumn": 52
+          },
+          "text": "Assert.Equal(2, cart.Items.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "25",
+            "literal": true
+          },
+          "span": {
+            "line": 15,
+            "column": 19,
+            "endLine": 15,
+            "endColumn": 51
+          },
+          "text": "Assert.Equal(25.00m, cart.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.Collection",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Collection",
+          "level": "exact",
+          "subject": {
+            "root": "cart.Items",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 22,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 54
+          },
+          "text": "Assert.Collection(cart.Items, item =\u003E Assert.Equal(\u0022Widget\u0022, item.Sku))"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "item.Sku",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 23,
+            "column": 21,
+            "endLine": 23,
+            "endColumn": 53
+          },
+          "text": "Assert.Equal(\u0022Widget\u0022, item.Sku)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartContainerTests.AllAsync",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "await Prices.FindAsync(item.Sku)",
+            "aspect": "value"
+          },
+          "site": {
+            "inLoop": true
+          },
+          "span": {
+            "line": 30,
+            "column": 57,
+            "endLine": 30,
+            "endColumn": 105
+          },
+          "text": "Assert.NotNull(await Prices.FindAsync(item.Sku))"
+        }
+      ]
+    }
+  ]
+}

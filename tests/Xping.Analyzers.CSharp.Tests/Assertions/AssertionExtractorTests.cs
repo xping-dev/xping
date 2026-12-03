@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using Xping.Analyzers.CSharp.Assertions;
+using Xping.Core.Facts;
+using Xping.Testing;
+using static Xping.Analyzers.CSharp.Tests.Assertions.AssertionHarness;
+
+namespace Xping.Analyzers.CSharp.Tests.Assertions;
+
+public sealed class AssertionExtractorTests
+{
+    [Theory]
+    [InlineData("Assert.Frobnicate(1, cart.Total);")]
+    [InlineData("Assert.AreEqual(1, cart.Total);")]
+    public void AnUnknownMemberIsUnrecognizedNeverGuessed(string call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Null(fact.Matcher);
+        Assert.Null(fact.Level);
+        Assert.Null(fact.Subject);
+        Assert.Equal(call.TrimEnd(';'), fact.Text);
+    }
+
+    [Fact]
+    public void TwoMatchingRowsMakeACallUnrecognized()
+    {
+        AssertionFact fact = OnlyFact("Assert.Equal(1.0825, rate, digits);");
+
+        Assert.Null(fact.Matcher);
+        Assert.Null(fact.Level);
+    }
+
+    [Fact]
+    public void LibrariesApplyOnlyWhenInPlay()
+    {
+        ExtractedAssertions nunitCall = Single(XUnit("Assert.AreEqual(3, cart.Count);"));
+        Assert.Null(Assert.Single(nunitCall.Assertions).Matcher);
+
+        ExtractedAssertions moqWithoutUsing = Single(XUnit("signature.Verify(data);"));
+        Assert.Empty(moqWithoutUsing.Assertions);
+        Assert.Equal("Verify", Assert.Single(moqWithoutUsing.HelperCalls).Name);
+
+        // Outside an xUnit test the xUnit rows are not in play: the class isn't xUnit's Assert.
+        ExtractedAssertions nunit = Single("""
+            using NUnit.Framework;
+
+            public class CartTests
+            {
+                [Test]
+                public void Checks() => Assert.Equal(3, cart.Count);
+            }
+            """);
+        Assert.DoesNotContain(nunit.Assertions, a => a.Matcher?.StartsWith("xunit:", StringComparison.Ordinal) == true);
+    }
+
+    [Theory]
+    [InlineData("Assert.Throws<InvalidOperationException>(() => cart.Pay());", "exact", "InvalidOperationException")]
+    [InlineData("Assert.ThrowsAny<ArgumentException>(() => cart.Pay());", "exact", "ArgumentException")]
+    [InlineData("Assert.ThrowsAny<Exception>(() => cart.Pay());", "shape", "Exception")]
+    [InlineData("Assert.Throws<System.Exception>(() => cart.Pay());", "shape", "System . Exception")]
+    [InlineData("Assert.Throws<global::System.Exception>(() => cart.Pay());", "shape", "global :: System . Exception")]
+    [InlineData("Assert.Throws(typeof(Exception), () => cart.Pay());", "shape", "Exception")]
+    public void ThrowOfExceptionIsShapeAndOfASpecificTypeIsExact(string call, string level, string type)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(Level(level), fact.Level);
+        Assert.Equal(new AssertionSubject { Root = "cart.Pay()", Aspect = SubjectAspect.Throws }, fact.Subject);
+        Assert.Equal(type, fact.Expected?.Fingerprint);
+    }
+
+    [Theory]
+    [InlineData("Assert.NotEqual(0m, cart.Total);")]
+    [InlineData("Assert.NotSame(Carts.First, cart);")]
+    [InlineData("Assert.NotNull(cart.Owner);")]
+    [InlineData("Assert.DoesNotContain(\"GST\", cart.Taxes);")]
+    [InlineData("Assert.DoesNotMatch(\"^TMP\", cart.Reference);")]
+    [InlineData("Assert.NotInRange(cart.Total, 0m, 1m);")]
+    [InlineData("Assert.IsNotType<DraftCart>(cart);")]
+    [InlineData("Assert.True(cart.Total != 0m);")]
+    [InlineData("Assert.False(cart.Total == 0m);")]
+    [InlineData("Assert.True(cart is not DraftCart);")]
+    public void NegativeChecksAreShape(string call)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(AssertionLevel.Shape, fact.Level);
+        Assert.Empty(fact.Parameters);
+    }
+
+    [Theory]
+    [InlineData("Assert.NotEmpty(cart.Items);")]
+    [InlineData("Assert.True(cart.Items.Count > 0);")]
+    [InlineData("Assert.True(cart.Items.Count >= 1);")]
+    [InlineData("Assert.True(cart.Items.Count() != 0);")]
+    [InlineData("Assert.True(cart.Items.Any());")]
+    [InlineData("Assert.False(cart.Items.Length == 0);")]
+    public void NotEmptySpellingsAgree(string call)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(AssertionLevel.Shape, fact.Level);
+        Assert.Equal(new AssertionSubject { Root = "cart.Items", Aspect = SubjectAspect.Count }, fact.Subject);
+        Assert.Empty(fact.Parameters);
+        Assert.Null(fact.Expected);
+    }
+
+    [Theory]
+    [InlineData("Assert.True(true);")]
+    [InlineData("Assert.Equal(5, 5);")]
+    [InlineData("Assert.Null(null);")]
+    [InlineData("var limit = 10; Assert.True(limit > 0);")]
+    [InlineData("const int limit = 10; Assert.True(limit > 0);")]
+    [InlineData("Assert.Equal(cart.Total, cart.Total);")]
+    [InlineData("Assert.True(cart.Total == cart.Total);")]
+    public void AConstantSubjectIsTrivial(string body) =>
+        Assert.Equal(AssertionLevel.Trivial, OnlyFact(body).Level);
+
+    [Fact]
+    public void ALocalWrittenAgainIsNotConstant() =>
+        Assert.Equal(AssertionLevel.Bounded, OnlyFact("var limit = 10; limit = Next(); Assert.True(limit > 0);").Level);
+
+    [Theory]
+    [InlineData("Assert.True(false);", "xunit:Assert.True")]
+    [InlineData("Assert.False(true, \"never\");", "xunit:Assert.False")]
+    [InlineData("Assert.Fail(\"never\");", "xunit:Assert.Fail")]
+    public void AssertTrueFalseIsFail(string call, string matcher)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(matcher, fact.Matcher);
+        Assert.Equal(AssertionLevel.Exact, fact.Level);
+        Assert.Null(fact.Subject);
+        Assert.Null(fact.Expected);
+    }
+
+    [Fact]
+    public void SwappedArgumentsAreSwappedBack()
+    {
+        AssertionFact swapped = OnlyFact("Assert.Equal(fee, 42.50m);");
+        AssertionFact inOrder = OnlyFact("Assert.Equal(42.50m, fee);");
+
+        Assert.Equal("fee", swapped.Subject?.Root);
+        Assert.Equal(new ExpectedValue { Fingerprint = "42.5", Literal = true }, swapped.Expected);
+        Assert.Equal(AssertionLevel.Exact, swapped.Level);
+        Assert.Equal(inOrder.Subject, swapped.Subject);
+        Assert.Equal(inOrder.Expected, swapped.Expected);
+    }
+
+    [Theory]
+    [InlineData("fee > 5", "bounded", "fee", "lowerBound", 5.0)]
+    [InlineData("fee >= 5", "bounded", "fee", "lowerBound", 5.0)]
+    [InlineData("fee < 5", "bounded", "fee", "upperBound", 5.0)]
+    [InlineData("fee <= 5", "bounded", "fee", "upperBound", 5.0)]
+    [InlineData("5 < fee", "bounded", "fee", "lowerBound", 5.0)]
+    [InlineData("5 >= fee", "bounded", "fee", "upperBound", 5.0)]
+    [InlineData("!(fee < 5)", "bounded", "fee", "lowerBound", 5.0)]
+    [InlineData("fee < limit", "bounded", "fee", null, 0.0)]
+    [InlineData("fee == 5", "exact", "fee", null, 0.0)]
+    [InlineData("5 == fee", "exact", "fee", null, 0.0)]
+    [InlineData("fee.Equals(5)", "exact", "fee", null, 0.0)]
+    [InlineData("Equals(fee, 5)", "exact", "fee", null, 0.0)]
+    [InlineData("object.Equals(fee, 5)", "exact", "fee", null, 0.0)]
+    [InlineData("ReferenceEquals(cart, Carts.Last)", "exact", "cart", null, 0.0)]
+    [InlineData("cart.Skus.SequenceEqual(Expected)", "exact", "cart.Skus", null, 0.0)]
+    [InlineData("cart.Owner == null", "exact", "cart.Owner", null, 0.0)]
+    [InlineData("cart.Owner is null", "exact", "cart.Owner", null, 0.0)]
+    [InlineData("fee != 5", "shape", "fee", null, 0.0)]
+    [InlineData("cart.Owner is not null", "shape", "cart.Owner", null, 0.0)]
+    [InlineData("cart is PaidCart", "shape", "cart", null, 0.0)]
+    [InlineData("cart.Reference.Contains(\"42\")", "bounded", "cart.Reference", null, 0.0)]
+    [InlineData("cart.Reference.StartsWith(\"INV\")", "bounded", "cart.Reference", null, 0.0)]
+    [InlineData("cart.Reference.EndsWith(\"42\")", "bounded", "cart.Reference", null, 0.0)]
+    [InlineData("Regex.IsMatch(cart.Reference, \"^INV\")", "bounded", "cart.Reference", null, 0.0)]
+    [InlineData("cart.Items.All(i => i.Price > 0)", "bounded", "cart.Items", null, 0.0)]
+    [InlineData("cart.Items.Any(i => i.Price > 0)", "bounded", "cart.Items", null, 0.0)]
+    [InlineData("cart.IsPaid", "exact", "cart.IsPaid", null, 0.0)]
+    [InlineData("!cart.IsPaid", "exact", "cart.IsPaid", null, 0.0)]
+    [InlineData("fee >= 1 && fee <= 10", "bounded", "fee", "lowerBound", 1.0)]
+    [InlineData("fee == 1 || fee == 2", "bounded", "fee", null, 0.0)]
+    public void ConditionFormsGiveTheirLevelRootAndBound(string condition, string level, string root, string? role, double value)
+    {
+        AssertionFact fact = OnlyFact($"Assert.True({condition});");
+
+        Assert.Equal("xunit:Assert.True", fact.Matcher);
+        Assert.Equal(Level(level), fact.Level);
+        Assert.Equal(root, fact.Subject?.Root);
+        if (role is null)
+        {
+            Assert.Empty(fact.Parameters);
+        }
+        else
+        {
+            NumericParameter first = fact.Parameters[0];
+            Assert.Equal(role, FactsJsonRole(first.Role));
+            Assert.Equal(value, first.Value);
+        }
+    }
+
+    [Fact]
+    public void AndSplitsByRootAndOrWithTwoRootsHasNoSubject()
+    {
+        ExtractedAssertions and = Single(XUnit("Assert.True(cart.Total > 0 && cart.Owner == \"ACME\");"));
+        Assert.Equal(["cart.Total", "cart.Owner"], and.Assertions.Select(a => a.Subject?.Root));
+
+        AssertionFact or = OnlyFact("Assert.True(cart.IsPaid || cart.IsWaived);");
+        Assert.Equal(AssertionLevel.Bounded, or.Level);
+        Assert.Null(or.Subject);
+    }
+
+    [Theory]
+    [InlineData("order.Lines.Count", "order.Lines")]
+    [InlineData("order.Skus.Length", "order.Skus")]
+    [InlineData("order.Skus.LongLength", "order.Skus")]
+    [InlineData("order.Lines.Count()", "order.Lines")]
+    [InlineData("order.Lines.LongCount()", "order.Lines")]
+    [InlineData("order.Customer?.Orders.Count", "order.Customer?.Orders")]
+    [InlineData("order.Customer?.Count", "order.Customer")]
+    [InlineData("this.order.Lines.Count", "order.Lines")]
+    public void CountMembersFoldIntoTheirCollection(string actual, string root)
+    {
+        AssertionFact fact = OnlyFact($"Assert.Equal(3, {actual});");
+
+        Assert.Equal(new AssertionSubject { Root = root, Aspect = SubjectAspect.Count }, fact.Subject);
+    }
+
+    [Theory]
+    [InlineData("order.Lines.Count(line => line.Paid)", "order.Lines.Count(line=>line.Paid)")]
+    [InlineData("order.Lines.Total", "order.Lines.Total")]
+    public void ACountWithAPredicateIsNotFolded(string actual, string root)
+    {
+        AssertionFact fact = OnlyFact($"Assert.Equal(3, {actual});");
+
+        Assert.Equal(new AssertionSubject { Root = root, Aspect = SubjectAspect.Value }, fact.Subject);
+    }
+
+    [Theory]
+    [InlineData("Action act = () => sut.Pay(cart); Assert.Throws<InvalidOperationException>(act);", "sut.Pay(cart)")]
+    [InlineData("var act = () => { sut.Pay(cart); }; Assert.Throws<InvalidOperationException>(act);", "sut.Pay(cart)")]
+    [InlineData("Func<Task> act = async () => await sut.PayAsync(cart); await Assert.ThrowsAsync<InvalidOperationException>(act);", "sut.PayAsync(cart)")]
+    [InlineData("Action act = () => sut.Pay(cart); act = () => sut.Void(); Assert.Throws<InvalidOperationException>(act);", "act")]
+    [InlineData("Action inner = () => sut.Pay(cart); Action act = inner; Assert.Throws<InvalidOperationException>(act);", "act")]
+    public void ALocalDelegateIsResolvedOneLevel(string body, string root) =>
+        Assert.Equal(new AssertionSubject { Root = root, Aspect = SubjectAspect.Throws }, OnlyFact(body).Subject);
+
+    [Fact]
+    public void AHelperIsFollowedOncePerCallSiteWithSubstitution()
+    {
+        ExtractedAssertions extracted = Single(XUnit(
+            "AssertPositive(first.Items.Count); AssertPositive(second.Total);",
+            "private static void AssertPositive(decimal n) => Assert.True(n > 0);"));
+
+        Assert.Collection(
+            extracted.Assertions,
+            a =>
+            {
+                Assert.Equal(new AssertionSubject { Root = "first.Items", Aspect = SubjectAspect.Count }, a.Subject);
+                Assert.Equal(AssertionLevel.Shape, a.Level);
+                Assert.Equal("AssertPositive", a.Site?.ViaHelper);
+            },
+            a =>
+            {
+                Assert.Equal(new AssertionSubject { Root = "second.Total", Aspect = SubjectAspect.Value }, a.Subject);
+                Assert.Equal(AssertionLevel.Bounded, a.Level);
+                Assert.Equal("AssertPositive", a.Site?.ViaHelper);
+            });
+        Assert.Empty(extracted.HelperCalls);
+    }
+
+    [Fact]
+    public void AHelperSubstitutesTheCallersConstantsNotItsOwn()
+    {
+        AssertionFact fact = OnlyFact(
+            "var cart = Carts.Last; AssertTotal(cart, 30.00m);",
+            "private static void AssertTotal(Cart cart, decimal total) => Assert.Equal(total, cart.Total);");
+
+        Assert.Equal("cart.Total", fact.Subject?.Root);
+        Assert.Equal(new ExpectedValue { Fingerprint = "30", Literal = true }, fact.Expected);
+        Assert.Equal(AssertionLevel.Exact, fact.Level);
+    }
+
+    [Fact]
+    public void ANestedHelperIsAHelperCall()
+    {
+        ExtractedAssertions extracted = Single(XUnit(
+            "AssertSettled(refund);",
+            """
+            private static void AssertSettled(Refund refund)
+            {
+                Assert.Equal(RefundState.Settled, refund.State);
+                AssertPositive(refund.Amount);
+            }
+
+            private static void AssertPositive(decimal n) => Assert.True(n > 0);
+            """));
+
+        AssertionFact fact = Assert.Single(extracted.Assertions);
+        Assert.Equal("refund.State", fact.Subject?.Root);
+        Assert.Equal("AssertPositive", Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Fact]
+    public void OverloadedHelpersAreAHelperCall()
+    {
+        ExtractedAssertions extracted = Single(XUnit(
+            "AssertSettled(refund);",
+            """
+            private static void AssertSettled(Refund refund) => Assert.Equal(RefundState.Settled, refund.State);
+            private static void AssertSettled(Invoice invoice) => Assert.Equal(0m, invoice.Balance);
+            """));
+
+        Assert.Empty(extracted.Assertions);
+        Assert.Equal("AssertSettled", Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Theory]
+    [InlineData("AssertRefund(refund);", "AssertRefund")]
+    [InlineData("await VerifyAsync(refund);", "VerifyAsync")]
+    [InlineData("refund.ShouldBeValid();", "ShouldBeValid")]
+    [InlineData("ExpectSettled(refund);", "ExpectSettled")]
+    [InlineData("CheckState(refund);", "CheckState")]
+    [InlineData("Ensure_Settled(refund);", "Ensure_Settled")]
+    [InlineData("Assert2(refund);", "Assert2")]
+    [InlineData("AssertMatches<Refund>(refund);", "AssertMatches")]
+    [InlineData("Checkout(refund);", null)]
+    [InlineData("Validate(refund);", null)]
+    [InlineData("Assertive(refund);", null)]
+    [InlineData("Expected(refund);", null)]
+    [InlineData("refund.Should();", null)]
+    public void HelperWordsNeedAWordBoundary(string call, string? helper)
+    {
+        ExtractedAssertions extracted = Single(XUnit(call));
+
+        Assert.Empty(extracted.Assertions);
+        if (helper is null)
+            Assert.Empty(extracted.HelperCalls);
+        else
+            Assert.Equal(helper, Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Theory]
+    [InlineData("catch { }")]
+    [InlineData("catch (Exception) { }")]
+    [InlineData("catch (System.Exception e) { Log(e); }")]
+    [InlineData("catch (XunitException) { }")]
+    [InlineData("catch (InvalidOperationException) { } catch { }")]
+    public void ACatchAllSwallows(string clauses)
+    {
+        AssertionFact fact = OnlyFact($"try {{ Assert.True(cart.IsPaid); }} {clauses}");
+
+        Assert.True(fact.Site?.Swallowed, Show(fact));
+    }
+
+    [Theory]
+    [InlineData("catch (Exception e) when (e.Message.Length > 0) { }")]
+    [InlineData("catch { throw; }")]
+    [InlineData("catch (Exception e) { throw new InvalidOperationException(\"x\", e); }")]
+    [InlineData("catch (Exception e) { _ = e ?? throw new InvalidOperationException(); }")]
+    [InlineData("catch (InvalidOperationException) { }")]
+    [InlineData("finally { }")]
+    [InlineData("catch { AssertCleanedUp(); }")]
+    public void AFilterOrRethrowDoesNotSwallow(string clauses)
+    {
+        AssertionFact fact = Assert.Single(
+            Single(XUnit($"try {{ Assert.True(cart.IsPaid); }} {clauses}")).Assertions,
+            a => a.Matcher == "xunit:Assert.True");
+
+        Assert.False(fact.Site?.Swallowed ?? false, Show(fact));
+    }
+
+    [Fact]
+    public void AnAssertionInTheCatchDoesNotSwallow()
+    {
+        ExtractedAssertions extracted = Single(XUnit(
+            "try { Assert.True(cart.IsPaid); } catch (Exception) { Assert.Fail(\"not paid\"); }"));
+
+        Assert.All(extracted.Assertions, a => Assert.False(a.Site?.Swallowed ?? false, Show(a)));
+        Assert.Equal(2, extracted.Assertions.Count);
+
+        ExtractedAssertions outer = Single(XUnit(
+            "try { try { sut.Pay(); } catch (Exception) { Assert.Fail(\"x\"); } } catch { }"));
+        Assert.True(Assert.Single(outer.Assertions).Site?.Swallowed);
+    }
+
+    [Fact]
+    public void UsingStaticAndAliasesReachTheEntryPoint()
+    {
+        string source = """
+            using Xunit;
+            using static Xunit.Assert;
+            using XAssert = Xunit.Assert;
+
+            public class CartTests
+            {
+                [Fact]
+                public void Checks()
+                {
+                    Equal(3, cart.Count);
+                    XAssert.Equal(3, cart.Count);
+                    Xunit.Assert.Equal(3, cart.Count);
+                    global::Xunit.Assert.Equal(3, cart.Count);
+                }
+            }
+            """;
+
+        ExtractedAssertions extracted = Single(source);
+
+        Assert.Equal(4, extracted.Assertions.Count);
+        Assert.All(extracted.Assertions, a =>
+        {
+            Assert.Equal("xunit:Assert.Equal", a.Matcher);
+            Assert.Equal(new AssertionSubject { Root = "cart", Aspect = SubjectAspect.Count }, a.Subject);
+        });
+    }
+
+    [Fact]
+    public void TwoStaticImportsWithTheSameMemberAreUnrecognized()
+    {
+        string source = """
+            using Xunit;
+            using static Xunit.Assert;
+            using static Acme.Testing.Assert;
+
+            public class CartTests
+            {
+                [Fact]
+                public void Checks() => Equal(3, cart.Count);
+            }
+            """;
+
+        Assert.Null(Assert.Single(Single(source).Assertions).Matcher);
+    }
+
+    [Fact]
+    public void TheSameTextGivesTheSameFacts()
+    {
+        string source = File.ReadAllText(RepositoryPaths.Combine("samples", "assertions", "xunit", "old.cs"));
+
+        string first = AssertionHarness.Json(Extract(source)).ToJsonString();
+        string second = AssertionHarness.Json(Extract(source)).ToJsonString();
+
+        Assert.Equal(first, second);
+    }
+
+    private static AssertionFact OnlyFact(string body, string members = "") =>
+        Assert.Single(Single(XUnit(body, members, "using System.Text.RegularExpressions;\nusing System.Threading.Tasks;")).Assertions);
+
+    private static AssertionLevel Level(string level) => Enum.Parse<AssertionLevel>(level, ignoreCase: true);
+
+    private static string FactsJsonRole(ParameterRole role) => role switch
+    {
+        ParameterRole.LowerBound => "lowerBound",
+        ParameterRole.UpperBound => "upperBound",
+        _ => role.ToString(),
+    };
+
+}
