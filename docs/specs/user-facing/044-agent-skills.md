@@ -335,4 +335,4 @@ One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It s
 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Skills | `1-skills` | §3–§11 | All of §12; `dotnet build` clean, `dotnet test` and `dotnet format --verify-no-changes` pass | — (Specs 043, 007, 039, 042 and 080 in `main`) |
+| 1. Skills | `1-skills` | §3–§11 | All of §12; `dotnet build` clean, `dotnet test` and `dotnet format --verify-no-changes` pass | — (Spec 043 stage 3, Specs 007, 039, 042 and 080 in `main`) |

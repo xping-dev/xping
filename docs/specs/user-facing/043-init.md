@@ -1,10 +1,12 @@
 ---
 spec: "043"
-status: ready
+status: on-hold
 depends_on: ["002", "005", "008", "010", "011", "024", "026", "036", "038", "040", "041", "042", "056", "057", "058", "080"]
 ---
 
 # Spec 043: `xping init`
+
+> **On hold (2026-12-03): built interactively, not by spec-runner.** The user builds it in interactive sessions, one stage at a time (§1.1, §19). Why: its four stages span M2–M5 and each waits on other specs landing in between (the M3 history specs, Spec 080's `capture`, the GitLab and Azure DevOps adapters and wrappers). spec-runner marks a spec `done` after one final acceptance check, which can't judge a spec whose parts land months apart. Whether it is complete can only be judged across all four stages, and the user does that by hand. The status stays `on-hold` until stage 4 passes; then the user sets `done`.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-043-xping-init) (pre-spec §5, §7, §8; Q7, Q15, Q27). This file says exactly what to build.
 > Contract: the command (§3), what it detects and how (§5), every file it writes and the rule for files that exist (§6–§9), the setup steps it prints (§10), its output and exit codes (§11, §12). Code: `InitPipeline` and its parts in `Xping.Cli/Init` (§13), templates as embedded resources.
@@ -549,7 +551,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 
 ## 19. Implementation phases
 
-Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-init/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow). The stages ship in different milestones, so for AGENTS.md's merge rule a stage is the whole spec: the feature branch merges into `main` when a stage's phases are done and its acceptance criteria pass, then continues from `main` for the next stage.
+Built interactively by the user, not by spec-runner (see the note at the top). Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-init/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow). Stages merge into `main` one by one, each after the user's review once its phases are done and its acceptance criteria pass; the next stage's feature branch starts again from `main`. The status stays `on-hold` until stage 4 passes; then the user sets `done`.
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
