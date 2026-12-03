@@ -134,6 +134,7 @@ public sealed class AssertionExtractorTests
     [InlineData("cart.Items.Should().AllSatisfy(i => i.Price.Should().BePositive());", true)]
     [InlineData("cart.Items.Should().Satisfy<Cart>(c => c.Total.Should().BePositive());", false)]
     [InlineData("cart.ShouldSatisfyAllConditions(() => cart.Total.ShouldBePositive());", false)]
+    [InlineData("cart.ShouldSatisfyAllConditions(\"cart totals\", () => cart.Total.ShouldBePositive());", false)]
     public void FluentContainersHoldTheirInspectorsAssertions(string body, bool inLoop)
     {
         AssertionFact fact = Assert.Single(Single(XUnit(body)).Assertions);
@@ -211,6 +212,13 @@ public sealed class AssertionExtractorTests
     [InlineData("rate.ShouldBe(1.08, 0.01);", "shouldly:ShouldBe(tolerance)", "bounded")]
     [InlineData("rate.ShouldBe(1.08, \"rate\");", "shouldly:ShouldBe", "exact")]
     [InlineData("items.ShouldBe(expected, ignoreOrder: true);", "shouldly:ShouldBe(ignoreOrder)", "exact")]
+    [InlineData("cart.Items.Should().BeInAscendingOrder();", "fluentassertions:Should().BeInAscendingOrder", "bounded")]
+    [InlineData("cart.Items.Should().BeInAscendingOrder(\"lines are sorted\");", "fluentassertions:Should().BeInAscendingOrder(because)", "bounded")]
+    [InlineData("cart.Items.Should().BeInDescendingOrder(\"newest first\", 1);", "fluentassertions:Should().BeInDescendingOrder(because)", "bounded")]
+    [InlineData("cart.Items.Should().OnlyHaveUniqueItems(\"no duplicates\");", "fluentassertions:Should().OnlyHaveUniqueItems(because)", "bounded")]
+    [InlineData("cart.Items.Should().OnlyHaveUniqueItems(i => i.Sku, \"no duplicates\");", "fluentassertions:Should().OnlyHaveUniqueItems", "bounded")]
+    [InlineData("cart.Items.ShouldBeInOrder(\"sorted\");", "shouldly:ShouldBeInOrder(customMessage)", "bounded")]
+    [InlineData("cart.Items.ShouldBeInOrder(SortDirection.Descending, \"sorted\");", "shouldly:ShouldBeInOrder", "bounded")]
     public void FluentOverloadsAreToldApartByArgumentClass(string call, string matcher, string level)
     {
         AssertionFact fact = OnlyFact(call);

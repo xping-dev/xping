@@ -78,6 +78,7 @@ public class InvoiceTests
         invoice.Tags.ShouldContain("vip");
         invoice.Tags.ShouldBeUnique();
         invoice.Lines.ShouldBeInOrder();
+        invoice.Tags.ShouldBeInOrder("tags are sorted");
         invoice.Status.ShouldBeOneOf(Status.Paid, Status.Settled);
         invoice.Lines.ShouldContain(l => l.Sku == "A-1");
         invoice.Lines.ShouldAllBe(l => l.Quantity > 0);
@@ -116,6 +117,9 @@ public class InvoiceTests
     {
         var invoice = Invoice.Paid(30.00m);
         invoice.ShouldSatisfyAllConditions(
+            () => invoice.Total.ShouldBePositive());
+        invoice.ShouldSatisfyAllConditions(
+            "invoice totals",
             () => invoice.Total.ShouldBePositive());
     }
 

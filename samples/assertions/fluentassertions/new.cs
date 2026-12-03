@@ -88,6 +88,9 @@ public class InvoiceTests
         invoice.Tags.Should().BeSubsetOf(Expected.AllTags).And.OnlyHaveUniqueItems();
         invoice.ByCurrency.Should().ContainValue(30.00m);
         invoice.Lines.Should().BeInDescendingOrder(l => l.Position);
+        invoice.Lines.Should().BeInDescendingOrder("{0} comes first", "the newest line");
+        invoice.Tags.Should().BeInAscendingOrder("tags are sorted");
+        invoice.Tags.Should().OnlyHaveUniqueItems("a tag is listed once");
         invoice.Status.Should().BeOneOf(Status.Paid, Status.Settled);
         invoice.Lines.Should().OnlyContain(l => l.Quantity > 0).And.NotContain(l => l.Sku == "Z");
         invoice.Lines.Should().ContainEquivalentOf(Expected.FirstLine);

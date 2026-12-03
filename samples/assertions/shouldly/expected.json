@@ -1144,6 +1144,21 @@
           "text": "invoice.Lines.ShouldBeInOrder()"
         },
         {
+          "matcher": "shouldly:ShouldBeInOrder(customMessage)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 81,
+            "column": 9,
+            "endLine": 81,
+            "endColumn": 56
+          },
+          "text": "invoice.Tags.ShouldBeInOrder(\u0022tags are sorted\u0022)"
+        },
+        {
           "matcher": "shouldly:ShouldBeOneOf",
           "level": "bounded",
           "subject": {
@@ -1151,9 +1166,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 81,
+            "line": 82,
             "column": 9,
-            "endLine": 81,
+            "endLine": 82,
             "endColumn": 66
           },
           "text": "invoice.Status.ShouldBeOneOf(Status.Paid, Status.Settled)"
@@ -1166,9 +1181,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 82,
+            "line": 83,
             "column": 9,
-            "endLine": 82,
+            "endLine": 83,
             "endColumn": 57
           },
           "text": "invoice.Lines.ShouldContain(l =\u003E l.Sku == \u0022A-1\u0022)"
@@ -1181,9 +1196,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 83,
+            "line": 84,
             "column": 9,
-            "endLine": 83,
+            "endLine": 84,
             "endColumn": 55
           },
           "text": "invoice.Lines.ShouldAllBe(l =\u003E l.Quantity \u003E 0)"
@@ -1196,9 +1211,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 84,
+            "line": 85,
             "column": 9,
-            "endLine": 84,
+            "endLine": 85,
             "endColumn": 58
           },
           "text": "invoice.Lines.ShouldNotContain(l =\u003E l.Sku == \u0022Z\u0022)"
@@ -1219,9 +1234,9 @@
             "fingerprint": "IRule"
           },
           "span": {
-            "line": 91,
+            "line": 92,
             "column": 9,
-            "endLine": 91,
+            "endLine": 92,
             "endColumn": 43
           },
           "text": "rule.ShouldBeAssignableTo\u003CIRule\u003E()"
@@ -1234,9 +1249,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 92,
+            "line": 93,
             "column": 9,
-            "endLine": 92,
+            "endLine": 93,
             "endColumn": 43
           },
           "text": "rule.ShouldNotBeOfType\u003CNullRule\u003E()"
@@ -1257,9 +1272,9 @@
             "fingerprint": "Exception"
           },
           "span": {
-            "line": 99,
+            "line": 100,
             "column": 9,
-            "endLine": 99,
+            "endLine": 100,
             "endColumn": 56
           },
           "text": "Should.Throw\u003CException\u003E(() =\u003E sut.Pay(invoice))"
@@ -1272,9 +1287,9 @@
             "aspect": "throws"
           },
           "span": {
-            "line": 101,
+            "line": 102,
             "column": 9,
-            "endLine": 101,
+            "endLine": 102,
             "endColumn": 29
           },
           "text": "act.ShouldNotThrow()"
@@ -1287,9 +1302,9 @@
             "aspect": "throws"
           },
           "span": {
-            "line": 102,
+            "line": 103,
             "column": 9,
-            "endLine": 102,
+            "endLine": 103,
             "endColumn": 50
           },
           "text": "Should.NotThrow(() =\u003E sut.Close(invoice))"
@@ -1307,9 +1322,9 @@
             "aspect": "throws"
           },
           "span": {
-            "line": 109,
+            "line": 110,
             "column": 15,
-            "endLine": 109,
+            "endLine": 110,
             "endColumn": 64
           },
           "text": "Should.NotThrowAsync(() =\u003E sut.PayAsync(invoice))"
@@ -1325,9 +1340,9 @@
             "fingerprint": "Exception"
           },
           "span": {
-            "line": 111,
+            "line": 112,
             "column": 15,
-            "endLine": 111,
+            "endLine": 112,
             "endColumn": 48
           },
           "text": "act.ShouldThrowAsync\u003CException\u003E()"
@@ -1351,9 +1366,30 @@
             }
           ],
           "span": {
-            "line": 119,
+            "line": 120,
             "column": 19,
-            "endLine": 119,
+            "endLine": 120,
+            "endColumn": 51
+          },
+          "text": "invoice.Total.ShouldBePositive()"
+        },
+        {
+          "matcher": "shouldly:ShouldBePositive",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 123,
+            "column": 19,
+            "endLine": 123,
             "endColumn": 51
           },
           "text": "invoice.Total.ShouldBePositive()"
@@ -1365,9 +1401,9 @@
       "assertions": [
         {
           "span": {
-            "line": 127,
+            "line": 131,
             "column": 9,
-            "endLine": 127,
+            "endLine": 131,
             "endColumn": 49
           },
           "text": "invoice.Total.ShouldBe(30.00m, \u0022a\u0022, \u0022b\u0022)"
@@ -1377,9 +1413,9 @@
         {
           "name": "ShouldBeValid",
           "span": {
-            "line": 126,
+            "line": 130,
             "column": 9,
-            "endLine": 126,
+            "endLine": 130,
             "endColumn": 32
           }
         }
@@ -1400,9 +1436,9 @@
             "literal": true
           },
           "span": {
-            "line": 136,
+            "line": 140,
             "column": 13,
-            "endLine": 136,
+            "endLine": 140,
             "endColumn": 43
           },
           "text": "invoice.Total.ShouldBe(30.00m)"

@@ -35,6 +35,7 @@
     { "member": "ShouldBeSubsetOf", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "expected", "role": "expected" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "bounded" },
     { "member": "ShouldBeUnique", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "bounded" },
     { "member": "ShouldBeInOrder", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "expectedSortDirection", "role": "ignored", "accepts": ["other"], "optional": true }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "bounded" },
+    { "member": "ShouldBeInOrder", "qualifier": "customMessage", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"] }], "level": "bounded" },
     { "member": "ShouldNotBe", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "expected", "role": "ignored" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "shape" },
     { "member": "ShouldNotBeNull", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "shape" },
     { "member": "ShouldNotContain", "typeArgs": "any", "params": [{ "name": "actual", "role": "subject" }, { "name": "expected", "role": "ignored" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "level": "shape" },
@@ -51,6 +52,7 @@
     { "member": "Should.ThrowAsync", "typeArgs": "expected", "params": [{ "name": "actual", "role": "throws", "accepts": ["lambda", "other"] }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "throws", "level": "exact" },
     { "member": "ShouldThrow", "typeArgs": "expected", "params": [{ "name": "actual", "role": "throws", "accepts": ["lambda", "other"] }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "throws", "level": "exact" },
     { "member": "ShouldThrowAsync", "typeArgs": "expected", "params": [{ "name": "actual", "role": "throws", "accepts": ["lambda", "other"] }, { "name": "customMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "throws", "level": "exact" },
-    { "member": "ShouldSatisfyAllConditions", "kind": "container", "params": [{ "name": "actual", "role": "ignored" }, { "name": "conditions", "role": "body", "accepts": ["lambda"], "params": true }] }
+    { "member": "ShouldSatisfyAllConditions", "kind": "container", "params": [{ "name": "actual", "role": "ignored" }, { "name": "conditions", "role": "body", "accepts": ["lambda"], "params": true }] },
+    { "member": "ShouldSatisfyAllConditions", "qualifier": "customMessage", "kind": "container", "params": [{ "name": "actual", "role": "ignored" }, { "name": "customMessage", "role": "ignored", "accepts": ["string"] }, { "name": "conditions", "role": "body", "accepts": ["lambda"], "params": true }] }
   ]
 }

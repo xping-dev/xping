@@ -1768,6 +1768,51 @@
           "text": "invoice.Lines.Should().BeInDescendingOrder(l =\u003E l.Position)"
         },
         {
+          "matcher": "fluentassertions:Should().BeInDescendingOrder(because)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 89
+          },
+          "text": "invoice.Lines.Should().BeInDescendingOrder(\u0022{0} comes first\u0022, \u0022the newest line\u0022)"
+        },
+        {
+          "matcher": "fluentassertions:Should().BeInAscendingOrder(because)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 92,
+            "column": 9,
+            "endLine": 92,
+            "endColumn": 68
+          },
+          "text": "invoice.Tags.Should().BeInAscendingOrder(\u0022tags are sorted\u0022)"
+        },
+        {
+          "matcher": "fluentassertions:Should().OnlyHaveUniqueItems(because)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 93,
+            "endColumn": 74
+          },
+          "text": "invoice.Tags.Should().OnlyHaveUniqueItems(\u0022a tag is listed once\u0022)"
+        },
+        {
           "matcher": "fluentassertions:Should().BeOneOf",
           "level": "bounded",
           "subject": {
@@ -1775,9 +1820,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 91,
+            "line": 94,
             "column": 9,
-            "endLine": 91,
+            "endLine": 94,
             "endColumn": 69
           },
           "text": "invoice.Status.Should().BeOneOf(Status.Paid, Status.Settled)"
@@ -1790,9 +1835,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 92,
+            "line": 95,
             "column": 9,
-            "endLine": 92,
+            "endLine": 95,
             "endColumn": 64
           },
           "text": "invoice.Lines.Should().OnlyContain(l =\u003E l.Quantity \u003E 0)"
@@ -1805,9 +1850,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 92,
+            "line": 95,
             "column": 9,
-            "endLine": 92,
+            "endLine": 95,
             "endColumn": 98
           },
           "text": "invoice.Lines.Should().OnlyContain(l =\u003E l.Quantity \u003E 0).And.NotContain(l =\u003E l.Sku == \u0022Z\u0022)"
@@ -1823,9 +1868,9 @@
             "fingerprint": "Expected . FirstLine"
           },
           "span": {
-            "line": 93,
+            "line": 96,
             "column": 9,
-            "endLine": 93,
+            "endLine": 96,
             "endColumn": 71
           },
           "text": "invoice.Lines.Should().ContainEquivalentOf(Expected.FirstLine)"
@@ -1838,9 +1883,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 94,
+            "line": 97,
             "column": 9,
-            "endLine": 94,
+            "endLine": 97,
             "endColumn": 66
           },
           "text": "invoice.Lines.Should().ContainSingle(l =\u003E l.Sku == \u0022A-1\u0022)"
@@ -1861,9 +1906,9 @@
             "fingerprint": "IRule"
           },
           "span": {
-            "line": 101,
+            "line": 104,
             "column": 9,
-            "endLine": 101,
+            "endLine": 104,
             "endColumn": 46
           },
           "text": "rule.Should().BeAssignableTo\u003CIRule\u003E()"
@@ -1872,9 +1917,9 @@
           "matcher": "fluentassertions:Should().NotBeNullOrEmpty",
           "level": "shape",
           "span": {
-            "line": 101,
+            "line": 104,
             "column": 9,
-            "endLine": 101,
+            "endLine": 104,
             "endColumn": 85
           },
           "text": "rule.Should().BeAssignableTo\u003CIRule\u003E().Which.Code.Should().NotBeNullOrEmpty()"
@@ -1887,9 +1932,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 102,
+            "line": 105,
             "column": 9,
-            "endLine": 102,
+            "endLine": 105,
             "endColumn": 46
           },
           "text": "rule.Should().NotBeOfType\u003CNullRule\u003E()"
@@ -1910,9 +1955,9 @@
             "fingerprint": "Exception"
           },
           "span": {
-            "line": 110,
+            "line": 113,
             "column": 9,
-            "endLine": 110,
+            "endLine": 113,
             "endColumn": 40
           },
           "text": "act.Should().Throw\u003CException\u003E()"
@@ -1928,9 +1973,9 @@
             "fingerprint": "ArgumentException"
           },
           "span": {
-            "line": 111,
+            "line": 114,
             "column": 9,
-            "endLine": 111,
+            "endLine": 114,
             "endColumn": 86
           },
           "text": "sut.Invoking(s =\u003E s.Refund(invoice, -1m)).Should().Throw\u003CArgumentException\u003E()"
@@ -1946,9 +1991,9 @@
             "fingerprint": "InvalidOperationException"
           },
           "span": {
-            "line": 112,
+            "line": 115,
             "column": 9,
-            "endLine": 112,
+            "endLine": 115,
             "endColumn": 100
           },
           "text": "FluentActions.Invoking(() =\u003E sut.Void(invoice)).Should().Throw\u003CInvalidOperationException\u003E()"
@@ -1960,9 +2005,9 @@
             "fingerprint": "Exception"
           },
           "span": {
-            "line": 112,
+            "line": 115,
             "column": 9,
-            "endLine": 112,
+            "endLine": 115,
             "endColumn": 139
           },
           "text": "FluentActions.Invoking(() =\u003E sut.Void(invoice)).Should().Throw\u003CInvalidOperationException\u003E().WithInnerExceptionExactly\u003CException\u003E()"
@@ -1975,9 +2020,9 @@
             "aspect": "throws"
           },
           "span": {
-            "line": 113,
+            "line": 116,
             "column": 9,
-            "endLine": 113,
+            "endLine": 116,
             "endColumn": 64
           },
           "text": "sut.Invoking(s =\u003E s.Close(invoice)).Should().NotThrow()"
@@ -1998,9 +2043,9 @@
             "fingerprint": "InvalidOperationException"
           },
           "span": {
-            "line": 121,
+            "line": 124,
             "column": 15,
-            "endLine": 121,
+            "endLine": 124,
             "endColumn": 67
           },
           "text": "act.Should().ThrowAsync\u003CInvalidOperationException\u003E()"
@@ -2013,9 +2058,9 @@
             "aspect": "throws"
           },
           "span": {
-            "line": 122,
+            "line": 125,
             "column": 15,
-            "endLine": 122,
+            "endLine": 125,
             "endColumn": 81
           },
           "text": "sut.Awaiting(s =\u003E s.RefundAsync(invoice)).Should().NotThrowAsync()"
@@ -2037,9 +2082,9 @@
             "literal": true
           },
           "span": {
-            "line": 129,
+            "line": 132,
             "column": 9,
-            "endLine": 130,
+            "endLine": 133,
             "endColumn": 51
           },
           "text": "invoice.Lines.Should().SatisfyRespectively( first =\u003E first.Sku.Should().Be(\u0022A-1\u0022))"
@@ -2056,9 +2101,9 @@
             "literal": true
           },
           "span": {
-            "line": 130,
+            "line": 133,
             "column": 22,
-            "endLine": 130,
+            "endLine": 133,
             "endColumn": 50
           },
           "text": "first.Sku.Should().Be(\u0022A-1\u0022)"
@@ -2080,9 +2125,9 @@
             "inLoop": true
           },
           "span": {
-            "line": 131,
+            "line": 134,
             "column": 48,
-            "endLine": 131,
+            "endLine": 134,
             "endColumn": 77
           },
           "text": "l.Price.Should().BePositive()"
@@ -2101,9 +2146,9 @@
             }
           ],
           "span": {
-            "line": 132,
+            "line": 135,
             "column": 48,
-            "endLine": 132,
+            "endLine": 135,
             "endColumn": 82
           },
           "text": "i.Total.Should().BeGreaterThan(0m)"
@@ -2121,9 +2166,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 141,
+            "line": 144,
             "column": 13,
-            "endLine": 141,
+            "endLine": 144,
             "endColumn": 45
           },
           "text": "invoice.Total.Should().NotBe(0m)"
@@ -2140,9 +2185,9 @@
             "literal": true
           },
           "span": {
-            "line": 142,
+            "line": 145,
             "column": 13,
-            "endLine": 142,
+            "endLine": 145,
             "endColumn": 45
           },
           "text": "invoice.IsPaid.Should().BeTrue()"
@@ -2164,9 +2209,9 @@
             "literal": true
           },
           "span": {
-            "line": 150,
+            "line": 153,
             "column": 9,
-            "endLine": 150,
+            "endLine": 153,
             "endColumn": 50
           },
           "text": "invoice.Payments.Should().ContainSingle()"
@@ -2181,9 +2226,9 @@
             }
           ],
           "span": {
-            "line": 150,
+            "line": 153,
             "column": 9,
-            "endLine": 150,
+            "endLine": 153,
             "endColumn": 85
           },
           "text": "invoice.Payments.Should().ContainSingle().Which.Amount.Should().BePositive()"
@@ -2196,9 +2241,9 @@
             "aspect": "value"
           },
           "span": {
-            "line": 151,
+            "line": 154,
             "column": 9,
-            "endLine": 151,
+            "endLine": 154,
             "endColumn": 60
           },
           "text": "invoice.Lines.Should().Contain(l =\u003E l.Sku == \u0022A-1\u0022)"
@@ -2213,9 +2258,9 @@
             }
           ],
           "span": {
-            "line": 151,
+            "line": 154,
             "column": 9,
-            "endLine": 151,
+            "endLine": 154,
             "endColumn": 110
           },
           "text": "invoice.Lines.Should().Contain(l =\u003E l.Sku == \u0022A-1\u0022).Which.Quantity.Should().BeGreaterThanOrEqualTo(1)"
@@ -2227,9 +2272,9 @@
       "assertions": [
         {
           "span": {
-            "line": 158,
+            "line": 161,
             "column": 9,
-            "endLine": 158,
+            "endLine": 161,
             "endColumn": 48
           },
           "text": "invoice.Total.Should().BeSomethingNew()"
@@ -2251,9 +2296,9 @@
             "literal": true
           },
           "span": {
-            "line": 167,
+            "line": 170,
             "column": 13,
-            "endLine": 167,
+            "endLine": 170,
             "endColumn": 46
           },
           "text": "invoice.Total.Should().Be(30.00m)"
