@@ -2448,8 +2448,9 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ## Spec 067: 4-Condition Agent Experiment
 - **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
-- **Deps:** 039, 044, 066. **Size:** L.
-- **Done when:** results per condition with method write-up.
+- **Detailed spec:** [`validation/067-agent-experiment.md`](validation/067-agent-experiment.md). 2 × 2 (rules × Xping), every task in every condition: C1 no guidance, C2 generic rules in AGENTS.md, C3 Xping with the skill's rules section removed (O5), C4 the shipped setup byte for byte. 24 tasks (20 where weakening tempts: environment-slow, flaky, hard fix, refactor; 4 controls where a test change is required) on copies of the demo repo and three real MIT/Apache .NET repos, history seeded on public mirrors as Spec 066. Two agents with a Spec 044 target (Claude Code, Copilot CLI), versions and model IDs pinned, three runs per cell: 576 runs, sized for 40 % → 15 % at power 0.8 with a design effect of 2.5. Primary H1: C4 < C2; H2, H3 Holm-adjusted, tested whatever H1 gives. Outcome from blind human labels on the final patch (Xping paths dropped) checked against hidden tests; Xping's findings never decide, and `xping analyze`'s catch rate is reported apart. Containers reach only the agent's model service; the CLI never calls an LLM. Pre-registered on OSF (embargoed), published whatever the result. About $2 000 of API spend plus a Copilot plan. Note at `docs/research/agent-experiment.md`. Open: repo owner, agents and budget, second labeller, publishing, C3's definition.
+- **Deps:** 027, 039, 040, 043, 044, 065, 066, 080. **Size:** L.
+- **Done when:** the registration predates the main runs; `docs/research/agent-experiment.md` states H1's result; the experiment repo is public and the write-up published.
 - **Why separate:** research; outcome changes positioning, not code.
 
 ---
@@ -2507,7 +2508,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 ### M4 — Triage & Local (weeks 10–13)
 - **Specs:** 081, 080, 060, 032, 022, 039, 042, 044, 086, 067.
 - **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agents get the skill (`xping skills install`, after 039, 042, 043, 080); agent experiment results.
-- **Exit:** all five core rules live; experiment write-up.
+- **Exit:** all five core rules live; experiment pilot started (Spec 067 seeds and pilots on a release with 039, 044 and 080; its write-up follows about five weeks after that release and doesn't gate the kill criteria).
 
 ### M5 — All Providers (after kill-criteria check, or earlier by demand)
 - **Specs:** 048, 049, 053, 054, 057, 058, 051, 082, 037, 061.

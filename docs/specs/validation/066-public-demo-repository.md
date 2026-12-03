@@ -211,7 +211,7 @@ With the history of §7 and the pinned CLI. Levels after policy (§4.3). Numbers
 
 ## 7. History seeding
 
-Pre-spec §4 cites about 400 runs; the verdicts need at least 100 passing samples for a `high` p99 (Spec 025 §7) and a `flaky` sample in the window for XP005 (Spec 032 §6.2).
+Pre-spec §4 cites about 400 runs; the verdicts need at least 90 passing samples in the window for a `high` p99 (Spec 025 §7) and a `flaky` sample in the window for XP005 (Spec 032 §6.2).
 
 - **How**: `scripts/seed-history.sh <count>` pushes `count` empty commits to `main` one at a time (`chore(seed): history run <n>/<count>`), each triggering `init`'s workflow, whose `record --fan-in` job writes one run (Spec 040). At most 5 runs in flight, so `record`'s pushes rarely race (Spec 026 §6.4); a run that ends with XPD059 is counted as lost and replaced by one more commit.
 - **Why pushes**: `init`'s workflow records only on default-branch pushes (Spec 043 §7.1). A `workflow_dispatch` trigger would mean editing the pipeline (§4.4), and a second seeding workflow would get another environment key (Spec 024 §5.1 includes the workflow file), so its history would never match a PR.
@@ -312,8 +312,8 @@ The tour (§4.5) is the investor-call script: P2 (blocked, four findings), P1 (h
 Spec 067 owns its conditions and tasks. The demo gives it:
 
 - `main` builds and its tests pass except the flaky test's ~6 %;
-- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes exactly those (fingerprint markers may stay: nothing reads them without Xping);
-- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5.
+- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes those: the fingerprint attribute class and markers together by a scripted rewrite (removing the class alone breaks the build), and the workflows keep their build and test steps under a neutral name (Spec 067 §4.2);
+- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5. Spec 067 copies the code at a pinned commit into its own mirrors, with a neutral README, a CPU-bound `SimulatedWork` without the branch-keyed multiplier, the timed test in a non-parallel collection and a racier flaky test in its F task only, and seeds its own history (Spec 067 §6.1, §6.2, §6.4).
 
 ## 12. Out of scope
 
