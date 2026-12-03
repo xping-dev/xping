@@ -176,7 +176,7 @@ Input: `classname` and `name`, trimmed, and an optional `PythonModuleIndex`. Out
 
 ### 7.3 Which testcases are pytest (Spec 020 §5.1)
 
-A `testcase` that is neither .NET nor JVM (Spec 072 §7.3) is read with §7.2 when all hold:
+A `testcase` that is neither .NET, JS nor JVM (Spec 074 §7.4, Spec 072 §7.3: detection is ordered .NET, JS, JVM, pytest) is read with §7.2 when all hold:
 
 1. its leaf suite's `name` is `pytest` (the default `junit_suite_name`, written by every pytest 6–8 `junit_family`) *(expected)*;
 2. its `classname` is not blank and has no `/` or `\` (spaces are allowed: pytest keeps them from directory names).
