@@ -54,7 +54,7 @@ Properties are written in the order listed in this section. `schemaVersion` is f
 | Property | Type | Meaning |
 |---|---|---|
 | `schemaVersion` | string `"1.0"` | `major.minor` (Q22). |
-| `producer` | `{ name: "xping" \| "xping-pro", version }` | `name` is `xping-pro` for the paid build (Spec 075 §9.4). `version` is the CLI's informational version (`0.4.0+abc1234`). |
+| `producer` | `{ name: "xping", version }` | Once Spec 075 is built, `name` may also be `xping-pro` (the paid build, Spec 075 §9.4), added with a minor bump. `version` is the CLI's informational version (`0.4.0+abc1234`). |
 | `mode` | `ci \| local \| batch` | `local` for `check --local` (Spec 039), `batch` for the hidden `analyze` command (Spec 027). The same schema for all three. |
 | `outcome` | `pass \| warn \| block \| error` | §6. |
 | `exitCode` | integer | The process exit code that goes with this result (`0`, `1`, `2` or `70`, §7). Agents read it from the file when they only have the file. For `mode: batch` it is the code `check` would exit for this result; a manifest run writes many results from one process with its own code (Spec 027 §8). |
