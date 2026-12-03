@@ -1,10 +1,12 @@
 ---
 spec: "047"
-status: ready
+status: on-hold
 depends_on: ["008", "026", "035", "036"]
 ---
 
 # Spec 047: GitHub Provider Adapter
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 3 is real runs on GitHub in a test repository, with the results written back into this and other specs. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-047-github-provider-adapter) (Q7, Q8, Q28). This file says exactly what to build.
 > Contract: `GitHubProviderApi` (internal) behind Spec 008's `IProviderApi`, returned by `GitHubAdapter.CreateApi`. Recorded fixtures in `samples/providers/github/`. Projects: `Xping.Providers.GitHub` and its tests; two lines in `Xping.Cli` (the shared `HttpClient`).

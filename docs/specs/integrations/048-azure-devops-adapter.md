@@ -1,10 +1,12 @@
 ---
 spec: "048"
-status: ready
+status: on-hold
 depends_on: ["008", "011", "024", "026", "035", "036", "047"]
 ---
 
 # Spec 048: Azure DevOps Provider Adapter
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 3 is real runs on Azure DevOps, with the results written back into this and other specs. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-048-azure-devops-provider-adapter) (Q7, Q8, Q28). This file says exactly what to build.
 > Contract: `AzureDevOpsProviderApi` (internal) behind Spec 008's `IProviderApi`, returned by `AzureDevOpsAdapter.CreateApi`. Recorded fixtures in `samples/providers/azure-devops/`. Projects: `Xping.Providers.AzureDevOps` and its tests; two fields and a capability rule in `Xping.Providers.Abstractions` (§9).

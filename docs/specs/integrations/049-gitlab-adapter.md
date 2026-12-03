@@ -1,10 +1,12 @@
 ---
 spec: "049"
-status: ready
+status: on-hold
 depends_on: ["008", "010", "011", "024", "026", "035", "036", "038", "040", "043", "047"]
 ---
 
 # Spec 049: GitLab Provider Adapter
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 3 is real runs on GitLab, with the results written back into this and other specs. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-049-gitlab-provider-adapter) (Q5, Q7, Q8, Q28). This file says exactly what to build.
 > Contract: no `IProviderApi` for GitLab: `GitLabAdapter.CreateApi` keeps returning `NoProviderApi` (Spec 008 §6). Recorded fixtures in `samples/providers/gitlab/`. Projects: `Xping.Providers.GitLab` and its tests; the shared env-fixture loader in `tests/Shared` (§3.2).

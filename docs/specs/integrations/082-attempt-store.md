@@ -1,10 +1,12 @@
 ---
 spec: "082"
-status: ready
+status: on-hold
 depends_on: ["001", "008", "022", "023", "032", "038", "043", "047", "080"]
 ---
 
 # Spec 082: Attempt Store for CI Re-runs
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 2 needs a sandbox run on a real provider with its verification checks. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-082-attempt-store-for-ci-re-runs) (Q3, options B/C). This file says exactly what to build.
 > Contract: the GitHub artifact naming and fan-in download `init` writes (§4), and the rule that decides whether a session of another run attempt is read (§5). Code: `AttemptAdmission` in `Xping.Evidence/Sessions`, applied by `ResultReader.ImportAsync`; `init`'s GitHub template.
