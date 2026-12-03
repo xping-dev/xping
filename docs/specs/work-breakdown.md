@@ -411,18 +411,18 @@ Three adapters and four commands depend on it; it can be fixed now while adapter
 The pre-spec names Roslyn performance the biggest technical risk (§11.5). Specs 002 and 003 already assume syntax-only analysis; confirm it fits the budget and count where it falls short.
 
 ### Scope
-- In: time-boxed (≤ 3 days) harness, outside `src/` and the solution (`spikes/009-roslyn-perf/`): parse test files with syntax trees only on 4–5 public .NET repos (spec §3) covering xUnit/NUnit/MSTest, fluent assertions, Moq/NSubstitute, a ≥ 20 000-test repo and a product-shaped one. Cold process, 2 CPUs, published like the CLI (`Xping.Cli.csproj` settings).
-- In: both sides of Q24's typical PR (15 test files, 25 production files) plus the identity scan over every test file (Q12 amendment); real PRs replayed from local git history for the size distribution.
-- In: a census of patterns syntax can't resolve (`using static`, global usings and aliases, cross-file helpers, non-literal timeouts, same-named types, tests under `#if`); a preprocessor-symbol policy for Spec 012; the cost of a semantic model for changed files on one repo (input for Spec 071).
+- In: time-boxed (≤ 2 days, in priority order with an early exit) harness, outside `src/` and the solution (`spikes/009-roslyn-perf/`): parse test files with syntax trees only on 4–5 public .NET repos (spec §3) covering xUnit/NUnit/MSTest, fluent assertions, Moq/NSubstitute, a ≥ 20 000-test repo and a product-shaped one. Cold process, 2 CPUs, published like the CLI (`Xping.Cli.csproj` settings).
+- In: both sides of Q24's typical PR (15 test files, 25 production files) plus the identity scan over every test file (Q12 amendment); the last 50 real PRs replayed warm from local git history for the size distribution.
+- In: a census of patterns syntax can't resolve (`using static`, global usings and aliases, non-literal timeouts, tests under `#if`); a preprocessor-symbol policy for Spec 012 (P1 vs P4; P2 only if P4 loses over 1 % or misreads over 1 % as live).
 - In: written decision record with numbers.
-- Out: production code; precision (Spec 065); binlog reading.
+- Out: production code; precision (Spec 065); binlog reading; semantic-model cost (Spec 071); cross-file helpers and same-named types (Spec 065's `needsSemantics`).
 - Detailed spec: [`foundations/009-roslyn-performance-spike.md`](foundations/009-roslyn-performance-spike.md). The record is §11 of that file, not a separate `decisions/` folder. The identity scan counts in the analysis stage (Spec 038).
 
 ### Dependencies
 None.
 
 ### Architectural decisions
-- Syntax-only (the default from 002/003) confirmed or refuted by a pass bar and the census; semantic costed once for 071. Outcome constrains Specs 012–016.
+- Syntax-only (the default from 002/003) confirmed or refuted by a pass bar and the census; semantic not costed here (Spec 071 measures its own). Outcome constrains Specs 012–016.
 
 ### Complexity
 S
@@ -2540,7 +2540,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 - **Purpose:** Semantic model for changed files using reference assemblies from build output.
 - **Detailed spec:** [`optional/071-semantic-csharp-analysis.md`](optional/071-semantic-csharp-analysis.md).
 - **Size:** L.
-- **Notes / risks:** Built only if Spec 009's census (C1–C3, C5 over 5 % without a workaround) or Spec 065's `needsSemantics` share (≥ 25 % of a rule's errors) says so. `check` only: the test project compiled with Roslyn against its own `bin/` DLLs and the targeting pack `runtimeconfig.json` names (SDK `packs/` or NuGet folder); never builds, restores, runs code or loads analyzers. Base compiled from the head's references with changed files swapped, only when no build input changed. Specs 013–016's extractors re-run with semantic resolvers (cross-file helpers, imports, constants in sources, overloads, type namespaces) into an optional `semantic` block; a group reads it only when every version binds, else syntax facts. Config `analysis.semantic` (base side). New XPD091 `SemanticAnalysisIncomplete`. Open: trigger (O1), free vs paid (O2), on by default (O3), test-utility projects (O4)
+- **Notes / risks:** Built only if Spec 009's census (C1 or C2 over 5 % without a workaround) or Spec 065's `needsSemantics` share (≥ 25 % of a rule's errors) says so. `check` only: the test project compiled with Roslyn against its own `bin/` DLLs and the targeting pack `runtimeconfig.json` names (SDK `packs/` or NuGet folder); never builds, restores, runs code or loads analyzers. Base compiled from the head's references with changed files swapped, only when no build input changed. Specs 013–016's extractors re-run with semantic resolvers (cross-file helpers, imports, constants in sources, overloads, type namespaces) into an optional `semantic` block; a group reads it only when every version binds, else syntax facts. Config `analysis.semantic` (base side). New XPD091 `SemanticAnalysisIncomplete`. Open: trigger (O1), free vs paid (O2), on by default (O3), test-utility projects (O4)
 
 ### Dependencies
 

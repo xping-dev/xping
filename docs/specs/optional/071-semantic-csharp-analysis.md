@@ -41,10 +41,10 @@ As Spec 003 §2, Spec 012 §2 and Spec 070 §2. Also:
 
 Spec 009's census and Spec 065's study decide. Build this spec when **either** holds (O1):
 
-1. **Census.** In Spec 009 §11's product-shaped repository, C1, C2, C3 or C5 (Spec 009 §7) is over 5 % of test methods and §11 names no syntax workaround for it.
+1. **Census.** In Spec 009 §11's product-shaped repository, C1 or C2 (Spec 009 §7) is over 5 % of test methods and §11 names no syntax workaround for it. Cross-file helpers and same-named types are not in the census (Spec 009 §2); Spec 065's `needsSemantics` (point 2) catches them where they cause wrong findings.
 2. **Precision.** In Spec 065 §8.6, for a rule that ships at `warn` or missed the gate (§8.1 there), `needsSemantics` is at least 25 % of its false findings plus misses; or a rule missed the gate and dropping its `needsSemantics` false findings would lift its lower bound to 0.80.
 
-Also built on demand if early teams' suppressions show the same patterns. If neither holds once Spec 065 is done, this spec is closed and Spec 009's harness is deleted (§16).
+Also built on demand if early teams' suppressions show the same patterns. If neither holds once Spec 065 is done, this spec is closed.
 
 ### What syntax leaves open
 
@@ -89,7 +89,7 @@ Of a project's test assemblies, the one with the highest .NET target framework (
 | Input | From |
 |---|---|
 | Assembly name, public key | The test assembly's own metadata (`System.Reflection.Metadata`), so `InternalsVisibleTo` with a public key binds: the compilation is public-signed with that key |
-| References | Every other file in `F` (not below it) named `*.dll` that has metadata and isn't a reference assembly, as Spec 070 §4.4 tests it; the test assembly itself is never one (it would declare the changed types twice, CS0436; Spec 009 §9). Together with the framework references below, **one per assembly simple name**: the higher assembly version, and on a tie the one in `F`, as the SDK's conflict resolution keeps (`System.Text.Json` from a package beside the pack's) |
+| References | Every other file in `F` (not below it) named `*.dll` that has metadata and isn't a reference assembly, as Spec 070 §4.4 tests it; the test assembly itself is never one (it would declare the changed types twice, CS0436). Together with the framework references below, **one per assembly simple name**: the higher assembly version, and on a tie the one in `F`, as the SDK's conflict resolution keeps (`System.Text.Json` from a package beside the pack's) |
 | Framework references | `F/<assembly>.runtimeconfig.json`'s `runtimeOptions.framework` and `frameworks[]` names. For each name `N` and the build's TFM `netX.Y`: the `.dll` files in `ref/netX.Y/` of the targeting pack `N.Ref` at the highest version `<v>` whose major and minor are `X.Y`, looked for in `<dotnet root>/packs/N.Ref/<v>/` and then in the NuGet packages folder, `<packages>/<n>.ref/<v>/` with `<n>` lowercased (an SDK newer than the target restores the older pack there, not under `packs/`). `<packages>` is `NUGET_PACKAGES` when set, else `$HOME/.nuget/packages` (`%USERPROFILE%` on Windows). `N` must be a dotted name of letters, digits and `.` only; any other value (a path) skips the project (`frameworkReferencesMissing`). A self-contained build has no framework entry and its folder holds the framework |
 | Generated sources | From the matching `obj/` folder (`P/obj/<config>/<tfm>/` or `<A>/artifacts/obj/<project>/<pivot>/`, the `bin` path with `bin` replaced by `obj`): every `*.GlobalUsings.g.cs` directly in it (the SDK names it after the project file, not the assembly) and every `*.cs` under `generated/` (written only when the project sets `EmitCompilerGeneratedFiles`) |
 | Preprocessor symbols | The SDK's for the TFM (`NET`, `NETCOREAPP`, `NETX_Y`, `NETX_Y_OR_GREATER` for every version from `NET5_0` up, `NETCOREAPP1_0_OR_GREATER` to `NETCOREAPP3_1_OR_GREATER`), `DEBUG` when the configuration is `debug` and `RELEASE` when it is `release` (any case), neither for a custom one, `TRACE`, plus the literal `;`-separated parts of `<DefineConstants>` in unconditioned top-level groups of the project file, `$(…)` parts dropped |
@@ -305,7 +305,7 @@ Each case is a small xUnit v3 project (NUnit or MSTest where the case needs it) 
 **`Xping.Cli.Tests`** / **`Xping.Cli.IntegrationTests`**
 - `SemanticAnalysisRunsOnlyInCheck` / `AnalysisSemanticFalseTurnsItOff` / `ASemanticFailureNeverFailsTheCommand` / `XPD091NamesTheProjectsAndReasons`
 
-**Performance.** Inside `analysis`'s 10 s target (Spec 038 §7.1), with the syntax work: semantic adds at most **4 s p95** on Q24's typical PR (15 test files in at most 2 projects of up to 1 500 files), on 2 CPUs, cold process, as Spec 009 §5.2 measures, and stays under Spec 009 B3's 1 GB with the rest. Phase 2 measures it on this repository's largest test project and on Spec 009 §9's product-shaped repository, records the numbers here and sets §5.1's caps from them. A miss lowers the caps; it never adds a time limit. Spec 009 §9's numbers are the first estimate.
+**Performance.** Inside `analysis`'s 10 s target (Spec 038 §7.1), with the syntax work: semantic adds at most **4 s p95** on Q24's typical PR (15 test files in at most 2 projects of up to 1 500 files), on 2 CPUs, cold process, as Spec 009 §5.2 measures, and stays under Spec 009 B3's 1 GB with the rest. Phase 2 measures it on this repository's largest test project and on Spec 009 §3's product-shaped repository (built with the SDK its `global.json` pins), records the numbers here and sets §5.1's caps from them. A miss lowers the caps; it never adds a time limit. These are the first numbers: Spec 009 doesn't cost semantics (Spec 009 §2).
 
 ## 14. Code changes
 
@@ -353,9 +353,8 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Stale build output** (`check --local` after editing a package reference without building): references from another state. Two builds of the top framework skip the project (§5.2); a single stale one is used. Wrong types fail to bind and fall back; a member whose meaning changed but still binds is read as the stale DLL says. The build-input check sees only the diff, not the working tree's age.
 - **An evasion by binding errors.** A PR can keep a test unbound on purpose (a helper only a source generator provides) and get syntax facts, where today's gaps apply. No worse than today; Spec 065 or early teams show whether it happens.
 - **Source-list mismatch** (§5.3): `Compile` items set in `Directory.Build.props`, `#if` symbols from props files, conditional items. Binding errors, then fallback, so recall drops; a file compiled that the build doesn't compile could bind a name to the wrong declaration only when two declarations collide, which is a compile error, so unbound.
-- **Cost on large projects.** Compilation grows with the project, not the diff (Spec 009 §9). The caps bound it; a large monorepo test project may be skipped (`sizeCap`).
+- **Cost on large projects.** Compilation grows with the project, not the diff. The caps bound it; a large monorepo test project may be skipped (`sizeCap`).
 - **Expected type names** (§7.4) are confirmed in phase 2; a difference changes this spec in the same PR.
-- **Spec 009's harness** stays while this spec is open (Spec 009 §10, Spec 038 §12.3). If §3's trigger doesn't fire after Spec 065, close this spec and delete the harness.
 
 ## 17. Changes to other specs
 

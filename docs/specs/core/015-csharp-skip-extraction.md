@@ -250,7 +250,7 @@ A kept member that is a method with a test attribute (Spec 012 §4.2), in a clas
 
 A marker comment above the `#if` line is not attached: Spec 012 §6.2 stops at a directive. A suppression for a compiled-out test goes inside the region, above it.
 
-**If Spec 009 picks P2 or P3** (project symbols known), a region inactive under every configuration the project builds is compiled out too (`#if DISABLED` with `DISABLED` never defined), and this section changes.
+**If Spec 009 picks P2** (project symbols known), a region inactive under every configuration the project builds is compiled out too (`#if DISABLED` with `DISABLED` never defined), and this section changes.
 
 ### 10.4 Attribute removed (`attributeRemoved`)
 
@@ -352,7 +352,7 @@ No new package. No new diagnostic: a fragment that doesn't parse is not a fact, 
 ## 17. Risks
 
 - **Skips this spec can't see**: in `[SetUp]`, constructors, fixtures, base classes in other files, deeper helpers, data built in code, CI filters and `runsettings`. Such a test reads as live. A `[Trait]`/`[Category]` added together with an existing CI filter that excludes it skips the test silently; XP010 (Spec 086) sees filter changes, not this.
-- **`#if SYMBOL` with a symbol nobody defines** reads as live under P4 (§10.3), so wrapping a test in `#if DISABLED` is missed. Spec 009's census and a P2 choice fix it.
+- **`#if SYMBOL` with a symbol nobody defines** reads as live under P4 (§10.3), so wrapping a test in `#if DISABLED` is missed. Spec 009 measures P2 when over 1 % of tests sit under such symbols (Spec 009 §8); a P2 choice fixes it.
 - **Early exits are not skips**: `return;` or `Assert.Pass()` before the assertions leaves them in the source; Spec 013 still counts them. A later spec could read unreachable assertions.
 - **Other ways to stop a test running** are not read: making it `private` (xUnit v2 ignores non-public tests), making its class `abstract` with no concrete class, a custom test attribute (Spec 012 §4.2). Replacing `[Fact]` with an unknown custom attribute reads as `attributeRemoved`, a false XP003 when the custom attribute really runs it; Spec 012's risk (custom attributes) is the same root cause.
 - **Commented-out code is parsed by heuristics** (§10.2): a commented test with an unusual first line (a `#region` marker, an attribute on the same line as a comment) is missed and reads as deleted. Both are XP003; only the wording differs.

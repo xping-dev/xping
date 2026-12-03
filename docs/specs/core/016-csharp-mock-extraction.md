@@ -8,7 +8,7 @@ depends_on: ["003", "009", "012", "013", "014"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-016-c-mock-construction--value-origin-extraction) (Q10, Q17). This file says exactly what to build.
 > Contract: the `mocks`, `constructions`, `classUnderTest` and `assertion.valueOrigin` of Spec 003's facts for C# (§3.3–§3.5 there), the mock table (§4) and the shared type matching (§9.5). Project: `Xping.Analyzers.CSharp`, plus one enum value and one helper in `Xping.Core/Facts`. Internal: no public schema.
-> Spec 009 (Roslyn spike) has not run yet. This spec is syntax-only and reads only the file at hand, as Specs 013–015. Where the spike's census may change that (C2: `using` from other files; C5: same-named types), it picks a provisional default and says so.
+> Spec 009 (Roslyn spike) has not run yet. This spec is syntax-only and reads only the file at hand, as Specs 013–015. Where the spike's census may change that (C2: `using` from other files), it picks a provisional default and says so.
 
 ## 1. Summary
 
@@ -327,7 +327,7 @@ Q10 decided "exact, with an optional interface prefix, never a substring". One l
 - `TypeNames.Matches(a, b)`: `a == b`, or `a == "I" + b`, or `b == "I" + a`, ordinal, on the whole type text (generic arguments included). `IFeeCalculator` ↔ `FeeCalculator` match; `IRepository<Order>` ↔ `Repository<Order>` match; `IFeeCalculatorRepository` ↔ `FeeCalculator` don't; `IRepository<Order>` ↔ `Repository<Invoice>` don't.
 - `TypeNames.WithoutTypeArguments(t)`: the text before the first `<` (§9.1 grouping, §9.2).
 
-Same-named types in different namespaces match (Spec 003 §12, Spec 009 C5).
+Same-named types in different namespaces match (Spec 003 §12).
 
 ## 10. Spans and order
 
@@ -427,7 +427,7 @@ No new package. No new diagnostic: a missed pattern only makes an origin `unknow
 - **Overloads share a member path** (§6.2): on a full mock, a setup of `Calculate(Order)` makes `Calculate(Order, Currency)` a `mockReturn` too; a full mock runs no real code either way. On a partial mock the real overload would run, so §8.2's partial rule requires any-matcher arguments of the same count.
 - **A property on a mock's return** is `mockReturn` (§8.2). A computed getter on a real object returned by the mock runs real code. Judged rare next to `result.Total` on a configured DTO; Spec 065 measures it.
 - **`using` in another file** (`global using Moq;`) hides Moq and NSubstitute: no mocks, origins `unknown` or `realCall`. Spec 009's census (C2) decides whether `SourceFilePair` gains global usings, as for Spec 013 §4.4.
-- **Same-named types** in different namespaces match (§9.5; Spec 009 C5). Accepted until Spec 071.
+- **Same-named types** in different namespaces match (§9.5). Accepted until Spec 071.
 - **`realCall` can be wrong** when a mock lives in another file (§8.3). No rule fires on it.
 - **The guess is weak by design** (Q10): a test named after one class that acts on another, or a helper that builds the object (`CreateSut()`), gives a low or no guess. XP004's high signals don't use it.
 
