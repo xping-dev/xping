@@ -479,7 +479,7 @@ Built on `feat/spec-052-backfill-core` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Contract | `1-contract` | §7 | §12.1 `BackfillArchive` | Spec 008 |
-| 2. Command | `2-command` | §3–§6, §8–§11, the docs | §12.1 `BackfillRuns`, §12.2 | 1; Specs 040, 041 phase 1 (`WriteGate`, `WriteRefusals`), 023, 024, 026 |
+| 1. Contract | `1-contract` | §7 | §12.1 `BackfillArchive` | — (Spec 008) |
+| 2. Command | `2-command` | §3–§6, §8–§11, the docs | §12.1 `BackfillRuns`, §12.2 | 1 (Specs 040, 041 phase 1 [`WriteGate`, `WriteRefusals`], 023, 024, 026) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

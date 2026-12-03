@@ -436,9 +436,9 @@ Built on `feat/spec-038-check-ci-mode` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Diff | `1-diff` | §3 without a context, §4.1, §4.3, §4.6, §4.7, §4.9, §6, §7, `CheckBudget`, `StageClock`, `DiffPipeline`'s `null`. | §12.1 timing and budget tests; exit tests that need no provider or results. | Spec 027 phase 1, Spec 034 |
-| 2. Results | `2-results` | §4.4: the reader split, the identity scan, `--env`, FU-001-0003. | Results and import exit tests; `TheIdentityScanRunsOnlyForJUnitOrTrx`. | 1, Spec 012 phase 1, Spec 023, Spec 024 phase 1 |
-| 3. Provider, history, posting | `3-ci` | §4.2, §4.5, §4.8, §5.2, §8, XPD053. | The rest of §12.1 and §12.2, the worked examples. | 2, Spec 008, Spec 026, Spec 035 phase 2, Spec 036 phase 2, rule Specs 028–032 |
+| 1. Diff | `1-diff` | §3 without a context, §4.1, §4.3, §4.6, §4.7, §4.9, §6, §7, `CheckBudget`, `StageClock`, `DiffPipeline`'s `null`. | §12.1 timing and budget tests; exit tests that need no provider or results. | — (Spec 027 phase 1, Spec 034) |
+| 2. Results | `2-results` | §4.4: the reader split, the identity scan, `--env`, FU-001-0003. | Results and import exit tests; `TheIdentityScanRunsOnlyForJUnitOrTrx`. | 1 (Spec 012 phase 1, Spec 023, Spec 024 phase 1) |
+| 3. Provider, history, posting | `3-ci` | §4.2, §4.5, §4.8, §5.2, §8, XPD053. | The rest of §12.1 and §12.2, the worked examples. | 2 (Spec 008, Spec 026, Spec 035 phase 2, Spec 036 phase 2, rule Specs 028–032) |
 | 4. Benchmark | `4-benchmark` | §12.3, Spec 009's harness removed. | The benchmark job. | 3 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and the benchmark job passes.

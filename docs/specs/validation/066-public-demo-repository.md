@@ -336,12 +336,12 @@ Spec 067 owns its conditions and tasks. The demo gives it:
 
 Work in the demo repository is done by the Owner and needs no branch here. Work in this repository is built on `feat/spec-066-public-demo-repository`, one branch per phase (`phase/spec-066-public-demo-repository/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
 
-| Phase | Roadmap | Demo repository | This repository | Branch suffix |
+| Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Code and branches | M1 | §4.1–§4.2 code with fingerprints, `.xping.yml`, the three branches; private; no CI | `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo" | `1-batch` |
-| 2. GitHub setup | M2 (needs 080) | `init` with the first release that has `capture`, setup steps, PRs opened, public | `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork` | `2-setup` |
-| 3. History | M3 | §7 seeding, compact, PRs retried (§8) | History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest` | `3-history` |
-| 4. Triage and skills | M4 | XP005 in the release, skills installed, P3 shown, §9 scripts complete | `p3`, `p3-initial`; all of §10.3 | `4-triage` |
+| 1. Code and branches | `1-batch` | This repository: `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo". Before it, the Owner in the demo repository (M1): §4.1–§4.2 code with fingerprints, `.xping.yml`, the three branches; private; no CI | Build, format and tests green, with the cases named in Covers | — |
+| 2. GitHub setup | `2-setup` | This repository: `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork`. Before it, the Owner in the demo repository (M2 [needs 080]): `init` with the first release that has `capture`, setup steps, PRs opened, public | Build, format and tests green, with the cases named in Covers | 1 |
+| 3. History | `3-history` | This repository: History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest`. Before it, the Owner in the demo repository (M3): §7 seeding, compact, PRs retried (§8) | Build, format and tests green, with the cases named in Covers | 2 |
+| 4. Triage and skills | `4-triage` | This repository: `p3`, `p3-initial`; all of §10.3. Before it, the Owner in the demo repository (M4): XP005 in the release, skills installed, P3 shown, §9 scripts complete | Build, format and tests green, with the cases named in Covers | 3 |
 
 Dependencies per phase: 1 needs 027 and 028–031 (the batch findings); 2 needs 035, 043, 056 and 080 (`init`'s workflow wraps the tests in `capture`, Spec 043 §7.1, and names the session artifacts, §7.2); 3 needs 040, 041 and 083 (`xping stats`, §7); 4 needs 032, 039 and 044. The roadmap puts 080 in M4 and `init` in M2, so phase 2 can't finish before `capture` exists, whatever the milestone column says.
 

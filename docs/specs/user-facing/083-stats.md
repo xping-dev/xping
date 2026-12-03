@@ -456,8 +456,8 @@ Built on `feat/spec-083-stats` off `main`, one branch per phase (`phase/spec-083
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Format | `1-format` | §5.3, §5.4, §6: the change file, `prunedRuns`, `changeTotals` and their compaction, the store contract, `HistoryView` additions, `HistoryTotals`, `StatsReport`. | §12.1 `Xping.History.Tests`. | Spec 006 (in `main`), Spec 026 phase 1 (`AppendRunsAsync`); Spec 041's output line follows when 041 is built |
-| 2. Command | `2-command` | §3, §4, §7, §8, the writers, `stats.schema.json`, XPD071, the docs. | §12.1 reporters, §12.2. | 1, Spec 026 phase 2, Spec 034 |
-| 3. Record | `3-record` | §5.1, §5.2: `ChangeStage`, XPD072. | §12.3. | 1, Specs 008, 033, 038 (`StageClock`), Spec 027 phase 1, Spec 040 phase 1 |
+| 1. Format | `1-format` | §5.3, §5.4, §6: the change file, `prunedRuns`, `changeTotals` and their compaction, the store contract, `HistoryView` additions, `HistoryTotals`, `StatsReport`. | §12.1 `Xping.History.Tests`. | — (Spec 006 [in `main`], Spec 026 phase 1 [`AppendRunsAsync`]; Spec 041's output line follows when 041 is built) |
+| 2. Command | `2-command` | §3, §4, §7, §8, the writers, `stats.schema.json`, XPD071, the docs. | §12.1 reporters, §12.2. | 1 (Spec 026 phase 2, Spec 034) |
+| 3. Record | `3-record` | §5.1, §5.2: `ChangeStage`, XPD072. | §12.3. | 1 (Specs 008, 033, 038 [`StageClock`], Spec 027 phase 1, Spec 040 phase 1) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

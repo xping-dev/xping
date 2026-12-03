@@ -391,7 +391,7 @@ Built on `feat/spec-027-batch-analysis` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Pipeline | `1-pipeline` | §5, §6.1, §9 (`DiffPipeline`, `CheckEvaluation`), `CheckMode.Batch`, `inputs.changes`, the single form of §3, §8's single column. | Single-form integration tests; `samples/batch/` with the two starting cases. | Specs 011 phase 2, 012 phase 1, 017, 018 phases 1–2, 019, 007 phase 1 |
+| 1. Pipeline | `1-pipeline` | §5, §6.1, §9 (`DiffPipeline`, `CheckEvaluation`), `CheckMode.Batch`, `inputs.changes`, the single form of §3, §8's single column. | Single-form integration tests; `samples/batch/` with the two starting cases. | — (Specs 011 phase 2, 012 phase 1, 017, 018 phases 1–2, 019, 007 phase 1) |
 | 2. Manifest | `2-manifest` | §4, §6.2, §6.3, §7, §8's manifest column, XPD045–XPD047, `MatchJson`. | Manifest tests; the rest of the integration tests. | 1 |
 
 Spec 018 phase 2 (`IDeclaredTypeReader`, `DeclaredTypes`, `ClassUnderTestFlags`, the reshaped `TestChange`) is needed to build phase 1. Phase 3 (the C# reader) and the rules (028–031) are not: without the reader the pipeline passes no readers, the flags are absent, and the results have no findings. They are needed for the study to be useful (M1 exit: batch runs on the demo repo and three OSS repos).

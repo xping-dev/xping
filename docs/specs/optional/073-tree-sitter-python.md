@@ -505,11 +505,11 @@ Built on `feat/spec-073-tree-sitter-python` off `main`, one branch per phase (`p
 
 | Phase | Branch suffix | Covers | Tests from §17 | Depends on |
 |---|---|---|---|---|
-| 1. Grammar | `1-grammar` | §4: Python in the shared layer (or Spec 072 §4–§5 whole, if 073 comes first), the gate's Python checks, the allow-list. | Parsing. | Spec 003 built |
-| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.5, §15: tests, fixtures, names, `PythonNames`, `PythonModuleIndex`, the importer's pytest rule, the nullable `hasCaseId`, fingerprints, scan, marker reader, writer, declared types, disabled tests, XPD093; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1; Specs 012, 020, 033, 042 built |
-| 3. Assertions | `3-assertions` | §9: tables, `assert` conditions, helpers, site; the `relativeTolerance` role. | Assertion goldens. | 2; Spec 013 built |
-| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; the optional mock `type`; `samples/facts/python-weakened/`. | Their goldens; end to end. | 3; Specs 014–016 built |
-| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s pytest detection; reference docs. | Rerun and XP010 tests. | 2; Specs 043, 081, 086 built |
+| 1. Grammar | `1-grammar` | §4: Python in the shared layer (or Spec 072 §4–§5 whole, if 073 comes first), the gate's Python checks, the allow-list. | Parsing. | — (Spec 003 built) |
+| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.5, §15: tests, fixtures, names, `PythonNames`, `PythonModuleIndex`, the importer's pytest rule, the nullable `hasCaseId`, fingerprints, scan, marker reader, writer, declared types, disabled tests, XPD093; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1 (Specs 012, 020, 033, 042 built) |
+| 3. Assertions | `3-assertions` | §9: tables, `assert` conditions, helpers, site; the `relativeTolerance` role. | Assertion goldens. | 2 (Spec 013 built) |
+| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; the optional mock `type`; `samples/facts/python-weakened/`. | Their goldens; end to end. | 3 (Specs 014–016 built) |
+| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s pytest detection; reference docs. | Rerun and XP010 tests. | 2 (Specs 043, 081, 086 built) |
 
 ## 21. Changes to other specs
 

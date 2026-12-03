@@ -330,8 +330,8 @@ Built on `feat/spec-018-rules-engine` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §7 | Depends on |
 |---|---|---|---|---|
-| 1. Engine | `1-engine` | §3, §4, §6 (XPD029, XPD030): `RuleEngine`, `FindingChecks` moved, `CheckRules`. | `Rules/Engine`, `TheRuleListMatchesTheCatalog`, diagnostics sync. | Spec 004 (built) |
-| 2. Flag | `2-flag` | §5.1, §5.3–§5.5, §5.2's Core part, XPD031: `TestChange` reshaped, `IDeclaredTypeReader`, `DeclaredTypes`, `ClassUnderTestFlags`; `TypeNames` if missing. | `Rules/ClassUnderTest`. | 1; Spec 017 phase 1 or not (whichever lands second rebases `TestChange`) |
-| 3. C# reader | `3-csharp-reader` | §5.2's `CSharpDeclaredTypeReader`. | `DeclaredTypes` in `Xping.Analyzers.CSharp.Tests`. | 2; Spec 012 phase 1 (`CSharpParser`) |
+| 1. Engine | `1-engine` | §3, §4, §6 (XPD029, XPD030): `RuleEngine`, `FindingChecks` moved, `CheckRules`. | `Rules/Engine`, `TheRuleListMatchesTheCatalog`, diagnostics sync. | — (Spec 004 [built]) |
+| 2. Flag | `2-flag` | §5.1, §5.3–§5.5, §5.2's Core part, XPD031: `TestChange` reshaped, `IDeclaredTypeReader`, `DeclaredTypes`, `ClassUnderTestFlags`; `TypeNames` if missing. | `Rules/ClassUnderTest`. | 1 (Spec 017 phase 1 or not [whichever lands second rebases `TestChange`]) |
+| 3. C# reader | `3-csharp-reader` | §5.2's `CSharpDeclaredTypeReader`. | `DeclaredTypes` in `Xping.Analyzers.CSharp.Tests`. | 2 (Spec 012 phase 1 [`CSharpParser`]) |
 
 Phase 1 is what the rule specs need to run end to end. Phases 2 and 3 can wait until the first rule that reads the flag (XP009, Spec 085).

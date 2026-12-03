@@ -384,8 +384,8 @@ Built on `feat/spec-071-semantic-csharp-analysis` off `main`, one branch per pha
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Builds | `1-builds` | §5.1–§5.2: `ProjectBuilds`, Spec 070 §4 if not built; §11's records. | `Xping.Analyzers.DotNet.Tests`. | Specs 011, 012 built. |
-| 2. Compilations and resolvers | `2-resolvers` | §5.3, §6, §7.1, §7.3–§7.7: the compilations, the semantic resolvers, the `semantic` block, `typeNamespace`; §12's fixtures; §7.4's names confirmed; §13's performance measured and the caps set. | `Xping.Analyzers.CSharp.Tests`; Core `TypeNames` tests. | 1; Specs 013–016 built. |
-| 3. Wiring | `3-wiring` | §4, §7.2, §8–§10: `SemanticFacts.Apply`, the config key, the CLI step, XPD091; §17's spec updates; reference docs. | Core and CLI tests. | 2; Specs 017, 028, 038, 039 built. |
+| 1. Builds | `1-builds` | §5.1–§5.2: `ProjectBuilds`, Spec 070 §4 if not built; §11's records. | `Xping.Analyzers.DotNet.Tests`. | — (Specs 011, 012 built) |
+| 2. Compilations and resolvers | `2-resolvers` | §5.3, §6, §7.1, §7.3–§7.7: the compilations, the semantic resolvers, the `semantic` block, `typeNamespace`; §12's fixtures; §7.4's names confirmed; §13's performance measured and the caps set. | `Xping.Analyzers.CSharp.Tests`; Core `TypeNames` tests. | 1 (Specs 013–016 built) |
+| 3. Wiring | `3-wiring` | §4, §7.2, §8–§10: `SemanticFacts.Apply`, the config key, the CLI step, XPD091; §17's spec updates; reference docs. | Core and CLI tests. | 2 (Specs 017, 028, 038, 039 built) |
 
 Phase 2 carries the risk: write `SemanticFactsNeverChangeTestsNamesSpansOrBodies` and `ABoundTestWithoutHelpersGetsTheSameFactsAsSyntax` first, so the semantic path is proven equal to syntax wherever syntax had no gap.

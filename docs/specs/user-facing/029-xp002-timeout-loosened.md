@@ -357,8 +357,8 @@ Built on `feat/spec-029-xp002-timeout-loosened` off `main`, one branch per phase
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Detection | `1-detection` | §3–§6, §8, §9 without history, §11; the catalog and `CheckRules` lines; §12.1, §12.3. | Groups, pairing, values, unseen, finding; the harness. | Spec 028 phase 1 (`ChangeGroups`, facts builder); Spec 017 phase 1; Spec 018 phases 1–2. |
-| 2. Verdict | `2-verdict` | §7, §9's history parts, §10; §12.2. | Verdict; the harness with history. | 1; Spec 024 phase 2; Spec 025 phases 1–2; Spec 023 phase 1. |
-| 3. Batch fixtures | `3-batch` | §12.4. | The batch goldens. | 1; Spec 027 phase 1; Specs 012, 014, 017 phase 2 built. |
+| 1. Detection | `1-detection` | §3–§6, §8, §9 without history, §11; the catalog and `CheckRules` lines; §12.1, §12.3. | Groups, pairing, values, unseen, finding; the harness. | — (Spec 028 phase 1 [`ChangeGroups`, facts builder]; Spec 017 phase 1; Spec 018 phases 1–2) |
+| 2. Verdict | `2-verdict` | §7, §9's history parts, §10; §12.2. | Verdict; the harness with history. | 1 (Spec 024 phase 2; Spec 025 phases 1–2; Spec 023 phase 1) |
+| 3. Batch fixtures | `3-batch` | §12.4. | The batch goldens. | 1 (Spec 027 phase 1; Specs 012, 014, 017 phase 2 built) |
 
 Phase 1 needs no analyzer and no history: it runs on hand-written facts. Phase 2 carries the Problem 1 acceptance case.

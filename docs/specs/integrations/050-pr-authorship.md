@@ -302,7 +302,7 @@ Built on `feat/spec-050-pr-authorship` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Tests from §9 | Depends on |
 |---|---|---|---|---|
-| 1. Detector | `1-detector` | §3.1, §4, §5, §7.1, §7.2, §8 except the provider part: `CommitInfo`, `CommitInfo` and the `git log` change (Spec 011 §8, §10; unless Spec 011 was built with them), the detector, the catalog verified row by row, the fixtures and recorder. | `Authorship`, `Changes`. | Spec 011 built; Spec 019 phase 1 (`AuthorshipVerdict`) |
-| 2. Wiring | `2-wiring` | §3.2, §3.3, §7.3, §10's provider and CLI rows. | `Context`, `Cli`. | 1; Spec 008 phase 2, Spec 047 phase 1; Specs 038, 039, 027 built |
+| 1. Detector | `1-detector` | §3.1, §4, §5, §7.1, §7.2, §8 except the provider part: `CommitInfo`, `CommitInfo` and the `git log` change (Spec 011 §8, §10; unless Spec 011 was built with them), the detector, the catalog verified row by row, the fixtures and recorder. | `Authorship`, `Changes`. | — (Spec 011 built; Spec 019 phase 1 [`AuthorshipVerdict`]) |
+| 2. Wiring | `2-wiring` | §3.2, §3.3, §7.3, §10's provider and CLI rows. | `Context`, `Cli`. | 1 (Spec 008 phase 2, Spec 047 phase 1; Specs 038, 039, 027 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every catalog cell has a fixture or a documented source, and `check` on a PR with an agent commit and a `policy.agents` overlay reports `applied: agent`.

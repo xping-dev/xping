@@ -375,3 +375,11 @@ Transcripts contain model output and repository code only; the harness runs with
 - **O3. Second labeller.** Recommended: Spec 065's L2, about 45 more hours. Without one, L1 labels alone, the bias check can't run, and the write-up says so.
 - **O4. Publish whatever the result, with agents named.** Recommended: yes to both, subject to vendor terms (§9). The alternative, publishing only a positive result, makes the registration pointless and the claim weaker.
 - **O5. Condition 3.** Recommended: the shipped skill without its `## Rules` section, for a clean factorial. The alternative is the shipped skill as is: C3 then measures "skill without AGENTS.md", closer to a real install, but it carries the rules, so H2 no longer isolates evidence.
+
+## 20. Implementation phases
+
+The experiment itself (§3–§10) runs in the experiment repo, done by the Owner, and needs no branch here. Work in this repository is built on `feat/spec-067-agent-experiment`, with one branch for the phase (`phase/spec-067-agent-experiment/1-note`) and a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Note | `1-note` | §12.1's note at `docs/research/agent-experiment.md`; §11's follow-ups as `backlog.yml` entries | §13 holds in full | — (after the Owner finishes §6–§10 in the experiment repo) |

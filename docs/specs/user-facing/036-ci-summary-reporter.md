@@ -383,7 +383,9 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 17. Implementation phases
 
-On `feat/spec-036-ci-summary`, two phases:
+On `feat/spec-036-ci-summary`, two phases. Full `check` runs come with Spec 038; `record`'s empty report with Spec 040.
 
-1. **Rendering** (`phase/spec-036-ci-summary/1-render`): §5 (with the `MarkdownReport` move), §6, §7.2–§7.3, §8's `Printable` rule, §11, and the Reporters tests. Needs Spec 035 phase 1 in `main` (`CommentReport`, `MarkdownText`, the dialects) and Spec 034 (`TextReport`, `ReportCounts`).
-2. **Writing** (`phase/spec-036-ci-summary/2-write`): §4, §5.1, §7.1, §9, XPD051, `JobSummaryReporter`, `LogSectionWriter`, the diagnostic printer, and the provider and CLI tests. Needs Spec 008's adapters and `ProviderContext`. Full `check` runs come with Spec 038; `record`'s empty report with Spec 040.
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. Rendering | `1-render` | §5 (with the `MarkdownReport` move), §6, §7.2–§7.3, §8's `Printable` rule, §11 | The Reporters tests of §13 | — (Spec 035 phase 1 in `main` [`CommentReport`, `MarkdownText`, the dialects] and Spec 034 [`TextReport`, `ReportCounts`]) |
+| 2. Writing | `2-write` | §4, §5.1, §7.1, §9, XPD051, `JobSummaryReporter`, `LogSectionWriter`, the diagnostic printer | The provider and CLI tests of §13 | 1 (Spec 008's adapters and `ProviderContext`) |

@@ -325,7 +325,7 @@ Built on `feat/spec-028-xp001-assertion-removed` off `main`, one branch per phas
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Rule | `1-rule` | §3–§10: `ChangeGroups`, the rule, its texts, the `CheckRules` line; §11.1–§11.2. | All but §11.3. | Spec 017 phase 1 (`IsPrimary`, reshaped `TestChange`); Spec 018 phases 1–2 (`CheckRules`, `FindingChecks`, `ClassUnderTest`). |
-| 2. Batch fixtures | `2-batch` | §11.3. | The batch goldens. | 1; Spec 027 phase 1; Specs 012, 013, 017 phase 2 built. |
+| 1. Rule | `1-rule` | §3–§10: `ChangeGroups`, the rule, its texts, the `CheckRules` line; §11.1–§11.2. | All but §11.3. | — (Spec 017 phase 1 [`IsPrimary`, reshaped `TestChange`]; Spec 018 phases 1–2 [`CheckRules`, `FindingChecks`, `ClassUnderTest`]) |
+| 2. Batch fixtures | `2-batch` | §11.3. | The batch goldens. | 1 (Spec 027 phase 1; Specs 012, 013, 017 phase 2 built) |
 
 Phase 1 needs no analyzer: it runs on hand-written facts. Review its messages and the §7–§8 cases as closely as the code: they decide XP001's precision.

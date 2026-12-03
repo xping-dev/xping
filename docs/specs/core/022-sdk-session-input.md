@@ -333,5 +333,5 @@ Built on `feat/spec-022-sdk-session-input` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Importer | `1-importer` | §3 (`SessionImporter`), §4, §5, §10 (existing codes); `InternalsVisibleTo`; `sdk/` and `invalid/` fixtures. | Importer | Spec 008 phase 1 (stamping, §16) |
+| 1. Importer | `1-importer` | §3 (`SessionImporter`), §4, §5, §10 (existing codes); `InternalsVisibleTo`; `sdk/` and `invalid/` fixtures. | Importer | — (Spec 008 phase 1 [stamping, §16]) |
 | 2. Store | `2-store` | §6–§9, XPD033, XPD034, XPD035; `RepositoryRoot` change; `ResolveForRead`; `stores/` fixtures. Measures real solution runs for the 2-minute gap (§15). | Store discovery, Selection | 1 |

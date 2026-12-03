@@ -317,8 +317,8 @@ Built on `feat/spec-049-gitlab-adapter` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`, the loader change; §4 and §9's reader and secrets changes; the † cells of Spec 008 §4 and Spec 024 §4.2, §5.2 settled; §8's API recordings made in the same runs. | §3.4, `Context`, `Secrets`. | Spec 008 phase 2 (the reader), Spec 024 (`EnvironmentCapture`) |
-| 2. Client | `2-client` | §7, §11, §13 except the fixtures. | `Api`. | 1; Spec 035 phase 2 (the reshaped `GitLabApi`, `ApiUrl` join) |
-| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 010 (T9), 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 011, 026, 035, 036, 038, 040 built |
+| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`, the loader change; §4 and §9's reader and secrets changes; the † cells of Spec 008 §4 and Spec 024 §4.2, §5.2 settled; §8's API recordings made in the same runs. | §3.4, `Context`, `Secrets`. | — (Spec 008 phase 2 [the reader], Spec 024 [`EnvironmentCapture`]) |
+| 2. Client | `2-client` | §7, §11, §13 except the fixtures. | `Api`. | 1 (Spec 035 phase 2 [the reshaped `GitLabApi`, `ApiUrl` join]) |
+| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 010 (T9), 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails. | — | 2 (Specs 011, 026, 035, 036, 038, 040 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every GitLab field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, no † is left on a GitLab cell, and §16 has a result for every check in §10.

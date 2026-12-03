@@ -356,7 +356,7 @@ Built on `feat/spec-017-test-change-matcher` off `main`, one branch per phase (`
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Matcher | `1-matcher` | §2–§10: the matcher, `TestChange` reshaped, `BodySimilarity` helpers, XPD028; §11.1. | All of `Xping.Core.Tests/Matching`, the `TestChange` and helper tests, diagnostics sync. | Specs 003, 004 (built) |
-| 2. Source fixtures | `2-source-fixtures` | §11.2: `samples/matching/` through the C# analyzer. | `EveryMatchingFixtureGivesItsExpectedChanges`, `EveryFixtureTheSpecListsExists`. | 1; Spec 012 built |
+| 1. Matcher | `1-matcher` | §2–§10: the matcher, `TestChange` reshaped, `BodySimilarity` helpers, XPD028; §11.1. | All of `Xping.Core.Tests/Matching`, the `TestChange` and helper tests, diagnostics sync. | — (Specs 003, 004 [built]) |
+| 2. Source fixtures | `2-source-fixtures` | §11.2: `samples/matching/` through the C# analyzer. | `EveryMatchingFixtureGivesItsExpectedChanges`, `EveryFixtureTheSpecListsExists`. | 1 (Spec 012 built) |
 
 Phase 1 is the contract the rule specs build on; Spec 028 can start on it. Phase 2 is where real tokens meet the thresholds, so review its scores as closely as the code.

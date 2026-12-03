@@ -338,9 +338,9 @@ Built on `feat/spec-069-ci-artifact-local-file-stores` off `main`, one branch pe
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Store | `1-store` | §5, §6.1, §7: `BundleHistoryStore`, the shared commit builder, `IFullHistoryStore`, `HistoryChainStart`; §11's measurement recorded. | Store and verifier tests. | Specs 006, 026, 084 built. |
-| 2. Commands | `2-commands` | §4, §8, §10: config keys, store selection, the gate split, every command's messages, XPD089; the other specs' updates of §13. | Config, CLI and end-to-end tests. | 1; Specs 005, 038–041, 052, 083 built. |
-| 3. Setup | `3-setup` | §9.4: `init` options and templates; checks 1–4 on real providers, results in `history.md`. | Template tests. | 2; Spec 043 built. |
+| 1. Store | `1-store` | §5, §6.1, §7: `BundleHistoryStore`, the shared commit builder, `IFullHistoryStore`, `HistoryChainStart`; §11's measurement recorded. | Store and verifier tests. | — (Specs 006, 026, 084 built) |
+| 2. Commands | `2-commands` | §4, §8, §10: config keys, store selection, the gate split, every command's messages, XPD089; the other specs' updates of §13. | Config, CLI and end-to-end tests. | 1 (Specs 005, 038–041, 052, 083 built) |
+| 3. Setup | `3-setup` | §9.4: `init` options and templates; checks 1–4 on real providers, results in `history.md`. | Template tests. | 2 (Spec 043 built) |
 
 Phase 3's checks:
 

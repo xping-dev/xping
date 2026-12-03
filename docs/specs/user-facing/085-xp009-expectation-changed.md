@@ -332,7 +332,7 @@ Built on `feat/spec-085-xp009-expectation-changed` off `main`, one branch per ph
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Rule | `1-rule` | §3–§8: `AssertionPairs`, `ExpectedValue.Resolved`, the rule, its texts, the `CheckRules` line, the guide; §9.1–§9.3. | All but §9.4. | Spec 028 phase 1 (`ChangeGroups`, the matcher, the facts builder); Spec 017 phase 1; Spec 018 phases 1–2 (`ClassUnderTest`). |
-| 2. Batch fixtures | `2-batch` | §9.4. | The batch goldens. | 1; Spec 027 phase 1; Specs 011, 012, 013, 014 phase 2 (`resolved`), 017 phase 2 and 018 phase 3 built. |
+| 1. Rule | `1-rule` | §3–§8: `AssertionPairs`, `ExpectedValue.Resolved`, the rule, its texts, the `CheckRules` line, the guide; §9.1–§9.3. | All but §9.4. | — (Spec 028 phase 1 [`ChangeGroups`, the matcher, the facts builder]; Spec 017 phase 1; Spec 018 phases 1–2 [`ClassUnderTest`]) |
+| 2. Batch fixtures | `2-batch` | §9.4. | The batch goldens. | 1 (Spec 027 phase 1; Specs 011, 012, 013, 014 phase 2 [`resolved`], 017 phase 2 and 018 phase 3 built) |
 
 Phase 1 needs no analyzer: it runs on hand-written facts. The analyzer side (`resolved` in Spec 014 §8.5, `SameContent` in Spec 011) is built with those specs; if either is already built when this spec starts, phase 1 adds it there.

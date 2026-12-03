@@ -378,9 +378,9 @@ Built on `feat/spec-015-csharp-skips` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Skips | `1-skips` | §3–§8, §11 (skips): the table and loader, attributes, named arguments, case skips, runtime calls in the body, reasons, reach, precedence, `SkipFact.Cases` with the catalog case skip (§12; `TheFixturesUseEveryField` needs it in the same PR); the `xunit`, `nunit`, `mstest`, `case-skips`, `precedence`, `not-skips` folders and the `reach` cases without helpers. | All skip tests but the helper ones. | Spec 012 |
+| 1. Skips | `1-skips` | §3–§8, §11 (skips): the table and loader, attributes, named arguments, case skips, runtime calls in the body, reasons, reach, precedence, `SkipFact.Cases` with the catalog case skip (§12; `TheFixturesUseEveryField` needs it in the same PR); the `xunit`, `nunit`, `mstest`, `case-skips`, `precedence`, `not-skips` folders and the `reach` cases without helpers. | All skip tests but the helper ones. | — (Spec 012) |
 | 2. Disabled tests | `2-disabled` | §10, §11 (disabled), §12: comment runs and fragments, constant-false regions, attribute removed; the `commented-out`, `preprocessor`, `attribute-removed` folders; the golden check. | Disabled tests, §12. | 1 |
-| 3. Helpers | `3-helpers` | §9: helper skips through Spec 013's resolver; the helper cases of `reach`. | `AHelperSkipIsConditionalWhenItsCallIs`. | 1, Spec 013 merged into `main` |
+| 3. Helpers | `3-helpers` | §9: helper skips through Spec 013's resolver; the helper cases of `reach`. | `AHelperSkipIsConditionalWhenItsCallIs`. | 1 (Spec 013 merged into `main`) |
 
 If Spec 014's phase 1 is merged before phase 1 starts, phase 1 reuses its name lookup for reasons; otherwise phase 1 builds it and Spec 014 reuses it. `EverySkipFolderTheSpecListsExists` checks the folders of the phases merged so far, and `EverySkipRowIsUsedByAFixture` runs over the rows and folders that exist, so each phase is green on its own (as Spec 014 §18). Phase 2 carries the most risk: the comment heuristics decide whether a commented-out test reads as disabled or deleted, so review its fixtures as closely as the code.
 

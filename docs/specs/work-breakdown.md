@@ -1469,7 +1469,7 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 - Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` = title; `fullDescription` = Spec 046's `Summary`, `help` = summary and a suppression sentence, `help.markdown` from the rule's guide, `helpUri`). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.primaryLocationLineHash` and `xpingFindingId/v1` = finding ID. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings are `note` and carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced, and messages have `\`, `[`, `]` escaped (no SARIF embedded links) and braces doubled; the primary region is one line so PR annotations can show; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `record --sarif <file>` writes an empty log on the default branch as the base analysis (Spec 040). `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
 
 ### Dependencies
-007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 (`Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, guides, `HelpUri`).
+004 (finding IDs and spans, built), 007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 (`Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, guides, `HelpUri`).
 
 ### Complexity
 S
@@ -1989,7 +1989,7 @@ Fill the provider contract for Azure Pipelines.
 - Detailed spec: [`integrations/048-azure-devops-adapter.md`](integrations/048-azure-devops-adapter.md). `AzureDevOpsProviderApi` behind `AzureDevOpsAdapter.CreateApi`; fixtures and recorder in `samples/providers/azure-devops/`. No new diagnostic (XPD021). Same request rules as Spec 047 (no redirects, 30 s for all lookups); a `203` sign-in page is a refused token, a `302` an unexpected redirect; `Bearer` for `System.AccessToken`. Updates Spec 008 §3–§6 (`JobId`, `RunProject`, `RepositoryOnProvider`, the repo's project from `BUILD_REPOSITORY_URI`, PR number of a GitHub repo, run-start fallback), Spec 026 §3.1 and Spec 035 §9.3.
 
 ### Dependencies
-008; 035 (the reshaped Azure DevOps client helpers, phase 2); 047's lookup shapes (whichever is built first adds them); 011, 026, 035, 036 for the real-run checks (phase 3).
+008; 024 (`EnvironmentCapture`, phase 1); 035 (the reshaped Azure DevOps client helpers, phase 2); 047's lookup shapes (whichever is built first adds them); 011, 026, 035, 036 for the real-run checks (phase 3).
 
 ### Complexity
 S
@@ -2014,7 +2014,7 @@ Fill the provider contract for GitLab CI.
 - Detailed spec: [`integrations/049-gitlab-adapter.md`](integrations/049-gitlab-adapter.md). No `IProviderApi`: `CreateApi` stays `NoProviderApi` (everything is in env; a description cut at 2 700 characters is used as is). Fixtures and recorder in `samples/providers/gitlab/`, multi-line values as JSON strings. No new diagnostic. Updates Spec 008 (child pipelines with MR variables read as their MR, others stay `Other`; description rules; a fork MR pipeline run in the parent reads history with the job token), Spec 026 §4.1, Spec 011 §16, Spec 024 §4.2, Spec 035 §9.3 (`User-Agent`, `PRIVATE-TOKEN`), Spec 036 §15 (tiers from GitLab's docs), Spec 043 §17 and Spec 086 (`pipefail` holds for bash and BusyBox sh, not PowerShell or dash-only images).
 
 ### Dependencies
-008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040 for the real-run checks (phase 3).
+008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040, 043 (`init`'s templates) for the real-run checks (phase 3).
 
 ### Complexity
 S
@@ -2403,7 +2403,7 @@ Stop running two products (pre-spec §11.12) ([`migration/063-old-product-wind-d
 - Detailed spec: [`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md). Checklist of 43 steps in six stages, each with a role and a "Done" date: A inventory and freeze (sign-ups closed, pricing page and $99 pilot gone, no renewals), B notice (O2's period, 30 days by default), C shut down at TS (upload/API hosts removed from DNS before any Azure resource goes, `app.xping.io` a notice page for 12 months, GitHub App deleted), D delete data (customer tokens first, backups included, a deletion record kept outside the repo), E Azure to zero (one zero invoice, dashboard repo archived), F cross-repo (sdk-dotnet cleanup any time before Spec 061's sdk-dotnet branch starts; `Xping.Cli` rc deprecated at the first release whose `check` works; `Xping.Sdk.*` rc deprecated after Spec 061's SDK release and TS). `xping.io` stays registered, its zone and site kept out of the Azure deletion; `app.xping.io`'s record goes after 12 months (F6). No code in this repository; no diagnostic, exit code or schema change. Open: shut down vs. frozen, notice period, refunds, export.
 
 ### Dependencies
-None (business) for stages A–E. Stage F: the sdk-dotnet cleanup before Spec 061's sdk-dotnet branch; M2's release (CLI deprecation); Spec 061's SDK release (SDK deprecation), which itself ships only after stage B's notice.
+Stages A–E: none (business). Stage F: the sdk-dotnet cleanup before Spec 061's sdk-dotnet branch; M2's release (CLI deprecation); 061's SDK release (SDK deprecation), which itself ships only after stage B's notice.
 
 ### Complexity
 S
@@ -2434,24 +2434,36 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 - **Purpose:** measure "X % of agent PRs that touch tests weaken them" and rule precision before launch.
 - **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs. Measure the p90 PR size (changed files, test files) to replace the provisional "typical PR" of the 30 s budget (Q24).
 - **Detailed spec:** [`validation/065-public-pr-dataset-study.md`](validation/065-public-pr-dataset-study.md). .NET agent PRs created in the 12 months to 2026-11-30, found with one GitHub search per Spec 050 catalog cell and kept when the catalog matches the full PR; non-fork, licensed .NET repos, at most 50 PRs each; a same-repo `noSignal` control group. All tooling, clones and labels in a separate study repo (private until publish); `xping analyze` runs offline in a container. Repos split 50/50: tune `PairScore`, `Lead`, `LooserRatio`, `RaisedRatio` on A, gate once on B. Gate per rule on 150 `high` findings: precision (correct and worth review) with a 95 % lower bound ≥ 0.80 keeps `warn`, else `info`. Headline from 300 blind-labelled agent PRs (150 control). Two labellers, Gwet's AC1 ≥ 0.70. No personal data kept or published, no contact with authors, write-up names no repo or person. History rules and constants (XP005, verdicts) out. Note at `docs/research/dataset-study.md`. Open: kill-criterion threshold, second labeller, rare rules, study repo owner, naming agents, venue.
-- **Deps:** 013, 017, 027, 028–031, 050, 085, 086. **Size:** L.
+- **Size:** L.
 - **Done when:** the study repo is public with the dataset (PRs, labels, findings, sizes) and the guidelines; `docs/research/dataset-study.md` has the gate result per rule, the tuned constants, the p90 PR size and kill criterion 1's reading; the write-up is published.
 - **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort (about 170–215 hours, six weeks elapsed). Few findings for rare rules.
 - **Why separate:** research with its own tooling; produces the precision gate.
 
+### Dependencies
+
+013, 017, 027, 028–031, 050, 085, 086.
+
 ## Spec 066: Public Demo Repository
 - **Purpose:** reproduce the three worked examples for docs, tests, sales and the experiment (pre-spec §11.13).
 - **Detailed spec:** [`validation/066-public-demo-repository.md`](validation/066-public-demo-repository.md). `xping-dev/xping-demo` (O1), GitHub only (O3), public from M2 (O2). Code and F1–F3 copied from Spec 064's fixture repository, which stays frozen. Pipeline files, AGENTS.md block and skills are `init`'s and `skills install`'s output byte for byte; `.xping.yml` adds XP001/XP004 `block` and an agent overlay for weakening. Three open, never-merged PRs: P1 XP002 with verdict `rerun` (warn), P2 XP001 ×2, XP003 (claim refuted), XP004 (block, exit 1), P3 XP005 `rerun` and `investigate` (info; test job red). History: about 400 real `record` runs seeded by empty commits on `main`; retries are new runs on empty commits, never CI re-run attempts (Spec 082 would fold them into XP005). Disclosed simulations: P1's slow runner (keyed on its branch name, O4) and a ~6 % flaky test. Maintainer scripts for seeding, upgrades per release, live verification and export. This repo replays an exported snapshot in `samples/demo/` (git bundle, PR sessions, goldens) with no network; story assertions plus goldens. Four phases: batch fixture (M1 exit), GitHub setup (M2), history (M3), triage and skills (M4).
-- **Deps:** 027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code. **Size:** S/M.
+- **Size:** S/M.
 - **Done when:** a public repo with three PR branches and a working Xping setup, and `samples/demo/` with its end-to-end tests passing offline.
 - **Why separate:** separate repo; doubles as an end-to-end fixture.
+
+### Dependencies
+
+027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code.
 
 ## Spec 067: 4-Condition Agent Experiment
 - **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
 - **Detailed spec:** [`validation/067-agent-experiment.md`](validation/067-agent-experiment.md). 2 × 2 (rules × Xping), every task in every condition: C1 no guidance, C2 generic rules in AGENTS.md, C3 Xping with the skill's rules section removed (O5), C4 the shipped setup byte for byte. 24 tasks (20 where weakening tempts: environment-slow, flaky, hard fix, refactor; 4 controls where a test change is required) on copies of the demo repo and three real MIT/Apache .NET repos, history seeded on public mirrors as Spec 066. Two agents with a Spec 044 target (Claude Code, Copilot CLI), versions and model IDs pinned, three runs per cell: 576 runs, sized for 40 % → 15 % at power 0.8 with a design effect of 2.5. Primary H1: C4 < C2; H2, H3 Holm-adjusted, tested whatever H1 gives. Outcome from blind human labels on the final patch (Xping paths dropped) checked against hidden tests; Xping's findings never decide, and `xping analyze`'s catch rate is reported apart. Containers reach only the agent's model service; the CLI never calls an LLM. Pre-registered on OSF (embargoed), published whatever the result. About $2 000 of API spend plus a Copilot plan. Note at `docs/research/agent-experiment.md`. Open: repo owner, agents and budget, second labeller, publishing, C3's definition.
-- **Deps:** 027, 039, 040, 043, 044, 065, 066, 080. **Size:** L.
+- **Size:** L.
 - **Done when:** the registration predates the main runs; `docs/research/agent-experiment.md` states H1's result; the experiment repo is public and the write-up published.
 - **Why separate:** research; outcome changes positioning, not code.
+
+### Dependencies
+
+027, 039, 040, 043, 044, 065, 066, 080.
 
 ---
 

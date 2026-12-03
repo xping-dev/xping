@@ -428,8 +428,8 @@ Built on `feat/spec-080-capture` off `main`, one branch per phase (`phase/spec-0
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Groups | `1-groups` | §5, §6, §8's reader codes; `capture.schema.json`; `samples/capture/groups/`. `check` and `record` read groups. | `Xping.Evidence.Tests/Capture` | Specs 022, 023 (in `main`) |
-| 2. Command | `2-command` | §3, §4, §7, §9; `Xping.Core/Capture`; the fake runner; exit codes 126, 127; XPD067–XPD070. Checks signal forwarding on a cancelled GitHub run and records it in `samples/capture/README.md`. | `Xping.Core.Tests/Capture`, `Xping.Cli.Tests/Capture`, `Xping.Cli.IntegrationTests/Capture` | 1; Spec 081 phase 1; Spec 008 |
-| 3. .NET end to end | `3-dotnet` | `capture -- dotnet test` on Spec 081's `samples/rerun/xunit-v3`; measures the time the caps add and adjusts the defaults (§10) in the same PR. | `ADotnetTestFailureIsReRunByMethod` | 2; Spec 081 phase 2 |
+| 1. Groups | `1-groups` | §5, §6, §8's reader codes; `capture.schema.json`; `samples/capture/groups/`. `check` and `record` read groups. | `Xping.Evidence.Tests/Capture` | — (Specs 022, 023 [in `main`]) |
+| 2. Command | `2-command` | §3, §4, §7, §9; `Xping.Core/Capture`; the fake runner; exit codes 126, 127; XPD067–XPD070. Checks signal forwarding on a cancelled GitHub run and records it in `samples/capture/README.md`. | `Xping.Core.Tests/Capture`, `Xping.Cli.Tests/Capture`, `Xping.Cli.IntegrationTests/Capture` | 1 (Spec 081 phase 1; Spec 008) |
+| 3. .NET end to end | `3-dotnet` | `capture -- dotnet test` on Spec 081's `samples/rerun/xunit-v3`; measures the time the caps add and adjusts the defaults (§10) in the same PR. | `ADotnetTestFailureIsReRunByMethod` | 2 (Spec 081 phase 2) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

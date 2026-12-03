@@ -242,3 +242,11 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 - **O1. Publish named results?** Recommended: yes, in `docs/research/` once the repository is public, after the vendor-terms check (§11). The alternative is to keep the note private (outside this repository) and publish only the "how we differ" table without grades.
 - **O2. Paid access.** Copilot code review needs a Copilot plan with premium requests; the scan assumes the Owner's existing plan. Self-hosted PR-Agent needs an LLM API key: 44 reviews cost a few dollars. Recommended: no new subscriptions, but allow that capped API spend; a tool needing a subscription is graded from docs only and marked so. Without the API spend, T3 runs as the hosted Qodo Merge free tier and its Q4 is graded from docs.
 - **O3. Fixture repository owner.** Recommended: the `xping-dev` organization. Spec 066 copies from it rather than renaming it, so the name only needs to suit the scan. The alternative, a personal account, keeps it away from the product's name while results are unpublished.
+
+## 14. Implementation phases
+
+The fixture repository, the vendor-terms check and every run of §5.3 are the Owner's work and need no branch here (§7). They are done before phase 1 starts. Work in this repository is built on `feat/spec-064-competitive-scan`, with one branch for the phase (`phase/spec-064-competitive-scan/1-note`) and a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Note | `1-note` | §8's note at `docs/research/competitive-scan.md` from the recorded evidence; §6's result on its first line; composition findings as `backlog.yml` entries (§6) | §9 holds in full | — (after the Owner finishes §5.3) |

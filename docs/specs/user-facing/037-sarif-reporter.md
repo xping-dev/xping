@@ -379,3 +379,7 @@ One phase on `feat/spec-037-sarif-reporter`. It starts when these are in `main`:
 - Spec 035 phase 1 for `MarkdownText`.
 - Spec 019 phase 2 for `PolicyEngine.InlineUnreachableRuleIds`, and Spec 046 phase 1 for `Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, the guides and `HelpUri` (§5.1).
 - Not Spec 036: `CodeQualityText` isn't reused (`SarifText.Plain` is the same first step, three lines). Whichever of 036 and 037 lands second makes `stdoutCarriesDocument` true for `sarif` and adds `AzureDevOpsSendsItsCommandToStderrWithSarif`.
+
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. SARIF | `1-sarif` | §3–§12 and §15 | All of §14 | — (the specs listed above in `main`) |

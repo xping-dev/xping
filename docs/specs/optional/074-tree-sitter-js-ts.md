@@ -563,11 +563,11 @@ Built on `feat/spec-074-tree-sitter-js-ts` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §17 | Depends on |
 |---|---|---|---|---|
-| 1. Grammars | `1-grammars` | §4: the three grammars in the shared layer (or Spec 072 §4–§5 whole, if 074 comes first), the gate's checks, the allow-list, the size budget. | Parsing. | Spec 003 built |
-| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.6, §15: tests, titles, suites, names, `JsNames`, `TestPathIndex`, the importer's JS rule and detector order, the lookup's `sourceFile` and `Language`, scan, marker reader, writer, declared types, disabled tests, XPD094; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1; Specs 012, 020, 033, 042 built |
-| 3. Assertions | `3-assertions` | §9: tables, conditions, try–fail–catch, floating promises, helpers, site. | Assertion goldens. | 2; Spec 013 built |
-| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.5; `samples/facts/jest-weakened/` re-expected and `vitest-weakened/`. | Their goldens; end to end. | 3; Specs 014–016 built |
-| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s JS detection; reference docs. | Rerun and XP010 tests. | 2; Specs 043, 080, 081, 086 built |
+| 1. Grammars | `1-grammars` | §4: the three grammars in the shared layer (or Spec 072 §4–§5 whole, if 074 comes first), the gate's checks, the allow-list, the size budget. | Parsing. | — (Spec 003 built) |
+| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.6, §15: tests, titles, suites, names, `JsNames`, `TestPathIndex`, the importer's JS rule and detector order, the lookup's `sourceFile` and `Language`, scan, marker reader, writer, declared types, disabled tests, XPD094; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1 (Specs 012, 020, 033, 042 built) |
+| 3. Assertions | `3-assertions` | §9: tables, conditions, try–fail–catch, floating promises, helpers, site. | Assertion goldens. | 2 (Spec 013 built) |
+| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.5; `samples/facts/jest-weakened/` re-expected and `vitest-weakened/`. | Their goldens; end to end. | 3 (Specs 014–016 built) |
+| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s JS detection; reference docs. | Rerun and XP010 tests. | 2 (Specs 043, 080, 081, 086 built) |
 
 ## 21. Changes to other specs
 

@@ -354,6 +354,6 @@ Built on `feat/spec-068-stryker-mutation-evidence` off `main`, one branch per ph
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Reader | `1-reader` | Record §11's Stryker.NET reports and pin the version; §4, the §5 model, the Spec 004 input and source additions, XPD086, XPD087. | Reader tests. | Specs 001, 002 (built), 004 (built). |
-| 2. Rule | `2-rule` | §7, §8: the rule, its texts, the catalog row, the guide; `samples/mutation/rule/`. | Rule and harness tests. | 1; Spec 028 phase 1 (`ChangeGroups`); Spec 017 phase 1; Spec 018 phases 1–2. |
-| 3. Command | `3-command` | §6: options, reading in `import`, `inputs.mutation[]`, the text line, the `CheckRules` line (per O1), the end-to-end test. | CLI and end-to-end tests. | 2; Specs 023, 038, 039 built. |
+| 1. Reader | `1-reader` | Record §11's Stryker.NET reports and pin the version; §4, the §5 model, the Spec 004 input and source additions, XPD086, XPD087. | Reader tests. | — (Specs 001, 002 [built], 004 [built]) |
+| 2. Rule | `2-rule` | §7, §8: the rule, its texts, the catalog row, the guide; `samples/mutation/rule/`. | Rule and harness tests. | 1 (Spec 028 phase 1 [`ChangeGroups`]; Spec 017 phase 1; Spec 018 phases 1–2) |
+| 3. Command | `3-command` | §6: options, reading in `import`, `inputs.mutation[]`, the text line, the `CheckRules` line (per O1), the end-to-end test. | CLI and end-to-end tests. | 2 (Specs 023, 038, 039 built) |

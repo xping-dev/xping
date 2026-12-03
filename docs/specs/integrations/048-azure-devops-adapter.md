@@ -291,8 +291,8 @@ Built on `feat/spec-048-azure-devops-adapter` off `main`, one branch per phase (
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`; §9's reader changes; the † rows of Spec 008 §4 and Spec 024 §4.2, §5.3 settled; §8's API recordings made in the same runs. | §3.4, `Context`, Abstractions. | Spec 008 phase 2 (the reader), Spec 024 (`EnvironmentCapture`) |
-| 2. API | `2-api` | §4–§7, §11, §13 except the fixtures. | `Api`. | 1; Spec 008 phase 1; Spec 035 phase 2 (the reshaped `AzureDevOpsApi`, `ApiUrl` join, public `VcsCredential`); Spec 047 phase 2's shapes and handler, or this phase adds them |
-| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 011, 024, 035, 036, 038 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 011, 026, 035, 036 built |
+| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`; §9's reader changes; the † rows of Spec 008 §4 and Spec 024 §4.2, §5.3 settled; §8's API recordings made in the same runs. | §3.4, `Context`, Abstractions. | — (Spec 008 phase 2 [the reader], Spec 024 [`EnvironmentCapture`]) |
+| 2. API | `2-api` | §4–§7, §11, §13 except the fixtures. | `Api`. | 1 (Spec 008 phase 1; Spec 035 phase 2 [the reshaped `AzureDevOpsApi`, `ApiUrl` join, public `VcsCredential`]; Spec 047 phase 2's shapes and handler, or this phase adds them) |
+| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 011, 024, 035, 036, 038 with the results. Doc and fixture changes only, unless a check fails. | — | 2 (Specs 011, 026, 035, 036 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every Azure DevOps field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, no † is left on an Azure DevOps cell, and §16 has a result for every check in §10.

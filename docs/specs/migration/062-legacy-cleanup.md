@@ -211,10 +211,10 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 
 Feature branch `feat/spec-062-legacy-cleanup`. No phase depends on another spec. Phase 2 starts after phase 1 is merged into the feature branch: tightening `NoWarn` fires on files phase 1 deletes. Phase 3 can run in parallel with either.
 
-| Phase | Branch | Content | Done when |
-|---|---|---|---|
-| 1. Dead code and wording | `phase/spec-062-legacy-cleanup/1-dead-code` | §3.2, §3.3, §3.4. | Build, format and tests green; §5's first grep finds nothing. |
-| 2. Analysis settings | `phase/spec-062-legacy-cleanup/2-analysis` | §3.1: `.editorconfig`, `NoWarn`, `CA1031` reasons, `[LoggerMessage]`, test renames and cancellation tokens, doomed-file pragmas as of `main` at the time. | Build, format and tests green with the §5 settings. |
-| 3. System.CommandLine | `phase/spec-062-legacy-cleanup/3-commandline` | §3.5. | Build and tests green on 3.0.x; dependabot narrowed. |
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Dead code and wording | `1-dead-code` | §3.2, §3.3, §3.4. | Build, format and tests green; §5's first grep finds nothing. | — |
+| 2. Analysis settings | `2-analysis` | §3.1: `.editorconfig`, `NoWarn`, `CA1031` reasons, `[LoggerMessage]`, test renames and cancellation tokens, doomed-file pragmas as of `main` at the time. | Build, format and tests green with the §5 settings. | 1 |
+| 3. System.CommandLine | `3-commandline` | §3.5. | Build and tests green on 3.0.x; dependabot narrowed. | — (alongside 1 or 2) |
 
 The feature branch merges into `main` when §5 holds in full.

@@ -244,9 +244,9 @@ Filled in by phase 2 against the first release: the hosts §9's trace saw, the m
 
 Built on `feat/spec-056-github-action` off `main`, one branch per phase (`phase/spec-056-github-action/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
 
-| Phase | Branch suffix | Covers | Checks | Depends on |
+| Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Action | `1-action` | §3–§7 and §10 in `docs/specs/followups/action/`; `verifying-releases.md`; the migration-plan step; AGENTS.md's sentence if O1 is accepted | `actionlint`, `zizmor --persona=auditor`, `shellcheck` clean on the folder, run locally and noted in the PR; `verify.sh`'s tamper cases run against a local fixture archive and `SHA256SUMS` (the provenance case needs phase 2) | O1 decided |
-| 2. Publish | `2-publish` | `xping-dev/action` and `xping-dev/action-tests` created with §8.1's settings; §9 green on 4 OSes against the first release; §13 filled in; `v1.0.0` released and listed; the SHA handed to Spec 043's `pins.json` | §9 | 1; CLI `v2.0.0-alpha.1` released with immutable releases on |
+| 1. Action | `1-action` | §3–§7 and §10 in `docs/specs/followups/action/`; `verifying-releases.md`; the migration-plan step; AGENTS.md's sentence if O1 is accepted | `actionlint`, `zizmor --persona=auditor`, `shellcheck` clean on the folder, run locally and noted in the PR; `verify.sh`'s tamper cases run against a local fixture archive and `SHA256SUMS` (the provenance case needs phase 2) | — (O1 decided first) |
+| 2. Publish | `2-publish` | `xping-dev/action` and `xping-dev/action-tests` created with §8.1's settings; §9 green on 4 OSes against the first release; §13 filled in; `v1.0.0` released and listed; the SHA handed to Spec 043's `pins.json` | §9 | 1 (and CLI `v2.0.0-alpha.1` released with immutable releases on) |
 
 Done when: `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §9 is green in `xping-dev/action-tests` for the released SHA, and §13 has a result for every *(expected)*.

@@ -461,7 +461,9 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 19. Implementation phases
 
-On `feat/spec-035-pr-comment`, two phases:
+On `feat/spec-035-pr-comment`, two phases. Full `check` runs that post come with Spec 038.
 
-1. **Body** (`phase/spec-035-pr-comment/1-body`): §7, §11, §4–§8, §13, and the Reporters tests. Needs Spec 034 in `main` (layout, `CodeSpan`, `hostile-claim.json`) and Spec 007 phases 1–3.
-2. **Posting** (`phase/spec-035-pr-comment/2-posting`): §9, §10, XPD050, `PrCommentReporter`, `--no-comment`, and the provider and CLI tests. Needs Spec 008's `ProviderContext`, `ProviderSecrets` and the one `HttpClient`. Full `check` runs that post come with Spec 038.
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. Body | `1-body` | §7, §11, §4–§8, §13 | The Reporters tests of §15 | — (Spec 034 in `main` [layout, `CodeSpan`, `hostile-claim.json`] and Spec 007 phases 1–3) |
+| 2. Posting | `2-posting` | §9, §10, XPD050, `PrCommentReporter`, `--no-comment` | The provider and CLI tests of §15 | 1 (Spec 008's `ProviderContext`, `ProviderSecrets` and the one `HttpClient`) |

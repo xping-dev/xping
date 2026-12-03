@@ -368,8 +368,8 @@ Built on `feat/spec-041-compact` off `main`, one branch per phase (`phase/spec-0
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Compact | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | Spec 026 phase 2, Spec 040 merged into `main` |
-| 2. Verify | `2-verify` | §4.5 with Spec 084's verifier, XPD061, §6.2. | The real-verifier tests. | 1, Spec 084 |
+| 1. Compact | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | — (Spec 026 phase 2, Spec 040 merged into `main`) |
+| 2. Verify | `2-verify` | §4.5 with Spec 084's verifier, XPD061, §6.2. | The real-verifier tests. | 1 (Spec 084) |
 
 The feature branch merges into `main` only after phase 2: `compact` never ships without verification.
 

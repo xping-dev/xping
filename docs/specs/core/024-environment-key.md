@@ -356,7 +356,7 @@ Built on `feat/spec-024-environment-key` off `main`, one branch per phase (`phas
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Key and capture | `1-key` | §3 (Session types), §4–§8, §10; `--env`; schema description. If Spec 008 phase 2 isn't in `main`, the readers' switch to `ReadJob`/`ReadRunner` goes into whichever lands second. | `Xping.Session.Tests`, `Xping.Cli.Tests` lists | Spec 008 phase 1 |
-| 2. Slowdown | `2-slowdown` | §9 | `Xping.Core.Tests` list | Spec 004 (`IBaselineSource`), Spec 017 (`TestChange`), Spec 023 phase 1 |
+| 1. Key and capture | `1-key` | §3 (Session types), §4–§8, §10; `--env`; schema description. If Spec 008 phase 2 isn't in `main`, the readers' switch to `ReadJob`/`ReadRunner` goes into whichever lands second. | `Xping.Session.Tests`, `Xping.Cli.Tests` lists | — (Spec 008 phase 1) |
+| 2. Slowdown | `2-slowdown` | §9 | `Xping.Core.Tests` list | — (Spec 004 [`IBaselineSource`], Spec 017 [`TestChange`], Spec 023 phase 1) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
