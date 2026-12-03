@@ -87,7 +87,7 @@ Neither `init` (Spec 043) nor `skills install` (Spec 044) writes such a file (O2
 | 0 | stdin closed (the client stopped the server). |
 | 64 | A parse error. |
 | 70 | An unexpected exception in the protocol loop, outside a call (XPD018 to stderr). An exception inside a call is contained as Spec 039 §8 says and returned as a result (§7.3). |
-| 130 | Interrupted (SIGINT, SIGTERM). |
+| 130 | Interrupted with Ctrl+C (SIGINT), the code's existing meaning. SIGTERM, which clients send to stop a stdio server, is a normal stop: the running call is cancelled and the exit is 0, as for stdin closed. |
 
 No new code. A `block` finding is never the process's exit code: the server answers many calls, and each result carries its own `exitCode`.
 
@@ -108,12 +108,12 @@ No new code. A `block` finding is never the process's exit code: the server answ
 {
   "name": "check",
   "title": "Xping check",
-  "description": "Checks the working tree's changes for weakened tests (assertions removed or loosened, timeouts raised, tests skipped, the class under test mocked, fingerprints changed) and explains failing tests with their history. Same as `xping check --local --agent --format json`. Run it before you finish a task that touched tests or the code they cover. Returns the Xping check result; read `outcome`, `findings` and `diagnostics`.",
+  "description": "Checks that tests weren't weakened (assertions removed or loosened, timeouts raised, tests skipped, the class under test mocked, fingerprints changed) and explains failing tests with their history. Use it when you change, fix, add or delete tests, when tests fail, and before you finish a task that touched tests or the code they cover. Same as `xping check --local --agent --format json`; returns the Xping check result: read `outcome`, `findings` and `diagnostics`.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "base": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Only when a diagnostic XPD024 says origin/HEAD is not set: origin/<default branch>. Same as --base." },
-      "results": { "type": "array", "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 1024 }, "description": "Test result file patterns, relative to the repository root. Same as --results. Leave out to use the latest local test run." }
+      "results": { "type": "array", "maxItems": 64, "items": { "type": "string", "minLength": 1, "maxLength": 1024 }, "description": "Test result file patterns, relative to the directory the server started in (normally the repository root). Same as --results. Leave out to use the latest local test run." }
     },
     "additionalProperties": false
   },
@@ -122,7 +122,7 @@ No new code. A `block` finding is never the process's exit code: the server answ
 }
 ```
 
-- The `description` starts with Spec 044 §5.1's skill description, word for word, so the two can't drift; a test checks it (§13).
+- The `description` is Spec 044 §5.1's skill description, word for word, then one sentence naming the CLI command and the result. Built from the same string, so the two can't drift; a test checks it (§13).
 - `outputSchema` is the check-result schema of the CLI's major (Spec 007), an embedded resource. Its root is an object, as MCP requires.
 - No `agent` argument: the call is always an agent run (§7.2). No `format` or `output`: the result is the JSON, and the tool writes no file.
 - `readOnlyHint` holds: local mode writes nothing (Spec 039 §5), and the tool has no `--output`.
@@ -131,13 +131,16 @@ No new code. A `block` finding is never the process's exit code: the server answ
 
 The arguments become Spec 039's `CheckOptions` with `Local: true`, `Agent: true`, `Format: Json`, no `Output`. Authorship is `agent` with Spec 039's one signal, kind `agentFlag`, text `Marked as agent-authored by the caller.`: an MCP client is an agent, and letting it choose the human policy would let it pick the laxer one (Q18).
 
-Arguments are checked before anything runs. Each failure is a JSON-RPC error `-32602` (invalid params) naming the argument, with no result, as a parse error is exit 64 on the CLI:
+Arguments are checked before anything runs, as a parse error is exit 64 on the CLI. Each failure is a tool result with `isError: true` and one text item naming the argument and the rule it broke (``Argument `results[1]`: the pattern leaves the repository.``), so the model sees it and can correct the call, as MCP says for input validation errors. No check runs. A JSON-RPC error `-32602` is kept for a malformed `tools/call` itself: an unknown tool name, or `arguments` that isn't an object.
 
 - Unknown argument, wrong type, or a length or count limit of §7.1.
 - `base` starting with `-`, or holding a control character.
-- A `results` pattern that is absolute, holds `..` as a segment, or names a path outside the repository root. The CLI's `--results` takes any path because the person typing it owns the machine; an MCP caller is a model that may be acting on injected text, so the tool reads result files only inside the repository.
+- A `results` pattern that fails Spec 023 §4's `ResultPatternSyntax.Validate` (the CLI's XPD009 and exit 64), is absolute, or holds `..` as a segment.
+- A `results` pattern matching a file whose real path (symlinks resolved) is outside the repository root. `CheckTool` lists the matches with Spec 023's `ResultReader.ListAsync` before the pipeline runs, so a tracked symlink to `~/.ssh/…` is refused, not read.
 
-Calls run one at a time, in the order received; a second call waits. `check --local` reads git and files only, so serialising costs little and keeps `CliContext` and git simple.
+The CLI's `--results` takes any path because the person typing it owns the machine; an MCP caller is a model that may be acting on injected text, so the tool reads result files only inside the repository. Patterns are relative to the startup directory, as `--results` is to the current directory (Spec 023 §4), so the same pattern reads the same files through both.
+
+Calls run one at a time, in the order received; a second call waits in a queue. `check --local` reads git and files only, so serialising costs little and keeps `CliContext` and git simple.
 
 ### 7.3 Result
 
@@ -151,19 +154,20 @@ Calls run one at a time, in the order received; a second call waits. `check --lo
 
 - **The text is the bytes** `xping check --local --agent --format json` writes to stdout for the same repository, arguments and clock, decoded as UTF-8. `structuredContent` is the same document parsed. Clients that read only `content` get everything (MCP asks servers with an `outputSchema` to send both).
 - **Every check result is a tool success**, `isError: false`, whatever its `outcome`: `block` and `error` (exit 2 or 70 on the CLI, Spec 039 §8) are answers the agent reads, as the skill says (Spec 044 §7.1). Setting `isError` for them would make some clients drop `structuredContent` or show the result as a failed call.
-- A check that produced **no result** (Spec 038 §6.2's reporter row: the JSON writer itself failed) is `isError: true` with one text item, the XPD018 line. It is the only `isError: true`.
-- **No truncation.** The result is what the CLI writes. Spec 007 §9's caps bound every string.
+- A check that produced **no result** (Spec 038 §6.2's reporter row: the JSON writer itself failed) is `isError: true` with one text item, the XPD018 line. That and §7.2's argument failures are the only `isError: true` results.
+- **No truncation.** The result is what the CLI writes, and it has no size bound: Spec 007's writer caps nothing (only its reader, §9 there, does). It grows with the change's findings and is sent twice (text and `structuredContent`). Clients cap tool output; a result over a client's cap is cut by the client, not by Xping, and the docs (§12) say how to raise the cap where the client allows it. Through the CLI the same result has the same size, so an agent reading stdout meets the same limit.
 
 ### 7.4 Cancellation and progress
 
 - `notifications/cancelled` for a running call cancels its token. The call ends as Spec 038's cancellation does (no result), and the server sends no response, as MCP says for cancelled requests.
+- A cancelled call still in the queue (§7.2) is removed and never runs; no response.
 - No progress notifications: Spec 038 §7's budget is 30 s, and stage names in progress messages would be one more thing to keep stable.
 
 ## 8. Instructions
 
 `initialize`'s result carries `instructions`: Spec 044's rendered skill body (§7.1 there, the same `skill.md`, the same `{{agentsRules}}` and `{{jsonMajor}}`), preceded by one paragraph:
 
-> In this session `xping check --local --agent --format json` is the `check` tool of this server, and its `base` argument is `--base`. The tool returns the JSON described below. Other `xping` commands in this text (`capture`, `fingerprint add`) need a shell; if you can't run commands, say so in your report instead.
+> In this session `xping check --local --agent --format json` is the `check` tool of this server, and its `base` argument is `--base`. The tool returns the JSON described below as its result; the lines about stdout, stderr and exit 64 apply to the command line only. Every other command in this text (`xping capture`, `xping fingerprint add`, `git remote set-head`, `git fetch`) needs a shell. If you can't run commands: for XPD024 pass `base` as described, and for anything else say in your report what you couldn't run.
 
 So the rules, the field table and "What to do" are the skill's, byte for byte; a change to the skill changes the instructions in the same PR (Spec 044 §8). `TheInstructionsAreTheSkill` (§13) checks it.
 
@@ -199,7 +203,8 @@ internal static class McpInstructions                 // §8: the paragraph plus
 }
 ```
 
-- `CheckTool` builds a fresh `CliContext` per call whose output is a `MemoryStream` passed as Spec 034's `StandardOutputDestination`, with `TextWriter.Null` as its writer and the process's stderr as the error writer. `CheckPipeline.RunAsync` (Spec 039) runs unchanged and its JSON reporter writes into the buffer; the buffer is the tool result. No new pipeline API.
+- `CheckTool` builds a fresh `CliContext` per call over a `ConsoleIO` whose `OutputStream` is a `MemoryStream` (Spec 034 §3 gives `ConsoleIO` a stream beside its writers), with `TextWriter.Null` as its output writer and the process's stderr as its error writer. The JSON reporter writes into the buffer through Spec 034's `StandardOutputDestination`; the buffer is the tool result.
+- **Timing per call.** Spec 038 §4.1 dates `timing.startedAt` from the process start and measures `startup` from there, which in a server that lives for a whole session would grow with its uptime. `CheckPipeline.RunAsync` gains an optional `DateTimeOffset? startedAt`: the CLI passes nothing (process start, as now); `CheckTool` passes the time the call leaves the queue, so `startup` covers the argument checks and context set-up of that call only. This is the one pipeline change; `TheTimingIsPerCall` (§13) checks it.
 - `McpInstructions` uses Spec 044's `SkillText` for the body.
 - Module rule: all in `Xping.Cli`; nothing references it (AGENTS.md). No new project, no new package.
 
@@ -222,7 +227,7 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 - **Resources** (the latest result, rule pages) and **prompts**. The tool and `instructions` cover what an agent needs; rule pages are Spec 046's, on the web.
 - **CI.** `check` without `--local`, `record`, `compact` stay CI commands.
 - **Writing MCP client config** from `init` or `skills install` (O2).
-- **Spec 067** gets no MCP condition. It measures whether Xping's evidence changes agent behaviour; MCP changes only how the evidence is delivered, and a fifth condition would grow the 576 runs by half (O5).
+- **Spec 067** gets no MCP condition. It measures whether Xping's evidence changes agent behaviour; MCP changes only how the evidence is delivered, and a fifth condition would add a quarter to the 576 runs (144 more, O5).
 
 ## 12. Docs (Spec 046)
 
@@ -233,19 +238,20 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 **`Xping.Cli.Tests/Mcp`**
 
 - Protocol: `InitializeEchoesASupportedVersion` / `AnUnsupportedVersionGetsTheNewest` / `RequestsBeforeInitializeAreRejected` / `PingWorksBeforeInitialize` / `AnUnknownMethodIsMethodNotFound` / `AnUnknownNotificationIsIgnored` / `ALineThatIsNotJsonIsAParseError` / `AnOversizedLineIsRejectedAndSkipped` / `ResponsesNeverInterleave`
-- Tool: `ToolsListHasOnlyCheck` / `TheDescriptionStartsWithTheSkillDescription` / `TheOutputSchemaIsTheCheckResultSchema` / `AnUnknownArgumentIsInvalidParams` / `ABaseStartingWithADashIsInvalidParams` / `AResultsPatternOutsideTheRepositoryIsInvalidParams` / `CallsRunOneAtATime` / `ACancelledCallGetsNoResponse`
+- Tool: `ToolsListHasOnlyCheck` / `TheDescriptionStartsWithTheSkillDescription` / `TheOutputSchemaIsTheCheckResultSchema` / `AnUnknownToolIsInvalidParams` / `AnUnknownArgumentIsAToolError` / `ABaseStartingWithADashIsAToolError` / `AnInvalidPatternIsAToolError` / `AResultsPatternOutsideTheRepositoryIsAToolError` / `ASymlinkOutOfTheRepositoryIsAToolError` / `PatternsAreRelativeToTheStartupDirectory` / `CallsRunOneAtATime` / `ACancelledCallGetsNoResponse` / `ACancelledQueuedCallNeverRuns`
 - `TheInstructionsAreTheSkill` (the rendered instructions are §8's paragraph followed by `SkillText`'s body, byte for byte) / `TheServerDeclaresOnlyTools` / `TheServerSendsNoRequests`
 - Fixtures: handshakes recorded from each Spec 044 client in `samples/mcp/`, replayed through `McpServer` (`EachRecordedClientCompletesAHandshake`).
 
 **`Xping.Cli.IntegrationTests/Mcp`** (`TempGitRepo`, server on in-memory streams)
 
 - `TheToolResultIsTheCliOutput` (for Spec 039's end-to-end repositories: `block`, `warn`, `pass`, XPD024 and XPD055 cases; `content[0].text` equals `xping check --local --agent --format json` stdout after `CheckResultJson.ForComparison`, and `structuredContent` equals it parsed)
+- `TheTimingIsPerCall` (a second call an hour of fake time after the first has `startedAt` at its own start and a `startup` under Spec 038's 1 s target)
 - `TheCallIsAlwaysAnAgentRun` (`policy.applied: agent`, one `agentFlag` signal)
 - `AnErrorOutcomeIsNotAToolError` / `OutsideARepositoryEachCallIsXPD017`
 - `NothingButJsonRpcOnStdout` (every stdout line parses as a JSON-RPC message, across a session with a `block` call, an `error` call and `--verbose`)
 - `TheToolWritesNoFile` (the working tree and `.git` are unchanged after calls)
 - `McpMakesNoNetworkCall` (a container double: no `HttpClient` resolved, as Spec 044's `InstallCallsNoNetwork`)
-- `StdinClosedIsExit0`
+- `StdinClosedIsExit0` / `SigtermIsExit0`
 
 ## 14. Decisions
 
@@ -258,7 +264,8 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 | Output | The CLI's JSON, byte for byte, as `structuredContent` and text (§7.3). |
 | `block` and `error` outcomes | Tool successes; the agent reads `outcome` (§7.3). |
 | Where the reading guidance lives | The skill's text, sent as `instructions` (§8). One source. |
-| `results` paths | Inside the repository only, unlike the CLI (§7.2). |
+| `results` paths | Relative to the startup directory, as the CLI's; matched files only inside the repository, symlinks resolved, unlike the CLI (§7.2). |
+| Bad arguments | Tool results with `isError: true`, so the model sees them; `-32602` only for an unknown tool or a malformed call (§7.2). |
 | MCP SDK | None; a hand-written loop on `System.Text.Json` (§9, O1). |
 | Repository | The startup directory; MCP `roots` ignored (§5, O3). |
 | New exit code or diagnostic | None. |
@@ -286,16 +293,17 @@ Now (this PR):
 When built, in the PR that changes the behaviour (AGENTS.md):
 
 - **Spec 044**: `SkillText` exposes the rendered body for `McpInstructions` (§8), and §8 there notes that the skill text is also the MCP instructions.
+- **Spec 038** §4.1 and §9: `CheckPipeline.RunAsync`'s optional `startedAt` (§9).
 - **Spec 046**: `docs/reference/mcp.md` and `xping mcp` in the command reference (§12).
 - **Spec 039** §13 "Out of scope": the MCP line points to this spec as built.
 
 ## 17. Implementation phases
 
-One phase on `feat/spec-078-mcp-server` off `main` (AGENTS.md, Workflow). It starts when G0 and G1 (§4) hold and Specs 039 and 044 are in `main`.
+One phase on `feat/spec-078-mcp-server` off `main` (AGENTS.md, Workflow). It starts when G0, G1 and G2 (§4) hold and Specs 039 and 044 are in `main`.
 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Server | `1-mcp-server` | §5–§12 and §16's "when built" changes | All of §13 | — (G1 met, B1 decided; Specs 039 and 044 in `main`) |
+| 1. Server | `1-mcp-server` | §5–§12 and §16's "when built" changes | All of §13 | — (G0–G2 met, B1 decided; Specs 039 and 044 in `main`) |
 
 Write `TheToolResultIsTheCliOutput` first: it is the property that keeps MCP a wrapper.
 
@@ -305,6 +313,7 @@ Write `TheToolResultIsTheCliOutput` first: it is the property that keeps MCP a w
 - `xping mcp` speaks MCP over stdio only; no listening socket or HTTP client exists in the process.
 - For each of Spec 039's end-to-end repositories, the `check` tool's result equals `xping check --local --agent --format json` after `CheckResultJson.ForComparison`.
 - The server's `instructions` are §8's paragraph plus Spec 044's skill body, byte for byte.
+- Argument failures are `isError: true` results naming the argument; a `results` file whose real path is outside the repository is never read.
 - No new exit code, diagnostic, config key or package; `ExitCodes.cs`, `DiagnosticCodes` and their docs are unchanged.
 - §16's "when built" changes to other specs are made.
 - `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.
