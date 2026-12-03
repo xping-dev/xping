@@ -1672,7 +1672,7 @@ One command that installs Xping into a repo (pre-spec §5 commands).
 ### Scope
 - In: detect provider; write CI steps (test step wrapped in `xping capture`, PR check, default-branch record, scheduled compact) from templates; `.xping.yml` with defaults; AGENTS.md rules block (idempotent, marked section); attribute class (Spec 042's `AttributeClassFile`, §7.3 there); optional run of `fingerprint add --attribute`; print the one-time permission steps (from Spec 010): create the writer credential limited to the default branch, protect the `xping-history` branch, block the job token from it (Q7). Make the Xping check a **required status check** (GitHub ruleset, GitLab, ADO branch policy), so a PR that deletes or neuters the Xping step can't merge (Q27). Also print the optional negative refspec that keeps the history branch out of developer clones (Q15). Warn when the setup needs a plan the repo may not have (Spec 010 §11): history still works, but writes are unprotected. The scheduled job runs `compact` once a day, off-peak; it verifies first (Spec 041 §7), so no separate `history verify` step.
 - Out: changing CI provider settings via API; editing a team's existing pipeline files (new files only). `init`'s test job has no matrix; Spec 043 §7.7 documents the `--env` rule (every matrix dimension but shard ones) for teams that add one.
-- Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the install-only wrappers (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
+- Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the install-only wrappers (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. **Staged, decided by the user on 2026-12-03** (§1.1): stage 1 (M2, GitHub) writes `test` (plain test step, TRX or JUnit uploaded as `xping-results.test`) and a diff-only `check` over those files, the AGENTS.md block without the `check --local` and fingerprint bullets, and no fingerprints; stage 2 (M3) adds `record` over the same files (under the `record` job's key) and `compact`, with the history setup steps; stage 3 (M4, with Spec 080) wraps the test step in `capture`, uploads sessions under Spec 082's per-attempt names, runs `fingerprint add` and writes the whole block; stage 4 (M5) adds GitLab and Azure DevOps. Upgrading is re-running `init --force`; no migration. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
 
 ### Dependencies
 002, 005, 008, 010, 011, 024, 026, 036, 038, 040, 041, 042, 056–058 (install-only wrappers and pins), 080.
@@ -1681,7 +1681,7 @@ One command that installs Xping into a repo (pre-spec §5 commands).
 M
 
 ### Acceptance Criteria
-- Golden output per provider; re-running is idempotent; never overwrites existing files without `--force`.
+- Golden output per provider and stage; re-running is idempotent; never overwrites existing files without `--force`; re-running a newer stage's release with `--force` upgrades the files (Spec 043 §6.4).
 
 ### Risks
 - CI file layouts vary (existing workflows); start by writing new files only.
@@ -2477,7 +2477,7 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ### Dependencies
 
-027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code.
+027, 028–031 (phase 1); 035, 043 stage 1, 056 (phase 2; its `capture` cases need 043 stage 3 and 080); 040, 041, 043 stage 2, 083 (phase 3); 032, 039, 043 stage 3, 044, 080 (phase 4). Copies Spec 064's fixture code.
 
 ## Spec 067: 4-Condition Agent Experiment
 - **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
@@ -2633,22 +2633,22 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 - **Exit:** precision above the bar (Spec 065 §8.1) for the rules that will default to `warn`. Rules below it default to `info`.
 
 ### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
-- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046 phase 2, first release `v2.0.0-alpha.1`.
+- **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 stage 1 (GitHub, no `capture`: TRX or JUnit and a diff-only `check`), 046 phase 2, first release `v2.0.0-alpha.1`.
 - **Deliverables:** a team can install Xping on GitHub with `xping init`, get PR comments for XP001–XP004 with policy and suppressions.
 - **Exit:** first external teams running it (kill criterion 2 starts counting).
 
 ### M3 — History (weeks 8–11)
-- **Specs:** 025, 026, 040, 041, 084, 029 (verdict), 030 (verification), 033, 052, 055, 083.
+- **Specs:** 025, 026, 040, 041, 084, 029 (verdict), 030 (verification), 033, 052, 055, 083, 043 stage 2 (`record` and `compact` jobs).
 - **Deliverables:** `record`/`compact` on GitHub; XP002/XP003 evidence lines from history; GitHub backfill removes cold start; fingerprint rules; `xping stats` for the kill-criteria check.
 - **Exit:** the "moat" verdicts show up in real PRs.
 
 ### M4 — Triage & Local (weeks 10–13)
-- **Specs:** 081, 080, 060, 032, 022, 039, 042, 044, 086, 067.
-- **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agents get the skill (`xping skills install`, after 039, 042, 043, 080); agent experiment results.
+- **Specs:** 081, 080, 043 stage 3 (the test step wrapped in `capture`, session artifacts, fingerprints; teams re-run `init --force`), 060, 032, 022, 039, 042, 044, 086, 067.
+- **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agents get the skill (`xping skills install`, after 039, 042, 043 stage 3, 080); agent experiment results.
 - **Exit:** all five core rules live; experiment pilot started (Spec 067 seeds and pilots on a release with 039, 044 and 080; its write-up follows about five weeks after that release and doesn't gate the kill criteria).
 
 ### M5 — All Providers (after kill-criteria check, or earlier by demand)
-- **Specs:** 048, 049, 053, 054, 057, 058, 051, 082, 037, 061.
+- **Specs:** 048, 049, 053, 054, 057, 058, 043 stage 4 (GitLab and Azure DevOps templates), 051, 082, 037, 061.
 - **Deliverables:** ADO and GitLab parity, fork-safe commenting, SARIF, SDK on `Xping.Session`.
 
 ### M6 — Optional (after ~10 active teams)
@@ -2678,7 +2678,7 @@ To the kill criteria (teams running the check, with evidence):
 
 ```
 002 Identity ─► 003 Facts ─► 012 C# discovery ─► 013 Assertions ─► 017 Matcher ─► 028 XP001
-     ─► 027 Batch mode ─► 065 Precision gate ─► 038 check ─► 047 GitHub ─► 043 init (with 056 Action) ─► first teams
+     ─► 027 Batch mode ─► 065 Precision gate ─► 038 check ─► 047 GitHub ─► 043 init stage 1 (with 056 Action) ─► first teams
 ```
 
 009 (Roslyn spike) gates 012; it must finish in week 1.

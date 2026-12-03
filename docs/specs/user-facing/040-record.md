@@ -236,7 +236,7 @@ What a fan-in gives up: each leg's file carries the `record` job's attempt and s
 | Setup | Where `record` runs |
 |---|---|
 | One test job | At the end of that job. |
-| JUnit or TRX results | In the job that ran the tests. These formats carry no environment, so they get the importing job's key (Spec 008 §9). Imported in another job, they land under that job's name and runner and no PR check matches them. |
+| JUnit or TRX results | In the job that ran the tests. These formats carry no environment, so they get the importing job's key (Spec 008 §9). Imported in another job, they land under that job's name and runner and no PR check matches them. `init`'s stage 2 does this on purpose until `capture` ships: its `record` job imports the test job's TRX, and `check` compares with every environment (Spec 043 §7.1). |
 | Matrix legs (different OS, database, …) | In each leg, with `--env` set from the matrix values (Spec 024 §7). Or one `record --fan-in` job over session files, but on GitHub only when each leg wrote its sessions with `xping capture --env` (Spec 080): GitHub gives no leg name and the SDK can't see `--env`, so SDK sessions of all legs share one key, their tests are indistinct (Spec 023 §5.5) and nothing is recorded (XPD038, XPD058). |
 | Shards of one test job | One `record --fan-in` job over session files. On GitLab, each shard job may record itself instead: a shard's `CI_JOB_ID` makes its own path. |
 

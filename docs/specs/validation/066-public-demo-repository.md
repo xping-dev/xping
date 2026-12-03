@@ -107,7 +107,7 @@ results:
 
 - Pipeline files, the AGENTS.md block and the skill files are exactly what `xping init` and `xping skills install` write for the pinned CLI version. Re-running both on `main` with that version reports every file unchanged, except `.xping.yml`, which differs from `init`'s template and is kept with XPD065 (Spec 043 §6.1) (acceptance, §13). Nothing in the demo needs a pipeline edit: the slow runner is keyed on the branch name (§4.2), and history is seeded by pushes (§7).
 - `init` pins the CLI version in each `xping-dev/action` step (Spec 056) and every action by SHA (Spec 043 §7.6). Upgrading is §9.2.
-- **Setup steps** are Spec 043 §10.1's, all six: the GitHub App with Contents read and write, the `xping-history` environment, both rulesets on `xping-history`, the required status check `xping check` on `main`, and CODEOWNERS for the Xping files.
+- **Setup steps** are Spec 043 §10.1's, all six (stage 1 prints the last two; stage 2 adds the rest, Spec 043 §10): the GitHub App with Contents read and write, the `xping-history` environment, both rulesets on `xping-history`, the required status check `xping check` on `main`, and CODEOWNERS for the Xping files.
 - **Demo-only settings**, in the README's maintainer section:
   - The Owner is on the `main` ruleset's bypass list. Seeding (§7), upgrades (§9.2) and retries (§9.1) push straight to `main` or a `demo/` branch, and a push can never carry `xping check`, which runs only on PRs (Spec 043 §7.1).
   - `main` ruleset also requires one approving review, and nobody approves the demo PRs: they stay open, unmerged, for good.
@@ -213,12 +213,12 @@ With the history of §7 and the pinned CLI. Levels after policy (§4.3). Numbers
 
 Pre-spec §4 cites about 400 runs; the verdicts need at least 90 passing samples in the window for a `high` p99 (Spec 025 §7) and a `flaky` sample in the window for XP005 (Spec 032 §6.2).
 
-- **How**: `scripts/seed-history.sh <count>` pushes `count` empty commits to `main` one at a time (`chore(seed): history run <n>/<count>`), each triggering `init`'s workflow, whose `record --fan-in` job writes one run (Spec 040). At most 5 runs in flight, so `record`'s pushes rarely race (Spec 026 §6.4); a run that ends with XPD059 is counted as lost and replaced by one more commit.
+- **How**: `scripts/seed-history.sh <count>` pushes `count` empty commits to `main` one at a time (`chore(seed): history run <n>/<count>`), each triggering `init`'s workflow, whose `record` job writes one run (Spec 040). At most 5 runs in flight, so `record`'s pushes rarely race (Spec 026 §6.4); a run that ends with XPD059 is counted as lost and replaced by one more commit.
 - **Why pushes**: `init`'s workflow records only on default-branch pushes (Spec 043 §7.1). A `workflow_dispatch` trigger would mean editing the pipeline (§4.4), and a second seeding workflow would get another environment key (Spec 024 §5.1 includes the workflow file), so its history would never match a PR.
 - **Why not backfill** (Spec 055): it needs the same 400 CI runs to exist first (its O1, following GitHub's artifact redirect to blob storage, was decided by the user on 2026-12-03 and no longer blocks it). It may replace seeding once it ships; the outcome is the same history.
 - **Count**: 400 by default. Then wait over 24 h for the settle time, run `xping-compact.yml` by hand (Spec 041 §7) and check `xping stats` shows the expected per-test counts.
 - **Cost**: about 400 × 2 jobs (`test` and `record`; `check` runs on PRs only) × 2–3 minutes. Free on a public repository; on a private one it uses the organization's Actions minutes, so seeding waits for phase 3, after the repo is public (O2).
-- **When**: phase 3, and again only when history must restart (§9.3). Always with `init`'s workflow in place, so `capture` wraps the tests: a flaky failure that passes on `capture`'s re-run is recorded as `flaky`, which XP005's "flaky on main" needs (Spec 032 §6.2). Without `capture`, every flaky failure is a final failure and P3's flaky test reads `failsOnMain`.
+- **When**: phase 3, with `init`'s stage 2 workflow (Spec 043 §1.1), and again only when history must restart (§9.3). Stage 2 has no `capture`, so every flaky failure is a final failure and P3's flaky test would read `failsOnMain`; P1 and P2 need only durations. Phase 4 upgrades to stage 3, whose sessions carry the `test` job's key instead of the `record` job's (Spec 043 §7.1), so history restarts (§9.3) and is seeded again with `capture` wrapping the tests: a flaky failure that passes on `capture`'s re-run is recorded as `flaky`, which XP005's "flaky on main" needs (Spec 032 §6.2).
 
 ## 8. Running the PRs
 
@@ -339,11 +339,11 @@ Work in the demo repository is done by the Owner and needs no branch here. Work 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
 | 1. Code and branches | `1-batch` | This repository: `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo". Before it, the Owner in the demo repository (M1): §4.1–§4.2 code with fingerprints, `.xping.yml`, the three branches; private; no CI | Build, format and tests green, with the cases named in Covers | — |
-| 2. GitHub setup | `2-setup` | This repository: `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork`. Before it, the Owner in the demo repository (M2 [needs 080]): `init` with the first release that has `capture`, setup steps, PRs opened, public | Build, format and tests green, with the cases named in Covers | 1 |
-| 3. History | `3-history` | This repository: History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest`. Before it, the Owner in the demo repository (M3): §7 seeding, compact, PRs retried (§8) | Build, format and tests green, with the cases named in Covers | 2 |
-| 4. Triage and skills | `4-triage` | This repository: `p3`, `p3-initial`; all of §10.3. Before it, the Owner in the demo repository (M4): XP005 in the release, skills installed, P3 shown, §9 scripts complete | Build, format and tests green, with the cases named in Covers | 3 |
+| 2. GitHub setup | `2-setup` | This repository: `p1` and `p2` cases diff-only (result files without history), `TheDemoNeedsNoNetwork`. Before it, the Owner in the demo repository (M2): `init` stage 1 with the first release (no `capture`), setup steps, PRs opened, public | Build, format and tests green, with the cases named in Covers | 1 |
+| 3. History | `3-history` | This repository: History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest`. Before it, the Owner in the demo repository (M3): `init --force` with stage 2, §7 seeding, compact, PRs retried (§8) | Build, format and tests green, with the cases named in Covers | 2 |
+| 4. Triage and skills | `4-triage` | This repository: `p3`, `p3-initial`; all of §10.3. Before it, the Owner in the demo repository (M4): `init --force` with stage 3 (`capture`), history re-seeded (§7), XP005 in the release, skills installed, P3 shown, §9 scripts complete | Build, format and tests green, with the cases named in Covers | 3 |
 
-Dependencies per phase: 1 needs 027 and 028–031 (the batch findings); 2 needs 035, 043, 056 and 080 (`init`'s workflow wraps the tests in `capture`, Spec 043 §7.1, and names the session artifacts, §7.2); 3 needs 040, 041 and 083 (`xping stats`, §7); 4 needs 032, 039 and 044. The roadmap puts 080 in M4 and `init` in M2, so phase 2 can't finish before `capture` exists, whatever the milestone column says.
+Dependencies per phase: 1 needs 027 and 028–031 (the batch findings); 2 needs 035, 043 stage 1 and 056 (Spec 043 §1.1: GitHub files without `capture`, result files and a diff-only `check`); 3 needs 040, 041, 043 stage 2 and 083 (`xping stats`, §7); 4 needs 032, 039, 044, 080 and 043 stage 3, which wraps the tests in `capture` and names the session artifacts (Spec 043 §7.1, §7.2): every case that needs `capture`'s sessions (`p3`, `p3-initial`, `flaky` on `main`) is phase 4's.
 
 Each phase here starts only after the Owner has done that phase's demo work and run `export-fixture.sh`: the export is its input, and no agent can make it from this repository. The spec's feature branch merges into `main` when phase 4 is done. M1's exit is checked on the feature branch after phase 1.
 
@@ -381,7 +381,7 @@ Each phase here starts only after the Owner has done that phase's demo work and 
 
 - **Spec 064** said the demo "may reuse" its fixture repository (§5.1, §10) and recommended naming it so Spec 066 "can rename and reuse it" (O3). Both now say Spec 066 copies the code and F1–F3 into a separate repository, and the fixture repository stays frozen.
 - **Work breakdown, overview table**: the Validation row said "outside this repo"; it now notes Spec 066's fixture and tests here.
-- **Roadmap order** (not changed here): `init` (043) is in M2 but its workflow needs `capture` (080, M4). Phase 2 follows whichever comes later; the roadmap's own conflict belongs to Spec 043's owner.
+- **Roadmap order**: `init` (043) was in M2 but its workflow needed `capture` (080, M4). Settled in Spec 043 §1.1 (decided by the user, 2026-12-03): `init` is staged, so phase 2 runs on stage 1 in M2 and the `capture` cases wait for stage 3 in phase 4.
 - **Work breakdown, Spec 066 entry**: links here, names the repository, the fixture folder and the phases; the dependencies now list what the phases need.
 
 ## 18. Open points
