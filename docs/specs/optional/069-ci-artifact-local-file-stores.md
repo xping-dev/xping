@@ -6,6 +6,8 @@ depends_on: ["005", "006", "008", "026", "038", "039", "040", "041", "043", "052
 
 # Spec 069: CiArtifact & LocalFile History Stores
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §5; Q7, Q14, Q15, Q24). This file says exactly what to build. Optional: built by demand after about 10 active teams (milestone M6).
 > Contract: two new values of `history.store` and the key `history.path` in `.xping.yml` (§4), the history bundle file (§5), and what each command does with it (§8). Code: `BundleHistoryStore` in `Xping.History/Bundle` (an `IHistoryStore`, Spec 006 §11), the shared full-history interface `IFullHistoryStore` (§7.3), a checkpoint start for Spec 084's verifier (§7.2), and store selection in the CLI's `HistoryStores` (Spec 026 §7).
 > One new diagnostic: XPD089 `HistoryFileMissing` (warning or info, §10). One new `HistoryStoreFailure` value, `Damaged` (§5.5). New messages for XPD042, XPD056 and XPD059. One new option, `--new-history`, on `record` and `backfill` (§8.2). No new exit code or package. Two additive config keys (Spec 005 §6.4) and their schema entries. **Xping downloads and uploads nothing**: the CI's own cache or artifact steps move the file, and Xping reads and writes a local path, so neither AGENTS.md's outbound rule nor Spec 055 O1 is touched.

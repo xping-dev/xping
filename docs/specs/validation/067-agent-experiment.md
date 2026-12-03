@@ -6,6 +6,8 @@ depends_on: ["027", "039", "040", "043", "044", "065", "066", "080"]
 
 # Spec 067: 4-Condition Agent Experiment
 
+> **On hold (2026-12-03): waits on the Owner.** Its phase records work the Owner does outside this repository, so it waits on that work, not on other specs (PR #136). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-067-4-condition-agent-experiment) (pre-spec §1 "The real signal", §8, §11.13, §12 step 6). This file says what is asked, which conditions, tasks and agents are run, how outcomes are measured without trusting Xping, how many runs are needed, what is pre-registered and published, and how the result changes positioning.
 > Contract: none. Research, not product code. Nothing here reaches a schema, `--format json`, a config file or an exit code.
 > No new diagnostic, exit code, config key, option, package or schema change. The only file this spec adds to the repository besides itself is the note (§12.1). All tooling, tasks and runs live in a separate repository (§3). **The CLI never calls an LLM**: the agents are the experimenter's, run with the experimenter's keys, outside the CLI.

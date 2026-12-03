@@ -6,6 +6,8 @@ depends_on: ["007", "023", "034", "038", "039", "044", "046"]
 
 # Spec 078: MCP Server
 
+> **On hold (2026-12-03): optional, don't build yet.** §3's verdict is not to build it until its gates are met: about 10 active teams (G0), two teams asking for a named client (G1), and Spec 067 H1 not refuted (G2) (PR #140). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §9 "MCP later if at all"; Q6). This file fixes whether it is worth building (§3), the gates (§4), and, if built, the command, transport, tool and protocol surface. Optional and size S: built only after about 10 active teams and when its own gate (§4) holds. **Recommendation: don't build it yet** (§3).
 > Contract: the command `xping mcp` (§5), a Model Context Protocol server over **stdio only** (§6); one tool, `check`, that runs Spec 039's `check --local --agent` and returns Spec 007's check result (§7); the server's `instructions`, rendered from Spec 044's skill (§8). Code: `Xping.Cli/Mcp`, a small JSON-RPC loop on `System.Text.Json`, no SDK (§9, O1).
 > No new diagnostic, exit code, config key, option of another command, or public schema. No new package (O1 is the alternative). The tool's output is the check result byte for byte; the tool's name and arguments are documented in `docs/reference/` (Spec 046) as an agent contract, versioned with the CLI.

@@ -6,6 +6,8 @@ depends_on: ["061"]
 
 # Spec 063: Old Product Wind-Down
 
+> **On hold (2026-12-03): waits on the Owner.** Its phase records work the Owner does outside this repository, so it waits on that work, not on other specs (PR #136). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-063-old-product-wind-down). This file says what happens to each part of the old product, in which order, and who does it.
 > Contract: none. Nothing here reaches a schema, `--format json`, a config file or an exit code of this repository.
 > Stages A–E depend on nothing. F1 must land before Spec 061's sdk-dotnet branch; F2 waits on M2's release; F3 waits on Spec 061's SDK release.

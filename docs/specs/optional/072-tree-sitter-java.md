@@ -6,6 +6,8 @@ depends_on: ["001", "002", "003", "005", "011", "012", "013", "014", "015", "016
 
 # Spec 072: Tree-sitter: Java
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §6 "other languages via tree-sitter: Java annotations", §8 "tree-sitter (evaluate `TreeSitter.DotNet`)", §10 "more languages" as a paid candidate). This file says exactly what to build. Optional: built only once O1 and O2 (§19) are decided.
 > Contract: the shared tree-sitter layer that Specs 073 (Python) and 074 (JS/TS) reuse (§4, §5); the Java facts of Spec 003 for JUnit 4, JUnit 5, AssertJ, Hamcrest and Mockito (§6–§11); the JVM run-name rule of Spec 002 §4.5 and its use in Spec 020's importer (§7); the Maven and Gradle re-run builders of Spec 081 §9 (§13); XP010's Maven and JUnit Platform rows (§14). Code: `Xping.Analyzers.TreeSitter` (`Parsing/`, `Tables/`, `Java/`), `JvmNames` in `Xping.Session/Identity`, the importer change in `Xping.Evidence/JUnit`, builders in `Xping.Core/Rerun`, XP010 readers in `Xping.Core/Rules`.
 > One new diagnostic: XPD092 `LanguageParserUnavailable` (warning, §15). One new package, `TreeSitter.DotNet` (§4.1). No new exit code, rule, option or config key, and no `factsVersion` bump: every field used exists in Spec 003.

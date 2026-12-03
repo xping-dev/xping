@@ -6,6 +6,8 @@ depends_on: ["003", "005", "009", "011", "012", "013", "014", "015", "016", "017
 
 # Spec 071: Semantic C# Analysis
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). §3 says when to build it. Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §11.5 "semantic model only for changed files using reference assemblies from existing build output", §10 "deep semantic C#"; Q24). This file says exactly what to build. Optional: built only when the trigger in §3 fires, and only once O1 and O2 (§18) are decided.
 > Contract: a second, semantic way to compute the C# facts of Specs 013–016 for the tests in changed files, from a Roslyn compilation of the test project against the build output already on disk (§5, §6); the optional `semantic` block on a test's facts (§7.1); the rule that a change group reads semantic facts only when every version in it has them (§7.2); config key `analysis.semantic` (§8). Code: `Xping.Analyzers.CSharp/Semantic`, `ProjectBuilds` in `Xping.Analyzers.DotNet` (Spec 070's project), `SemanticFacts` and the build records in `Xping.Core/Facts`, the analysis step in `Xping.Cli`.
 > One new diagnostic: XPD091 `SemanticAnalysisIncomplete` (info, §10). One new config key. Optional facts fields only, so no `factsVersion` bump (Spec 003 §5). No new exit code, rule, option or package: `Microsoft.CodeAnalysis.CSharp` arrives with Spec 012.

@@ -6,6 +6,8 @@ depends_on: ["005", "006", "007", "019", "026", "027", "038", "040", "069", "075
 
 # Spec 076: Paid Org Layer
 
+> **On hold (2026-12-03): optional, open decisions.** It is optional (work-breakdown section 7) and waits on the business decisions B1–B5 and on O1, whether reading other repositories' history refs fits the rule that no data leaves the customer environment (PR #139). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §10 "the line is the organization"; Q26). This file fixes contracts, components, phases and gates; it leaves page layout to the phase that builds it. Optional and size XL: built only after about 10 active teams (pre-spec §10, §12 item 8) and only once Spec 075 B1 and this spec's B1 (§15) are decided.
 > Contract: the **org policy** file and how `check` reads it as config (§5, OSS); the **collector** manifest and snapshot (§6), the **static dashboard** (§7) and **audit reports** (§8), all in one paid executable `xping-org` in the private repository; exactly which outbound calls each part makes (§9); how `xping-org` uses Spec 075's license (§10).
 > New diagnostics: XPD099 `OrgPolicyInvalid` (error), XPD102 `OrgPolicyRuleUnknown` (warning) and XPD103 `OrgPolicyNotAvailable` (warning), all three in both CLI builds; XPD100 `OrgRepositoryUnavailable` (warning) and XPD101 `OrgLicenseRequired` (error), `xping-org` only. No new exit code: `xping-org` exits 5 `LicenseNotValid` with Spec 075's meaning. Two additive public-schema changes when phase 1 is built: `policy.org` in the check result (Spec 007 §5) and `orgPolicy` in a history change file (Spec 083 §5.3); one new public schema, `schema/org-policy.schema.json`.

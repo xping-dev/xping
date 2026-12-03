@@ -6,6 +6,8 @@ depends_on: []
 
 # Spec 064: Competitive Scan
 
+> **On hold (2026-12-03): waits on the Owner.** Its phase records work the Owner does outside this repository, so it waits on that work, not on other specs (PR #136). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-064-competitive-scan) (pre-spec §1, §3, §8, §11.11, §12 step 2). This file says which tools are scanned, what is asked of each, how each is tested, what result changes the plan, and what the note looks like.
 > Contract: none. Research, not product code. Nothing here reaches a schema, `--format json`, a config file or an exit code.
 > No new diagnostic, exit code, config key, option, package or schema change. The only file this spec adds to the repository besides itself is the note (§8).

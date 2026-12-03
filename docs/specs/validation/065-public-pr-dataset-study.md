@@ -6,6 +6,8 @@ depends_on: ["013", "017", "027", "028", "029", "030", "031", "050", "085", "086
 
 # Spec 065: Public-PR Dataset Study
 
+> **On hold (2026-12-03): waits on the Owner.** Its phase records work the Owner does outside this repository, so it waits on that work, not on other specs (PR #136). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-065-public-pr-dataset-study) (pre-spec §11.1, §12 step 5 and kill criteria; Q9, Q11, Q24). This file says which PRs are studied, how they are run and labelled, how the numbers are computed, what is published, and what result changes the plan.
 > Contract: none. Research, not product code. Nothing here reaches a schema, `--format json`, a config file or an exit code. The study reads Spec 027's internal outputs (results, `facts.json`, `pairs.json`) at a pinned commit.
 > No new diagnostic, exit code, config key, option, package or schema change. The only file this spec adds to the repository besides itself is the note (§11.1). All tooling lives in a separate repository (§3).
