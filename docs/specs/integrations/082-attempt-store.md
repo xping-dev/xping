@@ -57,7 +57,7 @@ The test job's upload step (Spec 043 §7.2, §7.7) becomes:
           include-hidden-files: true
 ```
 
-- **One name for every test job**, matrix or not. `strategy.job-index` is `0` in a job without a matrix *(expected; check 2)*, so `init`'s single test job and a team's matrix use one rule and never collide: job id, leg index and attempt together are unique in a run.
+- **One name for every test job**, matrix or not. `strategy.job-index` is `0` in a job without a matrix *(expected; check 2)*, so `init`'s single test job and a team's matrix use one rule. Job id, leg index and attempt are unique in a run of one workflow file. Not across reusable workflows: two calls of one called workflow share its `github.job`. `docs/reference/ci.md` says to add a caller input to the name there (`xping-results-${{ inputs.suite }}-${{ github.job }}-…`); `init` writes no reusable workflows.
 - **No `overwrite`.** Names are unique per attempt now, so nothing is ever replaced. A collision means two legs or attempts would lose each other's evidence; GitHub's 409 says so loudly, which is what a broken naming rule should do.
 - The prefix stays `xping-results-`: Spec 055 §5.1 reads `xping-results-*` as session-only artifacts and binds each to its attempt by time, so backfill now gets every attempt instead of the last (Spec 055 O2 settled).
 
@@ -95,18 +95,21 @@ A session file names its own run attempt. Spec 008 §9 keeps it when the file's 
 
 ### 5.1 The rule
 
-Applied in CI only (the import context has a `Run` with a `RunAttempt`), to every session read from a session file (store, capture group, named file, walk), on the file's own `run` **before stamping**, as Spec 022 §7 selection reads it. The first row that matches wins:
+Applied in CI only (the import context has a `Run` with a `RunAttempt`), to every session read from a session file (store, capture group, named file, walk), on the file's own `run` **before stamping** and **before selection**: Spec 022 §7.1 and Spec 080 §6.2 select among admitted sessions only, so a dropped session never supersedes an admitted one under their rule 4. The first row that matches wins:
 
 | The file's `run` | Result |
 |---|---|
-| None, or another `provider` or `runId`, or no `runAttempt` | Not another attempt of this run: stamped as today (Spec 008 §9). |
+| Another `provider` or `runId` | Not this run: stamped as today (Spec 008 §9). |
+| None, or no `runAttempt`, and the context's `RunAttempt` is 1 | This attempt, stamped as today. |
+| None, or no `runAttempt`, and the context's `RunAttempt` is above 1 | Dropped, reason `noAttempt`. |
 | `runAttempt` equal to the context's | This attempt, as today. |
 | `runAttempt` lower, `repository` present on both sides and different | Dropped, reason `otherRepository`. |
 | `runAttempt` lower, `commitSha` present on both sides and different | Dropped, reason `otherCommit`. |
 | `runAttempt` lower otherwise | **Earlier attempt:** kept with its own `runAttempt`. |
 | `runAttempt` higher than the context's | Dropped, reason `laterAttempt`. |
 
-- A value absent on either side doesn't drop: the SDK writes only `provider`, `runId` and `runAttempt` in `run` (`followups/sdk-on-xping-session.md`), and a context without a commit (Spec 008 §3.1) can't compare. Run id and attempt already place the session in this run; the commit and repository checks catch a folder mixed from elsewhere when both sides name one. `capture`'s and the importers' sessions are stamped, so they always carry both.
+- **`noAttempt`.** A session that names no attempt (a containerized step without the CI variables writes a run-less capture group or SDK session, Spec 008 §15) can't be placed once a run has two attempts: stamping it with this attempt would put attempt 1's executions next to attempt 2's in one slot (Spec 023 §5.5) and let `record` write them twice. In attempt 1 nothing changes. The warning says to pass the CI variables into the container.
+- A commit or repository absent on either side doesn't drop: the SDK writes only `provider`, `runId` and `runAttempt` in `run` (`followups/sdk-on-xping-session.md`), and a context without a commit (Spec 008 §3.1) can't compare. Run id and attempt already place the session in this run; the commit and repository checks catch a folder mixed from elsewhere when both sides name one. `capture`'s and the importers' sessions are stamped, so they always carry both.
 - Commits compare as lowercase hex; repositories as `owner/name`, case-insensitive (GitHub's names are). Provider and run id compare ordinally.
 - The job is not compared. Spec 023 pairs attempts within one environment, whose key holds the runner class and job identity (`job.name`, `job.matrixLeg`, Spec 024); GitHub's job ids change per attempt and appear in no session.
 - Stamping then runs as Spec 008 §9 says. Run attempts, commits and repositories of JUnit and TRX files always come from the context, so the rule never touches them.
@@ -119,7 +122,7 @@ One XPD084 per command when any session was dropped: the counts per reason and t
 
 ### 5.3 No earlier attempt read (XPD085)
 
-In `check` only, one XPD085 (info) when the context's `RunAttempt` is above 1, at least one **session file** was read (a `ResultRead.Files` entry with `EvidenceFormat.XpingSession`, Spec 023 §3), and no session in `ResultRead.Inputs` is of an earlier attempt. JUnit and TRX files don't count: they always take the context's attempt (§5.1), so per-attempt names would only make two attempts collide (Spec 023 §5.5), and the hint would be wrong for them. It says that XP005 has no CI re-run evidence, and how to upload each attempt under its own name (§4.1). Causes: a hand-written workflow with a fixed artifact name and `overwrite: true`; attempt 1's artifact past its retention; attempt 1 cancelled or failed before its upload. Not shown on GitLab and Azure DevOps, which have no run attempt (Spec 008 §3.1).
+In `check` only, one XPD085 (info) when the context's `RunAttempt` is above 1 and some environment has sessions of this attempt read from session files (`EvidenceFormat.XpingSession`, Spec 023 §3) but no session of an earlier attempt. Per environment, so a matrix leg that lost its attempt-1 artifact is found even when other legs bring theirs. It names those environment keys. JUnit and TRX files don't count: they always take the context's attempt (§5.1), so per-attempt names would only make two attempts collide (Spec 023 §5.5), and the hint would be wrong for them. It says that XP005 has no CI re-run evidence there, gives the likely causes in order, and shows §4.1's name for the last one. Causes: attempt 1 failed or was cancelled before `capture` wrote a group (a restore or build failure, a lost runner): nothing to fix; attempt 1's artifact is past its retention; a hand-written workflow with a fixed artifact name and `overwrite: true`. Not shown on GitLab and Azure DevOps, which have no run attempt (Spec 008 §3.1).
 
 ## 6. What reads earlier attempts
 
@@ -152,8 +155,8 @@ Until then both read the latest attempt only, as today: GitLab's retried job han
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| **XPD084** | `AttemptSessionsDropped` | warning | A session file claimed another attempt of this run that isn't an earlier attempt of this commit (§5.1). Counts per reason (`otherCommit`, `otherRepository`, `laterAttempt`), the first three paths. |
-| **XPD085** | `NoEarlierAttemptRead` | info | `check` in run attempt 2 or later read no earlier attempt (§5.3). Names the attempt, says XP005 has no CI re-run evidence, and shows §4.1's artifact name. |
+| **XPD084** | `AttemptSessionsDropped` | warning | A session file claimed another attempt of this run that isn't an earlier attempt of this commit, or named no attempt in a re-run (§5.1). Counts per reason (`otherCommit`, `otherRepository`, `laterAttempt`, `noAttempt`), the first three paths. |
+| **XPD085** | `NoEarlierAttemptRead` | info | `check` in run attempt 2 or later read no earlier attempt for some environment (§5.3). Names the attempt and environments, the likely causes, and §4.1's artifact name. |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them.
 
@@ -171,12 +174,12 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 - `AnEarlierAttemptOfThisCommitKeepsItsAttempt` / `AnEarlierAttemptOfAnotherCommitIsDropped` / `AnSdkSessionWithoutACommitIsAdmitted` / `AContextWithoutACommitAdmitsEarlierAttempts` / `AnotherRepositoryIsDropped` / `ALaterAttemptIsDropped`
 - `AnotherRunIsStampedAsBefore` / `AFileWithoutAnAttemptIsStampedAsBefore` / `TheRuleReadsTheFilesRunBeforeStamping` / `JUnitAndTrxAreNeverDropped`
-- `NothingIsDroppedWithoutAContextAttempt` (local; GitLab and Azure DevOps contexts)
+- `NothingIsDroppedWithoutAContextAttempt` (local; GitLab and Azure DevOps contexts) / `ARunlessSessionIsDroppedOnlyInAReRun` / `AdmissionComesBeforeRuleFour` (a later attempt of another commit doesn't supersede an admitted earlier one)
 - `DropsGiveOneXPD084WithCountsAndThreePaths` / `AWalkKeepsEveryEarlierAttemptOfAGroup` (rule 4 isn't applied to a walk, §4.2)
 
 `Xping.Cli.Tests/Check`:
 
-- `AReRunWithoutEarlierAttemptsIsXPD085` / `TheFirstAttemptNeverGivesXPD085` / `JUnitAndTrxAloneNeverGiveXPD085` / `ACheckOnlyReRunReadsAttemptOneWithoutXPD085` / `NoAttemptNoXPD085` (GitLab context)
+- `AReRunWithoutEarlierAttemptsIsXPD085` / `AMatrixLegWithoutItsFirstAttemptIsXPD085` / `TheFirstAttemptNeverGivesXPD085` / `JUnitAndTrxAloneNeverGiveXPD085` / `ACheckOnlyReRunReadsAttemptOneWithoutXPD085` / `NoAttemptNoXPD085` (GitLab context)
 
 `Xping.Cli.Tests/Init` (Spec 043 §14.2; replaces `TheGitHubArtifactFollowsTheBackfillConvention`):
 
@@ -220,7 +223,7 @@ Phase 2 runs each on the sandbox run of §10 and records the answer in `samples/
 | 1 | In attempt 2, `download-artifact` with `pattern` lists and downloads the artifacts attempt 1 uploaded, of the re-run job and of jobs not re-run. | No CI-native store on GitHub: the design falls back to Xping downloading by API, which needs Spec 055 O1 decided. |
 | 2 | `strategy.job-index` is `0` in a job without `strategy`. | The name drops it for `init`'s single job (`xping-results-<job>-<attempt>`) and keeps it in the matrix rule. |
 | 3 | "Re-run failed jobs" re-runs the failed test job's dependents (`check`, `record`) even when they succeeded. | `init`'s docs tell users to re-run `check` too; nothing in Xping changes. |
-| 4 | `GITHUB_SHA` and the session's `run.commitSha` are equal in every attempt of one run. | §5.1's commit rule drops every earlier attempt (XPD084): the rule moves to `summary.json`'s `headCommit`. |
+| 4 | `GITHUB_SHA` and the session's `run.commitSha` are equal in every attempt of one run. | The commit rule is removed from §5.1: provider, run id and attempt place a session, and the repository rule stays. |
 
 ## 14. Decisions
 
@@ -243,7 +246,8 @@ Phase 2 runs each on the sandbox run of §10 and records the answer in `samples/
 - **Artifact storage.** Every re-run attempt keeps its own artifact instead of replacing the last. Session artifacts are small (compressed JSON); accepted.
 - **More input for `check`.** Each attempt adds one artifact's sessions to import and assemble, inside Q24's import stage. GitHub allows up to 50 attempts; only re-run jobs add any.
 - **JUnit or TRX across attempts.** A hand-written workflow that downloads earlier attempts' JUnit or TRX gets them stamped with this attempt (§5.1), so two attempts collide in one slot (Spec 023 §5.5). `docs/reference/ci.md` says: only `capture`'s groups or SDK sessions cross attempts.
-- **Re-running only a failed `record`** records nothing (§4.3); the run reaches history only when the test job runs again. Pre-existing (Spec 023 §12, Spec 040 §7.2), not changed here.
+- **Re-running only a failed `record`** records nothing (§4.3); the run reaches history only when the test job runs again. Pre-existing (Spec 023 §12, Spec 040 §7.3), not changed here.
+- **Containerized test steps without the CI variables** lose their sessions in a re-run (`noAttempt`, §5.1), where they were read before. Passing the variables in fixes it (Spec 008 §15); reading them would double them in history.
 - **A matrix without `--env`** shares one key across legs, so a leg not re-run and the re-run leg look like one test's attempts. Spec 043 §7.7 requires `--env`; Spec 023 §5.5 marks the unprovable cases indistinct.
 - **Verification checks 1–4** (§13) are documented behaviour, not yet observed. Check 1 is the one the design rests on.
 
@@ -252,7 +256,7 @@ Phase 2 runs each on the sandbox run of §10 and records the answer in `samples/
 - **Spec 043 §7.2, §7.7, §14.2, §15** named the GitHub artifact `xping-results` (`xping-results-<job>-<index>` in a matrix) with `overwrite: true` and downloaded it by name, so a re-run replaced attempt 1's sessions. Now §4's names and download. Spec 043 updated, and its §17 gains the Azure DevOps retry risk (§8).
 - **Spec 055 §5.1, §5.3, §7.2, §9, §10, §13, §14, §15 O2** described `init`'s artifact as `xping-results` with `overwrite: true` and left O2 to this spec. Settled by per-attempt names (§4.1): backfill reads every attempt. Spec 055 updated.
 - **Spec 008 §3.1, §8** reserved an `ICiProviderAdapter` member for the attempt store and named it a user of `PullRequest.HeadSha`. Neither is needed. **Spec 008 §9 and Spec 022 §5** kept a file's own `runAttempt` for any session of this run; now only when §5 admits it. Specs 008 and 022 updated.
-- **Specs 022 §7.1, §8 and 080 §6.3** read named files and groups "without selection"; §5 now applies to them too. Updated.
+- **Specs 022 §7.1, §8 and 080 §6.2, §6.3** read named files and groups "without selection", and read run-less sessions by time in CI; §5 now applies to them too (`noAttempt` in a re-run). Updated.
 - **Specs 047 §7, §12, §16, 048 §13, 049 §13, 051 §7.3, §10, §14, 052 §7.3, §15** expected this spec to download artifacts through the API and to share `BackfillArchive`. It does neither. Updated.
 - **Breakdown** dependencies listed 001, 008, 047–049, 080. Now 001, 008, 022, 023, 032, 043, 047, 080; complexity S. Updated.
 

@@ -152,7 +152,7 @@ Every read artifact is bound to exactly one attempt:
 1. The **attempt starts**: the run's latest attempt `n` started at the listing's `run_started_at`. For each `k` from 1 to `n − 1`: `GET /repos/{repo}/actions/runs/{runId}/attempts/{k}` → `run_started_at` and `conclusion`. Made only for runs with `run_attempt` > 1 and at least one artifact read, so a run never re-run costs nothing here.
 2. An artifact belongs to attempt `k` when `start(k) < created_at < start(k + 1)` (`start(n + 1)` is unbounded). An artifact with `created_at` equal to an attempt's start, or before `start(1)`, is unattributed: GitHub's whole seconds can't order it.
 
-This is exact, not a heuristic: a re-run starts only after the run completed, and an artifact can only be uploaded by a running job (the upload uses the job's runtime token), so attempts' windows never overlap and an artifact's creation lies in its uploader's attempt *(expected; check 2: an overwritten artifact is a new artifact with a new `created_at`)*.
+This is exact, not a heuristic: a re-run starts only after the run completed, and an artifact can only be uploaded by a running job (the upload uses the job's runtime token), so attempts' windows never overlap and an artifact's creation lies in its uploader's attempt *(expected; check 2: earlier attempts' artifacts keep their `created_at`, and a per-attempt artifact's lies in its attempt)*.
 
 An artifact bound to an attempt whose `conclusion` is not `success`, `failure` or `timed_out` (a cancelled attempt) is left out, as §4.3 leaves a cancelled run out; its name goes to the unattributed job's reason.
 
