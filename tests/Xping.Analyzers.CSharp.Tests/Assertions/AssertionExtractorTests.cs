@@ -329,6 +329,35 @@ public sealed class AssertionExtractorTests
         Assert.Equal("CheckRefund", Assert.Single(extracted.HelperCalls).Name);
     }
 
+    [Fact(Timeout = 10_000)]
+    public async Task ACliqueOfNonAssertingMethodsIsProbedOncePerMethod()
+    {
+        // 16 methods that all call one another and never assert: one probe per path would be
+        // about 16! walks; one per method finishes at once.
+        const int count = 16;
+        string methods = string.Join("\n", Enumerable.Range(0, count).Select(i =>
+            $"public void M{i}(int n) {{ {string.Concat(Enumerable.Range(0, count).Where(j => j != i).Select(j => $"M{j}(n); "))}}}"));
+        string source = $$"""
+            using Xunit;
+
+            public class Fake
+            {
+            {{methods}}
+            }
+
+            public class CartTests
+            {
+                [Fact]
+                public void Adds() { var fake = new Fake(); fake.M0(1); Assert.True(true); }
+            }
+            """;
+
+        IReadOnlyList<(string Name, ExtractedAssertions Extracted)> tests =
+            await Task.Run(() => Extract(source), TestContext.Current.CancellationToken);
+
+        Assert.Empty(Assert.Single(tests).Extracted.HelperCalls);
+    }
+
     [Theory]
     [InlineData("A", "B")]
     [InlineData("B", "A")]

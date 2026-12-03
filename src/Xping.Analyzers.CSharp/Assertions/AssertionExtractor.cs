@@ -28,6 +28,12 @@ internal sealed class AssertionExtractor
     private readonly List<(SyntaxNode Body, string Framework)> _probing = [];
     private int _lowestProbing = int.MaxValue;
 
+    // Nos that leaned on a method still being probed. They become final when the probe they leaned
+    // on ends with no, and are dropped when it ends with yes.
+    // Each with the outermost probe depth it leans on; reused while that probe is still running.
+    private readonly List<(SyntaxNode Body, string Framework)> _pendingNo = [];
+    private readonly Dictionary<(SyntaxNode Body, string Framework), int> _pendingLowest = [];
+
     /// <summary>Prepares extraction for one tree of one file.</summary>
     /// <param name="file">The tree's declarations and directives.</param>
     /// <param name="tables">The assertion tables.</param>
@@ -70,6 +76,14 @@ internal sealed class AssertionExtractor
         if (_holds.TryGetValue(key, out bool holds))
             return holds;
 
+        // A no still waiting on a probe that is running: the same assumption holds, so reuse it
+        // and lean on that probe too.
+        if (_pendingLowest.TryGetValue(key, out int lowest))
+        {
+            _lowestProbing = Math.Min(_lowestProbing, lowest);
+            return false;
+        }
+
         // A recursive method is looked at once: assume no while its own body is read.
         int depth = _probing.IndexOf(key);
         if (depth >= 0)
@@ -80,6 +94,7 @@ internal sealed class AssertionExtractor
 
         depth = _probing.Count;
         int outerLowest = _lowestProbing;
+        int pendingStart = _pendingNo.Count;
         _lowestProbing = int.MaxValue;
         _probing.Add(key);
         Frame probe = new(null, scope, new AssertionScopes(scope), Depth: 1, CallSite: null, Caller: null, ViaHelper: null);
@@ -88,10 +103,32 @@ internal sealed class AssertionExtractor
         _probing.RemoveAt(depth);
 
         // A yes is final. A no that leaned on an outer method's "assume no" may change once that
-        // method is done, so it isn't kept: the answer must not depend on which method was asked first.
+        // method is done, so it waits: the answer must not depend on which method was asked first.
+        // Once this probe is done without leaning further out, every no that waited under it is
+        // final too: a yes anywhere below would have made this one yes. Caching them keeps a
+        // cluster of methods calling one another to one probe each, not one per path.
         bool leansOnOuter = !holds && _lowestProbing < depth;
-        if (!leansOnOuter)
+        if (leansOnOuter)
+        {
+            // This probe is over, so what waited on it now waits on what it leaned on.
+            _pendingNo.Add(key);
+            for (int i = pendingStart; i < _pendingNo.Count; i++)
+                _pendingLowest[_pendingNo[i]] = Math.Min(_pendingLowest.GetValueOrDefault(_pendingNo[i], int.MaxValue), _lowestProbing);
+        }
+        else
+        {
             _holds[key] = holds;
+            for (int i = pendingStart; i < _pendingNo.Count; i++)
+            {
+                // After a yes they may be wrong: they assumed this method was no.
+                if (!holds)
+                    _holds[_pendingNo[i]] = false;
+                _pendingLowest.Remove(_pendingNo[i]);
+            }
+
+            _pendingNo.RemoveRange(pendingStart, _pendingNo.Count - pendingStart);
+        }
+
         _lowestProbing = leansOnOuter ? Math.Min(outerLowest, _lowestProbing) : outerLowest;
         return holds;
     }
