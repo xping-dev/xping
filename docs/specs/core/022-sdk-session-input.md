@@ -67,7 +67,7 @@ public sealed record StoreSelection(
 
 - One session per file (Spec 001 §7). The SDK writes one per test host, so one `dotnet test` over a solution writes several.
 - Pure and deterministic, as Spec 020 §3. `context.Clock` is not used: selection compares sessions with each other, never with now.
-- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, internal; whichever of this spec and Spec 060 lands first moves it there from `LocalSessionStoreFactory`) and passes it in.
+- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, internal here and made public by Spec 061 §3; whichever of this spec and Spec 060 lands first moves it there from `LocalSessionStoreFactory`) and passes it in.
 - Wiring the importer into `--results` auto-detection and the reader into the commands' default input is the commands' job (Specs 038–040).
 
 ## 4. Reading a file
@@ -282,7 +282,7 @@ Update `samples/README.md`.
 |---|---|
 | `Xping.Evidence/Sessions` (new) | `SessionImporter` (§3–§5), `SessionStores` (§6, §8), `SessionStoreReader`, `StoreSelection` (§7). |
 | `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034, XPD035 wordings. |
-| `Xping.Session/Store/LocalSessionStore` | `internal const string StoreVariable = "XPING_LOCAL_STORE"`, moved from `Xping.Cli/Services/LocalSessionStoreFactory`, unless Spec 060 phase 2 already moved it (phase 1 here). |
+| `Xping.Session/Store/LocalSessionStore` | `internal const string StoreVariable = "XPING_LOCAL_STORE"` (public from Spec 061), moved from `Xping.Cli/Services/LocalSessionStoreFactory`, unless Spec 060 phase 2 already moved it (phase 1 here). |
 | `Xping.Evidence/EvidenceFormat` | Drop the `TODO(spec 022)` remark: every format but Stryker (Spec 068) has its importer. |
 | `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. Also moves `SourceLocationLookup`'s root (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead`, `ProfileFallback` (§9). |

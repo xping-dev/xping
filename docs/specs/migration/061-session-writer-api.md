@@ -32,7 +32,7 @@ As Spec 001 §2. Also:
 | SDK | `xping-dev/sdk-dotnet`: `Xping.Sdk.Core` and its adapters (`Xping.Sdk.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`), netstandard2.0. |
 | Public surface | Every public type and member of `Xping.Session`, as listed in its `PublicAPI.*.txt` files (§8). |
 | Variables | Process environment variables through a lookup (`Func<string, string?>`), as Spec 024 §2. The SDK passes `Environment.GetEnvironmentVariable`; tests pass fixtures. |
-| Test binary | The test assembly's file (`Assembly.Location`), in its build output folder. |
+| Test binary | The test assembly's file in its build output folder, never a shadow copy: the path the framework reports for the test assembly (xUnit `ITestAssembly.Assembly.AssemblyPath`, NUnit's and MSTest's test source path), else `Assembly.CodeBase` on .NET Framework, else `Assembly.Location`. Shadow-copying runners (xUnit v2 on .NET Framework by default, Visual Studio, NCrunch) load the assembly from a temp folder, so `Location` alone would key the store, the root and the target by that folder. |
 
 ## 3. Public API (`Xping.Session`)
 
@@ -64,8 +64,8 @@ public sealed class LocalSessionStore
 // Xping.Session/Models/Runs (§5)
 public static class RunCapture
 {
-    // provider, runId and runAttempt as Spec 008 §4 reads them; nothing else.
-    public static RunContext Capture(CiProvider provider, Func<string, string?> variables);
+    // provider, runId and runAttempt as Spec 008 §4 reads them; nothing else. null provider: null.
+    public static RunContext? Capture(CiProvider? provider, Func<string, string?> variables);
 }
 
 // Xping.Session/Models/Executions (§6), moved from Xping.Evidence/Results (Spec 020 §11)
@@ -83,15 +83,16 @@ public static class RepositoryRoot
 public static class SourceLocationLookup
 {
     public static (string? File, int? Line) Of(MethodInfo? method);  // from the Portable PDB
-    public static string Relativize(string path, string? repositoryRoot);
+    public static string? Relativize(string path, string? repositoryRoot);   // null: not under the root
 }
 ```
 
-- **`LocalSessionStore` is a class, not an interface.** It has one implementation and no reads (Spec 060 deleted them). The internal `ILocalSessionStore` goes; `JsonSessionStore` stays internal and implements the class's members. The SDK fakes the store behind its own seam in its tests. `Create` is renamed `Open`; nothing in this repository keeps the old name.
+- **`LocalSessionStore` is a class, not an interface.** It has one implementation and no reads (Spec 060 deleted them). The internal `ILocalSessionStore` goes; `LocalSessionStore` wraps an internal `JsonSessionStore` and delegates to it. The SDK fakes the store behind its own seam in its tests. `Create` is renamed `Open`; nothing in this repository keeps the old name.
 - **Retention stays internal.** `LocalStoreOptions` stays `internal`, with the defaults Spec 022 §7 relies on (50 runs per assembly, 100 MB, 30 days, the newest 20 runs per assembly spared by the size pass, Spec 060 §6). The SDK has never exposed retention settings, and a store one test project trims differently from another would make `check --local` depend on which project wrote last.
 - **`IXpingSerializer` becomes internal.** Session files are written through `SessionDocument.Write` and the store; the only other users are the pilot detectors in `Xping.Providers.Abstractions` (which has `InternalsVisibleTo`), and Spec 008 rewrites them. The SDK used its own copy for uploads, which go (§9).
 - **The store layout stays internal:** `SessionFileName`, `LocalStorePathResolver` (`Resolve`, `ResolveExplicit`, `ResolveForRead`, `ProfileFallback`), `StoreRetention`. Only the CLI reads stores (Spec 022), through `InternalsVisibleTo`. The SDK reaches the layout only through `Open` and `Write`.
 - **`RepositoryRoot.Find` and `SourceLocationLookup`** are public because they decide stored values: `identity.source.file` must be relative to the same root the importers use (Spec 022 §6), and `TestExecutionBuilder.WithRepositoryRoot` takes the root for signature path normalization (Spec 001 §4 step 3.3). `RepositoryRoot.FindNearest` stays internal.
+- **`Relativize` follows the importers' rule** (Spec 020 §5.4): a path under the deterministic root `/_/` loses that prefix; otherwise `\` → `/`, and a path under the given root (root followed by `/`, without case when the root has a drive letter) is made relative; anything else returns `null`, and the SDK writes no `source`. Today's lookup of the source file's own tree root and its "return the input" fallback go: a PDB path from another machine stayed absolute, and a file in a submodule came out relative to the submodule. `Of` passes the root found from the test binary (§2).
 - **Not made public:** `StackFrameLookup`, `StackFrameExtractor`, `MessageNormaliser`, `FrameworkNamespaces`. The SDK's failure-site classification (`StackFrameLookup.Frames`, `DeclaringType`, `Shorten`) is how it observes a failure, not a stored rule: it keeps its own copy of those members (§9). Spec 062 may then delete the members nothing in this repository calls.
 - `ILogger` in `Open` comes from `Microsoft.Extensions.Logging.Abstractions`, already a dependency.
 
@@ -105,7 +106,7 @@ One session per test host, written once when the framework reports the end of th
 | `sessionId` | A new GUID per write (the builder's default). Spec 022 §5 keeps it. |
 | `startedAt`, `endedAt` | Always, in UTC: when the SDK started recording in this host and when it wrote. Spec 022 §7.2 chains runs by them. |
 | `state` | `complete` when the framework reported the run's end; `partial` when the SDK writes from a cancel or process-exit hook before that. |
-| `run` | In CI only: `RunCapture.Capture(provider, variables)` where `provider` is `EnvironmentCapture.DetectProvider(variables)`. No provider detected: absent. Never `repository`, `commitSha`, `branch` or `pullRequest`: the CLI stamps them (Spec 008 §9), and Spec 082 §5.1 admits a session that names no commit or repository. |
+| `run` | `RunCapture.Capture(provider, variables)` where `provider` is `EnvironmentCapture.DetectProvider(variables)`: absent when no provider is detected. Never `repository`, `commitSha`, `branch` or `pullRequest`: the CLI stamps them (Spec 008 §9), and Spec 082 §5.1 admits a session that names no commit or repository. |
 | `environment` | Always: `EnvironmentCapture.Capture(provider, variables, HostFacts.Current)`, with `provider` as above (`null` outside CI gives a host-only key, Spec 024 §4.3). The SDK never sees `--env`; Spec 024 §7 applies it at import. |
 | `executions[].identity` | `TestIdentityBuilder` with: the run class as the framework reports it (Spec 002 §4.2, never `Type.FullName`); the declaring FQN from `TestNames.Build`; the fingerprint from an attribute matched by `FingerprintAttributes.IsMatch`; `concreteClass` for inherited tests; the case from **`WithCaseArguments`** with the real arguments (Q13, Spec 002 §5.2: `caseIdSource: producer`). The SDK never calls `WithDisplayNameCase`. `displayName` as the framework gives it. `assembly` from §6. `source` from `SourceLocationLookup` (`Of` for a `MethodInfo`; `Relativize` for a path the framework gives). |
 | `executions[].target` | From §6, whenever the test binary's path names a target. |
@@ -127,19 +128,19 @@ The SDK's `run` exists for one purpose: Spec 022 §7.1 selects CI sessions by `p
 | `runAttempt` | `GITHUB_RUN_ATTEMPT`, an integer ≥ 1 | — | — |
 
 - Values are trimmed; blank is absent. A `runAttempt` that isn't an integer ≥ 1 is absent.
-- `Capture` sets only `Provider`, `RunId` and `RunAttempt`. It is pure and never throws.
+- `Capture` sets only `Provider`, `RunId` and `RunAttempt`, and returns `null` for a `null` provider, so the SDK passes `DetectProvider`'s result straight in. It is pure and never throws. `CiProvider` is the session's enum; Spec 008 §3 deletes the second one in `Xping.Providers.Abstractions`.
 - **Spec 008's readers call it** for `ProviderContext.RunId` and `RunAttempt` (Spec 008 §4 updated), as they call `EnvironmentCapture.ReadJob` for the job. Whichever of Spec 008 phase 1 and this spec's phase 1 lands first adds `RunCapture`; the other uses it.
 - Provider detection is Spec 024's `EnvironmentCapture.DetectProvider` (one marker set, else none). When the CLI's provider differs (several markers, `--provider`), Spec 024 §3 already says what happens.
 
 ## 6. Assembly and target (`DotNetOutputs`)
 
-Baselines are kept per `(key, environment, target)` (Spec 024 §8) and Spec 023 §5.2 tells tests apart by `target` and `assembly`. A team that moves from TRX to the SDK must keep its history, so the SDK names both exactly as the TRX and JUnit importers do. `DotNetOutputs.Parse` (Spec 020 §5.3) moves to `Xping.Session` unchanged; Specs 020 and 021 call it there.
+Baselines are kept per `(key, environment, target)` (Spec 024 §8) and Spec 023 §5.2 tells tests apart by `target` and `assembly`. A team that moves from TRX to the SDK must keep its history, so the SDK names both exactly as the TRX and JUnit importers do. `DotNetOutputs.Parse` (Spec 020 §5.3) moves to `Xping.Session`; Specs 020 and 021 call it there. It also reads the artifacts output layout (`UseArtifactsOutput`: `artifacts/bin/<project>/<config>[_<tfm>][_<rid>]/`): when the folder segment is not a TFM, the last `_`-separated part of it that is a TFM is the target (`debug_net8.0` → `net8.0`). A single-target project there writes `debug`, so no target, which is fine: it has one. Spec 020 §5.3 updated, so TRX `codeBase` paths under that layout get the same target.
 
-The SDK calls `DotNetOutputs.Parse(testAssembly.Location)` once per test assembly. When `Location` is empty (single-file or in-memory hosts) `assembly` is the assembly's simple name and `target` is absent. It never builds a target from `TargetFrameworkAttribute`: that attribute has no platform suffix (`net8.0-windows`) and its own spelling (`.NETCoreApp,Version=v8.0`), so it would split histories from TRX's.
+The SDK calls `DotNetOutputs.Parse(<test binary>)` (§2) once per test assembly. When no path is known (single-file or in-memory hosts) `assembly` is the assembly's simple name and `target` is absent. It never builds a target from `TargetFrameworkAttribute`: that attribute has no platform suffix (`net8.0-windows`) and its own spelling (`.NETCoreApp,Version=v8.0`), so it would split histories from TRX's.
 
 ## 7. The store
 
-- The SDK opens the store once per test host: `LocalSessionStore.Open(logger, startDirectory: <test binary folder>, storePath: <SDK setting or the StoreVariable value>)`. Passing the test binary's folder, not relying on `Xping.Session.dll`'s location, keeps shadow-copying runners (Visual Studio on .NET Framework, NCrunch) from walking from a temp folder.
+- The SDK opens the store once per test host: `LocalSessionStore.Open(logger, startDirectory: <test binary folder>, storePath: <SDK setting or the StoreVariable value>)`. The test binary is the original output path (§2), not `Xping.Session.dll`'s location or a shadow copy, so the walk starts inside the repository.
 - The SDK reads `LocalSessionStore.StoreVariable` (through its configuration binding or directly) and drops its own string. The store never reads variables (unchanged).
 - The root is `RepositoryRoot.Find`, where the nearest `.git` beats a nested solution file (Spec 022 §6), so the SDK and `SessionStores.Find` agree. The profile fallback (read-only checkout) is keyed as Spec 022 §6 says.
 - `Write` never throws for storage problems and returns `false`; the SDK logs it and never fails a test run because of it.
@@ -190,9 +191,10 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 
 **`Xping.Session.Tests`**
 - `AStoredSessionMatchesTheSchema` (§8)
-- `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` / `WriteReturnsFalseWhenTheStoreIsUnavailable` (the existing store tests, moved onto `LocalSessionStore`)
-- `RunCaptureReadsEachProvidersRunIdAndAttempt` / `ABlankValueIsAbsent` / `AnAttemptThatIsNotAPositiveIntegerIsAbsent` / `OnlyGitHubHasARunAttempt` / `RunCaptureSetsNothingElse`
-- `TheAssemblyAndTargetComeFromADllPath` (Spec 020 §14), moved with `DotNetOutputs`
+- New: `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` / `WriteReturnsFalseWhenTheStoreIsUnavailable`; the existing store tests move onto `LocalSessionStore`
+- `APathUnderTheRootIsMadeRelative` / `APathOutsideTheRootIsNull` / `TheDeterministicRootIsStripped` / `ASubmoduleFileIsRelativeToTheGivenRoot` (`Relativize`)
+- `RunCaptureReadsEachProvidersRunIdAndAttempt` / `NoProviderIsNoRun` / `ABlankValueIsAbsent` / `AnAttemptThatIsNotAPositiveIntegerIsAbsent` / `OnlyGitHubHasARunAttempt` / `RunCaptureSetsNothingElse`
+- `TheAssemblyAndTargetComeFromADllPath` (Spec 020 §14), moved with `DotNetOutputs`, plus `TheArtifactsLayoutNamesTheTarget` (`debug_net8.0`, `release_net8.0_win-x64`, `debug`)
 - `EverySdkSessionMatchesTheSchema` (phase 2: every `samples/sessions/sdk/*.input.json` and `samples/identity/*/sdk.json`)
 - `SdkSessionsUseProducerCaseIdsOnly` (phase 2: no execution has `caseIdSource: displayName`)
 - `EverySdkReportGivesItsCasesRunNameAndCaseId` (phase 2, from `cases.json`)
@@ -211,10 +213,12 @@ The `LocalStorePerformanceTests` write budgets stay (Spec 060 §3.5).
 |---|---|
 | `Xping.Session/Store` | `LocalSessionStore` becomes the public class of §3 with `StoreVariable` and `Open`; `ILocalSessionStore` deleted; `JsonSessionStore` behind the class; remarks say it is the SDK's write path. |
 | `Xping.Session/Models/Runs/RunCapture` (new) | §5. |
-| `Xping.Session/Models/Executions/DotNetOutputs` | Moved from `Xping.Evidence/Results` (or created here if Spec 020 hasn't landed; Spec 020 then uses it). |
+| `Xping.Session/Models/Executions/DotNetOutputs` | Moved from `Xping.Evidence/Results` (or created here if Spec 020 hasn't landed; Spec 020 then uses it), with the artifacts layout (§6). |
 | `Xping.Session/Diagnostics` | `RepositoryRoot` (`Find`) and `SourceLocationLookup` (`Of`, `Relativize`) public. |
 | `Xping.Session/Serialization/IXpingSerializer` | Internal. |
 | `Xping.Session/PublicAPI.*.txt`, `Xping.Session.csproj`, `Directory.Packages.props`, `.editorconfig` | §8. |
+| `Xping.Session.csproj` | `VersionOverride` for its three package references: `System.Text.Json` 9.0.x, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` 8.0.x (latest patch each), so SDK users on .NET 8 restore (§16). The CLI keeps 10.0.x; NuGet unifies upward for it. |
+| `Xping.Session/Diagnostics/SourceLocationLookup` | `Relativize` as §3 says. |
 | `Xping.Providers.*` | Run id and attempt through `RunCapture` (§5), if Spec 008 has landed; otherwise Spec 008 does it. |
 | Callers in `src/` and `tests/` | `LocalSessionStore.Create` → `Open`; `ILocalSessionStore` → `LocalSessionStore`. |
 | `samples/sessions/sdk/`, `samples/identity/`, `samples/README.md` | §10 (phase 2). |
@@ -254,17 +258,20 @@ Feature branch `feat/spec-061-session-writer-api` off `main` (AGENTS.md, Workflo
 - **Two repositories, two cadences.** The SDK pins a minimum `Xping.Session`; `Xping.Session` changes its public API only with the baseline file in the diff. Schema changes stay additive within a major (`schema/README.md`), and the SDK writes only the current version.
 - **The SDK's hot path.** Per-test recording must not slow tests. The SDK benchmarks before switching (§9); `LocalStorePerformanceTests` keep the write budgets here.
 - **netstandard2.0.** `Xping.Session` stays netstandard2.0 only; new code uses no newer BCL API without a polyfill in `src/Shared/Polyfills`.
-- **A shared dependency version.** `Xping.Session` brings `System.Text.Json`, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` into every test project that uses the SDK. A test project pinned to an older major gets a NuGet downgrade error. The versions stay at the oldest major that has what `Xping.Session` uses; raising one is a reviewed change.
+- **A shared dependency version.** `Xping.Session` brings `System.Text.Json`, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` into every test project that uses the SDK. Today they are pinned at the CLI's 10.0.x, so a net8.0 test project that references `System.Text.Json` 8 fails restore (NU1605). §13 lowers them for `Xping.Session` to the oldest major with what it uses (`System.Text.Json` 9 for `RespectNullableAnnotations`; the other two 8). A project pinned below that still fails; accepted, and raising one is a reviewed change.
 - **Source paths move under a nested solution.** Spec 022 §6 changes the root, so the SDK's `identity.source.file` changes from `Shop/CartTests.cs` to `src/Shop/CartTests.cs` in such repositories. Nothing is stored yet (no release), so no history breaks.
 - **Hand-written fixtures disagree with the SDK.** When the real files of §10 differ from Spec 022's expectations, the SDK or Spec 022 is wrong, never the fixture: fix the code or the spec in the same PR.
 
 ## 17. Conflicts found while writing this spec
 
 - **Breakdown acceptance** said the SDK's `run` equals `ProviderStamping.Run`. That has the repository, commit, branch and PR, which the SDK doesn't write (Spec 082 §5.1). Now: equal on `provider`, `runId` and `runAttempt`, read by one function (§5). Breakdown updated; dependencies gain 008, 020, 022 and 060.
-- **Spec 008 §4** read the run id and attempt in each provider reader. Now through `RunCapture` (§5); Spec 008 updated.
+- **Spec 008 §4, §12.2, §13** read the run id and attempt in each provider reader. Now through `RunCapture` (§5); Spec 008 updated.
+- **Spec 060 §3.3** keeps `LocalSessionStore.Create` and an internal `StoreVariable`. This spec renames `Create` to `Open`, makes the class and the constant public and deletes `ILocalSessionStore`; Spec 060 builds its phase 2 as written and now notes the later change. Spec 022 §3 and §14 likewise.
+- **Spec 020 §5.3** read a target only from a folder that is a TFM; the artifacts layout gave none (§6). Updated.
+- **`SourceLocationLookup.Relativize`** kept paths it couldn't relativize; the importers drop them (Spec 020 §5.4). Changed (§3).
 - **Spec 020 §11** put `DotNetOutputs` in `Xping.Evidence/Results`, where the SDK can't reach it. Moved to `Xping.Session` (§6); Spec 020 updated.
 - **Spec 022 §9, §14** left the store layout internal "until Spec 061 decides": it stays internal (§3); Spec 022 updated. Its §11 local fixture had neither `run` nor `environment`; the SDK writes a host-only environment (§4), so the replaced fixture has one.
-- **Spec 001 §3.3** said `environment` is absent in files the SDK wrote outside CI. The SDK now always writes it; the property stays optional. Spec 001 updated.
+- **Spec 001 §3.1** said `environment` is absent in files the SDK wrote outside CI. The SDK now always writes it; the property stays optional. Spec 001 updated.
 - **Spec 062** deletes unused `Session/Diagnostics` code. `RepositoryRoot` and `SourceLocationLookup` are public SDK API now, not unused; the breakdown's Spec 062 scope says so.
 - **Follow-up `sdk-on-xping-session.md`** listed a public serializer factory, model types that no longer exist (`EnvironmentInfo`, statistics) and kept Cloud as a separate decision. This spec replaces it; the file now points here.
 
