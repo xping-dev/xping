@@ -529,3 +529,12 @@ When built, in the PR that changes the behaviour (AGENTS.md):
 - **Spec 081** §4, §9: pytest built (§13).
 - **Spec 086** §4.1, §5.5, §6, §9.2, §10: §14's kinds, readers and signals; `--cov-fail-under` on pytest commands.
 - **Spec 043** §5.3: a root `pyproject.toml` with a pytest section, `pytest.ini`, `tox.ini` or `setup.cfg` with one, or a root `conftest.py`, is recognized: test command `python -m pytest --junitxml=test-results/pytest.xml`, `results` glob `test-results/*.xml`, the template's toolchain comment naming Python.
+
+## 22. Acceptance criteria
+
+- Every test of §17 passes. Batch mode gives XP001–XP004 on the Python twins end to end.
+- The published output holds only allowed grammars, Python added.
+- pytest run names map to the repository root (§7), and pytest results join their source fingerprints.
+- §17's performance targets hold: the identity scan of 5 000 Python test files in at most 5 s on 2 CPUs, cold process, with the C# scan's 10 s still met; `PythonModuleIndex` within its limit.
+- §21's changes to other specs are made.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

@@ -389,3 +389,12 @@ Built on `feat/spec-071-semantic-csharp-analysis` off `main`, one branch per pha
 | 3. Wiring | `3-wiring` | §4, §7.2, §8–§10: `SemanticFacts.Apply`, the config key, the CLI step, XPD091; §17's spec updates; reference docs. | Core and CLI tests. | 2 (Specs 017, 028, 038, 039 built) |
 
 Phase 2 carries the risk: write `SemanticFactsNeverChangeTestsNamesSpansOrBodies` and `ABoundTestWithoutHelpersGetsTheSameFactsAsSyntax` first, so the semantic path is proven equal to syntax wherever syntax had no gap.
+
+## 20. Acceptance criteria
+
+- Every test of §13 passes, `SemanticFactsNeverChangeTestsNamesSpansOrBodies` and `ABoundTestWithoutHelpersGetsTheSameFactsAsSyntax` (at least 90 % of fixture tests bound) included.
+- Without build output, or when the semantic path fails, every finding equals what Specs 013–016 give by syntax, and the command never fails because of it.
+- Xping never builds, restores, downloads or runs anything, and loads no analyzer or source generator.
+- §13's performance is recorded: at most 4 s p95 added on Q24's typical PR on 2 CPUs, cold process, within Spec 009 B3's memory limit.
+- §17's changes to other specs are made.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

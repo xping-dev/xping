@@ -357,3 +357,11 @@ Built on `feat/spec-068-stryker-mutation-evidence` off `main`, one branch per ph
 | 1. Reader | `1-reader` | Record §11's Stryker.NET reports and pin the version; §4, the §5 model, the Spec 004 input and source additions, XPD086, XPD087. | Reader tests. | — (Specs 001, 002 [built], 004 [built]) |
 | 2. Rule | `2-rule` | §7, §8: the rule, its texts, the catalog row, the guide; `samples/mutation/rule/`. | Rule and harness tests. | 1 (Spec 028 phase 1 [`ChangeGroups`]; Spec 017 phase 1; Spec 018 phases 1–2) |
 | 3. Command | `3-command` | §6: options, reading in `import`, `inputs.mutation[]`, the text line, the `CheckRules` line (per O1), the end-to-end test. | CLI and end-to-end tests. | 2 (Specs 023, 038, 039 built) |
+
+## 19. Acceptance criteria
+
+- Every test of §12 passes. The end-to-end `check` over the recorded reports gives one XP011 finding on the weakened test, beside XP001.
+- The reader takes report schema versions 1 and 2 from every framework recorded in §11; a newer major is XPD003, a broken report exit 2.
+- Xping never runs Stryker and never downloads a report; history holds nothing about mutants.
+- XP011 is in `RuleCatalog` with its texts and guide, and `TheRuleListMatchesTheCatalog` passes.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

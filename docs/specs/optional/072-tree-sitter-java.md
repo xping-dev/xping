@@ -543,3 +543,12 @@ None now: Specs 002, 003, 011, 017, 018, 020, 033, 081 and 086 already point her
 - **Spec 086** §4.1, §7, §10: Maven, Gradle and JUnit Platform rows (§14).
 - **Spec 043** §5.3: a root `pom.xml` (`./mvnw -B verify` when `mvnw` exists, else `mvn -B verify`) or `build.gradle(.kts)` (`./gradlew test` when `gradlew` exists) is recognized as the test command, with `results` globs `**/target/surefire-reports/TEST-*.xml`, `**/target/failsafe-reports/TEST-*.xml`, `**/build/test-results/**/TEST-*.xml`; templates keep the toolchain comment.
 - **Spec 003** §12: the Java count-folding list; §9: `java-weakened`.
+
+## 22. Acceptance criteria
+
+- Every test of §17 passes. Batch mode gives XP001–XP004 on the Java twins end to end.
+- The release smoke step passes on all four RIDs, and the published output holds only allowed grammars.
+- Java run names match Surefire and Gradle (§7), and JUnit results join their source fingerprints.
+- The identity scan of 5 000 Java test files takes at most 5 s on 2 CPUs, cold process, and the C# scan's 10 s still holds in a mixed repository.
+- §21's changes to other specs are made; `ModuleBoundaryTests` is unchanged.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.
