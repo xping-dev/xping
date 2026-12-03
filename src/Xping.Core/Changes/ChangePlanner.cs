@@ -12,7 +12,7 @@ namespace Xping.Core.Changes;
 /// <summary>A changed file before its text is read (Spec 011 §5, §6).</summary>
 /// <param name="Path">The head path (the base path of a deleted file).</param>
 /// <param name="OldPath">The base path of a rename; null otherwise.</param>
-/// <param name="Status">How it changed; never <see cref="FileChangeStatus.Copied"/>.</param>
+/// <param name="Status">How it changed; a copy is <see cref="FileChangeStatus.Added"/>.</param>
 /// <param name="Language">From the head path (the base path of a deleted file), §6.4.</param>
 /// <param name="Role">The stricter role of its sides (§6.4).</param>
 /// <param name="OldBlobId">The base side's blob id; null when there is no base side.</param>
