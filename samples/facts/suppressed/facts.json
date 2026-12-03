@@ -25,6 +25,10 @@
                   "root": "result.Succeeded",
                   "aspect": "value"
                 },
+                "expected": {
+                  "fingerprint": "true",
+                  "literal": true
+                },
                 "valueOrigin": {
                   "kind": "realCall"
                 },
@@ -114,6 +118,10 @@
                   "root": "result.Succeeded",
                   "aspect": "value"
                 },
+                "expected": {
+                  "fingerprint": "false",
+                  "literal": true
+                },
                 "valueOrigin": {
                   "kind": "realCall"
                 },
@@ -201,6 +209,10 @@
                 "subject": {
                   "root": "result.Succeeded",
                   "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "true",
+                  "literal": true
                 },
                 "valueOrigin": {
                   "kind": "realCall"
@@ -294,6 +306,10 @@
                 "subject": {
                   "root": "result.Succeeded",
                   "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "true",
+                  "literal": true
                 },
                 "valueOrigin": {
                   "kind": "realCall"
@@ -398,6 +414,10 @@
                   "root": "result.Succeeded",
                   "aspect": "value"
                 },
+                "expected": {
+                  "fingerprint": "false",
+                  "literal": true
+                },
                 "valueOrigin": {
                   "kind": "realCall"
                 },
@@ -500,6 +520,10 @@
                 "subject": {
                   "root": "result.Succeeded",
                   "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "true",
+                  "literal": true
                 },
                 "valueOrigin": {
                   "kind": "realCall"
