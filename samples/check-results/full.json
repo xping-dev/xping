@@ -1,0 +1,593 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "ci",
+  "outcome": "block",
+  "exitCode": 1,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/orders",
+    "event": "mergeQueue",
+    "run": {
+      "id": "11223377889",
+      "attempt": 2
+    },
+    "pullRequest": {
+      "number": 231,
+      "baseBranch": "main",
+      "headBranch": "shipping-quotes"
+    },
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "main",
+      "fetchedAt": "2026-11-30T08:00:00Z"
+    },
+    "head": {
+      "sha": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+      "ref": "gh-readonly-queue/main/pr-231-4f1c2a9",
+      "workingTree": true
+    },
+    "changes": {
+      "files": 9,
+      "testFiles": 4
+    },
+    "results": [
+      {
+        "path": "artifacts/broken.trx",
+        "format": "trx",
+        "state": "failed"
+      },
+      {
+        "path": "artifacts/orders.trx",
+        "format": "trx",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 240
+      },
+      {
+        "path": "artifacts/xping/session.json",
+        "format": "xpingSession",
+        "state": "imported",
+        "sessions": 2,
+        "executions": 18
+      }
+    ],
+    "history": {
+      "state": "unreadable",
+      "ref": "refs/heads/xping/history"
+    }
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": [
+      {
+        "kind": "agentBranchName",
+        "text": "Branch `shipping-quotes` doesn't name an agent, but a commit trailer does."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "xf_4f8a4ae579911ae0",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "block",
+      "message": "Assertion on `result.Processed` removed; nothing else checks it.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:7Q2M4KX9",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.ProcessAsync_FullBatch_ProcessesAll",
+        "fingerprint": "7Q2M4KX9",
+        "previousName": "Acme.Orders.Tests.OrderServiceTests.ProcessAsync_ProcessesAll"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 30,
+            "column": 5,
+            "endLine": 38,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "base",
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 44
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "level": "exact",
+            "oldLine": 36,
+            "root": "result.Processed",
+            "text": "Assert.Equal(500, result.Processed)"
+          },
+          "text": "`Assert.Equal(500, result.Processed)` removed."
+        }
+      ],
+      "confidence": "high",
+      "discriminator": "result.Processed"
+    },
+    {
+      "id": "xf_762ea5bfba31be3b",
+      "ruleId": "XP005",
+      "slug": "failure-triage",
+      "title": "Failing test triage",
+      "category": "triage",
+      "level": "info",
+      "message": "Flaky on `main` (4.8 %), same failure as there: re-run.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.ShippingTests.Quote_ForRegion#region-eu",
+        "origin": "results",
+        "name": "Acme.Orders.Tests.ShippingTests.Quote_ForRegion",
+        "caseId": "region-eu"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 55,
+            "column": 1,
+            "endLine": 56,
+            "endColumn": 1
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testFailed",
+          "source": "results",
+          "data": {
+            "exceptionType": "System.TimeoutException",
+            "site": "dependency"
+          },
+          "text": "`ShippingTests.Quote_ForRegion(region: \"eu\")` failed with `System.TimeoutException` in a dependency."
+        },
+        {
+          "kind": "rerunAttempts",
+          "source": "attempts",
+          "data": {
+            "attempts": 3,
+            "durationsMs": [
+              812.5,
+              799.0,
+              1E-07
+            ],
+            "passed": 2,
+            "source": "frameworkRetry"
+          },
+          "text": "Passed on 2 of 3 re-runs from framework retries."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "finalFailures": 0,
+            "firstAttemptFailures": 2,
+            "flakyRuns": 2,
+            "ownEnvironment": true,
+            "rate": 0.048,
+            "runs": 42,
+            "runsSinceLastFailure": 11,
+            "target": "net10.0"
+          },
+          "text": "2 of 42 runs on `main` failed first time (4.8 %); 2 passed on retry."
+        },
+        {
+          "kind": "triageVerdict",
+          "source": "verdict",
+          "data": {
+            "reason": "flakyOnMain",
+            "source": "frameworkRetry",
+            "verdict": "rerun"
+          },
+          "text": "Verdict: re-run, from framework retries."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "medium",
+        "runs": 42
+      }
+    },
+    {
+      "id": "xf_331f47074f3c0d7a",
+      "ruleId": "XP007",
+      "slug": "fingerprint-changed",
+      "title": "Fingerprint changed",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "Fingerprint of `InventoryTests.Reserve_LowStock_Fails` changed from `A1B2C3D4` to `Z9Y8X7W6`.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:Z9Y8X7W6",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.InventoryTests.Reserve_LowStock_Fails",
+        "fingerprint": "Z9Y8X7W6"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/Legacy/InventoryTests.cs",
+          "side": "base",
+          "span": {
+            "line": 18,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 32
+          },
+          "headPath": "tests/Acme.Orders.Tests/InventoryTests.cs"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintChange",
+          "source": "diff",
+          "data": {
+            "newFingerprint": "Z9Y8X7W6",
+            "oldFingerprint": "A1B2C3D4",
+            "renamedFile": true
+          },
+          "text": "`[TestFingerprint(\"A1B2C3D4\")]` became `[TestFingerprint(\"Z9Y8X7W6\")]`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_16441c430b59cddf",
+      "ruleId": "XP009",
+      "slug": "expectation-changed",
+      "title": "Expected value changed",
+      "category": "review",
+      "level": "warn",
+      "message": "Expected value on `quote.Total` changed from `12.5` to `14` with no change to `ShippingQuote`. Was the old value wrong?",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.ShippingTests.Quote_ForRegion",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.ShippingTests.Quote_ForRegion"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 61,
+            "column": 9,
+            "endLine": 61,
+            "endColumn": 44
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "expectationChange",
+          "source": "diff",
+          "data": {
+            "newValues": [
+              "14"
+            ],
+            "oldValues": [
+              "12.5"
+            ],
+            "root": "quote.Total"
+          },
+          "text": "Expected value on `quote.Total` changed from `12.5` to `14`."
+        },
+        {
+          "kind": "changeClaim",
+          "source": "pullRequest",
+          "data": {
+            "claim": "fix shipping rounding",
+            "where": "title"
+          },
+          "text": "The pull request says: `fix shipping rounding`."
+        },
+        {
+          "kind": "expectationHistory",
+          "source": "history",
+          "data": {
+            "held": true,
+            "runs": 12
+          },
+          "text": "The old value held in 12 runs on `main`."
+        }
+      ],
+      "confidence": "high",
+      "ceiling": "warn",
+      "historyConfidence": {
+        "level": "low",
+        "runs": 12
+      }
+    },
+    {
+      "id": "xf_0f4acf6a688bc7ab",
+      "ruleId": "XP010",
+      "slug": "pipeline-weakened",
+      "title": "Test pipeline weakened",
+      "category": "pipeline",
+      "level": "block",
+      "message": "The test step now ignores failures: `continue-on-error: true`.",
+      "subject": {
+        "kind": "file",
+        "path": ".github/workflows/ci.yml"
+      },
+      "locations": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "side": "head"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testStepWeakened",
+          "source": "diff",
+          "data": {
+            "change": "continueOnError",
+            "flags": [
+              true,
+              false
+            ],
+            "lines": [
+              41,
+              42
+            ],
+            "step": "test"
+          },
+          "text": "`continue-on-error: true` added to step `test` on lines 41 and 42."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [
+    {
+      "id": "xf_3ed7521f3604ed77",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test skipped as flaky, but it never failed in 380 runs on `main`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/RefundTests.cs",
+          "side": "head",
+          "span": {
+            "line": 12,
+            "column": 5,
+            "endLine": 12,
+            "endColumn": 26
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testSkipped",
+          "source": "diff",
+          "data": {
+            "how": "skipAttribute",
+            "newLine": 12,
+            "text": "[Fact(Skip = \"flaky\")]"
+          },
+          "text": "Skipped with `[Fact(Skip = \"flaky\")]`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "high",
+        "runs": 380
+      },
+      "suppression": {
+        "source": "config",
+        "rules": [
+          "XP003"
+        ],
+        "reason": "Quarantined until #412 is fixed.",
+        "file": ".xping.yml",
+        "line": 18,
+        "test": "Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock",
+        "addedInChange": false
+      }
+    },
+    {
+      "id": "xf_d4c7e4d6dc1fdb48",
+      "ruleId": "XP006",
+      "slug": "fingerprint-duplicated",
+      "title": "Fingerprint duplicated",
+      "category": "fingerprint",
+      "level": "warn",
+      "message": "Fingerprint `K3L4M5N6` is also used by `LegacyOrderTests.Create_Works`.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:K3L4M5N6",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.Legacy.LegacyOrderTests.Create_Copy",
+        "fingerprint": "K3L4M5N6"
+      },
+      "locations": [
+        {
+          "path": "tests/Legacy/LegacyOrderTests.cs",
+          "side": "head",
+          "span": {
+            "line": 40,
+            "column": 5,
+            "endLine": 40,
+            "endColumn": 32
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintShared",
+          "source": "diff",
+          "data": {
+            "fingerprint": "K3L4M5N6",
+            "others": [
+              "Acme.Orders.Tests.Legacy.LegacyOrderTests.Create_Works"
+            ]
+          },
+          "text": "`LegacyOrderTests.Create_Works` has the same fingerprint."
+        }
+      ],
+      "confidence": "high",
+      "suppression": {
+        "source": "config",
+        "rules": [
+          "XP006",
+          "XP008"
+        ],
+        "reason": "Legacy tests are being rewritten in ORD-88.",
+        "file": ".xping.yml",
+        "line": 24,
+        "path": "tests/Legacy/**",
+        "addedInChange": true
+      }
+    },
+    {
+      "id": "xf_6b096c502abb316a",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "`LegacyOrderTests.Cancel_Works` has no fingerprint, so a rename starts a new history.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.Legacy.LegacyOrderTests.Cancel_Works",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.Legacy.LegacyOrderTests.Cancel_Works"
+      },
+      "locations": [
+        {
+          "path": "tests/Legacy/LegacyOrderTests.cs",
+          "side": "head",
+          "span": {
+            "line": 52,
+            "column": 5,
+            "endLine": 60,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "framework": "xunit"
+          },
+          "text": "The test is new and has no `[TestFingerprint]` or `// xping:fp`."
+        }
+      ],
+      "confidence": "high",
+      "suppression": {
+        "source": "inline",
+        "rules": [
+          "XP008"
+        ],
+        "reason": "Generated test; fingerprints come with ORD-88.",
+        "file": "tests/Legacy/LegacyOrderTests.cs",
+        "line": 51
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD002",
+      "severity": "error",
+      "message": "Not valid XML: unexpected end of file on line 1201.",
+      "file": "artifacts/broken.trx",
+      "line": 1201,
+      "column": 3
+    },
+    {
+      "code": "XPD005",
+      "severity": "info",
+      "message": "12 tests have no fingerprint and are keyed by name, for example `OrderServiceTests.Create_Works`.",
+      "file": "artifacts/orders.trx"
+    },
+    {
+      "code": "XPD012",
+      "severity": "warning",
+      "message": "Unknown key `polcy`.",
+      "file": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b:.xping.yml",
+      "line": 4,
+      "column": 3
+    },
+    {
+      "code": "XPD013",
+      "severity": "warning",
+      "message": "History file `stats/state.json` doesn't match the schema; the check goes on without history."
+    }
+  ],
+  "timing": {
+    "startedAt": "2026-11-30T09:14:03.120Z",
+    "durationMs": 8421,
+    "stages": [
+      {
+        "name": "startup",
+        "durationMs": 941
+      },
+      {
+        "name": "provider",
+        "durationMs": 935
+      },
+      {
+        "name": "git",
+        "durationMs": 935
+      },
+      {
+        "name": "analysis",
+        "durationMs": 935
+      },
+      {
+        "name": "import",
+        "durationMs": 935
+      },
+      {
+        "name": "history",
+        "durationMs": 935
+      },
+      {
+        "name": "rules",
+        "durationMs": 935
+      },
+      {
+        "name": "policy",
+        "durationMs": 935
+      },
+      {
+        "name": "posting",
+        "durationMs": 935
+      }
+    ]
+  }
+}

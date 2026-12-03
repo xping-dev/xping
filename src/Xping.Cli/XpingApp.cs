@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
+using Xping.Cli.Reporting;
 using Xping.Core;
 
 namespace Xping.Cli;
@@ -42,9 +43,12 @@ internal static class XpingApp
     }
 
     /// <summary>The CLI version without build metadata, e.g. <c>2.0.0-alpha.1</c>.</summary>
-    internal static string Version { get; } = ReadVersion();
+    internal static string Version { get; } = ReadVersion(withMetadata: false);
 
-    private static string ReadVersion()
+    /// <summary>The CLI version with build metadata, e.g. <c>2.0.0-alpha.1+abc1234</c>: a check result's <c>producer.version</c>.</summary>
+    internal static string InformationalVersion { get; } = ReadVersion(withMetadata: true);
+
+    private static string ReadVersion(bool withMetadata)
     {
         string? informational = typeof(XpingApp).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -53,7 +57,7 @@ internal static class XpingApp
             return "0.0.0";
 
         int plus = informational.IndexOf('+', StringComparison.Ordinal);
-        return plus >= 0 ? informational[..plus] : informational;
+        return plus >= 0 && !withMetadata ? informational[..plus] : informational;
     }
 
     private sealed class PrintVersionAction(TextWriter output) : SynchronousCommandLineAction
@@ -84,7 +88,12 @@ internal static class XpingApp
         {
             using ServiceProvider services = BuildServices(
                 output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), configureServices);
-            var context = new CliContext(output, error, services.GetRequiredService<IWorkspace>());
+            var context = new CliContext(
+                output,
+                error,
+                services.GetRequiredService<IWorkspace>(),
+                services.GetRequiredService<IReporterFactory>(),
+                services.GetRequiredService<TimeProvider>());
             var verbose = new Option<bool>("--verbose")
             {
                 Description = "Write diagnostics to standard error.",

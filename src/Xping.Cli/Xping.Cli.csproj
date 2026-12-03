@@ -54,6 +54,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Xping.Cli.Tests" />
+    <!-- FakeReporter and the internal-error seam run the CLI in process (Spec 007 §11, §14). -->
+    <InternalsVisibleTo Include="Xping.Cli.IntegrationTests" />
   </ItemGroup>
 
 </Project>

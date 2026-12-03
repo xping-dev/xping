@@ -69,16 +69,44 @@ public static class DiagnosticCodes
     /// </summary>
     public const string HistoryVersionUnsupported = "XPD014";
 
+    /// <summary>
+    /// A check result file can't be read (Spec 007 §9): too large, too deep, not JSON, not an
+    /// object, or of another major. No result.
+    /// </summary>
+    public const string CheckResultUnreadable = "XPD015";
+
+    /// <summary>
+    /// Part of a check result file was unusable and skipped (Spec 007 §9): a finding, a location, a
+    /// span or a value. The rest is read.
+    /// </summary>
+    public const string CheckResultPartSkipped = "XPD016";
+
+    /// <summary>The repository to check couldn't be located (Spec 007 §7).</summary>
+    public const string WorkspaceUnavailable = "XPD017";
+
+    /// <summary>
+    /// <c>check</c> failed unexpectedly (Spec 007 §7): the exception type and message, scrubbed, no
+    /// stack trace.
+    /// </summary>
+    public const string InternalError = "XPD018";
+
+    /// <summary>
+    /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
+    /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
+    /// </summary>
+    public const string OutputUnwritable = "XPD046";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The code is not defined here.</exception>
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
-        InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid => DiagnosticSeverity.Error,
+        InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
+            or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
-            or HistoryFileInvalid or HistoryVersionUnsupported => DiagnosticSeverity.Warning,
+            or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

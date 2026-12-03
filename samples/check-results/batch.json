@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "batch",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "v1.4.0"
+    },
+    "head": {
+      "sha": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+      "ref": "v1.5.0"
+    },
+    "changes": {
+      "files": 37,
+      "testFiles": 9
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ],
+  "timing": {
+    "startedAt": "2026-11-30T14:00:00.000Z",
+    "durationMs": 1288,
+    "stages": [
+      {
+        "name": "git",
+        "durationMs": 322
+      },
+      {
+        "name": "analysis",
+        "durationMs": 322
+      },
+      {
+        "name": "rules",
+        "durationMs": 322
+      },
+      {
+        "name": "policy",
+        "durationMs": 322
+      }
+    ]
+  }
+}

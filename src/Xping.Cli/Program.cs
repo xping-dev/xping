@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Text;
 using Xping.Cli.Hosting;
 
 namespace Xping.Cli;
@@ -15,14 +16,27 @@ internal static class Program
 
         void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e) => e.Cancel = cancelKeys.OnCancelKeyPress();
 
+        // Redirected stdout is read by a program (an agent parsing --format json), so it gets UTF-8
+        // whatever the console's code page (Spec 007 §8). A terminal keeps Console.Out, whose encoding
+        // is the one the console displays.
+        TextWriter output = Console.IsOutputRedirected ? StandardOutput(Console.OpenStandardOutput()) : Console.Out;
+
         Console.CancelKeyPress += OnCancelKeyPress;
         try
         {
-            return XpingApp.Run(args, Console.Out, Console.Error, Console.In, Terminals.Detect(), cancelKeys);
+            return XpingApp.Run(args, output, Console.Error, Console.In, Terminals.Detect(), cancelKeys);
         }
         finally
         {
             Console.CancelKeyPress -= OnCancelKeyPress;
         }
     }
+
+    /// <summary>A writer over the raw stdout stream: UTF-8 without BOM, flushed on every write as Console.Out is.</summary>
+    /// <param name="stream">The standard output stream.</param>
+    /// <returns>The writer.</returns>
+#pragma warning disable CA2000 // The synchronized wrapper owns the writer and disposes it with itself.
+    internal static TextWriter StandardOutput(Stream stream) =>
+        TextWriter.Synchronized(new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { AutoFlush = true });
+#pragma warning restore CA2000
 }

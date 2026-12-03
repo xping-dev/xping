@@ -311,7 +311,7 @@ internal sealed record BatchTuple(int Line, string Id, string Repo, string Base,
 | XPD046 | `OutputUnwritable` | error | An output or facts directory can't be created, or a file in it can't be written. Names the path (scrubbed) and the OS error. Exit 2; the manifest form stops. |
 | XPD047 | `PartialCloneRefused` | error | `analyze` was pointed at a partial clone (§5.1). Older git would fetch missing blobs from its remote. Names the repo as the tuple wrote it; the hint is a full clone. That tuple's input error. |
 
-Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD044 is Spec 026's; these are the next free codes. XPD046 is generic: Spec 038 may use it for `check --output`.
+Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md`. XPD044 is Spec 026's; these are the next free codes. XPD046 is generic, and already in the code: Spec 007 phase 3 added it for `check --output` (Spec 007 §11). This spec adds XPD045 and XPD047 and widens XPD046's doc row to output directories if needed.
 
 ## 12. Tests
 

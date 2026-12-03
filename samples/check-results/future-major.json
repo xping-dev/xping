@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "2.0",
+  "producer": {
+    "name": "xping",
+    "version": "2.0.0+0a1b2c3"
+  },
+  "mode": "ci",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "results": []
+  },
+  "verdicts": [],
+  "diagnostics": []
+}
