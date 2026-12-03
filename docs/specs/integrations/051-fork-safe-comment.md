@@ -185,7 +185,7 @@ jobs:
 
 ### 7.3 Why GitHub's action downloads (O1)
 
-The artifact zip is served by a redirect to GitHub's blob storage, not by `api.github.com`. AGENTS.md allows Xping only the CI provider's API and git, and Spec 047 §7 refuses redirects, leaving the blob-storage question to the spec that needs a download. This spec doesn't need one: `actions/download-artifact` is GitHub's own action in the user's workflow, the same kind of step as `actions/checkout`, and Xping reads a local file. So `comment` has no `--run` or download option, and the question was Spec 055's (decided 2026-12-03, for backfill only). Spec 082 needs no download either: it reads the test job's artifacts the same way. Doing the download in Xping instead (one binary, no extra pin) is open point O1; it would need that rule settled first.
+The artifact zip is served by a redirect to GitHub's blob storage, not by `api.github.com`. AGENTS.md allows Xping only the CI provider's API and git, and Spec 047 §7 refuses redirects, leaving the blob-storage question to the spec that needs a download. This spec doesn't need one: `actions/download-artifact` is GitHub's own action in the user's workflow, the same kind of step as `actions/checkout`, and Xping reads a local file. So `comment` has no `--run` or download option, and the question was Spec 055's (decided 2026-12-03, for backfill only). Spec 082 needs no download either: it reads the test job's artifacts the same way. Doing the download in Xping instead (one binary, no extra pin) is open point O1; AGENTS.md's redirect exception is for backfill only (Spec 052 O1, decided 2026-12-03), so it would need its own decision.
 
 ## 8. Diagnostics
 

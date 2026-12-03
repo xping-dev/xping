@@ -10,7 +10,7 @@ Nothing is released yet. There is no compatibility contract: rename, reshape or 
 
 ## Hard rules
 
-- **No data leaves the customer environment.** No Xping service, no telemetry, no outbound calls except to the CI provider's own API and git fetch/push with the repository the job runs for (the checkout's `origin`, Spec 011; the history branch, Spec 026). Never add an HTTP client for anything else. One exception, in `backfill`'s artifact download code only (Spec 055 §7.2, Spec 054 §7.1): a redirect in the provider API's own download response may be followed once, `https` only, to the provider's documented artifact storage host, without the token, under the same caps.
+- **No data leaves the customer environment.** No Xping service, no telemetry, no outbound calls except to the CI provider's own API and git fetch/push with the repository the job runs for (the checkout's `origin`, Spec 011; the history branch, Spec 026). Never add an HTTP client for anything else. One exception, in `backfill`'s artifact download code only (Spec 055 §7.2, Spec 054 §7.1): a redirect in the provider API's own download response may be followed once, `https` only, to a storage host the provider documents for artifact downloads (the exact hosts are listed in those sections), without the token, under the same caps.
 - **Deterministic.** No LLM calls, anywhere.
 - **No SDK dependency.** Never reference `Xping.Sdk.*`. The `[TestFingerprint]` attribute is matched by name, not by type.
 - **Not Native AOT, not trimmed.** Roslyn relies on reflection.
