@@ -132,7 +132,7 @@ Why step 2: a laptop's key never equals a CI key (Spec 024 §4.3), so `check --l
 - The rate is the lifetime first-attempt rate (Q16), as Problem 3 cites it ("6.1 %"). Flaky runs and final failures both count.
 - "Recovered" means `flaky` runs (failed, then passed). Final failures alone are not flakiness. Two or more of them at the end of the window are a broken main. Older ones are "fails on main".
 - The window condition keeps a test that stopped flaking out of "flaky". A test with 6.1 % lifetime and no `flaky` run in its last 100 is "fails on main", and the `failureHistory` streak clause shows why ("none in the last 300").
-- `FlakyRateFloor` is a code constant (Spec 005 §6.7), tuned by Spec 065. Below it, a failure on this PR is more likely real than the rare flake.
+- `FlakyRateFloor` is a code constant (Spec 005 §6.7), revisited with history from the first teams (Spec 065 can't tune it: batch has no history, Spec 065 §2). Below it, a failure on this PR is more likely real than the rare flake.
 
 ### 6.3 Same failure on main
 
@@ -374,14 +374,14 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Passed alone is ambiguous.** A random flake passes alone too. Without history XP005 says `orderDependent` and the message names both readings. History fixes it over time.
 - **`namesChangedFile` is a guess.** `OrderTests` matches a changed `Order.cs` that the failing test may not exercise, and tests named after features match nothing. It moves only the flaky-on-main row and the wording. Coverage-based links are not planned (no coverage input).
-- **`FlakyRateFloor` is a judgment call.** A 0.5 % flake that hits this PR reads `failsOnMain` ("too rare to call flaky"). Spec 065 tunes it.
+- **`FlakyRateFloor` is a judgment call.** A 0.5 % flake that hits this PR reads `failsOnMain` ("too rare to call flaky"). Revisited with the first teams' history.
 - **Another environment's history can mislead.** A Windows-only flake cited for a Linux failure. The message says the history is from another environment, and the pick favours the failing one.
 - **Lifetime counts are old**, as Spec 030 §16. The window condition (§6.2) keeps stopped flakiness out of `rerun`.
 - **Mass failures** give one finding per test (§12). Reporters cap.
 - **Two test steps over one test.** A job that runs the tests twice, failing in the first step and passing in the second, gets no finding: §4.1 reads the last step attempt, and Spec 023 can't tell two steps from MTP's retry extension (both one `initial` session per attempt). The job is red with no verdict for that test. Accepted: XP005 is information only, and a pass afterwards is evidence of flakiness anyway.
 - **The own environment wins** (§6.1). A new matrix leg with 5 clean runs gives `neverFailsOnMain` at low confidence, though another leg shows the test flaky. Chosen for Q4 (environments are different facts); the message's `(low confidence)` warns.
 - **A signature version bump** makes history stop matching until new runs build up (Spec 001 §4). Comparisons become "not comparable", never "new".
-- **The 30-run bar for `newlyFlaky`** may be low for a 1 % flake: 0 in 30 runs bounds the rate only below 10 %. Spec 065 can raise it to `high`.
+- **The 30-run bar for `newlyFlaky`** may be low for a 1 % flake: 0 in 30 runs bounds the rate only below 10 %. The first teams' history can raise it to `high`; Spec 065 has no history.
 
 ## 18. Conflicts found while writing this spec
 

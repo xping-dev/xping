@@ -1303,7 +1303,7 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 - Rerun evidence comes from `xping capture` first (Q3, decided).
 - Evidence from this commit beats history; a pass in order beats a pass alone.
 - Decided: "passed when re-run alone" (every `capture` re-run passed) is `orderDependent`, not flaky and unrelated, unless history shows the test flaky on main (then `rerun`). Passes and failures under `capture` are plain flakiness. `capture` always re-runs alone, so this is its usual fail-then-pass verdict without history.
-- Decided: the history signal is the lifetime first-attempt failure rate on main (Q16), at least 1 % (`FlakyRateFloor`, tuned by Spec 065), with a recovered (`flaky`) run in the window. A test that is `flaky` on main 6 % of the time → re-run. Two or more trailing final failures on main → main is broken, not flaky. Older or unrecovered failures → investigate.
+- Decided: the history signal is the lifetime first-attempt failure rate on main (Q16), at least 1 % (`FlakyRateFloor`, revisited with the first teams' history; Spec 065 has none), with a recovered (`flaky`) run in the window. A test that is `flaky` on main 6 % of the time → re-run. Two or more trailing final failures on main → main is broken, not flaky. Older or unrecovered failures → investigate.
 - Decided: flaky on main but linked to the diff, with a failure main hasn't seen → investigate. Never failing on main (≥ 30 runs) but flaky on this commit → investigate ("this change may have made it flaky").
 
 ### Complexity
@@ -2433,9 +2433,10 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 ## Spec 065: Public-PR Dataset Study
 - **Purpose:** measure "X % of agent PRs that touch tests weaken them" and rule precision before launch.
 - **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs. Measure the p90 PR size (changed files, test files) to replace the provisional "typical PR" of the 30 s budget (Q24).
-- **Deps:** 027, 028–031. **Size:** L.
-- **Done when:** dataset manifest, labelled sample, precision per rule, published write-up.
-- **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort.
+- **Detailed spec:** [`validation/065-public-pr-dataset-study.md`](validation/065-public-pr-dataset-study.md). .NET agent PRs created in the 12 months to 2026-11-30, found with one GitHub search per Spec 050 catalog cell and kept when the catalog matches the full PR; non-fork, licensed .NET repos, at most 50 PRs each; a same-repo `noSignal` control group. All tooling, clones and labels in a separate study repo (private until publish); `xping analyze` runs offline in a container. Repos split 50/50: tune `PairScore`, `Lead`, `LooserRatio`, `RaisedRatio` on A, gate once on B. Gate per rule on 150 `high` findings: precision (correct and worth review) with a 95 % lower bound ≥ 0.80 keeps `warn`, else `info`. Headline from 300 blind-labelled agent PRs (150 control). Two labellers, Gwet's AC1 ≥ 0.70. No personal data kept or published, no contact with authors, write-up names no repo or person. History rules and constants (XP005, verdicts) out. Note at `docs/research/dataset-study.md`. Open: kill-criterion threshold, second labeller, rare rules, study repo owner, naming agents, venue.
+- **Deps:** 013, 017, 027, 028–031, 050, 085, 086. **Size:** L.
+- **Done when:** the study repo is public with the dataset (PRs, labels, findings, sizes) and the guidelines; `docs/research/dataset-study.md` has the gate result per rule, the tuned constants, the p90 PR size and kill criterion 1's reading; the write-up is published.
+- **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort (about 170–215 hours, six weeks elapsed). Few findings for rare rules.
 - **Why separate:** research with its own tooling; produces the precision gate.
 
 ## Spec 066: Public Demo Repository
@@ -2490,7 +2491,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 ### Gate — Precision (weeks 5–7)
 - **Specs:** 065 (study), 066 (demo repo).
 - **Deliverables:** precision per rule; published write-up (content, leads, investor evidence).
-- **Exit:** precision above the bar for the rules that will default to `warn`. Rules below it ship disabled.
+- **Exit:** precision above the bar (Spec 065 §8.1) for the rules that will default to `warn`. Rules below it default to `info`.
 
 ### M2 — Diff-Only Check on GitHub (weeks 6–9, overlaps the gate)
 - **Specs:** 020, 021, 023, 024, 038, 035, 036, 047, 050, 056, 043 (GitHub only), 046 phase 2, first release `v2.0.0-alpha.1`.
