@@ -142,18 +142,18 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 |---|---|
 | `member` | What the call looks like, as the matcher writes it: `Assert.Equal`, `Should().BeApproximately`, `ShouldBe`, `Verify`, `Received`, `MustHaveHappened`, `ExpectedException`. |
 | `qualifier` | Tells apart rows that share a `member`: one base row may have none, every other row has one. Part of the matcher (§5.4). |
-| `typeArgs` | `none` (default: no type argument written, or any the call infers), `any`, or `expected` (the type argument is the expected value: `Throws<T>`, `IsType<T>`). |
+| `typeArgs` | `none` (default: the call writes no type argument), `any` (written or inferred; the row ignores them: `Equal<T>`, `Raises<T>`), or `expected` (exactly one written, and it is the expected value: `Throws<T>`, `IsType<T>`). A generic member's rows are `any` or `expected`, so `Assert.Throws<T>(…)` can't also match the `typeof` row. |
 | `params` | The parameters in declaration order: `name` (the library's parameter name, for named arguments), `role` (below), `accepts` (argument classes, §5.3; default all), `optional` (may be left out; only for `ignored` roles), `params` (`true` for a `params` array: takes the rest), `strict` (on a `lowerBound` or `upperBound`: `true` for `>`/`<`, absent for `>=`/`<=`; §7.2 rule 3 reads it). |
 | `aspect` | `value` (default), `count`, `throws`, `calls` (Spec 003 §3.3). |
 | `level` | `exact`, `bounded`, `shape`. No row is `trivial`: that comes from the subject (§7.3). Absent on a row whose level comes from a `condition`, `constraint` or `times` parameter. |
 | `expected` | A constant expected value the call implies (`Single` → `1`, `Empty` → `0`, `Null` → `null`), written as source text and normalized like any other (§10.2). |
 | `lambdaCalls` | On a row with a `lambda` parameter: the row matches only when that lambda's body calls one of these members (`["Excluding", "Including", "ExcludingMissingMembers"]`). A row of the same member without it matches only when the body calls none of them. |
-| `kind` | `assertion` (default), `container` (§11.2), `notAnAssertion` (skips, `Assert.Pass`, `Assume`: Spec 015 reads those). |
+| `kind` | `assertion` (default), `container` (§11.2), `notAnAssertion` (skips, `Assert.Pass`, `Assume`: Spec 015 reads those). A `container` with a `level` (`Assert.Collection`, `SatisfyRespectively`) is also an assertion; on the `count` aspect its expected value is the number of `body` arguments. |
 | `perElement` | On a container: its body runs once per element, so assertions in it are `inLoop` (§11.1). |
 
 Roles: `subject`, `condition` (§9), `expected`, `throws` (the code that should throw: a lambda, anonymous method or delegate local, §8.3), `calls` (the verified mock member, §8.4), `body` (a container's lambdas), the numeric roles of Spec 003 §3.3 (`tolerance`, `precision`, `exactCount`, `minCount`, `maxCount`, `lowerBound`, `upperBound`), `times` (Moq's `Times`, §6.7), `constraint` (NUnit, §6.3), `ignored` (messages, comparers, format arguments, options that don't change strength).
 
-Library-level fields: `library`, `when` (§4.2), `entryPoints` (§4.3), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
+Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
 
 ### 5.3 Matching a call to a row
 
@@ -182,7 +182,7 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
 
 ## 6. Libraries
 
@@ -423,7 +423,7 @@ Spec 016's `valueOrigin: literal` uses the same definition (`ConstantValues`), s
 
 The row's `subject` argument (for a chain or name-prefix entry point, the receiver), as normalized text (§2), then:
 
-- `this.` and `base.` dropped; outer parentheses dropped; the null-forgiving `!` dropped; `global::` dropped.
+- `this.` and `base.` dropped; outer parentheses dropped, and parentheses around a name, member access, element access or call anywhere in the root (`(_cart.Items[0]).Sku` is `_cart.Items[0].Sku`); the null-forgiving `!` dropped; `global::` dropped.
 - `?.` is kept. `a?.B` and `a.B` are different roots: strict, as Spec 003 §3.3 asks (unclear means not comparable).
 - Local names kept (Spec 003 §3.3). `result.Fee` and a local `fee` copied from it are different roots.
 - A lambda subject (NUnit's `Assert.That(() => x.Value, …)`, MSTest v4's `Assert.That(() => …)`) is its body.
@@ -521,7 +521,7 @@ A call is to a **same-file helper** when its target is a method declared in this
 
 - `M(…)`, `this.M(…)`, `base.M(…)`: a method named `M` in the test's class, its enclosing classes, or its bases declared in this file (resolved as Spec 012 §8.1 resolves same-file bases);
 - `T.M(…)`: a method named `M` in a class with type name `T` declared in this file;
-- `x.M(…)`: an extension method named `M` declared in a static class in this file, with `x` as its first argument.
+- `x.M(…)`: an extension method named `M` declared in a static class in this file, with `x` as its first argument. Not when `x` names a table's static entry point (`Assert`, through an alias too): C# binds `Assert.Contains(…)` to the static class, so it goes to the row.
 
 The candidates are filtered by argument count (optional parameters and `params` allowed). Then:
 
@@ -529,7 +529,7 @@ The candidates are filtered by argument count (optional parameters and `params` 
 - **More than one candidate** (overloads with the same count), and one of them holds an assertion: a `helperCalls` entry. Which one runs depends on types the analyzer doesn't know.
 - **A candidate that holds no assertion and no helper call**: nothing.
 
-"Holds an assertion" means its body has a call that §4.1 steps 3–5 take.
+"Holds an assertion" means its body has a call that §4.1 steps 3–5 take, or a helper call: one that step 6 takes, or a same-file call whose candidates hold an assertion in this sense. So a helper whose only line is a cross-file `AssertRefund(r)` still gives a `helperCalls` entry where it isn't followed.
 
 ### 12.2 Substitution
 
@@ -625,6 +625,8 @@ The golden check compares `expected` without `resolved` (Spec 014's, as `valueOr
 | `samples/assertions/`, `samples/README.md` | §14.1. |
 | `samples/facts/` | The §14.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §15. |
+
+As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs.
 
 No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model (`expected.resolved` is Spec 014's, §10.2).
 

@@ -1,0 +1,580 @@
+{
+  "old": [
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ThisParenthesesAndBangAreDropped",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "_cart.Items[0].Quantity",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 49
+          },
+          "text": "Assert.Equal(2, _cart.Items[0].Quantity)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "_cart.Items[0].Sku",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 51
+          },
+          "text": "Assert.Equal(\u0022Widget\u0022, _cart.Items[0].Sku)"
+        },
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "_cart.Owner",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 36
+          },
+          "text": "Assert.NotNull(_cart.Owner)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.NullConditionalIsKept",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer.Name",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 24,
+            "column": 9,
+            "endLine": 24,
+            "endColumn": 50
+          },
+          "text": "Assert.Equal(\u0022ACME\u0022, order.Customer.Name)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.CountMembersFold",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(3, order.Lines.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Skus",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(3, order.Skus.Length)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Skus",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(3, order.Skus.LongLength)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 45
+          },
+          "text": "Assert.Equal(3, order.Lines.Count())"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 49
+          },
+          "text": "Assert.Equal(3, order.Lines.LongCount())"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer?.Orders",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 54
+          },
+          "text": "Assert.Equal(3, order.Customer?.Orders.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(3, order.Customer?.Count)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ACountWithAPredicateIsNotFolded",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines.Count(line=\u003Eline.Paid)",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 62
+          },
+          "text": "Assert.Equal(2, order.Lines.Count(line =\u003E line.Paid))"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 45,
+            "column": 9,
+            "endLine": 45,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(2, order.Lines.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ACopiedLocalIsItsOwnRoot",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 42
+          },
+          "text": "Assert.Equal(30.00m, order.Total)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ThisParenthesesAndBangAreDropped",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "_cart.Items[0].Quantity",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 54
+          },
+          "text": "Assert.Equal(2, this._cart.Items[0].Quantity)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "_cart.Items[0].Sku",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 53
+          },
+          "text": "Assert.Equal(\u0022Widget\u0022, (_cart.Items[0]).Sku)"
+        },
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "_cart.Owner",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 37
+          },
+          "text": "Assert.NotNull(_cart.Owner!)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.NullConditionalIsKept",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer?.Name",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 24,
+            "column": 9,
+            "endLine": 24,
+            "endColumn": 51
+          },
+          "text": "Assert.Equal(\u0022ACME\u0022, order.Customer?.Name)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.CountMembersFold",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(4, order.Lines.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Skus",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(4, order.Skus.Length)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Skus",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(4, order.Skus.LongLength)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 45
+          },
+          "text": "Assert.Equal(4, order.Lines.Count())"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 49
+          },
+          "text": "Assert.Equal(4, order.Lines.LongCount())"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer?.Orders",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 54
+          },
+          "text": "Assert.Equal(4, order.Customer?.Orders.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Customer",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "4",
+            "literal": true
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(4, order.Customer?.Count)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ACountWithAPredicateIsNotFolded",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines.Count(line=\u003Eline.Paid)",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 62
+          },
+          "text": "Assert.Equal(1, order.Lines.Count(line =\u003E line.Paid))"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "order.Lines.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 45,
+            "column": 9,
+            "endLine": 45,
+            "endColumn": 43
+          },
+          "text": "Assert.Equal(1, order.Lines.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Shop.Tests.CartSubjectTests.ACopiedLocalIsItsOwnRoot",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 36
+          },
+          "text": "Assert.Equal(30.00m, total)"
+        }
+      ]
+    }
+  ]
+}

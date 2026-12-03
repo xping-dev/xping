@@ -1,0 +1,296 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.ImportTests.UsingStatic",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 37
+          },
+          "text": "Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 34
+          },
+          "text": "NotNull(invoice.Customer)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.Alias",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 45
+          },
+          "text": "XAssert.Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-0042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 24,
+            "column": 9,
+            "endLine": 24,
+            "endColumn": 58
+          },
+          "text": "Xunit.Assert.Equal(\u0022INV-0042\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Currency",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022EUR\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 60
+          },
+          "text": "global::Xunit.Assert.Equal(\u0022EUR\u0022, invoice.Currency)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.ASameFileMethodShadowsTheImport",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "line.Price",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "10",
+            "literal": true
+          },
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 34
+          },
+          "text": "Equal(10.00m, line.Price)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.AnUnimportedNameIsNotRouted",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 37
+          },
+          "text": "Equal(30.00m, invoice.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.MoqWithoutItsUsing",
+      "helperCalls": [
+        {
+          "name": "Verify",
+          "span": {
+            "line": 49,
+            "column": 9,
+            "endLine": 49,
+            "endColumn": 73
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.ImportTests.UsingStatic",
+      "assertions": [
+        {
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 37
+          },
+          "text": "Equal(30.00m, invoice.Total)"
+        },
+        {
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 34
+          },
+          "text": "NotNull(invoice.Customer)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.Alias",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 24,
+            "column": 9,
+            "endLine": 24,
+            "endColumn": 45
+          },
+          "text": "XAssert.Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-0042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 58
+          },
+          "text": "Xunit.Assert.Equal(\u0022INV-0042\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Currency",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022EUR\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 60
+          },
+          "text": "global::Xunit.Assert.Equal(\u0022EUR\u0022, invoice.Currency)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.ASameFileMethodShadowsTheImport",
+      "assertions": [
+        {
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 34
+          },
+          "text": "Equal(10.00m, line.Price)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.AnUnimportedNameIsNotRouted",
+      "assertions": [
+        {
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 37
+          },
+          "text": "Equal(30.00m, invoice.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.ImportTests.MoqWithoutItsUsing",
+      "helperCalls": [
+        {
+          "name": "Verify",
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 74
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,420 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.ConstantSubjects",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 12,
+            "column": 9,
+            "endLine": 12,
+            "endColumn": 29
+          },
+          "text": "Assert.True(fee \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "42.5",
+            "literal": true
+          },
+          "span": {
+            "line": 13,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 34
+          },
+          "text": "Assert.Equal(42.50m, fee)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.ConstantLocal",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "limit",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 31
+          },
+          "text": "Assert.True(limit \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.LocalWrittenAgain",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "limit",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 31
+          },
+          "text": "Assert.True(limit \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.SameTextOnBothSides",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 44
+          },
+          "text": "Assert.Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 45
+          },
+          "text": "Assert.True(invoice.Total == 30.00m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.AlwaysFails",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Fail",
+          "level": "exact",
+          "span": {
+            "line": 44,
+            "column": 13,
+            "endLine": 44,
+            "endColumn": 49
+          },
+          "text": "Assert.Fail(\u0022drafts are never last\u0022)"
+        },
+        {
+          "matcher": "xunit:Assert.Fail",
+          "level": "exact",
+          "span": {
+            "line": 46,
+            "column": 13,
+            "endLine": 46,
+            "endColumn": 48
+          },
+          "text": "Assert.Fail(\u0022voids are never last\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.SwappedArguments",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "42.5",
+            "literal": true
+          },
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 34
+          },
+          "text": "Assert.Equal(42.50m, fee)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected"
+          },
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 36
+          },
+          "text": "Assert.Equal(Expected, fee)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.ConstantSubjects",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "trivial",
+          "subject": {
+            "root": "true",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 12,
+            "column": 9,
+            "endLine": 12,
+            "endColumn": 26
+          },
+          "text": "Assert.True(true)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "trivial",
+          "subject": {
+            "root": "5",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "5",
+            "literal": true
+          },
+          "span": {
+            "line": 13,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 27
+          },
+          "text": "Assert.Equal(5, 5)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.ConstantLocal",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "trivial",
+          "subject": {
+            "root": "limit",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 31
+          },
+          "text": "Assert.True(limit \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.LocalWrittenAgain",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "limit",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 31
+          },
+          "text": "Assert.True(limit \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.SameTextOnBothSides",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "trivial",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "invoice . Total"
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 51
+          },
+          "text": "Assert.Equal(invoice.Total, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "trivial",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "invoice . Total"
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 52
+          },
+          "text": "Assert.True(invoice.Total == invoice.Total)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.AlwaysFails",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "span": {
+            "line": 44,
+            "column": 13,
+            "endLine": 44,
+            "endColumn": 31
+          },
+          "text": "Assert.True(false)"
+        },
+        {
+          "matcher": "xunit:Assert.False",
+          "level": "exact",
+          "span": {
+            "line": 46,
+            "column": 13,
+            "endLine": 46,
+            "endColumn": 55
+          },
+          "text": "Assert.False(true, \u0022voids are never last\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.TrivialTests.SwappedArguments",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "42.5",
+            "literal": true
+          },
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 34
+          },
+          "text": "Assert.Equal(fee, 42.50m)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "fee",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected"
+          },
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 36
+          },
+          "text": "Assert.Equal(fee, Expected)"
+        }
+      ]
+    }
+  ]
+}

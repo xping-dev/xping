@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using Xping.Analyzers.CSharp.Assertions;
+
+namespace Xping.Analyzers.CSharp.Tests.Assertions;
+
+public sealed class AssertionTableTests
+{
+    private const string Subject = """{ "name": "actual", "role": "subject" }""";
+    private const string Expected = """{ "name": "expected", "role": "expected" }""";
+
+    [Fact]
+    public void EveryTableLoadsAndValidates()
+    {
+        IReadOnlyList<AssertionTable> tables = AssertionTables.All;
+
+        Assert.Equal(AssertionTables.ResourceNames().Count, tables.Count);
+        Assert.Contains(tables, t => t.Library == "xunit");
+        Assert.All(tables, t => Assert.NotEmpty(t.Rows));
+    }
+
+    [Fact]
+    public void MatcherIdsAreUniqueAcrossTables()
+    {
+        string[] ids = [.. AssertionTables.All.SelectMany(t => t.Rows).Select(r => r.MatcherId)];
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+
+        AssertionTable first = AssertionTables.Parse(Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }"""));
+        AssertionTable second = AssertionTables.Parse(Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }""", library: "u"));
+        AssertionTable clash = AssertionTables.Parse(Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }"""));
+        AssertionTables.ValidateAcross([first, second]);
+        Assert.Throws<InvalidDataException>(() => AssertionTables.ValidateAcross([first, clash]));
+    }
+
+    [Fact]
+    public void AValidTestTableLoads()
+    {
+        AssertionTable table = AssertionTables.Parse(Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }"""));
+
+        AssertionRow row = Assert.Single(table.Rows);
+        Assert.Equal("t:Check.Equal", row.MatcherId);
+        Assert.Contains("Check", table.StaticEntryPoints);
+    }
+
+    [Theory]
+    [InlineData("unknown row field", """{ "member": "Check.Equal", "colour": "red", "params": [EXPECTED, SUBJECT], "level": "exact" }""")]
+    [InlineData("unknown parameter field", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "subject", "colour": "red" }], "level": "exact" }""")]
+    [InlineData("unknown role", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "victim" }], "level": "exact" }""")]
+    [InlineData("unknown level", """{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "loose" }""")]
+    [InlineData("unknown argument class", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "subject", "accepts": ["bignum"] }], "level": "exact" }""")]
+    [InlineData("duplicate matcher ID", """{ "member": "Check.Equal", "qualifier": "q", "params": [EXPECTED, SUBJECT], "level": "exact" }, { "member": "Check.Equal", "qualifier": "q", "params": [SUBJECT], "level": "exact" }""")]
+    [InlineData("two base rows", """{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }, { "member": "Check.Equal", "params": [SUBJECT], "level": "exact" }""")]
+    [InlineData("assertion without a level", """{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT] }""")]
+    [InlineData("level on a condition row", """{ "member": "Check.True", "params": [{ "name": "condition", "role": "condition" }], "level": "exact" }""")]
+    [InlineData("trivial level", """{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "trivial" }""")]
+    [InlineData("two subjects", """{ "member": "Check.Equal", "params": [SUBJECT, { "name": "other", "role": "subject" }], "level": "exact" }""")]
+    [InlineData("subject and condition", """{ "member": "Check.True", "params": [SUBJECT, { "name": "condition", "role": "condition" }] }""")]
+    [InlineData("container without a body", """{ "member": "Check.All", "kind": "container", "params": [{ "name": "items", "role": "ignored" }] }""")]
+    [InlineData("perElement on an assertion", """{ "member": "Check.Equal", "perElement": true, "params": [EXPECTED, SUBJECT], "level": "exact" }""")]
+    [InlineData("typeArgs expected with an expected parameter", """{ "member": "Check.IsType", "typeArgs": "expected", "params": [EXPECTED, SUBJECT], "level": "shape" }""")]
+    [InlineData("lambdaCalls without a lambda parameter", """{ "member": "Check.Equal", "lambdaCalls": ["Excluding"], "params": [{ "name": "expected", "role": "expected", "accepts": ["other"] }, { "name": "actual", "role": "subject", "accepts": ["other"] }], "level": "exact" }""")]
+    [InlineData("optional non-ignored parameter", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "subject", "optional": true }], "level": "exact" }""")]
+    [InlineData("strict on a non-bound", """{ "member": "Check.Equal", "params": [{ "name": "expected", "role": "expected", "strict": true }, SUBJECT], "level": "exact" }""")]
+    [InlineData("empty accepts", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "subject", "accepts": [] }], "level": "exact" }""")]
+    [InlineData("duplicate parameter names", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "expected", "role": "subject" }], "level": "exact" }""")]
+    public void AnInvalidTableIsRefused(string rule, string rows)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(Table(rows)));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
+    }
+
+    [Theory]
+    [InlineData("unknown library field", """{ "library": "t", "colour": "red", "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("unknown when", """{ "library": "t", "when": { "moon": "full" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("unknown entry point kind", """{ "library": "t", "when": { "framework": "xunit" }, "entryPoints": [{ "portal": "Check" }], "rows": [] }""")]
+    [InlineData("not JSON", """{ "library": """)]
+    [InlineData("versions as text", """{ "library": "t", "versions": "2.9 and 3.x", "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("versions as numbers", """{ "library": "t", "versions": [2, 3], "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("version not a major", """{ "library": "t", "versions": ["2.9"], "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    public void AnInvalidTableHeaderIsRefused(string rule, string json)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
+    }
+
+    private static string Table(string rows, string library = "t") =>
+        $$"""{ "library": "{{library}}", "when": { "framework": "xunit" }, "entryPoints": [{ "static": "Check" }], "rows": [{{rows.Replace("SUBJECT", Subject, StringComparison.Ordinal).Replace("EXPECTED", Expected, StringComparison.Ordinal)}}] }""";
+}
