@@ -1,0 +1,151 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Ngp.GenericMethods.Generic",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.GenericMethods.Generic",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Ngp.Outer\u002BInner\u002BDeeper.DeeperTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.Outer\u002BInner\u002BDeeper.DeeperTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.Outer\u002BInner.InnerTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.Outer\u002BInner.InnerTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.Outer\u00601\u002BInner.InGenericOuter",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.Outer\u00601\u002BInner.InGenericOuter",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.RecordTests.InRecord",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.RecordTests.InRecord",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.Split.FromSplitBase",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.SplitBase.FromSplitBase",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.Split.InPartOne",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.Split.InPartOne",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.Split.InPartTwo",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.Split.InPartTwo",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Ngp.class.void",
+      "fingerprint": null,
+      "declaringName": "Acme.Ngp.class.void",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "Nested.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Ngp.Outer\u002BInner.InnerTest",
+          "line": 9,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.Outer\u002BInner\u002BDeeper.DeeperTest",
+          "line": 14,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.Outer\u00601\u002BInner.InGenericOuter",
+          "line": 25,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.class.void",
+          "line": 33,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.GenericMethods.Generic",
+          "line": 40,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.RecordTests.InRecord",
+          "line": 47,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "PartialOne.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Ngp.Split.InPartOne",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "PartialTwo.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Ngp.SplitBase.FromSplitBase",
+          "line": 7,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Ngp.Split.InPartTwo",
+          "line": 13,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

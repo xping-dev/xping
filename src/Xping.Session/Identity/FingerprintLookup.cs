@@ -16,18 +16,25 @@ public interface IFingerprintLookup
     /// <param name="hasCaseId">
     /// Whether the result gave a case ID (Spec 002 §5). An unparsable argument list counts as one.
     /// </param>
-    /// <returns>The entry, or null when the test has no fingerprint, isn't known, or the join is unsafe.</returns>
+    /// <returns>
+    /// The entry, or null when the test isn't known or the join is unsafe. The entry's fingerprint
+    /// is null when the test has none.
+    /// </returns>
     FingerprintEntry? Find(string runName, bool hasCaseId);
 }
 
 /// <summary>What the source says about one test (Spec 002 §6.3).</summary>
-/// <param name="Fingerprint">The fingerprint, normalized (<see cref="Fingerprints.Normalize"/>).</param>
+/// <param name="Fingerprint">
+/// The fingerprint, normalized (<see cref="Fingerprints.Normalize"/>); null when the test has none.
+/// Such an entry still gives a result its declaring name, and still makes a run name it shares with
+/// another entry ambiguous (Spec 012 §9.4).
+/// </param>
 /// <param name="DeclaringFullyQualifiedName">
 /// The canonical name of the method where it is declared (open generics in arity form). Differs
 /// from the run name for an inherited test.
 /// </param>
 /// <param name="IsParameterized">Whether the method takes parameters.</param>
-public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
+public sealed record FingerprintEntry(string? Fingerprint, string DeclaringFullyQualifiedName, bool IsParameterized);
 
 /// <summary>
 /// The one <see cref="IFingerprintLookup"/>: an immutable map from run names to what the source
@@ -42,6 +49,8 @@ public sealed record FingerprintEntry(string Fingerprint, string DeclaringFullyQ
 /// <item>A result with a case ID joins only a parameterized method, and one without only a method
 /// without parameters, so a custom display name read as a case never takes another test's
 /// fingerprint (Spec 002 §4.3 step 5).</item>
+/// <item>An entry without a fingerprint counts like any other: a run name declared twice, once
+/// with a fingerprint and once without, is ambiguous (Spec 012 §9.4).</item>
 /// </list>
 /// </remarks>
 public sealed class FingerprintLookup : IFingerprintLookup

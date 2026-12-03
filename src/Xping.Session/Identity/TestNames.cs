@@ -23,10 +23,23 @@ public static class TestNames
     /// <returns>The fully qualified name.</returns>
     public static string Build(IEnumerable<string>? namespaces, IReadOnlyList<ContainingType> containingTypes, string method)
     {
-        if (containingTypes is null || containingTypes.Count == 0)
-            throw new ArgumentException("A test method is declared in a type.", nameof(containingTypes));
         if (string.IsNullOrWhiteSpace(method))
             throw new ArgumentException("A test method has a name.", nameof(method));
+
+        return BuildType(namespaces, containingTypes) + "." + Metadata(method);
+    }
+
+    /// <summary>
+    /// Writes the name of a type declared in source, as <see cref="Build"/> writes the type part of
+    /// a method's name: <c>Namespace.Outer+Inner`1</c>.
+    /// </summary>
+    /// <param name="namespaces">The enclosing namespace declarations, outermost first; empty for the global namespace.</param>
+    /// <param name="containingTypes">The type and the types it is nested in, outermost first.</param>
+    /// <returns>The fully qualified type name.</returns>
+    public static string BuildType(IEnumerable<string>? namespaces, IReadOnlyList<ContainingType> containingTypes)
+    {
+        if (containingTypes is null || containingTypes.Count == 0)
+            throw new ArgumentException("A test method is declared in a type.", nameof(containingTypes));
 
         StringBuilder name = new();
         foreach (string segment in (namespaces ?? []).Where(n => !string.IsNullOrWhiteSpace(n)))
@@ -41,7 +54,7 @@ public static class TestNames
                 name.Append('`').Append(containingTypes[i].Arity.ToString(CultureInfo.InvariantCulture));
         }
 
-        return name.Append('.').Append(Metadata(method)).ToString();
+        return name.ToString();
     }
 
     /// <summary>

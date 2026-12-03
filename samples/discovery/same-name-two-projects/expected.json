@@ -1,0 +1,49 @@
+{
+  "entries": [
+    {
+      "runName": "Shop.Tests.CartTests.Adds",
+      "fingerprint": null,
+      "declaringName": "Shop.Tests.CartTests.Adds",
+      "parameterized": false
+    },
+    {
+      "runName": "Shop.Tests.CartTests.Adds",
+      "fingerprint": "cart-adds",
+      "declaringName": "Shop.Tests.CartTests.Adds",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "ProjectA/CartTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Shop.Tests.CartTests.Adds",
+          "line": 9,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "cart-adds",
+          "markers": [
+            "cart-adds"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "ProjectB/CartTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Shop.Tests.CartTests.Adds",
+          "line": 9,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

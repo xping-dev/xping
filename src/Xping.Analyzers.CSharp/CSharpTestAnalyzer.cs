@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xping.Core.Facts;
+using Xping.Session.Identity;
+using Diagnostic = Xping.Core.Diagnostics.Diagnostic;
+using Span = Xping.Core.Facts.Span;
 
 namespace Xping.Analyzers.CSharp;
 
-/// <summary>Reads static facts about C# tests from source.</summary>
+/// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Roslyn syntax-tree analysis of changed test files (Specs 012–016). Until then every
-/// side is not analyzed, <see cref="NotAnalyzedReason.UnsupportedLanguage"/>.
+/// TODO(spec): Specs 013–016 — assertions, mocks, constructions, the class under test, timeouts,
+/// skips and disabled tests. This fills identity, span, body and suppressions only.
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -18,7 +24,140 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
     /// <inheritdoc/>
     public FileFacts Analyze(SourceFilePair file, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(file);
         cancellationToken.ThrowIfCancellationRequested();
-        return StaticAnalysis.NotAnalyzed(file, NotAnalyzedReason.UnsupportedLanguage);
+
+        List<Diagnostic> diagnostics = [];
+        FactsSide? old = file.Status == FileChangeStatus.Added
+            ? null
+            : Side(file, file.OldPath ?? file.Path, file.OldText, "old", diagnostics, cancellationToken);
+        FactsSide? @new = file.Status == FileChangeStatus.Deleted
+            ? null
+            : Side(file, file.Path, file.NewText, "new", diagnostics, cancellationToken);
+
+        return new FileFacts
+        {
+            Path = file.Path,
+            OldPath = file.OldPath,
+            Status = file.Status,
+            Language = file.Language,
+            Old = old,
+            New = @new,
+            Diagnostics = diagnostics,
+        };
+    }
+
+    private static FactsSide Side(
+        SourceFilePair file,
+        string path,
+        string? text,
+        string side,
+        List<Diagnostic> diagnostics,
+        CancellationToken cancellationToken)
+    {
+        // StaticAnalysis.Run hands over only sides with text; a null text here is a caller's bug.
+        ArgumentNullException.ThrowIfNull(text, side == "old" ? nameof(file.OldText) : nameof(file.NewText));
+
+        FileDiscovery discovery = CSharpTestDiscovery.Discover(path, text, cancellationToken);
+        if (!discovery.Parsed)
+        {
+            diagnostics.Add(StaticAnalysis.FileNotAnalyzed(file.Path, side, NotAnalyzedReason.ParseError));
+            return new FactsSide { Analysis = SideAnalysis.NotAnalyzed, NotAnalyzedReason = NotAnalyzedReason.ParseError };
+        }
+
+        // §6.4: the old side's problems are not this change's.
+        if (side == "new")
+            diagnostics.AddRange(discovery.Diagnostics.Select(d => d with { File = file.Path }));
+
+        ClassResolver resolver = new(discovery.Classes, nearOnly: true);
+        List<TestFacts> tests = [.. discovery.Tests
+            .Select(t => Test(t, resolver))
+            .OrderBy(t => t.Span.Line)
+            .ThenBy(t => t.Name, StringComparer.Ordinal)
+            .ThenBy(t => t.Span.EndLine)
+            .ThenBy(t => t.Span.EndColumn)];
+
+        return new FactsSide { Analysis = SideAnalysis.Analyzed, Tests = tests };
+    }
+
+    private static TestFacts Test(DiscoveredTest test, ClassResolver resolver)
+    {
+        MethodDeclarationSyntax method = test.Declaration;
+        SyntaxTree tree = method.SyntaxTree;
+
+        // §8.1: generic classes are printed closed by runners, with type arguments not read here.
+        List<string> concrete = [.. resolver.RunsOn(test)
+            .Where(c => !string.Equals(c, test.DeclaringClass.FullName, StringComparison.Ordinal))
+            .Where(c => !c.Contains('`', StringComparison.Ordinal))];
+
+        List<SuppressionFact> suppressions = [];
+        int start = method.SpanStart;
+        foreach (SyntaxTrivia comment in test.AttachedComments)
+        {
+            bool marker = FingerprintMarkers.ParseComment(comment.ToString()) is not null;
+            if (Suppression(comment) is { } suppression)
+            {
+                suppressions.Add(suppression);
+                marker = true;
+            }
+
+            if (marker)
+                start = Math.Min(start, comment.SpanStart);
+        }
+
+        if (BodyNode(method) is { } body)
+        {
+            foreach (SyntaxTrivia trivia in body.DescendantTrivia())
+            {
+                if (trivia.SpanStart >= body.SpanStart && trivia.Span.End <= body.Span.End && Suppression(trivia) is { } suppression)
+                    suppressions.Add(suppression);
+            }
+        }
+
+        return new TestFacts
+        {
+            Name = test.DeclaringName,
+            ConcreteClasses = concrete,
+            Fingerprint = test.Fingerprint,
+            Parameterized = test.Parameterized,
+            Framework = test.Framework,
+            Span = SpanOf(tree, TextSpanFrom(start, method.Span.End)),
+            Suppressions = suppressions,
+            Body = BodyTokens.Of(method) is { } tokens ? new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } : null,
+        };
+    }
+
+    private static SyntaxNode? BodyNode(MethodDeclarationSyntax method) =>
+        (SyntaxNode?)method.Body ?? method.ExpressionBody;
+
+    private static SuppressionFact? Suppression(SyntaxTrivia trivia)
+    {
+        if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && !trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia))
+            return null;
+        if (InlineSuppressions.Parse(trivia.ToString()) is not { } parsed)
+            return null;
+
+        return new SuppressionFact
+        {
+            Rules = parsed.Rules,
+            Reason = parsed.Reason,
+            Span = SpanOf(trivia.SyntaxTree!, trivia.Span),
+        };
+    }
+
+    private static Microsoft.CodeAnalysis.Text.TextSpan TextSpanFrom(int start, int end) =>
+        Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(start, end);
+
+    // Spec 003 §2: 1-based lines and columns, the end exclusive.
+    private static Span SpanOf(SyntaxTree tree, Microsoft.CodeAnalysis.Text.TextSpan span)
+    {
+        FileLinePositionSpan lines = tree.GetLineSpan(span);
+        return new Span
+        {
+            Line = lines.StartLinePosition.Line + 1,
+            Column = lines.StartLinePosition.Character + 1,
+            EndLine = lines.EndLinePosition.Line + 1,
+            EndColumn = lines.EndLinePosition.Character + 1,
+        };
     }
 }

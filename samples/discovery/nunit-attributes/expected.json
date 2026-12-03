@@ -1,0 +1,153 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.AllCombinations",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.AllCombinations",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.Case",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.Case",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.GlobalSuffixedTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.GlobalSuffixedTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.InSequence",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.InSequence",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.Pairs",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.Pairs",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.PlainTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.PlainTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.QualifiedTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.QualifiedTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.Source",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.Source",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.AttributeTests.TheoryWithDatapoints",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.AttributeTests.TheoryWithDatapoints",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.NUnit.WithoutAFixture.RunsAnyway",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.NUnit.WithoutAFixture.RunsAnyway",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "AttributeTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.PlainTest",
+          "line": 13,
+          "framework": "nunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.Case",
+          "line": 16,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.Source",
+          "line": 20,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.TheoryWithDatapoints",
+          "line": 23,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.AllCombinations",
+          "line": 26,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.Pairs",
+          "line": 29,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.InSequence",
+          "line": 32,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.QualifiedTest",
+          "line": 35,
+          "framework": "nunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.AttributeTests.GlobalSuffixedTest",
+          "line": 38,
+          "framework": "nunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.NUnit.WithoutAFixture.RunsAnyway",
+          "line": 45,
+          "framework": "nunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

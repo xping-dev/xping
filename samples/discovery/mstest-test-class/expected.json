@@ -1,0 +1,77 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.MSTestClass.Derived.Inherited",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTestClass.TestBase.Inherited",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTestClass.Derived.Own",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTestClass.Derived.Own",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTestClass.SplitTests.InTheMarkedPart",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTestClass.SplitTests.InTheMarkedPart",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTestClass.SplitTests.InTheOtherPart",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTestClass.SplitTests.InTheOtherPart",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "TestClassTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.MSTestClass.NoTestClass.RunsNowhere",
+          "line": 8,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTestClass.TestBase.Inherited",
+          "line": 15,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTestClass.Derived.Own",
+          "line": 22,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTestClass.SplitTests.InTheMarkedPart",
+          "line": 33,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTestClass.SplitTests.InTheOtherPart",
+          "line": 39,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

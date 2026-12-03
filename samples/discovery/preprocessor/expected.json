@@ -1,0 +1,207 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.BothBranches",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.BothBranches",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.FingerprintUnderIf",
+      "fingerprint": "fp-net8",
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.FingerprintUnderIf",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.FirstBranch",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.FirstBranch",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.IfAroundTheAttribute",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.IfAroundTheAttribute",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.IfInsideTheBody",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.IfInsideTheBody",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.LastElse",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.LastElse",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderDebug",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderDebug",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderElse",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderElse",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet48",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet48",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet8OrGreater",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet8OrGreater",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNotNet48",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNotNet48",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Preprocessor.FallbackTests.StillFound",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Preprocessor.FallbackTests.StillFound",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "AllSymbolsFail.cs",
+      "parsed": false,
+      "tests": []
+    },
+    {
+      "path": "ConditionalTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet8OrGreater",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNotNet48",
+          "line": 13,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderNet48",
+          "line": 18,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderElse",
+          "line": 21,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.UnderDebug",
+          "line": 26,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.FirstBranch",
+          "line": 31,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.LastElse",
+          "line": 38,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.BothBranches",
+          "line": 54,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.BothBranches",
+          "line": 57,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.IfInsideTheBody",
+          "line": 61,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.IfAroundTheAttribute",
+          "line": 72,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.ConditionalTests.FingerprintUnderIf",
+          "line": 79,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-net8",
+          "markers": [
+            "fp-net8"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "ErrorFallback.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Preprocessor.FallbackTests.StillFound",
+          "line": 12,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD027",
+      "message": "The identity scan left out 1 test file with syntax errors: AllSymbolsFail.cs. Their tests stay keyed by name, not fingerprint, in TRX and JUnit results."
+    }
+  ]
+}

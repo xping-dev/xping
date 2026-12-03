@@ -37,7 +37,16 @@ internal static class FactsCanonicalForm
 
         return side with
         {
-            Tests = [.. side.Tests.OrderBy(t => t.Span.Line).ThenBy(t => t.Name, StringComparer.Ordinal).Select(Test)],
+            // Span end breaks the tie of one method written in both branches of an #if (Spec 012 §8.4).
+            Tests =
+            [
+                .. side.Tests
+                    .OrderBy(t => t.Span.Line)
+                    .ThenBy(t => t.Name, StringComparer.Ordinal)
+                    .ThenBy(t => t.Span.EndLine)
+                    .ThenBy(t => t.Span.EndColumn)
+                    .Select(Test),
+            ],
         };
     }
 

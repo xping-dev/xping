@@ -1,0 +1,16 @@
+{
+  "entries": [],
+  "files": [
+    {
+      "path": "Broken.cs",
+      "parsed": false,
+      "tests": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD027",
+      "message": "The identity scan left out 1 test file with syntax errors: Broken.cs. Their tests stay keyed by name, not fingerprint, in TRX and JUnit results."
+    }
+  ]
+}

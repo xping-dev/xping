@@ -35,6 +35,32 @@ public sealed class FingerprintLookupTests
     }
 
     [Fact]
+    public void AnEntryWithoutAFingerprintStillMakesARunNameAmbiguous()
+    {
+        // Two test projects with the same FQN, only one fingerprinted (Spec 012 §9.4).
+        FingerprintLookup lookup = FingerprintLookup.From(
+        [
+            ("Shop.Tests.CartTests.Adds", new FingerprintEntry("pin", "Shop.Tests.CartTests.Adds", false)),
+            ("Shop.Tests.CartTests.Adds", new FingerprintEntry(null, "Shop.Tests.CartTests.Adds", false)),
+        ]);
+
+        Assert.Null(lookup.Find("Shop.Tests.CartTests.Adds", hasCaseId: false));
+    }
+
+    [Fact]
+    public void AnEntryWithoutAFingerprintGivesTheDeclaringName()
+    {
+        FingerprintEntry inherited = new(null, "Shop.Tests.CartBase.Adds", false);
+        FingerprintLookup lookup = FingerprintLookup.From([("Shop.Tests.ApiCart.Adds", inherited)]);
+
+        FingerprintEntry? found = lookup.Find("Shop.Tests.ApiCart.Adds", hasCaseId: false);
+
+        Assert.Same(inherited, found);
+        Assert.Null(found!.Fingerprint);
+        Assert.Equal("Shop.Tests.CartBase.Adds", found.DeclaringFullyQualifiedName);
+    }
+
+    [Fact]
     public void ADisplayNameCaseNeverJoinsAMethodWithoutParameters()
     {
         // [Fact(DisplayName = "Checkout (happy path)")] reads as method Checkout, case "happy path".

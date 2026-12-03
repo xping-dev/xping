@@ -45,22 +45,28 @@ public static class FingerprintMarkers
 
     /// <summary>
     /// Applies the precedence: the native marker wins; markers that disagree are a conflict (XPD007)
-    /// and keep the native value, or none when there is no native one. The same value twice is not a
-    /// conflict.
+    /// and keep the native value, or none when there is no native one. Two native markers that
+    /// disagree are a conflict with no fingerprint, whatever the comments say (Spec 012 §6.3). The
+    /// same value twice is not a conflict.
     /// </summary>
-    /// <param name="native">The native marker's value, or null when the test has none.</param>
+    /// <param name="natives">The values of the test's native markers; empty when it has none.</param>
     /// <param name="comments">The values of the test's comment markers (<see cref="ParseComment"/>).</param>
     /// <returns>The fingerprint to key the test by, and whether the markers disagreed.</returns>
-    public static FingerprintResolution Resolve(string? native, IEnumerable<string?> comments)
+    public static FingerprintResolution Resolve(IEnumerable<string?> natives, IEnumerable<string?> comments)
     {
+        if (natives is null)
+            throw new ArgumentNullException(nameof(natives));
         if (comments is null)
             throw new ArgumentNullException(nameof(comments));
 
-        string? kept = Fingerprints.Normalize(native);
-        List<string> values = [.. comments.Select(Fingerprints.Normalize).OfType<string>().Distinct(StringComparer.Ordinal)];
+        List<string> kept = Distinct(natives);
+        List<string> values = Distinct(comments);
 
-        if (kept is not null)
-            return new FingerprintResolution(kept, values.Exists(v => !string.Equals(v, kept, StringComparison.Ordinal)));
+        if (kept.Count > 1)
+            return new FingerprintResolution(null, Conflict: true);
+
+        if (kept.Count == 1)
+            return new FingerprintResolution(kept[0], values.Exists(v => !string.Equals(v, kept[0], StringComparison.Ordinal)));
 
         return values.Count switch
         {
@@ -69,6 +75,9 @@ public static class FingerprintMarkers
             _ => new FingerprintResolution(null, Conflict: true),
         };
     }
+
+    private static List<string> Distinct(IEnumerable<string?> values) =>
+        [.. values.Select(Fingerprints.Normalize).OfType<string>().Distinct(StringComparer.Ordinal)];
 }
 
 /// <summary>The outcome of <see cref="FingerprintMarkers.Resolve"/>.</summary>
