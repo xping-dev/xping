@@ -331,6 +331,13 @@ internal sealed class AssertionExtractor
                     if (links.Count == 0)
                         return null;
                     links.Reverse();
+
+                    // Past `.Which`, `.Subject` or `.WhoseValue` the calls are the asserted object's
+                    // (`.Which.Value.As<T>()`), not links: FA's chain goes on only through another
+                    // `.Should()`, which is a chain of its own. Such a call is not this chain's.
+                    int member = links.FindIndex(l => l.Item1 is null && l.Item2.Identifier.ValueText != "And");
+                    if (member >= 0 && links.Skip(member).Any(l => l.Item1 is not null))
+                        return null;
                     return (call, ((MemberAccessExpressionSyntax)call.Expression).Expression, links);
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access } call:
                     links.Add((call, access.Name));

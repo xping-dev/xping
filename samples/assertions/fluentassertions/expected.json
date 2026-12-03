@@ -1044,6 +1044,25 @@
             "endColumn": 90
           },
           "text": "invoice.Lines.Should().Contain(l =\u003E l.Sku == \u0022A-1\u0022).Which.Quantity.Should().Be(1)"
+        },
+        {
+          "matcher": "fluentassertions:Should().ContainSingle",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Payments",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 147,
+            "column": 21,
+            "endLine": 147,
+            "endColumn": 62
+          },
+          "text": "invoice.Payments.Should().ContainSingle()"
         }
       ]
     },
@@ -1062,18 +1081,18 @@
             "literal": true
           },
           "span": {
-            "line": 153,
+            "line": 154,
             "column": 9,
-            "endLine": 153,
+            "endLine": 154,
             "endColumn": 42
           },
           "text": "invoice.Total.Should().Be(30.00m)"
         },
         {
           "span": {
-            "line": 153,
+            "line": 154,
             "column": 9,
-            "endLine": 153,
+            "endLine": 154,
             "endColumn": 63
           },
           "text": "invoice.Total.Should().Be(30.00m).And.BeSomethingNew()"
@@ -1098,9 +1117,9 @@
             "swallowed": true
           },
           "span": {
-            "line": 162,
+            "line": 163,
             "column": 13,
-            "endLine": 162,
+            "endLine": 163,
             "endColumn": 46
           },
           "text": "invoice.Total.Should().Be(30.00m)"
@@ -2264,6 +2283,25 @@
             "endColumn": 110
           },
           "text": "invoice.Lines.Should().Contain(l =\u003E l.Sku == \u0022A-1\u0022).Which.Quantity.Should().BeGreaterThanOrEqualTo(1)"
+        },
+        {
+          "matcher": "fluentassertions:Should().ContainSingle",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Payments",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 155,
+            "column": 21,
+            "endLine": 155,
+            "endColumn": 62
+          },
+          "text": "invoice.Payments.Should().ContainSingle()"
         }
       ]
     },
@@ -2272,9 +2310,9 @@
       "assertions": [
         {
           "span": {
-            "line": 161,
+            "line": 162,
             "column": 9,
-            "endLine": 161,
+            "endLine": 162,
             "endColumn": 48
           },
           "text": "invoice.Total.Should().BeSomethingNew()"
@@ -2296,9 +2334,9 @@
             "literal": true
           },
           "span": {
-            "line": 170,
+            "line": 171,
             "column": 13,
-            "endLine": 170,
+            "endLine": 171,
             "endColumn": 46
           },
           "text": "invoice.Total.Should().Be(30.00m)"

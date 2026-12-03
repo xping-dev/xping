@@ -144,6 +144,7 @@ public class InvoiceTests
         var invoice = Invoice.For(3, 10.00m);
         invoice.Payments.Should().ContainSingle().Which.Amount.Should().Be(30.00m);
         invoice.Lines.Should().Contain(l => l.Sku == "A-1").Which.Quantity.Should().Be(1);
+        var payer = invoice.Payments.Should().ContainSingle().Which.Payer.ToUpperInvariant();
     }
 
     [Fact]

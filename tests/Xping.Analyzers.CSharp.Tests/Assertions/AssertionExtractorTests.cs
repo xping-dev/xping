@@ -104,6 +104,17 @@ public sealed class AssertionExtractorTests
         Assert.Equal("\"a\"", name.Expected?.Fingerprint);
     }
 
+    [Theory]
+    [InlineData("var dto = result.Should().BeOfType<OkObjectResult>().Which.Value.As<OrderDto>();", "fluentassertions:Should().BeOfType")]
+    [InlineData("var name = cart.Items.Should().ContainSingle().Which.Name.ToUpperInvariant();", "fluentassertions:Should().ContainSingle")]
+    [InlineData("var code = rule.Should().BeAssignableTo<IRule>().Subject.Code.Trim();", "fluentassertions:Should().BeAssignableTo")]
+    public void ACallPastWhichIsNotALink(string body, string matcher)
+    {
+        AssertionFact fact = Assert.Single(Single(XUnit(body)).Assertions);
+
+        Assert.Equal(matcher, fact.Matcher);
+    }
+
     [Fact]
     public void AnUnknownLinkEndsTheChain()
     {

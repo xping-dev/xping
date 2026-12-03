@@ -296,7 +296,7 @@ The table also has: `Assert.ContainsSingle(predicate, collection)` (bounded), `C
 
 ### 6.5 FluentAssertions and AwesomeAssertions (`fluentassertions`)
 
-A chain `<receiver>.Should()` starts it; each link that matches a row is one assertion. The receiver is the subject (§8). Links after `.And` keep it. Links after anything else (`.Which`, `.Subject`, `.WhoseValue`, `.WithMessage(…)`'s result) have no subject. A receiver that itself contains a `.Should()` chain (`x.Should().ContainSingle().Which.Name.Should().Be("a")`) gives no subject either.
+A chain `<receiver>.Should()` starts it; each link that matches a row is one assertion. The receiver is the subject (§8). Links after `.And` keep it. Links after anything else (`.Which`, `.Subject`, `.WhoseValue`, `.WithMessage(…)`'s result) have no subject. A call past `.Which`, `.Subject` or `.WhoseValue` is the asserted object's, not a link (`.Which.Value.As<OrderDto>()`): the chain ends at that member, and only another `.Should()` starts one again. A receiver that itself contains a `.Should()` chain (`x.Should().ContainSingle().Which.Name.Should().Be("a")`) gives no subject either.
 
 | Members (`Should().…`) | Level | Notes |
 |---|---|---|
@@ -340,7 +340,7 @@ A chain is read once, at its outermost call; it owns its links and its `.Should(
 | `Should.Throw`, `Should.ThrowAsync`, `ShouldThrow`, `ShouldThrowAsync` | exact, throws | `shape` for `Exception` (§7.2). |
 | `ShouldSatisfyAllConditions` | container | |
 
-The table also has `ShouldBe(expected, TimeSpan)` (bounded, no parameter: not a number) and `ShouldContain(predicate)` (bounded); every row takes an optional `customMessage` (string only). Where an optional slot comes before it or the message comes first, a `customMessage` row with the message required takes that overload: `ShouldBeInOrder("sorted")` (its `expectedSortDirection` comes before the message) and `ShouldSatisfyAllConditions("totals", () => …)`. A `Should…` member the table has, with arguments no row takes (`x.ShouldBe(1, "a", "b")`), is unrecognized (§4.1 step 4); only a member the table doesn't have goes on to the helper step (§4.3). As in FA's table, no call matches two rows.
+The table also has `ShouldBe(expected, TimeSpan)` (bounded, no parameter: not a number) and `ShouldContain(predicate)` (bounded); every row but `ShouldBeOneOf` takes an optional `customMessage` (string only). `ShouldBeOneOf` takes only a `params` expected value, like FA's `BeOneOf`: one argument is the expected value, several give none. Its message overload `ShouldBeOneOf(new[] { … }, "msg")` has no row of its own, because syntax can't tell it from two `params` elements and the two rows would both match it; the message is read as a second element, so the call stays bounded with no expected value. Where an optional slot comes before it or the message comes first, a `customMessage` row with the message required takes that overload: `ShouldBeInOrder("sorted")` (its `expectedSortDirection` comes before the message) and `ShouldSatisfyAllConditions("totals", () => …)`. A `Should…` member the table has, with arguments no row takes (`x.ShouldBe(1, "a", "b")`), is unrecognized (§4.1 step 4); only a member the table doesn't have goes on to the helper step (§4.3). As in FA's table, no call matches two rows.
 
 ### 6.7 Moq (`moq`)
 
