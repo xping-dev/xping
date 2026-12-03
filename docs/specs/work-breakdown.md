@@ -2425,8 +2425,9 @@ Not engineering work; tracked so it isn't forgotten.
 These are not product code but sit on the pre-spec's critical path (§12, kill criteria). Listed briefly.
 
 ## Spec 064: Competitive Scan
-- **Purpose:** check tsDetect-style test-smell tools, Stryker diff mode, CodeRabbit/Copilot review for test-weakening detection. Half a day.
-- **Deps:** none. **Size:** S. **Done when:** one-page note with "already covered?" per competitor.
+- **Purpose:** check tsDetect-style test-smell tools, Stryker diff mode, CodeRabbit/Copilot review for test-weakening detection. One and a half days (fixtures included).
+- **Detailed spec:** [`validation/064-competitive-scan.md`](validation/064-competitive-scan.md). Six tools hands-on (Copilot code review, CodeRabbit, Qodo Merge/PR-Agent, Stryker.NET `--since`, SonarQube Cloud, xNose) against seven fixture PRs in a separate public fixture repo (pre-spec §4's three worked examples, XP009, XP010, two false-positive controls); LLM reviewers run 3× at default settings and 3× with a shared instruction line; deterministic tools twice. Repo private until a vendor-terms check. About 20 more tools from docs (other LLM reviewers, test-smell tools, analyzers, pipeline linters, flaky-test tools for XP005 only). Nine questions per tool: covered per rule, history-backed, deterministic, data leaves, CI-native per provider, can block, agent output, C#, license/price. Result Stop / Reposition / Go by fixed criteria. Open: publish named results, paid access, fixture repo owner.
+- **Deps:** none. **Size:** S. **Done when:** one-page note at `docs/research/competitive-scan.md` with "already covered?" per competitor and the Stop / Reposition / Go result.
 - **Why separate:** a go/no-go input, not code.
 
 ## Spec 065: Public-PR Dataset Study
@@ -2439,7 +2440,7 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ## Spec 066: Public Demo Repository
 - **Purpose:** reproduce the three worked examples for docs, tests, sales and the experiment (pre-spec §11.13).
-- **Deps:** 028–032 (to show findings); repo itself can exist earlier. **Size:** S/M.
+- **Deps:** 028–032 (to show findings); repo itself can exist earlier, and may start from Spec 064's fixture repository. **Size:** S/M.
 - **Done when:** a public repo with three PR branches and a working Xping setup.
 - **Why separate:** separate repo; doubles as an end-to-end fixture.
 
