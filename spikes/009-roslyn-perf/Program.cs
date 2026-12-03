@@ -160,6 +160,7 @@ var summary = new
             invisible = census.Sum(c => c.C2Invisible),
             invisibleShare = Share(census.Sum(c => c.C2Invisible), methods),
             invisibleByLibrary = Sum(c => c.C2InvisibleByLibrary),
+            frameworkAssertNotInFile = Sum(c => c.C2Framework),
         },
         c4 = new
         {

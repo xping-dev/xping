@@ -36,7 +36,9 @@ internal sealed class FileCensus
     public int C1MsBuild { get; set; }
     public int C1Unresolved { get; set; }
 
-    // C2, per test: the worst visibility among the libraries it uses.
+    // C2, per test: the worst visibility among the third-party libraries it uses. The framework's own
+    // Assert is found by the test's framework (Spec 013), so it is counted apart, for information.
+    public Dictionary<string, int> C2Framework { get; } = new(StringComparer.Ordinal);
     public int C2Alias { get; set; }
     public int C2Global { get; set; }
     public int C2MsBuild { get; set; }
@@ -159,6 +161,7 @@ internal static class Census
         bool c1Unresolved = false;
         Visibility worst = Visibility.File;
         string? worstLibrary = null;
+        Visibility frameworkVisibility = Visibility.File;
         bool c4 = false;
         bool c4Explicit = false;
 
@@ -166,6 +169,12 @@ internal static class Census
         {
             result.Libraries.Add(library);
             Visibility v = scope.VisibilityOf(LibraryNamespaces[library]);
+            if (library == test.Framework)
+            {
+                frameworkVisibility = v > frameworkVisibility ? v : frameworkVisibility;
+                return;
+            }
+
             if (v > worst)
             {
                 worst = v;
@@ -235,6 +244,9 @@ internal static class Census
             result.C1MsBuild++;
         if (c1Unresolved)
             result.C1Unresolved++;
+        if (frameworkVisibility != Visibility.File)
+            result.C2Framework[frameworkVisibility.ToString()] = result.C2Framework.GetValueOrDefault(frameworkVisibility.ToString()) + 1;
+
         switch (worst)
         {
             case Visibility.Alias:

@@ -47,14 +47,16 @@ internal sealed partial class Projects
         if (!projects._byDirectory.ContainsKey(string.Empty))
             projects._byDirectory[string.Empty] = new Project();
 
-        // path:line, e.g. "tests/A/GlobalUsings.cs:global using Xunit;"
-        foreach (string line in Git.Run(repo, "grep", "-E", "^[[:space:]]*global[[:space:]]+using[[:space:]]", "--", "*.cs").Split('\n'))
+        // path:line, e.g. "tests/A/GlobalUsings.cs:global using Xunit;". Not anchored: a file may start with a BOM.
+        foreach (string line in Git.Run(repo, "grep", "-E", "global[[:space:]]+using[[:space:]]", "--", "*.cs").Split('\n'))
         {
             int colon = line.IndexOf(':', StringComparison.Ordinal);
             if (colon < 0)
                 continue;
+            string rest = line[(colon + 1)..].Trim().TrimStart('\uFEFF');
+            if (!rest.StartsWith("global ", StringComparison.Ordinal))
+                continue;
             Project project = projects.Of(line[..colon]);
-            string rest = line[(colon + 1)..].Trim();
             rest = rest["global".Length..].TrimStart()["using".Length..].Trim().TrimEnd(';').Trim().Replace("global::", string.Empty, StringComparison.Ordinal);
             if (rest.Length == 0 || rest.Contains('=', StringComparison.Ordinal))
                 continue;
