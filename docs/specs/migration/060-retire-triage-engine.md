@@ -12,9 +12,11 @@ depends_on: ["025", "032"]
 
 ## 1. Summary
 
-The pilot's local flaky engine was moved to `Xping.Core/Triage` as a seed for XP005 (migration plan Q3, option a). Spec 032 then built XP005 without it: XP005 is a pure function of Spec 023's `TestRun`, Spec 025's baseline statistics and the diff, and uses nothing from `Triage` (Spec 032 §16). Nothing composes the engine today; it is kept alive by a DI registration, a `CA1812` exception and 413 tests.
+The pilot's local flaky engine was moved to `Xping.Core/Triage` as a seed for XP005 (migration plan Q3, option a). Spec 032 then designed XP005 without it: XP005 is a pure function of Spec 023's `TestRun`, Spec 025's baseline statistics and the diff, and uses nothing from `Triage` (Spec 032 §16). Nothing composes the engine today; it is kept alive by a DI registration, a `CA1812` exception and 413 test methods.
 
 This spec deletes it, and everything that only it (or the purged `report`/`where`/`clear` commands) used: ten statistics helpers, the local store's read and delete paths, the CLI's store factory. It keeps the three statistics helpers Spec 025 uses, trimmed to what Spec 025 calls, with remarks that no longer name the pilot.
+
+XP005 itself is not built yet (Spec 032 is `ready`); deleting the engine doesn't wait for it, because nothing of the engine would be reused either way.
 
 Despite the breakdown's old title ("Repurpose the Triage Engine for XP005"), nothing is repurposed: §6 says why.
 
@@ -50,7 +52,7 @@ Spec 025 §10 names its users: `WilsonInterval`, `Quantile.Interpolated` and `Ro
 
 | File | Verdict | Why |
 |---|---|---|
-| `WilsonInterval.cs` | **Trim**: keep `ConfidenceZ`, `LowerBound` and `UpperBound` (both overloads each), `Proportion`; delete both `DifferenceBoundNearestZero` overloads and `Square`. | Spec 025 §5 (rates, Wilson 95 %). The difference bound served only `ImpactScorer` and `FisherExact`'s remarks. |
+| `WilsonInterval.cs` | **Trim**: keep `ConfidenceZ`, `LowerBound` and `UpperBound` (both overloads each), `Proportion`; delete both `DifferenceBoundNearestZero` overloads and `Square`. | Spec 025 §5 (rates, Wilson 95 %). The difference bound has no caller in production code (only its tests and `FisherExact`'s remarks). |
 | `Quantile.cs` | **Trim**: keep `Interpolated`; delete `NearestRank`. | Spec 025 §5 (R-7 quantiles). `NearestRank` served only `RetryProvider`. |
 | `RobustDispersion.cs` | **Keep.** | Spec 025 §5 (dispersion). |
 | `BenjaminiHochberg.cs` | Delete. | Only `FindingCoordinator` and the providers. |
@@ -68,11 +70,12 @@ A pure helper deleted here can come back from git history when a spec needs it, 
 
 | Item | Verdict |
 |---|---|
-| `ILocalSessionStore.ReadRecent`, `ReadEach`, `Summarize`, `Delete` and their `JsonSessionStore` implementations (with the private `Files` enumerator they share) | Delete. |
+| `ILocalSessionStore.ReadRecent`, `ReadEach`, `Summarize`, `Delete` and their `JsonSessionStore` implementations, with the helpers only they call: `Files` and `ListNewestFirst` (`ReadEach`), `CompareNewestFirst` (`ReadRecent`; `internal static`, so no analyzer flags it), `TryRewriteFile` (`Delete` by assembly) | Delete. |
 | `LocalSessionReadResult`, `LocalSessionFile`, `LocalStoreAssembly`, `LocalStoreSummary` (in `ILocalSessionStore.cs`) | Delete. |
 | `SessionAssemblies.Covers`, `Project`, `Excluding` (and the private `Filter`) | Delete: only the reads and `Delete` scoped by assembly. `SessionAssemblies.Of` stays (file names, retention). |
-| `ReportWindow` | Delete the class. `DefaultRuns` (20) becomes `StoreRetention.SparedRunsPerAssembly`, a private constant with the same value, so the size pass keeps its behaviour (§6). `DefaultDays` goes: its only users were `Triage` and an options test. |
+| `ReportWindow` | Delete the class. `DefaultRuns` (20) becomes `StoreRetention.SparedRunsPerAssembly`, an `internal const` with the same value (tests read it, §3.5), so the size pass keeps its behaviour (§6). `DefaultDays` goes: its only users were `Triage` and an options test. |
 | `LocalStoreOptions` remarks | Reword: no `ReportWindow`, no `--runs`/`--since`/`--test`. Defaults unchanged (50 runs, 100 MB, 30 days; Spec 022 §7 relies on them). |
+| `ILocalSessionStore` and `SessionAssemblies` remarks | Reword: the store is the SDK's write path, not "the substrate for local analysis"; no "report" that a read or a scope serves. `SessionAssemblies` explains `Of` only. |
 | `LocalSessionStore` | Keep `Create`. Its remark ("the CLI reads full sessions through this for local analysis") becomes the SDK's write path. Gains `internal const string StoreVariable = "XPING_LOCAL_STORE"` (§3.4). |
 | `ILocalSessionStore.IsAvailable`, `StorePath`, `SessionsPath`, `Write`; `JsonSessionStore`'s write, temp-file and retention code; `TryReadFile`, used by retention to name a file's assemblies | Keep. |
 
@@ -88,13 +91,13 @@ A pure helper deleted here can come back from git history when a spec needs it, 
 | Item | Verdict |
 |---|---|
 | `.editorconfig`: the `[src/Xping.Core/Triage/**.cs]` section (`CA1812` off) and its comment | Delete. |
-| `tests/Xping.Core.Tests/Triage/` (16 files, 413 tests, with `TestSessionFactory`, `EvidenceSamples`, `Calibration`) | Delete. |
+| `tests/Xping.Core.Tests/Triage/` (16 files, 413 test methods, with `TestSessionFactory`, `EvidenceSamples`, `Calibration`) | Delete. |
 | `tests/Xping.Core.Tests/Statistics/`: `BenjaminiHochbergTests`, `FalseDiscoveryRateTests`, `BrunnerMunzelTests`, `HodgesLehmannTests`, `FisherExactTests`, `KendallTauTests`, `CochranArmitageTests`, `NormalTailTests`, `EvidenceLevelResolverTests` | Delete. |
 | `WilsonIntervalTests`, `QuantileTests`, `RobustDispersionTests` | Keep. Namespace `Xping.Core.Tests.Triage` → `Xping.Core.Tests.Statistics`; drop the `using Xping.Core.Triage`; delete the `DifferenceBoundNearestZero` and `NearestRank` cases; reword comments that name providers (§4.3). |
 | `tests/Xping.Cli.Tests/Hosting/ServiceCollectionExtensionsTests` | Keep `EveryRegisteredServiceCanBeBuilt`; drop the `IFindingProvider` count assertion and its using. |
 | `tests/Xping.Cli.Tests/Services/LocalSessionStoreFactoryTests.cs` | Delete. |
-| `tests/Xping.Session.Tests/Store/`: tests of the deleted members (`ReadRecent*`, `ReadEach*`, `Summarize*`, `Delete*`, `SessionAssembliesTests`' `Covers`/`Project`/`Excluding` cases, `LocalStoreReviewFixesTests.AMalformedSessionDoesNotBreakDelete`, `LocalStorePerformanceTests.ReadingAFullWindowIsFastEnoughForTheCli`, `LocalStoreOptionsTests.DefaultsCoverTheReportsDefaultWindow` and `SummaryTypesRejectNullArguments`) | Delete. |
-| Store tests that only *observe* a write or retention through `ReadRecent` (`JsonSessionStoreTests`' write and retention cases, `RetentionBySizeSparesEveryAssemblysReportWindowFirst`) | Keep the behaviour, change the observation: a test-only `StoredSessions.Read(store)` lists `SessionsPath` by `SessionFileName.SearchPattern`, newest name first, and parses each file with `SessionDocument`. The size-pass test is renamed `RetentionBySizeSparesEveryAssemblysNewestRunsFirst` and uses the constant through `InternalsVisibleTo`. |
+| `tests/Xping.Session.Tests/Store/`: every test whose subject is a deleted member, by behaviour, not by name prefix: unscoped and scoped reads, read ordering and narrowing, unreadable-file counting by a read, summaries, delete and clear (scoped or not), rewrites of a mixed run after a scoped delete. In `JsonSessionStoreTests` that is `WriteThenReadPreservesEverythingAnalysisNeeds`, `ReadRecent*`, `ReadEach*`, `Summarize*`, `Delete*`, `UnreadableFilesAreSkippedAndCounted`, `SessionsWithoutExecutionsAreSkippedButNotCountedAsUnreadable`, `ClearingEverythingRemovesTempFilesAndCountsOnlyRuns`, `AScopedDeleteLeavesAFileItOnlyPartlyReadWhole`, `AScopedClearLeavesTempFiles`, `ScopedReadSkipsAnotherAssemblysFileWithoutOpeningIt`, `ARunCoveringSeveralAssembliesIsARunOfEachOfThem`, `AScopedReadNarrowsAMixedRunToTheRequestedAssembly`, `AMixedRunCostsOneSlotOfTheRequestedMaximum`, `ScopedReadingIsUnaffectedByWhichAssemblyRanFirst`, `AStrippedRunKeepsItsIdentityAndStaysReadable`, `ARewriteNeverLeavesTheStoreWithoutTheRunItIsReplacing`, `ARunThatNamedNoAssemblyIsUnreachableByAnyScope`, `ReadingBeforeAnythingIsWrittenYieldsAnEmptyResult`. Elsewhere: `SessionAssembliesTests`' `Covers`/`Project`/`Excluding`/filter cases, `LocalStoreReviewFixesTests.AMalformedSessionDoesNotBreakDelete`, `LocalStorePerformanceTests.ReadingAFullWindowIsFastEnoughForTheCli`, `LocalStoreOptionsTests.DefaultsCoverTheReportsDefaultWindow` and `SummaryTypesRejectNullArguments`. | Delete. |
+| Write and retention tests that only *observe* the store through `ReadRecent` (the `Retention*` cases, the path-resolution cases, `AnUndatedSessionIsNotTheFirstRunRetentionRemoves`, `AStaleTempFileFromAnEarlierCrashDoesNotBlockAWriteOrCountAsARun`, `WriteNamesTheFileAfterTheAssembliesItsExecutionsCover`) | Keep the behaviour, change the observation: a test-only `StoredSessions.Read(store, assembly = null)` lists `SessionsPath` by `SessionFileName.SearchPattern`, newest name first, parses each file with `SessionDocument`, and with an assembly keeps the files whose `SessionAssemblies.Of` contains it (so per-assembly retention counts stay checked). `RetentionCountsRunsPerAssembly` and the size-pass test, renamed `RetentionBySizeSparesEveryAssemblysNewestRunsFirst`, read `StoreRetention.SparedRunsPerAssembly` instead of `ReportWindow.DefaultRuns`. |
 
 ## 4. Code changes
 
@@ -108,7 +111,7 @@ One feature branch, two phases (§10), each green: `Xping.Core` and `Xping.Cli` 
 
 ### 4.3 Remarks in kept files
 
-The kept statistics remarks justify themselves by the pilot ("every rate a provider computes", "the duration provider reads three quantiles", "the report says a rate is at least…", "`LocalAnalysisConstants`", "`ImpactScorer`"). Reword each to the property it states, without naming a caller: a reader of Spec 025's code shouldn't look for providers. Where a remark's only point was a pilot caller (`Quantile.NearestRank`'s lower-middle preference, `WilsonInterval`'s ranking argument), it goes with the member or is cut to the property. No behaviour changes: the kept tests pass unchanged apart from §3.5.
+The kept statistics remarks justify themselves by the pilot ("every rate a provider computes", "the duration provider reads three quantiles", "the report says a rate is at least…", "`LocalAnalysisConstants`", "`ImpactScorer`"). Reword each to the property it states, without naming a caller: a reader of Spec 025's code shouldn't look for providers. `UpperBound`'s remark ("exists to feed `DifferenceBoundNearestZero`") becomes the bound's own definition. Where a remark's only point was a pilot caller (`Quantile.NearestRank`'s lower-middle preference, `WilsonInterval`'s ranking argument), it goes with the member or is cut to the property. No behaviour changes: the kept tests pass unchanged apart from §3.5.
 
 ## 5. Tests
 
@@ -127,18 +130,20 @@ Nothing new beyond `StoredSessions` (§3.5). Done when:
 | Delete the store's reads here, or in Spec 061 or 062? | Here. They exist for `Triage` and the purged commands, and Spec 022 already chose not to use them. Leaving them makes Spec 061 decide the public surface of code nobody calls. |
 | Retention behaviour | Unchanged. The size pass still spares each assembly's newest 20 runs first; only the name stops pointing at a report that no longer exists. Whether the SDK store needs that rule is Spec 061's question, not a deletion's. |
 | Where `XPING_LOCAL_STORE` is named | `LocalSessionStore.StoreVariable` in `Xping.Session`: the SDK writes where it points and the CLI reads from there, so one definition for both. |
-| Determinism test the breakdown asked for | Met by Spec 004's `AssertDeterministic` over XP005 (Spec 032 §14). The migration plan's "re-add one when XP005 defines its output" is closed by that. |
+| Determinism test the breakdown asked for | Comes with XP005's implementation: Spec 032 §14 runs Spec 004's `AssertDeterministic` over it. The engine had none to lose (migration plan). |
 
 ## 7. Risks
 
 - **A deleted helper is wanted later** (a two-sample duration test for XP002, an FDR pass over many XP005 findings). Cheap to restore from history; the tests come with it.
-- **An unbuilt spec still names a deleted member.** Checked: only Spec 022 (`LocalSessionStoreFactory.StoreVariable`, updated here) and Spec 020 (`ShortNames`, updated here).
+- **An unbuilt spec still names a deleted member.** Checked: Spec 022 and its breakdown entry (`LocalSessionStoreFactory`), Spec 020 (`ShortNames`) and the `sdk-on-xping-session` follow-up (`ReadRecent`, the read budget), all updated here (§8).
 
 ## 8. Conflicts found while writing this spec
 
 - **Breakdown title and purpose.** "Repurpose the Triage Engine for XP005" no longer matches its scope (delete all). Renamed "Retire the Pilot Triage Engine"; scope widened to the store reads and the CLI factory that only the pilot used.
 - **Spec 022 §3** named `LocalSessionStoreFactory.StoreVariable`; now `LocalSessionStore.StoreVariable`. §9's note on the old reads now says this spec deletes them.
 - **Spec 020 §17** named `ShortNames` as a splitter that shows fragments in reports; it is deleted, so only `IdentityKeys.ClassOf` remains as the example.
+- **Spec 022's breakdown entry** named `LocalSessionStoreFactory` as a starting point; now `LocalSessionStore.StoreVariable`.
+- **Follow-up `sdk-on-xping-session.md`** recommended `ReadRecent(n)` in the SDK's public facade and kept every `LocalStorePerformanceTests` budget. The SDK only writes: the facade is `Create` and `Write`, and the budgets kept are the write budgets.
 - **Spec 081 §16** left the `Repro` model to this spec: deleted (§3.1).
 - **Migration plan** rows for `Report/Scoring` (statistics "for XP002 verdicts, XP005, baselines"), `Report/{Providers,…}`, the dropped-tests note and the `CA1812` exception describe the interim state; each now points here.
 
@@ -150,7 +155,7 @@ None that block. One for the record:
 
 ## 10. Implementation phases
 
-Feature branch `feat/spec-060-retire-triage-engine`.
+Feature branch `feat/spec-060-retire-triage-engine` (the spec itself was written on a separate docs branch).
 
 | Phase | Branch | Content | Done when |
 |---|---|---|---|
