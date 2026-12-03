@@ -328,7 +328,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 | `Xping.Core/Facts` | `IIdentityScanner`, `SourceFile`, `IdentityScan`, `IdentityScanEntry` (§9.3); `FactsCanonicalForm` orders tests by span end after `name` (§8.4). |
 | `Xping.Core/Changes` | `TestFiles` (§9.2). |
 | `Xping.Core/Diagnostics`, `docs/reference/diagnostics.md` | XPD026, XPD027. |
-| `Xping.Session/Identity` | `FingerprintEntry.Fingerprint` nullable; `FingerprintLookup` docs (an entry without a fingerprint still counts for ambiguity); `FingerprintMarkers.Resolve(IEnumerable<string?> natives, IEnumerable<string?> comments)`. |
+| `Xping.Session/Identity` | `FingerprintEntry.Fingerprint` nullable; `FingerprintLookup` docs (an entry without a fingerprint still counts for ambiguity); `FingerprintMarkers.Resolve(IEnumerable<string?> natives, IEnumerable<string?> comments)`; `TestNames.BuildType` writes a class's name the way `Build` writes a method's type part, for run names and `concreteClasses`. |
 | `Xping.Evidence/ResultIdentities` | No logic change: an entry with a null fingerprint already sets the declaring name and no fingerprint. Test added. |
 | `samples/discovery/`, `samples/README.md` | §11.2. |
 | `samples/facts/` | Corrections from §11.3, if any. |

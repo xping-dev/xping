@@ -1,0 +1,29 @@
+{
+  "frameworks": [
+    {
+      "name": "xunit",
+      "tests": [
+        "Fact", "Theory",
+        "SkippableFact", "SkippableTheory",
+        "RetryFact", "RetryTheory",
+        "StaFact", "StaTheory", "WpfFact", "WpfTheory", "UIFact", "UITheory",
+        "CulturedFact", "CulturedTheory"
+      ],
+      "classMarkers": [],
+      "classMarkerRequired": false
+    },
+    {
+      "name": "nunit",
+      "tests": ["Test", "TestCase", "TestCaseSource", "Theory", "Combinatorial", "Pairwise", "Sequential"],
+      "classMarkers": ["TestFixture"],
+      "classMarkerRequired": false
+    },
+    {
+      "name": "mstest",
+      "tests": ["TestMethod", "DataTestMethod", "STATestMethod", "UITestMethod"],
+      "classMarkers": ["TestClass", "STATestClass"],
+      "classMarkerRequired": true
+    }
+  ],
+  "nunitSignals": ["TestFixture", "TestCase", "TestCaseSource", "SetUp", "OneTimeSetUp", "Datapoint", "DatapointSource", "Values"]
+}

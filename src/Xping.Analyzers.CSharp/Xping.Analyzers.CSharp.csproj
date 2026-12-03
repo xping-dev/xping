@@ -6,6 +6,20 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Xping.Core\Xping.Core.csproj" />
+    <ProjectReference Include="..\Xping.Session\Xping.Session.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Syntax trees only, no compilation (Spec 012 §1); version chosen by Spec 009. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="TestAttributes.json" LogicalName="Xping.Analyzers.CSharp.TestAttributes.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xping.Analyzers.CSharp.Tests" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,251 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.Cultured",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.Cultured",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.CulturedData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.CulturedData",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.GlobalSuffixedFact",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.GlobalSuffixedFact",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.PlainFact",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.PlainFact",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.PlainTheory",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.PlainTheory",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.QualifiedFact",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.QualifiedFact",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.Retry",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.Retry",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.RetryData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.RetryData",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.Skippable",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.Skippable",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.SkippableData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.SkippableData",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.Sta",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.Sta",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.StaData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.StaData",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.SuffixedFact",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.SuffixedFact",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.UI",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.UI",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.UIData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.UIData",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.Wpf",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.Wpf",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.XUnit.AttributeTests.WpfData",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.XUnit.AttributeTests.WpfData",
+      "parameterized": true
+    }
+  ],
+  "files": [
+    {
+      "path": "AttributeTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.PlainFact",
+          "line": 7,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.PlainTheory",
+          "line": 10,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.QualifiedFact",
+          "line": 14,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.GlobalSuffixedFact",
+          "line": 17,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.SuffixedFact",
+          "line": 20,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.Skippable",
+          "line": 23,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.SkippableData",
+          "line": 26,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.Retry",
+          "line": 30,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.RetryData",
+          "line": 33,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.Sta",
+          "line": 37,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.StaData",
+          "line": 40,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.Wpf",
+          "line": 44,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.WpfData",
+          "line": 47,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.UI",
+          "line": 51,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.UIData",
+          "line": 54,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.Cultured",
+          "line": 58,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.XUnit.AttributeTests.CulturedData",
+          "line": 61,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

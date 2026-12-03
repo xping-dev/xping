@@ -1,0 +1,157 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.NativeAndCommentDisagree",
+      "fingerprint": "fp-native",
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NativeAndCommentDisagree",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToAComment",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToAComment",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToALiteral",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToALiteral",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.SameCommentTwice",
+      "fingerprint": "fp-same-comment",
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.SameCommentTwice",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.SameValueInBoth",
+      "fingerprint": "fp-same",
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.SameValueInBoth",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.TwoCommentsDisagree",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.TwoCommentsDisagree",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Conflicts.ConflictTests.TwoNativesDisagree",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Conflicts.ConflictTests.TwoNativesDisagree",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "ConflictTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NativeAndCommentDisagree",
+          "line": 13,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-native",
+          "markers": [
+            "fp-native",
+            "fp-comment"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.TwoCommentsDisagree",
+          "line": 19,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": [
+            "fp-one",
+            "fp-two"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.TwoNativesDisagree",
+          "line": 23,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": [
+            "fp-a",
+            "fp-b",
+            "fp-a"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToAComment",
+          "line": 29,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": [
+            "fp-comment"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.NonLiteralNextToALiteral",
+          "line": 33,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": [
+            "fp-literal"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.SameValueInBoth",
+          "line": 39,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-same",
+          "markers": [
+            "fp-same",
+            "fp-same"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Conflicts.ConflictTests.SameCommentTwice",
+          "line": 45,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-same-comment",
+          "markers": [
+            "fp-same-comment",
+            "fp-same-comment"
+          ]
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD007",
+      "file": "ConflictTests.cs",
+      "line": 13
+    },
+    {
+      "code": "XPD007",
+      "file": "ConflictTests.cs",
+      "line": 19
+    },
+    {
+      "code": "XPD007",
+      "file": "ConflictTests.cs",
+      "line": 23
+    },
+    {
+      "code": "XPD026",
+      "file": "ConflictTests.cs",
+      "line": 29
+    },
+    {
+      "code": "XPD026",
+      "file": "ConflictTests.cs",
+      "line": 33
+    }
+  ]
+}

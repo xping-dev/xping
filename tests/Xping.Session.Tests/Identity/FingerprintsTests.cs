@@ -26,7 +26,7 @@ public sealed class FingerprintsTests
     public void NonGuidFingerprintsAreReadAndJoinedLikeGuids(string fingerprint)
     {
         Assert.Equal(fingerprint, FingerprintMarkers.ParseComment("// xping:fp " + fingerprint));
-        Assert.Equal(fingerprint, FingerprintMarkers.Resolve(fingerprint, []).Fingerprint);
+        Assert.Equal(fingerprint, FingerprintMarkers.Resolve([fingerprint], []).Fingerprint);
 
         TestIdentity before = new TestIdentityBuilder().WithFullyQualifiedName("A.B").WithFingerprint(fingerprint).Build();
         TestIdentity after = new TestIdentityBuilder().WithFullyQualifiedName("C.D").WithFingerprint(fingerprint).Build();
@@ -57,7 +57,7 @@ public sealed class FingerprintsTests
         Assert.Null(Fingerprints.Normalize(fingerprint));
         Assert.Null(identity.Fingerprint);
         Assert.Equal(IdentityKeyKind.Fqn, identity.KeyKind);
-        Assert.Null(FingerprintMarkers.Resolve(fingerprint, [fingerprint]).Fingerprint);
+        Assert.Null(FingerprintMarkers.Resolve([fingerprint], [fingerprint]).Fingerprint);
     }
 
     [Fact]
@@ -112,24 +112,31 @@ public sealed class FingerprintsTests
     [Fact]
     public void TheNativeMarkerWinsOverAComment()
     {
-        Assert.Equal(new FingerprintResolution("native", Conflict: true), FingerprintMarkers.Resolve("native", ["comment"]));
-        Assert.Equal(new FingerprintResolution("native", Conflict: false), FingerprintMarkers.Resolve(" native ", []));
-        Assert.Equal(new FingerprintResolution("comment", Conflict: false), FingerprintMarkers.Resolve(null, ["comment"]));
+        Assert.Equal(new FingerprintResolution("native", Conflict: true), FingerprintMarkers.Resolve(["native"], ["comment"]));
+        Assert.Equal(new FingerprintResolution("native", Conflict: false), FingerprintMarkers.Resolve([" native "], []));
+        Assert.Equal(new FingerprintResolution("comment", Conflict: false), FingerprintMarkers.Resolve([], ["comment"]));
     }
 
     [Fact]
     public void DisagreeingMarkersAreAConflict()
     {
-        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve(null, ["a", "b"]));
-        Assert.Equal(new FingerprintResolution("n", Conflict: true), FingerprintMarkers.Resolve("n", ["n", "b"]));
-        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve(null, ["a", "A"]));
+        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve([], ["a", "b"]));
+        Assert.Equal(new FingerprintResolution("n", Conflict: true), FingerprintMarkers.Resolve(["n"], ["n", "b"]));
+        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve([], ["a", "A"]));
+    }
+
+    [Fact]
+    public void TwoDisagreeingNativeMarkersAreAConflict()
+    {
+        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve(["a", "b"], []));
+        Assert.Equal(new FingerprintResolution(null, Conflict: true), FingerprintMarkers.Resolve(["a", "b"], ["a"]));
     }
 
     [Fact]
     public void TheSameValueTwiceIsNotAConflict()
     {
-        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve("a", ["a", " a"]));
-        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve(null, ["a", "a "]));
-        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve(null, ["a", null, ""]));
+        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve(["a", "a "], ["a", " a"]));
+        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve([], ["a", "a "]));
+        Assert.Equal(new FingerprintResolution("a", Conflict: false), FingerprintMarkers.Resolve([null, ""], ["a", null, ""]));
     }
 }

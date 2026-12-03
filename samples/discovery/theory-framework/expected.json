@@ -1,0 +1,135 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.Theories.ByAliasUsing.IsNUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.ByAliasUsing.IsNUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.ByAttribute.IsNUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.ByAttribute.IsNUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.ByQualifier.BareIsXUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.ByQualifier.BareIsXUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.ByQualifier.IsNUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.ByQualifier.IsNUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.ByUsing.IsNUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.ByUsing.IsNUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.XUnitTheories.AlsoXUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.XUnitTheories.AlsoXUnit",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Theories.XUnitTheories.IsXUnit",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Theories.XUnitTheories.IsXUnit",
+      "parameterized": true
+    }
+  ],
+  "files": [
+    {
+      "path": "ByAliasUsing.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Theories.ByAliasUsing.IsNUnit",
+          "line": 7,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "ByAttribute.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Theories.ByAttribute.IsNUnit",
+          "line": 8,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "ByQualifier.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Theories.ByQualifier.IsNUnit",
+          "line": 5,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Theories.ByQualifier.BareIsXUnit",
+          "line": 9,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "ByUsing.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Theories.ByUsing.IsNUnit",
+          "line": 7,
+          "framework": "nunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "XUnit.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Theories.XUnitTheories.IsXUnit",
+          "line": 7,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Theories.XUnitTheories.AlsoXUnit",
+          "line": 12,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

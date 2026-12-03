@@ -1,0 +1,524 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Xping.Core.Diagnostics;
+using Xping.Session.Identity;
+using Diagnostic = Xping.Core.Diagnostics.Diagnostic;
+
+namespace Xping.Analyzers.CSharp;
+
+/// <summary>
+/// The per-file step every C# reader shares (Spec 012 §4–§6, §9.7): parses one file under P4,
+/// finds its test declarations with their names, frameworks and fingerprints, and its class models
+/// for inheritance. Syntax only, no compilation.
+/// </summary>
+public static class CSharpTestDiscovery
+{
+    /// <summary>Discovers the tests of one file.</summary>
+    /// <param name="path">The repo-relative path, used in diagnostics.</param>
+    /// <param name="text">The file's text.</param>
+    /// <param name="cancellationToken">Cancels the parse.</param>
+    /// <returns>The tests, or a file marked unparsed when either tree has a syntax error (§3.1).</returns>
+    public static FileDiscovery Discover(string path, string text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(text);
+
+        ParsedSource parsed = CSharpParser.Parse(text, cancellationToken);
+        if (parsed.HasErrors)
+        {
+            // A recovered tree can put a method in the wrong class; its class names still block
+            // a lookup that would otherwise look unique (§7.3).
+            Walk blockers = new(path, parsed.First, nunitSignal: false, blocker: true, cancellationToken);
+            return new FileDiscovery(path, parsed: false, [], [], blockers.Classes);
+        }
+
+        bool nunit = parsed.Trees.Any(t => HasNUnitSignal(t, cancellationToken));
+
+        // Facts come from the second tree when it has the test, so walk it first and keep the
+        // first tree's tests only where the second has none at the same identifier (§3.2).
+        Dictionary<int, ClassModel> classes = [];
+        Dictionary<int, HashSet<string>> methodNames = [];
+        Dictionary<int, PendingTest> tests = [];
+        foreach (SyntaxTree tree in parsed.Trees)
+        {
+            Walk walk = new(path, tree, nunit, blocker: false, cancellationToken);
+            foreach (ClassModel model in walk.Classes)
+            {
+                classes.TryAdd(model.Position, model);
+                if (!methodNames.TryGetValue(model.Position, out HashSet<string>? names))
+                    methodNames[model.Position] = names = new HashSet<string>(StringComparer.Ordinal);
+                names.UnionWith(model.MethodNames);
+            }
+
+            foreach (PendingTest test in walk.Tests)
+                tests.TryAdd(test.Position, test);
+        }
+
+        Dictionary<int, ClassModel> merged = classes.ToDictionary(
+            c => c.Key,
+            c => WithMethodNames(c.Value, methodNames[c.Key]));
+
+        List<DiscoveredTest> found = [.. tests.Values
+            .Select(t => t.Build(merged[t.ClassPosition]))
+            .OrderBy(t => t.Declaration.SpanStart)
+            .ThenBy(t => t.Position)];
+
+        return new FileDiscovery(
+            path,
+            parsed: true,
+            found,
+            [.. found.SelectMany(t => Diagnostics(path, t))],
+            [.. merged.Values.OrderBy(c => c.Position)]);
+    }
+
+    private static ClassModel WithMethodNames(ClassModel model, HashSet<string> names) => new()
+    {
+        Path = model.Path,
+        Position = model.Position,
+        FullName = model.FullName,
+        Key = model.Key,
+        ContainingTypeKeys = model.ContainingTypeKeys,
+        Namespaces = model.Namespaces,
+        FileUsings = model.FileUsings,
+        IsAbstract = model.IsAbstract,
+        IsPartial = model.IsPartial,
+        Attributes = model.Attributes,
+        Base = model.Base,
+        MethodNames = names,
+        IsBlocker = model.IsBlocker,
+    };
+
+    private static IEnumerable<Diagnostic> Diagnostics(string path, DiscoveredTest test)
+    {
+        if (test.FingerprintNotLiteral)
+        {
+            yield return DiagnosticCodes.Create(
+                DiagnosticCodes.FingerprintNotLiteral,
+                $"The fingerprint attribute of {test.DeclaringName} has no plain string literal as its first argument, so the test has no fingerprint.",
+                path,
+                test.Line);
+        }
+
+        if (test.FingerprintConflict)
+        {
+            StringBuilder message = new();
+            message.Append("The fingerprint markers of ").Append(test.DeclaringName).Append(" disagree (");
+            List<string> values = [.. test.Markers.Distinct(StringComparer.Ordinal)];
+            for (int i = 0; i < values.Count; i++)
+            {
+                if (i > 0)
+                    message.Append(", ");
+                QuotedText.Append(message, values[i], '"');
+            }
+
+            message.Append(')');
+            if (test.Fingerprint is null)
+            {
+                message.Append("; the test has no fingerprint.");
+            }
+            else
+            {
+                message.Append("; keeping ");
+                QuotedText.Append(message, test.Fingerprint, '"');
+                message.Append('.');
+            }
+
+            yield return DiagnosticCodes.Create(DiagnosticCodes.FingerprintConflict, message.ToString(), path, test.Line);
+        }
+    }
+
+    // §4.3: a using of NUnit.Framework in any form, or an NUnit-only attribute anywhere in the file.
+    private static bool HasNUnitSignal(SyntaxTree tree, CancellationToken cancellationToken)
+    {
+        foreach (SyntaxNode node in tree.GetRoot(cancellationToken).DescendantNodes())
+        {
+            switch (node)
+            {
+                case UsingDirectiveSyntax { NamespaceOrType: { } target } when TypeName.From(target) is { } name
+                    && name.Segments.Count >= 2
+                    && name.Segments[0] == "NUnit"
+                    && name.Segments[1] == "Framework":
+                case AttributeSyntax attribute when TestAttributes.IsNUnitSignal(TestAttributes.NameOf(attribute.Name)):
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    // One tree's classes and tests.
+    private sealed class Walk
+    {
+        private readonly string _path;
+        private readonly SyntaxTree _tree;
+        private readonly bool _nunit;
+        private readonly bool _blocker;
+        private readonly UsingScope _fileUsings;
+
+        public Walk(string path, SyntaxTree tree, bool nunitSignal, bool blocker, CancellationToken cancellationToken)
+        {
+            _path = path;
+            _tree = tree;
+            _nunit = nunitSignal;
+            _blocker = blocker;
+            CompilationUnitSyntax root = (CompilationUnitSyntax)tree.GetRoot(cancellationToken);
+            _fileUsings = Usings(root.Usings);
+            Members(root.Members, [], [], [], cancellationToken);
+        }
+
+        public List<ClassModel> Classes { get; } = [];
+
+        public List<PendingTest> Tests { get; } = [];
+
+        private void Members(
+            SyntaxList<MemberDeclarationSyntax> members,
+            List<NamespaceScope> namespaces,
+            List<ContainingType> types,
+            List<string> typeKeys,
+            CancellationToken cancellationToken)
+        {
+            foreach (MemberDeclarationSyntax member in members)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                switch (member)
+                {
+                    case BaseNamespaceDeclarationSyntax ns when TypeName.From(ns.Name) is { Global: false } name:
+                        {
+                            int parent = namespaces.Count == 0 ? 0 : namespaces[^1].Segments.Count;
+                            List<string> segments = [.. namespaces.Count == 0 ? [] : namespaces[^1].Segments, .. name.Segments];
+                            List<NamespaceScope> inner = [.. namespaces, new NamespaceScope(segments, parent, Usings(ns.Usings))];
+                            Members(ns.Members, inner, types, typeKeys, cancellationToken);
+                            break;
+                        }
+
+                    case TypeDeclarationSyntax type:
+                        Type(type, namespaces, types, typeKeys, cancellationToken);
+                        break;
+                }
+            }
+        }
+
+        private void Type(
+            TypeDeclarationSyntax type,
+            List<NamespaceScope> namespaces,
+            List<ContainingType> types,
+            List<string> typeKeys,
+            CancellationToken cancellationToken)
+        {
+            int arity = type.TypeParameterList?.Parameters.Count ?? 0;
+            string segment = TypeName.Segment(type.Identifier.ValueText, arity);
+            List<ContainingType> innerTypes = [.. types, new ContainingType(type.Identifier.ValueText, arity)];
+            string prefix = namespaces.Count == 0 ? string.Empty : string.Join('.', namespaces[^1].Segments) + ".";
+            string key = typeKeys.Count == 0 ? prefix + segment : typeKeys[^1] + "." + segment;
+            List<string> innerKeys = [.. typeKeys, key];
+
+            bool isClass = type is ClassDeclarationSyntax
+                || (type is RecordDeclarationSyntax record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword));
+            if (isClass)
+            {
+                List<string> namespaceNames = namespaces.Count == 0 ? [] : [.. namespaces[^1].Segments];
+                Classes.Add(new ClassModel
+                {
+                    Path = _path,
+                    Position = type.Identifier.SpanStart,
+                    FullName = TestNames.BuildType(namespaceNames, innerTypes),
+                    Key = key,
+                    ContainingTypeKeys = typeKeys,
+                    Namespaces = namespaces,
+                    FileUsings = _fileUsings,
+                    IsAbstract = type.Modifiers.Any(SyntaxKind.AbstractKeyword),
+                    IsPartial = type.Modifiers.Any(SyntaxKind.PartialKeyword),
+                    Attributes = new HashSet<string>(
+                        type.AttributeLists.SelectMany(l => l.Attributes).Select(a => TestAttributes.NameOf(a.Name)),
+                        StringComparer.Ordinal),
+                    Base = type.BaseList?.Types.FirstOrDefault() is { } first ? TypeName.From(first.Type) : null,
+                    MethodNames = new HashSet<string>(
+                        type.Members.OfType<MethodDeclarationSyntax>().Select(m => m.Identifier.ValueText),
+                        StringComparer.Ordinal),
+                    IsBlocker = _blocker,
+                });
+
+                if (!_blocker)
+                {
+                    foreach (MethodDeclarationSyntax method in type.Members.OfType<MethodDeclarationSyntax>())
+                    {
+                        if (Test(method, namespaceNames, innerTypes, type.Identifier.SpanStart) is { } test)
+                            Tests.Add(test);
+                    }
+                }
+            }
+
+            foreach (TypeDeclarationSyntax nested in type.Members.OfType<TypeDeclarationSyntax>())
+                Type(nested, namespaces, innerTypes, innerKeys, cancellationToken);
+        }
+
+        private PendingTest? Test(MethodDeclarationSyntax method, List<string> namespaces, List<ContainingType> types, int classPosition)
+        {
+            List<AttributeSyntax> attributes = [.. method.AttributeLists
+                .Where(l => l.Target is null || l.Target.Identifier.IsKind(SyntaxKind.MethodKeyword))
+                .SelectMany(l => l.Attributes)];
+
+            string? framework = null;
+            foreach (AttributeSyntax attribute in attributes)
+            {
+                string name = TestAttributes.NameOf(attribute.Name);
+                IReadOnlyList<Framework> frameworks = TestAttributes.FrameworksOf(name);
+                if (frameworks.Count == 0)
+                    continue;
+
+                framework = !TestAttributes.IsShared(name) ? frameworks[0].Name
+                    : _nunit || TestAttributes.QualifierOf(attribute.Name) is ["NUnit", ..] ? TestAttributes.NUnit
+                    : TestAttributes.XUnit;
+                break;
+            }
+
+            if (framework is null)
+                return null;
+
+            List<string> natives = [];
+            bool notLiteral = false;
+            foreach (AttributeSyntax attribute in attributes.Where(a => FingerprintAttributes.IsMatch(TestAttributes.SimpleNameOf(a.Name))))
+            {
+                if (PlainLiteral(attribute) is { } value)
+                {
+                    if (Fingerprints.Normalize(value) is { } normalized)
+                        natives.Add(normalized);
+                }
+                else
+                {
+                    notLiteral = true;
+                }
+            }
+
+            List<SyntaxTrivia> comments = [];
+            foreach (AttributeListSyntax list in method.AttributeLists)
+                AttachedComments(list.OpenBracketToken, comments);
+            AttachedComments(method.Modifiers.Count > 0 ? method.Modifiers[0] : method.ReturnType.GetFirstToken(), comments);
+            List<string> commentValues = [.. comments
+                .Select(c => FingerprintMarkers.ParseComment(c.ToString()))
+                .OfType<string>()];
+
+            // §6.1: a non-literal native marker is read by the SDK at run time, so any value read
+            // here could key the test differently; no fingerprint is safe, a second one is not.
+            FingerprintResolution resolution = notLiteral
+                ? new FingerprintResolution(null, Conflict: false)
+                : FingerprintMarkers.Resolve(natives, commentValues);
+
+            return new PendingTest(
+                method.Identifier.SpanStart,
+                classPosition,
+                TestNames.Build(namespaces, types, method.Identifier.ValueText),
+                method.Identifier.ValueText,
+                framework,
+                method.ParameterList.Parameters.Count > 0,
+                resolution,
+                notLiteral,
+                [.. natives, .. commentValues],
+                _tree.GetLineSpan(method.Span).StartLinePosition.Line + 1,
+                method,
+                comments);
+        }
+
+        private static UsingScope Usings(SyntaxList<UsingDirectiveSyntax> usings)
+        {
+            Dictionary<string, TypeName> aliases = new(StringComparer.Ordinal);
+            List<string> namespaces = [];
+
+            // global using directives apply to every file of the project: step 4, not this scope.
+            foreach (UsingDirectiveSyntax directive in usings.Where(u => !u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)))
+            {
+                if (directive.NamespaceOrType is not { } target || TypeName.From(target) is not { } name)
+                    continue;
+                if (directive.Alias is { } alias)
+                    aliases.TryAdd(alias.Name.Identifier.ValueText, name);
+                else if (!directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+                    namespaces.Add(name.Key);
+            }
+
+            return new UsingScope(aliases, namespaces);
+        }
+    }
+
+    // §6.1: the first positional argument, a single-line string literal whose value is its text
+    // between the quotes, so `git grep -F` finds the value in the file.
+    private static string? PlainLiteral(AttributeSyntax attribute)
+    {
+        if (attribute.ArgumentList?.Arguments.FirstOrDefault() is not { NameEquals: null, NameColon: null } argument
+            || argument.Expression is not LiteralExpressionSyntax literal
+            || !literal.IsKind(SyntaxKind.StringLiteralExpression))
+        {
+            return null;
+        }
+
+        SyntaxToken token = literal.Token;
+        string text = token.Text;
+        if (token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken))
+            return token.ValueText;
+        if (!token.IsKind(SyntaxKind.StringLiteralToken))
+            return null;
+
+        bool verbatim = text.StartsWith('@');
+        string content = verbatim ? text[2..^1] : text[1..^1];
+        bool escaped = verbatim ? content.Contains("\"\"", StringComparison.Ordinal) : content.Contains('\\', StringComparison.Ordinal);
+        bool multiLine = content.Contains('\n', StringComparison.Ordinal) || content.Contains('\r', StringComparison.Ordinal);
+        return escaped || multiLine ? null : content;
+    }
+
+    // §6.2: walks back from the token over single-line comments and whitespace; stops at a blank
+    // line, a block comment, a directive, disabled text or the start of the trivia.
+    // TODO(spec): Spec 015 §10.2 — also stop at the last line of a member parsed out of a comment run.
+    private static void AttachedComments(SyntaxToken token, List<SyntaxTrivia> into)
+    {
+        SyntaxTriviaList trivia = token.LeadingTrivia;
+        List<SyntaxTrivia> found = [];
+
+        // The token's own line has content: the token.
+        bool lineHasContent = true;
+        for (int i = trivia.Count - 1; i >= 0; i--)
+        {
+            SyntaxTrivia t = trivia[i];
+            if (t.IsKind(SyntaxKind.WhitespaceTrivia))
+                continue;
+
+            if (t.IsKind(SyntaxKind.EndOfLineTrivia))
+            {
+                if (!lineHasContent)
+                    break;
+                lineHasContent = false;
+                continue;
+            }
+
+            if (!t.IsKind(SyntaxKind.SingleLineCommentTrivia) && !t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia))
+                break;
+
+            found.Add(t);
+            lineHasContent = true;
+        }
+
+        found.Reverse();
+        into.AddRange(found);
+    }
+
+    private sealed record PendingTest(
+        int Position,
+        int ClassPosition,
+        string DeclaringName,
+        string MethodName,
+        string Framework,
+        bool Parameterized,
+        FingerprintResolution Resolution,
+        bool NotLiteral,
+        IReadOnlyList<string> Markers,
+        int Line,
+        MethodDeclarationSyntax Declaration,
+        IReadOnlyList<SyntaxTrivia> AttachedComments)
+    {
+        public DiscoveredTest Build(ClassModel declaringClass) => new()
+        {
+            DeclaringName = DeclaringName,
+            MethodName = MethodName,
+            Framework = Framework,
+            Parameterized = Parameterized,
+            Fingerprint = Resolution.Fingerprint,
+            FingerprintConflict = Resolution.Conflict,
+            FingerprintNotLiteral = NotLiteral,
+            Markers = Markers,
+            Line = Line,
+            Position = Position,
+            Declaration = Declaration,
+            AttachedComments = AttachedComments,
+            DeclaringClass = declaringClass,
+        };
+    }
+}
+
+/// <summary>What <see cref="CSharpTestDiscovery.Discover"/> found in one file.</summary>
+public sealed class FileDiscovery
+{
+    internal FileDiscovery(
+        string path,
+        bool parsed,
+        IReadOnlyList<DiscoveredTest> tests,
+        IReadOnlyList<Diagnostic> diagnostics,
+        IReadOnlyList<ClassModel> classes)
+    {
+        Path = path;
+        Parsed = parsed;
+        Tests = tests;
+        Diagnostics = diagnostics;
+        Classes = classes;
+    }
+
+    /// <summary>The file's path, as given.</summary>
+    public string Path { get; }
+
+    /// <summary>
+    /// False when either tree has a syntax error (Spec 012 §3.1): the file has no tests, and its
+    /// side is <c>notAnalyzed</c>/<c>parseError</c>.
+    /// </summary>
+    public bool Parsed { get; }
+
+    /// <summary>The test declarations, in source order.</summary>
+    public IReadOnlyList<DiscoveredTest> Tests { get; }
+
+    /// <summary>
+    /// XPD026 and XPD007 for the tests, with their lines. Only the facts analyzer reports them, and
+    /// only for the new side (§6.4).
+    /// </summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; }
+
+    // The file's class models (§7.1); blockers when it has syntax errors (§7.3).
+    internal IReadOnlyList<ClassModel> Classes { get; }
+}
+
+/// <summary>One test declaration (Spec 012 §4.1).</summary>
+public sealed class DiscoveredTest
+{
+    /// <summary>The canonical name where the method is declared (§5).</summary>
+    public required string DeclaringName { get; init; }
+
+    /// <summary>The method's name, without <c>@</c> or type parameters.</summary>
+    public required string MethodName { get; init; }
+
+    /// <summary><c>xunit</c>, <c>nunit</c> or <c>mstest</c> (§4.3).</summary>
+    public required string Framework { get; init; }
+
+    /// <summary>Whether the method declares a parameter (§4.4).</summary>
+    public required bool Parameterized { get; init; }
+
+    /// <summary>The resolved fingerprint (§6.3); null when there is none, on a conflict, or with a non-literal native marker.</summary>
+    public required string? Fingerprint { get; init; }
+
+    /// <summary>Whether the markers disagreed (XPD007).</summary>
+    public required bool FingerprintConflict { get; init; }
+
+    /// <summary>Whether a native marker has no plain string literal (XPD026, §6.1).</summary>
+    public required bool FingerprintNotLiteral { get; init; }
+
+    /// <summary>
+    /// Every marker value read, native ones first, then comments top to bottom, normalized, those
+    /// of a conflict included (§9.7). A non-literal native marker has no value here.
+    /// </summary>
+    public required IReadOnlyList<string> Markers { get; init; }
+
+    /// <summary>The 1-based line the declaration starts on (its first attribute list).</summary>
+    public required int Line { get; init; }
+
+    // The identifier's position: one method in both trees has the same one (§3.2).
+    internal int Position { get; init; }
+
+    internal MethodDeclarationSyntax Declaration { get; init; } = null!;
+
+    // The attached comment block (§6.2), top to bottom.
+    internal IReadOnlyList<SyntaxTrivia> AttachedComments { get; init; } = [];
+
+    internal ClassModel DeclaringClass { get; init; } = null!;
+
+    /// <inheritdoc/>
+    public override string ToString() => DeclaringName;
+}
