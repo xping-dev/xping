@@ -33,7 +33,7 @@ Batch mode has no results and no history (Spec 027 §5.4), so only diff-only sig
 | XP003 test skipped | Detection, and the flakiness keywords (Spec 030 §6.1) | The "0 failures in 380 runs" claim check needs history. |
 | XP004 SUT mocked | Yes, per library | |
 | XP005 failure triage | No | Needs results and history. Tuned with real history from the first teams (§16). |
-| XP006–XP008 fingerprints | No | Public repos carry almost no `[TestFingerprint]`; XP008 (info) would fire on every test. Their counts are dropped from every table. Wrong body pairs (XP007's risk, Spec 033) are measured through §6.3. |
+| XP006–XP008 fingerprints | No | Public repos carry almost no `[TestFingerprint]`; XP008 (info) would fire on every test. They are dropped from the precision and prevalence tables, not from §8.5's findings-per-PR count. Wrong body pairs (XP007's risk, Spec 033) are measured through §6.3. |
 | XP009 expectation changed | Precision only, reported, no gate | Info by default; never part of the weakening rate. |
 | XP010 pipeline weakened | Yes, per pattern | |
 
