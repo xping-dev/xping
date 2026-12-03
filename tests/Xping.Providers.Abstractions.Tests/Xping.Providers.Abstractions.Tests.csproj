@@ -2,10 +2,18 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xping.Providers.Abstractions\Xping.Providers.Abstractions.csproj" />
+    <!-- The contract tests run over every real adapter (TokensNeverAppearInTheContext). -->
+    <ProjectReference Include="..\..\src\Xping.Providers.GitHub\Xping.Providers.GitHub.csproj" />
+    <ProjectReference Include="..\..\src\Xping.Providers.GitLab\Xping.Providers.GitLab.csproj" />
+    <ProjectReference Include="..\..\src\Xping.Providers.AzureDevOps\Xping.Providers.AzureDevOps.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Moq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Providers\*.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

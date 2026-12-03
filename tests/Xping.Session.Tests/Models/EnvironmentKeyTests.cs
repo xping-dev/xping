@@ -78,4 +78,25 @@ public sealed class EnvironmentKeyTests
                 KeySource = EnvironmentKeySource.Auto,
                 Job = new JobIdentity { Name = "test" },
             }).Key);
+
+    [Fact]
+    public void AnEnvOverrideSetsOnlyTheLegAndTheKey()
+    {
+        var environment = new SessionEnvironment
+        {
+            Key = "linux-x64/test[net8.0]",
+            KeySource = EnvironmentKeySource.Auto,
+            RunnerClass = new RunnerClass { Os = RunnerOs.Linux, Arch = RunnerArch.X64, Image = "ubuntu24" },
+            Job = new JobIdentity { Name = "test", MatrixLeg = "net8.0" },
+        };
+
+        SessionEnvironment overridden = EnvironmentKey.WithOverride(environment, " pg16 ");
+
+        Assert.Equal(new JobIdentity { Name = "test", MatrixLeg = "pg16" }, overridden.Job);
+        Assert.Equal("linux-x64/test[pg16]", overridden.Key);
+        Assert.Equal(EnvironmentKeySource.Override, overridden.KeySource);
+        Assert.Same(environment.RunnerClass, overridden.RunnerClass);
+        Assert.Same(environment, EnvironmentKey.WithOverride(environment, "  "));
+        Assert.Same(environment, EnvironmentKey.WithOverride(environment, null));
+    }
 }

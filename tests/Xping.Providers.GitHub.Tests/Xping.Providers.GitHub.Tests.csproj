@@ -11,4 +11,8 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Providers\FakeEnvironment.cs" Link="Shared\Providers\FakeEnvironment.cs" />
+  </ItemGroup>
+
 </Project>
