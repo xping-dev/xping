@@ -213,6 +213,11 @@ internal sealed class AssertionExtractor
         List<AssertionTable> inPlay = [.. _tables.Where(t => InPlay(t, framework))];
         string method = name.Identifier.ValueText;
 
+        if (Chain(call, inPlay) is { } chain)
+            return chain;
+        if (Prefix(call, name, inPlay) is { } prefix)
+            return prefix;
+
         string? entry = null;
         switch (call.Expression)
         {
@@ -250,6 +255,129 @@ internal sealed class AssertionExtractor
                 matches.AddRange(RowMatcher.Match(rows, call, name).Select(m => (table, m)));
         }
 
+        return matches.Count == 1
+            ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match }
+            : new Recognition(RecognitionKind.Unrecognized);
+    }
+
+    // §6.5: `<receiver>.Should().M(…).And.N(…)`, read at its outermost call: one fact per link that
+    // matches a row. Links after `.And` keep the receiver as their subject; links after anything
+    // else (`.Which`, another call's result) have none, nor has a receiver that holds a chain of its
+    // own. The first link no row (or more than one) matches is unrecognized and ends the chain.
+    private static Recognition? Chain(InvocationExpressionSyntax call, List<AssertionTable> inPlay)
+    {
+        foreach (AssertionTable table in inPlay)
+        {
+            foreach (string start in table.ChainEntryPoints)
+            {
+                if (ParseChain(call, start) is not { } parsed)
+                    continue;
+                (InvocationExpressionSyntax startCall, ExpressionSyntax receiver, List<(InvocationExpressionSyntax? Call, SimpleNameSyntax Name)> links) = parsed;
+
+                // The chain owns its links and its start; its receiver and arguments are read as usual.
+                List<InvocationExpressionSyntax> owned = [startCall, .. links.Select(l => l.Call).OfType<InvocationExpressionSyntax>()];
+                bool nested = receiver.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(i => IsChainStart(i, start));
+                ExpressionSyntax? subject = nested ? null : receiver;
+                bool afterCall = false;
+                List<ChainLink> read = [];
+                for (int i = 0; i < links.Count; i++)
+                {
+                    (InvocationExpressionSyntax? link, SimpleNameSyntax name) = links[i];
+                    if (link is null)
+                    {
+                        if (!afterCall || name.Identifier.ValueText != "And")
+                            subject = null;
+                        afterCall = false;
+                        continue;
+                    }
+
+                    // An awaited link's `.ConfigureAwait(…)` is not a link (§5.3).
+                    if (i == links.Count - 1 && read.Count > 0 && name.Identifier.ValueText == "ConfigureAwait")
+                        break;
+
+                    if (afterCall)
+                        subject = null;
+                    afterCall = true;
+
+                    IReadOnlyList<RowMatch> matches = table.ByMember.TryGetValue($"{start}().{name.Identifier.ValueText}", out IReadOnlyList<AssertionRow>? rows)
+                        ? RowMatcher.Match(rows, subject ?? AssertionScopes.NoSubject(), [.. link.ArgumentList.Arguments], RowMatcher.TypeArguments(name))
+                        : [];
+                    read.Add(new ChainLink(link, matches is [{ } match] ? match : null));
+                    if (read[^1].Match is null)
+                        break;
+                }
+
+                return new Recognition(RecognitionKind.Chain) { Table = table, Links = read, Owned = owned };
+            }
+        }
+
+        return null;
+    }
+
+    // The chain from its start to the outermost call: `a.Should().Be(1).And.Be(2)` gives the
+    // `Should()` call, its receiver `a`, and the links Be(1), And, Be(2). Null when the call isn't
+    // a link of a chain from `start`.
+    private static (InvocationExpressionSyntax Start, ExpressionSyntax Receiver, List<(InvocationExpressionSyntax? Call, SimpleNameSyntax Name)> Links)? ParseChain(
+        InvocationExpressionSyntax outer,
+        string start)
+    {
+        List<(InvocationExpressionSyntax?, SimpleNameSyntax)> links = [];
+        ExpressionSyntax current = outer;
+        while (true)
+        {
+            switch (current)
+            {
+                case InvocationExpressionSyntax call when IsChainStart(call, start):
+                    if (links.Count == 0)
+                        return null;
+                    links.Reverse();
+
+                    // Past `.Which`, `.Subject` or `.WhoseValue` the calls are the asserted object's
+                    // (`.Which.Value.As<T>()`), not links: FA's chain goes on only through another
+                    // `.Should()`, which is a chain of its own. Such a call is not this chain's.
+                    int member = links.FindIndex(l => l.Item1 is null && l.Item2.Identifier.ValueText != "And");
+                    if (member >= 0 && links.Skip(member).Any(l => l.Item1 is not null))
+                        return null;
+                    return (call, ((MemberAccessExpressionSyntax)call.Expression).Expression, links);
+                case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access } call:
+                    links.Add((call, access.Name));
+                    current = access.Expression;
+                    break;
+                case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access:
+                    links.Add((null, access.Name));
+                    current = access.Expression;
+                    break;
+                default:
+                    return null;
+            }
+        }
+    }
+
+    // `<receiver>.Should()`, no arguments.
+    private static bool IsChainStart(InvocationExpressionSyntax call, string start) =>
+        call is { ArgumentList.Arguments.Count: 0, Expression: MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression, Name: IdentifierNameSyntax name } }
+        && name.Identifier.ValueText == start;
+
+    // §6.6: `<receiver>.ShouldM(…)`, the receiver bound like an extension method's `this`. A
+    // member no table has is not this library's (§4.3): null, so it goes on to the helper step.
+    private static Recognition? Prefix(InvocationExpressionSyntax call, SimpleNameSyntax name, List<AssertionTable> inPlay)
+    {
+        if (call.Expression is not MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access)
+            return null;
+
+        string method = name.Identifier.ValueText;
+        bool known = false;
+        List<(AssertionTable Table, RowMatch Match)> matches = [];
+        foreach (AssertionTable table in inPlay.Where(t => t.PrefixEntryPoints.Any(p => AssertionTables.IsPrefixed(method, p))))
+        {
+            if (!table.ByMember.TryGetValue(method, out IReadOnlyList<AssertionRow>? rows))
+                continue;
+            known = true;
+            matches.AddRange(RowMatcher.Match(rows, access.Expression, [.. call.ArgumentList.Arguments], RowMatcher.TypeArguments(name)).Select(m => (table, m)));
+        }
+
+        if (!known)
+            return null;
         return matches.Count == 1
             ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match }
             : new Recognition(RecognitionKind.Unrecognized);
@@ -370,8 +498,12 @@ internal sealed class AssertionExtractor
         Follow,
         HelperCall,
         Row,
+        Chain,
         Unrecognized,
     }
+
+    // One link of a fluent chain: its call, and the row it matched; null for an unrecognized link.
+    private sealed record ChainLink(InvocationExpressionSyntax Call, RowMatch? Match);
 
     private sealed record Recognition(RecognitionKind Kind)
     {
@@ -391,9 +523,19 @@ internal sealed class AssertionExtractor
 
         public IReadOnlyList<InvocationExpressionSyntax> Owned { get; init; } = [];
 
-        // Steps 3–5: a row that is an assertion or holds them, or an unrecognized call.
-        public bool IsAssertion => Kind == RecognitionKind.Unrecognized
+        public IReadOnlyList<ChainLink> Links { get; init; } = [];
+
+        // Steps 3–5: a row that is an assertion or holds them, a fluent chain, or an unrecognized call.
+        public bool IsAssertion => Kind is RecognitionKind.Unrecognized or RecognitionKind.Chain
             || (Kind == RecognitionKind.Row && Match!.Row.Kind != RowKind.NotAnAssertion);
+
+        // The row the call itself matched: the call's own, or its link's in a chain.
+        public RowMatch? MatchOf(InvocationExpressionSyntax call) => Kind switch
+        {
+            RecognitionKind.Row => Match,
+            RecognitionKind.Chain => Links.FirstOrDefault(l => l.Call == call)?.Match,
+            _ => null,
+        };
     }
 
     /// <summary>One method being read: the test, or a helper followed from one call site.</summary>
@@ -437,6 +579,21 @@ internal sealed class AssertionExtractor
                     case RecognitionKind.Row:
                         Used.Add(recognition.Match!.Row.MatcherId);
                         Assertions.AddRange(Facts(call, recognition.Table!, recognition.Match, frame));
+                        break;
+                    case RecognitionKind.Chain:
+                        owned.UnionWith(recognition.Owned);
+                        foreach (ChainLink link in recognition.Links)
+                        {
+                            if (link.Match is null)
+                            {
+                                Assertions.Add(Unrecognized(link.Call, frame));
+                                continue;
+                            }
+
+                            Used.Add(link.Match.Row.MatcherId);
+                            Assertions.AddRange(Facts(link.Call, recognition.Table!, link.Match, frame));
+                        }
+
                         break;
                     case RecognitionKind.Unrecognized:
                         owned.UnionWith(recognition.Owned);
@@ -607,7 +764,7 @@ internal sealed class AssertionExtractor
                             if (SyntaxText.InvokedName(outer)?.Identifier.ValueText == "ForEach")
                                 return true;
                             Recognition container = extractor.Recognize(outer, frame, framework, Mode.Check);
-                            if (container.Kind == RecognitionKind.Row && container.Match!.Row is { Kind: RowKind.Container, PerElement: true })
+                            if (container.MatchOf(outer)?.Row is { Kind: RowKind.Container, PerElement: true })
                                 return true;
                             break;
                         }
@@ -660,6 +817,7 @@ internal sealed class AssertionExtractor
                 {
                     case RecognitionKind.HelperCall:
                     case RecognitionKind.Unrecognized:
+                    case RecognitionKind.Chain:
                     case RecognitionKind.Row when recognition.IsAssertion:
                         return true;
                     case RecognitionKind.LocalFunction when recognition.LocalFunction is { } function:

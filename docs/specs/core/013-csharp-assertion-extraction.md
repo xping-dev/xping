@@ -105,7 +105,7 @@ An unrecognized assertion is a fact with `span` and `text` only: no `matcher`, `
 - a library without rows (§6.10);
 - an NUnit constraint the constraint table doesn't know (§6.3).
 
-A fluent chain gives one unrecognized fact for the unknown link; known links before it keep their facts.
+A fluent chain gives one unrecognized fact for the unknown link; known links before it keep their facts. Links after it are not read: the unknown link's result type is unknown.
 
 ## 5. Tables
 
@@ -154,7 +154,7 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 
 Roles: `subject`, `condition` (§9), `expected`, `throws` (the code that should throw: a lambda, anonymous method or delegate local, §8.3), `calls` (the verified mock member, §8.4), `body` (a container's lambdas), the numeric roles of Spec 003 §3.3 (`tolerance`, `precision`, `exactCount`, `minCount`, `maxCount`, `lowerBound`, `upperBound`), `times` (Moq's `Times`, §6.7), `constraint` (NUnit, §6.3), `ignored` (messages, comparers, format arguments, options that don't change strength).
 
-Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3: `{ "static": "Assert" }`, `{ "attribute": "ExpectedException" }`; an attribute entry point's arguments bind to that member's rows like a call's, with named property assignments such as `AllowDerivedTypes = true` left out), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
+Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3: `{ "static": "Assert" }`, `{ "chain": "Should" }`, `{ "prefix": "Should" }`, `{ "attribute": "ExpectedException" }`; a chain row's `member` is `Should().<link>` and a prefix row's the method name, and the first parameter of either takes the receiver, as an extension method's `this` does: `subject`, `condition` or `throws` for the chain's or call's receiver, `ignored` where the receiver isn't the subject (`WithMessage`, a container); an attribute entry point's arguments bind to that member's rows like a call's, with named property assignments such as `AllowDerivedTypes = true` left out), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
 
 ### 5.3 Matching a call to a row
 
@@ -183,7 +183,7 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter; a chain or prefix row has no parameter for the receiver; in a table with a chain or prefix entry point, a row belongs to none of its entry points.
 
 A `constraints` sub-table is refused when: no member, or more than one, has rows with a `constraint` parameter (that member owns the sub-table, so its rows' IDs are `nunit:Assert.That(<path>)`); a sub-row has a `qualifier` (the path is the key, and two sub-rows share one); a sub-row is not `kind: assertion`, is `trivial`, has a `subject`, `condition`, `throws`, `calls`, `body`, `constraint` or `times` parameter, or an `optional` or `params` parameter. A sub-row with no `level` is a condition row (`Is.True`, `Is.False`: §9 reads `actual`) and has no parameters, `expected`, `implied` or `typeArgs`.
 
@@ -296,7 +296,7 @@ The table also has: `Assert.ContainsSingle(predicate, collection)` (bounded), `C
 
 ### 6.5 FluentAssertions and AwesomeAssertions (`fluentassertions`)
 
-A chain `<receiver>.Should()` starts it; each link that matches a row is one assertion. The receiver is the subject (§8). Links after `.And` keep it. Links after anything else (`.Which`, `.Subject`, `.WhoseValue`, `.WithMessage(…)`'s result) have no subject. A receiver that itself contains a `.Should()` chain (`x.Should().ContainSingle().Which.Name.Should().Be("a")`) gives no subject either.
+A chain `<receiver>.Should()` starts it; each link that matches a row is one assertion. The receiver is the subject (§8). Links after `.And` keep it. Links after anything else (`.Which`, `.Subject`, `.WhoseValue`, `.WithMessage(…)`'s result) have no subject. A call past `.Which`, `.Subject` or `.WhoseValue` is the asserted object's, not a link (`.Which.Value.As<OrderDto>()`): the chain ends at that member, and only another `.Should()` starts one again. A receiver that itself contains a `.Should()` chain (`x.Should().ContainSingle().Which.Name.Should().Be("a")`) gives no subject either.
 
 | Members (`Should().…`) | Level | Notes |
 |---|---|---|
@@ -320,6 +320,8 @@ A chain `<receiver>.Should()` starts it; each link that matches a row is one ass
 
 `using (new AssertionScope())` needs no row: its assertions are read as usual and are not swallowed. Receivers of the forms `sut.Invoking(s => …)`, `sut.Awaiting(s => …)`, `FluentActions.Invoking(() => …)` give a `throws` subject (§8.3).
 
+A chain is read once, at its outermost call; it owns its links and its `.Should()` (§4.3), and a trailing `.ConfigureAwait(…)` is not a link (§5.3). Every row also takes FA's optional `because` (string only, §5.3) and `becauseArgs`. The table also has: `HaveCount(predicate)` (bounded, count), `Contain(predicate)` (bounded), `BeOfType(typeof(T))` (shape), and `BeCloseTo` with a `timeSpan` argument as its own `timeSpan` row. Arguments bind by position and never skip an optional slot, so a member whose optional `order` or `predicate` comes before `because` (`BeInAscendingOrder`, `BeInDescendingOrder`, `OnlyHaveUniqueItems`) has a `because` row for its reason-only overload (`BeInAscendingOrder("sorted")`), where `because` is required. `Equal(…)` and `BeOneOf(…)` take a `params` expected value: one argument is the expected value, several give none. The excluding `BeEquivalentTo` row's `lambdaCalls` are `Excluding`, `ExcludingFields`, `ExcludingProperties`, `ExcludingMissingMembers`, `ExcludingNonBrowsableMembers` and `Including`. FA has no non-generic `Throw()`, so it has no row (§7.2's example is unrecognized). No call matches two rows: `because` takes only strings, and the predicate rows only lambdas.
+
 ### 6.6 Shouldly (`shouldly`)
 
 | Members | Level | Notes |
@@ -337,6 +339,8 @@ A chain `<receiver>.Should()` starts it; each link that matches a row is one ass
 | `ShouldBeOfType`, `ShouldBeAssignableTo` | shape | Type argument is the expected value. |
 | `Should.Throw`, `Should.ThrowAsync`, `ShouldThrow`, `ShouldThrowAsync` | exact, throws | `shape` for `Exception` (§7.2). |
 | `ShouldSatisfyAllConditions` | container | |
+
+The table also has `ShouldBe(expected, TimeSpan)` (bounded, no parameter: not a number) and `ShouldContain(predicate)` (bounded); every row but `ShouldBeOneOf` takes an optional `customMessage` (string only). `ShouldBeOneOf` takes only a `params` expected value, like FA's `BeOneOf`: one argument is the expected value, several give none. Its message overload `ShouldBeOneOf(new[] { … }, "msg")` has no row of its own, because syntax can't tell it from two `params` elements and the two rows would both match it; the message is read as a second element, so the call stays bounded with no expected value. Where an optional slot comes before it or the message comes first, a `customMessage` row with the message required takes that overload: `ShouldBeInOrder("sorted")` (its `expectedSortDirection` comes before the message) and `ShouldSatisfyAllConditions("totals", () => …)`. A `Should…` member the table has, with arguments no row takes (`x.ShouldBe(1, "a", "b")`), is unrecognized (§4.1 step 4); only a member the table doesn't have goes on to the helper step (§4.3). As in FA's table, no call matches two rows.
 
 ### 6.7 Moq (`moq`)
 
@@ -637,7 +641,7 @@ The golden check compares `expected` without `resolved` (Spec 014's, as `valueOr
 | `samples/facts/` | The §14.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §15. |
 
-As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs. Phase 2 adds `ConstraintReader` (§6.3) and moves turning a matched row into a fact into `RowDrafts`, which the extractor and the constraint reader share. The `times` sub-table is still parsed only (phase 4).
+As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs. Phase 2 adds `ConstraintReader` (§6.3) and moves turning a matched row into a fact into `RowDrafts`, which the extractor and the constraint reader share. The `times` sub-table is still parsed only (phase 4). Phase 3 binds a chain link's or prefix call's receiver to the row's first parameter in `RowMatcher`; a link with no subject binds a placeholder that leaves the subject out, as an unmapped helper parameter does (§12.2).
 
 No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model (`expected.resolved` is Spec 014's, §10.2).
 

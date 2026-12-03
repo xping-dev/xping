@@ -13,6 +13,9 @@ public sealed class AssertionExtractorTests
     [Theory]
     [InlineData("Assert.Frobnicate(1, cart.Total);")]
     [InlineData("Assert.AreEqual(1, cart.Total);")]
+    [InlineData("cart.Total.Should().Frobnicate(1);")]
+    [InlineData("Should.Frobnicate(() => cart.Pay());")]
+    [InlineData("cart.Total.ShouldBe(1, \"a\", \"b\");")]
     public void AnUnknownMemberIsUnrecognizedNeverGuessed(string call)
     {
         ArgumentNullException.ThrowIfNull(call);
@@ -55,6 +58,187 @@ public sealed class AssertionExtractorTests
 
         Assert.Null(fact.Matcher);
         Assert.Null(fact.Level);
+    }
+
+    [Theory]
+    [InlineData("order.ShouldBeValid();", "ShouldBeValid")]
+    [InlineData("order.ShouldHaveShipped(2);", "ShouldHaveShipped")]
+    public void AnUnknownShouldlyMemberIsAHelperCall(string call, string helper)
+    {
+        ExtractedAssertions extracted = Single(XUnit(call, usings: "using Shouldly;"));
+
+        Assert.Empty(extracted.Assertions);
+        Assert.Equal(helper, Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Fact]
+    public void AndKeepsTheChainSubjectAndOtherLinksDropIt()
+    {
+        IReadOnlyList<AssertionFact> facts = Single(XUnit(
+            "act.Should().Throw<InvalidOperationException>().WithMessage(\"paid\").And.Message.Should();"
+            + "cart.Total.Should().BeGreaterThan(1).And.BeLessThan(10);")).Assertions;
+
+        Assert.Equal(
+            ["fluentassertions:Should().Throw", "fluentassertions:Should().WithMessage", "fluentassertions:Should().BeGreaterThan", "fluentassertions:Should().BeLessThan"],
+            facts.Select(f => f.Matcher));
+        Assert.Equal("act", facts[0].Subject?.Root);
+        Assert.Null(facts[1].Subject);
+        Assert.Equal("\"paid\"", facts[1].Expected?.Fingerprint);
+        Assert.Equal("cart.Total", facts[2].Subject?.Root);
+        Assert.Equal("cart.Total", facts[3].Subject?.Root);
+        Assert.Equal("cart.Total.Should().BeGreaterThan(1).And.BeLessThan(10)", facts[3].Text);
+        Assert.Equal("cart.Total.Should().BeGreaterThan(1)", facts[2].Text);
+    }
+
+    [Fact]
+    public void AReceiverHoldingAChainGivesNoSubject()
+    {
+        IReadOnlyList<AssertionFact> facts = Single(XUnit("cart.Items.Should().ContainSingle().Which.Name.Should().Be(\"a\");")).Assertions;
+
+        Assert.Equal(2, facts.Count);
+        AssertionFact single = Assert.Single(facts, f => f.Matcher == "fluentassertions:Should().ContainSingle");
+        AssertionFact name = Assert.Single(facts, f => f.Matcher == "fluentassertions:Should().Be");
+        Assert.Equal(new AssertionSubject { Root = "cart.Items", Aspect = SubjectAspect.Count }, single.Subject);
+        Assert.Null(name.Subject);
+        Assert.Equal(AssertionLevel.Exact, name.Level);
+        Assert.Equal("\"a\"", name.Expected?.Fingerprint);
+    }
+
+    [Theory]
+    [InlineData("var dto = result.Should().BeOfType<OkObjectResult>().Which.Value.As<OrderDto>();", "fluentassertions:Should().BeOfType")]
+    [InlineData("var name = cart.Items.Should().ContainSingle().Which.Name.ToUpperInvariant();", "fluentassertions:Should().ContainSingle")]
+    [InlineData("var code = rule.Should().BeAssignableTo<IRule>().Subject.Code.Trim();", "fluentassertions:Should().BeAssignableTo")]
+    public void ACallPastWhichIsNotALink(string body, string matcher)
+    {
+        AssertionFact fact = Assert.Single(Single(XUnit(body)).Assertions);
+
+        Assert.Equal(matcher, fact.Matcher);
+    }
+
+    [Fact]
+    public void AnUnknownLinkEndsTheChain()
+    {
+        IReadOnlyList<AssertionFact> facts = Single(XUnit("cart.Total.Should().Be(3).And.Frobnicate().And.Be(4);")).Assertions;
+
+        Assert.Equal(2, facts.Count);
+        Assert.Equal("fluentassertions:Should().Be", facts[0].Matcher);
+        Assert.Null(facts[1].Matcher);
+        Assert.Equal("cart.Total.Should().Be(3).And.Frobnicate()", facts[1].Text);
+    }
+
+    [Theory]
+    [InlineData("sut.Invoking(s => s.Pay(cart)).Should().Throw<ArgumentException>();", "sut.Pay(cart)")]
+    [InlineData("_sut.Awaiting(s => s.PayAsync(cart)).Should().ThrowAsync<ArgumentException>();", "_sut.PayAsync(cart)")]
+    [InlineData("sut.Awaiting(async s => await s.PayAsync(s.Cart)).Should().NotThrowAsync();", "sut.PayAsync(sut.Cart)")]
+    [InlineData("FluentActions.Invoking(() => sut.Pay(cart)).Should().Throw<ArgumentException>();", "sut.Pay(cart)")]
+    [InlineData("point.Invoking(x => x.Move(x: -1)).Should().Throw<ArgumentException>();", "point.Move(x:-1)")]
+    [InlineData("sut.Invoking(s => s.Create(new { s = 1 })).Should().Throw<ArgumentException>();", "sut.Create(new{s=1})")]
+    [InlineData("sut.Invoking(s => s.Create<s>(s)).Should().Throw<ArgumentException>();", "sut.Create<s>(sut)")]
+    [InlineData("Action act = () => sut.Pay(cart); act.Should().Throw<ArgumentException>();", "sut.Pay(cart)")]
+    [InlineData("Should.Throw<ArgumentException>(() => sut.Pay(cart));", "sut.Pay(cart)")]
+    [InlineData("Action act = () => sut.Pay(cart); act.ShouldThrow<ArgumentException>();", "sut.Pay(cart)")]
+    public void FluentThrowsReadTheCodeThatShouldThrow(string body, string root)
+    {
+        AssertionFact fact = Assert.Single(Single(XUnit(body, usings: "using FluentAssertions;\nusing Shouldly;")).Assertions);
+
+        Assert.Equal(new AssertionSubject { Root = root, Aspect = SubjectAspect.Throws }, fact.Subject);
+    }
+
+    [Theory]
+    [InlineData("cart.Items.Should().AllSatisfy(i => i.Price.Should().BePositive());", true)]
+    [InlineData("cart.Items.Should().Satisfy<Cart>(c => c.Total.Should().BePositive());", false)]
+    [InlineData("cart.ShouldSatisfyAllConditions(() => cart.Total.ShouldBePositive());", false)]
+    [InlineData("cart.ShouldSatisfyAllConditions(\"cart totals\", () => cart.Total.ShouldBePositive());", false)]
+    public void FluentContainersHoldTheirInspectorsAssertions(string body, bool inLoop)
+    {
+        AssertionFact fact = Assert.Single(Single(XUnit(body)).Assertions);
+
+        Assert.Equal(inLoop, fact.Site?.InLoop ?? false);
+        Assert.Contains("BePositive", fact.Matcher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SatisfyRespectivelyCountsItsInspectors()
+    {
+        IReadOnlyList<AssertionFact> facts = Single(XUnit(
+            "cart.Items.Should().SatisfyRespectively(a => a.Sku.Should().Be(\"A\"), b => b.Sku.Should().Be(\"B\"));")).Assertions;
+
+        AssertionFact count = Assert.Single(facts, f => f.Matcher == "fluentassertions:Should().SatisfyRespectively");
+        Assert.Equal(new AssertionSubject { Root = "cart.Items", Aspect = SubjectAspect.Count }, count.Subject);
+        Assert.Equal("2", count.Expected?.Fingerprint);
+        Assert.Equal(3, facts.Count);
+    }
+
+    [Theory]
+    [InlineData("catch (XunitException) { }", true)]
+    [InlineData("catch (AssertionFailedException) { }", true)]
+    [InlineData("catch (ShouldAssertException) { }", false)]
+    public void FluentAssertionsThrowThroughTheTestFramework(string clause, bool swallowed)
+    {
+        AssertionFact fact = OnlyFact($"try {{ cart.Total.Should().Be(3); }} {clause}");
+
+        Assert.Equal(swallowed, fact.Site?.Swallowed ?? false);
+    }
+
+    [Theory]
+    [InlineData("catch (ShouldAssertException) { }", true)]
+    [InlineData("catch (XunitException) { }", false)]
+    public void ShouldlyThrowsItsOwnException(string clause, bool swallowed)
+    {
+        AssertionFact fact = OnlyFact($"try {{ cart.Total.ShouldBe(3); }} {clause}");
+
+        Assert.Equal(swallowed, fact.Site?.Swallowed ?? false);
+    }
+
+    [Theory]
+    [InlineData("cart.Items.Should().HaveCountGreaterThan(0);")]
+    [InlineData("cart.Items.Should().HaveCountGreaterThanOrEqualTo(1);")]
+    [InlineData("cart.Items.Should().NotBeEmpty();")]
+    [InlineData("cart.Items.ShouldNotBeEmpty();")]
+    [InlineData("cart.Items.Count.ShouldBeGreaterThan(0);")]
+    [InlineData("cart.Items.Count.Should().BePositive();")]
+    public void FluentNotEmptySpellingsAgree(string call)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(AssertionLevel.Shape, fact.Level);
+        Assert.Equal(new AssertionSubject { Root = "cart.Items", Aspect = SubjectAspect.Count }, fact.Subject);
+        Assert.Empty(fact.Parameters);
+    }
+
+    [Theory]
+    [InlineData("false.Should().BeTrue();")]
+    [InlineData("true.ShouldBeFalse();")]
+    public void AFluentLiteralFailingConditionIsFail(string call)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(AssertionLevel.Exact, fact.Level);
+        Assert.Null(fact.Subject);
+    }
+
+    [Theory]
+    [InlineData("cart.Should().BeEquivalentTo(expected, o => o.Excluding(c => c.Id));", "fluentassertions:Should().BeEquivalentTo(excluding)", "bounded")]
+    [InlineData("cart.Should().BeEquivalentTo(expected, o => o.WithStrictOrdering());", "fluentassertions:Should().BeEquivalentTo(options)", "exact")]
+    [InlineData("cart.Should().BeEquivalentTo(expected, \"same cart\");", "fluentassertions:Should().BeEquivalentTo", "exact")]
+    [InlineData("rate.Should().BeCloseTo(1.08, 0.01);", "fluentassertions:Should().BeCloseTo", "bounded")]
+    [InlineData("paidAt.Should().BeCloseTo(now, TimeSpan.FromSeconds(1));", "fluentassertions:Should().BeCloseTo(timeSpan)", "bounded")]
+    [InlineData("rate.ShouldBe(1.08, 0.01);", "shouldly:ShouldBe(tolerance)", "bounded")]
+    [InlineData("rate.ShouldBe(1.08, \"rate\");", "shouldly:ShouldBe", "exact")]
+    [InlineData("items.ShouldBe(expected, ignoreOrder: true);", "shouldly:ShouldBe(ignoreOrder)", "exact")]
+    [InlineData("cart.Items.Should().BeInAscendingOrder();", "fluentassertions:Should().BeInAscendingOrder", "bounded")]
+    [InlineData("cart.Items.Should().BeInAscendingOrder(\"lines are sorted\");", "fluentassertions:Should().BeInAscendingOrder(because)", "bounded")]
+    [InlineData("cart.Items.Should().BeInDescendingOrder(\"newest first\", 1);", "fluentassertions:Should().BeInDescendingOrder(because)", "bounded")]
+    [InlineData("cart.Items.Should().OnlyHaveUniqueItems(\"no duplicates\");", "fluentassertions:Should().OnlyHaveUniqueItems(because)", "bounded")]
+    [InlineData("cart.Items.Should().OnlyHaveUniqueItems(i => i.Sku, \"no duplicates\");", "fluentassertions:Should().OnlyHaveUniqueItems", "bounded")]
+    [InlineData("cart.Items.ShouldBeInOrder(\"sorted\");", "shouldly:ShouldBeInOrder(customMessage)", "bounded")]
+    [InlineData("cart.Items.ShouldBeInOrder(SortDirection.Descending, \"sorted\");", "shouldly:ShouldBeInOrder", "bounded")]
+    public void FluentOverloadsAreToldApartByArgumentClass(string call, string matcher, string level)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(matcher, fact.Matcher);
+        Assert.Equal(Level(level), fact.Level);
     }
 
     [Fact]

@@ -20,6 +20,19 @@ internal sealed class AssertionTable
     /// <summary>The attribute names of its attribute entry points (<c>ExpectedException</c>), §4.3.</summary>
     public IReadOnlySet<string> AttributeEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The chain starts of its chain entry points (<c>Should</c> for <c>x.Should().Be(3)</c>), §4.3.
+    /// A chain row's member is <c>Should().Be</c>; its first parameter takes the receiver.
+    /// </summary>
+    public IReadOnlySet<string> ChainEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The name prefixes of its prefix entry points (<c>Should</c> for <c>x.ShouldBe(3)</c>), §4.3.
+    /// A prefix row's member is the method name; its first parameter takes the receiver, as an
+    /// extension method's <c>this</c> does.
+    /// </summary>
+    public IReadOnlySet<string> PrefixEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Its own assertion exception types, by type name (§11.3).</summary>
     public required IReadOnlySet<string> Exceptions { get; init; }
 

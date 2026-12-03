@@ -78,6 +78,8 @@ internal static class AssertionTables
         TableWhen when = When(root, library);
         HashSet<string> statics = new(StringComparer.Ordinal);
         HashSet<string> attributes = new(StringComparer.Ordinal);
+        HashSet<string> chains = new(StringComparer.Ordinal);
+        HashSet<string> prefixes = new(StringComparer.Ordinal);
         foreach (JsonElement entry in Array(root, "entryPoints", library))
         {
             if (entry.ValueKind != JsonValueKind.Object)
@@ -88,11 +90,22 @@ internal static class AssertionTables
                     throw Invalid(library, $"unknown entry point kind '{property.Name}'");
                 string name = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString()! : throw Invalid(library, $"entry point '{property.Name}' is not a string");
 
-                // TODO(spec): Spec 013 §20 phases 3–4 — chain, prefix and verification entry points.
-                if (string.Equals(property.Name, "static", StringComparison.Ordinal))
-                    statics.Add(name);
-                else if (string.Equals(property.Name, "attribute", StringComparison.Ordinal))
-                    attributes.Add(name);
+                // TODO(spec): Spec 013 §20 phase 4 — verification entry points.
+                switch (property.Name)
+                {
+                    case "static":
+                        statics.Add(name);
+                        break;
+                    case "attribute":
+                        attributes.Add(name);
+                        break;
+                    case "chain":
+                        chains.Add(name);
+                        break;
+                    case "prefix":
+                        prefixes.Add(name);
+                        break;
+                }
             }
         }
 
@@ -107,6 +120,7 @@ internal static class AssertionTables
             Row(row, library, owner: null);
 
         Validate(library, rows);
+        ValidateReceivers(library, rows, statics, chains, prefixes);
         Dictionary<string, AssertionRow> constraints = Constraints(root, library, rows);
 
         return new AssertionTable
@@ -115,6 +129,8 @@ internal static class AssertionTables
             When = when,
             StaticEntryPoints = statics,
             AttributeEntryPoints = attributes,
+            ChainEntryPoints = chains,
+            PrefixEntryPoints = prefixes,
             Exceptions = exceptions,
             Constraints = constraints,
             Rows = rows,
@@ -363,6 +379,37 @@ internal static class AssertionTables
 
             if (row.Parameters.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != row.Parameters.Count)
                 throw Invalid(library, $"{id} has two parameters with one name");
+        }
+    }
+
+    /// <summary>
+    /// Whether a method name carries a prefix entry point (§4.3): the prefix, then an uppercase
+    /// letter (<c>ShouldBe</c>, not <c>Should</c> or <c>Shoulder</c>).
+    /// </summary>
+    /// <param name="name">The method name.</param>
+    /// <param name="prefix">The prefix.</param>
+    /// <returns>True when it does.</returns>
+    public static bool IsPrefixed(string name, string prefix)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(prefix);
+        return name.Length > prefix.Length && name.StartsWith(prefix, StringComparison.Ordinal) && char.IsUpper(name[prefix.Length]);
+    }
+
+    // A chain or prefix row binds the receiver to its first parameter, so it needs one; a chain
+    // row's member is `<start>().<link>`, and a row of no entry point could never match.
+    private static void ValidateReceivers(string library, List<AssertionRow> rows, HashSet<string> statics, HashSet<string> chains, HashSet<string> prefixes)
+    {
+        foreach (AssertionRow row in rows)
+        {
+            bool chain = chains.Any(c => row.Member.StartsWith(c + "().", StringComparison.Ordinal) && row.Member.Length > c.Length + 3);
+            bool prefix = !row.Member.Contains('.', StringComparison.Ordinal) && prefixes.Any(p => IsPrefixed(row.Member, p));
+            int dot = row.Member.IndexOf('.', StringComparison.Ordinal);
+            bool member = dot > 0 && statics.Contains(row.Member[..dot]);
+            if ((chain || prefix) && row.Parameters.Count == 0)
+                throw Invalid(library, $"{row.MatcherId} has no parameter for the receiver");
+            if ((chains.Count > 0 || prefixes.Count > 0) && !chain && !prefix && !member)
+                throw Invalid(library, $"{row.MatcherId} belongs to none of the table's entry points");
         }
     }
 

@@ -90,19 +90,80 @@ internal static class SubjectNormalizer
             stripped = SyntaxText.Strip(initializer);
         }
 
-        if (stripped is AnonymousFunctionExpressionSyntax function)
+        if (Invoked(stripped, out ExpressionSyntax? invoked))
         {
-            ExpressionSyntax? body = function.ExpressionBody
-                ?? (function.Block is { Statements: [ExpressionStatementSyntax only] } ? only.Expression : null);
-            if (body is null)
+            if (invoked is null)
                 return null;
-            stripped = SyntaxText.Strip(body);
+            stripped = invoked;
+        }
+        else if (stripped is AnonymousFunctionExpressionSyntax function)
+        {
+            if (Body(function) is not { } body)
+                return null;
+            stripped = body;
         }
 
         if (stripped is AwaitExpressionSyntax awaited)
             stripped = awaited.Expression;
 
         return Root(stripped);
+    }
+
+    // FluentAssertions' `sut.Invoking(s => s.Pay(x))` and `Awaiting`: the lambda's body with its
+    // parameter replaced by the receiver (`sut.Pay(x)`); `FluentActions.Invoking(() => …)`, or an
+    // unqualified one through `using static`: the body. False when the call is neither; true
+    // with a null code when it is but the lambda's body isn't one expression.
+    private static bool Invoked(ExpressionSyntax expression, out ExpressionSyntax? code)
+    {
+        code = null;
+        if (expression is not InvocationExpressionSyntax { ArgumentList.Arguments: [{ NameColon: null } argument] } call
+            || SyntaxText.InvokedName(call) is not { Identifier.ValueText: "Invoking" or "Awaiting" }
+            || SyntaxText.Strip(argument.Expression) is not AnonymousFunctionExpressionSyntax lambda)
+        {
+            return false;
+        }
+
+        List<ParameterSyntax> parameters = lambda switch
+        {
+            SimpleLambdaExpressionSyntax simple => [simple.Parameter],
+            ParenthesizedLambdaExpressionSyntax parenthesized => [.. parenthesized.ParameterList.Parameters],
+            AnonymousMethodExpressionSyntax method => [.. method.ParameterList?.Parameters ?? default],
+            _ => [],
+        };
+
+        ExpressionSyntax? receiver = call.Expression is MemberAccessExpressionSyntax access
+            && SyntaxText.TypeNameOf(access.Expression) != "FluentActions"
+            ? access.Expression
+            : null;
+        if (receiver is null ? parameters.Count != 0 : parameters.Count != 1)
+            return false;
+
+        code = Body(lambda);
+        if (code is null || receiver is null)
+            return true;
+
+        // The parameter, not a member of the same name (`s.s`) after a dot, and only where an
+        // expression may stand: a named-argument label (`Move(x: 1)`), an anonymous member name
+        // or a type of the same name can't take a parenthesized expression.
+        string name = parameters[0].Identifier.ValueText;
+        IdentifierNameSyntax[] uses = [.. code.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+            .Where(n => n.Identifier.ValueText == name
+                && !(n.Parent is MemberAccessExpressionSyntax member && member.Name == n)
+                && n.Parent is not (MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax
+                    or QualifiedNameSyntax or AliasQualifiedNameSyntax)
+                && !SyntaxFacts.IsInTypeOnlyContext(n))];
+
+        // Parenthesized so precedence holds; Root drops the parentheses around a name or call.
+        code = code.ReplaceNodes(uses, (original, _) => SyntaxFactory.ParenthesizedExpression(receiver.WithoutTrivia()).WithTriviaFrom(original));
+        return true;
+    }
+
+    // A lambda's expression body, or the one expression statement of its block.
+    private static ExpressionSyntax? Body(AnonymousFunctionExpressionSyntax function)
+    {
+        ExpressionSyntax? body = function.ExpressionBody
+            ?? (function.Block is { Statements: [ExpressionStatementSyntax only] } ? only.Expression : null);
+        return body is null ? null : SyntaxText.Strip(body);
     }
 
     private static bool IsCountProperty(SimpleNameSyntax name) =>
