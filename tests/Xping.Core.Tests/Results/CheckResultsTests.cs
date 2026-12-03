@@ -53,6 +53,28 @@ public sealed class CheckResultsTests
     }
 
     [Fact]
+    public void BuildRefusesAPolicyWithoutAuthorshipOrAppliedPolicy()
+    {
+        PolicySummary noAuthorship = new(null, AppliedPolicy.Base, []);
+        PolicySummary noApplied = new(Authorship.Human, null, []);
+
+        foreach (PolicySummary policy in new[] { noAuthorship, noApplied })
+        {
+            Assert.Throws<ArgumentException>(() => CheckResults.Build(
+                CheckMode.Ci, CheckInputs.Empty, policy, [], [], null, Producer, MessageScrubber.PatternsOnly));
+        }
+    }
+
+    [Fact]
+    public void BuildRefusesASuppressionWithoutASource()
+    {
+        Finding finding = FindingSamples.FileFinding(RuleIds.PipelineWeakened, "ci.yml");
+        var suppression = new ReportedSuppression(null, [RuleIds.PipelineWeakened], "Why.", "ci.yml", 1);
+
+        Assert.Throws<ArgumentException>(() => Build([new ResolvedFinding(finding, PolicyLevel.Warn, suppression)]));
+    }
+
+    [Fact]
     public void BuildSortsFindingsSuppressedAndDiagnostics()
     {
         var suppression = new ReportedSuppression(SuppressionSource.Inline, [RuleIds.PipelineWeakened], "Why.", "ci.yml", 1);
@@ -183,6 +205,10 @@ public sealed class CheckResultsTests
     [InlineData(false, "Can't read /backup" + Home + "/notes.txt.", "Can't read /backup" + Home + "/notes.txt.")]
     [InlineData(false, "Can't read /mnt" + Root + "/x.", "Can't read /mnt" + Root + "/x.")]
     [InlineData(false, "Paths: '" + Root + "/a', (" + Home + "/b), x=" + Home + "/c", "Paths: 'a', (~/b), x=~/c")]
+    [InlineData(false, "Could not load file://" + Root + "/src/A.xml.", "Could not load file://src/A.xml.")]
+    [InlineData(false, "Cache in file://" + Home + "/.nuget.", "Cache in file://~/.nuget.")]
+    [InlineData(false, "/" + Root + "/src/A.cs", "/src/A.cs")]
+    [InlineData(true, @"Can't read \\?\C:\a\orders\src\A.cs.", @"Can't read \\?\src\A.cs.")]
     public void RunnerPathsAreRemovedFromMessages(bool windows, string message, string expected)
     {
         MessageScrubber scrubber = Scrubber(windows);

@@ -22,7 +22,10 @@ public static class CheckResults
     /// <param name="producer">The tool that wrote it.</param>
     /// <param name="scrubber">Removes secrets and runner paths.</param>
     /// <returns>The result, outcome <c>pass</c>, <c>warn</c> or <c>block</c>.</returns>
-    /// <exception cref="ArgumentException">A finding's rule isn't in the catalog, or its level is <c>off</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// A finding's rule isn't in the catalog, its level is <c>off</c> or its suppression has no source;
+    /// or the policy has no authorship or applied policy.
+    /// </exception>
     public static CheckResult Build(
         CheckMode mode,
         CheckInputs inputs,
@@ -41,10 +44,18 @@ public static class CheckResults
         ArgumentNullException.ThrowIfNull(producer);
         ArgumentNullException.ThrowIfNull(scrubber);
 
+        // Null authorship, applied policy or suppression source only comes from reading a file
+        // with an unknown value (§9, §12); written, they'd leave out a required property.
+        if (policy.Authorship is null || policy.Applied is null)
+            throw new ArgumentException("A built result's policy has its authorship and applied policy set.", nameof(policy));
+
         ReportedFinding[] ordered =
         [
             .. findings
                 .Select(resolved => resolved ?? throw new ArgumentException("A finding is null.", nameof(findings)))
+                .Select(resolved => resolved.Suppression is { Source: null }
+                    ? throw new ArgumentException("A built result's suppression has its source set.", nameof(findings))
+                    : resolved)
                 .OrderBy(resolved => resolved.Finding, FindingOrder.Comparer)
                 .Select(ReportedFinding.From),
         ];

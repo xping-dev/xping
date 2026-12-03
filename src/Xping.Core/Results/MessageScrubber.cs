@@ -148,7 +148,7 @@ public sealed class MessageScrubber
                 break;
 
             // "/home/u" in "/backup/home/u" is inside another path: not a whole directory.
-            if (found > 0 && ContinuesPath(text[found - 1]))
+            if (InsidePath(text, found))
             {
                 builder.Append(text, start, found + 1 - start);
                 start = found + 1;
@@ -189,9 +189,21 @@ public sealed class MessageScrubber
         return char.IsLetterOrDigit(c) || c is '-' or '_' or '~';
     }
 
-    // Whether a character before a match makes it part of a longer path or name.
-    private static bool ContinuesPath(char c) =>
-        char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '~' or '/' or '\\';
+    // Whether the match at `index` is part of a longer path or name. A separator before it counts
+    // only after a name ("/backup" + "/C:/a"), so "file:///home/u", "//home/u" and "\\?\C:\a" still
+    // start a whole directory.
+    private static bool InsidePath(string text, int index)
+    {
+        if (index == 0)
+            return false;
+        char before = text[index - 1];
+        if (before is '/' or '\\')
+            return index >= 2 && IsNameChar(text[index - 2]);
+        return IsNameChar(before);
+    }
+
+    private static bool IsNameChar(char c) =>
+        char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '~';
 
     private static IEnumerable<string> Forms(string path)
     {
