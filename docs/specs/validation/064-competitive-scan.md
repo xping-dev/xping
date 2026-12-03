@@ -98,7 +98,7 @@ A run where the tool posted no review or report is invalid: it is retried, never
 
 ### 5.1 Fixture repository
 
-Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself; Spec 066 copies its code and F1–F3 into a separate demo repository (Spec 066 §3), so this one stays frozen as the scan's evidence:
+Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself; Spec 066 copies its code and F1–F3 into a separate demo repository (Spec 066 §3), so this one stays frozen as the scan's evidence. If the demo's code exists first, the scan copies that instead and adds what follows:
 
 - a new GitHub repository owned by the Owner (O3); synthetic code only, never customer or Xping product code. It is created **private** and made public (so T2 and T5 are free and the evidence is linkable) only after the vendor-terms check (§5.3 step 0);
 - .NET 10, xUnit, a small `OrderService` / `FeeCalculator` domain matching pre-spec §4, about 40 production and test files so a refactor PR has noise to hide in;
@@ -235,7 +235,7 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 ## 12. Conflicts found while writing this spec
 
 - **Work breakdown** said "Half a day" and "one-page note with 'already covered?' per competitor"; it now points here, says one and a half days, and names the note's path.
-- **Spec 066** (breakdown entry) now says it may start from this scan's fixture repository.
+- **Spec 066** (breakdown entry) now says it copies this scan's fixture code and F1–F3 into its own repository, leaving the fixture repository frozen.
 
 ## 13. Open points
 

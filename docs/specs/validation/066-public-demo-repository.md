@@ -1,7 +1,7 @@
 ---
 spec: "066"
 status: ready
-depends_on: ["027", "028", "029", "030", "031", "032", "039", "040", "041", "043", "044", "056", "064", "080"]
+depends_on: ["027", "028", "029", "030", "031", "032", "035", "039", "040", "041", "043", "044", "056", "064", "080", "082"]
 ---
 
 # Spec 066: Public Demo Repository
@@ -59,7 +59,8 @@ Shop.slnx                         one root solution, so init detects `dotnet tes
 src/Shop/{Orders,Billing,Checkout,Inventory,Shipping}/*.cs   about 20 files
 tests/Shop.Tests/<same folders>/*Tests.cs                     about 20 files, about 70 tests
 tests/Shop.Tests/Support/SimulatedWork.cs                     §4.2
-tests/Shop.Tests/TestFingerprintAttribute.cs                  written by init's fingerprint step (Spec 042)
+tests/Shop.Tests/TestFingerprintAttribute.cs                  the fingerprint attribute class (§4.2)
+.github/CODEOWNERS                                            the Xping files (§4.4)
 .github/workflows/xping.yml, xping-compact.yml                init (Spec 043 §7.2); xping-comment.yml from Spec 051 phase 3
 .claude/, .github/, .cursor/ skill files                      `xping skills install --target claude --target copilot --target cursor` (Spec 044)
 demo/prs/{1,2,3}.md               each PR's title and description, used to (re)open it (§9)
@@ -71,12 +72,12 @@ Scripts use `bash`, `git` and `gh` only. They run on the maintainer's machine, n
 ### 4.2 Code and tests
 
 - **Domain**: as Spec 064 §5.1: `OrderService`, `FeeCalculator : IFeeCalculator`, `TaxCalculator`, `CheckoutService`, `StockService`, `StockCache`, shipping quotes. Names in §5 are fixed; the rest is free.
-- **Framework**: xUnit v3 with `[Fact]`/`[Theory]`, Moq for mocks. Every test carries a fingerprint from `init` (Spec 043 §9.3), so P2's moves pair by fingerprint.
+- **Framework**: xUnit v3 with `[Fact]`/`[Theory]`, Moq for mocks. Every test carries a fingerprint from phase 1 on, so P2's moves pair by fingerprint even in batch mode (§6.3). Phase 1 comes before Spec 042's codemod (M4), so the fingerprints are written once by a one-off script in the codemod's form: an attribute class named `TestFingerprintAttribute` in the test project, matched by name (Spec 002 §6.2), and `[TestFingerprint("<new GUID>")]` on every test. `init`'s fingerprint step (Spec 043 §9.3) later finds nothing to add, so no commit and no SHA changes.
 - **Timed tests.** At least 40 tests outside `OrderServiceTests` call `SimulatedWork.RunAsync(ms)` with 10–40 ms, so Spec 024 §9's slowdown factor has 30 or more eligible tests (median ≥ 5 ms) in P1's run, after the changed file is excluded.
 - **`OrderService_ProcessesBatch_Under250ms`** in `tests/Shop.Tests/Orders/OrderServiceTests.cs`: `[Fact(Timeout = 250)]`, `async` (xUnit applies `Timeout` only to async tests), simulated work of 150 ms plus 0–40 ms jitter. Its p99 on `main` sits near 190 ms, about 60 ms under the limit, so it never fails on `main`.
 - **Simulated slow runner** (§4.6): `SimulatedWork` multiplies every delay by 1.7 when `GITHUB_HEAD_REF` is exactly `demo/1-timeout-loosened`, else by 1. GitHub's hosted runners are too even to show Problem 1's slow runner on demand, and `Task.Delay` doesn't slow down with the machine anyway. Keyed on the branch so no pipeline file changes (§4.4). On P1's run the test takes about 320 ms: over the old 250 ms limit, under the new 2000.
 - **The flaky test**, `Shop.Tests.Inventory.StockCacheTests.Refreshes_AfterExpiry`: a cache refresh raced against a read with random jitter, failing about 6 % of runs, on `main` from the first commit. It passes when re-run alone about 94 % of the time, so `capture` records most failures as `flaky`.
-- Every other test is deterministic. `main` is green except when the flaky test fails and its re-run fails too, or the step fails before `capture` re-runs it (Q30: a pass on re-run never turns a build green, so a `main` run with a flaky failure is red; the README says so).
+- Every other test is deterministic. `main` is red whenever the flaky test fails, about 6 % of runs, even when `capture`'s re-run passes: a pass on re-run never turns a build green (Q30). The README says so.
 
 ### 4.3 `.xping.yml`
 
@@ -108,6 +109,7 @@ results:
 - `init` pins the CLI version in each `xping-dev/action` step (Spec 056) and every action by SHA (Spec 043 §7.6). Upgrading is §9.2.
 - **Setup steps** are Spec 043 §10.1's, all six: the GitHub App with Contents read and write, the `xping-history` environment, both rulesets on `xping-history`, the required status check `xping check` on `main`, and CODEOWNERS for the Xping files.
 - **Demo-only settings**, in the README's maintainer section:
+  - The Owner is on the `main` ruleset's bypass list. Seeding (§7), upgrades (§9.2) and retries (§9.1) push straight to `main` or a `demo/` branch, and a push can never carry `xping check`, which runs only on PRs (Spec 043 §7.1).
   - `main` ruleset also requires one approving review, and nobody approves the demo PRs: they stay open, unmerged, for good.
   - Actions: "Require approval for all external contributors", so a stranger's fork PR doesn't spend runner time unasked.
   - Fork PRs to the demo are closed with a note pointing to "Try it yourself" (§4.5). From Spec 051's phase 3 they also get the relayed comment, which is fine to show.
@@ -140,7 +142,7 @@ History itself is never synthetic: every run in it is a real CI run of the demo'
 
 ## 5. The three PR branches
 
-Each branch has one commit on top of `main` (P2 may have two: the move, then the edits) and no change to any file outside the ones listed. Branch prefix `demo/` matches no row of Spec 050's catalog, so each PR is `human` or `unknown`; either way the base policy applies.
+Each branch has one commit on top of `main` (P2 may have two: the move, then the edits), plus any empty `ci: retry` commits from §9.1, and no change to any file outside the ones listed. Branch prefix `demo/` matches no row of Spec 050's catalog, so each PR is `human` or `unknown`; either way the base policy applies.
 
 ### 5.1 P1: `demo/1-timeout-loosened`
 
@@ -165,7 +167,7 @@ Every other moved test keeps its body and fingerprint. All tests that run pass.
 ### 5.3 P3: `demo/3-flaky-or-real`
 
 - **Change**: `src/Shop/Billing/FeeCalculator.cs` rounds half-even instead of away from zero. It breaks `Shop.Tests.Billing.FeeCalculatorTests.Fee_RoundsToCents`, whose file is not in the diff. No test file changes (F3).
-- **The run shown** must have both failures: the real one and the flaky test. §9.1 re-runs P3's workflow until its newest attempt has both.
+- **The run shown** must have both failures: the real one and the flaky test. §9.1 pushes empty commits until a run has both.
 - **PR**: "Round fees half-even". Description: "Two tests fail. Is this flaky or did I break it?"
 
 ### 5.4 Authorship
@@ -190,7 +192,8 @@ With the history of §7 and the pinned CLI. Levels after policy (§4.3). Numbers
 
 - Every listed finding is `high` confidence; a `medium` one would be capped at `info` (Spec 004 §4.5) and change the outcome.
 - No other finding on any PR: no XP006–XP008 (P2's moves pair by fingerprint), no XP009, no XP010. A message may end with `<type> also changed.` where a production file moved (P2); that is not another finding.
-- P1 or P2 runs where the flaky test happened to fail get an extra XP005 finding. §9.1 re-runs them until the newest attempt is clean.
+- P1 or P2 runs where the flaky test happened to fail get an extra XP005 finding. §9.1 retries them until a run is clean.
+- Every shown run is attempt 1 of its workflow run. A CI re-run attempt would add the earlier attempts' sessions as `ciRerun` evidence (Spec 082): P3's real failure would read "Failed all 51 runs" after 16 re-runs, and the flaky test would get `passedOnRerun` from another attempt. So retries are new runs on an empty commit, never re-run attempts (§9.1).
 - P3 shows Q20 and Q30: XP005 never gates, so `xping check` passes while the test job stays red.
 
 ### 6.2 Locally (the README's walkthrough, Spec 039)
@@ -212,14 +215,14 @@ Pre-spec §4 cites about 400 runs; the verdicts need at least 100 passing sample
 
 - **How**: `scripts/seed-history.sh <count>` pushes `count` empty commits to `main` one at a time (`chore(seed): history run <n>/<count>`), each triggering `init`'s workflow, whose `record --fan-in` job writes one run (Spec 040). At most 5 runs in flight, so `record`'s pushes rarely race (Spec 026 §6.4); a run that ends with XPD059 is counted as lost and replaced by one more commit.
 - **Why pushes**: `init`'s workflow records only on default-branch pushes (Spec 043 §7.1). A `workflow_dispatch` trigger would mean editing the pipeline (§4.4), and a second seeding workflow would get another environment key (Spec 024 §5.1 includes the workflow file), so its history would never match a PR.
-- **Why not backfill** (Spec 055): it needs the same 400 CI runs to exist first, and lands later in the roadmap (M3 vs M3's `record`). It may replace seeding once built; the outcome is the same history.
+- **Why not backfill** (Spec 055): it needs the same 400 CI runs to exist first, and it is blocked on its O1 (following GitHub's artifact redirect to blob storage). It may replace seeding once it ships; the outcome is the same history.
 - **Count**: 400 by default. Then wait over 24 h for the settle time, run `xping-compact.yml` by hand (Spec 041 §7) and check `xping stats` shows the expected per-test counts.
 - **Cost**: about 400 × 3 jobs × 2–3 minutes. Free on a public repository; on a private one it uses the organization's Actions minutes, so seeding waits for phase 3, after the repo is public (O2).
 - **When**: phase 3, and again only when history must restart (§9.3).
 
 ## 8. Running the PRs
 
-`scripts/open-prs.sh` creates or updates the three branches from their commits and opens each PR from `demo/prs/<n>.md` with the label `demo`. PRs stay open, unmerged (§4.4). After seeding they are re-run so their comments carry history.
+`scripts/open-prs.sh` creates or updates the three branches from their commits and opens each PR from `demo/prs/<n>.md` with the label `demo`. PRs stay open, unmerged (§4.4). After seeding, an empty `ci: retry` commit on each branch gives a new run whose comment carries history.
 
 ## 9. Keeping it current
 
@@ -230,7 +233,7 @@ Pre-spec §4 cites about 400 runs; the verdicts need at least 100 passing sample
 | `seed-history.sh <count>` | §7 |
 | `open-prs.sh` | §8 |
 | `upgrade.sh <version>` | §9.2 |
-| `verify-live.sh` | For each PR, through `gh`: the newest run's `xping check` and test job conclusions match §6.1; Xping's comment exists (Spec 035's marker); for P1/P2 no extra XP005 line; for P3 both XP005 lines. Re-runs a PR's workflow when the newest attempt lacks P3's two failures or has a stray flaky failure on P1/P2, up to 50 attempts (GitHub's re-run limit), then pushes an empty commit to the branch and starts again. Prints a pass/fail table. |
+| `verify-live.sh` | For each PR, through `gh`: the newest run's `xping check` and test job conclusions match §6.1; Xping's comment exists (Spec 035's marker); for P1/P2 no extra XP005 line; for P3 both XP005 lines. When P3's newest run lacks either failure, or P1's or P2's has a stray flaky failure, it pushes an empty `ci: retry` commit to that branch and waits for the new run; never a re-run attempt (§6.1). At most 100 retries per branch (at 6 %, P3 needs about 17 on average). Prints a pass/fail table. |
 | `export-fixture.sh <dir>` | §10.2 |
 
 ### 9.2 Upgrading the CLI
@@ -256,8 +259,8 @@ When a release changes the environment key (Spec 024) or the history format's ma
 | Path | What |
 |---|---|
 | `demo.bundle` | A git bundle of the demo's `main`, the three `demo/` branches, and `xping-history` as one orphan commit holding the real history tip's tree. Real SHAs for code, so goldens and links match the live repo. |
-| `demo.lock.json` | Repository URL, export date, CLI version, each ref's SHA in the bundle, the real `xping-history` tip SHA the snapshot came from, and each PR's run ID and attempt. |
-| `results/p1/`, `p2/`, `p3/` | The capture groups (Spec 080 §5.1) of that PR's run in §9.1's final attempt only, as downloaded, unchanged |
+| `demo.lock.json` | Repository URL, export date, CLI version, `refs` (each ref's SHA in the bundle, the orphan `xping-history` commit included), `historySource` (the real `xping-history` tip SHA the snapshot's tree came from, not in the bundle), and each PR's run ID. |
+| `results/p1/`, `p2/`, `p3/` | The capture groups (Spec 080 §5.1) of the run shown on that PR (attempt 1, §6.1), as downloaded, unchanged. The same input as the live comment. |
 | `results/p3-initial/` | P3's groups without the `xpingRerun` sessions, for the history-only verdicts |
 | `expected/<case>.check.json` | `CheckResultJson.ForComparison` golden per §10.3 case |
 | `expected/<case>.txt` | Text report golden |
@@ -271,17 +274,17 @@ When a release changes the environment key (Spec 024) or the history format's ma
 
 ### 10.2 Export and refresh
 
-`export-fixture.sh <dir>` (demo repo, uses the network): fetch every ref, build the orphan history commit from the real tip's tree, `git bundle create`, download each PR's artifacts `xping-results-*-<attempt>` for §9.1's final attempt, write `demo.lock.json`. In this repository a PR copies `<dir>` into `samples/demo/`, runs `RegenerateDemoGoldens`, and is reviewed like any golden change. Goldens are this repository's output for fixed inputs; inputs change only on export.
+`export-fixture.sh <dir>` (demo repo, uses the network): fetch every ref, build the orphan history commit from the real tip's tree, `git bundle create`, download each PR's shown run's artifacts (`xping-results-*`, Spec 082 §4.1), write `demo.lock.json`. In this repository a PR copies `<dir>` into `samples/demo/`, runs `RegenerateDemoGoldens`, and is reviewed like any golden change. Goldens are this repository's output for fixed inputs; inputs change only on export.
 
 Before the first release nothing is released, so a PR that changes the session or history format here can't re-run the demo with its own build. Such a PR updates `samples/demo/results/` by hand, as it does `samples/sessions/`, or, for history, marks the history cases `Skip` with `TODO(spec)` pointing here until the next export. After the first release, formats only change additively within a major (AGENTS.md).
 
 ### 10.3 Tests (`tests/Xping.Cli.IntegrationTests/Demo/`)
 
-Setup per test, with `TempGitRepo` (Spec 011): `git clone --bare samples/demo/demo.bundle` as `origin`, with `remote.origin.uploadpack` a script that writes a marker file (as Spec 039 §12.2); a working clone of it under a fixed `GIT_COMMITTER_DATE`; `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history`; checkout of the branch; working-tree file times set before the sessions' ends, so no XPD054 (as Spec 039's `Problem3Locally`). A `FakeProviderAdapter` fails on any call.
+Setup per test, with `TempGitRepo` (Spec 011), in this order: `git clone --bare samples/demo/demo.bundle` as `origin`; a working clone of it under a fixed `GIT_COMMITTER_DATE`; `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history`; checkout of the branch. Only then is `remote.origin.uploadpack` set to a script that writes a marker file (as Spec 039 §12.2), so setup's own clone and fetch never trip it. Working-tree file times are set before the sessions' ends, so no XPD054 (as Spec 039's `Problem3Locally`). A `FakeProviderAdapter` fails on any call.
 
 | Test | Checks |
 |---|---|
-| `TheDemoBundleMatchesItsLock` | Every ref in the lock is in the bundle at that SHA |
+| `TheDemoBundleMatchesItsLock` | Every ref in the lock's `refs` is in the bundle at that SHA, and nothing else is (`historySource` is not checked) |
 | `BatchModeRunsOnEveryDemoBranch` | `xping analyze --base main --head <branch>` on the bare origin → `expected/<branch>.analyze.json`; §6.3's findings, levels and outcome |
 | `EachDemoPullRequestChecksAsTheSpecSays` | Cases `p1`, `p2`, `p3`, `p3-initial`: `xping check --local --results samples/demo/results/<case>` → the three goldens; then §6's story asserted on the result itself: rule, test, level, verdict and reason, confidence, outcome, exit code. The local P1 case has the CI sessions, so its key has baselines and the factor is computed: verdict `rerun`, as in CI |
 | `TheAgentFlagBlocksTheTimeoutPullRequest` | `p1` with `--agent` → XP002 `block`, exit 1 |
@@ -309,7 +312,7 @@ The tour (§4.5) is the investor-call script: P2 (blocked, four findings), P1 (h
 Spec 067 owns its conditions and tasks. The demo gives it:
 
 - `main` builds and its tests pass except the flaky test's ~6 %;
-- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line. A condition without Xping removes exactly those (fingerprint markers may stay: nothing reads them without Xping);
+- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes exactly those (fingerprint markers may stay: nothing reads them without Xping);
 - no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5.
 
 ## 12. Out of scope
@@ -335,9 +338,9 @@ Work in the demo repository is done by the Owner and needs no branch here. Work 
 
 | Phase | Roadmap | Demo repository | This repository | Branch suffix |
 |---|---|---|---|---|
-| 1. Code and branches | M1 | §4.1–§4.2 code, `.xping.yml`, the three branches; private; no CI | `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo" | `1-batch` |
+| 1. Code and branches | M1 | §4.1–§4.2 code with fingerprints, `.xping.yml`, the three branches; private; no CI | `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo" | `1-batch` |
 | 2. GitHub setup | M2 | `init` with the first release, setup steps, PRs opened, public | `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork` | `2-setup` |
-| 3. History | M3 | §7 seeding, compact, PRs re-run | History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest` | `3-history` |
+| 3. History | M3 | §7 seeding, compact, PRs retried (§8) | History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest` | `3-history` |
 | 4. Triage and skills | M4 | `capture` in the workflow (comes with `init`), skills installed, P3 shown, §9 scripts complete | `p3`, `p3-initial`; all of §10.3 | `4-triage` |
 
 Each phase here starts only after the Owner has done that phase's demo work and run `export-fixture.sh`: the export is its input, and no agent can make it from this repository. The spec's feature branch merges into `main` when phase 4 is done. M1's exit is checked on the feature branch after phase 1.
@@ -352,7 +355,7 @@ Each phase here starts only after the Owner has done that phase's demo work and 
 | Policy | Base `warn`; XP001 and XP004 `block`; agents raise weakening to `block` (§4.3). Matches pre-spec §4 ("BLOCKED") without claiming the PRs were agent-made. |
 | Agent authorship of the PRs | None claimed (§5.4). The overlay is shown locally with `--agent`. |
 | Problem 1's slow runner | Simulated, keyed on P1's branch, and disclosed (§4.2, §4.6; O4). Without it the live verdict reads "within the old limit". |
-| Problem 3's flaky failure on the PR | Real randomness plus re-runs until one attempt shows it (§9.1), as Spec 064 §5.3 does. |
+| Problem 3's flaky failure on the PR | Real randomness, retried with empty commits until a run shows it (§9.1). Not CI re-run attempts: Spec 082 would fold earlier attempts into the verdicts. |
 | History | Real CI runs, about 400, seeded with empty commits (§7). Never synthetic run files. |
 | CI providers | GitHub only until M5 (O3). |
 | Fixture format | One git bundle plus plain session and golden files (§10.1). Keeps real SHAs and keeps the demo's config, workflows and tests out of this repository's tree. |
@@ -363,7 +366,7 @@ Each phase here starts only after the Owner has done that phase's demo work and 
 
 ## 16. Risks
 
-- **Flaky story on the live PRs.** P3 needs a lucky run, P1 and P2 an unlucky-free one. `verify-live.sh` automates the re-runs; at a 6 % rate P3 needs about 17 attempts on average.
+- **Flaky story on the live PRs.** P3 needs a lucky run, P1 and P2 an unlucky-free one. `verify-live.sh` automates the retries; at a 6 % rate P3 needs about 17 on average, each an empty commit on its branch.
 - **Live numbers drift.** Every refresh adds runs; the comment's numbers change. Only shapes are fixed in §6.1; docs quote shapes, or quote the fixture.
 - **Scheduled workflows switch off** after 60 days without activity in a public repository: §9.2's 50-day refresh.
 - **History reset.** A key or format change restarts history (§9.3): about a day of seeding and settling.
