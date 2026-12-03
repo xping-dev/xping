@@ -70,14 +70,14 @@ Every catalog cell becomes discovery queries, sliced by creation month (and by w
 
 | Cell | Query |
 |---|---|
-| Bot login, other login | issue search `is:pr author:app/<login without [bot]>` or `author:<login>`, `language:C#`, `created:<slice>` |
+| Bot login, other login | issue search `is:pr author:app/<login without [bot]>` or `author:<login>`, `created:<slice>` (no `language:` filter: it matches only a repository's main language, and §4.3 decides) |
 | Email | commit search `author-email:<email>` and `committer-email:<email>` in the window, then the commit's PRs (`/commits/{sha}/pulls`) |
 | Bot login as a commit identity (Spec 050 §4.2 rule 2) | the same commit searches for the bot's GitHub noreply address (`<bot user id>+<login>@users.noreply.github.com`, the id read once from the users API and recorded in `catalog.json`) |
-| Marker line | issue search `is:pr "<marker>" in:body language:C#`, and commit search for the marker text, then the commit's PRs |
+| Marker line | issue search `is:pr "<marker>" in:body`, and commit search for the marker text, then the commit's PRs |
 | Branch prefix | not searchable; found through the other cells, and through each frame repository's PR list (§4.4) |
 | Co-author address | commit search for the address, then the commit's PRs |
 
-**Membership is decided by the catalog, not by the query.** For each candidate PR the tooling fetches the PR (author login and `user.type`, head branch, description, base and head SHA, state, draft) and its commits (author and committer email, `Co-authored-by` trailers), and applies Spec 050 §4.2's matching. Any signal → group `agent`, with the catalog's display name and the signal kinds. The tooling's matcher is tested against Spec 050's recorded fixtures (`samples/authorship/`, copied with their source commit) before discovery runs. A PR whose commits list exceeds 250 is judged on its newest 250, as Spec 050 §5.1.
+**Membership is decided by the catalog, not by the query.** For each candidate PR in an eligible repository (§4.3) the tooling fetches the PR from the API (author login and `user.type`, head branch, description, base and head SHA, state, draft) and reads its commits **from the clone** with Spec 050 §3.1's `git log` (first parent, newest 250, author and committer email, `Co-authored-by` trailers) over the merge base to head, so a PR over 250 commits and a merge of an agent branch are judged as `check` judges them. Then it applies Spec 050 §4.2's matching. Any signal → group `agent`, with the catalog's display name and the signal kinds. The tooling's matcher is tested against Spec 050's recorded fixtures (`samples/authorship/`, copied with their source commit) before discovery runs.
 
 ### 4.3 Eligibility
 
@@ -101,7 +101,7 @@ All states are kept: merged, closed unmerged, open (including drafts). State is 
 
 ### 4.5 Splits
 
-Repositories, not PRs, are split, so one repository's habits never sit on both sides: a seeded hash of the repository's lower-case full name puts each in **A** (tuning, 50 %) or **B** (gate, 50 %). Stars bands are balanced by drawing within each band.
+Repositories, not PRs, are split, so one repository's habits never sit on both sides: within each stars band, repositories sorted by lower-case full name are shuffled with the recorded seed and the first half goes to **A** (tuning), the rest to **B** (gate). The split is recorded per PR (§9.1).
 
 ## 5. Engine runs
 
@@ -200,8 +200,8 @@ A static page in the study repo, served locally, reading item files and writing 
 
 - Precision of a sample = items with `correct: yes` and `worthReview: yes` ÷ items labelled. `unsure` counts as a miss. The same with `correct` alone is reported beside it, so "the engine misread" and "true but not worth it" stay apart.
 - **Interval**: Wilson 95 %, and a cluster bootstrap by repository (2 000 resamples, percentile). The lower of the two lower bounds is the one compared with a bar.
-- **Gate (per rule, `high` findings, split B sample)**: **lower bound ≥ 0.80** → the rule keeps its spec's default (`warn`). Below → its `DefaultLevel` becomes `info` (reported, never gating; `off` isn't allowed as a default, Spec 004 §3). Precision (the point estimate) under 0.5 → the rule is left out of `CheckRules.All` (Spec 018 §4), so it doesn't ship. Either holds until a fix and a re-measure on a fresh window (§8.4). A rule left out is re-measured with a study patch that adds it back to the list, as the wide run patches constants (§5).
-- **Too few to measure**: a rule with fewer than 20 `high` findings in split B uses both splits (it has nothing tuned on A, or its tuned constant didn't change, §8.4); with fewer than 20 overall it is `unmeasured`, ships at its spec's default, and the note says so (O3).
+- **Gate (per rule, `high` findings, split B sample)**: **lower bound ≥ 0.80** → the rule keeps its spec's default (`warn`). Below → its `DefaultLevel` becomes `info` (reported, never gating; `off` isn't allowed as a default, Spec 004 §3), until a fix and a re-measure on a fresh window (§8.4). Under 0.5 observed, the note also opens a backlog entry against the rule's spec to fix it before the first release. The rule stays in `RuleCatalog` and `CheckRules.All` either way, so the next study measures it with the shipped build.
+- **Too few to measure**: a rule with fewer than 20 `high` findings in split B uses both splits (it has nothing tuned on A, or its tuned constant didn't change, §8.4). With fewer than 20 overall it is `unmeasured`: it keeps its spec's default only when none of its findings is wrong, else `info`, and the note says so (O3). So a single wrong finding demotes a small rule as it would a large one: 19 of 19 keeps `warn`, 19 of 20 doesn't, and from 20 items on the Wilson rule holds (20 of 20 has a lower bound of 0.84).
 - `medium` findings and XP009: precision with its interval, no bar. A `medium` tier with an upper bound under 0.5 becomes a backlog entry against its rule spec.
 
 ### 8.2 Prevalence (the headline) and recall
@@ -224,19 +224,19 @@ Four constants, each tuned on split A only and checked once on split B. A consta
 | Constant | Grid | Choice on A |
 |---|---|---|
 | `PairScore`, `Lead` (one-to-one; split and merge reuse them, Spec 017 §2) | `PairScore` 0.60–0.95 step 0.05; `Lead` 0–0.25 step 0.05 | Weighted by cell population (§6.3): among settings whose wrong-pair share has an upper bound ≤ 5 %, the one with the most true pairs. If (0.8, 0.1) qualifies, it moves only for at least 10 % more true pairs; if it doesn't, it moves to that setting whatever the gain. If none qualifies, the strictest grid point (0.95, 0.25) is taken and a backlog entry goes against Spec 017. Containment is reported separately; a separate threshold is a backlog entry, not a change here (Spec 017 §15). |
-| `LooserRatio` (XP001), `RaisedRatio` (XP002) | 1.25, 1.5, 2, 3, 5 | Lower from 2 to `r` only if wide-run findings with a ratio in `[r, 2)` have a precision lower bound ≥ 0.80. Raise to `r > 2` only if shipped findings with a ratio in `[2, r)` have precision under 0.6. |
+| `LooserRatio` (XP001), `RaisedRatio` (XP002) | 1.25, 1.5, 2, 3, 5 | Lower from 2 to `r` only if at least 20 wide-run findings with a ratio in `[r, 2)` have a precision lower bound ≥ 0.80. Raise to `r > 2` only if at least 20 shipped findings with a ratio in `[2, r)` have an upper bound under 0.80. Each needs the same result on B (step 2). |
 
 Then:
 
 1. If no constant moves, nothing was fitted: the gate (§8.1) uses split B, and rules short of data may add A.
-2. If one moves, a new build with the new values re-runs both splits. The candidate check runs on B (B's candidates whose outcome changed, plus 100 random B pairs: wrong-pair upper bound ≤ 5 %). The B gate samples are **redrawn** from the new build's findings by §6.2's rules and seed; a drawn finding whose ID and evidence are unchanged keeps its label, the rest are labelled. The gate uses that sample. If the check fails, the decided values stay and the gate uses the shipped run.
+2. If one moves, a new build with the new values re-runs both splits. The check runs on B: for pairing, B's candidates whose outcome changed plus 100 random B pairs (wrong-pair upper bound ≤ 5 %); for a ratio, up to 30 B findings in the moved band (from a wide run on B when the ratio was lowered) must meet the criterion that moved it on A. The B gate samples are **redrawn** from the new build's findings by §6.2's rules and seed; a drawn finding whose ID and evidence are unchanged keeps its label, the rest are labelled. The gate uses that sample. If the check fails, the decided values stay and the gate uses the shipped run.
 3. **B is used once.** An engine bug found while labelling A may be fixed and re-run. A fix prompted by B's labels spends B: the gate for that rule waits for a fresh sample from the next window (PRs created after the freeze date), drawn by the same rules.
 
 Constants that need history (`SlowRunnerFactor`, `FlakyRateFloor`, Spec 025's thresholds, XP005's 30-run bar) are out (§2, §16). The flakiness keywords are not tuned: `claimsFlaky` precision is reported, and a keyword under 0.6 becomes a backlog entry.
 
 ### 8.5 PR size (Q24)
 
-From `inputs.changes` (Spec 027 §6.1) on **every** shipped-run tuple, both groups: p50, p90, p99 of `files` and `testFiles`, per group and pooled, with cluster-bootstrap intervals. The pooled p90, each rounded up to the next 5, replaces Q24's "40 files, 15 test files". Also: the share of tuples at Spec 011's file cap, the largest finding count per PR (Spec 037's SARIF limits), and p50/p90 of the `git` and `analysis` stage times on the study machine (not CI hardware; a sanity check against Spec 038's targets, not a benchmark). Q24's repository size (5 000 tests) and history (a year) are not measured.
+From `inputs.changes` (Spec 027 §6.1) on **every** shipped-run tuple, both groups: p50, p90, p99 of `files` and `testFiles`, per group and pooled, with cluster-bootstrap intervals. The pooled p90, each rounded up to the next 5, replaces Q24's "40 files, 15 test files". Also: the share of tuples at Spec 011's file cap, the largest finding count per PR over every rule, XP006–XP008 included (Spec 037's SARIF limits; only the precision tables drop them), and p50/p90 of the `git` and `analysis` stage times on the study machine (not CI hardware; a sanity check against Spec 038's targets, not a benchmark). Q24's repository size (5 000 tests) and history (a year) are not measured.
 
 ### 8.6 Measurements other specs asked for
 
@@ -292,7 +292,7 @@ Per tuple: `id`, `files`, `testFiles`, `atFileCap`, stage times.
 
 ### 10.1 Personal data
 
-- **Kept only as long as needed.** Raw API responses (logins, names, emails) are read once to compute `group`, `agent` and `signals`, then deleted when the frame is frozen. Before deleting, the tooling keeps one file of SHA-256 hashes of every login, name and email they held (lower-cased), for §12's final check, and nothing else. The dataset holds no login, name, email or profile link, **except a repository's `owner/name`** (`repo`, `url`): reproduction needs it, and a personal account's login appears there only as part of a public repository's name, never tied to who wrote a PR. Commit SHAs point at commits that carry author data on GitHub; that is GitHub's public record and is not copied.
+- **Kept only as long as needed.** Raw API responses (logins, names, emails) are read once to compute `group`, `agent` and `signals`, then deleted when the frame is frozen. Before deleting, the tooling keeps one file of HMAC-SHA-256 values, keyed with a random secret, of every login, email and name they held, and of each word of four or more letters in a name (all lower-cased), for §12's final check. The file and its key stay on the study machine, are never committed or published, and are deleted with the clones (§10.3). The dataset holds no login, name, email or profile link, **except a repository's `owner/name`** (`repo`, `url`): reproduction needs it, and a personal account's login appears there only as part of a public repository's name, never tied to who wrote a PR. Commit SHAs point at commits that carry author data on GitHub; that is GitHub's public record and is not copied.
 - **No contact from the data.** No PR author, maintainer or organization is contacted, added to a list, or used as a lead because of the dataset. GitHub's Acceptable Use Policies allow research use of public information when publications are open access, and forbid using personal information collected this way for other purposes. The pre-spec's "leads" are readers of the write-up, never people found in the data.
 - **No naming and shaming.** The write-up reports aggregates. It names no repository, person or PR in text; examples are paraphrased or reduced (§10.2). Repositories appear only in the dataset files, which reproduction needs.
 - **Opt-out.** The dataset README says how a maintainer asks for their repository to be removed; it is removed from the next dataset version, within 30 days.
@@ -324,7 +324,7 @@ Clones, facts dumps and full results stay on the study machine until 90 days aft
 PRs, repositories, test-touching share, errors by cause, labeller agreement (AC1, κ).
 
 ## Precision gate
-| Rule | n (B) | Precision | 95 % lower | Result (warn / info / not shipped / unmeasured) | `medium` precision |
+| Rule | n (B) | Precision | 95 % lower | Result (warn / info / unmeasured) | `medium` precision |
 
 ## Rows, libraries, patterns flagged
 One line per flagged row with its backlog entry.
@@ -342,7 +342,7 @@ Per category, with the top miss reasons.
 ### 11.2 Follow-up changes (product PRs, not this spec)
 
 - Constants that moved: one PR per spec that owns them (017, 028, 029), with the note linked.
-- Rules that fail the gate: `DefaultLevel` `info` in `RuleCatalog` and the rule's spec, or left out of `CheckRules.All` (§8.1), until re-measured.
+- Rules that fail the gate: `DefaultLevel` `info` in `RuleCatalog` and the rule's spec, until re-measured; a backlog entry for those under 0.5 (§8.1).
 - Q24's typical PR in the breakdown, Spec 009's synthetic PR and Spec 038's benchmark fixture updated from §8.5.
 - Flagged rows, libraries and patterns: `docs/specs/followups/backlog.yml` entries.
 
@@ -357,7 +357,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 ## 12. Acceptance criteria
 
 - The study repo holds `catalog.json`, the frozen guidelines tag, the four dataset files (§9) and the analysis code, and is public with the licences of §10.2.
-- The published files contain no login, name, email, PR title, description or source text (a script in the study repo hashes every word of `prs`, `labels`, `findings` and `sizes`, except `repo` and `url`, and compares them with §10.1's hash file; it also checks them against the facts dumps' `text` values).
+- The published files contain no login, name, email, PR title, description or source text (a script in the study repo JSON-decodes every string of `prs`, `labels`, `findings` and `sizes` except `repo` and `url`, takes each whole value and each token split on characters other than letters, digits, `@`, `.`, `_` and `-`, computes the same HMAC, and lists every match with §10.1's file for review by hand (a common word in a name gives false hits); it also checks them against the facts dumps' `text` values).
 - Labeller agreement meets §7.3's targets, or the note says which kind missed it and what was done.
 - `docs/research/dataset-study.md` follows §11.1: every rule of §2 has a gate result or a reason it has none, every changed constant cites its A evidence and B check, and the first line states kill criterion 1.
 - §11.2's follow-up changes are open as PRs or backlog entries.
@@ -366,13 +366,13 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 
 | Question | Decision |
 |---|---|
-| Which PRs are "agent" | Spec 050's catalog, applied to full PR data by the tooling; discovery has one search per catalog cell. Same definition as `check`. |
+| Which PRs are "agent" | Spec 050's catalog, applied by the tooling to the PR's API facts and its first-parent commits from the clone; discovery has one search per catalog cell. Same definition as `check` on GitHub. |
 | Language | .NET only (§4.1). Spec 086's open point: non-.NET configs are not needed earlier. |
 | A control group | Yes, `noSignal` PRs from the same repositories (§4.4), so the headline has a comparison. |
 | Unit of the gate | Rule × `high` confidence: only `high` findings can gate (Spec 004 §4.5). |
 | Precision definition | `correct` and `worthReview`, so true but trivial findings count against the rule, as they cost a reviewer the same. `correct` alone reported too. |
 | Bar | 95 % lower bound ≥ 0.80 on 150 items, i.e. about 0.87 observed (130 of 150). A `warn` that is wrong one time in five would be dismissed; pre-spec §11.1. |
-| Below the bar | `info`, not `off`: Spec 004's catalog test forbids an `off` default, and `info` still shows the signal without gating. Under 0.5 the rule doesn't ship. |
+| Below the bar | `info`, not `off`: Spec 004's catalog test forbids an `off` default, and `info` still shows the signal without gating. The rule stays in `CheckRules.All` (Spec 038's `EveryCatalogRuleIsListed`), so it can be re-measured. |
 | Statistics | Wilson intervals and a repository-cluster bootstrap; the lower of the two counts. Per-repository caps keep clustering small. |
 | Agreement metric | Gwet's AC1 with κ reported (kappa paradox at high precision). |
 | Overfitting | Split by repository; tune on A, gate on B once; constants move only on clear gains (§8.4). |
@@ -404,7 +404,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 
 - **Specs 025, 029, 032 and the breakdown's XP005 entry** said Spec 065 tunes `SlowRunnerFactor`, `FlakyRateFloor`, Spec 025's thresholds and XP005's 30-run bar. Batch has no history, so the study can't. Each now says they are revisited with history from the first teams.
 - **Work breakdown, Spec 065 entry**: dependencies gain 013, 017, 050, 085 and 086; it now links here, names the note's path and the study repo, and states the gate bar.
-- **Roadmap gate exit** said rules below the bar "ship disabled", but Spec 004's catalog test forbids an `off` default. It now says they default to `info`, and under 0.5 don't ship (§8.1).
+- **Roadmap gate exit** said rules below the bar "ship disabled", but Spec 004's catalog test forbids an `off` default. It now says they default to `info` (§8.1).
 - **Spec 086's open point** (non-.NET configs earlier for the study): answered no (§4.1). The spec text already defers them to 072–074; no change there.
 
 ## 17. Open points
