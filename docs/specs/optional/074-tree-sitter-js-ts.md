@@ -44,7 +44,7 @@ Optional (M6). Build when **either** holds (O1):
 1. At least three of the first ten active teams run Jest, Vitest or Mocha in the repository they use Xping on, or a design partner needs JS.
 2. Spec 064's scan or early sales show JS teams asking, and Specs 012–016 are built and stable (Spec 065 passed the precision gate for the rules that default to `warn`).
 
-If 074 is built before 072 and 073, its phase 1 builds Spec 072 §4–§5 (the shared layer) with its three grammars only.
+If 074 is built before 072 and 073, its phase 1 builds Spec 072 §4–§5 (the shared layer) with its three grammars only, and the pieces Spec 073 introduces that this spec uses come with the phase that needs them: the nullable `hasCaseId` (phase 2), `ImportContext`'s test-file list in backfill (phase 2), and the optional mock `type` (phase 4).
 
 ## 4. Grammars and parsing
 
@@ -117,11 +117,11 @@ A base name resolves when it is a global, or a binding imported under that name 
 
 **Framework** per file (Spec 003 `framework`), first that holds:
 
-1. `vitest`: a binding from `vitest`, or the unbound global `vi` is used.
+1. `vitest`: a binding from `vitest`; the unbound global `vi`; or a Vitest-only form: a modifier `.skipIf`, `.runIf`, `.for` or `.fails`, `expect.soft`, `expect.poll`, a §9.4 Vitest-only matcher, or a test callback whose first parameter is destructured (`({ expect }) =>`, the test context).
 2. `jest`: a binding from `@jest/globals`, or the unbound global `jest` is used.
-3. `mocha`: a binding from `mocha`, `chai`, `sinon-chai` or `chai-as-promised`; `this.timeout(`, `this.retries(`, `this.skip(` in a test function's callback; or the unbound hooks `before(` / `after(` (Jest and Vitest name them `beforeAll`/`afterAll`), or a test function `context`, `specify` or `suite`.
-4. **Jasmine**, out of scope (§16): the unbound global `jasmine` or `spyOn` is used. The file gives no tests, as a file whose test functions bind to nothing (Angular's Karma specs use Jasmine's globals, which would otherwise read as Jest's).
-5. Otherwise `jest`: the most common runner, and its globals are the shared shape. A wrong `jest` for a Vitest file with globals and no `vi` changes only the `framework` field and §10.3's focus rule.
+3. `mocha`: a binding from `mocha` or `sinon-chai`; `chai` or `chai-as-promised` only with no Jest or Vitest `expect` in the file; `this.timeout(`, `this.retries(`, `this.skip(` in a test function's callback; or the unbound hooks `before(`, `after(`, `setup(`, `teardown(`, `suiteSetup(`, `suiteTeardown(` (Jest and Vitest name them `beforeAll`/`afterAll`), or a test function `context` or `specify`.
+4. **Jasmine**, out of scope (§16): the unbound global `jasmine` is used (`jasmine.createSpy`, `jasmine.any`, a `jasmine.clock()`). The global `spyOn` alone isn't enough: Jest's legacy `jest-jasmine2` runner has it too. The file gives no tests, as a file whose test functions bind to nothing (Angular's Karma specs use Jasmine's globals, which would otherwise read as Jest's).
+5. Otherwise `jest`: the most common runner, and its globals are the shared shape. A Vitest file with globals and none of rule 1's forms reads as `jest`: its `framework`, a title-only call (§6.2), the `done` exemption (§9.6), a timeout of `0` (§10.1) and focus (§10.3) then follow Jest's rules (§18).
 
 Libraries (§9.3) are decided by binding and call shape, never by framework.
 
@@ -133,7 +133,7 @@ A **test** is a call of a test function of kind *test* whose first argument is a
 
 **Options.** Vitest takes an options object as the second argument (`it('t', { timeout: 500 }, fn)`) or the third; Jest and Vitest take a number as the third (a timeout, §10.1). Mocha's chained `it(…).timeout(n)` and `.retries(n)` are read on the call's result.
 
-Hooks (`beforeEach`, `beforeAll`, `afterEach`, `afterAll`, Mocha's `before`, `after`) are not tests (§6.5).
+Hooks (`beforeEach`, `beforeAll`, `afterEach`, `afterAll`, Mocha's `before`, `after` and TDD's `setup`, `teardown`, `suiteSetup`, `suiteTeardown`) are not tests (§6.5).
 
 ### 6.3 Titles
 
@@ -149,7 +149,7 @@ A title of `.each`/`.for` is a **format**, as the runner reads it: `%s`, `%d`, `
 
 ### 6.5 Hooks, suite variables and fixtures
 
-Suites are JS's classes. A **suite variable** is a `let`, `const` or `var` declared in a suite callback (or at module level) and used by a test in it. Its "declaration", for mocks, constructions and value origin (§11), is its initializer plus the assignments to it in `beforeEach` and `beforeAll` (Mocha: `before`) of the same or an enclosing suite, one level, last in source order: the usual `let sut; beforeEach(() => { sut = new Checkout(gateway); })`. A variable assigned more than once across those hooks has no declaration (unknown).
+Suites are JS's classes. A **suite variable** is a `let`, `const` or `var` declared in a suite callback (or at module level) and used by a test in it. Its "declaration", for mocks, constructions and value origin (§11), is its initializer plus the assignments to it in `beforeEach` and `beforeAll` (Mocha: `before`; TDD: `setup`, `suiteSetup`) of the same or an enclosing suite, one level, last in source order: the usual `let sut; beforeEach(() => { sut = new Checkout(gateway); })`. A variable assigned more than once across those hooks has no declaration (unknown).
 
 **Vitest fixtures**: `test.extend({ name: async ({ … }, use) => { …; await use(v); } })` in the file, and a test whose first parameter destructures `name`: the parameter holds `v` when the fixture calls `use` once with it, as a member initializer does in C# (Spec 016 §5.3). Fixtures declared in another file (a re-exported `test`) are not followed.
 
@@ -284,7 +284,7 @@ Count folding and mock folding (§9.4) apply to `a`.
 
 ### 9.6 Try–fail–catch, swallowed and floating
 
-**Try–fail–catch.** `try { act(); <fail>; } catch (e) { … }` where `<fail>`, the last statement of the `try` block, is `assert.fail(…)`, `expect.fail(…)` (Chai, Vitest), `fail(…)` (Jest's Jasmine global; under jest-circus it is undefined and throws a `ReferenceError`, which the catch also catches) or `throw new Error(…)`: one throws assertion, root the statement before `<fail>`, matcher `<library>:fail(tryCatch)` (`js:` for the bare `throw`), span the `try` statement; `<fail>` isn't counted again. JS's `catch` takes every error, including `<fail>`'s own, so the test fails only if the catch block checks the error in a way `<fail>`'s own error fails: **exact** when the catch holds an assertion on `e` or a member of it that names a class other than `Error` (`expect(e).toBeInstanceOf(ValidationError)`, shape by its row but here the only type check: exact) or checks the message or code exactly (`expect(e.message).toBe('…')`), **bounded** when it checks a message substring or pattern; otherwise (no check, or one `<fail>`'s error passes too: `toBeInstanceOf(Error)`, `toBeDefined()`, truthiness) the assertion is `swallowed` (the test can't fail: a weakening for XP001). The catch's own assertions on `e` are not counted apart.
+**Try–fail–catch.** `try { act(); <fail>; } catch (e) { … }` where `<fail>`, the last statement of the `try` block, is `assert.fail(…)`, `expect.fail(…)` (Chai, Vitest), `fail(…)` (Jest's Jasmine global; under jest-circus it is undefined and throws a `ReferenceError`, which the catch also catches) or `throw new Error(…)`: one throws assertion, root the statement before `<fail>`, matcher `<library>:fail(tryCatch)` (`js:` for the bare `throw`), span the `try` statement; `<fail>` isn't counted again. JS's `catch` takes every error, including `<fail>`'s own, so the test fails only if the catch block checks the error in a way `<fail>`'s own error fails: **exact** when the catch holds an assertion on `e` or a member of it that names a class other than `Error` (`expect(e).toBeInstanceOf(ValidationError)`, shape by its row but here the only type check: exact) or checks the message or code exactly (`expect(e.message).toBe('…')`), **bounded** when it checks a message substring or pattern; a catch that rethrows `e` under a condition (`if (!(e instanceof ValidationError)) throw e;`, `if (e.message !== '…') throw e;`) counts as that check; otherwise (no check, or one `<fail>`'s error passes too: `toBeInstanceOf(Error)`, `toBeDefined()`, truthiness) the assertion is `swallowed` (the test can't fail: a weakening for XP001). The catch's own assertions on `e` are not counted apart.
 
 **Swallowed** (Spec 013 §11.3): an assertion inside a `try` whose `catch` neither rethrows (a `throw` statement in it) nor holds an assertion, or inside a `.then(cb)` callback whose chain ends in a `.catch(cb2)` that does neither. An assertion inside the `.catch` callback itself checks the rejection and isn't swallowed.
 
@@ -336,7 +336,7 @@ Spec 014 §5's fold with JS's names (§9.7's constants): a local, then a suite v
 | `attribute` | `.failing` (Jest), `.fails` (Vitest): the test passes when its body fails, so a real failure no longer fails the run (Spec 073's `xfail`) | — | as above |
 | `attribute` | `.skipIf(c)`, `.runIf(c)` on the test or a suite (Vitest); `(c ? it : it.skip)(…)` and its mirror, directly or through a same-file `const` alias | yes | as above |
 | `attribute` | **Focus elsewhere** (Jest and Mocha): another test or suite in the file has `.only`, `fit` or `fdescribe`, and this test is outside every focused one | — | none; span the `.only` |
-| `runtime` | Mocha `this.skip()` in the test's `function` callback or a `before`/`beforeEach` of an enclosing suite; Vitest `context.skip()` / a destructured `skip()` in the test or a `beforeEach` | when under an `if`, or given a condition (Vitest `skip(c, note)`) | the note when a string literal |
+| `runtime` | Mocha `this.skip()` in the test's `function` callback or a `before`, `beforeEach`, `setup` or `suiteSetup` of an enclosing suite; Vitest `context.skip()` / a destructured `skip()` in the test or a `beforeEach` | when under an `if`, or given a condition (Vitest `skip(c, note)`) | the note when a string literal |
 
 **Reason from comments.** JS skips take no reason, and teams write it above (`// flaky on CI` above `it.skip(…)`). The attached block's line comments other than markers and suppressions, each without `//` and one following space, joined by `\n`, are the reason. XP003 matches its flakiness keywords there (Q28).
 
@@ -358,12 +358,12 @@ Spec 015 §10.2's algorithm with JS's syntax, outside every test callback (suite
 
 ### 11.1 Module mocks
 
-`jest.mock(m[, factory])`, `vi.mock(m[, factory])` (also `vi.mock(import('m'), …)`) at module level are hoisted by the runners: they replace module `m` for the whole file. A **mocked module** gives each test that uses a binding from it:
+`jest.mock(m[, factory])` at module level and `vi.mock(m[, factory])` (also `vi.mock(import('m'), …)`) anywhere in the file are hoisted: they replace module `m` for the whole file (Vitest hoists `vi.mock` to the top of the file wherever it is written). A **mocked module** gives each test that uses a binding from it:
 
 - one `mock { variable: <specifier as written>, library: jest | vitest, type: <module type of m> }` (§2; a bare specifier's last `/`-segment); and
 - one `mock { variable: <binding>, type: <imported name> }` per CapWords binding from `m` the test uses (a class, a component).
 
-Without a factory (automock), every export is replaced. With a factory returning an object literal, only its keys are replaced: a spread of the real module (`...jest.requireActual(m)`, `...(await vi.importActual(m))`, `...(await importOriginal())`) or a key whose value reads from it keeps those exports real, and the module mock is `partial: true`; bindings not replaced give no binding mock. A factory that isn't an object literal replaces everything. `vi.mock(m, { spy: true })` (Vitest 3) keeps the implementations: `partial: true`. `jest.mock` inside a function, `jest.doMock`, `vi.doMock` and `jest.unstable_mockModule` replace `m` only for `require(m)` and `await import(m)` after them in the same function: the bindings those give are mocks, static imports aren't. `jest.createMockFromModule(m)`, `jest.requireMock(m)` and `vi.importMock(m)` return a mock of `m`.
+Without a factory (automock), every export is replaced. With a factory returning an object literal, only its keys are replaced: a spread of the real module (`...jest.requireActual(m)`, `...(await vi.importActual(m))`, `...(await importOriginal())`) or a key whose value reads from it keeps those exports real, and the module mock is `partial: true`; bindings not replaced give no binding mock. A factory that isn't an object literal replaces everything. `vi.mock(m, { spy: true })` (Vitest 3) keeps the implementations: `partial: true`. `jest.mock` inside a function (babel-jest hoists it only to the top of that block), `jest.doMock`, `vi.doMock` and `jest.unstable_mockModule` replace `m` only for `require(m)` and `await import(m)` after them in the same function: the bindings those give are mocks, static imports aren't. `jest.createMockFromModule(m)`, `jest.requireMock(m)` and `vi.importMock(m)` return a mock of `m`.
 
 Specifiers compare as §2's relative modules. A module a setup file mocks (`setupFiles`) isn't seen (§18).
 
@@ -415,7 +415,7 @@ Class under test (Spec 016 §9), JS's sources: **name**, the test file's module 
 
 ## 13. Re-run builders (Spec 081 §9)
 
-`RerunRunner.Jest` and `Vitest` become built; Spec 081 §4's `NotBuilt (Spec 074)` cells become `Built (§9)`. Launchers (`npx`, `pnpm exec`, `yarn`, `bunx`) are kept in front of the rebuilt argv.
+`RerunRunner.Jest` and `Vitest` become built; Spec 081 §4's `NotBuilt (Spec 074)` cells become `Built (§9)`. Launchers are kept in front of the rebuilt argv, in a form that never installs: `npx` becomes `npm exec --no --`, `bunx` becomes `bun run` (both would fetch a missing package from the registry, against AGENTS.md's no-outbound rule); `pnpm exec` and `yarn` run local binaries only *(expected)*.
 
 ### 13.1 Selecting
 
@@ -446,13 +446,13 @@ The subcommand is the first token after the program when it is `run`, `watch`, `
 
 Most JS pipelines run `npm test`, which Spec 081 §4 calls `UnknownRunner`. `PackageScripts.Resolve(argv, packageJsonText)` (`Xping.Core/Rerun`, pure) turns a script run into the command it runs, so §13.2–§13.3 apply (O4):
 
-- **Recognized**: `npm test`, `npm t`, `npm run <s>`, `npm run-script <s>`; `yarn <s>`, `yarn run <s>`; `pnpm <s>`, `pnpm run <s>`; `bun run <s>`. Extra arguments (`npm test -- --ci`, `yarn test --ci`) are appended to the script's command. Workspace forms (`npm -w`, `yarn workspace`, `pnpm --filter`, `pnpm -r`) and task runners (`turbo`, `nx`, `lerna`) stay `UnknownRunner` (§16).
+- **Recognized**: `npm test`, `npm t`, `npm run <s>`, `npm run-script <s>`; `yarn <s>`, `yarn run <s>`; `pnpm <s>`, `pnpm run <s>`; `bun run <s>`; each only when `scripts.<s>` exists (`npm test` and `npm t` read `scripts.test`). Otherwise, and for package-manager subcommands (`exec`, `dlx`, `x`, `add`, `install`, …), Spec 081 §4's launcher rule applies unchanged: `yarn jest` and `pnpm exec vitest` with no such script stay `Jest` and `Vitest`. Extra arguments (`npm test -- --ci`, `yarn test --ci`) are appended to the script's command. Workspace forms (`npm -w`, `yarn workspace`, `pnpm --filter`, `pnpm -r`) and task runners (`turbo`, `nx`, `lerna`) stay `UnknownRunner` (§16).
 - **The script**: `scripts.<s>` of the `package.json` Spec 080 finds, the nearest from `WorkingDirectory` upward, as the package manager finds it. Split into segments as Spec 086 §5.3 does; exactly one segment must be a `jest` or `vitest` command (after `NAME=value` words and the prefixes `cross-env`, `env`, `npx`, `node` with a path ending in `jest/bin/jest.js` or `vitest/vitest.mjs`). Other segments (a `tsc &&` before it, an `|| true` after it) are dropped: they ran in the first run, and the re-run's exit code is ignored (Spec 081 §1). A segment that is itself `npm run <s2>` (or the yarn and pnpm forms) is followed, at most three levels, a cycle is `UnknownRunner`. No test segment, or two: `UnknownRunner`.
 - **The invocation**: `NAME=value` words and `cross-env` assignments go to `RerunInvocation.Environment` (`NODE_OPTIONS=--experimental-vm-modules jest` keeps its option); the program runs through the package manager's exec so local binaries resolve: `npm exec --no -- <program> …`, `yarn <program> …`, `pnpm exec <program> …`, `bun run <program> …` (never `bunx`, which installs a missing package from the registry: AGENTS.md's no-outbound rule) *(expected: `bun run` runs a local binary without installing)*. `RerunUnavailable.Program` names the script (`npm test → jest`) when it fails.
 
 On Windows the package managers are batch files and `-t`'s `^`, `(`, `)`, `|` are `cmd.exe` syntax, so such an invocation isn't `CmdSafe` (Spec 081 §5.5) and doesn't run there; templates naming `node node_modules/jest/bin/jest.js` are the way out (§18).
 
-Cases: one test; two tests in one file; two files; a test without a source file beside one with; `jest --ci --coverage -u src/`, `jest --projects a b --shard=1/3`, `jest --ci --changedFilesWithAncestor`, `jest --config jest.config.ts -t old`, `vitest`, `vitest src/cart --reporter=junit`, `vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=x.xml`, `vitest watch`, `vitest related src/a.ts`, `npm test`, `npm test -- --ci`, `npm run test:unit` → `npm run test:jest` → `jest`, `"test": "tsc && jest || true"`, `"test": "NODE_OPTIONS=--experimental-vm-modules jest"`, `"test": "cross-env TZ=UTC vitest run"`, `"test": "jest && vitest"` (two: unknown), a cycle, `yarn test`, `pnpm test`, a title with `(`, `.`, `$` and two spaces, a dynamic printed title, an indistinct test, an unknown writer's whole name, 400 tests in batches.
+Cases: one test; two tests in one file; two files; a test without a source file beside one with; `jest --ci --coverage -u src/`, `jest --projects a b --shard=1/3`, `jest --ci --changedFilesWithAncestor`, `jest --config jest.config.ts -t old`, `vitest`, `vitest src/cart --reporter=junit`, `vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=x.xml`, `vitest watch`, `vitest related src/a.ts`, `npm test`, `npm test -- --ci`, `npm run test:unit` → `npm run test:jest` → `jest`, `"test": "tsc && jest || true"`, `"test": "NODE_OPTIONS=--experimental-vm-modules jest"`, `"test": "cross-env TZ=UTC vitest run"`, `"test": "jest && vitest"` (two: unknown), a cycle, `yarn jest` and `pnpm exec jest` with no such script (launcher rule), `yarn test`, `pnpm test`, a title with `(`, `.`, `$` and two spaces, a dynamic printed title, an indistinct test, an unknown writer's whole name, 400 tests in batches.
 
 Phase 5 runs both builders against `samples/identity/javascript/` by hand (`-t` matching, `--runTestsByPath` from a package directory, the environment override, Vitest's `--outputFile.junit` beside a config reporter), records the outcome here and clears the *(expected)* marks.
 
@@ -497,7 +497,7 @@ Spec 086 §5.3's `node` row gains `mocha`, `vitest run`, and `npm run <s>`, `yar
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD094 | `JsTitleAmbiguous` | info | Once per imported file, when §7.5's ambiguous-title rule left results without the fingerprint one of their candidates has: the count and up to five full titles with their files. ``3 jest results share their title with a test in another file and were keyed by name, not by fingerprint (Cart totals sums the item prices: packages/web/…, packages/api/…). Turn on jest-junit's addFileAttribute so results name their file.`` |
+| XPD094 | `JsTitleAmbiguous` | info | Once per imported file, when §7.5's ambiguous-title rule left results without the fingerprint one of their candidates has: the count and up to five full titles with their files. ``3 jest-junit results share their title with a test in another file and were keyed by name, not by fingerprint (Cart totals sums the item prices: packages/web/…, packages/api/…). Turn on jest-junit's addFileAttribute so results name their file.`` The writer is the one §7.4 detected; the advice is jest-junit's `addFileAttribute`, or for Vitest and mocha-junit-reporter (which name the file) that the file printed matched no single test file (run from the package's root, §7.5). |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers it. XPD007, XPD008, XPD027 and XPD092 are reused as Specs 002, 003, 012 and 072 define them; XPD026 never applies (§8.1).
 
@@ -515,7 +515,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 **`Xping.Analyzers.TreeSitter.Tests`**
 - Parsing: `TheJsCorpusParsesWithoutErrors` (per grammar) / `JsFuzzInputsParseOrFailCleanly` / `TsxAndTsUseTheirOwnGrammars` / `AFailedTsxProbeLeavesTsAnalyzed` / `FlowIsAParseError`
-- JS: `EveryDiscoveryCaseGivesItsFacts`, and per family `EveryAssertionCaseGivesItsFacts`, `…Timeout…`, `…Skip…`, `…Mock…` (goldens); `TheJestWeakenedFixtureIsWhatTheAnalyzerWrites` / `TheVitestWeakenedFixtureIsWhatTheAnalyzerWrites`; `TestFunctionsResolveThroughGlobalsAndImports` / `AShadowedItIsNotATest` / `ModifierChainsInAnyOrder` / `DynamicTitlesKeepTheirSource` / `EachTitlesAreFormats` / `XNameIsAStaticTitle` / `SuiteVariablesTakeTheirHookAssignments` / `ChaiChainsOnVitestExpectAreChai` / `ANotEmptyLengthIsShapeWithoutAParameter` / `TryFailCatchNeedsACheckOnTheError` / `ACatchCheckForErrorIsSwallowed` / `JasmineFilesGiveNoTests` / `AnUnawaitedResolvesIsSwallowed` / `ADoneCallbackTurnsOffTheFloatingCheck` / `EachRowValuesAreNotADoneCallback` / `AMochaTestWithoutABodyIsPending` / `FocusSkipsTheRestInJestButNotVitest` / `ASkipTakesItsReasonFromTheComment` / `ModuleMocksAreHoistedAndPartialWithRequireActual` / `SpecifiersCompareAfterNormalizing` / `AFunctionModuleCanBeTheClassUnderTest` / `LegacyOctalAndBigintAreNotConfused` / `ResolvedIsWrittenForSameFileConstants`
+- JS: `EveryDiscoveryCaseGivesItsFacts`, and per family `EveryAssertionCaseGivesItsFacts`, `…Timeout…`, `…Skip…`, `…Mock…` (goldens); `TheJestWeakenedFixtureIsWhatTheAnalyzerWrites` / `TheVitestWeakenedFixtureIsWhatTheAnalyzerWrites`; `TestFunctionsResolveThroughGlobalsAndImports` / `AShadowedItIsNotATest` / `ModifierChainsInAnyOrder` / `DynamicTitlesKeepTheirSource` / `EachTitlesAreFormats` / `XNameIsAStaticTitle` / `SuiteVariablesTakeTheirHookAssignments` / `ChaiChainsOnVitestExpectAreChai` / `ANotEmptyLengthIsShapeWithoutAParameter` / `TryFailCatchNeedsACheckOnTheError` / `ACatchCheckForErrorIsSwallowed` / `JasmineFilesGiveNoTests` / `SpyOnAloneIsNotJasmine` / `VitestOnlyFormsDecideTheFramework` / `ViMockIsHoistedFromAnyDepth` / `AConditionalRethrowIsACheck` / `TddHooksAreHooks` / `AnUnawaitedResolvesIsSwallowed` / `ADoneCallbackTurnsOffTheFloatingCheck` / `EachRowValuesAreNotADoneCallback` / `AMochaTestWithoutABodyIsPending` / `FocusSkipsTheRestInJestButNotVitest` / `ASkipTakesItsReasonFromTheComment` / `ModuleMocksAreHoistedAndPartialWithRequireActual` / `SpecifiersCompareAfterNormalizing` / `AFunctionModuleCanBeTheClassUnderTest` / `LegacyOctalAndBigintAreNotConfused` / `ResolvedIsWrittenForSameFileConstants`
 - Identity: `ScanAndFactsAgreeOnNames` / `DynamicAndEachTestsGiveNoEntry` / `TheScanDoesNotDependOnParallelism`
 - Writer and readers: `TheWriterAddsACommentAboveTheStatement` / `ATestInsideAnExpressionIsNoPlace` / `TheMarkerReaderListsEveryRawValue` / `DeclaredTypesIncludeTheModuleType` / `ConfigObjectsAreFoundBehindDefineConfig` / `ASpreadMakesAConfigObjectOpen`
 
@@ -544,7 +544,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Module types** (§11.5–§11.6) are a naming guess: `index.ts`, barrel files and a test named after a feature (`checkout-flow.test.ts`) guess nothing useful. Context only (Spec 018 §5.4), XP004's high-confidence signals don't need it.
 - **Floating promises** (§9.6) need the whole chain in the test's text; a promise returned by a helper and not awaited isn't seen.
 - **Script resolution** (§13.4) reads `package.json` as the package manager would; `pre`/`post` scripts and `npm_config_*` settings don't run on a re-run.
-- **Jasmine specs without `jasmine` or `spyOn`** read as Jest (§6.1): Jasmine-only matchers are unrecognized and `fit` focuses; the facts are still a fair reading of the shared API.
+- **Framework by signs** (§6.1): a Vitest file with globals and no Vitest-only form reads as Jest, with Jest's rules for title-only calls, `done`, timeout `0` and focus.
+- **Jasmine specs without `jasmine.`** read as Jest (§6.1): Jasmine-only matchers are unrecognized and `fit` focuses; the facts are still a fair reading of the shared API.
 - **Windows re-runs** through `npx`, `npm`, `yarn` and `pnpm` don't run (not `CmdSafe`); JS CI on Windows is uncommon.
 
 ## 19. Open points
