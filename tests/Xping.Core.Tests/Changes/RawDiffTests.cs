@@ -207,6 +207,28 @@ public sealed class RawDiffTests
     }
 
     [Fact]
+    public void AnUnusablePathCantReorderOrBreakTheMessage()
+    {
+        // Built from code points so the source file itself holds no invisible characters.
+        const char rightToLeftOverride = (char)0x202E;
+        const char leftToRightIsolate = (char)0x2066;
+        const char popDirectionalIsolate = (char)0x2069;
+        const char lineSeparator = (char)0x2028;
+        const char paragraphSeparator = (char)0x2029;
+        string languageTag = char.ConvertFromUtf32(0xE0001);
+
+        ChangePlan plan = Plan(Raw(
+            Header("000000", "100644", Zero, BlobA, "A"), $"src\\a{rightToLeftOverride}b.cs",
+            Header("000000", "100644", Zero, BlobA, "A"), $"src\\c{leftToRightIsolate}d{popDirectionalIsolate}.cs",
+            Header("000000", "100644", Zero, BlobA, "A"), $"src\\e{lineSeparator}f{paragraphSeparator}.cs",
+            Header("000000", "100644", Zero, BlobA, "A"), $"src\\g{languageTag}.cs"));
+
+        Assert.Equal(
+            ["src\\\\a\\u202Eb.cs", "src\\\\c\\u2066d\\u2069.cs", "src\\\\e\\u2028f\\u2029.cs", "src\\\\g\\U000E0001.cs"],
+            plan.UnusablePaths);
+    }
+
+    [Fact]
     public void XPD022NamesAtMostFivePathsPerReason()
     {
         string[] unusable = [.. Enumerable.Range(1, 7).Select(i => $"bad{i}")];

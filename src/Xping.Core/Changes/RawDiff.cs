@@ -119,7 +119,7 @@ public static class RawDiffParser
     }
 }
 
-/// <summary>Escapes paths for messages, so a control character or a bad byte can't forge output.</summary>
+/// <summary>Escapes paths for messages, so a control, format or separator character or a bad byte can't forge output.</summary>
 internal static class PathText
 {
     public static string Escape(ReadOnlySpan<byte> bytes)
@@ -156,9 +156,17 @@ internal static class PathText
             text.Append(@"\\");
         else if (Rune.IsControl(rune) && rune.Value <= 0xFF)
             text.Append(CultureInfo.InvariantCulture, $"\\x{rune.Value:X2}");
-        else if (Rune.IsControl(rune))
+        else if (IsInvisible(rune) && rune.IsBmp)
             text.Append(CultureInfo.InvariantCulture, $"\\u{rune.Value:X4}");
+        else if (IsInvisible(rune))
+            text.Append(CultureInfo.InvariantCulture, $"\\U{rune.Value:X8}");
         else
             text.Append(rune.ToString());
     }
+
+    // Format characters (bidi overrides and isolates, zero-width marks) and line or paragraph
+    // separators change how the rest of a message renders without showing themselves.
+    private static bool IsInvisible(Rune rune) => Rune.GetUnicodeCategory(rune) is
+        UnicodeCategory.Control or UnicodeCategory.Format
+        or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 }
