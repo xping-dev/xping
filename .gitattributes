@@ -23,6 +23,9 @@ samples/facts/** text eol=lf
 # History fixtures are compared byte for byte with the canonical writer's LF output.
 samples/history/** text eol=lf
 
+# Check result goldens are compared byte for byte with the writer's LF output.
+samples/check-results/** text eol=lf
+
 ###############################################################################
 # A fixture that must keep its CRLF line endings: the importer contract tests read it to check a
 # Windows-written file imports like any other.

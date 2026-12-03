@@ -4,4 +4,9 @@
     <ProjectReference Include="..\..\src\Xping.Reporters\Xping.Reporters.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Validates samples/check-results against schema/check-result.schema.json. Test-only. -->
+    <PackageReference Include="JsonSchema.Net" />
+  </ItemGroup>
+
 </Project>

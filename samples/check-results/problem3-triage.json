@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "local",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "origin/main",
+      "fetchedAt": "2026-11-30T08:55:19Z"
+    },
+    "head": {
+      "sha": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+      "ref": "feature/loyalty-discount",
+      "workingTree": true
+    },
+    "changes": {
+      "files": 4,
+      "testFiles": 1
+    },
+    "results": [
+      {
+        "path": "TestResults/results.trx",
+        "format": "trx",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 214
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "refs/heads/xping/history",
+      "runs": 377
+    }
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_cb4a17f0f98127a3",
+      "ruleId": "XP005",
+      "slug": "failure-triage",
+      "title": "Failing test triage",
+      "category": "triage",
+      "level": "info",
+      "message": "Flaky on `main` (6.1 %), not linked to this change: re-run (history from another environment).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.InventoryTests.Reserve_ConcurrentOrders_KeepsStockConsistent",
+        "origin": "results",
+        "name": "Acme.Orders.Tests.InventoryTests.Reserve_ConcurrentOrders_KeepsStockConsistent"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/InventoryTests.cs",
+          "side": "head",
+          "span": {
+            "line": 42,
+            "column": 1,
+            "endLine": 43,
+            "endColumn": 1
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testFailed",
+          "source": "results",
+          "data": {
+            "exceptionType": "System.InvalidOperationException",
+            "site": "test"
+          },
+          "text": "`InventoryTests.Reserve_ConcurrentOrders_KeepsStockConsistent` failed with `System.InvalidOperationException` in the test."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "finalFailures": 3,
+            "firstAttemptFailures": 23,
+            "flakyRuns": 20,
+            "lastFailure": "2026-11-28T17:40:12.000Z",
+            "ownEnvironment": false,
+            "rate": 0.061,
+            "rateHigh": 0.0901,
+            "rateLow": 0.041,
+            "runs": 376,
+            "runsSinceLastFailure": 2
+          },
+          "text": "23 of 376 runs on `main` failed first time (6.1 %); 20 passed on retry."
+        },
+        {
+          "kind": "triageVerdict",
+          "source": "verdict",
+          "data": {
+            "linked": false,
+            "reason": "flakyOnMain",
+            "source": "history",
+            "verdict": "rerun"
+          },
+          "text": "Verdict: re-run, from history on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "high",
+        "runs": 376
+      }
+    },
+    {
+      "id": "xf_505d39a3966fdea8",
+      "ruleId": "XP005",
+      "slug": "failure-triage",
+      "title": "Failing test triage",
+      "category": "triage",
+      "level": "info",
+      "message": "Never failed in 377 runs on `main`, and this change touches it: investigate (history from another environment).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.DiscountTests.Apply_LoyaltyTier_ReducesTotal",
+        "origin": "results",
+        "name": "Acme.Billing.Tests.DiscountTests.Apply_LoyaltyTier_ReducesTotal"
+      },
+      "locations": [],
+      "evidence": [
+        {
+          "kind": "testFailed",
+          "source": "results",
+          "data": {
+            "exceptionType": "System.InvalidOperationException",
+            "site": "test"
+          },
+          "text": "`DiscountTests.Apply_LoyaltyTier_ReducesTotal` failed with `System.InvalidOperationException` in the test."
+        },
+        {
+          "kind": "changeLink",
+          "source": "diff",
+          "data": {
+            "link": "namesChangedFile",
+            "paths": [
+              "src/Acme.Billing/Discount.cs"
+            ]
+          },
+          "text": "`src/Acme.Billing/Discount.cs` changed in this diff; it matches the test class's name."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "finalFailures": 0,
+            "firstAttemptFailures": 0,
+            "flakyRuns": 0,
+            "ownEnvironment": false,
+            "rate": 0.0,
+            "rateHigh": 0.0098,
+            "rateLow": 0.0,
+            "runs": 377,
+            "runsSinceLastFailure": 377
+          },
+          "text": "0 failures in 377 runs on `main`."
+        },
+        {
+          "kind": "triageVerdict",
+          "source": "verdict",
+          "data": {
+            "linked": true,
+            "reason": "neverFailsOnMain",
+            "source": "history",
+            "verdict": "investigate"
+          },
+          "text": "Verdict: investigate, from history on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "high",
+        "runs": 377
+      }
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [],
+  "timing": {
+    "startedAt": "2026-11-30T11:20:00.504Z",
+    "durationMs": 2950,
+    "stages": [
+      {
+        "name": "startup",
+        "durationMs": 374
+      },
+      {
+        "name": "provider",
+        "durationMs": 368
+      },
+      {
+        "name": "git",
+        "durationMs": 368
+      },
+      {
+        "name": "analysis",
+        "durationMs": 368
+      },
+      {
+        "name": "import",
+        "durationMs": 368
+      },
+      {
+        "name": "history",
+        "durationMs": 368
+      },
+      {
+        "name": "rules",
+        "durationMs": 368
+      },
+      {
+        "name": "policy",
+        "durationMs": 368
+      }
+    ]
+  }
+}
