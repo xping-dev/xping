@@ -115,6 +115,15 @@ internal static class Names
     public static readonly HashSet<string> L2 = new(
         Assertions.Concat(Mocks).Concat(Skips).Concat(Timeouts), StringComparer.Ordinal);
 
+    /// <summary>
+    /// A custom test attribute by its suffix (<c>DatabaseTheory</c>, <c>BillingFact</c>): xUnit's
+    /// conditional facts and teams' own subclasses. Null when the name doesn't end like one.
+    /// </summary>
+    public static string? FrameworkBySuffix(string name) =>
+        name.EndsWith("Fact", StringComparison.Ordinal) || name.EndsWith("Theory", StringComparison.Ordinal) ? "xunit"
+        : name.EndsWith("TestMethod", StringComparison.Ordinal) ? "mstest"
+        : null;
+
     /// <summary>Strips a qualifier and the Attribute suffix: <c>Xunit.FactAttribute</c> → <c>Fact</c>.</summary>
     public static string AttributeName(string written)
     {

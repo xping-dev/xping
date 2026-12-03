@@ -47,10 +47,10 @@ JsonSerializerOptions jsonLine = new(json) { WriteIndented = false };
 string sha = Git.Run(repo, "rev-parse", "HEAD").Trim();
 List<string> csFiles = Git.CSharpFiles(repo);
 List<string> testPaths = [.. csFiles.Where(TestPaths.IsTest)];
-GlobalUsings globals = Git.GlobalUsings(repo);
+Projects projects = Projects.Load(repo);
 List<ReplayCommit> replay = Replay.Commits(repo, ReplayCount);
 List<(string Path, string Text)> testFiles = [.. testPaths.Select(p => (p, File.ReadAllText(Path.Combine(repo, p))))];
-Console.WriteLine($"{name} {sha}: {csFiles.Count} .cs files, {testFiles.Count} test files, {globals.Namespaces.Count} global usings");
+Console.WriteLine($"{name} {sha}: {csFiles.Count} .cs files, {testFiles.Count} test files, {projects.Count} projects");
 
 // Identity scan (L1 over every test file, no trees kept), timed in this process. The first pass includes
 // JIT; the second is warm. Cold one-shot numbers come from the synthetic PR runs (§5.2), not from here.
@@ -71,7 +71,7 @@ double[] firstScan = Scan();
 double[] warmScan = Scan();
 
 // Census (§7) and the preprocessor policies (§8).
-List<FileCensus> census = [.. testFiles.Select(f => Census.Run(f.Path, f.Text, globals))];
+List<FileCensus> census = [.. testFiles.Select(f => Census.Run(f.Path, f.Text, projects.Of(f.Path)))];
 
 using (StreamWriter raw = new(Path.Combine(output, name + ".files.jsonl")))
 {
@@ -113,6 +113,7 @@ var summary = new
             .OrderByDescending(g => g.Count()).Take(15).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal),
     },
     testMethods = methods,
+    testMethodsBySuffix = census.Sum(c => c.TestMethodsBySuffix),
     dataRows = census.Sum(c => c.DataRows),
     tests = methods + census.Sum(c => c.DataRows),
     fingerprinted = census.Sum(c => c.Fingerprinted),
@@ -121,7 +122,7 @@ var summary = new
         .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal),
     otherMethodAttributes = Sum(c => c.OtherMethodAttributes).OrderByDescending(p => p.Value).Take(30)
         .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
-    globalUsings = new { namespaces = globals.Namespaces.Order(StringComparer.Ordinal), statics = globals.Statics.Order(StringComparer.Ordinal) },
+    projects = new { count = projects.Count, withGlobalUsingsInCs = projects.WithGlobalUsings, withMsBuildUsings = projects.WithMsBuildUsings },
     replay = new
     {
         commits = replay.Count,
@@ -140,18 +141,22 @@ var summary = new
     {
         c1 = new
         {
-            methods = census.Sum(c => c.C1Resolvable + c.C1Unresolved),
-            share = Share(census.Sum(c => c.C1Resolvable + c.C1Unresolved), methods),
-            resolvedByUsings = census.Sum(c => c.C1Resolvable),
+            methods = census.Sum(c => c.C1Resolvable + c.C1MsBuild + c.C1Unresolved),
+            share = Share(census.Sum(c => c.C1Resolvable + c.C1MsBuild + c.C1Unresolved), methods),
+            resolvedByCsUsings = census.Sum(c => c.C1Resolvable),
+            resolvedByMsBuildUsings = census.Sum(c => c.C1MsBuild),
             unresolved = census.Sum(c => c.C1Unresolved),
             unresolvedShare = Share(census.Sum(c => c.C1Unresolved), methods),
         },
         c2 = new
         {
-            methods = census.Sum(c => c.C2Alias + c.C2Global + c.C2Invisible),
-            share = Share(census.Sum(c => c.C2Alias + c.C2Global + c.C2Invisible), methods),
+            methods = census.Sum(c => c.C2Alias + c.C2Global + c.C2MsBuild + c.C2Invisible),
+            share = Share(census.Sum(c => c.C2Alias + c.C2Global + c.C2MsBuild + c.C2Invisible), methods),
             alias = census.Sum(c => c.C2Alias),
             globalUsingInCs = census.Sum(c => c.C2Global),
+            msBuildUsing = census.Sum(c => c.C2MsBuild),
+            msBuildUsingShare = Share(census.Sum(c => c.C2MsBuild), methods),
+            msBuildUsingByLibrary = Sum(c => c.C2MsBuildByLibrary),
             invisible = census.Sum(c => c.C2Invisible),
             invisibleShare = Share(census.Sum(c => c.C2Invisible), methods),
             invisibleByLibrary = Sum(c => c.C2InvisibleByLibrary),
@@ -162,8 +167,11 @@ var summary = new
             literal = census.Sum(c => c.TimeoutLiteral),
             sameFileConstant = census.Sum(c => c.TimeoutSameFile),
             unresolved = census.Sum(c => c.TimeoutUnresolved),
+            implicitDefault = census.Sum(c => c.TimeoutImplicitDefault),
             methods = census.Sum(c => c.C4Methods),
             share = Share(census.Sum(c => c.C4Methods), methods),
+            methodsExcludingImplicitDefault = census.Sum(c => c.C4MethodsExplicit),
+            shareExcludingImplicitDefault = Share(census.Sum(c => c.C4MethodsExplicit), methods),
         },
         c6 = new
         {

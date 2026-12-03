@@ -30,7 +30,7 @@ internal static partial class Preprocessor
     private static partial Regex FrameworkSymbol();
 
     // A test attribute inside disabled text, which has no syntax: the methods P4 can't see.
-    [GeneratedRegex(@"\[\s*(?:[\w.:]+\.)?(Fact|Theory|ConditionalFact|ConditionalTheory|SkippableFact|SkippableTheory|Test|TestCase|TestCaseSource|TestMethod|DataTestMethod)(Attribute)?\s*[\](,]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[\s*(?:[\w.:]+\.)?(\w*Fact|\w*Theory|Test|TestCase|TestCaseSource|\w*TestMethod)(Attribute)?\s*[\](,]", RegexOptions.CultureInvariant)]
     private static partial Regex TestAttributeText();
 
     public static ConditionKind Kind(string symbol) =>

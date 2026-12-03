@@ -32,24 +32,4 @@ internal static class Git
         [.. Run(repo, "ls-files", "-z", "--", "*.cs")
             .Split('\0', StringSplitOptions.RemoveEmptyEntries)
             .Where(p => File.Exists(Path.Combine(repo, p)))];
-
-    public static GlobalUsings GlobalUsings(string repo)
-    {
-        GlobalUsings globals = new(new(StringComparer.Ordinal), new(StringComparer.Ordinal));
-        foreach (string line in Run(repo, "grep", "-h", "-E", "^[[:space:]]*global[[:space:]]+using[[:space:]]", "--", "*.cs").Split('\n'))
-        {
-            string rest = line.Trim();
-            if (!rest.StartsWith("global", StringComparison.Ordinal))
-                continue;
-            rest = rest["global".Length..].TrimStart()["using".Length..].Trim().TrimEnd(';').Trim();
-            if (rest.Contains('=', StringComparison.Ordinal) || rest.Length == 0)
-                continue;
-            if (rest.StartsWith("static ", StringComparison.Ordinal))
-                globals.Statics.Add(rest["static ".Length..].Trim().Replace("global::", string.Empty, StringComparison.Ordinal));
-            else
-                globals.Namespaces.Add(rest.Replace("global::", string.Empty, StringComparison.Ordinal));
-        }
-
-        return globals;
-    }
 }

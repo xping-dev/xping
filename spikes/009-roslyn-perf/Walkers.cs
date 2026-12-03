@@ -15,7 +15,8 @@ namespace Xping.Spikes.RoslynPerf;
 /// <param name="Position">Start of the method's identifier token: the same method in two trees of one text.</param>
 /// <param name="Fingerprint">The <c>[TestFingerprint]</c> literal, if any.</param>
 /// <param name="Node">The declaration.</param>
-internal sealed record TestMethod(string Fqn, string Framework, int DataRows, int Position, string? Fingerprint, MethodDeclarationSyntax Node);
+/// <param name="BySuffix">Found only by the suffix rule (<c>[DatabaseTheory]</c>: a custom subclass of a test attribute).</param>
+internal sealed record TestMethod(string Fqn, string Framework, int DataRows, int Position, string? Fingerprint, MethodDeclarationSyntax Node, bool BySuffix);
 
 /// <summary>The work levels of Spec 009 §5.1.</summary>
 internal static class Walkers
@@ -44,6 +45,7 @@ internal static class Walkers
 
             string? framework = null;
             string? testAttribute = null;
+            string? suffix = null;
             int rows = 0;
             string? fingerprint = null;
             foreach (AttributeSyntax attribute in method.AttributeLists.SelectMany(l => l.Attributes))
@@ -55,6 +57,10 @@ internal static class Walkers
                     framework = f;
                     testAttribute = name;
                 }
+                else if (framework is null && suffix is null)
+                {
+                    suffix = Names.FrameworkBySuffix(name);
+                }
                 if (Names.DataRows.Contains(name))
                     rows++;
                 if (FingerprintAttributes.IsMatch(written)
@@ -62,6 +68,8 @@ internal static class Walkers
                     fingerprint = literal.Token.ValueText;
             }
 
+            bool bySuffix = framework is null && suffix is not null;
+            framework ??= suffix;
             if (framework is null)
                 continue;
 
@@ -72,7 +80,7 @@ internal static class Walkers
                 framework = fileFramework;
             }
 
-            tests.Add(new TestMethod(Fqn(method), framework, rows, method.Identifier.SpanStart, fingerprint, method));
+            tests.Add(new TestMethod(Fqn(method), framework, rows, method.Identifier.SpanStart, fingerprint, method, bySuffix));
         }
 
         return tests;

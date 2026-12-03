@@ -7,17 +7,13 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Xping.Spikes.RoslynPerf;
 
-/// <summary>The repo's global usings, read from <c>.cs</c> files only (csproj <c>&lt;Using&gt;</c> items are not C#).</summary>
-/// <param name="Namespaces">Namespaces imported with <c>global using</c>.</param>
-/// <param name="Statics">Types imported with <c>global using static</c>.</param>
-internal sealed record GlobalUsings(HashSet<string> Namespaces, HashSet<string> Statics);
-
 /// <summary>Where a library's namespace comes from, for one test (C2). Worse is larger.</summary>
 internal enum Visibility
 {
     File,
     Alias,
     Global,
+    MsBuild,
     Invisible,
 }
 
@@ -26,6 +22,7 @@ internal sealed class FileCensus
 {
     public required string Path { get; init; }
     public int TestMethods { get; set; }
+    public int TestMethodsBySuffix { get; set; }
     public int DataRows { get; set; }
     public int Fingerprinted { get; set; }
     public Dictionary<string, int> Frameworks { get; } = new(StringComparer.Ordinal);
@@ -36,11 +33,14 @@ internal sealed class FileCensus
 
     // C1
     public int C1Resolvable { get; set; }
+    public int C1MsBuild { get; set; }
     public int C1Unresolved { get; set; }
 
     // C2, per test: the worst visibility among the libraries it uses.
     public int C2Alias { get; set; }
     public int C2Global { get; set; }
+    public int C2MsBuild { get; set; }
+    public Dictionary<string, int> C2MsBuildByLibrary { get; } = new(StringComparer.Ordinal);
     public int C2Invisible { get; set; }
     public Dictionary<string, int> C2InvisibleByLibrary { get; } = new(StringComparer.Ordinal);
 
@@ -49,7 +49,9 @@ internal sealed class FileCensus
     public int TimeoutLiteral { get; set; }
     public int TimeoutSameFile { get; set; }
     public int TimeoutUnresolved { get; set; }
+    public int TimeoutImplicitDefault { get; set; }
     public int C4Methods { get; set; }
+    public int C4MethodsExplicit { get; set; }
 
     // C6 and §8
     public bool HasIf { get; set; }
@@ -77,7 +79,7 @@ internal static class Census
         ["nsubstitute"] = ["NSubstitute"],
     };
 
-    public static FileCensus Run(string path, string text, GlobalUsings globals)
+    public static FileCensus Run(string path, string text, Project project)
     {
         FileCensus result = new() { Path = path };
 
@@ -106,10 +108,12 @@ internal static class Census
             }
         }
 
-        FileScope scope = FileScope.Of(root, globals);
+        FileScope scope = FileScope.Of(root, project);
         foreach (TestMethod test in tests)
         {
             result.TestMethods++;
+            if (test.BySuffix)
+                result.TestMethodsBySuffix++;
             result.DataRows += test.DataRows;
             if (test.Fingerprint is not null)
                 result.Fingerprinted++;
@@ -151,10 +155,12 @@ internal static class Census
     private static void Method(FileCensus result, TestMethod test, FileScope scope)
     {
         bool c1Resolvable = false;
+        bool c1MsBuild = false;
         bool c1Unresolved = false;
         Visibility worst = Visibility.File;
         string? worstLibrary = null;
         bool c4 = false;
+        bool c4Explicit = false;
 
         void Uses(string library)
         {
@@ -182,6 +188,8 @@ internal static class Census
                         {
                             if (scope.HasAssertionUsingStatic)
                                 c1Resolvable = true;
+                            else if (scope.HasMsBuildAssertionUsingStatic)
+                                c1MsBuild = true;
                             else
                                 c1Unresolved = true;
                         }
@@ -190,7 +198,11 @@ internal static class Census
                             Uses(library);
 
                         if (Timeout(invocation, name) is { } value)
-                            c4 |= Classify(result, value, scope);
+                        {
+                            bool unresolved = Classify(result, value, scope);
+                            c4 |= unresolved;
+                            c4Explicit |= unresolved && value != invocation;
+                        }
                         break;
                     }
 
@@ -199,18 +211,28 @@ internal static class Census
                     break;
 
                 case AttributeArgumentSyntax { NameEquals.Name.Identifier.ValueText: "Timeout" } named:
-                    c4 |= Classify(result, named.Expression, scope);
-                    break;
+                    {
+                        bool unresolved = Classify(result, named.Expression, scope);
+                        c4 |= unresolved;
+                        c4Explicit |= unresolved;
+                        break;
+                    }
 
                 case AttributeSyntax attribute when Names.AttributeName(attribute.Name.ToString()) is "Timeout" or "CancelAfter" or "MaxTime"
                     && attribute.ArgumentList?.Arguments.FirstOrDefault() is { NameEquals: null } first:
-                    c4 |= Classify(result, first.Expression, scope);
-                    break;
+                    {
+                        bool unresolved = Classify(result, first.Expression, scope);
+                        c4 |= unresolved;
+                        c4Explicit |= unresolved;
+                        break;
+                    }
             }
         }
 
         if (c1Resolvable)
             result.C1Resolvable++;
+        if (c1MsBuild)
+            result.C1MsBuild++;
         if (c1Unresolved)
             result.C1Unresolved++;
         switch (worst)
@@ -221,6 +243,10 @@ internal static class Census
             case Visibility.Global:
                 result.C2Global++;
                 break;
+            case Visibility.MsBuild:
+                result.C2MsBuild++;
+                result.C2MsBuildByLibrary[worstLibrary!] = result.C2MsBuildByLibrary.GetValueOrDefault(worstLibrary!) + 1;
+                break;
             case Visibility.Invisible:
                 result.C2Invisible++;
                 result.C2InvisibleByLibrary[worstLibrary!] = result.C2InvisibleByLibrary.GetValueOrDefault(worstLibrary!) + 1;
@@ -229,6 +255,8 @@ internal static class Census
 
         if (c4)
             result.C4Methods++;
+        if (c4Explicit)
+            result.C4MethodsExplicit++;
     }
 
     /// <summary>Which library a call belongs to, by syntax alone.</summary>
@@ -275,6 +303,13 @@ internal static class Census
     private static bool Classify(FileCensus result, ExpressionSyntax value, FileScope scope)
     {
         result.TimeoutSites++;
+        if (value is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 })
+        {
+            // .DefaultTimeout() / .OrTimeout(): the value lives in a shared helper.
+            result.TimeoutImplicitDefault++;
+            return true;
+        }
+
         switch (Resolve(value, scope))
         {
             case 0:
@@ -329,7 +364,7 @@ internal sealed class FileScope
     private readonly HashSet<string> _usings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _aliasTargets = new(StringComparer.Ordinal);
     private readonly List<string> _namespaces = [];
-    private GlobalUsings _globals = new([], []);
+    private Project _project = new();
 
     public HashSet<string> DeclaredMethods { get; } = new(StringComparer.Ordinal);
 
@@ -338,9 +373,11 @@ internal sealed class FileScope
 
     public bool HasAssertionUsingStatic { get; private set; }
 
-    public static FileScope Of(CompilationUnitSyntax root, GlobalUsings globals)
+    public bool HasMsBuildAssertionUsingStatic { get; private set; }
+
+    public static FileScope Of(CompilationUnitSyntax root, Project project)
     {
-        FileScope scope = new() { _globals = globals };
+        FileScope scope = new() { _project = project };
         foreach (UsingDirectiveSyntax u in root.DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax).OfType<UsingDirectiveSyntax>())
         {
             string target = u.NamespaceOrType.ToString();
@@ -352,7 +389,8 @@ internal sealed class FileScope
                 scope._usings.Add(target);
         }
 
-        scope.HasAssertionUsingStatic |= globals.Statics.Any(IsAssertionType);
+        scope.HasAssertionUsingStatic |= project.GlobalStatics.Any(IsAssertionType);
+        scope.HasMsBuildAssertionUsingStatic = project.MsBuildStatics.Any(IsAssertionType);
 
         foreach (SyntaxNode node in root.DescendantNodes())
         {
@@ -391,8 +429,10 @@ internal sealed class FileScope
             return Visibility.File;
         if (namespaces.Any(ns => _aliasTargets.Any(t => Under(ns, t))))
             return Visibility.Alias;
-        if (namespaces.Any(_globals.Namespaces.Contains))
+        if (namespaces.Any(_project.GlobalNamespaces.Contains))
             return Visibility.Global;
+        if (namespaces.Any(_project.MsBuildNamespaces.Contains))
+            return Visibility.MsBuild;
         return Visibility.Invisible;
     }
 

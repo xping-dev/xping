@@ -76,11 +76,12 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/repo
-          key: spike-009-clone-v1-${{ matrix.name }}-${{ matrix.sha }}
+          key: spike-009-clone-v2-${{ matrix.name }}-${{ matrix.sha }}
 
       # Under $RUNNER_TEMP, never inside the checkout. Blobless and shallow enough for the replay's
-      # 3000-commit window; a non-cone sparse checkout of *.cs, since the harness reads only C# and the
-      # synthetic PR draws production files from the whole repo. Then the replay's blobs in one fetch.
+      # 3000-commit window; a non-cone sparse checkout of *.cs, since the harness reads C# and the
+      # synthetic PR draws production files from the whole repo, plus project files, which give the
+      # census project boundaries and <Using> items (C2). Then the replay's blobs in one fetch.
       - name: Clone
         if: steps.cache.outputs.cache-hit != 'true'
         env:
@@ -93,7 +94,7 @@ jobs:
           git config remote.origin.promisor true
           git config remote.origin.partialclonefilter blob:none
           git fetch -q --no-tags --filter=blob:none --depth=3000 origin "$SHA"
-          git sparse-checkout set --no-cone '*.cs'
+          git sparse-checkout set --no-cone '*.cs' '*.csproj' '*.props' '*.targets'
           git checkout -q --detach "$SHA"
           "$HARNESS" replay-plan --repo "$REPO_DIR" > "$RUNNER_TEMP/blobs.txt"
           echo "prefetching $(wc -l < "$RUNNER_TEMP/blobs.txt") blobs"

@@ -33,7 +33,7 @@ git init -q <clone> && cd <clone>
 git remote add origin <url>
 git config remote.origin.promisor true && git config remote.origin.partialclonefilter blob:none
 git fetch --no-tags --filter=blob:none --depth=3000 origin <sha>
-git sparse-checkout set --no-cone '*.cs'
+git sparse-checkout set --no-cone '*.cs' '*.csproj' '*.props' '*.targets'
 git checkout --detach <sha>
 ```
 
@@ -50,11 +50,12 @@ Every number in Spec 009 §11 comes from the workflow, which runs on push to the
 Summary fields:
 
 - `testFiles`: `.cs` files Spec 011 §6.2's built-in rule calls tests. `testFilesWithoutTests`: of those, files with no test method at L1 (helpers, or a path the rule gets wrong).
-- `testMethods`, `dataRows`, `tests`: L1's count. `tests` = methods + inline data rows (§6).
+- `testMethods`, `dataRows`, `tests`: L1's count. `tests` = methods + inline data rows (§6). `testMethodsBySuffix`: of those, found only because the attribute name ends in `Fact`, `Theory` or `TestMethod` (a team's own subclass, such as `[DatabaseTheory]`).
+- `projects`: csproj folders. A file belongs to the nearest one above it; global usings and `<Using>` items apply per project.
 - `otherMethodAttributes`: attributes on methods that aren't tests, top 30. A test attribute the table misses shows up here.
 - `replay`: the 50 real PRs (§4), files changed per commit.
 - `identityScan`: L1 over every test file, in-process (`firstPassMs` includes JIT). The cold numbers come from phase 2's synthetic runs.
-- `census.c1`: tests calling a bare assertion name (`Equal(…)`). `resolvedByUsings`: a `using static` of an `*Assert` type is in the file or a `global using static` in a `.cs` file.
-- `census.c2`: tests using an assertion or mock library whose namespace isn't a plain `using` in the file: through an alias, a `global using` in a `.cs` file (both readable by syntax), or `invisible` (a csproj `<Using>` or SDK implicit using: not readable from C#).
-- `census.c4`: timeout sites (`Timeout =`, `[Timeout]`, `WaitAsync`, `TimeoutAfter`, `DefaultTimeout`, `OrTimeout`, `CancelAfter`, `Wait`, `WaitOne`) by value: literal, same-file constant, or unresolved.
+- `census.c1`: tests calling a bare assertion name (`Equal(…)`). `resolvedByCsUsings`: a `using static` of an `*Assert` type is in the file or a `global using static` in the project's `.cs` files. `resolvedByMsBuildUsings`: only a `<Using Static="true">` item has it.
+- `census.c2`: tests using an assertion or mock library whose namespace isn't a plain `using` in the file, by the first place that has it: an alias, a `global using` in the project's `.cs` files (both readable as C#), a `<Using>` item in the csproj or a `Directory.Build.*` above it (`msBuildUsing`, read as text with no MSBuild evaluation; `MSTest.Sdk` counts), or `invisible` (an import from elsewhere, such as `eng/*.props`, or a package's implicit using).
+- `census.c4`: timeout sites (`Timeout =`, `[Timeout]`, `WaitAsync`, `TimeoutAfter`, `DefaultTimeout`, `OrTimeout`, `CancelAfter`, `Wait`, `WaitOne`) by value: literal, same-file constant, or unresolved. `implicitDefault`: `.DefaultTimeout()` or `.OrTimeout()` with no argument, whose value is in a shared helper; `shareExcludingImplicitDefault` leaves them out.
 - `census.c6` and `preprocessor`: tests inactive with no symbols (P1's loss), split by symbol kind (framework, DEBUG/TRACE, other). P4's loss: test attributes in text disabled in both trees (middle `#elif`, mixed conditions), found by regex. `p2Triggered`: §8's trigger for measuring P2.
