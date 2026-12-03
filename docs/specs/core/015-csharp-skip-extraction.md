@@ -8,7 +8,7 @@ depends_on: ["003", "009", "012", "013", "014"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-015-c-skip--disabled-test-extraction) (pre-spec §3 XP003, §4 Problem 2; Q28). This file says exactly what to build.
 > Contract: the `skip` and `disabled` facts of Spec 003 for C# (§3.7, §3.8 there) and the skip table (§4). Project: `Xping.Analyzers.CSharp`, plus one optional field in `Xping.Core/Facts`. Internal: no public schema.
-> Spec 009 (Roslyn spike) has not run yet. This spec is syntax-only and reads only the file pair at hand, as Specs 013 and 014. Where the preprocessor policy matters (§10.3), it follows Spec 012's provisional P4 and says what changes if the spike picks another.
+> This spec is syntax-only and reads only the file pair at hand, as Specs 013 and 014. Where the preprocessor policy matters (§10.3), it follows Spec 012's P4, which [Spec 009 §11](../foundations/009-roslyn-performance-spike.md#11-decision-record) confirmed.
 
 ## 1. Summary
 
@@ -250,7 +250,7 @@ A kept member that is a method with a test attribute (Spec 012 §4.2), in a clas
 
 A marker comment above the `#if` line is not attached: Spec 012 §6.2 stops at a directive. A suppression for a compiled-out test goes inside the region, above it.
 
-**If Spec 009 picks P2** (project symbols known), a region inactive under every configuration the project builds is compiled out too (`#if DISABLED` with `DISABLED` never defined), and this section changes.
+Spec 009 kept P4 (§11.5 there), so a region under a symbol no configuration defines (`#if DISABLED`) is live, not compiled out. Such symbols guard at most 0.07 % of tests in its five repos.
 
 ### 10.4 Attribute removed (`attributeRemoved`)
 
@@ -344,7 +344,7 @@ No new package. No new diagnostic: a fragment that doesn't parse is not a fact, 
 | Reasons | Decoded literals and same-file constants; otherwise absent, the skip kept (§6). |
 | Unknown calls | Nothing. No "unrecognized skip" (§4.4). |
 | Commented-out tests | Comment runs outside members, parsed member by member from attribute or keyword lines; clean parses only (§10.2). |
-| Compiled-out tests | Constant-false branches only, by enumeration up to 12 symbols; provisional with P4 (§10.3). |
+| Compiled-out tests | Constant-false branches only, by enumeration up to 12 symbols; P4 (§10.3, Spec 009). |
 | Attribute removed | Needs the old test's name, one candidate method, and no reference to it; MSTest's `[TestClass]` removal counts (§10.4). |
 | Disabled facts | Name, fingerprint, span, suppressions, body; only XP003 reads them; a copy next to a live test of the same name is dropped (§10.1). |
 | Helpers | Spec 013's: same file, one level, arguments substituted (§9). |
@@ -352,7 +352,7 @@ No new package. No new diagnostic: a fragment that doesn't parse is not a fact, 
 ## 17. Risks
 
 - **Skips this spec can't see**: in `[SetUp]`, constructors, fixtures, base classes in other files, deeper helpers, data built in code, CI filters and `runsettings`. Such a test reads as live. A `[Trait]`/`[Category]` added together with an existing CI filter that excludes it skips the test silently; XP010 (Spec 086) sees filter changes, not this.
-- **`#if SYMBOL` with a symbol nobody defines** reads as live under P4 (§10.3), so wrapping a test in `#if DISABLED` is missed. Spec 009 measures P2 when over 1 % of tests sit under such symbols (Spec 009 §8); a P2 choice fixes it.
+- **`#if SYMBOL` with a symbol nobody defines** reads as live under P4 (§10.3), so wrapping a test in `#if DISABLED` is missed. Spec 009 found at most 0.07 % of tests under such symbols, under its 1 % trigger for P2, so P4 stays (§11.5 there).
 - **Early exits are not skips**: `return;` or `Assert.Pass()` before the assertions leaves them in the source; Spec 013 still counts them. A later spec could read unreachable assertions.
 - **Other ways to stop a test running** are not read: making it `private` (xUnit v2 ignores non-public tests), making its class `abstract` with no concrete class, a custom test attribute (Spec 012 §4.2). Replacing `[Fact]` with an unknown custom attribute reads as `attributeRemoved`, a false XP003 when the custom attribute really runs it; Spec 012's risk (custom attributes) is the same root cause.
 - **Commented-out code is parsed by heuristics** (§10.2): a commented test with an unusual first line (a `#region` marker, an attribute on the same line as a comment) is missed and reads as deleted. Both are XP003; only the wording differs.
