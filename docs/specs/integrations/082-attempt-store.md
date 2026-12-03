@@ -83,7 +83,7 @@ The test job's upload step (Spec 043 §7.2, §7.7) becomes:
 |---|---|---|
 | Nothing (attempt 1) | `…-1` | As today. |
 | "Re-run failed jobs" after the test job failed | `…-1`, `…-2` (the test job and its dependents run again, *expected; check 3*) | XP005 sees attempt 1 as `ciRerun` of each test still failing in attempt 2 (Spec 032 §5). `record` writes attempt 2's run file only (Spec 023 §6.2). |
-| "Re-run failed jobs" after only `check` or `record` failed | `…-1` | Every session is attempt 1, so it is each test's newest attempt (Spec 032's R): the same verdicts as attempt 1's `check`. No XPD085: an earlier attempt was read. A re-run `record` writes nothing (XPD058): it keeps only its own attempt (Spec 023 §6.2), which ran no tests. Re-run the test job with it ("Re-run all jobs") to record the run; unchanged by this spec (Spec 040 §7.2, Spec 023 §12). |
+| "Re-run failed jobs" after only `check` or `record` failed | `…-1` | Every session is attempt 1, so it is each test's newest attempt (Spec 032's R): the same verdicts as attempt 1's `check`. No XPD085: an earlier attempt was read. A re-run `record` writes nothing (XPD058): it keeps only its own attempt (Spec 023 §6.2), which ran no tests. Re-run the test job with it ("Re-run all jobs") to record the run; unchanged by this spec (Spec 040 §7.3, Spec 023 §12). |
 | A matrix where one leg failed | Every leg's `…-1`, the re-run leg's `…-2` | Legs not re-run keep their attempt-1 sessions; the re-run leg's tests get `ciRerun` evidence. Legs must pass `--env` (Spec 043 §7.7) so they don't share a key. |
 | "Re-run all jobs" | Every `…-1` and `…-2` | As the second row, for every job. |
 
