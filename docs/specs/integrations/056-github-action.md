@@ -6,6 +6,8 @@ depends_on: []
 
 # Spec 056: GitHub Action (`xping-dev/action`)
 
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 1's tests are `actionlint`, `zizmor` and `shellcheck`. Phase 2 creates `xping-dev/action` and `xping-dev/action-tests` with manual settings, needs the CLI's first release, and lists the action on the Marketplace. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-056-github-action) (pre-spec §9 "Distribution", R6, §11.10). This file says exactly what to build.
 > Contract: a composite action that installs one pinned, verified Xping release and runs nothing (§3). Its inputs and outputs (§3.2), the install contract Specs 057 and 058 mirror (§4), the threat model (§5), its own repository and release (§8). Code: `action.yml`, `install.sh` and `verify.sh` in `docs/specs/followups/action/`, copied to the new public repository `xping-dev/action` (§10).
 > No new diagnostic, exit code, config key, package or public schema. The CLI is not changed. The action's own failures are failed steps with an `::error::` annotation (§6), never Xping exit codes: the CLI never ran.

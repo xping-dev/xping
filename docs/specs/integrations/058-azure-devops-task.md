@@ -1,10 +1,12 @@
 ---
 spec: "058"
-status: ready
+status: on-hold
 depends_on: ["056", "057"]
 ---
 
 # Spec 058: Azure DevOps Marketplace Task (`XpingInstall`)
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 1's tests run `tsc`, `node --test`, `tfx`, `actionlint` and `zizmor`. Phase 2 creates and verifies the Marketplace publisher and a test organization, and needs the CLI's first release. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-058-azure-devops-marketplace-task) (pre-spec §9 "Distribution", §11.10). This file says exactly what to build.
 > Contract: one Azure Pipelines task, `XpingInstall`, in one Marketplace extension. The task downloads one pinned Xping release, verifies it with the same checks as Spec 056 §4, and puts `xping` on the job's `PATH`. It runs no Xping command (§3). The install steps (§4), how pipelines use it (§5), the threat model (§6), the extension, its repository and releases (§9). Code: the skeleton in `integrations/azure-devops/` is replaced by a draft in `docs/specs/followups/azure-devops-task/`, copied to the new public repository `xping-dev/azure-pipelines-task` (§11).

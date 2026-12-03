@@ -1,10 +1,12 @@
 ---
 spec: "051"
-status: ready
+status: on-hold
 depends_on: ["007", "008", "035", "036", "038", "043", "047", "056"]
 ---
 
 # Spec 051: Fork-Safe Commenting on GitHub (`xping comment`)
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 3 needs a real run in Spec 047's test repository with a fork pull request. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-051-fork-safe-commenting-on-github-xping-comment) (pre-spec §11.6, Q8). This file says exactly what to build.
 > Contract: the command `xping comment --from <file>` (§4), its trust rules (§3, §5), and the two GitHub workflow pieces `init` writes (§7). Code: `CommentRelayPipeline` in `Xping.Cli/Comments`; `CommentReport.Render` gains a relay notice (§6); `CommentPlan` is split out of `PrCommentReporter` (§4.3).

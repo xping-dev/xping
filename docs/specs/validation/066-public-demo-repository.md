@@ -1,10 +1,12 @@
 ---
 spec: "066"
-status: ready
+status: on-hold
 depends_on: ["027", "028", "029", "030", "031", "032", "035", "039", "040", "041", "043", "044", "056", "064", "080", "083"]
 ---
 
 # Spec 066: Public Demo Repository
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Its phases need the owner to set up the public demo repository by hand: `init` with a real release, setup steps and pull requests opened there. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-066-public-demo-repository) (pre-spec §4, §8, §11.13; roadmap M1 exit). This file says what the demo repository holds, which findings each of its three PRs must get, how its history is made, how it stays current, and how this repository uses it as an end-to-end fixture without network access.
 > Contract: none toward users. Inside this repository: the fixture folder `samples/demo/` (§10) and the story table (§6), which the end-to-end tests check.

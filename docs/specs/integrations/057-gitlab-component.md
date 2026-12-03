@@ -1,10 +1,12 @@
 ---
 spec: "057"
-status: ready
+status: on-hold
 depends_on: ["056"]
 ---
 
 # Spec 057: GitLab CI/CD Catalog Component (`xping-dev/xping-ci`)
+
+> **On hold (2026-12-03): needs work outside spec-runner.** Phase 1's tests run `shellcheck`. Phase 2 creates the gitlab.com project with manual settings, needs the CLI's first release, and publishes to the CI/CD Catalog. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-057-gitlab-cicd-catalog-component) (pre-spec §9 "Distribution", Q5). This file says exactly what to build.
 > Contract: one Catalog component, `install`, that defines a job `xping-install`. The job downloads one pinned Xping release, verifies it with the same checks as Spec 056 §4, and hands the binary to later jobs as an artifact. It runs no Xping command (§3). The install steps (§4), how other jobs use the binary (§5), the threat model (§6), the component project and its releases (§9). Code: `templates/install.yml`, `README.md`, `.gitlab-ci.yml`, `tests/`, `LICENSE.md` and `SECURITY.md` in `docs/specs/followups/gitlab-component/`, whose `check.yml`, `record.yml` and `compact.yml` are deleted (§11), copied to the new public gitlab.com project `xping-dev/xping-ci` (§11). One change in this repository: `release.yml` also publishes the provenance bundle as a release file (§4.1).

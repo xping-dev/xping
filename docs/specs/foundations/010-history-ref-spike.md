@@ -6,6 +6,8 @@ depends_on: []
 
 # Spec 010: Spike — History Ref Across Providers
 
+> **On hold (2026-12-03): needs work outside spec-runner.** Every check needs throwaway repos and a second contributor account on GitHub, GitLab and Azure DevOps, a self-managed GitLab in Docker, and provider settings made by hand. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-010-spike--history-ref-across-providers) (pre-spec §5, §11.7; Q7, Q15, Q24). This file says exactly what to check, what to measure and what the result must say.
 > Output: §11 of this file (the decision record) plus throwaway scripts and pipeline files in `spikes/010-history-ref/`. No production code. Nothing in `spikes/` is in `Xping.slnx`, ships, or is referenced.
 > Time box: 3 working days. Specs 026, 043 and 049 wait on the result; Spec 008 §7 waits on the writer credential choice.
