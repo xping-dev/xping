@@ -2610,7 +2610,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 
 ### Dependencies
 
-007, 034, 038, 039, 044, 046.
+007, 023, 034, 038, 039, 044, 046.
 
 ---
 
