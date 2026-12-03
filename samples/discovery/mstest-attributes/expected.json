@@ -1,0 +1,111 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.DataRows",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.DataRows",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.GlobalSuffixedTestMethod",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.GlobalSuffixedTestMethod",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.PlainTestMethod",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.PlainTestMethod",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.QualifiedTestMethod",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.QualifiedTestMethod",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.Sta",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.Sta",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.AttributeTests.UI",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.AttributeTests.UI",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.MSTest.StaClassTests.RunsOnAnStaClass",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.MSTest.StaClassTests.RunsOnAnStaClass",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "AttributeTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.PlainTestMethod",
+          "line": 11,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.DataRows",
+          "line": 14,
+          "framework": "mstest",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.Sta",
+          "line": 18,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.UI",
+          "line": 21,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.QualifiedTestMethod",
+          "line": 24,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.AttributeTests.GlobalSuffixedTestMethod",
+          "line": 27,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.MSTest.StaClassTests.RunsOnAnStaClass",
+          "line": 34,
+          "framework": "mstest",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

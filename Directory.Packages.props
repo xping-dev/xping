@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup Label="C# analysis">
-    <!-- Chosen by Spec 009's spike; Spec 012 inherits it. Only spikes/009-roslyn-perf references it so far. -->
+    <!-- Chosen by Spec 009's spike; Spec 012 inherits it. Syntax trees only, in Xping.Analyzers.CSharp. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
   </ItemGroup>
 

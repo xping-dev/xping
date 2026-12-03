@@ -1,0 +1,395 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Concatenation",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Concatenation",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Constant",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Constant",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Empty",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Empty",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInARegularLiteral",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInARegularLiteral",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInAVerbatimLiteral",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInAVerbatimLiteral",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Global",
+      "fingerprint": "fp-global",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Global",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Interpolation",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Interpolation",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineRaw",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineRaw",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineVerbatim",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineVerbatim",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.NameOf",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NameOf",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.NamedArgument",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NamedArgument",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.NoArgument",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NoArgument",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.OnAParameter",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.OnAParameter",
+      "parameterized": true
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Padded",
+      "fingerprint": "fp-padded",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Padded",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Plain",
+      "fingerprint": "fp-plain",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Plain",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.PropertyAssignment",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.PropertyAssignment",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Qualified",
+      "fingerprint": "fp-qualified",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Qualified",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Raw",
+      "fingerprint": "fp-raw",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Raw",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Suffixed",
+      "fingerprint": "fp-suffixed",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Suffixed",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Verbatim",
+      "fingerprint": "fp-verbatim",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Verbatim",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.Xping",
+      "fingerprint": "fp-xping",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Xping",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Fingerprints.LiteralTests.XpingSuffixed",
+      "fingerprint": "fp-xping-suffixed",
+      "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.XpingSuffixed",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "LiteralTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Plain",
+          "line": 14,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-plain",
+          "markers": [
+            "fp-plain"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Suffixed",
+          "line": 17,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-suffixed",
+          "markers": [
+            "fp-suffixed"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Xping",
+          "line": 21,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-xping",
+          "markers": [
+            "fp-xping"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.XpingSuffixed",
+          "line": 25,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-xping-suffixed",
+          "markers": [
+            "fp-xping-suffixed"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Qualified",
+          "line": 29,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-qualified",
+          "markers": [
+            "fp-qualified"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Global",
+          "line": 33,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-global",
+          "markers": [
+            "fp-global"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Verbatim",
+          "line": 37,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-verbatim",
+          "markers": [
+            "fp-verbatim"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Raw",
+          "line": 41,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-raw",
+          "markers": [
+            "fp-raw"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Padded",
+          "line": 45,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-padded",
+          "markers": [
+            "fp-padded"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Empty",
+          "line": 49,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.OnAParameter",
+          "line": 53,
+          "framework": "xunit",
+          "parameterized": true,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineRaw",
+          "line": 57,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.MultiLineVerbatim",
+          "line": 63,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Constant",
+          "line": 68,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NameOf",
+          "line": 72,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Concatenation",
+          "line": 76,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.Interpolation",
+          "line": 80,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInARegularLiteral",
+          "line": 84,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.EscapeInAVerbatimLiteral",
+          "line": 88,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NamedArgument",
+          "line": 92,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.PropertyAssignment",
+          "line": 96,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Fingerprints.LiteralTests.NoArgument",
+          "line": 100,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 57
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 63
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 68
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 72
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 76
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 80
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 84
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 88
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 92
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 96
+    },
+    {
+      "code": "XPD026",
+      "file": "LiteralTests.cs",
+      "line": 100
+    }
+  ]
+}

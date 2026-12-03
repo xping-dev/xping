@@ -1,0 +1,147 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.AboveADocComment",
+      "fingerprint": "fp-above-doc",
+      "declaringName": "Acme.Discovery.Comments.CommentTests.AboveADocComment",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.AboveAttributes",
+      "fingerprint": "fp-above-attributes",
+      "declaringName": "Acme.Discovery.Comments.CommentTests.AboveAttributes",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BetweenAttributeLists",
+      "fingerprint": "fp-between-lists",
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BetweenAttributeLists",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BetweenAttributesAndModifiers",
+      "fingerprint": "fp-before-modifiers",
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BetweenAttributesAndModifiers",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BrokenByABlankLine",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByABlankLine",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BrokenByABlockComment",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByABlockComment",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BrokenByADirective",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByADirective",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.BrokenByCode",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByCode",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Discovery.Comments.CommentTests.NotAMarker",
+      "fingerprint": null,
+      "declaringName": "Acme.Discovery.Comments.CommentTests.NotAMarker",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "CommentTests.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.AboveAttributes",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-above-attributes",
+          "markers": [
+            "fp-above-attributes"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BetweenAttributeLists",
+          "line": 11,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-between-lists",
+          "markers": [
+            "fp-between-lists"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BetweenAttributesAndModifiers",
+          "line": 16,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-before-modifiers",
+          "markers": [
+            "fp-before-modifiers"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.AboveADocComment",
+          "line": 22,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": "fp-above-doc",
+          "markers": [
+            "fp-above-doc"
+          ]
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByABlankLine",
+          "line": 27,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByABlockComment",
+          "line": 32,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByADirective",
+          "line": 37,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.BrokenByCode",
+          "line": 43,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Discovery.Comments.CommentTests.NotAMarker",
+          "line": 47,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}
