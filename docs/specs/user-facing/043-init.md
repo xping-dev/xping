@@ -1,7 +1,7 @@
 ---
 spec: "043"
 status: on-hold
-depends_on: ["002", "005", "008", "010", "011", "024", "026", "036", "038", "040", "041", "042", "056", "057", "058", "080"]
+depends_on: ["002", "005", "008", "010", "011", "024", "026", "036", "038", "039", "040", "041", "042", "048", "049", "056", "057", "058", "080"]
 ---
 
 # Spec 043: `xping init`
@@ -547,6 +547,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 008 §8 says `init` keeps its own `--provider` without `auto`/`none`.** Kept.
 - **`results` in `.xping.yml` serves both `capture`'s first-run input and `check`'s input** (Spec 005 §6.3, Spec 080). `init` passes `--results` to fan-in jobs (§7.1). Spec 080 §6.3 settles the rest: in CI with no `--results`, this run's capture groups replace config `results`.
 - **Breakdown dependencies** missed 002, 008, 011, 024, 026, 036, 038, 040, 041. Updated.
+- **Front matter and breakdown dependencies** missed 039 (stage 3) and 048 and 049 (stage 4), which §1.1 names. Added; Spec 049 no longer depends on this spec, which made a cycle (its phase 3 checks §7.3 by hand, not a built `init`).
 - **The roadmap put `init` in M2**, but its templates wrapped tests in `capture` (Spec 080, M4), wrote `record` and `compact` jobs (Specs 040, 041, M3), ran `fingerprint add` (Spec 042, M4) and wrote an AGENTS.md bullet naming `check --local` (Spec 039, M4). Staged (§1.1), decided by the user on 2026-12-03; roadmap, Spec 044 and Spec 066 updated.
 
 ## 19. Implementation phases
@@ -558,7 +559,7 @@ Built interactively by the user, not by spec-runner (see the note at the top). B
 | 1. Files (stage 1) | `1-files` | §1.1's provider gate, §3–§6, §8 without `retainDays`, §9.1 (stage 1 bullets), §9.2, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, `AtomicFileWriter`, writing, XPD064, XPD065. | All but the template, setup, fingerprint and stage tests. | — (Spec 005) |
 | 2. GitHub templates (stage 1) | `2-github` | §7.1's stage 1 layout, §7.2 (`test` and `check`), §7.6 with `pins.json`; §10.1 steps 5–6 and the ruleset tier line; `docs/reference/ci.md`; fixtures `github-dotnet`, `github-mtp`, `custom-command`, `existing-files`, `force`, `rerun`, `unknown`. | GitHub template and golden tests; `TheSetupStepsMatchTheCiReferencePage`, the `check` half of `RecordAndCheckRunWhenTestsFail`; `EachStageWritesOnlyItsJobs`, `BeforeCaptureTheFanInJobsReadTheResultArtifact`, `TheAgentsBlockNamesOnlyCommandsTheReleaseHas`, `AProviderWithoutTemplatesIsXPD064`. | 1 (Specs 038, 047; Spec 056's inputs, not its release) |
 | 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §8's retention table and §10's remaining steps and refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
-| 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact and §7.2's per-attempt names and downloads, `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
+| 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact under §7.2's per-job-and-leg names with `overwrite: true` and their downloads (Spec 082 phase 2 adds per-attempt names later, §1.1), `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
 | 5. GitLab and Azure DevOps (stage 4) | `5-gitlab-azure` | §7.3, §7.4, §10.2, §10.3 in stage 3's layout; the provider gate goes. | The GitLab and Azure DevOps template, golden and setup tests; fixtures `gitlab-new`, `gitlab-existing`, `azure-devops`. | 4 (Specs 048, 049, 057, 058) |
 
 Provisional setup steps never ship: stage 1 prints only steps Spec 010 §11 doesn't decide (§10), and phase 3 waits for it.
