@@ -337,7 +337,7 @@ There is no `api.github.com`. Besides that, the runner pulls the pinned image fr
 
 Open points:
 
-- **O1. Spec 056 O1. Decided by the user, 2026-12-03:** the install integrations may fetch `xping-dev/xping`'s release, the Sigstore trust roots, and the pinned, checksummed `gh` from `github.com/cli/cli`, sending no customer data and no GitHub token. That covers this spec as written; the hosts are the list above.
+- ~~**O1. Spec 056 O1**~~ **Decided by the user, 2026-12-03 (Q31):** the install integrations may fetch `xping-dev/xping`'s release, the Sigstore trust roots, and the pinned, checksummed `gh` from `github.com/cli/cli`, sending no customer data and no GitHub token. That covers this spec as written; the hosts are the list above.
 - **O2. Project path.** Recommended: `gitlab.com/xping-dev/xping-ci`, as in the skeleton. It needs the `xping-dev` group on gitlab.com, which hasn't been created yet. Check it when the project is created.
 
 Risks:
