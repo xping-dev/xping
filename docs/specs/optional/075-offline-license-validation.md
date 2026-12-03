@@ -8,7 +8,7 @@ depends_on: ["004", "005", "007", "008", "011", "018", "019", "027", "038", "039
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §10 "signed license file validated offline — no phone-home"; Q26). This file says exactly what to build. Optional: built only together with the first paid feature (§3), after about 10 active teams, and only once B1 (§17) is decided.
 > Contract: the license file (§5), how the paid build `xping-pro` finds it (§6), binds it to a repository (§7), dates it (§8) and acts on it (§9); the reserved rule-ID range XP500–XP999 and what the MIT CLI does with it (§10); the OSS composition seam `XpingComposition` and `IRuleGate` (§11); how `xping-pro` is built and released (§12). Code: `Xping.App` (new, OSS, split out of `Xping.Cli`), `RuleCatalog` as a value in `Xping.Core/Rules`; in the private repository, `Xping.Licensing` and the `xping-pro` executable.
-> Four new diagnostics: XPD095 `LicenseUnavailable` (warning), XPD096 `LicenseExpiresSoon` (info), XPD097 `LicenseInGracePeriod` (warning), all three emitted only by `xping-pro`; XPD098 `RuleNotInThisBuild` (info), emitted by both builds. One new exit code, 5 `LicenseNotValid`, used only by `xping-pro license verify`. One check-result value: `producer.name` may be `xping-pro` (Spec 007 §3.1), a minor bump of the check-result schema in phase 1 (Spec 007 §10, Q22). No new config key, no new package in an OSS shipped project, no history change.
+> Four new diagnostics: XPD095 `LicenseUnavailable` (warning), XPD096 `LicenseExpiresSoon` (info), XPD097 `LicenseInGracePeriod` (warning), all three emitted only by `xping-pro` (XPD097 also by Spec 076's `xping-org`); XPD098 `RuleNotInThisBuild` (info), emitted by both builds. One new exit code, 5 `LicenseNotValid`, used by `xping-pro license verify` and by Spec 076's `xping-org` (§10 there). One check-result value: `producer.name` may be `xping-pro` (Spec 007 §3.1), a minor bump of the check-result schema in phase 1 (Spec 007 §10, Q22). No new config key, no new package in an OSS shipped project, no history change.
 
 ## 1. Summary
 
@@ -45,8 +45,8 @@ Pre-spec §10 lists the paid side. Where each candidate stands:
 | Mutation-backed scoring (XP011) | 068 | Only if paid | Recommended free (068 O1) |
 | Deep semantic C# | 071 | Only if paid | Recommended free (071 O2) |
 | More languages (Java, Python, JS/TS) | 072–074 | Only if paid | Recommended free (072/073 O2) |
-| Org-wide policy | 076 | No: config, read by `check` (Q26) | Not specified |
-| Self-hosted dashboard, audit reports | 076 | Yes: separate tools, same `Xping.Licensing` library | Not specified |
+| Org-wide policy | 076 | No: config, read by `check` (Q26) | Specified: a floor read by the OSS `check` (Spec 076 §5, B1 there) |
+| Self-hosted dashboard, audit reports | 076 | Yes: the separate executable `xping-org`, same `Xping.Licensing` library, fails closed (Spec 076 §10) | Specified |
 | LTS, air-gapped images, SLA, support | — | No: a contract and a download, not a code path | Business |
 
 So, with today's recommendations, **no paid rule exists**, and the only code that would check a license is Spec 076's tools. This spec is built in the same milestone as the first feature that needs it (B1), never on its own: a license with nothing to unlock is cost without value. Until then the only part that lands is §10's reservation of XP500–XP999, made in Spec 004 now so the OSS catalog never takes those IDs.
@@ -61,9 +61,10 @@ So, with today's recommendations, **no paid rule exists**, and the only code tha
 | Codes XPD095–XPD097 and exit code 5 | this one, in `DiagnosticCodes`, `ExitCodes` and `docs/reference/` | One numbering for both builds, so a code is never reused (AGENTS.md). Declared only; nothing in the OSS build emits them. |
 | `Xping.Licensing` (file reader, verifier, keyring, binding, dates) | `xping-dev/xping-pro`, private | Used by `xping-pro` and Spec 076's tools. |
 | Paid rules, `xping-pro` executable, `license verify` | `xping-dev/xping-pro` | Q26. |
+| `xping-org` executable (collector, dashboard, audit) | `xping-dev/xping-pro` | Spec 076 §4. |
 | The signing tool | `xping-dev/xping-pro` (`tools/license-issue`) | Vendor side; never shipped. |
 
-The private repository copies AGENTS.md's hard rules unchanged: no outbound calls beyond the OSS build's, no LLM, deterministic, no SDK reference, not AOT or trimmed.
+The private repository copies AGENTS.md's hard rules unchanged: no outbound calls beyond the OSS build's, no LLM, deterministic, no SDK reference, not AOT or trimmed. For Spec 076's `xping-org` only, the outbound rule is read as allowing read-only git fetches of the history refs its manifest lists, and nothing else (Spec 076 §9); this reading awaits the user's confirmation (Spec 076 O1).
 
 ## 5. The license file
 
@@ -223,7 +224,7 @@ Prints the license's state, reason, `licenseId`, `licensee`, dates, subjects, en
 | 5 `LicenseNotValid` | any other state, `missing` and `unreadable` included, and `grace`, so a scheduled job turns red before paid features stop |
 | 2, 64, 70 | as everywhere (a git error reading the repository, bad arguments, crash); never for the license itself |
 
-Exit code 5 is new: 1 means "blocked" and 2 "an input is missing or unreadable", and an expired but readable license is neither. It is declared in `src/Xping.Core/ExitCodes.cs` and `docs/reference/exit-codes.md` (marked "`xping-pro` only") so no OSS command ever takes the number.
+Exit code 5 is new: 1 means "blocked" and 2 "an input is missing or unreadable", and an expired but readable license is neither. It is declared in `src/Xping.Core/ExitCodes.cs` and `docs/reference/exit-codes.md` (marked "`xping-pro` and `xping-org` only", Spec 076 §10) so no OSS command ever takes the number.
 
 ### 9.4 Output
 
@@ -332,7 +333,7 @@ What it does guarantee: a license can't be forged without the private key, a PR 
 |---|---|---|---|---|
 | XPD095 | `LicenseUnavailable` | warning | `xping-pro` | Once per `check`, when no usable license was found (§9.2). Names the reason, the source (`--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE`, `.xping-license@<base-sha>`), the `licenseId` and dates when the payload was read, and for `notBound` this repository's subject. Hint: ``paid rules are off; run `xping-pro license verify` `` |
 | XPD096 | `LicenseExpiresSoon` | info | `xping-pro` | Once per `check`, in `expiresSoon`: the `licenseId`, `expires`, days left. |
-| XPD097 | `LicenseInGracePeriod` | warning | `xping-pro` | Once per `check`, in `grace`: the `licenseId`, `expires`, the date paid rules stop. |
+| XPD097 | `LicenseInGracePeriod` | warning | `xping-pro`, `xping-org` (Spec 076 §10) | Once per `check` (in `xping-org`, once per command), in `grace`: the `licenseId`, `expires`, the date paid features stop. |
 | XPD098 | `RuleNotInThisBuild` | info | both | Once per command that loads config, when config names an ID in XP500–XP999 this build's catalog doesn't have (§10.2): the first ID and the count. Hint: ``that rule belongs to xping-pro, or to a newer xping-pro than this one`` (one text for both builds) |
 
 Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing sync test covers them. XPD095–XPD097 are declared in the OSS code only for numbering.
@@ -366,7 +367,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 | Binding | Host plus namespace, from the provider or `origin` (§7). No seat counting. |
 | Clock | Wall clock, UTC date, once per command; 30 days' grace (§8). |
 | Invalid license | Fail open to OSS behaviour with a warning; never an exit code in `check` (§9.2). |
-| Exit code | New 5, `license verify` only (§9.3). |
+| Exit code | New 5: in `xping-pro`, `license verify` only (§9.3); also every `xping-org` command without a usable license (Spec 076 §10). |
 | Paid IDs in OSS config | Reserved range XP500–XP999, accepted and ignored with XPD098 (§10). |
 | Composition | `Xping.App` + `XpingComposition`; compile-time only (§11, Q26). |
 | Internal packages | GitHub Packages, exact version pin (§12.1–§12.2). |

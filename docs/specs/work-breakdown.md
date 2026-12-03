@@ -2495,11 +2495,10 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 # 7. Optional Future Enhancements
 
-Not needed for the kill-criteria milestone. Specs with a detailed spec (068–075) have an entry below the table; the rest stay in compact form.
+Not needed for the kill-criteria milestone. Specs with a detailed spec (068–076) have an entry below the table; the rest stay in compact form.
 
 | Spec | Name | Purpose | Deps | Size | Notes / risks |
 |---|---|---|---|---|---|
-| 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
 | 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
 | ~~079~~ | ~~Opt-in Anonymous Findings Counts~~ | **Dropped (Q6).** Replaced by `xping stats` (Spec 083), shared by hand | — | — | Number retired |
@@ -2586,11 +2585,22 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 - **Purpose:** Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI.
 - **Detailed spec:** [`optional/075-offline-license-validation.md`](optional/075-offline-license-validation.md).
 - **Size:** M.
-- **Notes / risks:** Paid build composed from the OSS projects (as NuGet packages on GitHub Packages, exact version) plus paid rules, with its own composition root (`Xping.App` + `XpingComposition`, a null `IRuleGate` in the OSS build); no runtime plugins (Q26). One line `xpl1.<keyId>.<payload>.<sig>`, ECDSA P-256 via the BCL; from `--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE` or `.xping-license` read from the base commit; bound to host + namespace (no seat count); UTC date once per command, 30 days' grace; fails open to OSS behaviour. Paid rule IDs XP500–XP999, accepted and ignored by `xping` (XPD098). New XPD095–XPD097 (`xping-pro` only), XPD098; exit 5 for `xping-pro license verify` only. Honest limits: IL can be patched. Built only with the first paid feature. Open: what is paid (B1), fail open (B2), binding (B3), term (B4), public binaries (B5), paid-code license (B6), private-repo provenance (O1)
+- **Notes / risks:** Paid build composed from the OSS projects (as NuGet packages on GitHub Packages, exact version) plus paid rules, with its own composition root (`Xping.App` + `XpingComposition`, a null `IRuleGate` in the OSS build); no runtime plugins (Q26). One line `xpl1.<keyId>.<payload>.<sig>`, ECDSA P-256 via the BCL; from `--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE` or `.xping-license` read from the base commit; bound to host + namespace (no seat count); UTC date once per command, 30 days' grace; fails open to OSS behaviour. Paid rule IDs XP500–XP999, accepted and ignored by `xping` (XPD098). New XPD095–XPD097 (`xping-pro` only; XPD097 and exit 5 also in Spec 076's `xping-org`), XPD098; exit 5 in `xping-pro` for `license verify` only. Honest limits: IL can be patched. Built only with the first paid feature. Open: what is paid (B1), fail open (B2), binding (B3), term (B4), public binaries (B5), paid-code license (B6), private-repo provenance (O1)
 
 ### Dependencies
 
 004, 005, 007, 008, 011, 018, 019, 027, 038, 039, 046, 056–058, 061.
+
+## Spec 076: Paid Org Layer
+
+- **Purpose:** Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26).
+- **Detailed spec:** [`optional/076-paid-org-layer.md`](optional/076-paid-org-layer.md).
+- **Size:** XL.
+- **Notes / risks:** Only after ~10 active teams (pre-spec §10), then per phase on demand. Org policy: a YAML floor (`policy` keys only) from `XPING_ORG_POLICY` or `XPING_ORG_POLICY_FILE`, max of org, base and head, read by the MIT `check` (recommended free); invalid is XPD099, exit 2; an empty variable XPD103 and unknown rule IDs XPD102 (warnings); digest over the parsed policy; `policy.org` in the check result and `orgPolicy` in change files (additive). Paid executable `xping-org` (private repo): `collect` (read-only git fetch of manifest-listed history refs, or Spec 069 bundles, into a snapshot whose per-repo `stats` equals `xping stats --format json`), `site` (static, no-JS HTML from snapshots, hosted by the customer), `audit` (date range, change files plus archived check results). No HTTP client, no provider API, no Xping host. License fails closed for `xping-org` (XPD101, exit 5). New XPD099–XPD103. Open: org policy free (B1), pricing (B2), static vs hosted app (B3), order (B4), service (B5), hard rule for `xping-org` (O1), suppression limits (O2), provider API (O3), XP010 row (O4)
+
+### Dependencies
+
+005, 006, 007, 019, 026, 027, 038, 040, 069, 075, 083.
 
 ---
 

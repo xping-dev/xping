@@ -13,7 +13,7 @@ depends_on: ["003", "004", "005", "007", "046"]
 
 Rules return findings without a level (Spec 004 §4). This spec turns them into what the check reports. Given the engine's findings, the two config sides and the PR's authorship, it:
 
-- resolves each finding's level from `.xping.yml`, the stricter of base and head, raised by the agent overlay on agent PRs (§4);
+- resolves each finding's level from `.xping.yml`, the stricter of base and head, raised by the agent overlay on agent PRs (§4); once Spec 076 is built, an org policy floor is a third side that only raises (Spec 076 §5.3);
 - drops findings at `off`, and tells the engine beforehand which rules are off everywhere, so they don't run (§5);
 - applies inline and config suppressions, keeps suppressed findings, and marks the ones new in the change (§6);
 - says which policy it applied and why (§7).
