@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Core.Diagnostics;
 using Xping.Session.Diagnostics;
 
 namespace Xping.History.Projection;
@@ -25,7 +26,7 @@ public static class FailureExcerpt
             return null;
 
         // Redaction runs on the raw text: normalization would rewrite the shapes the patterns look for.
-        string text = MessageNormaliser.Normalise(SecretRedaction.Redact(message));
+        string text = MessageNormaliser.Normalise(SecretScrubber.PatternsOnly.Scrub(message));
         if (text.Length == 0)
             return null;
 

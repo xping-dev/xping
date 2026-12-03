@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:session:v1",
+  "x-xping-version": "1.0",
   "title": "Xping session",
   "description": "One producer's record of one test run: one input file, one SDK run, or one `xping capture` attempt (Spec 001). Absent means the producer didn't know; writers never write null or placeholders. Readers ignore unknown properties and read an unknown optional enum value as absent. Properties marked x-xping-sensitive are dropped by any writer whose output leaves the machine.",
   "type": "object",

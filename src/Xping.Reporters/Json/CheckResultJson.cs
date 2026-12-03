@@ -169,7 +169,8 @@ public static class CheckResultJson
             writer.WriteStartObject();
             String(writer, "path", file.Path);
             String(writer, "format", file.Format);
-            String(writer, "state", Name(file.State));
+            if (file.State is { } state)
+                String(writer, "state", Name(state));
             OptionalNumber(writer, "sessions", file.Sessions);
             OptionalNumber(writer, "executions", file.Executions);
             writer.WriteEndObject();
@@ -180,7 +181,8 @@ public static class CheckResultJson
         if (inputs.History is { } history)
         {
             writer.WriteStartObject("history");
-            String(writer, "state", Name(history.State));
+            if (history.State is { } historyState)
+                String(writer, "state", Name(historyState));
             OptionalString(writer, "ref", history.Ref);
             OptionalNumber(writer, "runs", history.Runs);
             writer.WriteEndObject();

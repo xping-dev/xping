@@ -98,11 +98,11 @@ public sealed record ChangeCounts(int Files, int TestFiles);
 /// <summary>One result file (Spec 007 §3.2).</summary>
 /// <param name="Path">Repo-relative, or the file name for a file outside the repository.</param>
 /// <param name="Format">The format, from <see cref="ResultFormats"/>; an open set.</param>
-/// <param name="State">Whether it was read.</param>
+/// <param name="State">Whether it was read. Null only when read from a file with an unknown value (Spec 007 §9).</param>
 /// <param name="Sessions">Sessions read from it.</param>
 /// <param name="Executions">Executions read from it.</param>
 public sealed record ResultFileInput(
-    string Path, string Format, ResultFileState State, int? Sessions = null, int? Executions = null);
+    string Path, string Format, ResultFileState? State, int? Sessions = null, int? Executions = null);
 
 /// <summary>The known values of <see cref="ResultFileInput.Format"/>.</summary>
 public static class ResultFormats
@@ -118,7 +118,7 @@ public static class ResultFormats
 }
 
 /// <summary>The history read (Spec 007 §3.2).</summary>
-/// <param name="State">Whether it was read.</param>
+/// <param name="State">Whether it was read. Null only when read from a file with an unknown value (Spec 007 §9).</param>
 /// <param name="Ref">The history ref.</param>
 /// <param name="Runs">The default-branch runs the baselines cover.</param>
-public sealed record HistoryInput(HistoryState State, string? Ref = null, int? Runs = null);
+public sealed record HistoryInput(HistoryState? State, string? Ref = null, int? Runs = null);

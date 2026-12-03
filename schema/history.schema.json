@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:history:v1",
+  "x-xping-version": "1.0",
   "title": "Xping execution history",
   "description": "One file on the history branch (default xping-history) in the customer's repository (Spec 006): meta.json, runs/<commitSha>-<runId>-<jobAttempt>-<hash>.json (one immutable file per default-branch job), stats/state.json (compaction state) and stats/tests/<xx>.json (stats shards). Plain UTF-8 JSON, not gzip. History holds no text a test or a machine produced: keys, numbers and signatures only. Objects are open: readers ignore unknown properties and read an unknown optional enum value as absent; an unknown value in a required enum makes the file invalid. Writers emit the canonical form of Spec 006 §2 and never write null outside window samples.",
   "type": "object",

@@ -1,0 +1,506 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xping:schema:session:v1",
+  "x-xping-version": "1.0",
+  "title": "Xping session",
+  "description": "One producer's record of one test run: one input file, one SDK run, or one `xping capture` attempt (Spec 001). Absent means the producer didn't know; writers never write null or placeholders. Readers ignore unknown properties and read an unknown optional enum value as absent. Properties marked x-xping-sensitive are dropped by any writer whose output leaves the machine.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "producer",
+    "sessionId",
+    "state",
+    "executions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "\"major.minor\". Readers read any minor of their major and refuse a newer major. Written first."
+    },
+    "producer": {
+      "type": "object",
+      "description": "What wrote the session.",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "e.g. xping-sdk-dotnet, xping-import-junit, xping-import-trx, xping-session."
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Derived deterministically when the input has none; never random at import.",
+      "format": "uuid"
+    },
+    "startedAt": {
+      "$ref": "#/$defs/timestamp",
+      "description": "Absent when the input doesn't say. Never the import time."
+    },
+    "endedAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "complete",
+        "partial"
+      ],
+      "description": "partial: the run stopped early (crash, cancel, killed shard)."
+    },
+    "run": {
+      "$ref": "#/$defs/run"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "executions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/execution"
+      },
+      "description": "One per attempt of each test. May be empty."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "ISO 8601, UTC, Z suffix."
+    },
+    "run": {
+      "type": "object",
+      "description": "Where the session came from in CI. Absent for local runs.",
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gitHub",
+            "gitLab",
+            "azureDevOps"
+          ]
+        },
+        "repository": {
+          "type": "string",
+          "description": "As the provider names it: owner/name, group/sub/project, org/project/repo."
+        },
+        "runId": {
+          "type": "string",
+          "description": "The provider's pipeline or workflow run id."
+        },
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "CI-level re-run number."
+        },
+        "commitSha": {
+          "type": "string",
+          "description": "The commit actually checked out and tested. On GitHub pull requests, the merge commit."
+        },
+        "branch": {
+          "type": "string",
+          "description": "The branch the run belongs to; for pull requests the head branch."
+        },
+        "pullRequest": {
+          "type": "object",
+          "required": [
+            "number"
+          ],
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "baseBranch": {
+              "type": "string"
+            },
+            "headBranch": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "key",
+        "keySource"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Opaque, stored, never recomputed when read. Never empty.",
+          "minLength": 1
+        },
+        "keySource": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "override"
+          ]
+        },
+        "runnerClass": {
+          "type": "object",
+          "description": "Part of the environment key.",
+          "properties": {
+            "os": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos"
+              ]
+            },
+            "arch": {
+              "type": "string",
+              "enum": [
+                "x64",
+                "x86",
+                "arm64",
+                "arm"
+              ]
+            },
+            "image": {
+              "type": "string",
+              "description": "Hosted image, e.g. ubuntu24."
+            },
+            "pool": {
+              "type": "string",
+              "description": "Azure DevOps agent pool."
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "GitLab runner tags, sorted ordinal."
+            }
+          },
+          "additionalProperties": false
+        },
+        "job": {
+          "type": "object",
+          "description": "Part of the environment key.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "matrixLeg": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "runner": {
+          "type": "object",
+          "description": "Information only, not part of the environment key.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "x-xping-sensitive": true
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "hosted",
+                "selfHosted"
+              ]
+            },
+            "cpuCount": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "description": "One run of one test.",
+      "required": [
+        "identity",
+        "attempt",
+        "outcome"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "target": {
+          "type": "string",
+          "description": "Build target of the test binary when one job runs a project for several targets (net8.0)."
+        },
+        "attempt": {
+          "type": "object",
+          "required": [
+            "number",
+            "origin"
+          ],
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "This test's runs in this job, counting from 1."
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "initial",
+                "frameworkRetry",
+                "xpingRerun"
+              ]
+            },
+            "retryAttribute": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "skipped",
+            "inconclusive",
+            "notExecuted",
+            "timeout"
+          ]
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Milliseconds, up to 4 decimals (tick precision)."
+        },
+        "startedAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "End time is startedAt + durationMs."
+        },
+        "timeoutBudget": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "ms"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "declared"
+                },
+                "ms": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Milliseconds, up to 4 decimals (tick precision)."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "infinite"
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Absent: unknown."
+        },
+        "failure": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "key",
+        "keyKind",
+        "fullyQualifiedName"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The join key for history. Stored, never recomputed. 'fp:' esc(fingerprint) ['@' esc(concreteClass)] ['#' caseId] when fingerprinted, else 'fqn:' esc(runName) ['#' caseId], where esc escapes '\\', '@' and '#' with '\\' and the run name is concreteClass + '.' + method when concreteClass is set, else fullyQualifiedName. Compared ordinal.",
+          "minLength": 1
+        },
+        "keyKind": {
+          "type": "string",
+          "description": "'fingerprint' for 'fp:' keys, 'fqn' for 'fqn:' keys.",
+          "enum": [
+            "fingerprint",
+            "fqn"
+          ]
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "The test's fingerprint marker value, trimmed. An opaque string compared ordinal, never case-folded. Absent when missing or blank."
+        },
+        "fullyQualifiedName": {
+          "type": "string",
+          "description": "Canonical Namespace.Class.Method, no arguments, of the method where it is declared (the base class for an inherited test). The class it ran on when the producer can't tell.",
+          "minLength": 1
+        },
+        "concreteClass": {
+          "type": "string",
+          "description": "Canonical name of the class the test ran on, set only when it differs from the declaring class (inherited tests)."
+        },
+        "caseId": {
+          "type": "string",
+          "description": "Canonical case ID of one case of a parameterized test. Absent for tests without parameters and for cases demoted to the method key."
+        },
+        "caseIdSource": {
+          "type": "string",
+          "enum": [
+            "producer",
+            "displayName"
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Raw, as the producer gave it."
+        },
+        "assembly": {
+          "type": "string",
+          "description": "Test assembly or project name."
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "description": "Repo-relative, / separators."
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "indistinct": {
+          "type": "boolean",
+          "description": "True when two different tests in the session share this key and the run-level case resolution couldn't split them (cases with only custom names). History keeps no record of such executions. Absent otherwise; never false.",
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "failure": {
+      "type": "object",
+      "description": "Only on failed and timeout; may be absent there too.",
+      "properties": {
+        "exceptionType": {
+          "type": "string",
+          "description": "Full type name as reported."
+        },
+        "message": {
+          "type": "string",
+          "description": "Raw.",
+          "x-xping-sensitive": true
+        },
+        "stackTrace": {
+          "type": "string",
+          "description": "Raw.",
+          "x-xping-sensitive": true
+        },
+        "site": {
+          "type": "string",
+          "enum": [
+            "testBody",
+            "testSetup",
+            "testTeardown",
+            "fixtureSetup",
+            "fixtureTeardown",
+            "assemblySetup",
+            "assemblyTeardown"
+          ],
+          "description": "Where in the test lifecycle the failure happened. Absent: unknown."
+        },
+        "signature": {
+          "type": "object",
+          "description": "Spec 001 §4. Absent when there is nothing to sign.",
+          "required": [
+            "version",
+            "hash",
+            "dialect",
+            "quality"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "dialect": {
+              "type": "string",
+              "enum": [
+                "dotnet",
+                "jvm",
+                "python",
+                "javascript",
+                "none"
+              ]
+            },
+            "quality": {
+              "type": "string",
+              "enum": [
+                "full",
+                "degraded"
+              ]
+            },
+            "exceptionType": {
+              "type": "string",
+              "description": "Copy of failure.exceptionType, trimmed."
+            },
+            "site": {
+              "type": "string",
+              "enum": [
+                "testBody",
+                "testSetup",
+                "testTeardown",
+                "fixtureSetup",
+                "fixtureTeardown",
+                "assemblySetup",
+                "assemblyTeardown"
+              ],
+              "description": "Copy of failure.site. Not part of the hash."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

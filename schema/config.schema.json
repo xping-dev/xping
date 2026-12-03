@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xping:schema:config:v1",
+  "x-xping-version": "1.0",
   "title": "Xping configuration",
   "description": "The repository's .xping.yml (Spec 005). Read from the repo root only. Every mapping is closed: an unknown key is an error, unless the file is of a newer minor, where it is a warning and is ignored. An unknown value of a known key is always an error. null is never valid.",
   "type": "object",

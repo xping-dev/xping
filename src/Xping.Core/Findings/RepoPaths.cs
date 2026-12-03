@@ -3,8 +3,11 @@
 
 namespace Xping.Core.Findings;
 
-/// <summary>The repo-relative path rule of Spec 004 §4.2.</summary>
-internal static class RepoPaths
+/// <summary>
+/// The repo-relative path rule of Spec 004 §4.2. Public so a reader of an untrusted file can check
+/// a path before it calls a constructor that refuses it (Spec 007 §9).
+/// </summary>
+public static class RepoPaths
 {
     /// <summary>
     /// Whether <paramref name="path"/> is repo-relative with <c>/</c> separators: not empty, no
