@@ -80,6 +80,8 @@ public sealed record RuleDescriptor(
 | XP009 | `expectation-changed` | Expected value changed | review | info | no | testChanges, changedFiles |
 | XP010 | `pipeline-weakened` | Test pipeline weakened | pipeline | warn | no | changedFiles |
 
+**Reserved, not in `RuleCatalog`:** XP011 `mutants-survived` (Spec 068, optional, built by demand). It adds the input `mutations` (§6.2, §7) and the evidence source `mutation` (§4.4) when built. No other rule takes the ID.
+
 Titles are sentence case, no final period, at most 60 characters. The catalog tests (§10) check the formats, uniqueness, ID order, and that no rule defaults to `off`.
 
 Pre-spec §11.1 sets the defaults: weakening findings warn, and teams opt in to block. Each rule's own spec may change its row here.
