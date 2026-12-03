@@ -9,18 +9,32 @@ depends_on: ["002", "005", "008", "010", "011", "024", "026", "036", "038", "040
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-043-xping-init) (pre-spec §5, §7, §8; Q7, Q15, Q27). This file says exactly what to build.
 > Contract: the command (§3), what it detects and how (§5), every file it writes and the rule for files that exist (§6–§9), the setup steps it prints (§10), its output and exit codes (§11, §12). Code: `InitPipeline` and its parts in `Xping.Cli/Init` (§13), templates as embedded resources.
 > Two new diagnostics: XPD064 `InitInputUnknown` (error) and XPD065 `FileKept` (warning, shared with Spec 044). No new exit code, config key or package. Options added: `--default-branch`, `--test-command`, `--no-fingerprints`. `--force` narrowed: it never replaces `.xping.yml` (§6).
+> Ships in four stages, one per milestone (§1.1), decided by the user on 2026-12-03: GitHub without `capture` first, `capture` with Spec 080. Re-running `init --force` is the upgrade (§6.4).
 
 ## 1. Summary
 
 `xping init` installs Xping in a repository in one command. It runs on a developer machine, in the repository, and changes only files there. It:
 
 - detects the CI provider from the repository, never from a service (§5);
-- writes new pipeline files: a test job wrapped in `xping capture`, a PR check, a default-branch `record`, a daily `compact` (§7);
+- writes new pipeline files: a test job (wrapped in `xping capture` from stage 3), a PR check, a default-branch `record`, a daily `compact` (§7);
 - writes `.xping.yml` with defaults (§8), the AGENTS.md rules block (§9.1) and a `.gitignore` line for `.xping/` (§9.2);
-- runs `xping fingerprint add --attribute` (Spec 042) unless told not to (§9.3);
+- runs `xping fingerprint add --attribute` (Spec 042) unless told not to (§9.3, from stage 3);
 - prints the one-time provider setup that no file can do: the writer credential, the history branch protection, the required status check, and what each needs on a paid plan (§10).
 
 Rules of thumb: **files only, no calls.** `init` reads the repository and git's local config, nothing else: no provider API, no download (AGENTS.md hard rule). Settings that live in the provider are printed, never applied (Spec 010 §2). **New files, never edits.** `init` never rewrites a file it didn't create, except appending to AGENTS.md and `.gitignore`. A file that exists and differs is kept, with a warning (§6). **Deterministic.** The same repository and options give byte-identical files, so a second run changes nothing.
+
+### 1.1 Stages
+
+The full layout needs commands from later milestones: `record` and `compact` (M3), `capture`, `fingerprint add` and `check --local` (M4), the GitLab and Azure DevOps wrappers (M5). So `init` ships in stages (decided by the user, 2026-12-03). A stage is what one release's templates write, not an option: a release renders the newest stage it has, and each stage's files are complete on their own.
+
+| Stage | Milestone | Providers | What `init` writes | Needs |
+|---|---|---|---|---|
+| 1 | M2 | GitHub | `xping.yml` with `test` (runs the test command, uploads its TRX or JUnit files) and `check` over those files (§7.1); `.xping.yml` (§8); the AGENTS.md block without the bullets naming `check --local` and fingerprints (§9.1); `.gitignore`. Setup steps: the required check, CODEOWNERS, plan tiers (§10.1). `check` is diff-only: no history exists yet. | 038, 047, 056 |
+| 2 | M3 | GitHub | Adds `record` over the same result files and `xping-compact.yml` (§7.1, §7.5); the writer-credential and history-branch setup steps and the developer-clone hint (§10); §8's retention line. `check` now reads history. | 040, 041, Spec 010 §11 |
+| 3 | M4 | GitHub | The test step wrapped in `xping capture`; the capture folder replaces the result files as the artifact, under §7.2's session names (Spec 055 §5.1) per job and leg with `overwrite: true`, until Spec 082 phase 2 (M5) adds the attempt to the name (§7.2); `record --fan-in`; the whole AGENTS.md block; fingerprints (§9.3, `--no-fingerprints`); the skills hint once Spec 044 ships (§10.4). | 080, 042, 039 |
+| 4 | M5 | GitLab, Azure DevOps | §7.3, §7.4, §10.2, §10.3, in stage 3's layout: GitLab's `record` needs sessions (Spec 040 §7.2). | 048, 049, 057, 058 |
+
+Before stage 4, a GitLab or Azure DevOps repository (from `--provider` or §5.1) is XPD064 (`provider`, "this release writes GitHub files only; see docs/reference/ci.md"), exit 2. Sections below describe the full layout and say where a stage differs.
 
 ## 2. Conventions
 
@@ -35,8 +49,8 @@ xping init [--provider github|gitlab|azure-devops] [--default-branch <branch>] [
 
 - `--provider`: skip detection (§5.1). No `auto` or `none`, as the stub has it (Spec 008 §8).
 - `--default-branch`: the branch `record` and `compact` run on (§5.2). Must pass Spec 005 §6.4's branch-name rule, use only ASCII letters, digits and `. _ / -` (§7.6), and differ from `history.ref`; otherwise exit 64.
-- `--test-command`: the command `capture` wraps (§5.3). It is written after `xping capture --` on a shell line, and `capture` runs it as argv (Spec 080), so it must be one simple command: 1–1000 characters, no control characters, balanced single and double quotes, and none of `` ; & | < > ` $ ( ) `` outside quotes (a shell would split it, and only the first part would be captured). Also none of `${{`, `$(`, `$[` anywhere: GitHub and Azure DevOps expand those before the shell runs, so the file would not run what was typed (§7.6). Otherwise exit 64, with the hint to put the command in a script file and pass that.
-- `--no-fingerprints`: skip §9.3 and print the command to run later.
+- `--test-command`: the test step's command (§5.3). It is written on a shell line, after `xping capture --` from stage 3, and `capture` runs it as argv (Spec 080), so it must be one simple command: 1–1000 characters, no control characters, balanced single and double quotes, and none of `` ; & | < > ` $ ( ) `` outside quotes (a shell would split it, and only the first part would be captured). Also none of `${{`, `$(`, `$[` anywhere: GitHub and Azure DevOps expand those before the shell runs, so the file would not run what was typed (§7.6). Otherwise exit 64, with the hint to put the command in a script file and pass that.
+- `--no-fingerprints`: skip §9.3 and print the command to run later. From stage 3, with §9.3.
 - `--force`: replace the pipeline files and the AGENTS.md block when they differ (§6). Never `.xping.yml`: it holds the team's policy, and `init` writing its defaults over it would silently lower it. A team that wants the defaults deletes the file.
 - `--dry-run`: run every stage, print what would change, write nothing. Passes `--dry-run` to the codemod.
 - No `--format`. The output is for people (§11). JSON can come later, additively (Spec 007 §16).
@@ -52,7 +66,7 @@ One `InitPipeline.RunAsync` call, in this order. Every check comes before the fi
 4. **Render.** Every file of §7–§9.2 in memory, from the templates (§7.6).
 5. **Compare.** Each rendered file against the disk (§6).
 6. **Write.** Files to create or replace, each atomically (§6.3), in path order. Skipped with `--dry-run`.
-7. **Fingerprints.** §9.3.
+7. **Fingerprints.** §9.3 (stage 3).
 8. **Report.** §11, then the setup steps (§10).
 
 ## 5. Detection
@@ -88,7 +102,7 @@ Needed on GitHub and Azure DevOps, whose triggers name the branch. GitLab templa
 | exactly one `*.sln` or `*.slnx` otherwise | `dotnet test <file> --logger trx` |
 | no solution, exactly one `*.csproj` | as above, with the project (`--project <file>` under MTP) |
 
-The command must write result files: `capture` imports the first run from them (Spec 080), and nothing else would. Under MTP, `--report-trx` exists only with `Microsoft.Testing.Extensions.TrxReport` (Spec 081 §5): MSTest's SDK brings it, xUnit v3 doesn't. "Referenced" means every test project has it, since under MTP each test app rejects an option it doesn't know. A test project is a `*.csproj` whose text names `xunit.v3`, `xunit`, `MSTest`, `NUnit` or `TUnit` (`git grep --untracked`, as Spec 042 §7.2, so uncommitted projects count). Each must name `Microsoft.Testing.Extensions.TrxReport` or `MSTest.Sdk` itself, or a `Directory.Build.props` in its folder or above must (`Directory.Packages.props` only sets versions and doesn't count). Not found: XPD064 (`testCommand`, "MTP without the TRX extension; add Microsoft.Testing.Extensions.TrxReport or pass --test-command").
+The command must write result files: before stage 3 the test job uploads them for `check` and `record` (§7.1), then `capture` imports the first run from them (Spec 080), and nothing else would. Under MTP, `--report-trx` exists only with `Microsoft.Testing.Extensions.TrxReport` (Spec 081 §5): MSTest's SDK brings it, xUnit v3 doesn't. "Referenced" means every test project has it, since under MTP each test app rejects an option it doesn't know. A test project is a `*.csproj` whose text names `xunit.v3`, `xunit`, `MSTest`, `NUnit` or `TUnit` (`git grep --untracked`, as Spec 042 §7.2, so uncommitted projects count). Each must name `Microsoft.Testing.Extensions.TrxReport` or `MSTest.Sdk` itself, or a `Directory.Build.props` in its folder or above must (`Directory.Packages.props` only sets versions and doesn't count). Not found: XPD064 (`testCommand`, "MTP without the TRX extension; add Microsoft.Testing.Extensions.TrxReport or pass --test-command").
 
 A root `global.json` with `sdk.version` sets the toolchain step: `actions/setup-dotnet` with `global-json-file`, `UseDotNet@2` with `useGlobalJson`, GitLab's `mcr.microsoft.com/dotnet/sdk:<sdk.version>`, the exact version (a `<major>.<minor>` tag follows the newest feature band, which `global.json`'s default `rollForward: latestPatch` refuses). Without `sdk.version` (no `global.json`, or one with only `test` or `msbuild-sdks`), the hosted image's SDK is used on GitHub and Azure DevOps, and `mcr.microsoft.com/dotnet/sdk:10.0` on GitLab.
 
@@ -116,7 +130,11 @@ AGENTS.md (§9.1) and `.gitignore` (§9.2) are edited in place, never replaced: 
 
 As Spec 042 §11.2: each file goes to a temporary file in its own directory, then is moved over the target, so a crash leaves the old file or the new one. A new file is created with `FileMode.CreateNew` and replaces nothing that appeared since §4.5. A file to replace or append to is read again just before the move; if its bytes changed since §4.5 it is left alone (XPD065, `changed`). New files are UTF-8 without BOM, LF line ends. Appends keep the file's own encoding (BOM or not) and its first line end. Folders are created as needed. A write error is XPD046, exit 2; files written before it stay and are listed (§11).
 
-The writer is the one Spec 042 uses for source files. If Spec 042 keeps it inside `Xping.Cli/Fingerprints`, phase 1 moves it to `Xping.Cli/Files/AtomicFileWriter`.
+The writer is the one Spec 042 uses for source files. Stage 1 comes before Spec 042 (M4), so phase 1 writes it in `Xping.Cli/Files/AtomicFileWriter` to Spec 042 §11.2's rules, and Spec 042 uses it from there.
+
+### 6.4 Upgrading
+
+A release with a new stage, or with changed templates, renders other bytes. Re-running `init` reports each such file `Kept` (`differs; --force replaces it`); `init --force` replaces the pipeline files and the AGENTS.md block between its markers (§9.1), and runs what the new stage adds (fingerprints from stage 3). So the upgrade is: re-run with `--force`, review the diff, commit. Edits a team made to `init`'s files show in that diff. `.xping.yml` is never replaced, and is the same in every stage except stage 2's retention line, which the report prints instead (§8). No migration code: nothing reads an older stage's files.
 
 ## 7. Pipeline files
 
@@ -135,18 +153,25 @@ Why three jobs and not one:
 
 - **The writer credential never shares a job with test code** (Spec 040 §7.2, Spec 010 §10). On GitHub an environment secret needs its own job, and that job fails on a PR when the environment allows only the default branch. On GitLab CI/CD variables are per job. So `record` is a fan-in over `capture`'s session files (Spec 040 §7.1), and so is `check`.
 - **The comment token stays out of the test job** for the same reason, at the cost of one more checkout.
-- **Sessions, not JUnit or TRX, cross jobs.** Result files carry no environment and would take the fan-in job's key (Spec 008 §9). `capture`'s sessions carry the test job's, and its re-runs (Spec 080).
+- **Sessions, not JUnit or TRX, cross jobs** (from stage 3). Result files carry no environment and would take the fan-in job's key (Spec 008 §9). `capture`'s sessions carry the test job's, and its re-runs (Spec 080).
 - **One `check` per PR** (Spec 038 §8).
 - **`check` and `record` run when tests fail**, or history counts no failures (Spec 040 §7.2) and the PR gets no report.
+
+**Before `capture` (stages 1 and 2).** The same jobs, with result files instead of sessions: the rule above, and §7.7's that result-file artifacts never reach a fan-in, start with stage 3. `test` runs the test command as a plain step and uploads its result files as the artifact `xping-results.test`: Spec 055 §5.1's name for a job's result files, so a later backfill attributes them to `test`. One name with `overwrite: true`, so a re-run of the test job replaces it instead of failing with 409 (§7.2); nothing reads an earlier attempt before XP005. The upload path is §8's `results` pattern; with `--test-command`, `TestResults/`, and the step's comment says to write TRX or JUnit there or change the path. `check` and `record` download it with `pattern: xping-results.test` and `merge-multiple: true` into `$RUNNER_TEMP/xping-results`: a pattern that matches nothing doesn't fail the step, as `name:` would when tests wrote no file and nothing was uploaded. The `xping` step creates the folder first, so a run with no upload reads as no results (XPD029), and passes that folder as `--results`, so config `results` is never globbed in a job that didn't run the tests. `record` has no `--fan-in`. TRX and JUnit carry no environment, so each job imports them under its own key (Spec 040 §7.2, Spec 038 §5.1):
+
+- `check`'s run matches no history environment, so XP002 compares with every one (Spec 029 §7.1 step 4) and computes no runner factor (Spec 029 §7.2): its `rerun` and `suiteSlowdown` verdicts can't fire until stage 3. XP003 reads no results (Spec 030 §3). In stage 1 there is no history, so `check` is diff-only.
+- `record` writes the run under the `record` job's key, not `test`'s. A backfill (Spec 055 §5.1) of the same artifact, for runs `record` didn't write (stage 1's), attributes it to `test`, as stage 3's sessions are (Spec 008 §9). So until stage 3 history has two keys for one test job, and the upgrade leaves `record`'s key behind: once the `test` key has any run, XP002 keeps only it and has no history verdict until it reaches the floor (5 passing samples, Spec 029 §7.1 steps 3–4). Accepted: the other way, the writer credential in the test job, breaks the first rule above.
 
 The artifact is downloaded into a fresh folder outside the workspace (GitHub `$RUNNER_TEMP/xping-sessions`, Azure DevOps `$(Agent.TempDirectory)/xping-sessions`; GitLab restores artifacts to their path, and its default `GIT_CLEAN_FLAGS` remove ignored leftovers). A self-hosted agent that keeps `.xping/` between runs would otherwise hand an earlier run's sessions to the fan-in (Spec 040 §7.3). The test job uploads `.xping/capture/`, which holds one folder per `capture` call (a group: `summary.json` and its session files, Spec 080 §5.1). `<sessions>` is the downloaded folder itself, not a glob, so `ResultReader` reads each group whole and never reads `summary.json` as a result file (Spec 080 §6.3). It differs per provider: `actions/upload-artifact` and `PublishPipelineArtifact` upload the capture folder's contents, so on GitHub and Azure DevOps the groups sit at the download folder's root (`$RUNNER_TEMP/xping-sessions`, `$(Agent.TempDirectory)/xping-sessions`); GitLab restores the full path (`.xping/capture`, read with Spec 080 §6.2's selection of this pipeline's groups). A template test downloads a fixture artifact layout per provider and checks the path reads every group (§14). `init` passes `--results` explicitly; it replaces config `results` and any default discovery (Spec 080 §6.3).
 
 ### 7.2 GitHub
 
-Two new files (three from Spec 051's phase 3, below):
+Two new files (one in stage 1; three from Spec 051's phase 3, below):
 
-- `.github/workflows/xping.yml`: `on: pull_request`, `merge_group`, `push` to the default branch. Jobs `test`, `check` (`name: xping check`), `record`.
-- `.github/workflows/xping-compact.yml`: `on: schedule` (§7.5) and `workflow_dispatch`. Job `compact`.
+- `.github/workflows/xping.yml`: `on: pull_request`, `merge_group`, `push` to the default branch. Jobs `test`, `check` (`name: xping check`), `record` (from stage 2).
+- `.github/workflows/xping-compact.yml`: `on: schedule` (§7.5) and `workflow_dispatch`. Job `compact`. From stage 2.
+
+Stage 1 keeps the `push` trigger: the default-branch run uploads results a later backfill reads (Spec 055), and stage 2 adds only a job. Stages 1 and 2 have no capture step: the test command runs in a plain `run: |` step, and the upload and download steps are §7.1's; the artifact rules below (session names, `include-hidden-files`) start with stage 3; stages 1–2 already download with `pattern` and `merge-multiple` (§7.1).
 
 Details:
 
@@ -155,12 +180,12 @@ Details:
 - `actions/checkout` at depth 1. `check` keeps the default `persist-credentials: true`: it deepens to the merge base itself (Spec 011 §4.3), which needs them. `test` sets `persist-credentials: false`, so test code can't read the job token from `.git/config` (as Azure DevOps, §7.4). `record` and `compact` set it to `false` too: they read history with their own credentials (Spec 026 §4).
 - Xping is installed with `xping-dev/action` (install only, Spec 056), with `version` set to the CLI's version, right after checkout and the toolchain setup actions and before any step that runs repository code (Spec 056 §5); a template test checks the order. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - The upload step sets `include-hidden-files: true`: `actions/upload-artifact` skips hidden folders such as `.xping/` by default and would upload nothing.
-- The artifact is named per job, leg and run attempt, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, without `overwrite` (Spec 082 §4.1); `check` and `record` download every attempt's with `pattern: xping-results-*` and `merge-multiple: true` (Spec 082 §4.2). Artifact names are unique per run, not per attempt, so a fixed name fails a re-run of the test job with 409 (as Spec 051 §7.1 found), and `overwrite: true` would replace attempt 1's sessions, which XP005 reads as CI re-run evidence (Spec 082). The prefix is Spec 055 §5.1's convention for session artifacts, so `xping backfill` reads every attempt later.
+- Stage 3 names the artifact per job and leg, `xping-results-${{ github.job }}-${{ strategy.job-index }}`, with `overwrite: true`, so a re-run replaces attempt 1's sessions and XP005 sees no CI re-run evidence: it ships before Spec 082 (M5), whose `AttemptAdmission` keeps a fan-in from reading two attempts as one run. Spec 082 phase 2 then adds the attempt, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, without `overwrite` (Spec 082 §4.1); `check` and `record` download every attempt's with `pattern: xping-results-*` and `merge-multiple: true` (Spec 082 §4.2). Artifact names are unique per run, not per attempt, so a fixed name fails a re-run of the test job with 409 (as Spec 051 §7.1 found), and `overwrite: true` would replace attempt 1's sessions, which XP005 reads as CI re-run evidence (Spec 082). The prefix is Spec 055 §5.1's convention for session artifacts, so `xping backfill` reads every attempt later.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
 - `check` and `record`: `needs: test`, `if: ${{ !cancelled() && <event> }}`. The upload step in `test`: `if: ${{ !cancelled() }}`.
 - `record` and `compact` declare `environment: xping-history` and mint the writer token there (§10.1). `XPING_HISTORY_TOKEN` is set on the `xping` step only.
 - Every `uses:` is pinned by commit SHA with the version in a comment, from `pins.json` (§7.6).
-- The capture step carries one comment: a matrix job adds `--env` (§7.7).
+- The capture step carries one comment: a matrix job adds `--env` (§7.7). Before stage 3 the test step's comment says a matrix needs `capture` (Spec 038 §5.1).
 
 Fork PRs get a read-only token: `check` writes the step summary, no comment (Q8). From Spec 051's phase 3, `xping.yml` gets `name: Xping`, `check` writes `--format json --output "$RUNNER_TEMP/xping-result/check-result.json"`, a step uploads that file as `xping-check-result` on fork PRs only, and a third file, `.github/workflows/xping-comment.yml`, relays it as the comment on `workflow_run` (Spec 051 §7). SARIF upload is not written: it needs Code Security on private repos and a permission the team grants; `init` prints it as an optional step (§10.4, Spec 037 §10).
 
@@ -215,7 +240,7 @@ Details:
 - `--env` is every matrix dimension except shard dimensions, in the order the `matrix` block lists them, joined with `-`: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
 - A dimension is a shard dimension when its name, lowercased with `-` and `_` removed, is one of `shard`, `shards`, `shardindex`, `chunk`, `chunks`, `partition`, `slice`, `split`, `nodeindex`, `cinodeindex`. Shards of one job are one environment (Spec 024 §5); Spec 023 merges them.
 - A key that only `include` adds is a dimension too.
-- Each leg, shards included, uploads its own artifact under §7.2's name, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, and the fan-in jobs download them with `pattern: xping-results-*` and `merge-multiple: true`, which leaves out the `xping-results.<job>` JUnit and TRX artifacts of Spec 055's convention: they must not reach a fan-in (§7.1). The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
+- Each leg, shards included, uploads its own artifact under §7.2's name (`xping-results-${{ github.job }}-${{ strategy.job-index }}`, with `-${{ github.run_attempt }}` from Spec 082 phase 2), and the fan-in jobs download them with `pattern: xping-results-*` and `merge-multiple: true`, which leaves out the `xping-results.<job>` JUnit and TRX artifacts of Spec 055's convention: they must not reach a fan-in (§7.1). The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
 
 GitLab and Azure DevOps name the leg themselves (Spec 024 §5.2, §5.3): no `--env`. Code that reads an existing matrix comes with an edit mode, if ever (§16).
 
@@ -231,13 +256,13 @@ schemaVersion: "1.0"
 policy:
   default: warn
 
-# Test result files xping capture reads after the first run.
+# Test result files your test command writes.
 results:
   - "**/TestResults/*.trx"
 ```
 
-- `results` only when `init` picked a .NET test command (§5.3): the pattern its TRX logger writes to. With `--test-command`, a commented-out `results` line says to set it.
-- `history.retainDays: 7` with a comment (``# this provider has no partial clone; a short retention keeps check's history fetch small (XPD044)``) only for a provider Spec 010 §11 finds without partial clone (Spec 026 §11, Spec 006 §12: about 7–10 days stays under ~20 MB). `TODO(spec)`: the per-provider table, filled from Spec 010 §11. Until then no provider gets it.
+- `results` only when `init` picked a .NET test command (§5.3): the pattern its TRX logger writes to. With `--test-command`, a commented-out `results` line says to set it. Written from stage 1, though only `capture` reads it (`init`'s fan-in jobs pass `--results`, §7.1), so the file is the same in every stage except for stage 2's retention line below; it is never replaced (§6.4).
+- From stage 2, `history.retainDays: 7` with a comment (``# this provider has no partial clone; a short retention keeps check's history fetch small (XPD044)``) only for a provider Spec 010 §11 finds without partial clone (Spec 026 §11, Spec 006 §12: about 7–10 days stays under ~20 MB). `TODO(spec)`: the per-provider table, filled from Spec 010 §11. Until then no provider gets it. A `.xping.yml` written by stage 1 lacks the line; stage 2's report says to add it where the provider needs it.
 - Every other key keeps its default (Spec 005 §6). The file validates with Spec 005's loader with no diagnostic (a test checks it, §14).
 
 ## 9. Other files
@@ -258,6 +283,7 @@ results:
 <!-- xping:end -->
 ```
 
+- Before stage 3, the block leaves out the third bullet and the fourth's second sentence: `check --local` (Spec 039) and `fingerprint add` (Spec 042) don't exist yet, and an agent told to run them would fail. The rule against changing fingerprints stays. Stage 3's block has all five; `--force` replaces the shorter one (§6.4).
 - Markers are whole lines. A file with a begin marker and no end marker, or two blocks, is `kept` with XPD065 (`markers`): `init` doesn't guess where the block ends.
 - Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the setup steps suggest it (§10.4).
 
@@ -267,7 +293,7 @@ results:
 
 ### 9.3 Fingerprints
 
-`FingerprintAddPipeline` in process with `--attribute` and the whole repository (Spec 042 §3, §7.3): attribute classes for SDK-style projects without one, then a marker on every test without a fingerprint. `--dry-run` passes through. Its report is printed under a heading (§11); its diagnostics go to stderr as usual.
+From stage 3 (Spec 042 is M4). `FingerprintAddPipeline` in process with `--attribute` and the whole repository (Spec 042 §3, §7.3): attribute classes for SDK-style projects without one, then a marker on every test without a fingerprint. `--dry-run` passes through. Its report is printed under a heading (§11); its diagnostics go to stderr as usual.
 
 - **Why by default.** History is keyed by fingerprint; without one a rename loses history (Spec 002). Adoption is the cheapest moment: nobody has history to lose yet.
 - **Why `--no-fingerprints`.** A first run on a large repo touches hundreds of files and conflicts with open branches (Spec 042 §11.4). A team can install first and add fingerprints a folder at a time. The report then prints `xping fingerprint add --attribute`.
@@ -276,6 +302,8 @@ results:
 ## 10. Setup steps
 
 Printed after the files, per provider, numbered. `init` can't do them: they are provider settings, and `init` calls no API (§1). The same text is in `docs/reference/ci.md`; a test keeps them equal (§14).
+
+Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: GitHub steps 5 and 6 (renumbered 1 and 2) and the plan tiers' ruleset line (Spec 010 §13, from GitHub's docs). Stage 2 adds the rest.
 
 **Provisional.** Spec 010 picks the writer credential per provider and records each step's plan (§11 there), and it hasn't run. The steps below follow Spec 010 §5's proposed candidates with its tie-break (token over HTTPS): G1, L1, A1. `TODO(spec)`: Spec 010 §11 replaces them, and if it picks a deploy key anywhere, §7 changes to `XPING_HISTORY_SSH_KEY` there (Spec 008 §7).
 
@@ -319,7 +347,7 @@ Printed after the files, per provider, numbered. `init` can't do them: they are 
     - Everywhere: without branch protection and the required check, any pipeline that can push may write history and a change can remove Xping's check unseen. Spec 084's verification still detects edits to history after the fact.
 - **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
-- **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4); `init` ships in M2.
+- **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4, stage 3); `init` stage 1 ships in M2.
 
 ## 11. Output
 
@@ -365,7 +393,7 @@ Precedence as Spec 042 §10.1: 130 > 64 > XPD046 (2) > 70 > 2 > 0. No new code: 
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| XPD064 | `InitInputUnknown` | error | `init` can't decide the provider (§5.1), the default branch (§5.2) or the test command (§5.3). One per unknown, each naming the option to pass. Exit 2. |
+| XPD064 | `InitInputUnknown` | error | `init` can't decide the provider (§5.1), the default branch (§5.2) or the test command (§5.3), or the provider has no templates in this release's stage (§1.1). One per unknown, each naming the option to pass. Exit 2. |
 | XPD065 | `FileKept` | warning | A file exists and differs from what the command (`init`, or `skills install`, Spec 044) would write and `--force` doesn't apply (§6.1): `differs`, `config` (`.xping.yml`, never replaced), `markers` (§9.1), `changed` (changed on disk during the run, §6.3). Names the file and the reason. |
 
 Reused, with the meaning they have: XPD017, XPD009, XPD018, XPD046, and the codemod's (Spec 042 §10.2). Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test covers them. XPD063 is Spec 042's; these are the next free codes.
@@ -402,7 +430,7 @@ Module rule: all in `Xping.Cli`; it already references everything it calls (Spec
 
 ### 14.1 Fixtures (`samples/init/`)
 
-As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `stdout.txt`, `exit.txt`. `before/` holds a small repo (files only; the test commits them and sets `origin` and `origin/HEAD` from `args.txt`'s comment lines). Fingerprint values from a sequential generator.
+As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `stdout.txt`, `exit.txt`. `before/` holds a small repo (files only; the test commits them and sets `origin` and `origin/HEAD` from `args.txt`'s comment lines). Fingerprint values from a sequential generator. Goldens are the current stage's (§1.1): each stage's PR updates them, so the table describes stage 3's GitHub output and stage 4's others.
 
 | Folder | Shows |
 |---|---|
@@ -413,10 +441,11 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | `custom-command` | `--test-command "npm test"`: no toolchain step, commented `results`. |
 | `existing-files` | `.xping.yml`, a differing `xping.yml`, AGENTS.md with prose and no block: config and workflow `kept` (XPD065), block appended with the file's CRLF. |
 | `force` | As `existing-files` with `--force`: workflow and block replaced, `.xping.yml` kept. |
-| `rerun` | `after/` of `github-dotnet` as `before/`: every file `Unchanged`, no write, the codemod adds nothing. |
+| `rerun` | `after/` of `github-dotnet` as `before/`: every file `Unchanged`, no write, the codemod (from stage 3) adds nothing. |
 | `unknown` | Two solutions, no `origin/HEAD`, CI files for two providers: three XPD064, exit 2, nothing written. |
 | `no-fingerprints` | `--no-fingerprints`: no source file changes. |
 | `retain-days` | A provider marked without partial clone in a test double of the table (§8): `history.retainDays: 7`. |
+| `upgrade` / `upgrade-force` | The previous stage's `github-dotnet` `after/` as `before/` (refreshed by each stage's PR): pipeline files and the AGENTS.md block `Kept` / replaced, the new stage's files created, `.xping.yml` `Unchanged` in both. |
 
 ### 14.2 Tests
 
@@ -440,6 +469,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
 - `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds` / `ACrlfCheckoutIsUnchanged` (every file of `github-dotnet`'s `after/`, and AGENTS.md, with CRLF line ends: all `Unchanged`)
 - `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
+- Stages (§1.1): `EachStageWritesOnlyItsJobs` (stage 1: no `record`, no compact file, no `environment:`, no writer-credential setup step; stages 1–2: no `xping capture`) / `BeforeCaptureTheFanInJobsReadTheResultArtifact` (`xping-results.test` with `overwrite: true`, downloaded by name into a created `$RUNNER_TEMP/xping-results`, passed as `--results`; `record` without `--fan-in`) / `TheAgentsBlockNamesOnlyCommandsTheReleaseHas` (before stage 3: no `check --local` or `fingerprint add`) / `AProviderWithoutTemplatesIsXPD064`. These assert one stage's output: the PR of the stage that changes it rewrites or deletes each, so the feature branch stays green.
 - `InitOptionsParse` (`XpingAppTests`' `init` rows move from not-implemented to parsing)
 
 **`Xping.Cli.IntegrationTests/Init`** (`TempGitRepo`, Spec 011)
@@ -458,6 +488,8 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 058:** the task installs only, following Spec 056 §4's install contract; `init`'s pipelines run `xping` in script steps. Breakdown entry updated. *Settled in Spec 058 §5:* the task is referenced by fully qualified name and, if phase 2's check holds, exact version, and an org admin installs the extension (§10.3 step 1).
 - **Spec 024 §7:** the shard-dimension rule is §7.7 here.
 - **Spec 055:** the GitHub test artifact's name (§7.2, §7.7) follows its convention, so `backfill` can attribute it. **Spec 082** made the name per attempt and dropped `overwrite`.
+- **Roadmap (breakdown), Specs 044, 066:** `init` is staged (§1.1): stage 1 in M2, stage 2 in M3, stage 3 in M4 with Spec 080, stage 4 in M5. Spec 044 starts after stage 3; Spec 066's phase 2 needs stage 1 and its `capture` cases stage 3.
+- **Spec 040 §7.2:** stages 1 and 2 import TRX or JUnit in the `record` fan-in job on purpose, under that job's key (§7.1). Noted there.
 - **Spec 080:** `init` passes `--results` with the downloaded capture folder to fan-in jobs (§7.1); Spec 080 §5 fixes the layout and §6.3 how the folder is read.
 - **Specs 036, 038 (via Spec 046):** `docs/reference/ci.md` also says: on Azure DevOps with `failOnStderr: true`, use `--output` with `--format json` (Spec 036 §15); one `check` per GitLab job (Spec 036 §15); matrix legs use a fan-in `check` or `--no-comment` on all legs but one (Spec 038).
 
@@ -482,6 +514,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | `--env` on matrix jobs | Documented rule (§7.7); `init`'s own job has no matrix. |
 | SARIF | Not written; printed as optional (§10.4). |
 | New exit code | None (§12.1). |
+| Order against Spec 080 | **Decided by the user, 2026-12-03:** staged (§1.1). Stage 1 (M2) writes GitHub files without `capture`: the test step writes TRX or JUnit and `check` reads them, diff-only. `capture` (Spec 080) stays in M4; stage 3 wraps the test step in it then, and teams re-run `init --force` (§6.4). Stage 2 adds `record` over result files in M3 instead of waiting for sessions, accepting a new history key at stage 3 (§7.1). |
 
 ## 17. Risks
 
@@ -497,6 +530,8 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **GitLab branch and MR pipelines** (§7.3). Until the team switches to MR pipelines, an MR may show Xping's pipeline as the latest one while its own tests ran in the branch pipeline. `init` can't switch safely: jobs without `rules` would drop out. The report says so.
 - **The GitLab comment token** is reachable by any same-project MR author who edits `.gitlab/xping.yml` to declare `xping-comment` (it can't be protected), and by a fork MR author whose pipeline a member runs in the parent project (GitLab warns the member first; Spec 049 §15). Its scope is `api` on this project; teams that can't accept that skip it and keep Code Quality.
 - **A retried Azure DevOps test job fails its publish step**: `PublishPipelineArtifact` can't reuse a name in one run (Spec 048 §3.2), and the template's name is fixed. A per-attempt name needs sessions that carry the job attempt, or the fan-in would read two attempts as one (Spec 082 §8, O1).
+- **Stage 3 changes the history key** of `record`'s runs from the `record` job's to the `test` job's (§7.1). After the upgrade XP002 has no history verdict until the new key has 5 passing samples, a few default-branch runs; XP003 is unaffected. Before stage 3, XP002's runner-slowdown verdicts (`rerun`, `suiteSlowdown`) never fire, and a backfill of stage 1's runs lands under the `test` key while `record` writes the `record` key.
+- **Stages 1 and 2 import result files outside the job that ran them.** A matrix or sharded test job a team adds before stage 3 loses its legs' keys (Spec 038 §5.1); the test step's comment says so.
 - **`origin/HEAD` is often unset** in clones made before it existed; the XPD064 message gives the fix.
 
 ## 18. Conflicts found while writing this spec
@@ -510,17 +545,20 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 008 §8 says `init` keeps its own `--provider` without `auto`/`none`.** Kept.
 - **`results` in `.xping.yml` serves both `capture`'s first-run input and `check`'s input** (Spec 005 §6.3, Spec 080). `init` passes `--results` to fan-in jobs (§7.1). Spec 080 §6.3 settles the rest: in CI with no `--results`, this run's capture groups replace config `results`.
 - **Breakdown dependencies** missed 002, 008, 011, 024, 026, 036, 038, 040, 041. Updated.
+- **The roadmap put `init` in M2**, but its templates wrapped tests in `capture` (Spec 080, M4), wrote `record` and `compact` jobs (Specs 040, 041, M3), ran `fingerprint add` (Spec 042, M4) and wrote an AGENTS.md bullet naming `check --local` (Spec 039, M4). Staged (§1.1), decided by the user on 2026-12-03; roadmap, Spec 044 and Spec 066 updated.
 
 ## 19. Implementation phases
 
-Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-init/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
+Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-init/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow). The stages ship in different milestones, so for AGENTS.md's merge rule a stage is the whole spec: the feature branch merges into `main` when a stage's phases are done and its acceptance criteria pass, then continues from `main` for the next stage.
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Files | `1-files` | §3–§6, §8, §9, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, fingerprints, writing, XPD064, XPD065. | All but the template and setup tests. | — (Spec 042 phase 2, Spec 005) |
-| 2. Templates | `2-templates` | §7, §10 for GitHub, GitLab and Azure DevOps; `pins.json`; `docs/reference/ci.md`; the `samples/init/` provider fixtures. | The template, setup and golden tests. | 1 (the install-only wrappers of Specs 056–058 named [their inputs, not their release]) |
-| 3. Provider record | `3-spec-010` | §8's retention table, §10's final steps and the refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `retain-days`, `TheSetupStepsMatchTheCiReferencePage`. | 2 (Spec 010 §11) |
+| 1. Files (stage 1) | `1-files` | §1.1's provider gate, §3–§6, §8 without `retainDays`, §9.1 (stage 1 bullets), §9.2, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, `AtomicFileWriter`, writing, XPD064, XPD065. | All but the template, setup, fingerprint and stage tests. | — (Spec 005) |
+| 2. GitHub templates (stage 1) | `2-github` | §7.1's stage 1 layout, §7.2 (`test` and `check`), §7.6 with `pins.json`; §10.1 steps 5–6 and the ruleset tier line; `docs/reference/ci.md`; fixtures `github-dotnet`, `github-mtp`, `custom-command`, `existing-files`, `force`, `rerun`, `unknown`. | GitHub template and golden tests; `TheSetupStepsMatchTheCiReferencePage`, the `check` half of `RecordAndCheckRunWhenTestsFail`; `EachStageWritesOnlyItsJobs`, `BeforeCaptureTheFanInJobsReadTheResultArtifact`, `TheAgentsBlockNamesOnlyCommandsTheReleaseHas`, `AProviderWithoutTemplatesIsXPD064`. | 1 (Specs 038, 047; Spec 056's inputs, not its release) |
+| 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §8's retention table and §10's remaining steps and refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
+| 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact and §7.2's per-attempt names and downloads, `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
+| 5. GitLab and Azure DevOps (stage 4) | `5-gitlab-azure` | §7.3, §7.4, §10.2, §10.3 in stage 3's layout; the provider gate goes. | The GitLab and Azure DevOps template, golden and setup tests; fixtures `gitlab-new`, `gitlab-existing`, `azure-devops`. | 4 (Specs 048, 049, 057, 058) |
 
-The feature branch merges into `main` after phase 3: provisional setup steps never ship.
+Provisional setup steps never ship: stage 1 prints only steps Spec 010 §11 doesn't decide (§10), and phase 3 waits for it.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

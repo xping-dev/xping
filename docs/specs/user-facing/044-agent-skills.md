@@ -331,7 +331,7 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 
 ## 17. Implementation phases
 
-One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It starts when these are in `main`: Spec 043 (the shared file writer, `ComparePlan` and the AGENTS.md template), Spec 007 (the check-result schema), Spec 039 (`check --agent`), Spec 042 (`fingerprint add <file>`) and Spec 080 (`capture`, and `.xping/capture/` as a local source), since the skill tells agents to run each. Milestone M4. Spec 043 reaches `main` only after its phase 3, which waits for Spec 010 §11; so does this spec. Writing `skill.md` and `targets.json` needs neither and can be drafted earlier.
+One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It starts when these are in `main`: Spec 043 stage 3 (the shared file writer, `ComparePlan` and the AGENTS.md template with all five bullets; stage 1 leaves out the ones naming `check --local` and fingerprints, Spec 043 §9.1), Spec 007 (the check-result schema), Spec 039 (`check --agent`), Spec 042 (`fingerprint add <file>`) and Spec 080 (`capture`, and `.xping/capture/` as a local source), since the skill tells agents to run each. Milestone M4. Spec 043 reaches `main` in stages (its §1.1); stage 3 lands with Spec 080 in M4. Writing `skill.md` and `targets.json` needs neither and can be drafted earlier.
 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
