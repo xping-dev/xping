@@ -1,0 +1,5 @@
+<!-- expect: XPD002 6:1 -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="00000000-0000-4000-8000-000000000001" testName="Cut" outcome="Failed">
+      <Output><ErrorInfo><Message>cut off

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §13): every TRX outcome of §6.1, the name in lower case, a missing and an unknown
+     one; failures with only a message, only a trace, and blank texts; an ErrorInfo on a skipped result. Every
+     result has a duration and a start, so the ones not kept show. The aborted results make it partial (§9). -->
+<TestRun id="0c0e0000-0000-4000-8000-000000000000" name="outcomes" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-30T09:15:00.0000000+00:00" start="2026-11-30T09:15:00.0000000+00:00" finish="2026-11-30T09:15:01.0000000+00:00" />
+  <Results>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000100" testId="0c0e0000-0000-4000-8000-000000000000" testName="Passed" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0000000+00:00" outcome="Passed" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000101" testId="0c0e0000-0000-4000-8000-000000000001" testName="PassedButRunAborted" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0100000+00:00" outcome="PassedButRunAborted" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000102" testId="0c0e0000-0000-4000-8000-000000000002" testName="Failed" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0200000+00:00" outcome="Failed"><Output><ErrorInfo><Message>Expected 42 but was 41.</Message><StackTrace>   at Acme.Shop.Tests.OutcomeTests.Failed() in /home/runner/work/acme/acme/tests/OutcomeTests.cs:line 12
+  </StackTrace></ErrorInfo></Output></UnitTestResult>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000103" testId="0c0e0000-0000-4000-8000-000000000003" testName="Error" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0300000+00:00" outcome="Error"><Output><ErrorInfo><StackTrace>   at Acme.Shop.Tests.OutcomeTests.Error() in /home/runner/work/acme/acme/tests/OutcomeTests.cs:line 15</StackTrace></ErrorInfo></Output></UnitTestResult>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000104" testId="0c0e0000-0000-4000-8000-000000000004" testName="Timeout" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0400000+00:00" outcome="Timeout"><Output><ErrorInfo><Message>Test 'Timeout' timed out after 200ms</Message></ErrorInfo></Output></UnitTestResult>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000105" testId="0c0e0000-0000-4000-8000-000000000005" testName="NotExecuted" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0500000+00:00" outcome="NotExecuted"><Output><ErrorInfo><Message>Waiting for the pricing service</Message></ErrorInfo></Output></UnitTestResult>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000106" testId="0c0e0000-0000-4000-8000-000000000006" testName="Inconclusive" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0600000+00:00" outcome="Inconclusive" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000107" testId="0c0e0000-0000-4000-8000-000000000007" testName="Warning" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0700000+00:00" outcome="Warning" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000108" testId="0c0e0000-0000-4000-8000-000000000008" testName="Completed" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0800000+00:00" outcome="Completed" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000109" testId="0c0e0000-0000-4000-8000-000000000009" testName="NotRunnable" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.0900000+00:00" outcome="NotRunnable" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010a" testId="0c0e0000-0000-4000-8000-00000000000a" testName="Aborted" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1000000+00:00" outcome="Aborted" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010b" testId="0c0e0000-0000-4000-8000-00000000000b" testName="Disconnected" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1100000+00:00" outcome="Disconnected" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010c" testId="0c0e0000-0000-4000-8000-00000000000c" testName="InProgress" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1200000+00:00" outcome="InProgress" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010d" testId="0c0e0000-0000-4000-8000-00000000000d" testName="Pending" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1300000+00:00" outcome="Pending" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010e" testId="0c0e0000-0000-4000-8000-00000000000e" testName="LowerCase" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1400000+00:00" outcome="passed" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-00000000010f" testId="0c0e0000-0000-4000-8000-00000000000f" testName="BlankErrorInfo" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1500000+00:00" outcome="Failed"><Output><ErrorInfo><Message>  </Message><StackTrace>
+</StackTrace></ErrorInfo></Output></UnitTestResult>
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000110" testId="0c0e0000-0000-4000-8000-000000000010" testName="MissingOutcome" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1600000+00:00" />
+    <UnitTestResult executionId="0c0e0000-0000-4000-8000-000000000111" testId="0c0e0000-0000-4000-8000-000000000011" testName="UnknownOutcome" computerName="runner" duration="00:00:00.0123456" startTime="2026-11-30T09:15:00.1700000+00:00" outcome="Exploded" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Passed" id="0c0e0000-0000-4000-8000-000000000000">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Passed" />
+    </UnitTest>
+    <UnitTest name="PassedButRunAborted" id="0c0e0000-0000-4000-8000-000000000001">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="PassedButRunAborted" />
+    </UnitTest>
+    <UnitTest name="Failed" id="0c0e0000-0000-4000-8000-000000000002">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Failed" />
+    </UnitTest>
+    <UnitTest name="Error" id="0c0e0000-0000-4000-8000-000000000003">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Error" />
+    </UnitTest>
+    <UnitTest name="Timeout" id="0c0e0000-0000-4000-8000-000000000004">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Timeout" />
+    </UnitTest>
+    <UnitTest name="NotExecuted" id="0c0e0000-0000-4000-8000-000000000005">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="NotExecuted" />
+    </UnitTest>
+    <UnitTest name="Inconclusive" id="0c0e0000-0000-4000-8000-000000000006">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Inconclusive" />
+    </UnitTest>
+    <UnitTest name="Warning" id="0c0e0000-0000-4000-8000-000000000007">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Warning" />
+    </UnitTest>
+    <UnitTest name="Completed" id="0c0e0000-0000-4000-8000-000000000008">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Completed" />
+    </UnitTest>
+    <UnitTest name="NotRunnable" id="0c0e0000-0000-4000-8000-000000000009">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="NotRunnable" />
+    </UnitTest>
+    <UnitTest name="Aborted" id="0c0e0000-0000-4000-8000-00000000000a">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Aborted" />
+    </UnitTest>
+    <UnitTest name="Disconnected" id="0c0e0000-0000-4000-8000-00000000000b">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Disconnected" />
+    </UnitTest>
+    <UnitTest name="InProgress" id="0c0e0000-0000-4000-8000-00000000000c">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="InProgress" />
+    </UnitTest>
+    <UnitTest name="Pending" id="0c0e0000-0000-4000-8000-00000000000d">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="Pending" />
+    </UnitTest>
+    <UnitTest name="LowerCase" id="0c0e0000-0000-4000-8000-00000000000e">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="LowerCase" />
+    </UnitTest>
+    <UnitTest name="BlankErrorInfo" id="0c0e0000-0000-4000-8000-00000000000f">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="BlankErrorInfo" />
+    </UnitTest>
+    <UnitTest name="MissingOutcome" id="0c0e0000-0000-4000-8000-000000000010">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="MissingOutcome" />
+    </UnitTest>
+    <UnitTest name="UnknownOutcome" id="0c0e0000-0000-4000-8000-000000000011">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.OutcomeTests" name="UnknownOutcome" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Failed" />
+</TestRun>

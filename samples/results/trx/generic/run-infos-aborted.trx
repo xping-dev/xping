@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §9): Microsoft.Testing.Platform's exit code 3, the test session was aborted, and an empty RunInfo error. Partial. -->
+<TestRun id="3a1e0000-0000-4000-8000-000000000000" name="run-infos" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="3a1e0000-0000-4000-8000-000000000001" testName="TotalIsWrong" outcome="Failed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="TotalIsWrong" id="3a1e0000-0000-4000-8000-000000000001">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.CartTests" name="TotalIsWrong" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Failed">
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-11-30T09:15:00.0000000+00:00">
+        <Text>Exit code indicates failure: '3'. Please refer to https://aka.ms/testingplatform/exitcodes</Text>
+      </RunInfo>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-11-30T09:15:00.0000000+00:00" />
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

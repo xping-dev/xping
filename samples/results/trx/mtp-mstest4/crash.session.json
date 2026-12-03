@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "e5defb8c-a5bf-5e44-9a26-6040459c4bdd",
+  "startedAt": "2026-12-03T19:26:52.2995073Z",
+  "endedAt": "2026-12-03T19:26:52.6632952Z",
+  "state": "partial",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsAnItem",
+        "displayName": "AddsAnItem",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 2.7817,
+      "startedAt": "2026-12-03T19:26:52.4285732Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "displayName": "TotalIsWrong",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 5.0197,
+      "startedAt": "2026-12-03T19:26:52.4391094Z",
+      "failure": {
+        "message": "Assertion failed. Expected values to be equal.\n\nexpected: 42\nactual:   41\n\nAssert.AreEqual(42, 41)",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 14\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "5cc75ea954bd979e",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "displayName": "ThrowsUnexpectedly",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.375,
+      "startedAt": "2026-12-03T19:26:52.4445321Z",
+      "failure": {
+        "message": "Test method Acme.Shop.Tests.CartTests.ThrowsUnexpectedly threw exception:\nSystem.InvalidOperationException: The cart is closed.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 17\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "3f4c5f25d5d0b3c6",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "displayName": "AppliesADiscount",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.PricedItem#1,\"a\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "1,\"a\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem (1,\"a\")",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0639,
+      "startedAt": "2026-12-03T19:26:52.4455379Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.PricedItem#2,\"b \\\"quoted\\\"\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "2,\"b \\\"quoted\\\"\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem (2,\"b \\\"quoted\\\"\")",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.091,
+      "startedAt": "2026-12-03T19:26:52.4465236Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "displayName": "FailsOnceThenPasses",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.1753,
+      "startedAt": "2026-12-03T19:26:52.446662Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TakesTooLong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TakesTooLong",
+        "displayName": "TakesTooLong",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 206.358,
+      "startedAt": "2026-12-03T19:26:52.4468829Z",
+      "failure": {
+        "message": "Test 'TakesTooLong' timed out after 200ms",
+        "signature": {
+          "version": 1,
+          "hash": "1a0d421d17a445bc",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#1",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "1",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (1)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.1396,
+      "startedAt": "2026-12-03T19:26:52.6533843Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#2",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "2",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (2)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.2413,
+      "startedAt": "2026-12-03T19:26:52.6533843Z",
+      "failure": {
+        "message": "Assertion failed. Expected values to differ.\n\nnotExpected: 2\nactual:      2\n\nAssert.AreNotEqual(2, n)",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.FoldedRows(Int32 n) in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 47\n   at InvokeStub_CartTests.FoldedRows(Object, Span`1)\n   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)",
+        "signature": {
+          "version": 1,
+          "hash": "631b0986713c469e",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#3",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "3",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (3)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0023,
+      "startedAt": "2026-12-03T19:26:52.6533843Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.DerivedCartTests.InheritedTest",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.DerivedCartTests.InheritedTest",
+        "displayName": "InheritedTest",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0462,
+      "startedAt": "2026-12-03T19:26:52.6551714Z"
+    }
+  ]
+}

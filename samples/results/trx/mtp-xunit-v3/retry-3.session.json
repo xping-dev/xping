@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "eb17cf31-c5ee-5c9c-bbfd-45f0bd9a9762",
+  "startedAt": "2026-12-03T19:27:00.9445835Z",
+  "endedAt": "2026-12-03T19:27:01.048277Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "displayName": "Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "assembly": "Acme.Shop.XunitV3.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 6,
+      "startedAt": "2026-12-03T19:27:01.0189063Z",
+      "failure": {
+        "message": "Assert.Equal() Failure: Values differ\nExpected: 42\nActual:   41",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV3.Mtp.Tests/CartTests.cs:line 11\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "31d04643969b4eeb",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "displayName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "assembly": "Acme.Shop.XunitV3.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "startedAt": "2026-12-03T19:27:01.0347738Z",
+      "failure": {
+        "message": "System.InvalidOperationException : The cart is closed.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV3.Mtp.Tests/CartTests.cs:line 14\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "affb5ee507c0dcb0",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    }
+  ]
+}

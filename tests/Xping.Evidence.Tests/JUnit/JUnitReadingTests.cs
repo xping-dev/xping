@@ -28,7 +28,7 @@ public sealed partial class JUnitReadingTests : IDisposable
         Assert.True(JUnitSamples.Importer.CanRead(JUnitSamples.PathOf(report), Head(JUnitSamples.PathOf(report))));
 
     [Theory]
-    [InlineData("results/basic.trx")]
+    [InlineData("results/trx/generic/basic.trx")]
     [InlineData("results/junit/invalid/trx-root.xml")]
     [InlineData("sessions/v1/minimal.json")]
     [InlineData("results/junit/generic/basic.session.json")]

@@ -10,7 +10,8 @@ using Xping.Session.Models.Environments;
 namespace Xping.Evidence;
 
 /// <summary>
-/// Gives a session a stable id when its file has none (Spec 001 §7). Never random at import.
+/// Gives a session a stable id (Spec 001 §7). Never random at import. The JUnit and TRX importers
+/// always derive it: TRX's own <c>TestRun id</c> is not read (Spec 021 §9).
 /// </summary>
 /// <remarks>
 /// A UUIDv5 (RFC 9562) in <see cref="Namespace"/> over the UTF-8 name made of five fields, each

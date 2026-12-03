@@ -1,0 +1,6 @@
+<!-- expect: XPD001 -->
+<testsuites>
+  <testsuite name="Acme.Shop.Tests.dll">
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AddsAnItem" />
+  </testsuite>
+</testsuites>
