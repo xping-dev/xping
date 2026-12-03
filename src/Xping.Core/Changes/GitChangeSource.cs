@@ -78,9 +78,8 @@ public sealed class GitChangeSource
             BaseSource.ProviderMergeCommit => (EnsureCommit(repo, parents[0], "the first parent of the provider's merge commit", fetch), null),
             BaseSource.DiffBaseSha => (DiffBaseSha(repo, request.DiffBaseSha!, fetch), null),
             BaseSource.DiffBaseRef => (DiffBaseRef(repo, request.DiffBaseRef!, fetch), "origin/" + request.DiffBaseRef),
-
-            // TODO(spec): Spec 011 phase 3 resolves refs/remotes/origin/HEAD for WorkingTree mode (§4.1 rule 5).
-            _ => throw new NotSupportedException("The origin/HEAD base of check --local is not built yet."),
+            BaseSource.OriginDefault => OriginDefault(repo),
+            _ => throw new InvalidOperationException($"Unknown base source {source.Value}."),
         };
 
         int rounds = 0;
@@ -161,22 +160,38 @@ public sealed class GitChangeSource
         ArgumentNullException.ThrowIfNull(range);
         ArgumentNullException.ThrowIfNull(options);
 
-        // TODO(spec): Spec 011 phase 3 builds WorkingTree mode (§5's WorkingTree extras).
-        if (range.Mode == ChangeMode.WorkingTree)
-            throw new NotSupportedException("check --local's working-tree change set is not built yet.");
-
+        bool workingTree = range.Mode == ChangeMode.WorkingTree;
         Repo repo = new(_git, request.RepoRoot, NoLazyFetch(request), cancellationToken);
-        GitResult diff = repo.Run(
+
+        // WorkingTree drops <H>: M against the working tree. Porcelain diff would refresh and write
+        // the index on stat-only changes; Xping never writes the repo (§5, Spec 039).
+        List<string> arguments =
         [
             "diff", "--raw", "-z", "--no-abbrev", "--no-ext-diff", "--no-textconv", "--no-color",
-            "--ignore-submodules=all", "--find-renames=50%", "-l1000", range.MergeBaseSha, range.HeadSha, "--",
-        ]);
+            "--ignore-submodules=all", "--find-renames=50%", "-l1000", range.MergeBaseSha,
+        ];
+        if (!workingTree)
+            arguments.Add(range.HeadSha);
+        arguments.Add("--");
+        GitResult diff = repo.Run(
+            arguments,
+            workingTree ? new GitRunOptions { Config = [new("diff.autoRefreshIndex", "false")] } : null);
         if (!diff.Succeeded)
-            throw Fail($"git diff {range.MergeBaseSha} {range.HeadSha} failed: {diff.Error.Trim()}");
+            throw Fail($"git diff {range.MergeBaseSha} {(workingTree ? "(working tree)" : range.HeadSha)} failed: {diff.Error.Trim()}");
 
         ChangePlan plan = ChangePlanner.Plan(RawDiffParser.Parse(diff.Output.Span), options);
+        HashSet<string> untracked = new(StringComparer.Ordinal);
+        if (workingTree)
+        {
+            List<RawPath> others = ListUntracked(repo);
+            untracked.UnionWith(others.Select(p => p.Text).OfType<string>());
+            plan = ChangePlanner.AddUntracked(plan, others, options, range.HeadSha.Length);
+            plan = plan with { Files = HeadsNotInTheRepo(repo, plan.Files) };
+        }
+
         Dictionary<PlannedFile, ContentOmitted> wholeFile = WholeFileOmissions(plan.Files, options, out List<string> cappedProduction);
         IReadOnlyList<ChangedFile> files = LoadFiles(repo, plan.Files, wholeFile, request.AllowFetch);
+        bool hasUncommitted = workingTree && HasUncommitted(repo, files, untracked);
 
         (IReadOnlyList<CommitInfo> commits, bool complete) = ReadCommits(repo, range);
 
@@ -192,7 +207,7 @@ public sealed class GitChangeSource
                 "git skipped rename detection: the change has too many added and deleted files. Renamed files are read as deleted and added."));
         }
 
-        return new ChangeSet(range, files, commits, complete, diagnostics, HasUncommitted: false);
+        return new ChangeSet(range, files, commits, complete, diagnostics, hasUncommitted);
     }
 
     /// <summary>The arguments of every fetch (§4.1): no tags, no submodules, no FETCH_HEAD, depth only on a shallow clone.</summary>
@@ -307,6 +322,18 @@ public sealed class GitChangeSource
             $"The target branch origin/{PathText.Escape(branch)} is not in this clone"
             + (fetch ? ", even after fetching it from origin" : string.Empty)
             + ". Fetch it, or pass --base <ref>.");
+    }
+
+    // §4.1 rule 5: the remote's default branch, not the branch's upstream, which hides pushed commits (Q21).
+    private static (string Sha, string? Ref) OriginDefault(Repo repo)
+    {
+        const string OriginHead = "refs/remotes/origin/HEAD";
+        string sha = repo.ResolveCommit(OriginHead) ?? throw Fail(
+            "There is no origin/HEAD in this clone, so the default branch to compare with is unknown. "
+            + "Run git remote set-head origin --auto, or pass --base <ref>.");
+
+        GitResult target = repo.Run(["symbolic-ref", "--quiet", "--short", OriginHead]);
+        return (sha, target.Succeeded && target.FirstLine.Length > 0 ? target.FirstLine : "origin/HEAD");
     }
 
     // B from rules 0, 2 and 3 may be missing from a shallow CI checkout: fetched once (§4.1).
@@ -457,9 +484,33 @@ public sealed class GitChangeSource
     private static List<ChangedFile> LoadFiles(
         Repo repo, IReadOnlyList<PlannedFile> files, Dictionary<PlannedFile, ContentOmitted> wholeFile, bool allowFetch)
     {
-        List<string> ids = [.. files
+        // §5: a head read from disk is a symlink (lstat), or gone since the diff ran → read as absent.
+        Dictionary<PlannedFile, FileInfo> disk = new(ReferenceEqualityComparer.Instance);
+        List<PlannedFile> planned = new(files.Count);
+        foreach (PlannedFile file in files)
+        {
+            if (!file.NewFromWorkingTree)
+            {
+                planned.Add(file);
+                continue;
+            }
+
+            if (WorkingTreeFile(repo.Root, file.Path) is { } info)
+            {
+                disk[file] = info;
+                planned.Add(file);
+            }
+            else if (ChangePlanner.WithoutHead(file) is { } rest)
+            {
+                if (wholeFile.TryGetValue(file, out ContentOmitted reason))
+                    wholeFile[rest] = reason;
+                planned.Add(rest);
+            }
+        }
+
+        List<string> ids = [.. planned
             .Where(f => !wholeFile.ContainsKey(f))
-            .SelectMany(f => new[] { f.OldBlobId, f.NewBlobId })
+            .SelectMany(f => new[] { f.OldBlobId, disk.ContainsKey(f) ? null : f.NewBlobId })
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)];
 
@@ -467,8 +518,12 @@ public sealed class GitChangeSource
         Dictionary<string, long> sizes = repo.BlobSizes(ids, hint);
         Dictionary<string, byte[]> blobs = repo.ReadBlobs([.. ids.Where(id => sizes[id] <= MaxBlobSize)], hint);
 
-        List<ChangedFile> changed = new(files.Count);
-        foreach (PlannedFile file in files)
+        // The id each disk head with a base side would get if added (§5): stat-dirty files and
+        // SameContent compare by it.
+        Dictionary<PlannedFile, string> hashed = HashWorkingTree(repo, [.. planned.Where(f => disk.ContainsKey(f) && f.OldBlobId is not null)]);
+
+        List<ChangedFile> changed = new(planned.Count);
+        foreach (PlannedFile file in planned)
         {
             ContentOmitted? whole = wholeFile.TryGetValue(file, out ContentOmitted reason) ? reason : null;
             LoadedSide? Side(string? id) =>
@@ -477,12 +532,171 @@ public sealed class GitChangeSource
                 : sizes[id] > MaxBlobSize ? LoadedSide.Without(ContentOmitted.TooLarge)
                 : SourceDecoder.Decode(blobs[id]);
 
-            // In Commits mode no head comes from the working tree, so nothing is stat-dirty.
-            if (ChangePlanner.Complete(file, Side(file.OldBlobId), Side(file.NewBlobId), null) is { } done)
+            LoadedSide? head = disk.TryGetValue(file, out FileInfo? info)
+                ? whole is { } w ? LoadedSide.Without(w)
+                : info.Length > MaxBlobSize ? LoadedSide.Without(ContentOmitted.TooLarge)
+                : SourceDecoder.Decode(ReadWorkingTreeFile(info, file.Path))
+                : Side(file.NewBlobId);
+
+            if (ChangePlanner.Complete(file, Side(file.OldBlobId), head, hashed.GetValueOrDefault(file)) is { } done)
                 changed.Add(done);
         }
 
+        changed.Sort((a, b) => string.CompareOrdinal(a.File.Path, b.File.Path));
         return changed;
+    }
+
+    // Against the working tree git may print the id a disk file would get, not one in the repo: rename
+    // detection hashes the files it compares. Such a head is read from disk like an all-zero one.
+    private static List<PlannedFile> HeadsNotInTheRepo(Repo repo, IReadOnlyList<PlannedFile> files)
+    {
+        List<string> heads = [.. files
+            .Where(f => f.NewBlobId is not null && !f.NewFromWorkingTree)
+            .Select(f => f.NewBlobId!)
+            .Distinct(StringComparer.Ordinal)];
+        HashSet<string> missing = repo.MissingBlobs(heads);
+        return [.. files.Select(f => f.NewBlobId is { } id && missing.Contains(id) ? f with { NewBlobId = new string('0', id.Length) } : f)];
+    }
+
+    // `git ls-files --others --exclude-standard`: untracked and not ignored (§5).
+    private static List<RawPath> ListUntracked(Repo repo)
+    {
+        GitResult result = repo.Run(["ls-files", "--others", "--exclude-standard", "-z", "--full-name", "--", ":/"]);
+        if (!result.Succeeded)
+            throw Fail($"git ls-files --others failed: {result.Error.Trim()}");
+
+        List<RawPath> paths = [];
+        ReadOnlySpan<byte> output = result.Output.Span;
+        while (!output.IsEmpty)
+        {
+            int nul = output.IndexOf((byte)0);
+            ReadOnlySpan<byte> path = nul < 0 ? output : output[..nul];
+            output = nul < 0 ? [] : output[(nul + 1)..];
+
+            // A nested repository is listed as its folder: not a file.
+            if (!path.IsEmpty && path[^1] != (byte)'/')
+                paths.Add(RawPath.FromBytes(path));
+        }
+
+        return paths;
+    }
+
+    // The regular file at a repo path, or null when it or a folder on the way is a symlink (so a link
+    // out of the repo is never followed), or it is missing or not a file.
+    private static FileInfo? WorkingTreeFile(string root, string path)
+    {
+        string current = root;
+        string[] segments = path.Split('/');
+        for (int i = 0; i < segments.Length; i++)
+        {
+            current = Path.Combine(current, segments[i]);
+            FileSystemInfo entry = i == segments.Length - 1 ? new FileInfo(current) : new DirectoryInfo(current);
+            if (!entry.Exists || entry.LinkTarget is not null)
+                return null;
+        }
+
+        return new FileInfo(current);
+    }
+
+    private static byte[] ReadWorkingTreeFile(FileInfo info, string path)
+    {
+        try
+        {
+            return File.ReadAllBytes(info.FullName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ChangeSetException($"The working-tree file {PathText.Escape(path)} can't be read: {ex.Message}", ex);
+        }
+    }
+
+    // One `git hash-object --stdin-paths` call (§5): the path's filters apply as for `git add`, and
+    // nothing is written (no -w).
+    private static Dictionary<PlannedFile, string> HashWorkingTree(Repo repo, List<PlannedFile> files)
+    {
+        Dictionary<PlannedFile, string> ids = new(ReferenceEqualityComparer.Instance);
+
+        // --stdin-paths reads one path per line, so a path with a line break can't be named; its id
+        // stays unknown and the file is kept.
+        List<PlannedFile> named = [.. files.Where(f => f.Path.IndexOfAny(['\n', '\r']) < 0)];
+        if (named.Count == 0)
+            return ids;
+
+        byte[] input = Encoding.UTF8.GetBytes(string.Concat(named.Select(f => f.Path + "\n")));
+        GitResult result = repo.Run(["hash-object", "--stdin-paths"], new GitRunOptions { Input = input });
+        if (!result.Succeeded)
+            throw Fail($"git hash-object failed: {result.Error.Trim()}");
+
+        string[] lines = result.OutputText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length != named.Count)
+            throw Fail("git hash-object printed a different number of ids than paths it was given.");
+        for (int i = 0; i < named.Count; i++)
+            ids[named[i]] = lines[i];
+        return ids;
+    }
+
+    // Spec 039 §4.3: an untracked test in the change set, or a path in it that `git status` lists as
+    // changed in the index or the working tree. git status refreshes stat data in memory only
+    // (GIT_OPTIONAL_LOCKS=0), so a stat-dirty file isn't listed.
+    private static bool HasUncommitted(Repo repo, IReadOnlyList<ChangedFile> files, HashSet<string> untracked)
+    {
+        if (files.Any(f => untracked.Contains(f.File.Path)))
+            return true;
+        if (files.Count == 0)
+            return false;
+
+        GitResult status = repo.Run(["status", "--porcelain=v2", "-z", "--untracked-files=no", "--ignore-submodules=all"]);
+        if (!status.Succeeded)
+            throw Fail($"git status failed: {status.Error.Trim()}");
+
+        HashSet<string> changed = StatusPaths(status.Output.Span);
+        return files.Any(f => changed.Contains(f.File.Path) || (f.File.OldPath is { } old && changed.Contains(old)));
+    }
+
+    /// <summary>The paths <c>git status --porcelain=v2 -z</c> lists: both paths of a rename.</summary>
+    /// <param name="output">git's standard output.</param>
+    /// <returns>The paths that are valid UTF-8.</returns>
+    internal static HashSet<string> StatusPaths(ReadOnlySpan<byte> output)
+    {
+        HashSet<string> paths = new(StringComparer.Ordinal);
+        bool origPathNext = false;
+        while (!output.IsEmpty)
+        {
+            int nul = output.IndexOf((byte)0);
+            ReadOnlySpan<byte> record = nul < 0 ? output : output[..nul];
+            output = nul < 0 ? [] : output[(nul + 1)..];
+
+            if (origPathNext)
+            {
+                origPathNext = false;
+                AddPath(record);
+                continue;
+            }
+
+            // Fields before the path: 1 → 8, 2 → 9 (then the original path as its own record), u → 10.
+            int fields = record.IsEmpty ? 0 : record[0] switch { (byte)'1' => 8, (byte)'2' => 9, (byte)'u' => 10, _ => 0 };
+            if (fields == 0)
+                continue;
+            int start = 0;
+            for (int i = 0; i < fields && start >= 0; i++)
+            {
+                int space = record[start..].IndexOf((byte)' ');
+                start = space < 0 ? -1 : start + space + 1;
+            }
+
+            if (start < 0)
+                continue;
+            AddPath(record[start..]);
+            origPathNext = record[0] == (byte)'2';
+        }
+
+        return paths;
+
+        void AddPath(ReadOnlySpan<byte> bytes)
+        {
+            if (RawPath.FromBytes(bytes).Text is { } text)
+                paths.Add(text);
+        }
     }
 
     // A partial clone outside CI never fetches a blob (§9); the hint says how to get them.
@@ -589,6 +803,25 @@ public sealed class GitChangeSource
         // §7.3: sizes before anything is read.
         public Dictionary<string, long> BlobSizes(List<string> ids, string hint)
         {
+            Dictionary<string, long> sizes = BatchCheck(ids);
+            foreach (string id in ids)
+            {
+                if (!sizes.ContainsKey(id))
+                    throw Fail($"The blob {id} can't be read from this clone.{hint}");
+            }
+
+            return sizes;
+        }
+
+        // The ids this repo has no blob for.
+        public HashSet<string> MissingBlobs(List<string> ids)
+        {
+            Dictionary<string, long> sizes = BatchCheck(ids);
+            return [.. ids.Where(id => !sizes.ContainsKey(id))];
+        }
+
+        private Dictionary<string, long> BatchCheck(List<string> ids)
+        {
             Dictionary<string, long> sizes = new(StringComparer.Ordinal);
             if (ids.Count == 0)
                 return sizes;
@@ -603,12 +836,6 @@ public sealed class GitChangeSource
                 string[] fields = line.Split(' ');
                 if (fields.Length == 3 && fields[1] == "blob" && long.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out long size))
                     sizes[fields[0]] = size;
-            }
-
-            foreach (string id in ids)
-            {
-                if (!sizes.ContainsKey(id))
-                    throw Fail($"The blob {id} can't be read from this clone.{hint}");
             }
 
             return sizes;
