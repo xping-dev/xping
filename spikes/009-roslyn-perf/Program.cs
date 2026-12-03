@@ -13,12 +13,36 @@ using Xping.Spikes.RoslynPerf;
 //     Writes <out>/<name>.json (the summary §11 is written from) and <out>/<name>.files.jsonl (raw, per file).
 //   roslyn-perf replay-plan --repo <dir>
 //     Prints the blobs the real-PR replay (§4) reads, one per line, for one batched prefetch.
+//   roslyn-perf replay --repo <dir> --name <name> --out <dir>
+//     The real-PR replay, warm: writes <out>/<name>.replay.json.
+//   roslyn-perf synthetic --repo <dir> --name <name> --census <name.files.jsonl> --out <file.jsonl>
+//                         [--seed N] [--scan-tests 5000] [--parallel 2] [--repeat 2]
+//     One synthetic-PR run (§4, §6), one cold process each; appends a JSON line.
+//   roslyn-perf summarize --name <name> --out <dir>
+//     Folds <name>.synthetic.jsonl and <name>.replay.json into <name>.timings.json.
 
 const int ReplayCount = 50;
 
 Dictionary<string, string> options = [];
 for (int i = 1; i + 1 < args.Length; i += 2)
     options[args[i].TrimStart('-')] = args[i + 1];
+
+string? Option(string key) => options.TryGetValue(key, out string? v) ? v : null;
+int IntOption(string key, int fallback) => Option(key) is { } v ? int.Parse(v, CultureInfo.InvariantCulture) : fallback;
+
+switch (args.Length > 0 ? args[0] : null)
+{
+    case "synthetic" when Option("repo") is { } r && Option("name") is { } n && Option("census") is { } c && Option("out") is { } o:
+        Measure.Synthetic(r, n, c, IntOption("seed", 1), Option("scan-tests") is null ? null : IntOption("scan-tests", 0), IntOption("parallel", 1), IntOption("repeat", 1), o);
+        return 0;
+    case "replay" when Option("repo") is { } r && Option("name") is { } n && Option("out") is { } o:
+        Directory.CreateDirectory(o);
+        Measure.RealPrs(r, n, o);
+        return 0;
+    case "summarize" when Option("name") is { } n && Option("out") is { } o:
+        Measure.Summarize(n, o);
+        return 0;
+}
 
 if (args.Length > 0 && args[0] == "replay-plan" && options.TryGetValue("repo", out string? planRepo))
 {
@@ -127,15 +151,15 @@ var summary = new
     {
         commits = replay.Count,
         oldest = replay.Count == 0 ? null : replay[^1].Sha,
-        changedCsFiles = Percentiles([.. replay.Select(c => (double)c.Files.Count)]),
-        changedTestFiles = Percentiles([.. replay.Select(c => (double)c.Files.Count(f => f.IsTest))]),
+        changedCsFiles = Stats.Percentiles([.. replay.Select(c => (double)c.Files.Count)]),
+        changedTestFiles = Stats.Percentiles([.. replay.Select(c => (double)c.Files.Count(f => f.IsTest))]),
     },
     identityScan = new
     {
         files = testFiles.Count,
         firstPassMs = Math.Round(firstScan.Sum(), 1),
         warmMs = Math.Round(warmScan.Sum(), 1),
-        warmPerFileMs = Percentiles(warmScan),
+        warmPerFileMs = Stats.Percentiles(warmScan),
     },
     census = new
     {
@@ -213,10 +237,3 @@ string summaryPath = Path.Combine(output, name + ".json");
 File.WriteAllText(summaryPath, JsonSerializer.Serialize(summary, json));
 Console.WriteLine(File.ReadAllText(summaryPath));
 return 0;
-
-static object Percentiles(double[] values)
-{
-    double[] sorted = [.. values.Order()];
-    double At(double p) => sorted.Length == 0 ? 0 : Math.Round(sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(p * sorted.Length) - 1)], 3);
-    return new { p50 = At(0.50), p95 = At(0.95), max = sorted.Length == 0 ? 0 : Math.Round(sorted[^1], 3), count = sorted.Length.ToString(CultureInfo.InvariantCulture) };
-}
