@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "3ec288b7-fdb4-5645-8159-62966f37948a",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:stands alone",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "stands alone",
+        "displayName": "stands alone"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 10
+    },
+    {
+      "identity": {
+        "key": "fqn:suite.inside",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "suite.inside",
+        "displayName": "inside"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 500
+    }
+  ]
+}

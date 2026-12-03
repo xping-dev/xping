@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Captured (Spec 020 §13): pytest 8.4.2 with pytest-rerunfailures 16.7, Python 3.13.18. Image python:3.13.18-slim, host name runner, checkout /home/runner/work/acme/acme.
+     Command: python -m pytest -p no:cacheprovider ‐‐reruns 2 ‐‐junitxml=results/pytest.xml -q
+     Each failed run that was re-run is an empty testcase. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuites name="pytest tests"><testsuite name="pytest" errors="3" failures="4" skipped="1" tests="14" time="0.026" timestamp="2026-12-03T17:19:57.892004+00:00" hostname="runner"><testcase classname="tests.test_cart" name="test_adds_an_item" time="0.000" /><testcase classname="tests.test_cart" name="test_total" time="0.000" /><testcase classname="tests.test_cart" name="test_total" time="0.000" /><testcase classname="tests.test_cart" name="test_total" time="0.000"><failure message="assert (1 + 1) == 3">def test_total():
+&gt;       assert 1 + 1 == 3
+E       assert (1 + 1) == 3
+
+tests/test_cart.py:12: AssertionError</failure></testcase><testcase classname="tests.test_cart" name="test_throws_unexpectedly" time="0.000" /><testcase classname="tests.test_cart" name="test_throws_unexpectedly" time="0.000" /><testcase classname="tests.test_cart" name="test_throws_unexpectedly" time="0.000"><failure message="RuntimeError: The cart is closed.">def test_throws_unexpectedly():
+&gt;       raise RuntimeError("The cart is closed.")
+E       RuntimeError: The cart is closed.
+
+tests/test_cart.py:16: RuntimeError</failure></testcase><testcase classname="tests.test_cart" name="test_applies_a_discount" time="0.000"><skipped type="pytest.skip" message="Waiting for the pricing service">/home/runner/work/acme/acme/tests/test_cart.py:19: Waiting for the pricing service</skipped></testcase><testcase classname="tests.test_cart" name="test_priced_item[1-a]" time="0.000" /><testcase classname="tests.test_cart" name="test_priced_item[2-b]" time="0.000" /><testcase classname="tests.test_cart" name="test_fails_once_then_passes" time="0.000" /><testcase classname="tests.test_cart" name="test_fails_once_then_passes" time="0.000" /><testcase classname="tests.test_cart" name="test_fails_then_errors_in_teardown" time="0.000" /><testcase classname="tests.test_cart" name="test_fails_then_errors_in_teardown" time="0.000" /><testcase classname="tests.test_cart" name="test_fails_then_errors_in_teardown" time="0.000"><failure message="AssertionError: assert 'db' == 'other'&#10;  &#10;  - other&#10;  + db">database = 'db'
+
+    def test_fails_then_errors_in_teardown(database):
+&gt;       assert database == "other"
+E       AssertionError: assert 'db' == 'other'
+E         
+E         - other
+E         + db
+
+tests/test_cart.py:38: AssertionError</failure></testcase><testcase classname="tests.test_cart" name="test_fails_then_errors_in_teardown" time="0.000"><error message="failed on teardown with &quot;RuntimeError: database still open&quot;">@pytest.fixture
+    def database():
+        yield "db"
+&gt;       raise RuntimeError("database still open")
+E       RuntimeError: database still open
+
+tests/conftest.py:14: RuntimeError</error></testcase><testcase classname="tests.test_cart" name="test_errors_in_setup" time="0.000" /><testcase classname="tests.test_cart" name="test_errors_in_setup" time="0.000" /><testcase classname="tests.test_cart" name="test_errors_in_setup" time="0.000"><error message="failed on setup with &quot;RuntimeError: service unavailable&quot;">@pytest.fixture
+    def broken_service():
+&gt;       raise RuntimeError("service unavailable")
+E       RuntimeError: service unavailable
+
+tests/conftest.py:19: RuntimeError</error></testcase><testcase classname="tests.test_cart" name="test_passes_then_errors_in_teardown" time="0.000" /><testcase classname="tests.test_cart" name="test_passes_then_errors_in_teardown" time="0.000" /><testcase classname="tests.test_cart" name="test_passes_then_errors_in_teardown" time="0.000"><error message="failed on teardown with &quot;RuntimeError: database still open&quot;">@pytest.fixture
+    def database():
+        yield "db"
+&gt;       raise RuntimeError("database still open")
+E       RuntimeError: database still open
+
+tests/conftest.py:14: RuntimeError</error></testcase><testcase classname="tests.test_checkout" name="test_checkout_applies_discount" time="0.000" /><testcase classname="tests.test_checkout" name="test_checkout_applies_discount" time="0.000" /><testcase classname="tests.test_checkout" name="test_checkout_applies_discount" time="0.000"><failure message="KeyError: 'SAVE10'">cart = &lt;shop.cart.Cart object at 0xffff8d68a210&gt;
+
+    def test_checkout_applies_discount(cart):
+&gt;       checkout(cart, "SAVE10")
+
+tests/test_checkout.py:5: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cart = &lt;shop.cart.Cart object at 0xffff8d68a210&gt;, code = 'SAVE10'
+
+    def checkout(cart, code):
+&gt;       discount = DISCOUNTS[code]
+                   ^^^^^^^^^^^^^^^
+E       KeyError: 'SAVE10'
+
+shop/checkout.py:5: KeyError</failure></testcase></testsuite></testsuites>

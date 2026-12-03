@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written (Spec 020 §13): every leaf suite has a timestamp with an offset and a time, so the
+     session has both bounds. The suite that started first ends last. Testcase timestamps with and
+     without an offset; a skipped test's time="0" is no duration. -->
+<testsuites>
+  <testsuite name="slow" timestamp="2026-11-30T09:00:00Z" time="10">
+    <testcase classname="slow" name="long test" time="9.5" timestamp="2026-11-30T10:00:00.250+01:00"/>
+    <testcase classname="slow" name="local time" time="0.25" timestamp="2026-11-30T09:00:09.500"/>
+  </testsuite>
+  <testsuite name="fast" timestamp="2026-11-30T09:00:05.5Z" time="2">
+    <testcase classname="fast" name="quick test" time="0"/>
+    <testcase classname="fast" name="never ran" time="0">
+      <skipped/>
+    </testcase>
+  </testsuite>
+  <testsuite name="empty" timestamp="2026-11-30T08:00:00Z" time="1"/>
+</testsuites>

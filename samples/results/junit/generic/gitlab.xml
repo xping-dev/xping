@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written (Spec 020 §13) from GitLab's unit test report format: a testsuite root, suites nested
+     three deep, file attributes under the root, relative and outside it, missing classnames (one in a
+     suite named like a path), a failure whose type only names the element, a failure that outranks a
+     skip, a repeated testcase (two attempts), the same testcase in two suites with the same name
+     (never a retry), timestamps with and without an offset, unreadable times, testcases without a name,
+     and a planted secret in properties, output and hostname that must never reach the session. -->
+<testsuite name="acme" timestamp="2026-11-30T09:15:00" time="3.5" hostname="planted-secret-host">
+  <properties>
+    <property name="secret.token" value="planted-secret-property"/>
+  </properties>
+  <testsuite name="services/api" timestamp="2026-11-30T09:15:01Z" time="1.25">
+    <testcase name="health check" time="0.003"/>
+    <testsuite name="orders" timestamp="2026-11-30T09:15:02+01:00" time="0.75">
+      <testcase classname="api.orders" name="creates an order" file="/home/runner/work/acme/acme/api/orders_test.go" line="12" time="0.5"/>
+      <testcase classname="api.orders" name="rejects an empty order" file="api/orders_test.go" time="0.1">
+        <failure type="failure" message="expected 400, got 200">orders_test.go:30: expected 400, got 200</failure>
+      </testcase>
+      <testcase classname="api.orders" name="retries the payment" file="/home/runner/work/acme-other/api/pay_test.go" time="0.2">
+        <failure message="payment timed out">pay_test.go:44: payment timed out</failure>
+      </testcase>
+      <testcase classname="api.orders" name="retries the payment" file="/home/runner/work/acme-other/api/pay_test.go" time="0.15"/>
+      <testcase name="has no classname" time="1,234.5"/>
+      <testcase classname="api.orders" time="0.1"/>
+      <testcase classname="api.orders" name="   "/>
+      <testcase classname="api.orders" name="is skipped" time="0">
+        <skipped message="not today"/>
+      </testcase>
+      <testcase classname="api.orders" name="panics" time="NaN">
+        <error type="error" message="panic: boom"><![CDATA[goroutine 1 [running]:
+main.panics()
+	/home/runner/work/acme/acme/api/orders_test.go:61]]></error>
+      </testcase>
+      <testcase classname="api.orders" name="fails and skips" time="-1">
+        <skipped/>
+        <failure type="AssertionError" message="first">trace one</failure>
+        <error type="OtherError" message="second">trace two</error>
+      </testcase>
+      <system-out>planted-secret-output</system-out>
+    </testsuite>
+  </testsuite>
+  <testsuite name="web">
+    <testcase classname="web" name="renders v1.2 header" time="1e306"/>
+  </testsuite>
+  <testsuite name="web">
+    <testcase classname="web" name="renders v1.2 header" time="2.5E-3"/>
+  </testsuite>
+</testsuite>

@@ -70,7 +70,7 @@ public static class RunCapture
     public static RunContext? Capture(CiProvider? provider, Func<string, string?> variables);
 }
 
-// Xping.Session/Models/Executions (§6), moved from Xping.Evidence/Results (Spec 020 §11)
+// Xping.Session/Models/Executions (§6), added by Spec 020 (§5.3, §11)
 public static class DotNetOutputs
 {
     public static DotNetOutput Parse(string? path);
@@ -88,10 +88,11 @@ public static class SourceLocationLookup
     public static (string? File, int? Line) Of(MethodInfo? method, string? repositoryRoot);
 }
 
-// Xping.Session/Identity, moved from Xping.Evidence/Results (ResultSources, Spec 020 §5.4, §11)
+// Xping.Session/Identity, added by Spec 020 (§5.4, §11)
 public static class SourcePaths
 {
     public static string? RepoRelative(string? file, string? repositoryRoot);  // null: not under the root
+    public static bool IsRooted(string? path);  // Spec 020 §2: the same on every host
 }
 ```
 
@@ -202,9 +203,9 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 **`Xping.Session.Tests`**
 - `AStoredSessionMatchesTheSchema` (§8)
 - New: `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` (an invalid path character, a too-long path, a read-only folder) / `WriteReturnsFalseWhenTheStoreIsUnavailable` / `AStorePathIsTrimmedAndBlankIsNone`. Existing store tests that use the default options move onto `LocalSessionStore`; those that set retention options (retention, `LocalStorePerformanceTests`) keep constructing the internal `JsonSessionStore`.
-- `ResultSources` tests of Spec 020 §14, moved with `SourcePaths`; `TheDeterministicRootIsStripped` / `AnotherDeterministicRootGivesNoSource` / `APdbPathOutsideTheRootGivesNoSource` / `ASubmoduleFileIsRelativeToTheGivenRoot` / `TheRootIsAppliedPerCallNotCached` (`Of`)
+- `SourcePaths` tests (Spec 020 §14, already in `Identity/SourcePathsTests`); `TheDeterministicRootIsStripped` / `AnotherDeterministicRootGivesNoSource` / `APdbPathOutsideTheRootGivesNoSource` / `ASubmoduleFileIsRelativeToTheGivenRoot` / `TheRootIsAppliedPerCallNotCached` (`Of`)
 - `RunCaptureReadsEachProvidersRunIdAndAttempt` / `NoProviderIsNoRun` / `ABlankValueIsAbsent` / `AnAttemptThatIsNotAPositiveIntegerIsAbsent` / `OnlyGitHubHasARunAttempt` / `RunCaptureSetsNothingElse`
-- `TheAssemblyAndTargetComeFromADllPath` (Spec 020 §14), moved with `DotNetOutputs`, plus `TheArtifactsLayoutNamesTheTarget` (`debug_net8.0`, `release_net8.0_win-x64`, `debug`)
+- `TheAssemblyAndTargetComeFromADllPath` and `TheArtifactsLayoutNamesTheTarget` (Spec 020 §14, already in `Models/DotNetOutputsTests`)
 - `EverySdkSessionMatchesTheSchema` (phase 2: every `samples/sessions/sdk/*.input.json` and `samples/identity/*/sdk.json`)
 - `SdkSessionsUseProducerCaseIdsOnly` (phase 2: no execution has `caseIdSource: displayName`)
 - `EverySdkReportGivesItsCasesRunNameAndCaseId` (phase 2, from `cases.json`)
@@ -223,9 +224,9 @@ The `LocalStorePerformanceTests` write budgets stay (Spec 060 §3.5).
 |---|---|
 | `Xping.Session/Store` | `LocalSessionStore` becomes the public class of §3 with `StoreVariable` and `Open`; `ILocalSessionStore` deleted; `JsonSessionStore` behind the class; remarks say it is the SDK's write path. |
 | `Xping.Session/Models/Runs/RunCapture` (new) | §5. |
-| `Xping.Session/Models/Executions/DotNetOutputs` | Moved from `Xping.Evidence/Results` (or created here if Spec 020 hasn't landed; Spec 020 then uses it), with the artifacts layout (§6). |
+| `Xping.Session/Models/Executions/DotNetOutputs` | Already there: Spec 020 added it, with the artifacts layout (§6). |
 | `Xping.Session/Diagnostics` | `RepositoryRoot` (`Find`) and `SourceLocationLookup` (`Of`) public. |
-| `Xping.Session/Identity/SourcePaths` | Moved from `Xping.Evidence/Results/ResultSources` (or created here if Spec 020 hasn't landed). |
+| `Xping.Session/Identity/SourcePaths` | Already there: Spec 020 added it (`RepoRelative`, `IsRooted`). |
 | `Xping.Session/Models/TestSession` | `Environment`'s XML doc: the SDK always writes it (§4), as Spec 001 §3.1 now says. |
 | `Xping.Session/Serialization/IXpingSerializer` | Internal. |
 | `Xping.Session/PublicAPI.*.txt`, `Xping.Session.csproj`, `Directory.Packages.props`, `.editorconfig` | §8. |

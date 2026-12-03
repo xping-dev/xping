@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 020 §13): class-named suites inside a suite named after the binary, as some
+     .NET writers nest them. The binary suite makes every testcase .NET, however deep (§2): cases are
+     parsed, a missing classname falls back to the class suite, and a display name cut short demotes
+     its method (XPD006, not an error). No path, so no target and no escaping. -->
+<testsuites>
+  <testsuite name="Acme.Shop.Tests.dll">
+    <testsuite name="Acme.Shop.Tests.CartTests">
+      <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(1,&quot;a&quot;)" time="0.001"/>
+      <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(2,&quot;b&quot;)" time="0.001"/>
+      <testcase name="AddsAnItem" time="0.002"/>
+    </testsuite>
+    <testsuite name="Acme.Shop.Tests.TextTests">
+      <testcase classname="Acme.Shop.Tests.TextTests" name="Strings(&quot;0123456789&quot;...)" time="0.001"/>
+      <testcase classname="Acme.Shop.Tests.TextTests" name="Strings(&quot;short&quot;)" time="0.001"/>
+    </testsuite>
+  </testsuite>
+</testsuites>

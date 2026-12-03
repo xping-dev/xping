@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "a48daacc-eeb3-5d4c-b9b0-c690c7846ded",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93",
+        "keyKind": "fingerprint",
+        "fingerprint": "3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsAnItem",
+        "displayName": "AddsAnItem",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1.832
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "displayName": "AppliesADiscount",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "displayName": "FailsOnceThenPasses",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 8.066
+    },
+    {
+      "identity": {
+        "key": "fp:7d41a0b2-5c3e-4e8f-b1a6-0f9c2d3e4b5a#1,\"a\"",
+        "keyKind": "fingerprint",
+        "fingerprint": "7d41a0b2-5c3e-4e8f-b1a6-0f9c2d3e4b5a",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "1,\"a\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem(1,\"a\")",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.128
+    },
+    {
+      "identity": {
+        "key": "fp:7d41a0b2-5c3e-4e8f-b1a6-0f9c2d3e4b5a#2,\"b \\\"quoted\\\"\"",
+        "keyKind": "fingerprint",
+        "fingerprint": "7d41a0b2-5c3e-4e8f-b1a6-0f9c2d3e4b5a",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "2,\"b \\\"quoted\\\"\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem(2,\"b \\\"quoted\\\"\")",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.071
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "displayName": "ThrowsUnexpectedly",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1.1329,
+      "failure": {
+        "message": "System.InvalidOperationException : The cart is closed.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 17\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)\n1)    at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 17\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "affb5ee507c0dcb0",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "displayName": "TotalIsWrong",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 1.873,
+      "failure": {
+        "message": "  Assert.That(1 + 1, Is.EqualTo(3))\n  Expected: 3\n  But was:  2\n",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 14\n\n1)    at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 14",
+        "signature": {
+          "version": 1,
+          "hash": "7fc307466a591f98",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fp:c0ffee00-1234-4abc-9def-0123456789ab@Acme.Shop.Tests.DerivedCartTests",
+        "keyKind": "fingerprint",
+        "fingerprint": "c0ffee00-1234-4abc-9def-0123456789ab",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTestsBase.InheritedTest",
+        "concreteClass": "Acme.Shop.Tests.DerivedCartTests",
+        "displayName": "InheritedTest",
+        "assembly": "Acme.Shop.NUnit.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.101
+    }
+  ]
+}

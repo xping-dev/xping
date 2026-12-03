@@ -9,14 +9,14 @@
     <PackageVersion Include="System.CommandLine" Version="2.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup Label="Config (Xping.Core)">
     <!-- The only maintained .NET YAML parser that keeps node positions (Spec 005 §13). -->
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <!-- In-memory glob matching for every path list in .xping.yml (Spec 005 §7). -->
-    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.15" />
     <!-- JSON Schema 2020-12: validates .xping.yml at run time, and the session fixtures in tests.
          Pinned to 8.x: 8.0.5 is the last MIT release; 9.0 moved to the OSMF EULA. -->
     <PackageVersion Include="JsonSchema.Net" Version="8.0.5" />
@@ -42,7 +42,7 @@
          FluentAssertions 8+ needs a commercial licence, so it is not used. -->
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="WireMock.Net" Version="2.34.0" />
+    <PackageVersion Include="WireMock.Net" Version="2.35.0" />
     <!-- Transitive pin: WireMock.Net pulls Humanizer 2.14.1, whose language packs require Humanizer.Core
          2.14.1 exactly, while JsonSchema.Net (through Xping.Core) needs Humanizer.Core 3.0.1. -->
     <PackageVersion Include="Humanizer" Version="3.0.1" />

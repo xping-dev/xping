@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "da5dc0eb-ab23-5f69-a353-eb4c7bae08c8",
+  "startedAt": "2026-12-03T16:51:52.714Z",
+  "endedAt": "2026-12-03T16:51:53.261Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "displayName": "runsCheckout()"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 2,
+      "failure": {
+        "exceptionType": "java.lang.RuntimeException",
+        "message": "java.lang.RuntimeException: checkout failed",
+        "stackTrace": "java.lang.RuntimeException: checkout failed\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:13)\n\tat com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\nCaused by: java.sql.SQLException: connection refused\n\tat com.acme.shop.db.Pool.acquire(Pool.java:7)\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:11)\n\t... 4 more",
+        "signature": {
+          "version": 1,
+          "hash": "cb673c9e304d3b1d",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.RuntimeException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "displayName": "runsCheckout()"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 3,
+      "failure": {
+        "exceptionType": "java.lang.RuntimeException",
+        "message": "java.lang.RuntimeException: checkout failed",
+        "stackTrace": "java.lang.RuntimeException: checkout failed\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:13)\n\tat com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\nCaused by: java.sql.SQLException: connection refused\n\tat com.acme.shop.db.Pool.acquire(Pool.java:7)\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:11)\n\t... 4 more",
+        "signature": {
+          "version": 1,
+          "hash": "cb673c9e304d3b1d",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.RuntimeException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutServiceTest.runsCheckout()",
+        "displayName": "runsCheckout()"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 2,
+      "failure": {
+        "exceptionType": "java.lang.RuntimeException",
+        "message": "java.lang.RuntimeException: checkout failed",
+        "stackTrace": "java.lang.RuntimeException: checkout failed\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:13)\n\tat com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\nCaused by: java.sql.SQLException: connection refused\n\tat com.acme.shop.db.Pool.acquire(Pool.java:7)\n\tat com.acme.shop.CheckoutService.run(CheckoutService.java:11)\n\t... 4 more",
+        "signature": {
+          "version": 1,
+          "hash": "cb673c9e304d3b1d",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.RuntimeException"
+        }
+      }
+    }
+  ]
+}

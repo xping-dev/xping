@@ -19,19 +19,35 @@ public static class ImportDiagnostics
 {
     private const int NamedTests = 5;
 
-    /// <summary>XPD001: no importer reads the file.</summary>
+    /// <summary>XPD001: no importer reads the file (auto-detection found none).</summary>
     /// <param name="path">The file.</param>
     /// <returns>The diagnostic.</returns>
+    /// <remarks>An importer called on a file it doesn't read reports <see cref="WrongRoot"/> instead.</remarks>
     public static Diagnostic FormatUnknown(string path) =>
         DiagnosticCodes.Create(DiagnosticCodes.InputFormatUnknown, "No importer can read this file: it is not JUnit XML, TRX or an Xping session.", path);
+
+    /// <summary>
+    /// XPD001: an importer was called on a file whose root element it doesn't read. Not
+    /// <see cref="FormatUnknown"/>, which would say no importer reads it.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="expected">The roots this importer reads, e.g. <c>testsuites or testsuite</c>.</param>
+    /// <param name="found">The file's root element.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic WrongRoot(string path, string expected, string found) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.InputFormatUnknown,
+            $"The file's root is {found}; this importer reads {expected}.",
+            path);
 
     /// <summary>XPD002: the file is malformed, truncated or can't be opened.</summary>
     /// <param name="path">The file.</param>
     /// <param name="reason">What was wrong.</param>
     /// <param name="line">The line, when known.</param>
+    /// <param name="column">The column on <paramref name="line"/>, when known.</param>
     /// <returns>The diagnostic.</returns>
-    public static Diagnostic Unreadable(string path, string reason, int? line = null) =>
-        DiagnosticCodes.Create(DiagnosticCodes.InputUnreadable, "The file can't be read: " + reason, path, line);
+    public static Diagnostic Unreadable(string path, string reason, int? line = null, int? column = null) =>
+        DiagnosticCodes.Create(DiagnosticCodes.InputUnreadable, "The file can't be read: " + reason, path, line, column);
 
     /// <summary>XPD003: the file's major schema version is newer than this Xping.</summary>
     /// <param name="path">The file.</param>
@@ -55,6 +71,38 @@ public static class ImportDiagnostics
         DiagnosticCodes.Create(
             DiagnosticCodes.ExecutionSkipped,
             string.Create(CultureInfo.InvariantCulture, $"Execution {index} was skipped: {reason}"),
+            path,
+            line);
+
+    /// <summary>
+    /// XPD004: one testcase of a result file was left out. Counts testcases, not executions, since
+    /// one testcase can expand into several attempts.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="index">The testcase's position among the file's testcases, from 0.</param>
+    /// <param name="reason">Why.</param>
+    /// <param name="line">The line, when known.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic TestcaseSkipped(string path, int index, string reason, int? line = null) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.ExecutionSkipped,
+            string.Create(CultureInfo.InvariantCulture, $"Testcase {index} was skipped: {reason}"),
+            path,
+            line);
+
+    /// <summary>
+    /// XPD004: one TRX result was left out. Counts result elements in document order, parents and
+    /// result kinds that are not read included.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="index">The result's position among the file's result elements, from 0.</param>
+    /// <param name="reason">Why.</param>
+    /// <param name="line">The line, when known.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultSkipped(string path, int index, string reason, int? line = null) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.ExecutionSkipped,
+            string.Create(CultureInfo.InvariantCulture, $"Result {index} was skipped: {reason}"),
             path,
             line);
 
@@ -164,7 +212,7 @@ public static class ImportDiagnostics
     {
         UnsupportedSchemaVersionException e => SchemaVersionUnsupported(path, e.Version),
         JsonException e => Unreadable(path, e.Message, e.LineNumber is { } line ? checked((int)line) + 1 : null),
-        XmlException e => Unreadable(path, e.Message, e.LineNumber > 0 ? e.LineNumber : null),
+        XmlException e => Unreadable(path, e.Message, e.LineNumber > 0 ? e.LineNumber : null, e.LinePosition > 0 ? e.LinePosition : null),
         InvalidDataException e => Unreadable(path, e.Message),
         DecoderFallbackException e => Unreadable(path, e.Message),
         FileNotFoundException or DirectoryNotFoundException => Unreadable(path, "it doesn't exist."),

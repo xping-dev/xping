@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "d8d007ff-1f4c-5086-aa2d-de89b7e77e86",
+  "startedAt": "2026-11-26T10:00:00Z",
+  "endedAt": "2026-11-26T10:00:00.412Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Sample.Tests.OrderServiceTests.ProcessesBatch_Under250ms",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Sample.Tests.OrderServiceTests.ProcessesBatch_Under250ms",
+        "displayName": "ProcessesBatch_Under250ms"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 236
+    },
+    {
+      "identity": {
+        "key": "fqn:Sample.Tests.OrderServiceTests.RejectsEmptyOrder",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Sample.Tests.OrderServiceTests.RejectsEmptyOrder",
+        "displayName": "RejectsEmptyOrder"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 171,
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure: Values differ",
+        "stackTrace": "at Sample.Tests.OrderServiceTests.RejectsEmptyOrder() in OrderServiceTests.cs:line 42",
+        "signature": {
+          "version": 1,
+          "hash": "38c67ef0a6f24e41",
+          "dialect": "dotnet",
+          "quality": "full",
+          "exceptionType": "Xunit.Sdk.EqualException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Sample.Tests.OrderServiceTests.ExportsCsv",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Sample.Tests.OrderServiceTests.ExportsCsv",
+        "displayName": "ExportsCsv"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    }
+  ]
+}

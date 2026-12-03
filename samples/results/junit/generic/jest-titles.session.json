@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "74202fe1-0bce-5025-b3fc-7b420cf24844",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:utils adds (once).utils adds (once)",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "utils adds (once).utils adds (once)",
+        "displayName": "utils adds (once)"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:utils adds (twice).utils adds (twice)",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "utils adds (twice).utils adds (twice)",
+        "displayName": "utils adds (twice)"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:utils formats.utils formats",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "utils formats.utils formats",
+        "displayName": "utils formats",
+        "indistinct": true
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:utils formats.utils formats",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "utils formats.utils formats",
+        "displayName": "utils formats",
+        "indistinct": true
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 2
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "4bc9a2fe-6c5d-563a-9b4e-4f4d6a3c5c11",
+  "startedAt": "2026-11-30T09:15:00Z",
+  "endedAt": "2026-11-30T09:15:01Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Nested#1",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Nested",
+        "caseId": "1",
+        "caseIdSource": "displayName",
+        "displayName": "Nested (1)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Nested#2",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Nested",
+        "caseId": "2",
+        "caseIdSource": "displayName",
+        "displayName": "Nested (2)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 2,
+      "failure": {
+        "message": "Expected 2 but was 3.",
+        "signature": {
+          "version": 1,
+          "hash": "6613834c6ad0015a",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Rows",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Rows",
+        "displayName": "Rows (1)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Rows",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Rows",
+        "displayName": "Rows (1)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Rows",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Rows",
+        "displayName": "Rows (2)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Retried",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Retried",
+        "displayName": "Retried",
+        "assembly": "Acme.Shop.Tests",
+        "indistinct": true
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Retried",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Retried",
+        "displayName": "Retried",
+        "assembly": "Acme.Shop.Tests",
+        "indistinct": true
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Retried",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Retried",
+        "displayName": "Retried (2)",
+        "assembly": "Acme.Shop.Tests",
+        "indistinct": true
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Twice",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Twice",
+        "displayName": "Twice",
+        "assembly": "Acme.Shop.Tests",
+        "indistinct": true
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.InnerTests.Twice",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.InnerTests.Twice",
+        "displayName": "Twice",
+        "assembly": "Acme.Shop.Tests",
+        "indistinct": true
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    }
+  ]
+}

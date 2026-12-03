@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §8): durations to the tick, negative, unreadable and over a day; start times
+     with an offset, with Z and without either; a skipped test with both. -->
+<TestRun id="71e50000-0000-4000-8000-000000000000" name="times" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-30T09:14:59.0000000+01:00" queuing="2026-11-30T09:14:59.5000000+01:00" start="2026-11-30T09:15:00.0000000+01:00" finish="2026-11-30T09:15:05.5000000+01:00" />
+  <Results>
+    <UnitTestResult testId="71e50000-0000-4000-8000-0000000000d1" testName="ToTheTick" duration="00:00:00.1234567" startTime="2026-11-30T09:15:01.0000000+01:00" endTime="2026-11-30T09:15:01.1234567+01:00" outcome="Passed" />
+    <UnitTestResult testId="71e50000-0000-4000-8000-0000000000d2" testName="Negative" duration="-00:00:01" startTime="2026-11-30T08:15:01.5000000Z" outcome="Passed" />
+    <UnitTestResult testId="71e50000-0000-4000-8000-0000000000d3" testName="Unreadable" duration="1,5 s" startTime="2026-11-30T09:15:02.0000000" outcome="Passed" />
+    <UnitTestResult testId="71e50000-0000-4000-8000-0000000000d4" testName="OverADay" duration="1.02:03:04.5000000" startTime="2026-11-30T09:15:02.5000000+01:00" outcome="Failed" />
+    <UnitTestResult testId="71e50000-0000-4000-8000-0000000000d5" testName="NeverRan" duration="00:00:00.0010000" startTime="2026-11-30T09:15:03.0000000+01:00" outcome="NotExecuted" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ToTheTick" id="71e50000-0000-4000-8000-0000000000d1">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.TimeTests" name="ToTheTick" />
+    </UnitTest>
+    <UnitTest name="Negative" id="71e50000-0000-4000-8000-0000000000d2">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.TimeTests" name="Negative" />
+    </UnitTest>
+    <UnitTest name="Unreadable" id="71e50000-0000-4000-8000-0000000000d3">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.TimeTests" name="Unreadable" />
+    </UnitTest>
+    <UnitTest name="OverADay" id="71e50000-0000-4000-8000-0000000000d4">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.TimeTests" name="OverADay" />
+    </UnitTest>
+    <UnitTest name="NeverRan" id="71e50000-0000-4000-8000-0000000000d5">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.TimeTests" name="NeverRan" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Failed" />
+</TestRun>

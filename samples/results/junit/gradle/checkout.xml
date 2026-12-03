@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): Gradle 8.14.8 with org.gradle.test-retry 1.6.6 (maxRetries = 2), JUnit Jupiter 5.14.5, JDK 21. Image gradle:8.14.8-jdk21, host name runner, checkout /home/runner/work/acme/acme.
+     Command: gradle test ‐‐no-daemon -q
+     One report per class, in build/test-results/test. Each retry repeats the testcase. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuite name="com.acme.shop.CheckoutServiceTest" tests="3" skipped="0" failures="3" errors="0" timestamp="2026-12-03T16:51:52.714Z" hostname="runner" time="0.547">
+  <properties/>
+  <testcase name="runsCheckout()" classname="com.acme.shop.CheckoutServiceTest" time="0.002">
+    <failure message="java.lang.RuntimeException: checkout failed" type="java.lang.RuntimeException">java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+</failure>
+  </testcase>
+  <testcase name="runsCheckout()" classname="com.acme.shop.CheckoutServiceTest" time="0.003">
+    <failure message="java.lang.RuntimeException: checkout failed" type="java.lang.RuntimeException">java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+</failure>
+  </testcase>
+  <testcase name="runsCheckout()" classname="com.acme.shop.CheckoutServiceTest" time="0.002">
+    <failure message="java.lang.RuntimeException: checkout failed" type="java.lang.RuntimeException">java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

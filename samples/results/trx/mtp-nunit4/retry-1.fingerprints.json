@@ -1,0 +1,5 @@
+[
+  { "runName": "Acme.Shop.Tests.CartTests.AddsAnItem", "fingerprint": "3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "declaringFullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsAnItem", "isParameterized": false },
+  { "runName": "Acme.Shop.Tests.CartTests.PricedItem", "fingerprint": "7d41a0b2-5c3e-4e8f-b1a6-0f9c2d3e4b5a", "declaringFullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem", "isParameterized": true },
+  { "runName": "Acme.Shop.Tests.DerivedCartTests.InheritedTest", "fingerprint": "c0ffee00-1234-4abc-9def-0123456789ab", "declaringFullyQualifiedName": "Acme.Shop.Tests.CartTestsBase.InheritedTest", "isParameterized": false }
+]

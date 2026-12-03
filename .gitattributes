@@ -31,3 +31,8 @@ samples/check-results/** text eol=lf
 # Windows-written file imports like any other.
 ###############################################################################
 samples/fake-importer/crlf.lines -text
+
+# JUnit result fixtures: the session id hashes the file's bytes, so neither the reports nor their
+# expected sessions may change line endings on checkout.
+samples/results/junit/** -text
+samples/results/trx/** -text

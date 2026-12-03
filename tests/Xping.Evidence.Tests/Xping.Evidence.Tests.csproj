@@ -4,4 +4,9 @@
     <ProjectReference Include="..\..\src\Xping.Evidence\Xping.Evidence.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Validates the expected JUnit sessions against schema/session.schema.json. Test-only. -->
+    <PackageReference Include="JsonSchema.Net" />
+  </ItemGroup>
+
 </Project>

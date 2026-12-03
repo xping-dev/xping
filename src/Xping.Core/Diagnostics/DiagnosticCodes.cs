@@ -9,7 +9,7 @@ namespace Xping.Core.Diagnostics;
 /// </summary>
 public static class DiagnosticCodes
 {
-    /// <summary>No importer can read the file.</summary>
+    /// <summary>No importer can read the file, or the importer called doesn't read its format.</summary>
     public const string InputFormatUnknown = "XPD001";
 
     /// <summary>Malformed or truncated XML or JSON, or an invalid <c>schemaVersion</c>.</summary>

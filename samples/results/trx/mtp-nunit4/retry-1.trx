@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Captured (Spec 021 §13): Microsoft.Testing.Platform 2.5.3 with Microsoft.Testing.Extensions.TrxReport and Microsoft.Testing.Extensions.Retry 2.5.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1 (EnableNUnitRunner), net10.0. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests ‐‐results-directory /home/runner/work/acme/acme/TestResults/mtp/NUnit ‐‐report-trx ‐‐report-trx-filename NUnit.trx ‐‐retry-failed-tests 2
+     Attempt 1 of 3: TestResults/mtp/NUnit/Retries/{id}/1/NUnit.trx. Each attempt's report holds only the tests that attempt ran. FailsOnceThenPasses has [Retry(3)] and fails on its first run: NUnit retries it in process and only the last run is written. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 021 §13: output cut to one line. -->
+<TestRun id="79d23574-a9b4-40a7-ada3-3ea5b89cbfc1" name="@runner 2026-12-03 19:26:47.8763918" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-03T19:26:47.7652842Z" queuing="2026-12-03T19:26:47.7652842Z" start="2026-12-03T19:26:47.7652842Z" finish="2026-12-03T19:26:47.8766135Z" />
+  <TestSettings name="default" id="0595fe32-3a21-46af-be23-b0c2366fc63f">
+    <Deployment runDeploymentRoot="_runner_2026-12-03_19_26_47.8763918" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="348a0b12-2ca8-448d-b339-3273d80f6373" testId="ec357d19-d271-e014-669f-0b5856d13a93" testName="AddsAnItem" computerName="runner" duration="00:00:00.0020190" startTime="2026-12-03T19:26:47.8479553+00:00" endTime="2026-12-03T19:26:47.8499589+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="348a0b12-2ca8-448d-b339-3273d80f6373" />
+    <UnitTestResult executionId="b3430842-de08-4110-9198-f3461ebbbd9f" testId="1f366e85-6a97-b863-884e-ee2198edc1c7" testName="AppliesADiscount" computerName="runner" duration="00:00:00.0000540" startTime="2026-12-03T19:26:47.8503313+00:00" endTime="2026-12-03T19:26:47.8503857+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="NotExecuted" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="b3430842-de08-4110-9198-f3461ebbbd9f">
+      <Output>
+        <StdOut>Waiting for the pricing service</StdOut>
+        <ErrorInfo>
+          <Message>Waiting for the pricing service</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="d696b46e-24ab-43f3-99ee-864cec32a41d" testId="ad4cfbd9-36cf-f63b-ff7b-0c2951741a0b" testName="FailsOnceThenPasses" computerName="runner" duration="00:00:00.0104370" startTime="2026-12-03T19:26:47.8504037+00:00" endTime="2026-12-03T19:26:47.8608409+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="d696b46e-24ab-43f3-99ee-864cec32a41d" />
+    <UnitTestResult executionId="5c39c999-9975-48d8-bcde-c70fd46149d8" testId="48be20a1-1204-d769-ab1e-14f928b9cf42" testName="PricedItem(1,&quot;a&quot;)" computerName="runner" duration="00:00:00.0001050" startTime="2026-12-03T19:26:47.8608850+00:00" endTime="2026-12-03T19:26:47.8609895+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="5c39c999-9975-48d8-bcde-c70fd46149d8" />
+    <UnitTestResult executionId="27daf268-cd5f-4fd3-b921-23c6745e540d" testId="66bcc514-58f2-6039-743f-5842e4791da9" testName="PricedItem(2,&quot;b \&quot;quoted\&quot;&quot;)" computerName="runner" duration="00:00:00.0000800" startTime="2026-12-03T19:26:47.8609927+00:00" endTime="2026-12-03T19:26:47.8610730+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="27daf268-cd5f-4fd3-b921-23c6745e540d" />
+    <UnitTestResult executionId="50ae7ac2-9d86-4d03-9d71-db8f49063fe1" testId="034edc47-7c5a-7aae-2434-b01c7d7d7d03" testName="ThrowsUnexpectedly" computerName="runner" duration="00:00:00.0011370" startTime="2026-12-03T19:26:47.8614670+00:00" endTime="2026-12-03T19:26:47.8626037+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="50ae7ac2-9d86-4d03-9d71-db8f49063fe1">
+      <Output>
+        <ErrorInfo>
+          <Message>System.InvalidOperationException : The cart is closed.</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 14
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+1)    at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 14
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="8119b6bd-eb1b-45da-ab23-949d37ad2ec8" testId="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45" testName="TotalIsWrong" computerName="runner" duration="00:00:00.0010860" startTime="2026-12-03T19:26:47.8626146+00:00" endTime="2026-12-03T19:26:47.8637006+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="8119b6bd-eb1b-45da-ab23-949d37ad2ec8">
+      <Output>
+        <ErrorInfo>
+          <Message>  Assert.That(41, Is.EqualTo(42))
+  Expected: 42
+  But was:  41
+</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 11
+
+1)    at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 11
+
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="c057f31c-5373-4bbb-8f54-359f08172456" testId="dbe08415-9b8b-e4f2-2987-f255940f8a1a" testName="InheritedTest" computerName="runner" duration="00:00:00.0001620" startTime="2026-12-03T19:26:47.8641287+00:00" endTime="2026-12-03T19:26:47.8642905+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="c057f31c-5373-4bbb-8f54-359f08172456" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="AddsAnItem" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="ec357d19-d271-e014-669f-0b5856d13a93">
+      <Execution id="348a0b12-2ca8-448d-b339-3273d80f6373" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="AddsAnItem" />
+    </UnitTest>
+    <UnitTest name="AppliesADiscount" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="1f366e85-6a97-b863-884e-ee2198edc1c7">
+      <Execution id="b3430842-de08-4110-9198-f3461ebbbd9f" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="AppliesADiscount" />
+    </UnitTest>
+    <UnitTest name="FailsOnceThenPasses" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="ad4cfbd9-36cf-f63b-ff7b-0c2951741a0b">
+      <Execution id="d696b46e-24ab-43f3-99ee-864cec32a41d" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="FailsOnceThenPasses" />
+    </UnitTest>
+    <UnitTest name="PricedItem(1,&quot;a&quot;)" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="48be20a1-1204-d769-ab1e-14f928b9cf42">
+      <Execution id="5c39c999-9975-48d8-bcde-c70fd46149d8" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="PricedItem" />
+    </UnitTest>
+    <UnitTest name="PricedItem(2,&quot;b \&quot;quoted\&quot;&quot;)" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="66bcc514-58f2-6039-743f-5842e4791da9">
+      <Execution id="27daf268-cd5f-4fd3-b921-23c6745e540d" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="PricedItem" />
+    </UnitTest>
+    <UnitTest name="ThrowsUnexpectedly" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="034edc47-7c5a-7aae-2434-b01c7d7d7d03">
+      <Execution id="50ae7ac2-9d86-4d03-9d71-db8f49063fe1" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" />
+    </UnitTest>
+    <UnitTest name="TotalIsWrong" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45">
+      <Execution id="8119b6bd-eb1b-45da-ab23-949d37ad2ec8" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="TotalIsWrong" />
+    </UnitTest>
+    <UnitTest name="InheritedTest" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="dbe08415-9b8b-e4f2-2987-f255940f8a1a">
+      <Execution id="c057f31c-5373-4bbb-8f54-359f08172456" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.DerivedCartTests" name="InheritedTest" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="ec357d19-d271-e014-669f-0b5856d13a93" executionId="348a0b12-2ca8-448d-b339-3273d80f6373" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="1f366e85-6a97-b863-884e-ee2198edc1c7" executionId="b3430842-de08-4110-9198-f3461ebbbd9f" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="ad4cfbd9-36cf-f63b-ff7b-0c2951741a0b" executionId="d696b46e-24ab-43f3-99ee-864cec32a41d" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="48be20a1-1204-d769-ab1e-14f928b9cf42" executionId="5c39c999-9975-48d8-bcde-c70fd46149d8" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="66bcc514-58f2-6039-743f-5842e4791da9" executionId="27daf268-cd5f-4fd3-b921-23c6745e540d" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="034edc47-7c5a-7aae-2434-b01c7d7d7d03" executionId="50ae7ac2-9d86-4d03-9d71-db8f49063fe1" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45" executionId="8119b6bd-eb1b-45da-ab23-949d37ad2ec8" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="dbe08415-9b8b-e4f2-2987-f255940f8a1a" executionId="c057f31c-5373-4bbb-8f54-359f08172456" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="8" executed="7" passed="5" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="1" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-12-03T19:26:47.8796373">
+        <Text>Exit code indicates failure: '2'. Please refer to https://aka.ms/testingplatform/exitcodes for more information.</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

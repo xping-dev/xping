@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): maven-surefire-plugin 3.6.1, JUnit Jupiter 5.14.5, Maven 3.9.16, Temurin 21. Image maven:3.9.16-eclipse-temurin-21, host name runner, checkout /home/runner/work/acme/acme.
+     Command: mvn -B -q test -Dsurefire.rerunFailingTestsCount=2
+     One report per class, in target/surefire-reports. Normalized per Spec 020 §13: properties cut to one entry, output cut to one line. -->
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.acme.shop.CheckoutServiceTest" time="0.002" tests="1" errors="1" skipped="0" failures="0" flakes="0">
+  <properties><property name="java.specification.version" value="21"/></properties>
+  <testcase name="runsCheckout" classname="com.acme.shop.CheckoutServiceTest" time="0.013">
+    <error message="checkout failed" type="java.lang.RuntimeException"><![CDATA[java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+]]></error>
+    <rerunError message="checkout failed" type="java.lang.RuntimeException">
+      <stackTrace><![CDATA[java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+]]></stackTrace>
+    </rerunError>
+    <rerunError message="checkout failed" type="java.lang.RuntimeException">
+      <stackTrace><![CDATA[java.lang.RuntimeException: checkout failed
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:13)
+	at com.acme.shop.CheckoutServiceTest.runsCheckout(CheckoutServiceTest.java:8)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+Caused by: java.sql.SQLException: connection refused
+	at com.acme.shop.db.Pool.acquire(Pool.java:7)
+	at com.acme.shop.CheckoutService.run(CheckoutService.java:11)
+	... 4 more
+]]></stackTrace>
+    </rerunError>
+  </testcase>
+</testsuite>

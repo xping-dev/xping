@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Captured (Spec 021 §13): VSTest's TRX logger (Microsoft.NET.Test.Sdk 18.12.0), MSTest.TestFramework and MSTest.TestAdapter 4.5.3, net10.0. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: dotnet test tests/Acme.Shop.MSTest.Tests/Acme.Shop.MSTest.Tests.csproj ‐‐no-build ‐‐filter 'FullyQualifiedName~CrashTests|Name=AddsAnItem' ‐‐logger 'trx;LogFileName=/home/runner/work/acme/acme/TestResults/trx/MSTest-crash.trx' ‐‐logger 'junit;LogFilePath=/home/runner/work/acme/acme/TestResults/junit/MSTest-crash.xml'
+     CrashesTheHost calls Environment.FailFast. The host crash leaves no results; the RunInfo error says the run was aborted. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 021 §13: output cut to one line. -->
+<TestRun id="d70d332b-fd4f-4d8b-8e7c-ebd8ad1095b0" name="@runner 2026-12-03 18:39:39" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-03T18:39:39.4568379+00:00" queuing="2026-12-03T18:39:39.4568379+00:00" start="2026-12-03T18:39:39.2999566+00:00" finish="2026-12-03T18:39:39.4569565+00:00" />
+  <TestSettings name="default" id="7b5f81e5-3b80-40a7-8ffe-a2bf3f2cd8b9">
+    <Deployment runDeploymentRoot="_runner_2026-12-03_18_39_39" />
+  </TestSettings>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="0" executed="0" passed="0" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>Test Parallelization enabled for /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Tests.dll (Workers: 1, Scope: MethodLevel)</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-12-03T18:39:39.4500652+00:00">
+        <Text>The active test run was aborted. Reason: Test host process crashed : Process terminated.
+The test host crashed on purpose.
+   at System.Environment.FailFast(System.Runtime.CompilerServices.StackCrawlMarkHandle, System.String, System.Runtime.CompilerServices.ObjectHandleOnStack, System.String)
+   at System.Environment.FailFast(System.Threading.StackCrawlMark ByRef, System.String, System.Exception, System.String)
+   at System.Environment.FailFast(System.String)
+   at Acme.Shop.Tests.CrashTests.CrashesTheHost()
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(System.Object, IntPtr*)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(System.Object, System.Reflection.BindingFlags)
+   at System.Reflection.RuntimeMethodInfo.Invoke(System.Object, System.Reflection.BindingFlags, System.Reflection.Binder, System.Object[], System.Globalization.CultureInfo)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Extensions.MethodInfoExtensions.GetInvokeResultWithParametersAsync(System.Reflection.MethodInfo, System.Object, System.Reflection.ParameterInfo[], System.Object[])
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;ExecuteInternalAsync&gt;d__63.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;ExecuteInternalAsync&gt;d__63, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteInternalAsync&gt;d__63 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;ExecuteInternalAsync&gt;d__63, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteInternalAsync&gt;d__63 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo.ExecuteInternalAsync(System.Object[], System.Threading.CancellationTokenSource, TestInvocationState)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;InvokeAsync&gt;d__54.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;InvokeAsync&gt;d__54, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;InvokeAsync&gt;d__54 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo+&lt;InvokeAsync&gt;d__54, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;InvokeAsync&gt;d__54 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo.InvokeAsync(System.Object[])
+   at Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute+&lt;ExecuteAsync&gt;d__15.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute+&lt;ExecuteAsync&gt;d__15, MSTest.TestFramework, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteAsync&gt;d__15 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute+&lt;ExecuteAsync&gt;d__15, MSTest.TestFramework, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteAsync&gt;d__15 ByRef)
+   at Microsoft.VisualStudio.TestTools.UnitTesting.TestMethodAttribute.ExecuteAsync(Microsoft.VisualStudio.TestTools.UnitTesting.ITestMethod)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteTestAsync&gt;d__24.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteTestAsync&gt;d__24, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteTestAsync&gt;d__24 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteTestAsync&gt;d__24, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteTestAsync&gt;d__24 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner.ExecuteTestAsync(Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.Interface.ITestContext, Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodInfo)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;RunTestMethodAsync&gt;d__14.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;RunTestMethodAsync&gt;d__14, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;RunTestMethodAsync&gt;d__14 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;RunTestMethodAsync&gt;d__14, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;RunTestMethodAsync&gt;d__14 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner.RunTestMethodAsync()
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteAsync&gt;d__10.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteAsync&gt;d__10, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteAsync&gt;d__10 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner+&lt;ExecuteAsync&gt;d__10, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;ExecuteAsync&gt;d__10 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.TestMethodRunner.ExecuteAsync(System.String, System.String, System.String, System.String)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.UnitTestRunner+&lt;RunSingleTestAsync&gt;d__21.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.UnitTestRunner+&lt;RunSingleTestAsync&gt;d__21, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;RunSingleTestAsync&gt;d__21 ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.UnitTestRunner+&lt;RunSingleTestAsync&gt;d__21, MSTestAdapter.PlatformServices, Version=4.5.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]](&lt;RunSingleTestAsync&gt;d__21 ByRef)
+   at Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.Execution.UnitTestRunner.RunSingleTestAsync(Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.ObjectModel.UnitTestElement, System.Collections.Generic.IDictionary`2&lt;System.String,System.Object&gt;, System.Collections.Generic.IDictionary`2&lt;System.String,System.Object&gt;, Microsoft.Visua</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

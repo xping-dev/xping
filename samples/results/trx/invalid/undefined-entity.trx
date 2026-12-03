@@ -1,0 +1,6 @@
+<!-- expect: XPD002 4:78 -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="00000000-0000-4000-8000-000000000001" testName="&undefined;" outcome="Passed" />
+  </Results>
+</TestRun>

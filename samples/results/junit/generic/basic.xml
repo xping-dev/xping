@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sample JUnit report: one pass, one failure, one skip. Used by Xping.Evidence tests. -->
+<!-- Hand-written (Spec 020 §13): one pass, one failure, one skip. basic.trx in samples/results holds the same three tests. -->
 <testsuites name="Sample.Tests" tests="3" failures="1" skipped="1" errors="0" time="0.412">
   <testsuite name="Sample.Tests.OrderServiceTests" tests="3" failures="1" skipped="1" errors="0" time="0.412" timestamp="2026-11-26T10:00:00Z" hostname="runner-1">
     <testcase classname="Sample.Tests.OrderServiceTests" name="ProcessesBatch_Under250ms" time="0.236" />

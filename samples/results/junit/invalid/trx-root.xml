@@ -1,0 +1,4 @@
+<!-- expect: XPD001 -->
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results/>
+</TestRun>

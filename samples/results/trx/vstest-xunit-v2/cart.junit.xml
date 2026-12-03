@@ -1,0 +1,32 @@
+<!-- Captured (Spec 021 §13): JunitXml.TestLogger 8.1.0 over VSTest (Microsoft.NET.Test.Sdk 18.12.0), xunit 2.9.3 with xunit.runner.visualstudio 3.1.5, net10.0: the run cart.trx is from. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: dotnet test tests/Acme.Shop.XunitV2.Tests/Acme.Shop.XunitV2.Tests.csproj ‐‐no-build ‐‐filter 'FullyQualifiedName!~CrashTests' ‐‐logger 'trx;LogFileName=/home/runner/work/acme/acme/TestResults/trx/XunitV2.trx' ‐‐logger 'junit;LogFilePath=/home/runner/work/acme/acme/TestResults/junit/XunitV2.xml'
+     Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuites>
+  <testsuite name="Acme.Shop.XunitV2.Tests.dll" tests="8" skipped="1" failures="3" errors="0" time="0.0067918" timestamp="2026-12-03T18:37:42" hostname="runner" id="0" package="Acme.Shop.XunitV2.Tests.dll">
+    <properties />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AppliesADiscount" time="0.0010000">
+      <skipped />
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.DerivedCartTests" name="InheritedTest" time="0.0016510" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(qty: 2, sku: &quot;b \&quot;quoted\&quot;&quot;)" time="0.0016447" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(qty: 1, sku: &quot;a&quot;)" time="0.0000782" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="TotalIsWrong" time="0.0017805">
+      <failure type="failure" message="Assert.Equal() Failure: Values differ&#xA;Expected: 42&#xA;Actual:   41">at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 13
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AddsAnItem" time="0.0004752" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FailsOnceThenPasses" time="0.0001203">
+      <failure type="failure" message="First attempt fails.">at Acme.Shop.Tests.CartTests.FailsOnceThenPasses() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 28
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" time="0.0000419">
+      <failure type="failure" message="System.InvalidOperationException : The cart is closed.">at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 16
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <system-out>Test Framework Informational Messages:</system-out>
+    <system-err>Warning - [xUnit.net 00:00:00.05]     Acme.Shop.Tests.CartTests.AppliesADiscount [SKIP]</system-err>
+  </testsuite>
+</testsuites>

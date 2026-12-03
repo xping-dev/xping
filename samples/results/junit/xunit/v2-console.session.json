@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "133a4ce1-48e1-5117-a25f-3f08110a302a",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.AppliesADiscount",
+        "displayName": "Acme.Shop.Tests.CartTests.AppliesADiscount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "displayName": "Acme.Shop.Tests.CartTests.TotalIsWrong"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 3.8627,
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure: Values differ\\nExpected: 3\\nActual:   2",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 14\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "7461be1fbcfdc652",
+          "dialect": "dotnet",
+          "quality": "full",
+          "exceptionType": "Xunit.Sdk.EqualException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.AddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.AddsAnItem",
+        "displayName": "Acme.Shop.Tests.CartTests.AddsAnItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0433
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.FailsOnceThenPasses",
+        "displayName": "Acme.Shop.Tests.CartTests.FailsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.3171,
+      "failure": {
+        "exceptionType": "Xunit.Sdk.FailException",
+        "message": "First attempt fails.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.FailsOnceThenPasses() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 35\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "b6dd44cb666a176b",
+          "dialect": "dotnet",
+          "quality": "full",
+          "exceptionType": "Xunit.Sdk.FailException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "displayName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.0437,
+      "failure": {
+        "exceptionType": "System.InvalidOperationException",
+        "message": "System.InvalidOperationException : The cart is closed.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.XunitV2.Tests/CartTests.cs:line 17\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "53613e9c95178875",
+          "dialect": "dotnet",
+          "quality": "full",
+          "exceptionType": "System.InvalidOperationException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.PricedItem(qty: 1, sku: \\\\\"a\\\\\")",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.PricedItem(qty: 1, sku: \\\"a\\\")",
+        "displayName": "Acme.Shop.Tests.CartTests.PricedItem(qty: 1, sku: \\\"a\\\")"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0277
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.PricedItem(qty: 2, sku: \\\\\"b \\\\\\\\\\\\\"quoted\\\\\\\\\\\\\"\\\\\")",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.PricedItem(qty: 2, sku: \\\"b \\\\\\\"quoted\\\\\\\"\\\")",
+        "displayName": "Acme.Shop.Tests.CartTests.PricedItem(qty: 2, sku: \\\"b \\\\\\\"quoted\\\\\\\"\\\")"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0567
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.DerivedCartTests.Acme.Shop.Tests.DerivedCartTests.InheritedTest",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.DerivedCartTests.Acme.Shop.Tests.DerivedCartTests.InheritedTest",
+        "displayName": "Acme.Shop.Tests.DerivedCartTests.InheritedTest"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1.7047
+    }
+  ]
+}
