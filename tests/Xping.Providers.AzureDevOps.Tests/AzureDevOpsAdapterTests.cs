@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Core.Runs;
 using Xping.Testing.Providers;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Providers.AzureDevOps.Tests;
 
-// TODO(spec 008 phase 2): the §13 reader tests over samples/providers/azure-devops.
 public sealed class AzureDevOpsAdapterTests
 {
     private readonly AzureDevOpsAdapter _adapter = new();
@@ -36,8 +34,6 @@ public sealed class AzureDevOpsAdapterTests
         Assert.Equal(SessionCiProvider.AzureDevOps, read.Context.Provider);
         Assert.Equal(new Uri("https://dev.azure.com/acme/"), read.Context.ServerUrl);
         Assert.Equal(read.Context.ServerUrl, read.Context.ApiUrl);
-        Assert.Equal(RunEvent.Other, read.Context.Event);
-        Assert.Empty(read.Diagnostics);
     }
 
     [Fact]

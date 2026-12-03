@@ -3,6 +3,7 @@
 
 using System.Collections;
 using System.Reflection;
+using Xping.Core.Diagnostics;
 using Xping.Core.Runs;
 using Xping.Providers.AzureDevOps;
 using Xping.Providers.GitHub;
@@ -41,11 +42,64 @@ public sealed class ProviderContextTests
     [InlineData("/relative", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void MalformedValuesReadAsNull(string? value, bool read)
+    public void MalformedUrlsReadAsNull(string? value, bool read)
     {
-        // TODO(spec 008 phase 2): SHAs and PR numbers, which only the full readers parse.
-        Assert.Equal(read, ProviderValues.HttpUrl(value) is not null);
-        Assert.Equal(read, new GitHubAdapter().ReadContext(new FakeEnvironment(("GITHUB_SERVER_URL", value ?? string.Empty))).Context.ServerUrl is not null);
+        ProviderContextRead context = new GitHubAdapter().ReadContext(new FakeEnvironment(("GITHUB_SERVER_URL", value ?? string.Empty)));
+
+        Assert.Equal(read, ProviderEnvironment.HttpUrl(value) is not null);
+        Assert.Equal(read, context.Context.ServerUrl is not null);
+        Assert.Equal(read, !context.Diagnostics.Single().Message.Contains("GITHUB_SERVER_URL", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef01234567", "0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF01234567", "0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    [InlineData("0123456789abcdef", null)]
+    [InlineData("g123456789abcdef0123456789abcdef01234567", null)]
+    [InlineData("", null)]
+    public void MalformedShasReadAsNull(string value, string? expected)
+    {
+        ProviderContextRead read = new GitLabAdapter().ReadContext(new FakeEnvironment(("CI_COMMIT_SHA", value)));
+
+        Assert.Equal(expected, ProviderEnvironment.ShaOf(value));
+        Assert.Equal(expected, read.Context.CommitSha);
+        Assert.Equal(expected is null, read.Diagnostics.Single().Message.Contains("CI_COMMIT_SHA", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("42", 42)]
+    [InlineData(" 7 ", 7)]
+    [InlineData("0", null)]
+    [InlineData("-3", null)]
+    [InlineData("+3", null)]
+    [InlineData("4.0", null)]
+    [InlineData("99999999999", null)]
+    [InlineData("12abc", null)]
+    public void MalformedPullRequestNumbersReadAsNull(string value, int? expected)
+    {
+        ProviderContextRead read = new GitLabAdapter().ReadContext(new FakeEnvironment(
+            ("CI_PIPELINE_SOURCE", "merge_request_event"),
+            ("CI_MERGE_REQUEST_IID", value)));
+
+        Assert.Equal(expected, ProviderEnvironment.PositiveNumber(value));
+        Assert.Equal(expected, read.Context.PullRequest?.Number);
+        Assert.Equal(expected is null, read.Diagnostics.Single().Message.Contains("CI_MERGE_REQUEST_IID", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void XPD020ListsTheVariablesNeverTheirValues()
+    {
+        ProviderContextRead read = new GitHubAdapter().ReadContext(new FakeEnvironment(
+            ("GITHUB_SHA", "not-a-sha-value"),
+            ("GITHUB_SERVER_URL", "ftp://example")));
+
+        Diagnostic diagnostic = Assert.Single(read.Diagnostics);
+        Assert.Equal(DiagnosticCodes.ProviderContextIncomplete, diagnostic.Code);
+        Assert.Contains("GITHUB_SHA", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("GITHUB_SERVER_URL", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-a-sha-value", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ftp://example", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Theory]

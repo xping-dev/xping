@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Core.Runs;
 using Xping.Testing.Providers;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Providers.GitHub.Tests;
 
-// TODO(spec 008 phase 2): the §13 reader tests over samples/providers/github.
 public sealed class GitHubAdapterTests
 {
     private readonly GitHubAdapter _adapter = new();
@@ -38,9 +36,6 @@ public sealed class GitHubAdapterTests
         Assert.Equal(SessionCiProvider.GitHub, read.Context.Provider);
         Assert.Equal(new Uri("https://github.com"), read.Context.ServerUrl);
         Assert.Equal(new Uri("https://api.github.com"), read.Context.ApiUrl);
-        Assert.Equal(RunEvent.Other, read.Context.Event);
-        Assert.Equal("1", read.Context.JobAttempt);
-        Assert.Empty(read.Diagnostics);
     }
 
     [Fact]

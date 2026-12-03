@@ -9,6 +9,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
 using Xping.Providers.Comments;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.AzureDevOps;
 
