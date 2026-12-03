@@ -42,7 +42,7 @@
          FluentAssertions 8+ needs a commercial licence, so it is not used. -->
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="WireMock.Net" Version="2.34.0" />
+    <PackageVersion Include="WireMock.Net" Version="2.35.0" />
     <!-- Transitive pin: WireMock.Net pulls Humanizer 2.14.1, whose language packs require Humanizer.Core
          2.14.1 exactly, while JsonSchema.Net (through Xping.Core) needs Humanizer.Core 3.0.1. -->
     <PackageVersion Include="Humanizer" Version="3.0.1" />
