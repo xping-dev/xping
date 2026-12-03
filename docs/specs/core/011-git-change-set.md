@@ -194,7 +194,7 @@ Text is loaded only where a later stage reads it:
 
 ### 7.2 `SourceFilePair.Omitted`
 
-Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`NotNeeded | Binary | TooLarge | FileCap`) and `OmittedSides? OmittedSides` (`Old | New | Both`). The omitted side's text is `null` whatever the status; `Status` says which sides exist. `NotNeeded` and `FileCap` are always `Both`. `StaticAnalysis.ForOmitted(file)` builds the `notAnalyzed` side(s) with XPD008 for such a pair, and the analyzer sees only the side that has text. `StaticAnalysis.Run` calls it first; Spec 038 calls it directly for a test with no analyzer. Reasons: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
+Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`NotNeeded | Binary | TooLarge | FileCap`) and `OmittedSides? OmittedSides` (`Old | New | Both`). The omitted side's text is `null` whatever the status; `Status` says which sides exist. `NotNeeded` and `FileCap` are always `Both`. `StaticAnalysis.ForOmitted(file)` builds the `notAnalyzed` side(s) with XPD008 for such a pair, and the analyzer sees only the side that has text: `Run` hands it the pair as an added file (old side omitted) or a deleted one at the old path (new side omitted), so it never reads a `null` text as an absent side, then puts the real path, old path and status back. `StaticAnalysis.Run` calls it first; Spec 038 calls it directly for a test with no analyzer. Reasons: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
 
 ### 7.3 Limits
 
@@ -291,6 +291,7 @@ public static class FileClassifier
 {
     public static string LanguageOf(string path);                            // §6.1
     public static FileRole Classify(string path, ClassificationOptions options); // §6.2, §6.3
+    public static FileRole Classify(string path, string? oldPath, ClassificationOptions options); // §6.4: the stricter side
     public static FileRole? BuiltInRole(string path);  // §6.2's Pipeline, TestConfig or Build list alone; null otherwise.
                                                        // XP010 checks each side's own path with it (Spec 086 §4.1).
 }
@@ -321,6 +322,7 @@ public sealed class ChangeSetException : Exception { public Diagnostic Diagnosti
 ```
 
 - `ChangedFile` and `FileRole` stay in `Xping.Core/Rules/Inputs` (Spec 004 §7.3); `SourceFilePair` and `ContentOmitted` in `Xping.Core/Facts` (§7.2).
+- The pure steps `GitChangeSource` runs are public in `Xping.Core/Changes`, so they are tested without git: `RawDiffParser.Parse` (§5's raw output into `RawDiffEntry`s, paths as `RawPath`: text, or null when not UTF-8, plus an escaped form for messages); `ChangePlanner.Plan` (entries into `PlannedFile`s by path, with the unusable paths for XPD022), `ChangePlanner.Complete` (a planned file and its two `LoadedSide`s, plus the `hash-object` id of a working-tree head, into a `ChangedFile`: one omission reason per file, `SameContent`, and `null` for a stat-dirty file) and `ChangePlanner.SkippedDiagnostic` (XPD022); `SourceDecoder.Decode` (§7.4); `CommitLog.Parse` and `CommitLog.CutMessage` (§8, Spec 050 §3.1).
 - Two calls, because the base config is read at M after `Resolve` and before `Load` classifies.
 - `Xping.Core` can't see `ProviderContext` (module boundaries), so the CLI maps it onto `ChangeRequest`. `DiffExpected` is `Event is PullRequest or MergeQueue`; `ProviderMergeCommitPossible` is `Event == PullRequest || (Event == MergeQueue && PullRequest != null)`.
 
@@ -430,8 +432,8 @@ Built on `feat/spec-011-git-change-set` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Classification | `1-classify` | §6, §7.2 (`Omitted`, `StaticAnalysis`), §7.4 decoding, `BaseSelection`, the raw-diff parser, the §10 types. Pure. | All pure tests. | — |
-| 2. Git | `2-git` | §4, §5 (`Commits`), §7, §8, §9, §11; `GitRunner`, `GitChangeSource`, `GitWorkspace` moved; `TempGitRepo`. | Repo tests except local mode; `GitWorkspace` tests. | 1 |
+| 1. Classification | `1-classify` | §6, §7.2 (`Omitted`, `StaticAnalysis`), §7.4 decoding, `BaseSelection`, the raw-diff parser, the commit-log parser, the §10 types, the §11 codes. Pure. | All pure tests. | — |
+| 2. Git | `2-git` | §4, §5 (`Commits`), §7, §8, §9, §11's messages; `GitRunner`, `GitChangeSource`, `GitWorkspace` moved; `TempGitRepo`; §15's `FileChangeStatus.Copied` removal and catalog fixture. | Repo tests except local mode; `GitWorkspace` tests. | 1 |
 | 3. Local mode | `3-local` | §5 `WorkingTree` extras, §4.1 rule 5. | Local-mode repo tests. | 2 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
