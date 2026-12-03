@@ -20,6 +20,10 @@ public static class ResultIdentities
     /// <param name="displayName">The raw display name, when the result has one.</param>
     /// <param name="escaping">The writer's escaping of the display name.</param>
     /// <param name="fingerprints">The lookup, or <see langword="null"/> when none is known.</param>
+    /// <param name="parseCase">
+    /// <see langword="false"/> for a name outside the .NET rules (a JUnit result outside a .NET suite,
+    /// Spec 020 §5.1): no case is parsed and the lookup is skipped, so the run name is the whole key.
+    /// </param>
     /// <returns>The builder.</returns>
     /// <remarks>
     /// With an entry whose declaring name differs from the run name (an inherited test, or a closed
@@ -31,9 +35,17 @@ public static class ResultIdentities
         ResultName name,
         string? displayName,
         DisplayNameEscaping escaping,
-        IFingerprintLookup? fingerprints)
+        IFingerprintLookup? fingerprints,
+        bool parseCase = true)
     {
         ArgumentNullException.ThrowIfNull(name);
+
+        if (!parseCase)
+        {
+            return new TestIdentityBuilder()
+                .WithFullyQualifiedName(name.RunName)
+                .WithDisplayName(displayName);
+        }
 
         CaseIdResult parsed = CaseIds.FromDisplayName(displayName, escaping);
 

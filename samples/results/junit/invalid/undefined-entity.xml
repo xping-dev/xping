@@ -1,0 +1,6 @@
+<!-- expect: XPD002 3:21 -->
+<testsuites>
+  <testsuite name="&undefined;">
+    <testcase classname="a" name="b"/>
+  </testsuite>
+</testsuites>

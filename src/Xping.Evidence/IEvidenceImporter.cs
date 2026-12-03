@@ -48,7 +48,10 @@ public interface IEvidenceImporter
 /// <summary>What the CLI knows about the run an imported file came from.</summary>
 /// <param name="Run">The CI run, or <see langword="null"/> for a local run.</param>
 /// <param name="Environment">The environment. Its values win over the file's.</param>
-/// <param name="RepositoryRoot">The git work tree root, for signature path normalization only.</param>
+/// <param name="RepositoryRoot">
+/// The git work tree root: normalizes signature paths, and makes a test's source file
+/// repository-relative for importers that read one (Spec 020 §5.4).
+/// </param>
 /// <param name="Clock">The clock. Never used for a session's own times.</param>
 /// <param name="Fingerprints">
 /// The fingerprints the test sources declare, for formats that carry none (Spec 002 §6.3);

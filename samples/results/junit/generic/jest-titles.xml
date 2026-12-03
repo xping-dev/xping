@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written (Spec 020 §13) in jest-junit's default shape: one suite per file, named after its
+     top describe and not the file. Titles that read like .NET cases stay whole names (§5.1), and the
+     same test in two suites named alike is never a retry: it collides and is marked indistinct (§7.2). -->
+<testsuites name="jest tests">
+  <testsuite name="utils" timestamp="2026-11-30T09:15:02" time="0.1">
+    <testcase classname="utils adds (once)" name="utils adds (once)" time="0.001"/>
+    <testcase classname="utils adds (twice)" name="utils adds (twice)" time="0.001"/>
+    <testcase classname="utils formats" name="utils formats" time="0.001"/>
+  </testsuite>
+  <testsuite name="utils" timestamp="2026-11-30T09:15:02" time="0.1">
+    <testcase classname="utils formats" name="utils formats" time="0.002"/>
+  </testsuite>
+</testsuites>
