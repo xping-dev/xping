@@ -2495,11 +2495,10 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 # 7. Optional Future Enhancements
 
-Not needed for the kill-criteria milestone. Specs with a detailed spec (068–074) have an entry below the table; the rest stay in compact form.
+Not needed for the kill-criteria milestone. Specs with a detailed spec (068–075) have an entry below the table; the rest stay in compact form.
 
 | Spec | Name | Purpose | Deps | Size | Notes / risks |
 |---|---|---|---|---|---|
-| 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI | — | M | Paid build composed from the OSS projects (as NuGet packages) plus paid rules, with its own composition root; no runtime plugins (Q26) |
 | 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
 | 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
@@ -2581,6 +2580,17 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 ### Dependencies
 
 001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 073, 080, 081, 085, 086.
+
+## Spec 075: Offline License Validation
+
+- **Purpose:** Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI.
+- **Detailed spec:** [`optional/075-offline-license-validation.md`](optional/075-offline-license-validation.md).
+- **Size:** M.
+- **Notes / risks:** Paid build composed from the OSS projects (as NuGet packages on GitHub Packages, exact version) plus paid rules, with its own composition root (`Xping.App` + `XpingComposition`, a null `IRuleGate` in the OSS build); no runtime plugins (Q26). One line `xpl1.<keyId>.<payload>.<sig>`, ECDSA P-256 via the BCL; from `--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE` or `.xping-license` read from the base commit; bound to host + namespace (no seat count); UTC date once per command, 30 days' grace; fails open to OSS behaviour. Paid rule IDs XP500–XP999, accepted and ignored by `xping` (XPD098). New XPD095–XPD097 (`xping-pro` only), XPD098; exit 5 for `xping-pro license verify` only. Honest limits: IL can be patched. Built only with the first paid feature. Open: what is paid (B1), fail open (B2), binding (B3), term (B4), public binaries (B5), paid-code license (B6), private-repo provenance (O1)
+
+### Dependencies
+
+004, 005, 007, 008, 011, 018, 019, 027, 038, 039, 046, 056–058, 061.
 
 ---
 
