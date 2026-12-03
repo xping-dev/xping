@@ -239,6 +239,7 @@ One text, used for the notice page (B3), the email (B4) and the Portal banner. F
 - All Cloud data (accounts, uploaded test results, stored tokens) is deleted by TS + 7 days, backups included, except items the privacy policy lists with their end dates (D9): invoices, as the law requires, and any backup or vault that can't be purged sooner.
 - Export: on request to the Privacy contact until TS, as JSON (§6.3). Nothing migrates to the new product.
 - What to do: remove `ApiKey`/`ProjectId`/Cloud mode from SDK configuration (B1 says whether strict mode would otherwise fail a run); revoke the GitLab or Azure DevOps tokens you gave Xping; the GitHub App is removed on TS, nothing to do.
+- SDK versions newer than 1.0.0-rc (R3) have no Cloud mode: upgrading before TS ends uploads early.
 - What comes next: a CI-native, open-source CLI that needs no account and sends no data anywhere; link to `xping-dev/xping` and docs.xping.io.
 - Contact: the Privacy contact's address.
 
