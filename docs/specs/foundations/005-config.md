@@ -237,7 +237,7 @@ Each can be added later as an optional key (minor bump, §5).
 | Not a key | Why |
 |---|---|
 | Environment key override (G9) | One key in the root file would merge every job and matrix leg into one environment. `--env` on the command line only (Spec 024). |
-| `--policy` / policy on the command line (G11) | Policy comes from the file only, so XP010 has one place to watch. |
+| `--policy` / policy on the command line (G11) | Policy comes from the file only, so XP010 has one place to watch. One exception once Spec 076 is built: an org policy floor from `XPING_ORG_POLICY` or `XPING_ORG_POLICY_FILE`, which can only raise levels (Spec 076 §5). |
 | Extra test attribute names (Spec 012), custom assertion libraries (Spec 013), extra agent patterns (Spec 050) | Not needed for the first rules; add when a team asks. |
 | Baseline confidence thresholds (Spec 025) | Fixed in code and documented, so verdicts mean the same everywhere. |
 | Gating `medium` findings (XP004, XP001, XP002, XP003; Spec 004 §4.5) | The ceiling stays hard. |
