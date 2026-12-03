@@ -2461,7 +2461,7 @@ Compact format: these are not needed for the kill-criteria milestone.
 
 | Spec | Name | Purpose | Deps | Size | Notes / risks |
 |---|---|---|---|---|---|
-| 068 | Stryker Mutation Evidence | Import Stryker JSON for changed tests; mutation-score-drop rule | 001, 004, 017 | M | Runtime cost is the customer's; pre-spec lists it as optional and as a paid rule pack candidate |
+| 068 | Stryker Mutation Evidence | Import Stryker JSON for changed tests; rule XP011 `mutants-survived`. Detailed spec: [`optional/068-stryker-mutation-evidence.md`](optional/068-stryker-mutation-evidence.md) | 001, 002, 003, 004, 007, 017, 018, 019, 023, 027, 028, 034, 038, 039, 046 | M | Runtime cost is the customer's: Xping reads base and head reports (`--mutation-base`, `--mutation`), never runs Stryker. Compares mutants only in files with identical source on both sides. Open: OSS vs paid rule pack (pre-spec lists it as a paid candidate) |
 | 069 | CiArtifact & LocalFile Stores | History for teams that can't push a ref | 006 | M | CiArtifact retention limits; LocalFile for self-hosted runners with persistent disks |
 | 070 | Compiled-Assembly Identity Fallback | Read fingerprints and FQNs from test DLLs via `System.Reflection.Metadata` | 002 | M | Fixes `DisplayName` + JUnit-only joins; promote to core if Spec 002 fixtures show the gap is common |
 | 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output | 009, 012–016 | L | Only if 009/065 show syntax-only precision is too low |

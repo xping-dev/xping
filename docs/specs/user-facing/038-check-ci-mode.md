@@ -188,6 +188,7 @@ Only these. Everything in §5 is not.
 | XPD024 | No diff base on a PR or merge queue, or without a context; base or head not a commit; no merge base after deepening; base commit missing for the config read | 011 |
 | XPD043 | `history.ref` is the default or current branch | 026 |
 | An `error` from `ResultReader` | A literal file that can't be read or imported (XPD001, XPD002, XPD003), a glob match that fails to import (Spec 023 §4.3) | 023, FU-001-0003 |
+| An `error` from `StrykerReportReader` | A `--mutation` or `--mutation-base` file that matched but can't be read (XPD002, XPD003); only once Spec 068 is built | 068 |
 | XPD046 | The `--format` output can't be written | 034 |
 
 Parse errors are 64, before anything runs: an unknown option, a bad `--format`, a bad `--results` pattern (Spec 023 §4.2), a bad `--env` (Spec 024 §7).

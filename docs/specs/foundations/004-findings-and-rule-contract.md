@@ -80,6 +80,8 @@ public sealed record RuleDescriptor(
 | XP009 | `expectation-changed` | Expected value changed | review | info | no | testChanges, changedFiles |
 | XP010 | `pipeline-weakened` | Test pipeline weakened | pipeline | warn | no | changedFiles |
 
+**Reserved, not in `RuleCatalog`:** XP011 `mutants-survived` (Spec 068, optional, built by demand). It adds the input `mutations` (§6.2, §7) and the evidence source `mutation` (§4.4) when built. No other rule takes the ID.
+
 Titles are sentence case, no final period, at most 60 characters. The catalog tests (§10) check the formats, uniqueness, ID order, and that no rule defaults to `off`.
 
 Pre-spec §11.1 sets the defaults: weakening findings warn, and teams opt in to block. Each rule's own spec may change its row here.
@@ -184,7 +186,7 @@ Two different things, kept apart:
 - XP003 `medium` findings: ceiling `info` (Spec 030 §5).
 - XP010 `testFilterChanged` findings (`medium`): ceiling `info`; a changed filter may run more tests or fewer (Spec 086 §5.5).
 
-A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message.
+A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message. The one planned exception is XP011 (Spec 068 §7.6, optional, unbuilt): its signal, mutants that survive, can come from production code alone, so it gets `medium` and ceiling `info` when code in the mutation reports changed.
 
 ## 5. Finding ID
 
