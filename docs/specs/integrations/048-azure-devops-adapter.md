@@ -242,7 +242,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers this client (whichever 
 - Azure DevOps Server: the URL join is unit-tested, nothing is recorded (Spec 010 §4). `api-version=7.1` needs Server 2022.1 or later; an older server answers 400 and the lookup fails with XPD021.
 - Builds of GitHub, Bitbucket or other external repos beyond reading their context: no lookups, comments or history (§9).
 - Classic (designer) build pipelines and classic release pipelines: not recorded. Spec 043 writes YAML pipelines only.
-- The Test Results API for backfill (Spec 053) and the attempt store (Spec 082).
+- The Test Results API for backfill (Spec 053). The attempt store (Spec 082) is GitHub-only for now (its O1).
 
 ## 14. Decisions
 

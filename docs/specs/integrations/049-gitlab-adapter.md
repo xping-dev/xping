@@ -260,7 +260,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 ### Out of scope
 
 - The note client (Spec 035), Code Quality and the log section (Spec 036), the history remote and the writer credential (Spec 026), the writer credential's form (Spec 010), the component (Spec 057). The read credential's GitLab rule is this spec's (§6).
-- Backfill from pipeline test reports (Spec 054) and the attempt store (Spec 082).
+- Backfill from pipeline test reports (Spec 054). The attempt store (Spec 082) is GitHub-only for now (its O1).
 - `external_pull_request_event` pipelines (GitLab CI for a GitHub repo): `Other`, no recording.
 - Self-managed versions older than the oldest one still getting security fixes.
 

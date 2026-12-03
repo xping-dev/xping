@@ -2099,7 +2099,7 @@ Remove the cold start: import past default-branch results from the CI provider (
 ### Scope
 - In: iterate past default-branch runs from a backfill source, import results, build run files (slim projection, Spec 006) with `backfilled: true`, write idempotently in batches through `AppendRunsAsync` (one commit and push per batch, Spec 026 §6.2); backfill before the first `compact` where possible, since later it folds as late runs (Spec 006 §7.3), rate limiting, resume.
 - Out: per-provider sources (Specs 053–055).
-- Detailed spec: [`integrations/052-backfill-core.md`](integrations/052-backfill-core.md). `BackfillPipeline` in `Xping.Cli/Backfill`; `IBackfillSource` (runs, then jobs, then a fetch of result files into a folder) and `BackfillArchive` (safe zip and gzip extraction, shared with Spec 082) in `Xping.Providers.Abstractions/Backfill`, built by `ICiProviderAdapter.CreateBackfillSource`. A manual default-branch job behind `record`'s gate, then `compact` in the same job. A run is skipped when any run file of its commit and run id is in history, so a rerun adds nothing, resume is "run it again" (no state file), and a GitLab or Azure DevOps fan-in is never doubled. A run is written whole (one commit) or not at all; batches of 100 runs. Range: `--since` (default `history.retainDays`) to now − 24 h, never before `prunedBefore`. JUnit and TRX get FQN keys and the environment the source rebuilt from the API (never the backfill machine's host); a key the API can't fully rebuild is written and counted. No change files (Spec 083). Sources follow no redirects; whether they may fetch from blob storage stays open (Spec 051 O1). New XPD079 `BackfillUnavailable` (error, exit 2), XPD080 `RunsNotBackfilled`, XPD081 `BackfillStopped`, XPD083 `BackfillKeyApproximate` (warnings), XPD082 `BackfillIntoCompactedHistory` (info). No new exit code. Updates Specs 005 §10, §14, §15, 006 §5.4, §16, 008 header, §1, §5, §6, §8, §10, §12, 040 §7.1, §7.2, §11.2, §12, §13, §14, 041 §11.2, 043 §17, 083 §13.
+- Detailed spec: [`integrations/052-backfill-core.md`](integrations/052-backfill-core.md). `BackfillPipeline` in `Xping.Cli/Backfill`; `IBackfillSource` (runs, then jobs, then a fetch of result files into a folder) and `BackfillArchive` (safe zip and gzip extraction) in `Xping.Providers.Abstractions/Backfill`, built by `ICiProviderAdapter.CreateBackfillSource`. A manual default-branch job behind `record`'s gate, then `compact` in the same job. A run is skipped when any run file of its commit and run id is in history, so a rerun adds nothing, resume is "run it again" (no state file), and a GitLab or Azure DevOps fan-in is never doubled. A run is written whole (one commit) or not at all; batches of 100 runs. Range: `--since` (default `history.retainDays`) to now − 24 h, never before `prunedBefore`. JUnit and TRX get FQN keys and the environment the source rebuilt from the API (never the backfill machine's host); a key the API can't fully rebuild is written and counted. No change files (Spec 083). Sources follow no redirects; whether they may fetch from blob storage stays open (Spec 051 O1). New XPD079 `BackfillUnavailable` (error, exit 2), XPD080 `RunsNotBackfilled`, XPD081 `BackfillStopped`, XPD083 `BackfillKeyApproximate` (warnings), XPD082 `BackfillIntoCompactedHistory` (info). No new exit code. Updates Specs 005 §10, §14, §15, 006 §5.4, §16, 008 header, §1, §5, §6, §8, §10, §12, 040 §7.1, §7.2, §11.2, §12, §13, §14, 041 §11.2, 043 §17, 083 §13.
 
 ### Dependencies
 001, 005, 006, 008, 022, 023, 024, 026, 040, 041.
@@ -2272,22 +2272,23 @@ Keep evidence across "Re-run failed jobs" in the CI UI, which `xping capture` ca
 
 ### Scope
 - In: after `capture` or `check`, save the attempt's sessions (Xping's own format) keyed by provider, run id, attempt and job. On a later attempt, load the earlier attempts of the same run and the **same commit** only.
-- In: GitHub via workflow artifacts (`actions: read`); GitLab via the retried job's artifacts; Azure DevOps via the Test Results API per attempt.
-- In: treat loaded files as untrusted: size limits, schema validation. Files are picked by the artifact's key from the provider API. Attempts match on `(provider, repository, runId, commitSha)` plus the environment's job identity (`job.name`, `job.matrixLeg`); provider job ids change per attempt and are not used. A file whose `run` block disagrees with its key is dropped.
-- Out: history (default branch only); fork-safe commenting (Spec 051), though both may share one artifact.
+- In: GitHub via workflow artifacts, downloaded by GitHub's action (Spec 082 §3). ~~GitLab via the retried job's artifacts; Azure DevOps via the Test Results API per attempt~~: deferred, Spec 082 O1.
+- In: treat loaded files as untrusted: size limits, schema validation. ~~Files are picked by the artifact's key from the provider API.~~ Attempts match on `(provider, repository, runId, commitSha)` plus the environment's job identity (`job.name`, `job.matrixLeg`); provider job ids change per attempt and are not used. ~~A file whose `run` block disagrees with its key is dropped.~~ (Spec 082 §14: no key is trusted; each session's `run` is checked against the context.)
+- Out: history (default branch only); fork-safe commenting (Spec 051)~~, though both may share one artifact~~ (Spec 082 §14: not shared).
+- Detailed spec: [`integrations/082-attempt-store.md`](integrations/082-attempt-store.md). GitHub only. **Xping downloads nothing:** the store is the run's own artifacts. The test job uploads `.xping/capture/` as `xping-results-<job>-<leg index>-<attempt>` (no `overwrite`), and `check` and `record` download every attempt with `actions/download-artifact` (`pattern: xping-results-*`, `merge-multiple: true`), so Spec 055 O1 doesn't apply; the history ref can't hold PR attempts (Q7). Content decides, never the name: `AttemptAdmission` in `Xping.Evidence`, before selection, keeps a session file's lower `runAttempt` when its `run` has this run's provider and run id and names no other repository or commit; it drops later attempts, other commits and, in a re-run, sessions naming no attempt (XPD084). Spec 023 and XP005's `ciRerun` need no change; `record` still writes its own attempt only. Not shared with Spec 051's artifact. GitLab and Azure DevOps read the latest attempt only (open point O1: sessions need a job attempt first; GitLab has no CI-native route to a retried job's artifacts). New XPD084 `AttemptSessionsDropped` (warning), XPD085 `NoEarlierAttemptRead` (info, `check` in attempt 2+). No new exit code. Updates Specs 008 §3.1, §8, §9, 022 §5, §7.1, §8, 043 §7.2, §7.7, §14.2, §15, §17, 047, 048 §13, 049 §13, 051, 052, 055 (O2 settled), 080 §6.2, §6.3.
 
 ### Dependencies
-001, 008, 047–049, 080.
+001, 008, 022, 023, 032, 038, 043, 047, 080.
 
 ### Architectural decisions
 - Share the artifact with Spec 051's two-stage flow, or keep them separate.
 - Build GitHub first; split per provider if the work grows.
 
 ### Complexity
-L
+S (was L: no provider IO)
 
 ### Acceptance Criteria
-- Recorded API responses per provider: attempt 2 loads attempt 1's failure, and XP005 gets both.
+- Recorded artifact folders of a GitHub re-run (Spec 082 §10): attempt 2's `check` reads attempt 1's failure, and XP005 gets both.
 - Attempts from another commit are ignored.
 
 ### Risks
