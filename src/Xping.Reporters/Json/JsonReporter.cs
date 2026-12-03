@@ -35,11 +35,12 @@ public sealed class JsonReporter : IReporter
     }
 
     /// <summary>A reporter that writes to a file, replacing it.</summary>
-    /// <param name="path">The <c>--output</c> path, as given.</param>
+    /// <param name="path">The <c>--output</c> path, as given. An empty one is reported as unwritable when written.</param>
     /// <returns>The reporter.</returns>
     public static JsonReporter ToFile(string path)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        // Not ThrowIfNullOrEmpty: `--output ""` is the user's mistake, so it becomes XPD046 (§11), not exit 70.
+        ArgumentNullException.ThrowIfNull(path);
         return new JsonReporter(null, path);
     }
 

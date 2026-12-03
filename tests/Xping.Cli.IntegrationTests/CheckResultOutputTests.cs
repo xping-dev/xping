@@ -269,6 +269,20 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyOutputIsReportedAsUnwritable()
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+
+        var (exitCode, output, error) = RunInProcess(
+            new StubWorkspace(_repo.Path), null, "check", "--format", "json", "--output", "");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Empty(output);
+        Assert.Contains("cannot write", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("internal error", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnUnwritableOutputIsReported()
     {
         _repo.Write(".xping.yml", InvalidConfig);
