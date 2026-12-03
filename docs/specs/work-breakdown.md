@@ -1440,7 +1440,7 @@ Show results on the CI run or MR page without a write token, so they are visible
 ### Architectural decisions
 - Map Xping policy levels to Code Quality severities (block → `critical`, warn → `minor`, info → `info`).
 - A finding without a location (XP005 on a JUnit test without a source file) is left out of the Code Quality report; the log and the comment show it. Spec 032 already points XP005 at the test's change when it can; the reporter reads only the result.
-- GitLab's widget needs a report on the target branch: `record` writes `[]` there (Spec 040), and Spec 057 declares the artifact with `when: always`.
+- GitLab's widget needs a report on the target branch: `record` writes `[]` there (Spec 040), and `init`'s `xping-check` and `xping-record` jobs declare the artifact with `when: always` (Spec 043 §7.3; Spec 057 installs only).
 
 ### Complexity
 M
@@ -2222,14 +2222,12 @@ Separate repo and release cadence.
 The install path for GitLab users.
 
 ### Scope
-- In: finalize `followups/gitlab-component/` into a gitlab.com project; three components; pinned image digest.
-- In: an install job that hands the verified binary to a job on another image, so `init`'s `xping-test` job can run `xping capture` on the team's toolchain image (Spec 043 §7.3); it follows Spec 056 §4's install contract with a verifier from a pinned image or a pinned, checksummed download (neither `gh` nor cosign is on GitLab images), binds the same identity, tag and hosted-runner check (Spec 056 §11), and downloads from github.com, so Spec 056 O1 applies. `compact.yml`'s rule also requires `$XPING_COMPACT == "1"`, set by the pipeline schedule, so a team's other schedules don't run it.
-- In: `compact.yml` (Spec 041 §7): run on scheduled and manual (`web`, `api`, `trigger`) default-branch pipelines, declare the environment the writer credential is scoped to (shared with `record`), and pass it as `XPING_HISTORY_TOKEN`.
-- In: the `check` and `record` components declare `artifacts:reports:codequality: xping-code-quality.json` with `artifacts:when: always` (Spec 036 §6.4: a blocked check exits 1, and `record`'s empty report is the MR widget's base), and post an MR comment only when a token input is set.
+- In: finalize `followups/gitlab-component/` into the gitlab.com project `xping-dev/xping-ci`: one install-only Catalog component, `install`, following Spec 056 §4's install contract. Its `xping-install` job downloads and verifies the release and hands the binary to `init`'s jobs as an artifact, so `xping-test` can run `xping capture` on the team's toolchain image (Spec 043 §7.3). No run modes and no image for the commands: the skeleton's `check`, `record` and `compact` components go, and their rules (`$XPING_COMPACT`, manual runs), environments, tokens and Code Quality artifacts (`when: always`, Spec 036 §6.4) are `init`'s jobs.
 - Out: `artifacts:reports:sarif`. SARIF on GitLab is Ultimate-only and ingested only from a succeeded job; Spec 037 §10 documents a separate job.
+- Detailed spec: [`integrations/057-gitlab-component.md`](integrations/057-gitlab-component.md). **Phase 1 is blocked on Spec 056's O1** (the install job reaches github.com, GitHub's asset storage, Sigstore's TUF CDN, and downloads a pinned `gh`). Inputs `version` (regex-checked by GitLab), `platform` (`linux-x64`, `linux-arm64`), `stage` (`.pre`); interpolated, not passed as variables. Job on a digest-pinned `buildpack-deps:bookworm-curl`, `GIT_STRATEGY: none`, `inherit: default: [tags]`, no cache, artifact `.xping/bin/xping` plus a dotenv `XPING_SHA256`, for 1 day. Verifier: a pinned, checksummed `gh` running `gh attestation verify --bundle` with Spec 056's exact flags (identity, tag, `--deny-self-hosted-runners`), no GitHub token and no API call; cosign can't check the runner environment. `release.yml` publishes the provenance bundle as `xping-<version>.intoto.jsonl`. Consuming jobs `needs: [xping-install]`, copy the binary to a fresh folder, check it against the install job's dotenv `XPING_SHA256`, and put that folder on `PATH`. Versions `X.Y.Z` independent of the CLI, pinned by SHA; tests in the project itself with child pipelines per platform and tamper cases. Self-managed: mirror, or `include: remote:` with `integrity:`. No new diagnostic, exit code or CLI change. Open points: O1 = Spec 056 O1; O2 project path. Updates Specs 036, 039, 041, 043 §7.3, 056 §11 and the migration plan's Phase 5 rows.
 
 ### Dependencies
-038, 040, 041, 049.
+056 (install contract); the first release tag with the bundle file for the smoke test. Spec 043 consumes it.
 
 ### Complexity
 S

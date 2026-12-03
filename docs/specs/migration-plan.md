@@ -319,13 +319,13 @@ Drafts under `docs/specs/followups/` (index: `followups/README.md`):
 | `nuget-deprecation.md` | Deprecation of `Xping.Cli` 1.0.0-rc.1…rc.8: reason Legacy, alternative 2.0.0-alpha.1, a 495-character message. Not unlisted (Q4). |
 | `sdk-on-xping-session.md` | The steps: a public writer API in `Xping.Session` with API-compat checks, then sdk-dotnet replaces its model/store copies with the package. Risks included. |
 | `action/`: skeleton for `xping-dev/action` (repo not created yet) | Composite `action.yml` at the root, `command: check \| record \| compact`, exact `version`. It downloads the release binary for the runner, checks it against `SHA256SUMS`, runs `gh attestation verify --signer-workflow` and then the CLI. Inputs reach the scripts only through env. A smoke workflow covers 4 OSes. Scripts are shellcheck-clean, the workflow actionlint-clean. Superseded by Spec 056: install only, attestation bound to the tag. |
-| `gitlab-component/`: skeleton for a gitlab.com Catalog project | Three components (`check`, `record`, `compact`; GitLab rules cannot branch on an input), each running the pinned image. Self-test and Catalog release in `.gitlab-ci.yml`. YAML parses. Not linted with GitLab's CI lint (needs a gitlab.com project). |
+| `gitlab-component/`: skeleton for a gitlab.com Catalog project | Three components (`check`, `record`, `compact`; GitLab rules cannot branch on an input), each running the pinned image. Self-test and Catalog release in `.gitlab-ci.yml`. YAML parses. Not linted with GitLab's CI lint (needs a gitlab.com project). Superseded by Spec 057: one install-only component whose job hands a verified binary to the other jobs. |
 
 | Deviation | Why |
 |---|---|
 | The docs site moves to `xping-dev/docs`, not into this repo's `docs/` | Q6. This repo keeps specs and the reference pages generated next to the code. |
 | The SDK docs are not copied yet | `feat/docs-overhaul` (15 commits) is unmerged in sdk-dotnet. Merge it there first, then move the pages (§8, step 2). |
-| GitLab ships three components, not one with `command` | GitLab `rules:` cannot test an input value, and each command needs different rules. |
+| GitLab ships three components, not one with `command` | GitLab `rules:` cannot test an input value, and each command needs different rules. Superseded by Spec 057: one `install` component; the commands are `init`'s jobs (Spec 043 §7.3). |
 | The action verifies provenance with `gh attestation verify`, not cosign | `gh` is preinstalled on GitHub runners and verifies the same Sigstore-backed attestation, with no extra download. cosign bundles stay available for users (`docs/reference/verifying-releases.md`). |
 
 ## 8. docs.xping.io switch steps
