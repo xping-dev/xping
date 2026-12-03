@@ -880,7 +880,7 @@ Use Xping SDK sessions as the richest input in CI and as the only input for `--l
 ### Scope
 - In: `--results` accepts `.xping/sessions` files and directories; discovery of the local store from the repo root; selection of the sessions belonging to the current run (by time window or tag); the SDK's exact case ID, when present, is used as is (Q13).
 - Out: SDK changes (Spec 061).
-- Starting point: `Xping.Session/Store`, `LocalSessionStoreFactory`, the `IEvidenceImporter` contract (Spec 001).
+- Starting point: `Xping.Session/Store`, `LocalSessionStore.StoreVariable` (Spec 060), the `IEvidenceImporter` contract (Spec 001).
 - Detailed spec: [`core/022-sdk-session-input.md`](core/022-sdk-session-input.md). `SessionImporter` reads one session v1 file, plain or gzipped (recognized by top-level `schemaVersion` and `sessionId`); no pilot reader. Everything stored is kept as written: identity keys, the producer's case ID, fingerprints, signatures and the file's `sessionId`; no case resolution or fingerprint lookup runs again. Stamping as Spec 008 §9 (the file's environment wins). The store is found at `XPING_LOCAL_STORE`, else `<repo root>/.xping/sessions`, else the SDK's profile fallback, never created; the nearest `.git` now beats a nested solution file, so the SDK and the CLI agree on the root. Selection reads each file's own `run` before stamping. CI: only sessions whose `run` (provider, run id) matches the context (the "tag"), attempt at most the context's, a later attempt superseding an earlier one only for the same environment key and project (the file's attempt is kept); other jobs of the run are read, kept apart by their own environment; others give one XPD034; when nothing matches, run-less sessions are read by the local rule with an XPD035 warning. Local: the latest run is the sessions chained to the newest by at most a 2-minute gap (order-independent), newest session per (assembly, target). A store directory in `--results` goes through selection; a file is read as is. Unreadable store files are an XPD033 warning, not an error. New codes XPD033, XPD034, XPD035.
 
 ### Dependencies
@@ -995,7 +995,7 @@ Turn history runs into per-test, per-environment baselines and attach a confiden
 - In: retries (Q16): the flakiness measure is the **first-attempt failure rate**, computed as (flaky + fail) / runs from Spec 006's counters (no separate first-attempt counter); main-is-broken is the final-failure rate. Duration baselines use `pass` samples only (a `flaky` run's duration is its retry's, as Spec 024), so a timed-out attempt doesn't stretch them.
 - In: combining the cases of a parameterized test within one environment and target: counters summed, confidence from the largest case's runs, durations from the slowest case. Environments and targets are never combined.
 - In: the shared history evidence kinds `failureHistory`, `recentFailures` and `durationBaseline` (data keys and text), so XP002, XP003 and XP005 word history the same way.
-- Out: IO (Specs 026, 041); rule wording and which environment a rule cites (Specs 029, 030, 032); `EvidenceLevelResolver` and the Triage engine (Spec 060).
+- Out: IO (Specs 026, 041); rule wording and which environment a rule cites (Specs 029, 030, 032); `EvidenceLevelResolver` and the Triage engine (Spec 060, which deletes them).
 - Starting point: `Xping.Core/Statistics` (Wilson, quantiles, robust dispersion).
 - Detailed spec: [`core/025-baseline-statistics.md`](core/025-baseline-statistics.md). `BaselineStatistics` in `Xping.Core/Statistics/Baselines` gives lifetime and window failure stats (first-attempt, final and recovery rates with Wilson 95 % intervals), the failure-free streak, trailing final failures, durations (R-7 quantiles, dispersion, floor of 5 samples) and signature matches. Confidence: below 5 runs or samples nothing is cited; counts and rates `low` 5–29, `medium` 30–99, `high` ≥ 100; p50/p95 by passing samples 5–19/20–49/≥ 50; p99 5–49/50–89/≥ 90. A finding takes its weakest cited confidence. Every function reads hostile baselines without throwing or producing NaN.
 
@@ -2306,14 +2306,18 @@ Provider-specific IO, a follow-up after `capture`, not needed for the core verdi
 
 Folded into [Spec 008](foundations/008-provider-context.md) as its phase 2 (2026-12-01). Spec 008 rewrites the same detectors into `ProviderContext` readers, so moving them first and rewriting them after would touch the code twice. The number is not reused.
 
-## Spec 060: Repurpose the Triage Engine for XP005
+## Spec 060: Retire the Pilot Triage Engine
+
+Renamed from "Repurpose the Triage Engine for XP005" (2026-12-03): XP005 uses nothing from it (Spec 032 §16), so nothing is repurposed. The number is not reused.
 
 ### Purpose
 Delete `Xping.Core/Triage` (old local flaky engine), now that XP005 doesn't use it, and anything only it uses.
 
 ### Scope
 - In: Spec 032 builds XP005 fresh on Spec 023's assembled run and Spec 025's statistics and uses nothing from `Triage` (Spec 032 §16). So the default is "delete all": providers, indexes, windows, model, `LatestRunAnalyzer`, the `Repro` command (Spec 081 leaves it here), and `EvidenceLevelResolver` (Spec 025 §10). Keep only code another spec uses; check each statistics helper (`Xping.Core/Statistics`) for a user outside `Triage` and delete the rest. Remove the `CA1812` suppression and the remarks that name the pilot's providers.
+- In: the local store's reads (`ReadRecent`, `ReadEach`) and the purged `where`/`clear` commands' `Summarize` and `Delete`, with `ReportWindow` and the CLI's `LocalSessionStoreFactory`: their only callers were `Triage` and the purged commands.
 - Out: XP005 rule itself (Spec 032), its determinism test (Spec 032 §14, through Spec 004's harness).
+- Detailed spec: [`migration/060-retire-triage-engine.md`](migration/060-retire-triage-engine.md). Delete all of `Xping.Core/Triage` (8.3k lines, 413 test methods) and its DI registration. Statistics: keep `WilsonInterval` (minus `DifferenceBoundNearestZero`), `Quantile.Interpolated` and `RobustDispersion`, Spec 025's users, with remarks reworded; delete Benjamini–Hochberg, Brunner–Munzel, Hodges–Lehmann, Fisher, Kendall, Cochran–Armitage, `TrendPoint`, `NormalTail`, `ImpactScorer`, `EvidenceLevelResolver`. Store: delete the four read/delete paths, their result types and `SessionAssemblies`' filters; retention unchanged (`ReportWindow.DefaultRuns` becomes an internal retention constant). `XPING_LOCAL_STORE` moves to `LocalSessionStore.StoreVariable`. Store tests observe writes through a test-only `StoredSessions` reader. Two phases: engine, store.
 
 ### Dependencies
 025, 032 (written).

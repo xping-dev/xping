@@ -268,7 +268,7 @@ Only programming errors throw: `null` arguments, an empty or mixed list, or a du
 | Parameterized tests | Cases combined within one environment and target: counters summed, confidence from the largest case, durations from the slowest case (§6.1). |
 | Environments and targets | Never combined (§6.2). |
 | Shared evidence kinds | `failureHistory`, `recentFailures`, `durationBaseline` owned here (§8). Rule-specific kinds stay in rule specs. |
-| `EvidenceLevelResolver` | Not reused. Its bands (8 and 15 sessions) and the reporting floor belong to the pilot's Triage engine; Spec 060 deletes or moves it with the rest. |
+| `EvidenceLevelResolver` | Not reused. Its bands (8 and 15 sessions) and the reporting floor belong to the pilot's Triage engine; Spec 060 deletes it with the rest. |
 | Where | `Xping.Core/Statistics/Baselines`, public (rules may live outside Core). The existing internal helpers (`WilsonInterval`, `Quantile`, `RobustDispersion`) stay internal. |
 
 ## 11. Tests
@@ -330,7 +330,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ## 14. Conflicts found while writing this spec
 
 - **The breakdown's acceptance criterion** `fold(fold(S, A), B) = fold(S, A ∪ B)` belongs to Spec 006, which owns the fold (§13 there) and already tests it. Replaced in the breakdown with this spec's criteria.
-- **The breakdown listed `EvidenceLevelResolver` as a starting point.** It depends on the Triage engine's index and the pilot's session bands; not reused (§10). Spec 060 decides its fate.
+- **The breakdown listed `EvidenceLevelResolver` as a starting point.** It depends on the Triage engine's index and the pilot's session bands; not reused (§10). Spec 060 deletes it.
 - **"Durations from passing attempts only"** (Q16) didn't say whether a `flaky` run's passing retry counts. It doesn't, matching Spec 024 §9.1 (§5.3).
 - **Spec 029's acceptance criterion** said "p99 236 ms over 412 runs", but the p99 comes from the window, and verdicts must say which part they use. It now reads "p99 236 ms over the last 100 of 412 runs". The pre-spec's worked example keeps its short form.
 - **Spec 007's goldens** cite `durationBaseline` and `failureHistory` with no owner for their data keys. They are this spec's (§8); Spec 007 points here. Problem 1's `historyConfidence` is `{ high, 100 }`, not the 412 lifetime runs: a quantile's sample is the passing window samples (§7). Spec 007's row says so.

@@ -384,7 +384,7 @@ The mixed-solution case (§6: an MSTest and an xUnit project in one run, each fa
 
 - Starting processes, timeouts, caps, choosing the failed tests, `summary.json`, moving in-place result files aside (Spec 080).
 - CI-level re-runs (Spec 082).
-- The local `Repro` command in `Xping.Core/Triage` (Spec 060 decides whether it stays).
+- The local `Repro` model in `Xping.Core/Triage` (Spec 060 deletes it).
 - Builders for pytest, Maven, Gradle, jest, vitest (Specs 072–074, §9); TUnit and other .NET frameworks (by demand).
 
 ## 17. Implementation phases
