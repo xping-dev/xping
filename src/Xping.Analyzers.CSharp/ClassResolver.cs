@@ -8,10 +8,6 @@ namespace Xping.Analyzers.CSharp;
 /// approximated, and lists the concrete classes each test runs on. When a base can't be resolved
 /// for sure it is not followed: a missing entry costs a key, a wrong one mixes histories.
 /// </summary>
-/// <remarks>
-/// TODO(spec): Spec 012 phase 3 — step 4 (<c>global using</c> namespaces across the scanned files)
-/// and the identity scan that feeds every test file's classes in at once.
-/// </remarks>
 internal sealed class ClassResolver
 {
     private readonly Dictionary<string, List<ClassNode>> _byKey = new(StringComparer.Ordinal);
@@ -19,9 +15,16 @@ internal sealed class ClassResolver
     private readonly List<ClassNode> _nodes = [];
     private readonly Dictionary<ClassNode, ClassNode?> _bases = [];
 
+    // Every class that could run a test, under each class on its base chain (itself included):
+    // built once, so a test looks only at the classes that derive from its own.
+    private Dictionary<ClassNode, List<ClassNode>>? _descendants;
+
     // Every namespace a scanned file declares, with its outer namespaces: what a relative `using`
     // namespace can bind to.
     private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
+
+    // §7.3 step 4: the namespaces of `global using` directives across the scanned files.
+    private readonly List<string> _globalUsings;
 
     private readonly bool _nearOnly;
 
@@ -32,10 +35,12 @@ internal sealed class ClassResolver
     /// innermost enclosing namespace (§8.1): the facts analyzer sees one file, and a later step
     /// could have a nearer candidate in a file it doesn't see.
     /// </param>
-    public ClassResolver(IEnumerable<ClassModel> classes, bool nearOnly = false)
+    /// <param name="globalUsings">The namespaces of every scanned file's <c>global using</c> directives (step 4).</param>
+    public ClassResolver(IEnumerable<ClassModel> classes, bool nearOnly = false, IEnumerable<TypeName>? globalUsings = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         _nearOnly = nearOnly;
+        _globalUsings = [.. (globalUsings ?? []).Select(u => u.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         // Partial parts with the same full name are one class; two non-partial declarations are
         // two classes (two test projects can have both, §7.1).
@@ -78,18 +83,55 @@ internal sealed class ClassResolver
     public IReadOnlyList<string> RunsOn(DiscoveredTest test)
     {
         ArgumentNullException.ThrowIfNull(test);
+        return RunsOn(test.DeclaringClass, test.MethodName, test.Framework);
+    }
 
-        ClassNode declaring = _nodeOf[test.DeclaringClass];
-        Framework framework = TestAttributes.Frameworks.First(f => string.Equals(f.Name, test.Framework, StringComparison.Ordinal));
+    /// <summary>The concrete classes a test runs on (§7.2).</summary>
+    /// <param name="declaringClass">The class model the test is declared in; one this resolver holds.</param>
+    /// <param name="method">The test method's name.</param>
+    /// <param name="framework">The test's framework (§4.3).</param>
+    /// <returns>The classes' full names, ordinal.</returns>
+    public IReadOnlyList<string> RunsOn(ClassModel declaringClass, string method, string framework)
+    {
+        ArgumentNullException.ThrowIfNull(declaringClass);
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(framework);
+
+        ClassNode declaring = _nodeOf[declaringClass];
+        Framework rules = TestAttributes.Frameworks.First(f => string.Equals(f.Name, framework, StringComparison.Ordinal));
 
         SortedSet<string> classes = new(StringComparer.Ordinal);
-        foreach (ClassNode node in _nodes.Where(n => IsConcrete(n, framework)))
+        if (Descendants().TryGetValue(declaring, out List<ClassNode>? candidates))
         {
-            if (Inherits(node, declaring, test.MethodName))
-                classes.Add(node.FullName);
+            foreach (ClassNode node in candidates)
+            {
+                if (IsConcrete(node, rules) && Inherits(node, declaring, method))
+                    classes.Add(node.FullName);
+            }
         }
 
         return [.. classes];
+    }
+
+    private Dictionary<ClassNode, List<ClassNode>> Descendants()
+    {
+        if (_descendants is not null)
+            return _descendants;
+
+        Dictionary<ClassNode, List<ClassNode>> descendants = [];
+        foreach (ClassNode node in _nodes.Where(n => !n.IsBlocker && !n.IsNonClass && !n.Parts.Any(p => p.IsAbstract)))
+        {
+            HashSet<ClassNode> seen = [];
+            for (ClassNode? current = node; current is not null && seen.Add(current); current = BaseOf(current))
+            {
+                if (!descendants.TryGetValue(current, out List<ClassNode>? list))
+                    descendants[current] = list = [];
+                list.Add(node);
+            }
+        }
+
+        _descendants = descendants;
+        return descendants;
     }
 
     private static bool IsConcrete(ClassNode node, Framework framework) =>
@@ -198,7 +240,8 @@ internal sealed class ClassResolver
 
     // 2. Each enclosing namespace from `level` outwards, innermost first; a dotted declaration is
     //    nested ones with its usings on the innermost. 3. The global namespace, then the file's
-    //    aliases, then its using namespaces. Level -1 is the file itself. Without `ownUsings` the
+    //    aliases, then its using namespaces. 4. Global using namespaces. Level -1 is the file
+    //    itself. Without `ownUsings` the
     //    directives written at `level` are skipped: C# resolves an alias's target without the
     //    directives beside it.
     private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> NamespaceSteps(
@@ -227,6 +270,10 @@ internal sealed class ClassResolver
         {
             yield return Alias(scope, -1, name);
             yield return (Using(scope, -1, scope.FileUsings, key), false);
+
+            // 4. `global using` namespaces from any scanned file. They sit beside the file's own
+            //    top-level directives in C#, so a top-level alias's target skips them too.
+            yield return ([.. _globalUsings.SelectMany(u => Find(u + "." + key)).Distinct()], false);
         }
     }
 

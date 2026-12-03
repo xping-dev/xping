@@ -34,7 +34,7 @@ public static class CSharpTestDiscovery
             // A recovered tree can put a method in the wrong class; its class names still block
             // a lookup that would otherwise look unique (§7.3).
             Walk blockers = new(path, parsed.First, nunitSignal: false, blocker: true, cancellationToken);
-            return new FileDiscovery(path, parsed: false, [], [], blockers.Classes);
+            return new FileDiscovery(path, parsed: false, [], [], blockers.Classes, []);
         }
 
         bool nunit = parsed.Trees.Any(t => HasNUnitSignal(t, cancellationToken));
@@ -45,6 +45,7 @@ public static class CSharpTestDiscovery
         Dictionary<int, HashSet<string>> methodNames = [];
         Dictionary<int, HashSet<string>> attributes = [];
         Dictionary<int, PendingTest> tests = [];
+        SortedDictionary<string, TypeName> globalUsings = new(StringComparer.Ordinal);
         foreach (SyntaxTree tree in parsed.Trees)
         {
             Walk walk = new(path, tree, nunit, blocker: false, cancellationToken);
@@ -58,6 +59,9 @@ public static class CSharpTestDiscovery
 
             foreach (PendingTest test in walk.Tests)
                 tests.TryAdd(test.Position, test);
+
+            foreach (TypeName name in walk.GlobalUsings)
+                globalUsings.TryAdd(name.Key, name);
         }
 
         Dictionary<int, ClassModel> merged = classes.ToDictionary(
@@ -74,7 +78,8 @@ public static class CSharpTestDiscovery
             parsed: true,
             found,
             [.. found.SelectMany(t => Diagnostics(path, t))],
-            [.. merged.Values.OrderBy(c => c.Position)]);
+            [.. merged.Values.OrderBy(c => c.Position)],
+            [.. globalUsings.Values]);
     }
 
     private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)
@@ -177,8 +182,18 @@ public static class CSharpTestDiscovery
             _blocker = blocker;
             CompilationUnitSyntax root = (CompilationUnitSyntax)tree.GetRoot(cancellationToken);
             _fileUsings = Usings(root.Usings);
+            GlobalUsings = [.. root.Usings
+                .Where(u => u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)
+                    && u.Alias is null
+                    && !u.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+                .Select(u => u.NamespaceOrType is { } target ? TypeName.From(target) : null)
+                .OfType<TypeName>()];
             Members(root.Members, [], [], [], cancellationToken);
         }
+
+        // §7.3 step 4: global using namespaces apply to every file of the project, so the scan
+        // collects them across files. Always global names: they are written at the top level.
+        public List<TypeName> GlobalUsings { get; }
 
         public List<ClassModel> Classes { get; } = [];
 
@@ -508,13 +523,15 @@ public sealed class FileDiscovery
         bool parsed,
         IReadOnlyList<DiscoveredTest> tests,
         IReadOnlyList<Diagnostic> diagnostics,
-        IReadOnlyList<ClassModel> classes)
+        IReadOnlyList<ClassModel> classes,
+        IReadOnlyList<TypeName> globalUsings)
     {
         Path = path;
         Parsed = parsed;
         Tests = tests;
         Diagnostics = diagnostics;
         Classes = classes;
+        GlobalUsings = globalUsings;
     }
 
     /// <summary>The file's path, as given.</summary>
@@ -537,6 +554,9 @@ public sealed class FileDiscovery
 
     // The file's class models (§7.1); blockers when it has syntax errors (§7.3).
     internal IReadOnlyList<ClassModel> Classes { get; }
+
+    // The namespaces of the file's `global using` directives in either tree (§7.3 step 4), by key.
+    internal IReadOnlyList<TypeName> GlobalUsings { get; }
 }
 
 /// <summary>One test declaration (Spec 012 §4.1).</summary>

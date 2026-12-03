@@ -4,4 +4,8 @@
     <ProjectReference Include="..\..\src\Xping.Analyzers.CSharp\Xping.Analyzers.CSharp.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Xping.Session.Tests\Identity\IdentitySamples.cs" Link="Shared\IdentitySamples.cs" />
+  </ItemGroup>
+
 </Project>

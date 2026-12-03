@@ -198,5 +198,10 @@
       ]
     }
   ],
-  "diagnostics": []
+  "diagnostics": [
+    {
+      "code": "XPD027",
+      "message": "The identity scan left out 1 test file with syntax errors: AllSymbolsFail.cs. Their tests stay keyed by name, not fingerprint, in TRX and JUnit results."
+    }
+  ]
 }

@@ -3,16 +3,20 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Xping.Core.Changes;
+using Xping.Core.Facts;
 using Xping.Testing;
 
 namespace Xping.Analyzers.CSharp.Tests;
 
-/// <summary>The <c>samples/discovery/</c> cases (Spec 012 §11.2), one file at a time.</summary>
+/// <summary>
+/// The <c>samples/discovery/</c> cases (Spec 012 §11.2): each folder's files discovered one at a
+/// time, and its entries from one identity scan over all of them.
+/// </summary>
 public sealed class DiscoveryFixtureTests
 {
-    // TODO(spec): Spec 012 phase 3 — the cross-file folders (inheritance-cross-file,
-    // inheritance-ambiguous, same-name-two-projects, nested-generic-partial) go through the scan.
-    public static TheoryData<string> PerFileCases { get; } =
+    // §11.2's table, in its order.
+    public static TheoryData<string> Cases { get; } =
     [
         "xunit-attributes",
         "nunit-attributes",
@@ -22,6 +26,10 @@ public sealed class DiscoveryFixtureTests
         "fingerprint-literals",
         "comment-markers",
         "marker-conflicts",
+        "inheritance-cross-file",
+        "inheritance-ambiguous",
+        "same-name-two-projects",
+        "nested-generic-partial",
         "preprocessor",
         "parse-error",
     ];
@@ -29,7 +37,7 @@ public sealed class DiscoveryFixtureTests
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     [Theory]
-    [MemberData(nameof(PerFileCases))]
+    [MemberData(nameof(Cases))]
     public void EveryDiscoveryFixtureMatchesItsExpectedFile(string name)
     {
         string folder = RepositoryPaths.Combine("samples", "discovery", name);
@@ -48,25 +56,36 @@ public sealed class DiscoveryFixtureTests
     }
 
     [Fact]
-    public void EveryPerFileFolderIsListed()
+    public void EveryDiscoveryFolderTheSpecListsExists()
     {
         string root = RepositoryPaths.Combine("samples", "discovery");
         string[] folders = [.. Directory.GetDirectories(root).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
 
-        Assert.Equal([.. PerFileCases.Select(c => (string)c.Data).Order(StringComparer.Ordinal)], folders);
+        // The table in Spec 012 §11.2 names every folder in backticks in its first column.
+        string spec = File.ReadAllText(RepositoryPaths.Combine("docs", "specs", "core", "012-csharp-test-discovery.md"));
+        string table = spec[spec.IndexOf("### 11.2", StringComparison.Ordinal)..spec.IndexOf("### 11.3", StringComparison.Ordinal)];
+        string[] listed = [.. table.Split('\n')
+            .Where(l => l.StartsWith("| `", StringComparison.Ordinal))
+            .SelectMany(l => l.Split('|')[1].Split(','))
+            .Select(c => c.Trim().Trim('`'))
+            .Order(StringComparer.Ordinal)];
+
+        Assert.Equal(listed, folders);
+        Assert.Equal([.. Cases.Select(c => (string)c.Data).Order(StringComparer.Ordinal)], folders);
     }
 
     private static JsonObject Discover(string folder)
     {
         JsonArray files = [];
-        List<JsonObject> entries = [];
         JsonArray diagnostics = [];
+        List<SourceFile> sources = [.. Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories)
+            .Select(f => new SourceFile(Path.GetRelativePath(folder, f).Replace('\\', '/'), File.ReadAllText(f)))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)];
 
-        foreach (string file in Directory.GetFiles(folder, "*.cs").Order(StringComparer.Ordinal))
+        foreach (SourceFile source in sources)
         {
-            string path = Path.GetFileName(file);
-            FileDiscovery discovery = CSharpTestDiscovery.Discover(path, File.ReadAllText(file), TestContext.Current.CancellationToken);
-            ClassResolver resolver = new(discovery.Classes);
+            string path = source.Path;
+            FileDiscovery discovery = CSharpTestDiscovery.Discover(path, source.Text, TestContext.Current.CancellationToken);
 
             JsonArray tests = [];
             foreach (DiscoveredTest test in discovery.Tests)
@@ -80,17 +99,6 @@ public sealed class DiscoveryFixtureTests
                     ["fingerprint"] = test.Fingerprint,
                     ["markers"] = new JsonArray([.. test.Markers.Select(m => JsonValue.Create(m))]),
                 });
-
-                foreach (string runOn in resolver.RunsOn(test))
-                {
-                    entries.Add(new JsonObject
-                    {
-                        ["runName"] = runOn + "." + test.MethodName,
-                        ["fingerprint"] = test.Fingerprint,
-                        ["declaringName"] = test.DeclaringName,
-                        ["parameterized"] = test.Parameterized,
-                    });
-                }
             }
 
             files.Add(new JsonObject { ["path"] = path, ["parsed"] = discovery.Parsed, ["tests"] = tests });
@@ -98,17 +106,19 @@ public sealed class DiscoveryFixtureTests
                 diagnostics.Add(new JsonObject { ["code"] = d.Code, ["file"] = d.File, ["line"] = d.Line });
         }
 
-        // Ordered and distinct as the scan's entries are (§9.3).
-        List<JsonObject> ordered = [.. entries
-            .DistinctBy(e => e.ToJsonString())
-            .OrderBy(e => (string)e["runName"]!, StringComparer.Ordinal)
-            .ThenBy(e => (string)e["declaringName"]!, StringComparer.Ordinal)
-            .ThenBy(e => (string?)e["fingerprint"] ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(e => (bool)e["parameterized"]!)];
+        IdentityScan scan = new CSharpIdentityScanner().Scan(sources, TestContext.Current.CancellationToken);
+        if (TestFiles.IncompleteDiagnostic(new Dictionary<TestFileSkip, IReadOnlyList<string>>(), scan.Unparsed) is { } incomplete)
+            diagnostics.Add(new JsonObject { ["code"] = incomplete.Code, ["message"] = incomplete.Message });
 
         return new JsonObject
         {
-            ["entries"] = new JsonArray([.. ordered]),
+            ["entries"] = new JsonArray([.. scan.Entries.Select(e => new JsonObject
+            {
+                ["runName"] = e.RunName,
+                ["fingerprint"] = e.Entry.Fingerprint,
+                ["declaringName"] = e.Entry.DeclaringFullyQualifiedName,
+                ["parameterized"] = e.Entry.IsParameterized,
+            })]),
             ["files"] = files,
             ["diagnostics"] = diagnostics,
         };

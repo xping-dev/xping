@@ -1,0 +1,147 @@
+{
+  "entries": [
+    {
+      "runName": "Acme.Cross.ConcreteBase.Own",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.ConcreteBase.Own",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.ConcreteDerived.Own",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.ConcreteBase.Own",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.DerivedOne.Inherited",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.AbstractBase.Inherited",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.DerivedOne.Overridable",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.AbstractBase.Overridable",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.DerivedTwo.Inherited",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.AbstractBase.Inherited",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.Inner.ClosedDerived.GenericTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Cross.GenericBase\u00601.GenericTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.Usings.ByGlobalUsing.GlobalTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Global.GlobalBase.GlobalTest",
+      "parameterized": false
+    },
+    {
+      "runName": "Acme.Cross.Usings.ByUsing.SharedTest",
+      "fingerprint": null,
+      "declaringName": "Acme.Shared.SharedBase.SharedTest",
+      "parameterized": false
+    }
+  ],
+  "files": [
+    {
+      "path": "AbstractBase.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Cross.AbstractBase.Inherited",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Cross.AbstractBase.Overridable",
+          "line": 11,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "ByUsing.cs",
+      "parsed": true,
+      "tests": []
+    },
+    {
+      "path": "ConcreteBase.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Cross.ConcreteBase.Own",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "DerivedOne.cs",
+      "parsed": true,
+      "tests": []
+    },
+    {
+      "path": "DerivedTwo.cs",
+      "parsed": true,
+      "tests": []
+    },
+    {
+      "path": "GenericBase.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Cross.GenericBase\u00601.GenericTest",
+          "line": 7,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
+      "path": "GlobalUsings.cs",
+      "parsed": true,
+      "tests": []
+    },
+    {
+      "path": "SharedBase.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Shared.SharedBase.SharedTest",
+          "line": 8,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        },
+        {
+          "declaringName": "Acme.Global.GlobalBase.GlobalTest",
+          "line": 18,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}
