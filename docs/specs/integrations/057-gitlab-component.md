@@ -7,7 +7,7 @@ depends_on: ["056"]
 # Spec 057: GitLab CI/CD Catalog Component (`xping-dev/xping-ci`)
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-057-gitlab-cicd-catalog-component) (pre-spec §9 "Distribution", Q5). This file says exactly what to build.
-> Contract: one Catalog component, `install`, that defines a job `xping-install`. The job downloads one pinned Xping release, verifies it with the same checks as Spec 056 §4, and hands the binary to later jobs as an artifact. It runs no Xping command (§3). The install steps (§4), how other jobs use the binary (§5), the threat model (§6), the component project and its releases (§9). Code: `templates/install.yml`, `README.md` and `.gitlab-ci.yml` in `docs/specs/followups/gitlab-component/`, copied to the new public gitlab.com project `xping-dev/xping-ci` (§11). One change in this repository: `release.yml` also publishes the provenance bundle as a release file (§4.1).
+> Contract: one Catalog component, `install`, that defines a job `xping-install`. The job downloads one pinned Xping release, verifies it with the same checks as Spec 056 §4, and hands the binary to later jobs as an artifact. It runs no Xping command (§3). The install steps (§4), how other jobs use the binary (§5), the threat model (§6), the component project and its releases (§9). Code: `templates/install.yml`, `README.md`, `.gitlab-ci.yml`, `tests/`, `LICENSE.md` and `SECURITY.md` in `docs/specs/followups/gitlab-component/`, whose `check.yml`, `record.yml` and `compact.yml` are deleted (§11), copied to the new public gitlab.com project `xping-dev/xping-ci` (§11). One change in this repository: `release.yml` also publishes the provenance bundle as a release file (§4.1).
 > No new diagnostic, exit code, config key, package or public schema. The CLI is not changed. The job's own failures are failed jobs with a last log line (§7), never Xping exit codes: the CLI never ran.
 >
 > **Spec 056's open point O1 applies here as well and blocks phase 1.** The install job reaches `github.com`, GitHub's release-asset storage and Sigstore's trust-root CDN. On GitLab none of these hosts is the CI provider. It also downloads a pinned `gh` from `github.com/cli/cli`, the "pinned verification tool" that Spec 056 O1's recommended wording already covers. The host list is in §13. AGENTS.md is unchanged.
@@ -56,20 +56,34 @@ Downloading and verifying at run time needs neither. Any component version insta
 
 There is no other input. There is no checksum override, no switch to skip verification, no alternative URL, mirror or image, and no token. Spec 056 §3.2 gives the reasons. The release and the provenance bundle are public files, so the install needs no GitHub token (§4.2), and a GitLab user never has to create one.
 
-**Inputs are interpolated into the script directly**, after GitLab has checked them against `regex` and `options`. A value that passes can only contain `[0-9A-Za-z.-]`. Each is interpolated exactly once, single-quoted, on its own line at the top of the script (`VERSION='$[[ inputs.version ]]'`, `PLATFORM='$[[ inputs.platform ]]'`), and used only through the shell variable after that, so even a value that got past GitLab's check stays one string until step 1 rejects it. They are not passed through job `variables:`, because a project, group or pipeline variable with the same name takes precedence over a job's YAML variable. That would let anyone who can set such a variable pick a different version without editing the YAML. The script checks both values again before using them (§4.3 step 1).
+**Inputs are interpolated into the script directly**, after GitLab has checked them against `regex` and `options`. A value that passes can only contain `[0-9A-Za-z.-]`. Each is interpolated exactly once, at the top of the script, as the body of a quoted heredoc, and used only through the shell variable after that:
+
+```sh
+VERSION=$(cat <<'XPING_INPUT'
+$[[ inputs.version ]]
+XPING_INPUT
+)
+```
+
+The shell expands nothing inside a quoted heredoc, so quotes, `;` or `$(` in a value stay text, and step 1 rejects them. A single-quoted assignment would not hold: a value with `'` closes the quote. GitLab's check stops such values first; the heredoc covers paths that skip it (an `include: remote:` copy on an instance without input validation, §10's harness). A value with a line break could end the heredoc early, so step 1 also rejects any `VERSION` or `PLATFORM` that spans more than one line, and the regex forbids line breaks anyway. They are not passed through job `variables:`, because a project, group or pipeline variable with the same name takes precedence over a job's YAML variable. That would let anyone who can set such a variable pick a different version without editing the YAML. The script checks both values again before using them (§4.3 step 1).
 
 ### 3.3 Platforms
 
-| `platform` | Archive | `gh` for the install job (by the install job's `uname -m`) |
-|---|---|---|
-| `linux-x64` | `xping-<version>-linux-x64.tar.gz` | `x86_64` → `gh_<gh>_linux_amd64.tar.gz` |
-| `linux-arm64` | `xping-<version>-linux-arm64.tar.gz` | `aarch64` → `gh_<gh>_linux_arm64.tar.gz` |
+| `platform` (the consuming jobs) | Archive |
+|---|---|
+| `linux-x64` | `xping-<version>-linux-x64.tar.gz` |
+| `linux-arm64` | `xping-<version>-linux-arm64.tar.gz` |
+
+| Install job's `uname -m` (independent of `platform`) | `gh` tarball |
+|---|---|
+| `x86_64` | `gh_<gh>_linux_amd64.tar.gz` |
+| `aarch64` | `gh_<gh>_linux_arm64.tar.gz` |
 
 The install job itself runs on either architecture. Its `gh` follows the install job's own machine, and its archive follows `platform`. Any other `uname -m` fails (§7).
 
 Windows and macOS consuming jobs are out of scope. `init` writes Linux jobs only (Spec 043 §5.3), and a release's Windows and macOS archives need a different extraction and `PATH` step. A team that asks for them gets new `options` values in a minor release.
 
-The consuming job's image must provide glibc, ICU and `git` (for `check`, `record` and `compact`, Spec 011 §4.3) and CA certificates. `mcr.microsoft.com/dotnet/sdk` images have all four *(expected)*. Alpine images (musl) don't run the binary.
+Every consuming job's image must provide glibc, ICU, `git` (§5's install block runs `git ls-files`; `check`, `record` and `compact` also use it, Spec 011 §4.3) and CA certificates. `mcr.microsoft.com/dotnet/sdk` images have all four *(expected)*. Alpine images (musl) don't run the binary.
 
 ### 3.4 The job
 
@@ -173,7 +187,8 @@ xping-test:
   script:
     - |
       : "${XPING_SHA256:?xping-install did not succeed in this pipeline}"
-      test -z "$(git ls-files -- .xping/bin)" || { echo "xping: the repository tracks files in .xping/bin/; remove them" >&2; exit 1; }
+      tracked="$(git ls-files -- .xping/bin)" || { echo "xping: git ls-files failed; the image needs git" >&2; exit 1; }
+      test -z "$tracked" || { echo "xping: the repository tracks files in .xping/bin/; remove them" >&2; exit 1; }
       XPING_DIR="$(mktemp -d)"
       cp .xping/bin/xping "$XPING_DIR/xping"
       echo "$XPING_SHA256  $XPING_DIR/xping" | sha256sum -c --quiet -
@@ -224,7 +239,7 @@ Each failure ends the job with `exit 1`, after one last line on stderr: `xping i
 | When | Message |
 |---|---|
 | `version` or `platform` fails the script's own check | `version must be an exact Xping version such as 2.0.0 (there is no 'latest'), and platform one of linux-x64, linux-arm64.` GitLab's input check usually catches this first, when it creates the pipeline. |
-| Unknown `uname -m` | `The install job runs on <uname -m>; it needs an x86_64 or aarch64 runner.` |
+| Unknown `uname -m` | `The install job needs an x86_64 or aarch64 runner.` (Fixed text; `uname -m`'s output is not echoed.) |
 | A tool is missing | `<tool> is not on PATH; the install job needs the pinned image (shell executors need curl, tar, gzip and sha256sum).` |
 | The `gh` download or its checksum fails | `Could not get the pinned GitHub CLI <gh> (<reason>). Re-run the job; if it persists, report it at https://github.com/xping-dev/xping/issues.` |
 | A release download fails | `Could not download <file> from the v<version> release of xping-dev/xping: <curl's message>` |
@@ -256,10 +271,10 @@ GitLab runs a fork MR's pipeline in the fork by default, with the fork's configu
 
 ## 10. Tests (the project's `.gitlab-ci.yml`)
 
-These run on MRs, on `main`, on tags, and weekly from a schedule (so a change on gitlab.com's runners shows up between MRs). They test against the release named in one variable (first: `2.0.0-alpha.1`). Each case that needs an install job runs in its own child pipeline (`trigger: include:` of a local file under `tests/`, `strategy: depend`): `linux-x64`, `linux-arm64`, cross-architecture and failed install, four children. Each child includes the component at `$CI_SERVER_FQDN/$CI_PROJECT_PATH/install@$CI_COMMIT_SHA` once, with its own inputs, because one pipeline can't hold two `xping-install` jobs. A child pipeline's source is `parent_pipeline`, which §3.4's rules don't match (nor do tag and plain schedule pipelines), so each child redefines `xping-install: rules: [{ when: on_success }]`, the override §3.4 documents for other layouts.
+These run on MRs, on `main`, on tags, and weekly from a schedule (so a change on gitlab.com's runners shows up between MRs). They test against the release named in one variable (first: `2.0.0-alpha.1`). Each case that needs an install job runs in its own child pipeline (`trigger: include:` of a local file under `tests/`, `strategy: depend`): `linux-x64`, `linux-arm64` and cross-architecture, three children. Each child is expected to pass, so `strategy: depend` keeps the parent's result honest. Each child includes the component at `$CI_SERVER_FQDN/$CI_PROJECT_PATH/install@$CI_COMMIT_SHA` once, with its own inputs, because one pipeline can't hold two `xping-install` jobs. A child pipeline's source is `parent_pipeline`, which §3.4's rules don't match (nor do tag and plain schedule pipelines), so each child redefines `xping-install: rules: [{ when: on_success }]`, the override §3.4 documents for other layouts.
 
 - **Install and use, both platforms.** `linux-x64` on `saas-linux-small-amd64`, and `linux-arm64` on `saas-linux-small-arm64`, each with a consuming job on `mcr.microsoft.com/dotnet/sdk:10.0@sha256:…` that runs §5's install block and checks that `xping --version` equals the version.
-- **Failed install.** A child whose `xping-install` is forced to fail (its `version` names no release) and a consuming job with `when: always`: it must stop with §5's `xping-install did not succeed` message. A second variant commits a fixture `.xping/bin/xping` in a test branch and sets `XPING_SHA256` to its digest as a pipeline variable: the block must refuse at the `git ls-files` check.
+- **Consumer block harness**, on `mcr.microsoft.com/dotnet/sdk:10.0@sha256:…`. Expected failures are tested in a shell, not as failing jobs, so the pipeline stays green. A job extracts §5's install block from the README's example and runs it with `sh` in temporary git repositories: without `XPING_SHA256` it stops with `xping-install did not succeed`; with a tracked `.xping/bin/xping` and `XPING_SHA256` set to that file's digest it stops at the `git ls-files` check; with `git` missing from `PATH` it stops with the `git` message; with a valid binary and digest it puts a fresh folder holding only `xping` on `PATH`. Spec 043's template test checks that `init`'s block is the same text.
 - **Cross-architecture.** An amd64 install job with `platform: linux-arm64`, and an arm64 consuming job: the self-check is skipped, and the consuming job runs the binary.
 - **Script harness**, on the install image. A job extracts the template's `script` block (`yq` from an image pinned by digest), replaces the two `$[[ inputs.* ]]` placeholders, and runs it with `sh` under test conditions:
   - bad inputs (`latest`, `v2.0.0`, `2.0`, `2.0.0; id`, `2.0.0'; id; '`, platform `win-x64`): each fails with step 1's message, and none runs `id`;
@@ -278,7 +293,7 @@ No test in `xping-dev/xping` runs the component. Spec 043's template tests check
 | `docs/specs/followups/gitlab-component/templates/install.yml` | New: §3, §4, §7. |
 | `docs/specs/followups/gitlab-component/templates/check.yml`, `record.yml`, `compact.yml` | Deleted (§3.1). Their contents are `init`'s jobs (Spec 043 §7.3). |
 | `docs/specs/followups/gitlab-component/.gitlab-ci.yml` | Rewritten for §10 and §9.2. The `xping-check` smoke job (Spec 039 §13's `--no-such-option` change) goes, because the component runs no command. |
-| `docs/specs/followups/gitlab-component/tests/` | New: the four child-pipeline files (§10), the script harness with its fake `curl`, and the fixture archive and `SHA256SUMS` for the local tamper cases. |
+| `docs/specs/followups/gitlab-component/tests/` | New: the three child-pipeline files (§10), the script harness with its fake `curl`, the consumer block harness, and the fixture archive and `SHA256SUMS` for the local tamper cases. |
 | `docs/specs/followups/gitlab-component/README.md` | Rewritten for §5: the include, the rules, platforms, overriding `rules` and `tags`, self-managed (§5), what is verified (link to `verifying-releases.md`), and the link to `docs/reference/ci.md`. The `XPING_GITLAB_TOKEN`/`GITLAB_TOKEN` sections go: tokens are `init`'s and `docs/reference/ci.md`'s. The `TODO(spec)` list is settled (image: §3.1; forks: §8). Plus `LICENSE.md` and `SECURITY.md`. |
 | `.github/workflows/release.yml` | The "Attest provenance" step gets an `id`. A step after it copies `steps.<id>.outputs.bundle-path` to `dist/xping-$VERSION.intoto.jsonl` (§4.1). The release notes' sentence "Every file has a cosign bundle" is reworded: every file but `xping-<version>.intoto.jsonl`, which is itself a Sigstore bundle. |
 | `docs/reference/verifying-releases.md` | Verifying offline with the bundle (`gh attestation verify <file> --bundle xping-<version>.intoto.jsonl --repo xping-dev/xping`, no token needed), and a short section on what the GitLab component checks and that it can't be turned off. |
