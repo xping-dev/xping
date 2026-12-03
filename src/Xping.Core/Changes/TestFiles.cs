@@ -114,6 +114,9 @@ public static class TestFiles
                 files.Add(new SourceFile(text, content));
         }
 
+        // Files are ordered by their path, skipped paths by their escaped form: the two differ
+        // where escaping rewrites a character (U+202E becomes `‮`).
+        files.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
         return new TestFileListing(
             files,
             skipped.ToDictionary(
@@ -175,7 +178,6 @@ public static class TestFiles
                 paths.Add(raw);
         }
 
-        paths.Sort((a, b) => string.CompareOrdinal(a.Display, b.Display));
         return paths;
     }
 

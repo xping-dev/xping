@@ -19,9 +19,15 @@ public sealed class IdentityFixtureScanTests
     [MemberData(nameof(SourceSets))]
     public void EveryFixtureCaseGetsItsDeclaringNameFromTheScan(string sourceSet)
     {
-        IdentityScan scan = ScanSourceSet(sourceSet);
+        List<SourceFile> files = SourceSetFiles(sourceSet);
+        IdentityScan scan = new CSharpIdentityScanner().Scan(files, TestContext.Current.CancellationToken);
         ILookup<string, IdentityScanEntry> byRunName = scan.Entries.ToLookup(e => TestNames.Open(e.RunName), StringComparer.Ordinal);
-        HashSet<string> declaredMethods = [.. scan.Entries.Select(e => e.RunName[(e.RunName.LastIndexOf('.') + 1)..])];
+
+        // From the declarations, not the entries: a declared test the scan drops every entry for
+        // must fail below, not pass as a name that names no method.
+        HashSet<string> declaredMethods = [.. files
+            .SelectMany(f => CSharpTestDiscovery.Discover(f.Path, f.Text, TestContext.Current.CancellationToken).Tests)
+            .Select(t => t.MethodName)];
 
         int checkedRecords = 0;
         foreach ((IdentityCase identityCase, ReportRecord record) in IdentitySamples.Claim().Claimed.Where(c => c.Case.Framework == sourceSet))
@@ -71,12 +77,14 @@ public sealed class IdentityFixtureScanTests
         Assert.Contains(scan.Entries, e => e.RunName.EndsWith(".DecimalFromString", StringComparison.Ordinal));
     }
 
-    internal static IdentityScan ScanSourceSet(string sourceSet)
+    internal static IdentityScan ScanSourceSet(string sourceSet) =>
+        new CSharpIdentityScanner().Scan(SourceSetFiles(sourceSet), TestContext.Current.CancellationToken);
+
+    private static List<SourceFile> SourceSetFiles(string sourceSet)
     {
         string root = IdentitySamples.Directory;
-        List<SourceFile> files = [.. Directory.GetFiles(Path.Combine(root, sourceSet, "src"), "*.cs")
+        return [.. Directory.GetFiles(Path.Combine(root, sourceSet, "src"), "*.cs")
             .Append(Path.Combine(root, "Common.cs"))
             .Select(f => new SourceFile(Path.GetRelativePath(root, f).Replace('\\', '/'), File.ReadAllText(f)))];
-        return new CSharpIdentityScanner().Scan(files, TestContext.Current.CancellationToken);
     }
 }
