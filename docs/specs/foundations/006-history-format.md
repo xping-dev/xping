@@ -356,7 +356,7 @@ Pending files are never deleted, with one exception: a pending run whose `starte
 
 ## 11. `IHistoryStore`
 
-The store moves bytes; `HistoryJson` (de)serializes. Implementations: an in-memory store (this spec, for tests), git (Spec 026), CI artifacts and local directory (Spec 069).
+The store moves bytes; `HistoryJson` (de)serializes. Implementations: an in-memory store (this spec, for tests), git (Spec 026), and one git bundle file kept by the CI or on a persistent disk (Spec 069).
 
 ```csharp
 public interface IHistoryStore
@@ -491,7 +491,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 | Runner name | Never in history: Spec 001 marks it sensitive. The breakdown's Spec 024 line saying it is stored is corrected. |
 | Excerpt redaction | Fixed pattern list (§5.3), then Spec 001 normalization, then a 200-character cut. |
 | Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence); Spec 024 the runner slowdown factor; Spec 041 the command and IO. |
-| `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds its own. |
+| `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds `BundleHistoryStore`, chosen by `history.store`. |
 | Per-rule finding counts (Spec 083) | Not in the run file: one change file per commit under `changes/` (Spec 083 §5), so a change counts once whatever the number of jobs, and retention never deletes it. Added to v1.0 (nothing is released). |
 
 ## 14. Tests
