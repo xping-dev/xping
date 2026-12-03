@@ -531,7 +531,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ## 16. Open questions and risks
 
 - **Older CLI, newer file.** A newer minor's unknown keys are only warnings; if a future key makes the check stricter, an old CLI silently runs less strictly. Accepted: the CI step pins the CLI version, and the warning names the key.
-- **Unknown rule IDs are errors.** A file naming XP099 fails on a CLI that doesn't know XP099. Accepted for the same reason; it catches typos like `XP100` for `XP010` that the pattern can't.
+- **Unknown rule IDs are errors.** A file naming XP099 fails on a CLI that doesn't know XP099. Accepted for the same reason; it catches typos like `XP100` for `XP010` that the pattern can't. One exception once Spec 075 is built: IDs in the paid range XP500–XP999 that this build doesn't know are accepted and ignored with XPD098 (Spec 075 §10.2), so one `.xping.yml` serves `xping` and `xping-pro`.
 - **First PR with a custom `history.ref`** reads the default ref until merged (§10). Harmless: there is no history yet.
 - **Overlay check by scope** (§6.1) is a judgement call between Q18's "lower is an error" and usable broad entries. Revisit if teams find it confusing.
 - **Changing `history.window`** (say 100 → 50) between compactions: defined in Spec 006 §7.5 (a smaller window cuts, a larger one grows from new runs).

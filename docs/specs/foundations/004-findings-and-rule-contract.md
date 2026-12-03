@@ -80,7 +80,9 @@ public sealed record RuleDescriptor(
 | XP009 | `expectation-changed` | Expected value changed | review | info | no | testChanges, changedFiles |
 | XP010 | `pipeline-weakened` | Test pipeline weakened | pipeline | warn | no | changedFiles |
 
-**Reserved, not in `RuleCatalog`:** XP011 `mutants-survived` (Spec 068, optional, built by demand). It adds the input `mutations` (§6.2, §7) and the evidence source `mutation` (§4.4) when built. No other rule takes the ID.
+**Reserved, not in `RuleCatalog`:** XP011 `mutants-survived` (Spec 068, optional, built by demand). It adds the input `mutations` (§6.2, §7) and the evidence source `mutation` (§4.4) when built. No other rule takes the ID. If Spec 068 O1 decides the rule is paid, it takes an ID in XP500–XP999 instead and XP011 is retired.
+
+**Reserved for paid rules:** XP500–XP999 (Spec 075 §10). This catalog never takes them; rules of the paid build `xping-pro` take nothing else.
 
 Titles are sentence case, no final period, at most 60 characters. The catalog tests (§10) check the formats, uniqueness, ID order, and that no rule defaults to `off`.
 
