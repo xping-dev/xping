@@ -36,7 +36,7 @@ Three places could hold them. Only one works without breaking a hard rule.
 | Place | Verdict |
 |---|---|
 | **The run's own artifacts, moved by GitHub's actions** | Chosen. Artifacts belong to the run, not the attempt: an attempt's artifacts stay listed in later attempts *(expected; check 1)*, which is why a fixed name fails with 409 on a re-run (Spec 051 §7.1). `actions/download-artifact` reads them with the job's runtime token, the same kind of step as `actions/checkout` (Spec 051 §7.3). Xping reads a local folder. |
-| Xping downloads the artifacts through the API | Every artifact download is a `302` to Azure Blob Storage, which AGENTS.md may not allow (Spec 055 O1). It also needs `actions: read` on a PR job and the API client the breakdown named. No gain over the action. |
+| Xping downloads the artifacts through the API | Every artifact download is a `302` to Azure Blob Storage, which AGENTS.md allows only in backfill's download code (Spec 055 O1, decided 2026-12-03). It also needs `actions: read` on a PR job and the API client the breakdown named. No gain over the action. |
 | The history ref | History is default-branch only (Q7): PR jobs have no writer credential, and PR runs must never reach history. Re-runs matter most on PRs. |
 
 So the breakdown's "after `capture` or `check`, save the attempt's sessions" is the test job's existing upload step, and "load the earlier attempts" is the fan-in's existing download step with a pattern. Nothing new runs in the test job.
@@ -148,7 +148,7 @@ A PR's author controls the test job in every attempt, so they can forge an "atte
 Both lack two things GitHub has. Open point O1.
 
 - **A run attempt in the session.** Only GitHub has one (Spec 008 §3.1). Azure DevOps has `System.JobAttempt` per job; GitLab has none (a retry is a new job id). Without it, Spec 023 reads two attempts of one test as two runs in one slot and marks them indistinct unless it can prove a re-run (Spec 023 §5.5), which is worse than not reading the earlier attempt. Adding one means a new `run` field or new meaning for `runAttempt` in Specs 001, 008, 022 and 023.
-- **A CI-native way to the earlier attempt's files.** Azure DevOps has one: `PublishPipelineArtifact` names per job attempt (artifact names can't be reused in a run, Spec 048 §3.2), and `DownloadPipelineArtifact` without a name fetches all of a run's. GitLab has none: `needs:` hands a job only the latest attempt's artifacts, so an earlier attempt is reachable only through the API, whose download redirects to a CDN on gitlab.com (Spec 054 O1), or a per-pipeline cache, which isn't kept on runners without a shared cache.
+- **A CI-native way to the earlier attempt's files.** Azure DevOps has one: `PublishPipelineArtifact` names per job attempt (artifact names can't be reused in a run, Spec 048 §3.2), and `DownloadPipelineArtifact` without a name fetches all of a run's. GitLab has none: `needs:` hands a job only the latest attempt's artifacts, so an earlier attempt is reachable only through the API, whose download redirects to a CDN on gitlab.com, allowed only for backfill (Spec 054 O1), or a per-pipeline cache, which isn't kept on runners without a shared cache.
 
 Until then both read the latest attempt only, as today: GitLab's retried job hands its own artifacts to the fan-in; on Azure DevOps a retried test job fails its publish step on the reused artifact name (Spec 043 §17).
 
@@ -221,7 +221,7 @@ Phase 2 runs each on the sandbox run of §10 and records the answer in `samples/
 
 | # | Expected | If not |
 |---|---|---|
-| 1 | In attempt 2, `download-artifact` with `pattern` lists and downloads the artifacts attempt 1 uploaded, of the re-run job and of jobs not re-run. | No CI-native store on GitHub: the design falls back to Xping downloading by API, which needs Spec 055 O1 decided. |
+| 1 | In attempt 2, `download-artifact` with `pattern` lists and downloads the artifacts attempt 1 uploaded, of the re-run job and of jobs not re-run. | No CI-native store on GitHub: the design falls back to Xping downloading by API, which needs AGENTS.md's backfill-only redirect exception (Spec 055 O1) extended to this spec by a new decision. |
 | 2 | `strategy.job-index` is `0` in a job without `strategy`. | The name drops it for `init`'s single job (`xping-results-<job>-<attempt>`) and keeps it in the matrix rule. |
 | 3 | "Re-run failed jobs" re-runs the failed test job's dependents (`check`, `record`) even when they succeeded. | `init`'s docs tell users to re-run `check` too; nothing in Xping changes. |
 | 4 | `GITHUB_SHA` and the session's `run.commitSha` are equal in every attempt of one run. | The commit rule is removed from §5.1: provider, run id and attempt place a session, and the repository rule stays. |
@@ -243,7 +243,7 @@ Phase 2 runs each on the sandbox run of §10 and records the answer in `samples/
 
 ## 15. Risks and open points
 
-- **O1. GitLab and Azure DevOps.** Recommended: a later spec for Azure DevOps, scheduled with M5's ADO parity, that adds a job attempt to the session's `run` (Specs 001, 008, 022, 023), names the artifact per job attempt (also fixing the retried publish step, Spec 043 §17) and downloads every attempt, as here. GitLab stays latest-attempt only until it offers a CI-native way to an earlier job's artifacts, or Spec 054 O1 allows the CDN redirect. User decision: whether to schedule the Azure DevOps spec now.
+- **O1. GitLab and Azure DevOps.** Recommended: a later spec for Azure DevOps, scheduled with M5's ADO parity, that adds a job attempt to the session's `run` (Specs 001, 008, 022, 023), names the artifact per job attempt (also fixing the retried publish step, Spec 043 §17) and downloads every attempt, as here. GitLab stays latest-attempt only until it offers a CI-native way to an earlier job's artifacts, or the user extends Spec 054 O1's backfill-only redirect exception (decided 2026-12-03) to this spec. User decision: whether to schedule the Azure DevOps spec now.
 - **Retention.** An attempt-1 artifact past the repository's artifact retention is gone; GitHub allows re-runs for 30 days, and retention can be set as low as 1 day. XPD085 says so.
 - **Artifact storage.** Every re-run attempt keeps its own artifact instead of replacing the last. Session artifacts are small (compressed JSON); accepted.
 - **More input for `check`.** Each attempt adds one artifact's sessions to import and assemble, inside Q24's import stage. GitHub allows up to 50 attempts; only re-run jobs add any.
