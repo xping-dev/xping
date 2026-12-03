@@ -256,6 +256,22 @@ public sealed class FactsJsonTests
     }
 
     [Fact]
+    public void TwoTestsWithOneNameOnOneLineAreOrderedBySpanEnd()
+    {
+        TestFacts longer = new() { Name = "A.M", Span = FactsSamples.At(3, endLine: 7, endColumn: 6) };
+        TestFacts shorter = new() { Name = "A.M", Span = FactsSamples.At(3, endLine: 5, endColumn: 6), Fingerprint = "short" };
+        ChangeSetFacts facts = FactsSamples.OneTest(longer);
+        facts = facts with
+        {
+            Files = [facts.Files[0] with { New = facts.Files[0].New! with { Tests = [longer, shorter] } }],
+        };
+
+        ChangeSetFacts read = FactsJson.Read(FactsJson.Write(facts));
+
+        Assert.Equal([5, 7], read.Files[0].New!.Tests.Select(t => t.Span.EndLine));
+    }
+
+    [Fact]
     public void ANotAnalyzedSideHasNoTests()
     {
         SourceFilePair pair = new("a.cs", null, FileChangeStatus.Modified, "csharp", "x", "y");

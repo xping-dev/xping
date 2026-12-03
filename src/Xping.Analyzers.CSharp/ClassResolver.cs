@@ -23,11 +23,19 @@ internal sealed class ClassResolver
     // namespace can bind to.
     private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
 
+    private readonly bool _nearOnly;
+
     /// <summary>Builds the resolver over a set of class models.</summary>
     /// <param name="classes">The class models, in a deterministic order.</param>
-    public ClassResolver(IEnumerable<ClassModel> classes)
+    /// <param name="nearOnly">
+    /// Follow a base only when it is found at step 1 or among the types of the deriving class's
+    /// innermost enclosing namespace (§8.1): the facts analyzer sees one file, and a later step
+    /// could have a nearer candidate in a file it doesn't see.
+    /// </param>
+    public ClassResolver(IEnumerable<ClassModel> classes, bool nearOnly = false)
     {
         ArgumentNullException.ThrowIfNull(classes);
+        _nearOnly = nearOnly;
 
         // Partial parts with the same full name are one class; two non-partial declarations are
         // two classes (two test projects can have both, §7.1).
@@ -154,7 +162,25 @@ internal sealed class ClassResolver
         return false;
     }
 
-    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> Steps(ClassModel scope, TypeName name)
+    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> Steps(ClassModel scope, TypeName name) =>
+        _nearOnly ? NearSteps(scope, name) : AllSteps(scope, name);
+
+    // §8.1: step 1, then the innermost enclosing namespace's own types (the global namespace's for
+    // a class in none). A global:: name is not followed: it is looked up only at the global step.
+    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> NearSteps(ClassModel scope, TypeName name)
+    {
+        if (name.Global)
+            yield break;
+
+        for (int i = scope.ContainingTypeKeys.Count - 1; i >= 0; i--)
+            yield return (Find(scope.ContainingTypeKeys[i] + "." + name.Key), false);
+
+        yield return scope.Namespaces.Count == 0
+            ? (Find(name.Key), false)
+            : (Find(string.Join('.', scope.Namespaces[^1].Segments) + "." + name.Key), false);
+    }
+
+    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> AllSteps(ClassModel scope, TypeName name)
     {
         if (name.Global)
         {
