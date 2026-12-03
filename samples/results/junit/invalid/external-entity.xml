@@ -1,0 +1,7 @@
+<!-- expect: XPD002 5:36 -->
+<!DOCTYPE testsuites [ <!ENTITY secret SYSTEM "external-entity.secret.txt"> ]>
+<testsuites>
+  <testsuite name="external">
+    <testcase classname="a" name="&secret;"/>
+  </testsuite>
+</testsuites>

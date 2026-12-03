@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written (Spec 020 §13): a testcase directly under testsuites (empty suite chain, no class),
+     so the session has no bounds even though every suite has a timestamp. -->
+<testsuites>
+  <testcase name="stands alone" time="0.01"/>
+  <testsuite name="suite" timestamp="2026-11-30T09:00:00Z" time="1">
+    <testcase classname="suite" name="inside" time="0.5"/>
+  </testsuite>
+</testsuites>

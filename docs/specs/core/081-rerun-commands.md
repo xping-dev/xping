@@ -206,7 +206,7 @@ In MTP mode (.NET 10 SDK, `global.json` switch), `dotnet test` passes its option
 | Invocation | Filter | Results | For |
 |---|---|---|---|
 | A | `--filter` with §5.1's clauses, without the MSBuild encoding (MTP options don't pass through MSBuild) | `--report-trx` | MSTest, NUnit |
-| B | `--filter-method` followed by each run name (`Acme.Shop.Tests.Outer+Inner.Works`), one value per run name | `--report-junit` (xUnit's built-in writer, read by Spec 020; no extra package; its default file name per assembly and target is *(expected)* to be unique, as in §5.2) | xUnit v3 |
+| B | `--filter-method` followed by each run name (`Acme.Shop.Tests.Outer+Inner.Works`), one value per run name | `--report-xunit-junit` (xUnit's built-in writer, read by Spec 020; no extra package; its default file name per assembly and target is *(expected)* to be unique, as in §5.2) | xUnit v3 |
 
 This needs no knowledge of which framework a project uses. `--report-trx` needs the Microsoft.Testing.Extensions.TrxReport package, which MSTest's SDK brings and NUnit projects add *(expected)*; a project without it rejects the option, and its tests show as not re-run. A project of the other framework exits 5 without running anything; a project with no matching test runs none. A test that ran in both would be two sessions of one attempt; no framework is known to accept both options, and phase 2 checks it on a solution with both (§13).
 

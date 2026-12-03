@@ -1,0 +1,6 @@
+<!-- expect: XPD002 5:5 -->
+<testsuites>
+  <testsuite name="unbalanced">
+    <testcase classname="a" name="b">
+  </testsuite>
+</testsuites>

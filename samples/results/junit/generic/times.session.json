@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "266c6c36-d731-51de-b517-7c01a1afba0a",
+  "startedAt": "2026-11-30T09:00:00Z",
+  "endedAt": "2026-11-30T09:00:10Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:slow.long test",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "slow.long test",
+        "displayName": "long test"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 9500,
+      "startedAt": "2026-11-30T09:00:00.25Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:slow.local time",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "slow.local time",
+        "displayName": "local time"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 250
+    },
+    {
+      "identity": {
+        "key": "fqn:fast.quick test",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "fast.quick test",
+        "displayName": "quick test"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:fast.never ran",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "fast.never ran",
+        "displayName": "never ran"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    }
+  ]
+}
