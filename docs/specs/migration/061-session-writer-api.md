@@ -195,7 +195,7 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 2. `sdk-dotnet` builds §9 against `dotnet pack` of the feature branch (a local folder feed), and writes the §10 fixtures. Before this starts, the old CLI is gone from `sdk-dotnet` (Spec 063 F1): it references `Xping.Sdk.Core` and doesn't build once §9 step 2 deletes the copies.
 3. Phase 2 here adds the fixtures and their tests; the feature branch merges into `main`.
 4. A release of this repository publishes `Xping.Session` `2.0.0-alpha.N` (one version for the repository; O1).
-5. The `sdk-dotnet` PR switches to that version and merges. The SDK release from it drops Cloud mode, so it ships only after Spec 063's notice went out (Spec 063 §4, R3).
+5. The `sdk-dotnet` PR switches to that version and merges. The SDK release from it drops Cloud mode, so it ships only after Spec 063's notice went out, with a version outside `1.0.0-rc.*` (Spec 063 §4, R3).
 
 ## 12. Tests
 

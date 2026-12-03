@@ -4,7 +4,7 @@ Two deprecations, steps F2 and F3 of [Spec 063](../migration/063-old-product-win
 
 ## `Xping.Cli` 1.0.0-rc.1 … 1.0.0-rc.8
 
-Built from xping-dev/sdk-dotnet. Apply at gate R2: the first release in which `xping check` works on GitHub (planned `2.0.0-alpha.1`), so the alternative works. An earlier alpha with stub commands is not enough.
+Built from xping-dev/sdk-dotnet. Apply at gate R2: the first release in which `xping check` works on GitHub (no version planned: an earlier alpha with stub commands may take `2.0.0-alpha.1`), so the alternative works. An earlier alpha with stub commands is not enough.
 
 nuget.org → Manage package `Xping.Cli` → Deprecation → select every `1.0.0-rc.*` version:
 
@@ -24,7 +24,7 @@ Do **not** unlist the rc versions (Q4): people pinned to them keep restoring, an
 
 ## `Xping.Sdk.*` 1.0.0-rc versions
 
-`Xping.Sdk.Core`, `Xping.Sdk.NUnit`, `Xping.Sdk.XUnit`, `Xping.Sdk.XUnit.V3`, `Xping.Sdk.MSTest`: every version each package lists on nuget.org before R3 (read off at F3; the five may not share one list). Tick them by number, so R3 is never deprecated even if it is itself a `1.0.0-rc`. Apply at gate R3 (the first SDK release built on `Xping.Session`, Spec 061 §11) and after the Cloud shutdown date TS. The SDK continues; only these versions are deprecated.
+`Xping.Sdk.Core`, `Xping.Sdk.NUnit`, `Xping.Sdk.XUnit`, `Xping.Sdk.XUnit.V3`, `Xping.Sdk.MSTest`: every `1.0.0-rc.*` version each package lists on nuget.org (read off at F3; the five may not share one list). R3 is versioned outside `1.0.0-rc.*` (Spec 063 §4). Apply at gate R3 (the first SDK release built on `Xping.Session`, Spec 061 §11) and after the Cloud shutdown date TS. The SDK continues; only these versions are deprecated.
 
 | Field | Value |
 |---|---|

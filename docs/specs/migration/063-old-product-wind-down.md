@@ -8,7 +8,7 @@ depends_on: ["061"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-063-old-product-wind-down). This file says what happens to each part of the old product, in which order, and who does it.
 > Contract: none. Nothing here reaches a schema, `--format json`, a config file or an exit code of this repository.
-> Depends on Spec 061 for stage F only (F1, F3); stages A–E depend on nothing.
+> Stages A–E depend on nothing. F1 must land before Spec 061's sdk-dotnet branch; F2 waits on M2's release; F3 waits on Spec 061's SDK release.
 > No new diagnostic, exit code, config key, option, package or schema change. The only code change is in `xping-dev/sdk-dotnet` (§9).
 
 ## 1. Summary
@@ -61,16 +61,16 @@ If the inventory (A2–A6) or B1 contradicts an assumption, the Operator notes i
 
 | Gate | Meaning | Unlocks |
 |---|---|---|
-| **T0** | The Owner decides O1–O4 (§14) and sets the shutdown date **TS**. | Stages A, B |
+| **T0** | The Owner decides O1–O4 (§14) and sets the shutdown date **TS**. The inventories (A2–A6) and A11's check run before it. | A7–A10, A11's policy update, stage B |
 | **TS** | The shutdown date: O2's notice period after the notice email (B4; the notice page B3 when B4 is skipped). 30 days by default; never shorter than the terms of service require. | Stages C, D, E |
-| **S1** | Spec 061's sdk-dotnet branch is about to start §9 step 2 there (deleting the SDK's model and store copies). No release needed: the old CLI has no users. | §9 (sdk-dotnet cleanup), as its deadline |
-| **R2** | The first release in which `xping check` works on GitHub (roadmap M2). Planned as `v2.0.0-alpha.1`. | §8.1 (CLI deprecation) |
-| **R3** | The first `Xping.Sdk.*` release built on `Xping.Session` (Spec 061 §11 step 5). It drops Cloud mode, so it ships only after the notice went out (B4, or B3 if B4 is skipped); the notice tells Cloud users not to upgrade before TS if they still want uploads. | §8.2 (SDK deprecation) |
+| **S1** | Spec 061's sdk-dotnet branch starts (its §11 step 2; it deletes the SDK's model and store copies). No release needed: the old CLI has no users. | §9 (sdk-dotnet cleanup), as its deadline |
+| **R2** | The first release in which `xping check` works on GitHub (roadmap M2). No version is planned for it: an earlier alpha (Spec 061 O1) may take `2.0.0-alpha.1`. | §8.1 (CLI deprecation) |
+| **R3** | The first `Xping.Sdk.*` release built on `Xping.Session` (Spec 061 §11 step 5). Its version is outside `1.0.0-rc.*` (for example `2.0.0-alpha.1`), so "rc" means "has Cloud mode" in every text here. It drops Cloud mode, so it ships only after the notice went out (B4, or B3 if B4 is skipped); the notice tells Cloud users not to upgrade before TS if they still want uploads. | §8.2 (SDK deprecation) |
 
 Stages A–E don't wait for the new product: the old service has nothing the new one needs (migration plan §1.2 drops all of it). Stage F waits on S1, R2 and R3. The new product also waits on stage B once: R3 ships after the notice.
 
 ```text
-T0 ── A freeze ── B notice ──(≥ 30 days)── TS ── C shut down ── D delete data ── E delete Azure ── zero bill
+T0 ── A freeze ── B notice ──(O2: 30 days by default)── TS ── C shut down ── D delete data ── E delete Azure ── zero bill
 
 now, before S1 ── F1 sdk-dotnet cleanup      R2 ── F2 CLI deprecation      R3 ── F3 SDK deprecation
 ```
@@ -79,7 +79,7 @@ now, before S1 ── F1 sdk-dotnet cleanup      R2 ── F2 CLI deprecation   
 
 The acceptance criteria. Each row gets a date in "Done" when it's done, by a PR to this file. "If none" rows say what to skip when the inventory finds no users or no data.
 
-### Stage A: inventory and freeze (T0)
+### Stage A: inventory, then freeze at T0
 
 The inventories (A2–A6) and A11's check come first: they feed the decisions in A1. A7–A10 and A11's policy update follow A1.
 
@@ -99,7 +99,7 @@ The inventories (A2–A6) and A11's check come first: they feed the decisions in
 
 ### Stage B: notice (T0 + 7 days at most)
 
-If A4 finds no account with data and A5 no paying customer, skip B2, B4 and C7; B3 is always done.
+If A4 finds no accounts at all (or none with data, an active API key or a stored credential) and A5 no paying customer, skip B2, B4 and C7; B3 is always done.
 
 | # | Step | Owner | Done |
 |---|---|---|---|
@@ -173,7 +173,7 @@ Nothing. The new product has no service (AGENTS.md, hard rules), so no Cloud dat
 
 ### 6.3 Export
 
-Offered on request until TS (O4), to an organisation's owner only. A user writes to the Privacy contact; the Privacy contact confirms by a reply to the email address on the account (not the sender header) and checks in the database that the account owns the organisation. A member who is not an owner gets only their own account data. The Operator then exports that organisation's data (projects, sessions, test results) as JSON, one archive per request, shared through a link that expires after 7 days. The Privacy contact logs the request date, the account (in the log kept with the deletion record, not in this repository) and the delivery date. After TS, no exports: the data is gone. Nothing reads the export: the new product doesn't import it, and the SDK's local store already holds what the user ran locally.
+Offered on request until TS (O4): an organisation's owner gets the organisation's data; any other member gets only their own account data. A user writes to the Privacy contact; the Privacy contact confirms by a reply to the email address on the account (not the sender header) and checks in the database that the account owns the organisation. The Operator then exports that data (projects, sessions, test results) as JSON, one archive per request, shared through a link that expires after 7 days. The Privacy contact logs the request date, the account (in the log kept with the deletion record, not in this repository) and the delivery date. After TS, no exports: the data is gone. Nothing reads the export: the new product doesn't import it, and the SDK's local store already holds what the user ran locally.
 
 ### 6.4 Deletion
 
@@ -214,7 +214,7 @@ As drafted: reason **Legacy**, alternate `Xping.Cli` at the R2 version, the draf
 
 ### 8.2 `Xping.Sdk.*` 1.0.0-rc versions (F3, at R3 and after TS)
 
-New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every version each package lists on nuget.org before R3, read off at F3 (the packages may not share one version list; select by number, never by pattern, so R3 itself is never selected): reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
+New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every `1.0.0-rc.*` version each package lists on nuget.org, read off at F3 (the packages may not share one version list; R3 is outside that range, §4): reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
 
 The SDK itself continues (Spec 061); only its rc versions are deprecated.
 
@@ -276,7 +276,7 @@ The site's **privacy policy and terms** get the same facts with the notice (A11)
 
 ## 13. Conflicts found while writing this spec
 
-- **Spec 061 §11** switched `sdk-dotnet` to `Xping.Session` without mentioning the old CLI there, which references the SDK project and breaks when §9 of that spec deletes the copies. §11 now has F1 before its step 5. Its §9 step 4 now also removes the Cloud wording from the SDK's READMEs.
+- **Spec 061 §11** switched `sdk-dotnet` to `Xping.Session` without mentioning the old CLI there, which references the SDK project and breaks when §9 of that spec deletes the copies. §11 step 2 now requires F1 first, and step 5 the notice (R3). Its §9 step 4 now also removes the Cloud wording from the SDK's READMEs.
 - **`followups/sdk-dotnet-cleanup.md`** and **Spec 062** (§4.3, §6) waited on the first release; now before S1 (§9). Spec 062's decision row and the breakdown scope updated.
 - **Spec 001 §6** said the pilot SDK had no users. True for what matters there (no local files to read); Cloud may still hold accounts and data. The A4 counts decide which rows of §5 apply; Spec 001 now says "no users whose files need reading".
 - **`followups/nuget-deprecation.md`** named `2.0.0-alpha.1` as the CLI alternative (now the R2 version) and said the SDK rc versions are not deprecated (now §8.2, with its message).
