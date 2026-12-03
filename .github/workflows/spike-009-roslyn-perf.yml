@@ -49,11 +49,16 @@ jobs:
             sha: 6fb123e235695267d63355a5871773c206db200b
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      REPO_DIR: ${{ runner.temp }}/repo
-      HARNESS: ${{ runner.temp }}/harness/roslyn-perf
-      RESULTS: ${{ runner.temp }}/results
     steps:
+      # The runner context isn't available in job-level env.
+      - name: Paths
+        run: |
+          {
+            echo "REPO_DIR=$RUNNER_TEMP/repo"
+            echo "HARNESS=$RUNNER_TEMP/harness/roslyn-perf"
+            echo "RESULTS=$RUNNER_TEMP/results"
+          } >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
