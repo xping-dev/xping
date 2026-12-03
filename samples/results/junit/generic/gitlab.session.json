@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "e0d6508f-6795-59e6-8b14-2ce94a1acc97",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:acme.health check",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "acme.health check",
+        "displayName": "health check"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 3
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.creates an order",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.creates an order",
+        "displayName": "creates an order",
+        "source": {
+          "file": "api/orders_test.go"
+        }
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 500
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.rejects an empty order",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.rejects an empty order",
+        "displayName": "rejects an empty order"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 100,
+      "failure": {
+        "message": "expected 400, got 200",
+        "stackTrace": "orders_test.go:30: expected 400, got 200",
+        "signature": {
+          "version": 1,
+          "hash": "9cbc21f3cfe3af8d",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.retries the payment",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.retries the payment",
+        "displayName": "retries the payment"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 200,
+      "failure": {
+        "message": "payment timed out",
+        "stackTrace": "pay_test.go:44: payment timed out",
+        "signature": {
+          "version": 1,
+          "hash": "1df9a41b23fe6515",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.retries the payment",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.retries the payment",
+        "displayName": "retries the payment"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "passed",
+      "durationMs": 150
+    },
+    {
+      "identity": {
+        "key": "fqn:orders.has no classname",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "orders.has no classname",
+        "displayName": "has no classname"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.is skipped",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.is skipped",
+        "displayName": "is skipped"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.panics",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.panics",
+        "displayName": "panics"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "message": "panic: boom",
+        "stackTrace": "goroutine 1 [running]:\nmain.panics()\n\t/home/runner/work/acme/acme/api/orders_test.go:61",
+        "signature": {
+          "version": 1,
+          "hash": "48ff6f2c5d050889",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:api.orders.fails and skips",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "api.orders.fails and skips",
+        "displayName": "fails and skips"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "AssertionError",
+        "message": "first",
+        "stackTrace": "trace one",
+        "signature": {
+          "version": 1,
+          "hash": "c549a7819082847a",
+          "dialect": "none",
+          "quality": "degraded",
+          "exceptionType": "AssertionError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:web.renders v1.2 header",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "web.renders v1.2 header",
+        "displayName": "renders v1.2 header",
+        "indistinct": true
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:web.renders v1.2 header",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "web.renders v1.2 header",
+        "displayName": "renders v1.2 header",
+        "indistinct": true
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 2.5
+    }
+  ]
+}

@@ -51,7 +51,10 @@ public interface IEvidenceImporter
 /// This job's environment, <c>--env</c> applied. Used for files without one; a file's own wins whole
 /// (<see cref="SessionStamping"/>, Spec 008 §9).
 /// </param>
-/// <param name="RepositoryRoot">The git work tree root, for signature path normalization only.</param>
+/// <param name="RepositoryRoot">
+/// The git work tree root: normalizes signature paths, and makes a test's source file
+/// repository-relative for importers that read one (Spec 020 §5.4).
+/// </param>
 /// <param name="Clock">The clock. Never used for a session's own times.</param>
 /// <param name="Fingerprints">
 /// The fingerprints the test sources declare, for formats that carry none (Spec 002 §6.3);

@@ -1,0 +1,423 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "1eb91e2d-d5a3-55fb-beef-8760088bdb79",
+  "startedAt": "2026-12-03T17:19:57.892004Z",
+  "endedAt": "2026-12-03T17:19:57.918004Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_adds_an_item",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_adds_an_item",
+        "displayName": "test_adds_an_item"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_total",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_total",
+        "displayName": "test_total"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_total",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_total",
+        "displayName": "test_total"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_total",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_total",
+        "displayName": "test_total"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "assert (1 + 1) == 3",
+        "stackTrace": "def test_total():\n>       assert 1 + 1 == 3\nE       assert (1 + 1) == 3\n\ntests/test_cart.py:12: AssertionError",
+        "signature": {
+          "version": 1,
+          "hash": "35b198b938c5302f",
+          "dialect": "python",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_throws_unexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_throws_unexpectedly",
+        "displayName": "test_throws_unexpectedly"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_throws_unexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_throws_unexpectedly",
+        "displayName": "test_throws_unexpectedly"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_throws_unexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_throws_unexpectedly",
+        "displayName": "test_throws_unexpectedly"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "RuntimeError: The cart is closed.",
+        "stackTrace": "def test_throws_unexpectedly():\n>       raise RuntimeError(\"The cart is closed.\")\nE       RuntimeError: The cart is closed.\n\ntests/test_cart.py:16: RuntimeError",
+        "signature": {
+          "version": 1,
+          "hash": "7cb2beafa4b78fb2",
+          "dialect": "python",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_applies_a_discount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_applies_a_discount",
+        "displayName": "test_applies_a_discount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_priced_item[1-a]",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_priced_item[1-a]",
+        "displayName": "test_priced_item[1-a]"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_priced_item[2-b]",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_priced_item[2-b]",
+        "displayName": "test_priced_item[2-b]"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_fails_once_then_passes",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_fails_once_then_passes",
+        "displayName": "test_fails_once_then_passes"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_fails_once_then_passes",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_fails_once_then_passes",
+        "displayName": "test_fails_once_then_passes"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_fails_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_fails_then_errors_in_teardown",
+        "displayName": "test_fails_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_fails_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_fails_then_errors_in_teardown",
+        "displayName": "test_fails_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_fails_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_fails_then_errors_in_teardown",
+        "displayName": "test_fails_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "AssertionError: assert 'db' == 'other'\n  \n  - other\n  + db",
+        "stackTrace": "database = 'db'\n\n    def test_fails_then_errors_in_teardown(database):\n>       assert database == \"other\"\nE       AssertionError: assert 'db' == 'other'\nE         \nE         - other\nE         + db\n\ntests/test_cart.py:38: AssertionError",
+        "signature": {
+          "version": 1,
+          "hash": "a6c1c33a0a57081c",
+          "dialect": "python",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_errors_in_setup",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_errors_in_setup",
+        "displayName": "test_errors_in_setup"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_errors_in_setup",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_errors_in_setup",
+        "displayName": "test_errors_in_setup"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_errors_in_setup",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_errors_in_setup",
+        "displayName": "test_errors_in_setup"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "failed on setup with \"RuntimeError: service unavailable\"",
+        "stackTrace": "@pytest.fixture\n    def broken_service():\n>       raise RuntimeError(\"service unavailable\")\nE       RuntimeError: service unavailable\n\ntests/conftest.py:19: RuntimeError",
+        "site": "testSetup",
+        "signature": {
+          "version": 1,
+          "hash": "8458e2aa56e72d25",
+          "dialect": "python",
+          "quality": "full",
+          "site": "testSetup"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_passes_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_passes_then_errors_in_teardown",
+        "displayName": "test_passes_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_passes_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_passes_then_errors_in_teardown",
+        "displayName": "test_passes_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_cart.test_passes_then_errors_in_teardown",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_cart.test_passes_then_errors_in_teardown",
+        "displayName": "test_passes_then_errors_in_teardown"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "failed on teardown with \"RuntimeError: database still open\"",
+        "stackTrace": "@pytest.fixture\n    def database():\n        yield \"db\"\n>       raise RuntimeError(\"database still open\")\nE       RuntimeError: database still open\n\ntests/conftest.py:14: RuntimeError",
+        "site": "testTeardown",
+        "signature": {
+          "version": 1,
+          "hash": "0abce8a6591924c5",
+          "dialect": "python",
+          "quality": "full",
+          "site": "testTeardown"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_checkout.test_checkout_applies_discount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_checkout.test_checkout_applies_discount",
+        "displayName": "test_checkout_applies_discount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_checkout.test_checkout_applies_discount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_checkout.test_checkout_applies_discount",
+        "displayName": "test_checkout_applies_discount"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:tests.test_checkout.test_checkout_applies_discount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "tests.test_checkout.test_checkout_applies_discount",
+        "displayName": "test_checkout_applies_discount"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "KeyError: 'SAVE10'",
+        "stackTrace": "cart = <shop.cart.Cart object at 0xffff8d68a210>\n\n    def test_checkout_applies_discount(cart):\n>       checkout(cart, \"SAVE10\")\n\ntests/test_checkout.py:5: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\ncart = <shop.cart.Cart object at 0xffff8d68a210>, code = 'SAVE10'\n\n    def checkout(cart, code):\n>       discount = DISCOUNTS[code]\n                   ^^^^^^^^^^^^^^^\nE       KeyError: 'SAVE10'\n\nshop/checkout.py:5: KeyError",
+        "signature": {
+          "version": 1,
+          "hash": "aa20e3f3e86f5cca",
+          "dialect": "python",
+          "quality": "full"
+        }
+      }
+    }
+  ]
+}

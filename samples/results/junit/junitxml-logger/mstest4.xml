@@ -1,0 +1,27 @@
+<!-- Captured (Spec 020 §13): JunitXml.TestLogger 8.1.0 over VSTest (Microsoft.NET.Test.Sdk 18.12.0), MSTest.TestFramework and MSTest.TestAdapter 4.5.3, net10.0. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: dotnet test tests/Acme.Shop.MSTest.Tests/Acme.Shop.MSTest.Tests.csproj ‐‐logger 'junit;LogFilePath=/home/runner/work/acme/acme/TestResults/junit/MSTest.xml'
+     FailsOnceThenPasses has [Retry(3)] and fails on its first attempt: only the last attempt is written. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuites>
+  <testsuite name="Acme.Shop.MSTest.Tests.dll" tests="8" skipped="1" failures="2" errors="0" time="0.007178000000000001" timestamp="2026-12-03T15:37:53" hostname="runner" id="0" package="Acme.Shop.MSTest.Tests.dll">
+    <properties />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AddsAnItem" time="0.0028868" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="13" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="TotalIsWrong" time="0.0038379" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="16">
+      <failure type="failure" message="Assertion failed. Expected values to be equal.&#xA;&#xA;expected: 3&#xA;actual:   2&#xA;&#xA;Assert.AreEqual(3, 1 + 1)">at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs:line 17
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" time="0.0002634" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="19">
+      <failure type="failure" message="Test method Acme.Shop.Tests.CartTests.ThrowsUnexpectedly threw exception:&#xD;&#xA;System.InvalidOperationException: The cart is closed.">at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs:line 20
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AppliesADiscount" time="0.0000001" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="22">
+      <skipped />
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem (1,&quot;a&quot;)" time="0.0000562" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="26" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem (2,&quot;b \&quot;quoted\&quot;&quot;)" time="0.0000773" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="26" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FailsOnceThenPasses" time="0.0000255" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="31" />
+    <testcase classname="Acme.Shop.Tests.DerivedCartTests" name="InheritedTest" time="0.0000309" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="45" />
+    <system-out>Test Framework Informational Messages:</system-out>
+  </testsuite>
+</testsuites>

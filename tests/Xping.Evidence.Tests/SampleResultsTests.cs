@@ -6,11 +6,10 @@ using Xping.Testing;
 
 namespace Xping.Evidence.Tests;
 
-// TODO(spec 020-021): replace with importer tests once the JUnit and TRX importers exist.
+// TODO(spec 021): replace with the TRX importer tests.
 public sealed class SampleResultsTests
 {
     [Theory]
-    [InlineData("basic.junit.xml", "testsuites")]
     [InlineData("basic.trx", "TestRun")]
     public void TheSampleReportsAreWellFormed(string file, string root)
     {

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "6fe28452-322b-52cc-9aee-04cf29d0a1fe",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.PricedItem#1,\"a\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "1,\"a\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem(1,\"a\")",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.PricedItem#2,\"b\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.PricedItem",
+        "caseId": "2,\"b\"",
+        "caseIdSource": "displayName",
+        "displayName": "PricedItem(2,\"b\")",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsAnItem",
+        "displayName": "AddsAnItem",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 2
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.TextTests.Strings",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.TextTests.Strings",
+        "displayName": "Strings(\"0123456789\"...)",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.TextTests.Strings",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.TextTests.Strings",
+        "displayName": "Strings(\"short\")",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    }
+  ]
+}

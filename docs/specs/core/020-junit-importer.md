@@ -1,12 +1,10 @@
 ---
 spec: "020"
-status: on-hold
+status: done
 depends_on: ["001", "002"]
 ---
 
 # Spec 020: JUnit Importer
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phases 1 and 2 capture their samples by running the real writers (the .NET JUnit loggers, xUnit, Maven Surefire, Gradle, pytest, jest) with retries on. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-020-junit-importer) (R4, Q3, Q13). This file says exactly what to build.
 > Contract: `IEvidenceImporter` (Spec 001 §7). Projects: `Xping.Evidence` (`JUnit/`, and `Results/` shared with Spec 021). No schema change. No new diagnostic code.
@@ -39,7 +37,7 @@ As Spec 001 §2. Also:
 | Suite chain | The `name` attributes of every `testsuite` around a testcase, outermost first. A missing name is an empty string. |
 | Element names | Matched by local name, ordinal, in any namespace. Attribute names: local name, no namespace. |
 | Rooted | Starts with `/`, `\\` (UNC), or a drive letter followed by `:\` or `:/`. The same on every host: never `Path.IsPathRooted`, so a Windows report reads alike on a Linux runner. |
-| .NET suite | Walking outward from a testcase, the first enclosing `testsuite` whose `name` ends in `.dll` or `.exe` (ordinal, ignoring case), however deep; class-named suites nested inside it don't stop the walk. JunitXml.TestLogger and xUnit's own writers write one. .NET converters that don't (trx2junit, NUnit's JUnit transform) are not recognized (§10, §17). |
+| .NET suite | Walking outward from a testcase, the first enclosing `testsuite` whose `name` ends in `.dll` or `.exe` (ordinal, ignoring case), however deep; class-named suites nested inside it don't stop the walk. JunitXml.TestLogger and xUnit v3's own writers write one. Writers that don't are not recognized (§10, §17): .NET converters (trx2junit, NUnit's JUnit transform) and xUnit v2's console runner, which names each suite after its test collection (`Test collection for Acme.Shop.Tests.CartTests`). |
 
 ## 3. API (`Xping.Evidence/JUnit`)
 
@@ -106,9 +104,9 @@ The display name is kept raw (Q13). The importer never decides that a name is un
 
 ### 5.2 Display-name escaping
 
-Only xUnit's own JUnit writers (v3 in-process `--report-junit`, v2 console `-junit`) escape the display name once more (Spec 002 §5.1). They are told apart by the .NET suite's name: a rooted path (§2), ending in `.dll` or `.exe` like every .NET suite name (`/home/…/Tests.dll`, `D:\a\…\Tests.exe`). JunitXml.TestLogger writes the file name only (`Tests.dll`). Such a testcase gets `DisplayNameEscaping.Backslash`; every other one `None`.
+Only xUnit's own JUnit writers escape the display name once more (Spec 002 §5.1). xUnit v3's (the in-process runner's `-result-junit`, and `--report-xunit-junit` under Microsoft.Testing.Platform) are told apart by the .NET suite's name: a rooted path (§2), ending in `.dll` or `.exe` like every .NET suite name (`/home/…/Tests.dll`, `D:\a\…\Tests.exe`). JunitXml.TestLogger writes the file name only (`Tests.dll`). Such a testcase gets `DisplayNameEscaping.Backslash`; every other one `None`. xUnit v2's console (`-junit`) escapes too, but writes no .NET suite (§2), so its testcases get the non-.NET rules of §5.1 step 4 and keep their escaping (§10).
 
-The rule is per suite, not per file: a merged file can hold both writers. Phase 1 confirms it on full captures (§13); if a writer breaks it, this section and the fixture change in the same PR.
+The rule is per suite, not per file: a merged file can hold both writers. Phase 1 confirmed it on full captures of both v3 writers and JunitXml.TestLogger (§10).
 
 ### 5.3 Assembly and target
 
@@ -123,7 +121,7 @@ No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results n
 
 ### 5.4 Source
 
-`identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `SourcePaths.RepoRelative(file, context.RepositoryRoot)` (`Xping.Session`, Spec 061 §3):
+`identity.source.file` from the `testcase`'s `file` attribute (JunitXml.TestLogger for xUnit and MSTest, not NUnit; pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `SourcePaths.RepoRelative(file, context.RepositoryRoot)` (`Xping.Session`, Spec 061 §3):
 
 - `\` → `/`, a leading `./` dropped. The repository root is normalized the same way, without a trailing `/`.
 - Rooted (§2) and under the repository root: made relative. "Under" means the root followed by `/`, so `/home/r/acme` never matches `/home/r/acme-other/x.js`. Compared without case when the root has a drive letter.
@@ -145,7 +143,7 @@ The `testcase`'s own result, from its children:
 |---|---|
 | A `failure` or `error` | `failed` |
 | Else a `skipped` | `skipped` |
-| None of these | `passed` |
+| None of these | `passed`, unless a later testcase of its attempt group follows it (§7.2) |
 
 - `error` and `failure` both mean `failed` (Spec 001 §3.4). The difference (an unexpected exception vs an assertion) stays in `exceptionType`.
 - A failure outranks a skip.
@@ -191,7 +189,9 @@ A skipped testcase is one skipped attempt; retry children on it are ignored. Wit
 
 Some writers repeat the `testcase` instead (Gradle's test-retry plugin, §10). Testcases are one test's attempts when they share the **attempt group**: the same `testsuite` **element** (not just its name), the `file` attribute, and the class and name as read in §5.1 steps 1–2 (trimmed, before any parsing). Their attempts are concatenated in document order.
 
-**pytest's teardown error** is the one exception. When a test fails in its call and then errors in teardown, pytest closes the first `testcase` and writes a second one with the same names in the same suite, holding only an `error` whose message starts with `failed on teardown with `. That is the same run, not a retry: such a testcase, when it follows another in its group, adds no attempt and is ignored (the call failure already explains the run).
+**A run followed by its retry didn't pass.** pytest-rerunfailures writes each failed run it re-ran as an empty `testcase`, with no `failure` or `error` (§10). Writers only retry failures, so outside .NET suites (§2) a testcase with no result that is followed by another testcase of its group is `failed`, with no failure fields (so no signature, Spec 001 §4 step 5). Gradle's test-retry writes the failure on each run, so this changes nothing there. Not in .NET suites: there, two cases that print alike in one suite are one test's two cases (Spec 002 §13), and no .NET writer repeats a testcase for a retry, so the rule would only turn real passes into failures.
+
+**pytest's teardown error.** When a test fails in its call and then errors in teardown, pytest closes the first `testcase` and writes a second one with the same names in the same suite, holding only an `error` whose message starts with `failed on teardown with `. That is the same run, not a retry: such a testcase, when the testcase before it in its group has a `failure` or `error`, adds no attempt and is ignored (the call failure already explains the run). After a testcase with no result it is a run of its own: when a test passes its call but errors in teardown, pytest writes one testcase holding the `error`, and pytest-rerunfailures writes the runs it re-ran as empty testcases before it.
 
 The group is the element, not the suite name, so that two tests that print alike in different suites are never read as attempts of one test: jest-junit writes one `<testsuite name="utils">` per file that has a top `describe('utils')`, and doesn't name the file. They then share a key with attempt 1 each, which Spec 002 §7 sees as a collision when their assembly and target also match (outside .NET suites both are absent, so they always do): the method is demoted or marked `indistinct`, with XPD006. Coarse, never mixed. The same text twice in one suite of one file is still read as retries (§17).
 
@@ -203,7 +203,7 @@ Within an attempt group, attempts are numbered from 1 in order. Attempt 1 has or
 
 ## 8. Durations and times
 
-- **`durationMs`** from the `testcase`'s `time` attribute: seconds, invariant culture, `NumberStyles.Float` (pytest and jest-junit write plain decimals; exponents are allowed). Negative values are rejected before scaling. Then × 1000, rounded to 4 decimals, kept when the result is finite (checked after scaling, so `1e306` is absent, not infinite); a `-0` from rounding is written `0`. Anything else (`1,234.5`, empty, negative, `NaN`) is absent, without a diagnostic.
+- **`durationMs`** from the `testcase`'s `time` attribute: seconds, invariant culture, `NumberStyles.Float` (pytest and jest-junit write plain decimals; exponents are allowed). Negative values are rejected before scaling. Then × 1000, rounded to 4 decimals, kept when the result is finite and fits a duration (checked after scaling, so `1e306` is absent, not infinite, and so is `1e20`); a `-0` from rounding is written `0`. Anything else (`1,234.5`, empty, negative, `NaN`) is absent, without a diagnostic.
 - A **skipped** attempt has no `durationMs`: writers put `time="0"` on tests that never ran, and Spec 001 §2 forbids `0` as a placeholder. On a run test, `0` is a real measurement rounded by the writer and is kept.
 - A testcase that expands into several attempts (§7.1) has one `time` for all of them, and writers don't say which run it measured. Every attempt's duration is then absent, unless the retry element carries its own `time`, which goes to that attempt. Coarse: durations come only from passing attempts anyway (Q16).
 - **Timestamps** (`testsuite timestamp`, and a `testcase timestamp` some writers add) are read only with an offset or `Z` (`2026-11-30T09:15:02Z`, `…+01:00`), via `ResultTimestamps.Parse`, and converted to UTC. Without an offset the time zone is unknown (Surefire writes local time, Gradle and jest-junit UTC, with the same shape), so the value is absent. Never the import time.
@@ -225,17 +225,18 @@ Then, as every importer: `TestSessionBuilder.Build()` resolves cases (Spec 002 �
 
 ## 10. Writers
 
-One captured sample per writer, with retries turned on where the writer has them (§13). "Keeps" answers the breakdown's question: does the file keep every attempt, or only the last? Values marked *expected* are from the writers' documentation; the phase that captures the writer confirms or corrects them and updates this table in the same PR.
+One captured sample per writer, with retries turned on where the writer has them (§13). "Keeps" answers the breakdown's question: does the file keep every attempt, or only the last? Every row was confirmed by its phase's capture.
 
 | Writer (version pinned at capture) | Folder | Retries turned on with | In the file | Keeps |
 |---|---|---|---|---|
 | trx2junit, NUnit's JUnit transform, other .NET converters | — | — | Suites named after classes, so not a .NET suite (§2): whole names, no case, no fingerprint (§17) | — |
-| JunitXml.TestLogger 8 over VSTest (xUnit v3, NUnit 4, MSTest 4) | `junitxml-logger/` | NUnit `[Retry(3)]`, MSTest `[Retry(3)]` (xUnit has no built-in retry) | One `testcase`; the framework retries inside the test | Last only *(expected)* |
-| xUnit v3 in-process `--report-junit`; xUnit v2 console `-junit` | `xunit/` | MTP `--retry-failed-tests` (Microsoft.Testing.Extensions.Retry), v3 only | One report per attempt, or the last only | To capture |
-| Maven Surefire 3, JUnit 5 | `surefire/` | `-Dsurefire.rerunFailingTestsCount=2` | `flakyFailure`/`rerunFailure` children (§7.1) | Every attempt *(expected)* |
-| Gradle 8, JUnit 5 | `gradle/` | `org.gradle.test-retry` plugin, `maxRetries = 2` | Repeated `testcase` (§7.2) | Every attempt *(expected)* |
-| pytest 8 (`junit_family` default `xunit2`) | `pytest/` | `pytest-rerunfailures`, `--reruns 2` | To capture | Last only *(expected)* |
-| jest-junit 16 | `jest-junit/` | `jest.retryTimes(2)` | One `testcase` | Last only *(expected)* |
+| JunitXml.TestLogger 8.1.0 over VSTest (xunit.v3 4.0.3, NUnit 4.6.1, MSTest 4.5.3) | `junitxml-logger/` | NUnit `[Retry(3)]`, MSTest `[Retry(3)]` (xUnit has no built-in retry) | One `testcase` per test: the framework retries inside the test and reports the last run. One suite named after the binary's file name (no path, so no target). No XML declaration; suite timestamps without an offset (absent, §8); `type="failure"` on every failure (no exception type, §6.2); `file` with the absolute source path for xUnit and MSTest, not NUnit. xUnit v3 4.x needs `IsTestingPlatformApplication=false` to run under VSTest on the .NET 10 SDK | Last only |
+| xunit.v3 4.0.3 under Microsoft.Testing.Platform 2.5.3, `--report-xunit-junit` | `xunit/` | `--retry-failed-tests 2` (Microsoft.Testing.Extensions.Retry 2.5.3) | One report per attempt, under `Retries/<id>/<n>/`; each holds only the tests that attempt ran (8, then 3, then 2). The report published to the results directory is a copy of the last attempt's, so on its own it lacks every test that passed earlier. Suite named by the binary's rooted path; no XML declaration; failures carry no `type` | Every attempt, one file each; one session each, every execution attempt 1. Joining them is Spec 023's and Spec 080's job |
+| xunit 2.9.3, xunit.runner.console 2.9.3 `-junit` | `xunit/` | — (no built-in retry) | Suites named after test collections (`Test collection for <class>`, or a custom `[Collection]` name), never the binary: not a .NET suite (§2). Read with the non-.NET rules: the run name is `classname.name` with the class twice (`Acme.Shop.Tests.CartTests.Acme.Shop.Tests.CartTests.AddsAnItem`), no case ID, no fingerprint, no assembly, and the escaping stays. Failures carry the real exception type. Teams on xUnit v2 import TRX or use JunitXml.TestLogger | — |
+| maven-surefire-plugin 3.6.1, JUnit Jupiter 5.14.5, Maven 3.9.16 | `surefire/` | `-Dsurefire.rerunFailingTestsCount=2` | One report per class, suite named after it. One `testcase` per test: the first failure as `failure`/`error`, then `rerunFailure`/`rerunError` children for later failed runs, or `flakyFailure`/`flakyError` children before a final pass (§7.1), each with `type`, `message` and a `stackTrace` child, no `time`. Parameterized cases named `pricedItem(int, String)[1]`. No suite `timestamp`; a `flakes` count on the suite | Every attempt |
+| Gradle 8.14.8, org.gradle.test-retry 1.6.6, JUnit Jupiter 5.14.5 | `gradle/` | `retry { maxRetries = 2 }` | One report per class. Each round of retries repeats the `testcase`s after all the first runs, in order (§7.2), each with its own `time` and `failure`. The message starts with the exception type (`org.opentest4j.AssertionFailedError: expected: …`), so the same failure signs differently from Surefire's (§17). Every error is a `failure`. Parameterized cases are named by their display name only (`[1] 1, a`), without the method (§17). Suite timestamp in UTC with `Z` | Every attempt |
+| pytest 8.4.2, pytest-rerunfailures 16.7 (`junit_family` default `xunit2`) | `pytest/` | `--reruns 2` | One suite `pytest` under `testsuites`; `classname` is the module (`tests.test_cart`). Each run that was re-run is an empty `testcase` (no `failure`, read as failed by §7.2); the last run holds the `failure` or `error`. No `type`; the message is pytest's one-line summary; the text is the `--tb` traceback. Setup and teardown errors as §6.3, the teardown one as a second testcase after a call failure (§7.2). Suite timestamp with offset | Every attempt (earlier failed runs without details) |
+| jest-junit 16.0.0, jest 30.5.2 | `jest-junit/` | `jest.retryTimes(2)` | One `testcase` per test with its final result only; a test that failed then passed is a plain pass. `classname` and `name` are both the full title. Failures carry no `type` or `message`, only the text. Suite timestamp without offset (absent, §8) | Last only |
 | GitLab-compatible (any writer GitLab's unit test reports accept) | `generic/` | — | Hand-written from GitLab's documented format: a `testsuite` root, nested suites, `file`, missing optional attributes, repeated testcases | — |
 
 A writer that keeps only the last attempt hides flakiness from this importer. That is why Q3 made `capture` the source XP005 trusts.
@@ -275,17 +276,17 @@ Existing codes only:
 
 | Path | Content |
 |---|---|
-| `<writer>/<case>.xml` | Real reports, one folder per writer of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, and a retried test that fails then passes (where the writer retries). `pytest/` also has a test that fails in its call and errors in teardown. Captured, not hand-written, except `generic/`. Absolute paths replaced with `/home/runner/work/acme/acme/…`; host names with `runner`; `properties` and output cut to one entry each, so a test can prove they are ignored. A comment after the XML declaration names the writer, its version and the command. |
+| `<writer>/<case>.xml` | Real reports, one folder per writer of §10. Each has a pass, an assertion failure, an unexpected exception, a skip, a parameterized test, and a retried test that fails then passes (where the writer retries). `pytest/` also has tests that error in setup, fail in their call and then error in teardown, and pass their call but error in teardown; `pytest/tb-short.xml` is the same run with `--tb=short`. Captured, not hand-written, except `generic/`. Absolute paths replaced with `/home/runner/work/acme/acme/…`; host names with `runner`; `properties` and output cut to one entry each, so a test can prove they are ignored. A comment after the XML declaration (first, when the writer writes none) names the writer, its version and the command. An XML comment can't hold `--`, so a command's double hyphens are written `‐‐` (U+2010 twice). |
 | `<writer>/<case>.session.json` | The expected session: the import with the fixed context below, serialized by `SessionDocument`. |
 | `<writer>/<case>.fingerprints.json` | Optional. A list of `{ runName, fingerprint, declaringFullyQualifiedName, isParameterized }` for the lookup, so .NET samples show fingerprint keys and an inherited test. |
-| `generic/` | Hand-written: a `testsuite` root; three-level nested suites; `file` attributes (relative, under the root, outside it); a missing `classname`; repeated testcases (§7.2) and the same name in two suites; a `type="failure"`; timestamps with and without offset; unreadable `time` values; a testcase without `name`. |
+| `generic/` | Hand-written. `gitlab.xml`: a `testsuite` root; three-level nested suites; `file` attributes (relative, under the root, outside it); missing `classname`s; repeated testcases (§7.2) and the same name in two suites; a `type="failure"`; timestamps with and without offset; unreadable `time` values; testcases without `name`; planted secrets in properties, output and `hostname`. `times.xml` and `outside-suite.xml`: session bounds. `jest-titles.xml`: titles that read like cases, the same test in two suites. `dotnet-class-suites.xml`, `xunit-windows.xml`, `two-targets.xml`: class suites under a binary suite, an unsafe display name, xUnit's writer on Windows with a runtime identifier folder, two targets and the artifacts layout in one file. `basic.xml`: the old `basic.junit.xml`. |
 | `invalid/*.xml` | Files that give no session. None has an XML declaration; the first line is `<!-- expect: XPD002 <line>:<column> -->`, or `<!-- expect: XPD001 -->` (no location): truncated, unbalanced tags, an undefined entity, an external entity pointing at a file next to it (never read), a root that isn't JUnit (XPD001). |
 
 **Fixed context** for expected sessions: `Run` null; environment `{ runnerClass: { os: linux, arch: x64 }, job: { name: "test" } }`, key built (`linux-x64/test`); `RepositoryRoot` `/home/runner/work/acme/acme`; the sample's fingerprints, if any; producer version `0.0.0-test`.
 
-The existing `samples/results/basic.junit.xml` moves to `generic/basic.xml` with its expected session. `samples/identity/` JUnit excerpts are reused as they are (§14).
+The existing `samples/results/basic.junit.xml` moves to `generic/basic.xml` with its expected session. `samples/identity/` JUnit excerpts are reused (§14). The xUnit v2 console excerpt's single `.dll` suite was not what that writer writes; phase 1 renamed its suites to the `Test collection for <class>` the capture showed (§10).
 
-**FU-001-0002, in part.** The JVM, Python and JavaScript signature fixtures in `samples/signatures/` were written by hand from documentation. Phase 2 captures four of their writers anyway, so it replaces the traces those writers produce: `jvm/junit5-surefire`, `jvm/junit5-gradle`, `jvm/caused-by` (a test that fails with a cause), `python/pytest-long`, `python/pytest-short`, `javascript/jest` (`source` names the sample). The rest (`kotlin-lambdas`, `native-method`, `java8-lambda`, `mocha`, `vitest`, `none/go-panic`) need other toolchains; FU-001-0002 stays open for them. A changed hash means the dialect rules need fixing, not the fixture (Spec 001 §4, Versioning).
+**FU-001-0002, in part.** The JVM, Python and JavaScript signature fixtures in `samples/signatures/` were written by hand from documentation. Phase 2 captured four of their writers anyway, so it replaced the inputs (type, message and trace as the writer wrote them) for: `jvm/junit5-surefire`, `jvm/junit5-gradle`, `jvm/caused-by` (a test that fails with a cause), `python/pytest-long`, `python/pytest-short`, `javascript/jest` (`source` names the sample). The rest (`kotlin-lambdas`, `native-method`, `java8-lambda`, `mocha`, `vitest`, `none/go-panic`) need other toolchains; FU-001-0002 stays open for them. A changed hash means the dialect rules need fixing, not the fixture (Spec 001 §4, Versioning). Phase 2 found no such case: every frame was read as before. `junit5-surefire` and `caused-by` keep their hashes; `junit5-gradle`, `pytest-long`, `pytest-short` and `jest` changed only because the hand-written inputs didn't match the writers' fields (Gradle puts the type before the message, pytest writes no type, jest-junit no type or message, and jest 30 names the test frame `Object.toBe`), not because a frame was read differently. With the fixtures' old type and message, the real Gradle and pytest traces give the old hashes.
 
 Update `samples/README.md`.
 
@@ -295,7 +296,7 @@ Update `samples/README.md`.
 - `EveryJUnitSampleImportsToItsExpectedSession`: byte-equal JSON.
 - `EveryExpectedJUnitSessionMatchesTheSchema`.
 - `ImportingTheSameFileTwiceGivesTheSameSession`.
-- `EveryIdentityReportGivesItsCasesJsonNames`: each JUnit file in `samples/identity/` imports to the run names and case IDs `cases.json` lists for it, with the escaping it lists.
+- `EveryIdentityReportGivesItsCasesJsonNames`: each JUnit file in `samples/identity/` imports to the run names and case IDs `cases.json` lists for it, with the escaping it lists. Except `xunit-v2/xunit-junit.xml`: the v2 console writes no .NET suite (§10), so its excerpt only checks Spec 002's parsers.
 
 **Reading**
 - `TestsuitesAndTestsuiteRootsAreRecognized` / `TrxSessionsAndOtherXmlAreNotJUnit`
@@ -309,7 +310,7 @@ Update `samples/README.md`.
 - `ATestcaseWithoutANameIsSkippedWithXPD004` (counting testcases, not executions)
 - `ATestcaseInAClassSuiteUnderADllSuiteIsDotNet`
 - `AMissingClassnameFallsBackToTheSuiteNameButNeverToAPath`
-- `OnlyXunitsOwnWriterIsUnescaped` (a Windows path too, on any host)
+- `OnlyXunitsOwnWriterIsUnescaped` (a Windows path too, on any host) / `TheXunitV2ConsoleIsReadOutsideTheDotNetRules`
 - `OutsideADotNetSuiteATitleIsOneWholeName` (jest `adds (once)` / `adds (twice)` are two keys with no case)
 - `TheAssemblyAndTargetComeFromADllPath` (with and without a runtime identifier folder, and an artifacts-layout folder; in `Xping.Session.Tests` with `DotNetOutputs`, Spec 061 §12)
 - In `Xping.Session.Tests` with `SourcePaths` (Spec 061 §12): `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
@@ -320,15 +321,18 @@ Update `samples/README.md`.
 - `ErrorAndFailureBothMeanFailed` / `AFailureOutranksASkip`
 - `ATypeThatOnlyNamesTheElementIsNoExceptionType`
 - `OnlyTheFirstFailureIsRead`
-- `PytestsTeardownTestcaseIsNotARetry`
-- `PytestSetupAndTeardownErrorsSetTheSite`
+- `PytestsTeardownTestcaseIsNotARetry` (and is a run of its own after empty re-runs)
+- `PytestSetupAndTeardownErrorsSetTheSite` / `NoOtherWriterStatesASite`
 - `NoTimeoutIsInferred`
 
 **Attempts**
-- `FlakyFailuresComeBeforeTheFinalPass` / `RerunFailuresComeAfterTheFirstFailure`
+- `FlakyFailuresComeBeforeTheFinalPass` / `RerunFailuresComeAfterTheFirstFailure` / `ASkippedTestcaseIsOneSkippedAttempt`
+- `GradlesRepeatedTestcasesAreAttempts`
+- `ARunFollowedByItsRetryDidNotPass` / `InADotNetSuiteTwoCasesPrintedAlikeBothPass`
 - `RepeatedTestcasesAreAttemptsInFileOrder`
 - `TheSameNameInTwoSuitesIsNeverARetry` (two suites with the same name too; → XPD006)
 - `TwoTargetsInOneFileAreNotRetries` (xUnit's own writer, which names the path)
+- `EachMtpRetryReportIsItsOwnSessionOfFirstAttempts` (§10)
 - `TheFirstAttemptIsInitialAndLaterOnesFrameworkRetries`
 
 **Times**
@@ -389,13 +393,18 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **Non-.NET keys change once** when Specs 072–074 add their language's name rule. History under the old keys stays, and the new keys start fresh. Acceptable before release; it can't mix two tests.
 - **The same testcase twice in one suite element** is read as retries (§7.2). A writer that prints two distinct tests alike in one suite mixes them as attempts. Spec 002 §13 accepts the same for xUnit.
-- **Writers that keep only the last attempt** hide flakiness (§10). XP005 uses `capture` (Q3).
+- **Writers that keep only the last attempt** hide flakiness (§10): jest-junit with `jest.retryTimes`. XP005 uses `capture` (Q3).
+- **Gradle names JUnit 5 parameterized cases by display name only** (`[1] 1, a`). Two parameterized methods in one class with the same arguments print alike in one suite, so §7.2 reads them as one test's attempts and mixes them. Nothing in the file tells them apart from retries. Teams can set `reports.junitXml.mergeReruns = true` (Surefire's `flaky*`/`rerun*` shape, §7.1) or a parameterized `name` that includes the method.
+- **pytest-rerunfailures' earlier runs have no details** (§7.2): they are `failed` with no message, trace or signature, so they never group with another failure. Only the last run's failure is known.
+- **Reading a run followed by its retry as failed** (§7.2) assumes the writer only retries failures. A non-.NET writer that prints two distinct passing tests alike in one suite would turn the first into a failure. That writer mixes them as attempts anyway (above).
 - **JUnit and TRX of the same failure sign differently** when TRX says `timeout` (§6.1), and when the `type` or message differs between writers. Signatures compare within one producer's history in practice; a team that switches writers starts new failure modes once.
 - **.NET converters without a `.dll` suite** (trx2junit, common on GitLab; NUnit's JUnit transform) get the non-.NET rules: no case IDs, no fingerprint lookup, keys that differ from a TRX import of the same tests. Teams with TRX should import TRX (Spec 021). A fallback signal (a .NET trace dialect, .NET-shaped class names) can be added later; guessing now risks applying the .NET case rules to other languages.
 - **xUnit escaping by suite path** (§5.2) may misfire on an unknown writer that also writes rooted `.dll` or `.exe` paths. It would only unescape `\"` and `\\` in display names: case IDs for that writer would be consistent across its runs.
-- **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Worse, two such reports merged into one file hold two `Tests.dll` suites with the same tests: every test collides, theories are demoted and plain tests marked indistinct (kept out of history), with one XPD006 per method. Visible, never mixed. Phase 1 checks whether the logger's full report names the framework elsewhere.
+- **No target from JunitXml.TestLogger.** It names the binary without its path (§5.3), so a project run for two targets gives two sessions with no `target`. Teams must write one file per target (the logger's `{framework}` file-name token); Spec 023 still sees the same key twice. Worse, two such reports merged into one file hold two `Tests.dll` suites with the same tests: every test collides, theories are demoted and plain tests marked indistinct (kept out of history), with one XPD006 per method. Visible, never mixed. Phase 1 checked the logger's full report: the framework appears only in `system-out` (the adapter's "Running all tests in …/net10.0/…" line), which is never read (§5.5).
 - **Dotted names outside .NET suites.** `test_total[1.5-2]` or `renders v1.2 header` hold dots, and helpers that split a run name at its last `.` (`IdentityKeys.ClassOf`) show fragments in reports. Display only; keys are whole. The text report prints names whole (Spec 034 §2); a reporter that shortens them (Specs 035, 036) should cut only outside brackets.
-- **Large files.** Reading the bytes once keeps the file in memory (a 100 MB report is 100 MB). Measured in phase 1 against Q24's import stage (3 s): 5 000 testcases must import in well under it.
+- **Large files.** Reading the bytes once keeps the file in memory (a 100 MB report is 100 MB). Measured in phase 1 against Q24's import stage (3 s): 5 000 testcases (50 suites, every tenth failing) import in about 80 ms in a Debug build; `FiveThousandTestcasesImportWellUnderTheImportBudget` holds it under 1 s.
+- **xUnit v2's console report** gets the non-.NET rules (§10): its keys differ from a TRX or JunitXml.TestLogger import of the same tests, and theories have no case IDs. Detecting it by its `Test collection for ` suite names would miss custom collections, and by its `<testsuites name="Test results">` root would lean on a generic string, so it isn't. v2 projects running `dotnet test` get the full rules through the logger or TRX.
+- **MTP's published retry report** holds only the last attempt's tests (§10). A team that imports it alone loses every test that passed before the last attempt. The per-attempt reports under `Retries/` are complete together; `capture` (Spec 080) is the trusted source anyway.
 
 ## 18. Conflicts found while writing this spec
 
@@ -412,7 +421,7 @@ Built on `feat/spec-020-junit-importer` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Importer and .NET writers | `1-dotnet` | §3–§9 except §6.3 and §7.1; §11, §12; captures for `junitxml-logger/` and `xunit/`; `generic/` and `invalid/`; `basic.junit.xml` moved. Confirms §5.2 and the .NET rows of §10. | Golden, reading, identity, times; outcomes except the pytest site; attempts except §7.1. | — |
-| 2. Other writers and retries | `2-other-writers` | §6.3, §7.1; captures for `surefire/`, `gradle/`, `pytest/`, `jest-junit/` with retries on; the rest of §10; FU-001-0002 in part (§13). | The pytest site; §7.1 attempts; golden for the new folders. | 1 |
+| 1. Importer and .NET writers | `1-dotnet` | §3–§9 except §6.3 and §7.1; §11, §12; captures for `junitxml-logger/` and `xunit/`; `generic/` and `invalid/`; `basic.junit.xml` moved. Confirms §5.2 and the .NET rows of §10. | Golden, reading, identity; times except `AnExpandedTestcaseHasNoDurationsOrStartTimes` (it needs §7.1); outcomes except the pytest site; attempts except §7.1. | — |
+| 2. Other writers and retries | `2-other-writers` | §6.3, §7.1; captures for `surefire/`, `gradle/`, `pytest/`, `jest-junit/` with retries on; the rest of §10; FU-001-0002 in part (§13). | The pytest site; §7.1 attempts and `AnExpandedTestcaseHasNoDurationsOrStartTimes`; golden for the new folders. | 1 |
 
 Phase 1 is what `check` and `record` need for .NET teams. Phase 2 carries the most uncertainty: four toolchains to capture, and retry shapes that may differ from §10's expectations.

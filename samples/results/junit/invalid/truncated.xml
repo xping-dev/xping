@@ -1,0 +1,5 @@
+<!-- expect: XPD002 6:1 -->
+<testsuites>
+  <testsuite name="truncated">
+    <testcase classname="a" name="b" time="0.1">
+      <failure message="cut off

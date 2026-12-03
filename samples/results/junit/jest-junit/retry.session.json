@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "d3bf79f8-30e8-575c-bc6a-e90886f64cfa",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:cart adds an item.cart adds an item",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart adds an item.cart adds an item",
+        "displayName": "cart adds an item"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:cart includes tax.cart includes tax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart includes tax.cart includes tax",
+        "displayName": "cart includes tax"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 11\nReceived: 10\n    at Object.toBe (/home/runner/work/acme/acme/src/cart.test.js:13:17)\n    at Promise.finally.completed (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)\n    at _callCircusTest (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at _runTestInContext (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)\n    at rerunTest (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:977:7)\n    at _runTestsForDescribeBlockOnce (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1033:5)\n    at _runTestsForDescribeBlock (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at _runTestsForDescribeBlockOnce (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)\n    at _runTestsForDescribeBlock (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at run (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)\n    at jestAdapter (/home/runner/work/acme/acme/node_modules/jest-circus/build/runner.js:111:19)\n    at runTestInternal (/home/runner/work/acme/acme/node_modules/jest-runner/build/index.js:247:16)\n    at runTest (/home/runner/work/acme/acme/node_modules/jest-runner/build/index.js:315:7)",
+        "signature": {
+          "version": 1,
+          "hash": "746db1e9f5666c2c",
+          "dialect": "javascript",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:cart throws unexpectedly.cart throws unexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart throws unexpectedly.cart throws unexpectedly",
+        "displayName": "cart throws unexpectedly"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "TypeError: The cart is closed.\n    at Object.<anonymous> (/home/runner/work/acme/acme/src/cart.test.js:17:11)\n    at Promise.finally.completed (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1834:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1774:10)\n    at _callCircusTest (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1167:40)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at _runTestInContext (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1103:3)\n    at rerunTest (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:977:7)\n    at _runTestsForDescribeBlockOnce (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1033:5)\n    at _runTestsForDescribeBlock (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at _runTestsForDescribeBlockOnce (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:1003:11)\n    at _runTestsForDescribeBlock (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:824:5)\n    at run (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:789:3)\n    at runAndTransformResultsToJestFormat (/home/runner/work/acme/acme/node_modules/jest-circus/build/jestAdapterInit.js:2300:21)\n    at jestAdapter (/home/runner/work/acme/acme/node_modules/jest-circus/build/runner.js:111:19)\n    at runTestInternal (/home/runner/work/acme/acme/node_modules/jest-runner/build/index.js:247:16)\n    at runTest (/home/runner/work/acme/acme/node_modules/jest-runner/build/index.js:315:7)",
+        "signature": {
+          "version": 1,
+          "hash": "674d732ccf699d8d",
+          "dialect": "javascript",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:cart applies a discount.cart applies a discount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart applies a discount.cart applies a discount",
+        "displayName": "cart applies a discount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:cart priced item 1 a.cart priced item 1 a",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart priced item 1 a.cart priced item 1 a",
+        "displayName": "cart priced item 1 a"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:cart priced item 2 b.cart priced item 2 b",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart priced item 2 b.cart priced item 2 b",
+        "displayName": "cart priced item 2 b"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:cart fails once then passes.cart fails once then passes",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "cart fails once then passes.cart fails once then passes",
+        "displayName": "cart fails once then passes"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    }
+  ]
+}

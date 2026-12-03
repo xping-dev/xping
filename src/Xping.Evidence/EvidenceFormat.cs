@@ -4,7 +4,7 @@
 namespace Xping.Evidence;
 
 /// <summary>Test evidence formats Xping reads.</summary>
-/// <remarks>TODO(spec 020-022): one <see cref="IEvidenceImporter"/> per format.</remarks>
+/// <remarks>TODO(spec 021-022): one <see cref="IEvidenceImporter"/> per format.</remarks>
 public enum EvidenceFormat
 {
     /// <summary>JUnit XML, the universal format.</summary>
