@@ -2337,17 +2337,17 @@ Refactor with a decision; isolates legacy cleanup from the new rule.
 ## Spec 061: Session Writer API for the SDK
 
 ### Purpose
-Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `sdk-on-xping-session.md`).
+Let `sdk-dotnet` write sessions through the `Xping.Session` package ([`migration/061-session-writer-api.md`](migration/061-session-writer-api.md); it supersedes follow-up `sdk-on-xping-session.md`).
 
 ### Scope
 - In: public writer API in `Xping.Session` with API-compat checks; sdk-dotnet replaces its model/store copies.
 - In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
-- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner, key) through `EnvironmentCapture` (Spec 024 §3), so its key equals the CLI's; it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
-- In: the SDK finds its store through `LocalStorePathResolver`, with the nearest `.git` beating a nested solution file (Spec 022 §6).
-- Detailed spec: [`migration/061-session-writer-api.md`](migration/061-session-writer-api.md). Public `LocalSessionStore` class (`Open`, `Write`, `StoreVariable`; no interface, no reads, retention internal), `RunCapture` (provider, run id, attempt; Spec 008's readers use it too), `DotNetOutputs` moved from `Xping.Evidence` so SDK and TRX agree on assembly and target, public `RepositoryRoot.Find` and `SourceLocationLookup`; `IXpingSerializer` internal. `PublicApiAnalyzers` baseline on `Xping.Session` only; package validation from the first release. The SDK always writes `environment`, `run` only in CI, producer case IDs only; drops its model, store, environment, PR and statistics copies and Cloud. Order: feature branch → SDK against a local pack → real SDK fixtures replace Spec 022's → merge → alpha → SDK switch. No schema change, no new diagnostic. Two phases here: surface, SDK fixtures.
+- In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, read by `RunCapture`, which Spec 008 uses too); it always writes its `environment` (job, runner, key) through `EnvironmentCapture` (Spec 024 §3), so its key equals the CLI's; it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
+- In: the SDK finds its store through `LocalSessionStore.Open` (`LocalStorePathResolver` stays internal), with the nearest `.git` beating a nested solution file (Spec 022 §6).
+- Detailed spec: [`migration/061-session-writer-api.md`](migration/061-session-writer-api.md). Public `LocalSessionStore` class (`Open`, `Write`, `StoreVariable`; no interface, no reads, retention internal), `RunCapture` (provider, run id, attempt; Spec 008's readers use it too), `DotNetOutputs` moved from `Xping.Evidence` so SDK and TRX agree on assembly and target, public `RepositoryRoot.Find`, `SourceLocationLookup.Of` and `SourcePaths.RepoRelative` (moved from `Xping.Evidence`); `IXpingSerializer` internal. `PublicApiAnalyzers` baseline on `Xping.Session` only; package validation from the first release. The SDK always writes `environment`, `run` only in CI, producer case IDs only; drops its model, store, environment, PR and statistics copies and Cloud. Order: feature branch → SDK against a local pack → real SDK fixtures replace Spec 022's → merge → alpha → SDK switch. No schema change, no new diagnostic. Two phases here: surface, SDK fixtures.
 
 ### Dependencies
-001, 002, 008 (run reading), 020 (`DotNetOutputs`), 022 phase 2 (store root), 024 (`EnvironmentCapture`), 060 phase 2 (store reads gone).
+001, 002, 022 phase 2 (store root), 024 (`EnvironmentCapture`), 060 phase 2 (store reads gone). Shares `RunCapture` with 008 and `DotNetOutputs`/`SourcePaths` with 020: whichever lands first adds them.
 
 ### Complexity
 M

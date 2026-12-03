@@ -1,7 +1,7 @@
 ---
 spec: "061"
 status: ready
-depends_on: ["001", "002", "008", "020", "022", "024", "060"]
+depends_on: ["001", "002", "022", "024", "060"]
 ---
 
 # Spec 061: Session Writer API for the SDK
@@ -32,7 +32,7 @@ As Spec 001 §2. Also:
 | SDK | `xping-dev/sdk-dotnet`: `Xping.Sdk.Core` and its adapters (`Xping.Sdk.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`), netstandard2.0. |
 | Public surface | Every public type and member of `Xping.Session`, as listed in its `PublicAPI.*.txt` files (§8). |
 | Variables | Process environment variables through a lookup (`Func<string, string?>`), as Spec 024 §2. The SDK passes `Environment.GetEnvironmentVariable`; tests pass fixtures. |
-| Test binary | The test assembly's file in its build output folder, never a shadow copy: the path the framework reports for the test assembly (xUnit `ITestAssembly.Assembly.AssemblyPath`, NUnit's and MSTest's test source path), else `Assembly.CodeBase` on .NET Framework, else `Assembly.Location`. Shadow-copying runners (xUnit v2 on .NET Framework by default, Visual Studio, NCrunch) load the assembly from a temp folder, so `Location` alone would key the store, the root and the target by that folder. |
+| Test binary | The test assembly's file in its build output folder, never a shadow copy: the path the framework reports for the test assembly (xUnit `ITestAssembly.Assembly.AssemblyPath`, NUnit's and MSTest's test source path), else on .NET Framework `Assembly.CodeBase` converted to a path (`new Uri(assembly.EscapedCodeBase).LocalPath` when it is a `file:` URI; `CodeBase` itself is a URI and leaves `#` and `%` unescaped), else `Assembly.Location`. Shadow-copying runners (xUnit v2 on .NET Framework by default, Visual Studio, NCrunch) load the assembly from a temp folder, so `Location` alone would key the store, the root and the target by that folder. |
 
 ## 3. Public API (`Xping.Session`)
 
@@ -47,7 +47,8 @@ public sealed class LocalSessionStore
     // The variable that names an explicit store. Read by the caller, never by the store (§7).
     public const string StoreVariable = "XPING_LOCAL_STORE";
 
-    // Never throws for storage problems: an unusable location gives IsAvailable == false.
+    // Never throws for storage problems: an unusable location, including a path that can't be
+    // resolved (invalid characters, too long, access denied), gives IsAvailable == false.
     // startDirectory: where the root walk starts (the SDK passes the test binary's folder, §7).
     // storePath: an explicit store (StoreVariable or the SDK's own setting), relative or absolute;
     //   trimmed, blank is none (as the CLI reads the variable), so both sides name one folder.
@@ -94,12 +95,13 @@ public static class SourcePaths
 }
 ```
 
+- **`Open` never throws.** Today `JsonSessionStore` resolves the path lazily and `Path.GetFullPath` can throw (`ArgumentException`, `NotSupportedException`, `PathTooLongException`, `SecurityException`), and the cached exception then surfaces from `IsAvailable`, `StorePath` and `Write`. Resolution catches those and gives no store (`IsAvailable == false`), logged at debug level.
 - **`LocalSessionStore` is a class, not an interface.** It has one implementation and no reads (Spec 060 deleted them). The internal `ILocalSessionStore` goes; `LocalSessionStore` wraps an internal `JsonSessionStore` and delegates to it. The SDK fakes the store behind its own seam in its tests. `Create` is renamed `Open`; nothing in this repository keeps the old name.
 - **Retention stays internal.** `LocalStoreOptions` stays `internal`, with the defaults Spec 022 §7 relies on (50 runs per assembly, 100 MB, 30 days, the newest 20 runs per assembly spared by the size pass, Spec 060 §6). The SDK has never exposed retention settings, and a store one test project trims differently from another would make `check --local` depend on which project wrote last.
 - **`IXpingSerializer` becomes internal.** Session files are written through `SessionDocument.Write` and the store; the only other users are the pilot detectors in `Xping.Providers.Abstractions` (which has `InternalsVisibleTo`), and Spec 008 rewrites them. The SDK used its own copy for uploads, which go (§9).
 - **The store layout stays internal:** `SessionFileName`, `LocalStorePathResolver` (`Resolve`, `ResolveExplicit`, `ResolveForRead`, `ProfileFallback`), `StoreRetention`. Only the CLI reads stores (Spec 022), through `InternalsVisibleTo`. The SDK reaches the layout only through `Open` and `Write`.
 - **`RepositoryRoot.Find` and `SourceLocationLookup`** are public because they decide stored values: `identity.source.file` must be relative to the same root the importers use (Spec 022 §6), and `TestExecutionBuilder.WithRepositoryRoot` takes the root for signature path normalization (Spec 001 §4 step 3.3). `RepositoryRoot.FindNearest` stays internal.
-- **One rule for `source.file`.** `ResultSources.RepoRelative` (Spec 020 §5.4: `\` → `/`, leading `./` dropped, rooted and under the root → relative, anything else, `..` included, → `null`) moves to `Xping.Session` as `SourcePaths.RepoRelative`, and the importers call it there. The SDK uses it for paths the framework reports. `SourceLocationLookup.Of` takes the root from its caller (the SDK passes `RepositoryRoot.Find(<test binary folder>)`, §2, so a shadow copy doesn't hide it), keeps a deterministic-build path (`/_/…`, already repository-relative) without the prefix unless it has a `..` segment (then `null`), and otherwise calls `RepoRelative`. Today's `Relativize` goes: it took the root of the source file's own tree and returned the input when nothing matched, so a PDB path from another machine stayed absolute and a submodule file came out relative to the submodule. A local build whose PDB path is under the root still gets its source.
+- **One rule for `source.file`.** `ResultSources.RepoRelative` (Spec 020 §5.4: `\` → `/`, leading `./` dropped, rooted and under the root → relative, anything else, `..` included, → `null`) moves to `Xping.Session` as `SourcePaths.RepoRelative`, and the importers call it there. The SDK uses it for paths the framework reports. `SourceLocationLookup.Of` takes the root from its caller (the SDK passes `RepositoryRoot.Find(<test binary folder>)`, §2, so a shadow copy doesn't hide it), keeps a deterministic-build path (`/_/…`, already repository-relative) without the prefix unless it has a `..` segment (then `null`), and otherwise calls `RepoRelative`. A path under another deterministic source root (`/_1/`, `/_2/`…, which SourceLink gives extra roots such as a submodule) is relative to a root whose place in the repository the PDB doesn't say, so it gives `null`; accepted. The per-method cache holds only the raw PDB path and line; `RepoRelative` runs on every call with the caller's root, and `AssemblyDebugInfo.RepositoryRoot` is deleted. Today's `Relativize` goes: it took the root of the source file's own tree and returned the input when nothing matched, so a PDB path from another machine stayed absolute and a submodule file came out relative to the submodule. A local build whose PDB path is under the root still gets its source.
 - **Not made public:** `StackFrameLookup`, `StackFrameExtractor`, `MessageNormaliser`, `FrameworkNamespaces`. The SDK's failure-site classification (`StackFrameLookup.Frames`, `DeclaringType`, `Shorten`) is how it observes a failure, not a stored rule: it keeps its own copy of those members (§9). Spec 062 may then delete the members nothing in this repository calls.
 - `ILogger` in `Open` comes from `Microsoft.Extensions.Logging.Abstractions`, already a dependency.
 
@@ -158,7 +160,7 @@ The SDK calls `DotNetOutputs.Parse(<test binary>)` (§2) once per test assembly.
 `Xping.Session` gets `Microsoft.CodeAnalysis.PublicApiAnalyzers` (latest stable, `PrivateAssets="all"`; an analyzer, so nothing ships with the package; the PR states the reason as AGENTS.md asks), and only `Xping.Session`:
 
 - `PublicAPI.Shipped.txt` (empty, with `#nullable enable`) and `PublicAPI.Unshipped.txt` (every public symbol) next to the project.
-- RS0016/RS0017 (a public symbol added or removed without the files) are build errors under `AnalysisMode=All`. Any rule of the package that conflicts with today's API is turned off in `.editorconfig` for `src/Xping.Session/**`, each with a comment saying why.
+- RS0016/RS0017 (a public symbol added or removed without the files) are set to `error` in `.editorconfig` for `src/Xping.Session/**`, so they fail the build whatever the warnings-as-errors setting. Any rule of the package that conflicts with today's API is turned off in `.editorconfig` for `src/Xping.Session/**`, each with a comment saying why.
 - Until the first release there is no compatibility contract (AGENTS.md): a change edits `PublicAPI.Unshipped.txt` in the same PR, and the reviewer sees the API diff there. At the first release the release work moves the entries to `PublicAPI.Shipped.txt` and turns on NuGet package validation against that version (O3).
 
 A test, `AStoredSessionMatchesTheSchema`, writes a full session (every property of `samples/sessions/v1/full.json`) through `LocalSessionStore.Write`, gunzips the file and validates it against `schema/session.schema.json`.
@@ -183,7 +185,7 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 | Path | Content |
 |---|---|
 | `samples/sessions/sdk/<case>.input.json` | Replaces Spec 022 §11's hand-written files with SDK output for the same cases: a parameterized test whose `displayName` would parse to another case ID, a fingerprinted and an FQN-keyed test, a framework retry, an `indistinct` pair, a CI session (run with fixture GitHub variables), a local one (no `run`, a host-only `environment`). Gunzipped and indented with `XpingSerializerOptions.IndentedOptions`; `runner.name`, `failure.message` and `failure.stackTrace` replaced by fixed text; times kept. `<case>.session.json` (the expected stamped session) is regenerated. |
-| `samples/identity/<framework>/sdk.json` | The SDK's session for the identity sample sources, one per report folder (`xunit-v2`, `xunit-v3` from the shared `xunit/src`, `nunit4`, `mstest4`), treated the same way. `cases.json` gets one `reports` entry per file (writer `Xping SDK <version>`, `escaping: none`, culture `en-US`) and, in every case that has a TRX report, an `sdkReports` array (new, so the readers of `reports` see no new shape) with `{ file, fullyQualifiedName, concreteClass?, caseId? }` naming the execution (Spec 002 §4.2). |
+| `samples/identity/<framework>/sdk.json` | The SDK's session for the identity sample sources, one per report folder (`xunit-v2`, `xunit-v3` from the shared `xunit/src`, `nunit4`, `mstest4`), treated the same way. `cases.json` gets a new top-level `sdkFiles` map (file → `{ writer: "Xping SDK <version>" }`) and, in every case that has a TRX report, an `sdkReports` array with `{ file, fullyQualifiedName, concreteClass?, caseId? }` naming the execution (Spec 002 §4.2). `reports` and the case `reports` groups are unchanged, so `IdentitySamples` and its "every file is claimed" check keep reading XML only; a new check claims every `sdkFiles` entry from some `sdkReports`. |
 
 `samples/README.md` names the SDK version and frameworks the files were written with.
 
@@ -199,8 +201,8 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 
 **`Xping.Session.Tests`**
 - `AStoredSessionMatchesTheSchema` (§8)
-- New: `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` / `WriteReturnsFalseWhenTheStoreIsUnavailable` / `AStorePathIsTrimmedAndBlankIsNone`. Existing store tests that use the default options move onto `LocalSessionStore`; those that set retention options (retention, `LocalStorePerformanceTests`) keep constructing the internal `JsonSessionStore`.
-- `ResultSources` tests of Spec 020 §14, moved with `SourcePaths`; `TheDeterministicRootIsStripped` / `APdbPathOutsideTheRootGivesNoSource` / `ASubmoduleFileIsRelativeToTheGivenRoot` (`Of`)
+- New: `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` (an invalid path character, a too-long path, a read-only folder) / `WriteReturnsFalseWhenTheStoreIsUnavailable` / `AStorePathIsTrimmedAndBlankIsNone`. Existing store tests that use the default options move onto `LocalSessionStore`; those that set retention options (retention, `LocalStorePerformanceTests`) keep constructing the internal `JsonSessionStore`.
+- `ResultSources` tests of Spec 020 §14, moved with `SourcePaths`; `TheDeterministicRootIsStripped` / `AnotherDeterministicRootGivesNoSource` / `APdbPathOutsideTheRootGivesNoSource` / `ASubmoduleFileIsRelativeToTheGivenRoot` / `TheRootIsAppliedPerCallNotCached` (`Of`)
 - `RunCaptureReadsEachProvidersRunIdAndAttempt` / `NoProviderIsNoRun` / `ABlankValueIsAbsent` / `AnAttemptThatIsNotAPositiveIntegerIsAbsent` / `OnlyGitHubHasARunAttempt` / `RunCaptureSetsNothingElse`
 - `TheAssemblyAndTargetComeFromADllPath` (Spec 020 §14), moved with `DotNetOutputs`, plus `TheArtifactsLayoutNamesTheTarget` (`debug_net8.0`, `release_net8.0_win-x64`, `debug`)
 - `EverySdkSessionMatchesTheSchema` (phase 2: every `samples/sessions/sdk/*.input.json` and `samples/identity/*/sdk.json`)
@@ -227,8 +229,8 @@ The `LocalStorePerformanceTests` write budgets stay (Spec 060 §3.5).
 | `Xping.Session/Models/TestSession` | `Environment`'s XML doc: the SDK always writes it (§4), as Spec 001 §3.1 now says. |
 | `Xping.Session/Serialization/IXpingSerializer` | Internal. |
 | `Xping.Session/PublicAPI.*.txt`, `Xping.Session.csproj`, `Directory.Packages.props`, `.editorconfig` | §8. |
-| `Xping.Session.csproj` | `VersionOverride` for its three package references: `System.Text.Json` 9.0.x, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` 8.0.x (latest patch each), so SDK users on .NET 8 restore (§16). The CLI keeps 10.0.x; NuGet unifies upward for it. |
-| `Xping.Session/Diagnostics/SourceLocationLookup` | `Of` takes the root; `Relativize` deleted (§3). |
+| `Xping.Session/Diagnostics/SourceLocationLookup` | `Of` takes the root; the cache holds raw paths; `Relativize` and `AssemblyDebugInfo.RepositoryRoot` deleted (§3). |
+| `Xping.Session/Store/Internals/JsonSessionStore`, `LocalStorePathResolver` | Path resolution never throws (§3). |
 | `Xping.Providers.*` | Run id and attempt through `RunCapture` (§5), if Spec 008 has landed; otherwise Spec 008 does it. |
 | Callers in `src/` and `tests/` | `LocalSessionStore.Create` → `Open`; `ILocalSessionStore` → `LocalSessionStore`. |
 | `samples/sessions/sdk/`, `samples/identity/`, `samples/README.md` | §10 (phase 2). |
@@ -259,7 +261,7 @@ Feature branch `feat/spec-061-session-writer-api` off `main` (AGENTS.md, Workflo
 
 | Phase | Branch | Content | Depends on | Done when |
 |---|---|---|---|---|
-| 1. Surface | `phase/spec-061-session-writer-api/1-surface` | §3, §5, §6, §7, §8, §13 except fixtures; the non-fixture tests of §12. | Spec 060 phase 2 (store reads gone), Spec 024 (`EnvironmentCapture`), Spec 022 phase 2 (`RepositoryRoot`, `ResolveForRead`) | Build, format and tests green; `PublicAPI.Unshipped.txt` lists exactly §3's surface plus what was already public. |
+| 1. Surface | `phase/spec-061-session-writer-api/1-surface` | §3, §5, §6, §7, §8, §13 except fixtures; the non-fixture tests of §12. | Spec 060 phase 2 (store reads gone), Spec 024 (`EnvironmentCapture`), Spec 022 phase 2 (`RepositoryRoot`, `ResolveForRead`). Not Spec 008 or 020: `RunCapture`, `DotNetOutputs` and `SourcePaths` are added by whichever lands first. | Build, format and tests green; `PublicAPI.Unshipped.txt` lists exactly §3's surface plus what was already public. |
 | — | `sdk-dotnet` branch | §9 against a local pack of phase 1; writes §10's files. | Phase 1 | SDK tests green. |
 | 2. SDK fixtures | `phase/spec-061-session-writer-api/2-sdk-fixtures` | §10 and its tests; Spec 022's fixture tests over them. | The SDK branch; Spec 022 phase 1 (importer) | §12 in full. Then the feature branch merges, and §11 steps 4–5 follow. |
 
@@ -268,7 +270,7 @@ Feature branch `feat/spec-061-session-writer-api` off `main` (AGENTS.md, Workflo
 - **Two repositories, two cadences.** The SDK pins a minimum `Xping.Session`; `Xping.Session` changes its public API only with the baseline file in the diff. Schema changes stay additive within a major (`schema/README.md`), and the SDK writes only the current version.
 - **The SDK's hot path.** Per-test recording must not slow tests. The SDK benchmarks before switching (§9); `LocalStorePerformanceTests` keep the write budgets here.
 - **netstandard2.0.** `Xping.Session` stays netstandard2.0 only; new code uses no newer BCL API without a polyfill in `src/Shared/Polyfills`.
-- **A shared dependency version.** `Xping.Session` brings `System.Text.Json`, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` into every test project that uses the SDK. Today they are pinned at the CLI's 10.0.x, so a net8.0 test project that references `System.Text.Json` 8 fails restore (NU1605). §13 lowers them for `Xping.Session` to the oldest major with what it uses (`System.Text.Json` 9 for `RespectNullableAnnotations`; the other two 8). A project pinned below that still fails; accepted, and raising one is a reviewed change.
+- **A shared dependency version.** `Xping.Session` brings `System.Text.Json`, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` (10.0.x, the repository's versions, which still support netstandard2.0 and .NET 8) into every test project that uses the SDK. A test project that pins one of them to an older major directly gets NU1605 and must raise it. Accepted: lowering the floor would not help a project pinned to 8.x (`System.Text.Json` 9 is the oldest with `RespectNullableAnnotations`) and would ship unpatched majors.
 - **Source paths move under a nested solution.** Spec 022 §6 changes the root, so the SDK's `identity.source.file` changes from `Shop/CartTests.cs` to `src/Shop/CartTests.cs` in such repositories. Nothing is stored yet (no release), so no history breaks.
 - **Hand-written fixtures disagree with the SDK.** When the real files of §10 differ from Spec 022's expectations, the SDK or Spec 022 is wrong, never the fixture: fix the code or the spec in the same PR.
 

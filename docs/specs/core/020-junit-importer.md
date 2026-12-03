@@ -121,7 +121,7 @@ No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results n
 
 ### 5.4 Source
 
-`identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `ResultSources.RepoRelative(file, context.RepositoryRoot)`:
+`identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `SourcePaths.RepoRelative(file, context.RepositoryRoot)` (`Xping.Session`, Spec 061 §3):
 
 - `\` → `/`, a leading `./` dropped. The repository root is normalized the same way, without a trailing `/`.
 - Rooted (§2) and under the repository root: made relative. "Under" means the root followed by `/`, so `/home/r/acme` never matches `/home/r/acme-other/x.js`. Compared without case when the root has a drive letter.
@@ -310,7 +310,7 @@ Update `samples/README.md`.
 - `OnlyXunitsOwnWriterIsUnescaped` (a Windows path too, on any host)
 - `OutsideADotNetSuiteATitleIsOneWholeName` (jest `adds (once)` / `adds (twice)` are two keys with no case)
 - `TheAssemblyAndTargetComeFromADllPath` (with and without a runtime identifier folder, and an artifacts-layout folder; in `Xping.Session.Tests` with `DotNetOutputs`, Spec 061 §12)
-- `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
+- In `Xping.Session.Tests` with `SourcePaths` (Spec 061 §12): `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
 - `AnUnsafeDisplayNameIsXPD006NotAnError`
 - `AFingerprintFromTheLookupKeysTheTest`
 
