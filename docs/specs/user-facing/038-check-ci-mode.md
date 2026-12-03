@@ -378,7 +378,7 @@ Then:
 - Not covered: `provider` and `posting` (no provider without network) and the history fetch, which Spec 010 S1 measures on real providers.
 - Triggers: pull requests that touch `src/**`, `benchmarks/**` or the workflow, and `workflow_dispatch`.
 
-Spec 009's harness is deleted in the same phase (Spec 009 §10), unless Spec 071 is still open.
+Spec 009's harness is deleted in the same phase (Spec 009 §10).
 
 ## 13. Code changes
 
@@ -394,7 +394,7 @@ Spec 009's harness is deleted in the same phase (Spec 009 §10), unless Spec 071
 | `docs/reference/exit-codes.md` | A short section on `check`: what is exit 2 (§6.1) and which code wins (§6.3). |
 | `samples/check/`, `samples/README.md` | §12.2's cases. |
 | `benchmarks/check/`, `.github/workflows/benchmark.yml` | §12.3. |
-| `spikes/009-roslyn-perf/`, its workflow | Deleted, unless Spec 071 is still open (§12.3). |
+| `spikes/009-roslyn-perf/`, its workflow | Deleted (§12.3). |
 | `docs/specs/followups/backlog.yml` | FU-001-0003 `done` when phase 2 merges. |
 
 No new exit code, option or package in a shipped project.
