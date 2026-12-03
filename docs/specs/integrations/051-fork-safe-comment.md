@@ -185,7 +185,7 @@ jobs:
 
 ### 7.3 Why GitHub's action downloads (O1)
 
-The artifact zip is served by a redirect to GitHub's blob storage, not by `api.github.com`. AGENTS.md allows Xping only the CI provider's API and git, and Spec 047 §7 refuses redirects, leaving the blob-storage question to the spec that needs a download. This spec doesn't need one: `actions/download-artifact` is GitHub's own action in the user's workflow, the same kind of step as `actions/checkout`, and Xping reads a local file. So `comment` has no `--run` or download option, and the question stays open for Spec 055. Spec 082 needs no download either: it reads the test job's artifacts the same way. Doing the download in Xping instead (one binary, no extra pin) is open point O1; it would need that rule settled first.
+The artifact zip is served by a redirect to GitHub's blob storage, not by `api.github.com`. AGENTS.md allows Xping only the CI provider's API and git, and Spec 047 §7 refuses redirects, leaving the blob-storage question to the spec that needs a download. This spec doesn't need one: `actions/download-artifact` is GitHub's own action in the user's workflow, the same kind of step as `actions/checkout`, and Xping reads a local file. So `comment` has no `--run` or download option, and the question was Spec 055's (decided 2026-12-03, for backfill only). Spec 082 needs no download either: it reads the test job's artifacts the same way. Doing the download in Xping instead (one binary, no extra pin) is open point O1; it would need that rule settled first.
 
 ## 8. Diagnostics
 
@@ -275,7 +275,7 @@ No new package. No change to `Xping.Providers.GitHub`: the lookup and the commen
 
 ## 14. Risks and open points
 
-- **O1. Downloading the artifact.** Recommended: GitHub's action does it, as above. Alternative: Xping downloads (`--run <id>`), which needs AGENTS.md's outbound rule to say whether GitHub's blob-storage redirect counts as "the CI provider's own API". Not decided here; the same question is open for Spec 055 (Spec 082 avoids it the same way).
+- **O1. Downloading the artifact.** Recommended: GitHub's action does it, as above. Alternative: Xping downloads (`--run <id>`), which needs AGENTS.md's outbound rule to say whether GitHub's blob-storage redirect counts as "the CI provider's own API". Not decided here. The user decided Spec 055's question on 2026-12-03 for backfill's download code only (AGENTS.md; Spec 052 O1), so a download by `comment` would need its own decision (Spec 082 avoids it the same way).
 - **O2. Forged reports.** Without the trusted re-run a fork's author can post any report on their own PR, "no findings" included; the notice says so and the required `xping check` status in stage 1 is still the gate, though the fork can edit that workflow too (Spec 086 §1). Recommended: ship the relay with the notice, write the re-run as its own spec only if users ask for verified fork reports.
 - **O3. `init` writes the relay by default** on GitHub. Recommended: yes; it runs only for fork PRs and does nothing on private repos without forks. Alternative: opt-in flag.
 - **Security review before release** (breakdown): §3 and §7.2 are its input. Not a code step.
