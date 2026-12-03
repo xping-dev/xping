@@ -108,7 +108,8 @@ public sealed class CheckResultOutputTests : IDisposable
         Assert.Equal(ExitCodes.InternalError, result.GetProperty("exitCode").GetInt32());
         Assert.Equal([DiagnosticCodes.InternalError], Codes(result));
         Assert.Equal(
-            $"System.InvalidOperationException: cannot read src/A.cs with {SecretScrubber.Placeholder}",
+            // The message keeps the path's own separator; only the root goes.
+            $"System.InvalidOperationException: cannot read {Path.Combine("src", "A.cs")} with {SecretScrubber.Placeholder}",
             result.GetProperty("diagnostics")[0].GetProperty("message").GetString());
         Assert.DoesNotContain(Token, output, StringComparison.Ordinal);
         Assert.DoesNotContain(root, output, StringComparison.OrdinalIgnoreCase);
