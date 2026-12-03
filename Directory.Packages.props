@@ -22,6 +22,11 @@
     <PackageVersion Include="JsonSchema.Net" Version="8.0.5" />
   </ItemGroup>
 
+  <ItemGroup Label="C# analysis">
+    <!-- Chosen by Spec 009's spike; Spec 012 inherits it. Only spikes/009-roslyn-perf references it so far. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Session (netstandard2.0)">
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
     <PackageVersion Include="System.Text.Json" Version="10.0.15" />
