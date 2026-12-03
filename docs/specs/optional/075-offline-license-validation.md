@@ -15,7 +15,7 @@ depends_on: ["004", "005", "007", "008", "011", "018", "019", "027", "038", "039
 Paid features ship in a separate build, `xping-pro`, composed in a private repository from this repository's projects (as NuGet packages) plus paid code, with its own composition root (Q26). `xping-pro` unlocks the paid parts with a license file signed by Xping and checked **offline**: no license server, no phone-home, no telemetry. The MIT CLI `xping` never reads, checks or asks for a license.
 
 - **One line of text** (§5): a version tag, a key ID, a JSON payload and an ECDSA P-256 signature, base64url, dot-separated. It fits a CI secret.
-- **Found** in `--license <path>`, the `XPING_LICENSE` variable, or `.xping-license` at the repository root, read from the base commit on a PR (§6).
+- **Found** in `--license <path>`, the `XPING_LICENSE` or `XPING_LICENSE_FILE` variable, or `.xping-license` at the repository root, read from the base commit on a PR (§6).
 - **Bound** to where the code lives: a provider host and a namespace (GitHub owner, GitLab top-level group, Azure DevOps organization), read from the provider context in CI and from `origin` locally (§7). Seats are not counted (§7.3).
 - **Dated** by day, against the UTC date read once per command, with 30 days' grace after expiry (§8).
 - **Fails open** (§9): without a usable license `xping-pro` behaves exactly like `xping` of the same version, plus one warning. A license problem never changes the exit code of `check`.
@@ -105,7 +105,7 @@ The signature is over bytes, so there is no JSON canonicalization. The payload i
 | `licenseId` | `[a-z0-9-]{1,64}`. Unique per license; the revocation list (§5.4) uses it. |
 | `licensee` | 1–200 characters, shown by `license verify` and in XPD095–XPD097. Never in the check result's findings. |
 | `issued`, `validFrom`, `expires` | Dates; `issued ≤ validFrom ≤ expires`. |
-| `subjects` | 1–100 entries. `host`: a lowercase DNS name; `namespace`: one path segment, compared ordinal-ignore-case, or `*` (every namespace on that host, for self-hosted servers only: the signing tool refuses `*` on `github.com`, `gitlab.com`, `dev.azure.com`). |
+| `subjects` | 1–100 entries. `host`: a lowercase DNS name; optional `pathPrefix`: the path segments a self-hosted server's URLs start with before the namespace (`tfs` for Azure DevOps Server at `https://host/tfs/<collection>/…`, `gitlab` for GitLab on a relative root), only used for `origin` URLs (§7.1); `namespace`: one path segment, compared ordinal-ignore-case, or `*` (every namespace on that host, for self-hosted servers only: the signing tool refuses `*` on `github.com`, `gitlab.com`, `dev.azure.com`). |
 | `entitlements` | 1–50 distinct entitlement strings. Unknown ones are ignored (a newer license on an older build). |
 | `terms` | Optional, ≤ 500 characters, shown only. The contract, not the file, says what it means (§7.3). |
 
@@ -116,7 +116,7 @@ Unknown properties are ignored, so later payloads can add fields within `xpl1`. 
 - **Algorithm: ECDSA P-256 with SHA-256**, verified with the BCL's `ECDsa.VerifyData`. No new package. Ed25519 is not in the BCL as of .NET 10 *(expected; phase 2 confirms)*, and would need NSec (native libsodium) or BouncyCastle. P-256 verification runs on every RID `xping` ships (it uses the platform's crypto library, which the CLI already needs for TLS and hashing).
 - **Keyring**: compiled into `xping-pro` as a list of `{ keyId, SubjectPublicKeyInfo }`. No key is read from disk, an environment variable or the license itself.
 - **Private key**: in a cloud HSM-backed key (Azure Key Vault Premium, EC P-256 `ES256`) that only the signing tool's identity can use; never exported. A second, offline key (hardware token) is in the keyring as the recovery key.
-- **Rotation**: a new key is added to the keyring one release before it signs anything; licenses carry their `keyId`, so old ones keep verifying. A key is removed only after the grace period of every license it signed has ended (`expires + 30` days; at most 14 months after signing, §8.3).
+- **Rotation**: a new key is added to the keyring one release before it signs anything; licenses carry their `keyId`, so old ones keep verifying. A key is removed only after the grace period of every license it signed has ended (`expires + 30` days; at most 426 days after signing, §8.3).
 - **Compromise**: the next release drops the key and the signing tool reissues every live license with the new key. Releases already installed still accept the old key; that is the cost of having no phone-home (§13).
 
 ### 5.4 Revocation
@@ -130,7 +130,11 @@ First match wins; later sources are not read:
 1. `--license <path>`, a global option of `xping-pro` (not of `xping`, whose parser keeps returning 64 for it).
 2. `XPING_LICENSE`: the file's content (one line), from a CI secret.
 3. `XPING_LICENSE_FILE`: a path.
-4. `.xping-license` at the repository root (Spec 038's root). Read from the **base commit** M with `GitChangeSource.ReadFile` (as Spec 005 reads base config) whenever there is a diff base: `check` in CI on a PR, and batch mode (each analyzed change's base). Without a diff base (`check` in CI on a push or a schedule) from HEAD's commit; in `--local` from the working tree.
+4. `.xping-license` at the repository root (Spec 038's root). Which commit, case by case:
+   - `check` in CI on a PR or merge-queue run (any CI run whose diff base comes from the provider's target branch, Spec 011): the **base commit** M, with `GitChangeSource.ReadFile` (as Spec 005 reads base config);
+   - batch mode: each analyzed change's base;
+   - `check` in CI on a push or a schedule: HEAD's commit;
+   - `check --local`: the working tree (a developer's own machine gates nothing; the file there is what they committed or are about to).
 
 Why base: a PR can't turn paid rules off by deleting or replacing the file, as it can't turn a rule off by head config alone (Spec 019 §5). A license added in a PR applies from the merge on.
 
@@ -149,7 +153,7 @@ Guidance (reference docs): use the secret for public repositories, since a commi
 | Where | Host | Namespace |
 |---|---|---|
 | CI (Spec 008 context) | `ServerUrl`'s host, lowercase | The first segment of `Repository` (GitHub owner, GitLab top-level group, Azure DevOps organization). Azure DevOps on `*.visualstudio.com`: the organization, as Spec 008 derives it, with host `dev.azure.com`. |
-| Local, batch | `origin`'s URL (`git remote get-url origin`, Spec 011): `https://host/ns/…`, `ssh://[user@]host[:port]/ns/…`, `user@host:ns/…`; Azure DevOps `https://dev.azure.com/org/…`, `https://org.visualstudio.com/…`, `org@vs-ssh.visualstudio.com:v3/org/…`, `git@ssh.dev.azure.com:v3/org/…`, all mapped to host `dev.azure.com` and namespace `org` | as left |
+| Local, batch | `origin`'s URL (`git remote get-url origin`, Spec 011): `https://host/ns/…`, `ssh://[user@]host[:port]/ns/…`, `user@host:ns/…`; Azure DevOps `https://dev.azure.com/org/…`, `https://org.visualstudio.com/…`, `org@vs-ssh.visualstudio.com:v3/org/…`, `git@ssh.dev.azure.com:v3/org/…`, all mapped to host `dev.azure.com` and namespace `org`. When a subject for that host has a `pathPrefix` and the URL's path starts with it, the prefix is removed before the first segment is read, so `https://tfs.acme/tfs/DefaultCollection/Proj/_git/r` gives namespace `DefaultCollection`, as Spec 008 does in CI | as left |
 
 Any other shape, no `origin`, or a CI context without `ServerUrl` or `Repository` → no subject → `unbound`. Reading the URL is local; nothing is fetched.
 
@@ -184,7 +188,7 @@ The grace period is so an invoice paid a week late never turns a team's CI diffe
 
 ### 8.3 Terms
 
-The signing tool issues terms of at most 13 months **counted from `issued`** (`expires − issued ≤ 396 days`, so a license can't be signed years before its term starts): annual contracts plus a month's overlap for renewal. With grace, a license works at most 426 days after it was signed. Longer terms would weaken revocation and key removal (§5.3, §5.4).
+The signing tool issues terms of at most 396 days **counted from `issued`** (`expires − issued ≤ 396`, so a license can't be signed years before its term starts): annual contracts plus a month's overlap for renewal. With grace, a license works at most 426 days after it was signed. Longer terms would weaken revocation and key removal (§5.3, §5.4).
 
 ### 8.4 Determinism
 
@@ -196,7 +200,7 @@ AGENTS.md: deterministic. The license state is an **input**, like the config: th
 
 Only where rules run: Spec 027's `CheckEvaluation`, so `check` (CI, `--local`) and batch `analyze`. `record`, `compact`, `capture`, `backfill`, `history`, `stats`, `init`, `fingerprint` and `skills` never read a license: no paid feature lives there.
 
-`IRuleGate.Evaluate` (§11) is called once per `CheckEvaluation`, before the rules engine, after config is loaded (it needs the base commit and the provider context, which are already there). It reads the license (§6), verifies it (§5), binds it (§7), dates it (§8), and returns the IDs of the paid rules whose entitlement isn't granted, plus at most one diagnostic. The rule → entitlement map is a table inside `xping-pro`'s gate, in the private repository; `RuleDescriptor` gains no field. `xping-pro` caches the license outcome per process, so a batch manifest with many evaluations reads and verifies the license once, and its XPD095–XPD097 appear once per result as any per-run diagnostic.
+`IRuleGate.Evaluate` (§11) is called once per `CheckEvaluation`, before the rules engine, after config is loaded (it needs the base commit and the provider context, which are already there). It reads the license (§6), verifies it (§5), binds it (§7), dates it (§8), and returns the IDs of the paid rules whose entitlement isn't granted, plus at most one diagnostic. The rule → entitlement map is a table inside `xping-pro`'s gate, in the private repository; `RuleDescriptor` gains no field. Each evaluation finds, binds and dates the license again (a batch manifest's entries can name different repositories and bases); only the envelope check (§5.1–§5.4) is cached per process, keyed by the license text. XPD095–XPD097 appear once per result, as any per-run diagnostic.
 
 ### 9.2 Results
 
@@ -207,7 +211,7 @@ Only where rules run: Spec 027's `CheckEvaluation`, so `check` (CI, `--local`) a
 
 - A paid rule that doesn't run is **left out of the rule list** passed to the engine (Spec 018 §3), exactly as if `xping-pro` didn't have it. It produces no XPD029 and no finding. Its descriptor stays in the catalog, so config naming it stays valid (§10.2).
 - **Fail open.** A license problem never changes `check`'s exit code: no exit 2, no exit 5, no block. A paid rule set to `block` that no longer runs can't block; XPD095 says so in the PR comment and summary (warnings show there, Spec 035). Teams that want a fail-closed control run `xping-pro license verify` as its own step (§9.3). Whether `check` itself should offer fail-closed is B2.
-- The verify order is fixed (format, key, signature, revocation, payload, binding, dates); the first failure is the reason. No exception escapes the gate: anything unexpected is `malformed` with the exception type in the verbose log only.
+- The verify order is fixed (format, key, signature, payload, revocation, binding, dates); the first failure is the reason. No exception escapes the gate: anything unexpected is `malformed` with the exception type in the verbose log only.
 
 ### 9.3 `xping-pro license verify`
 
@@ -216,8 +220,8 @@ Prints the license's state, reason, `licenseId`, `licensee`, dates, subjects, en
 | Exit | When |
 |---|---|
 | 0 | `valid` or `expiresSoon` |
-| 5 `LicenseNotValid` | any other state, `grace` included, so a scheduled job turns red before paid features stop |
-| 2, 64, 70 | as everywhere (unreadable repository, bad arguments, crash) |
+| 5 `LicenseNotValid` | any other state, `missing` and `unreadable` included, and `grace`, so a scheduled job turns red before paid features stop |
+| 2, 64, 70 | as everywhere (a git error reading the repository, bad arguments, crash); never for the license itself |
 
 Exit code 5 is new: 1 means "blocked" and 2 "an input is missing or unreadable", and an expired but readable license is neither. It is declared in `src/Xping.Core/ExitCodes.cs` and `docs/reference/exit-codes.md` (marked "`xping-pro` only") so no OSS command ever takes the number.
 
@@ -240,7 +244,7 @@ XP500–XP999 are for paid rules (Spec 004 §3.3). The OSS catalog never takes t
 
 ### 10.2 What each build does with a paid ID
 
-| Where it's named | `xping` (OSS) | `xping-pro`, rule in its catalog | `xping-pro`, ID unknown to it |
+| Where it's named | `xping` (OSS) | `xping-pro`, rule in its catalog (licensed or not) | `xping-pro`, ID unknown to it |
 |---|---|---|---|
 | `policy.rules`, `agents.rules`, an override's `rules`, `suppressions[].rules` | Accepted and ignored; one XPD098 per command naming the first such ID and the count | As any rule | As the OSS column (an older `xping-pro`) |
 | `xping:ignore XP5nn: …` | Ignored, no XPD032 | As any rule | As the OSS column |
@@ -259,6 +263,7 @@ public sealed record XpingComposition(
     RuleCatalog Catalog,                             // descriptors this build knows, in ID order
     IReadOnlyList<IRule> Rules,                      // in ID order; each Descriptor is Catalog's
     IReadOnlyList<Func<CliContext, Command>> Commands, // added after the OSS commands
+    IReadOnlyList<Option<string>> GlobalOptions,     // recursive options added to the root (`--license`)
     IRuleGate? Gate)                                 // null in the OSS build
 {
     public static XpingComposition Oss { get; }
@@ -266,7 +271,7 @@ public sealed record XpingComposition(
 
 public interface IRuleGate
 {
-    // Called once per CheckEvaluation, before the engine. Pure apart from reading the inputs it is given.
+    // Called once per CheckEvaluation, before the engine. Reads only through RuleGateInput.
     RuleGateResult Evaluate(RuleGateInput input, CancellationToken cancellationToken);
 }
 
@@ -274,8 +279,11 @@ public sealed record RuleGateInput(
     CheckMode Mode,
     ProviderContext? Provider,              // Spec 008
     string? OriginUrl,                      // Spec 011, local and batch
+    IReadOnlyDictionary<string, string> Options, // values of GlobalOptions given on the command line, by name
     Func<string, string?> Variable,         // IEnvironmentVariableProvider
-    Func<string, byte[]?> ReadLicenseSide,  // a repository path at the commit §6 source 4 names; null when absent
+    Func<string, int, byte[]?> ReadFile,    // a path in the job's file system, regular files only, up to a byte cap; null when absent
+    Func<string, byte[]?> ReadRepositoryFile, // a repository path at the commit §6 source 4 names; null when absent
+    string? RepositoryFileCommit,           // that commit's SHA, null for the working tree (named in XPD095)
     DateOnly Today);                        // §8.1
 
 public sealed record RuleGateResult(IReadOnlySet<string> DisabledRuleIds, IReadOnlyList<Diagnostic> Diagnostics);
@@ -284,6 +292,7 @@ public sealed record RuleGateResult(IReadOnlySet<string> DisabledRuleIds, IReadO
 - `RuleCatalog` becomes a value (`RuleCatalog.Oss` holds XP001–XP010; `RuleCatalog.Create(descriptors)` checks Spec 004's rules plus §10.1's). Config checks (Spec 005), SARIF (Spec 037), docs (Spec 046) and `CheckEvaluation` take the composition's catalog instead of a static.
 - `CheckRules.All` (Spec 018 §4) becomes `XpingComposition.Oss.Rules`. Still a static list, no reflection, no assembly loading: `xping-pro` builds its composition in its own `Program.Main`, at compile time.
 - `Xping.Cli` keeps `Program.cs` only. The `InternalsVisibleTo Include="xping"` grants in `Xping.Core` and the four provider projects move to `Xping.App` (and the test projects' grants follow the code they test). Module boundaries (AGENTS.md table) gain `Xping.App`: may reference everything `Xping.Cli` does; only `Xping.Cli` references it in this repository.
+- Everything the seam exposes is public in `Xping.App`: `XpingComposition`, `XpingApp.Run(args, composition, …)`, `CliContext` and what a command needs from it. `xping-pro` gets no `InternalsVisibleTo` grant; it uses only public types.
 - The gate is an interface the OSS build never implements. It is not a plugin point: nothing is discovered or loaded at run time (Q26).
 - `IRuleGate`, `RuleGateInput` and `XpingComposition` are public API of `Xping.App` with **no compatibility contract** (AGENTS.md): the private repository pins the exact OSS version (§12.2) and changes with it.
 
@@ -341,7 +350,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 - Sources: one test per row of §6, `TheBaseCommitsFileIsReadOnAPullRequest` / `AHeadOnlyLicenseDoesNotApply` / `TheVariableIsRedacted`.
 - Binding: one test per URL shape of §7.1; `AWildcardMatchesOnlyItsHost` / `NoOriginIsUnbound`.
 - Dates: each boundary of §8.2 (day before, day of, day after), `TheClockIsReadOncePerCommand`.
-- Gate: `NoLicenseGivesTheOssFindingsByteForByte` (the same fixture through `xping` and unlicensed `xping-pro`: identical results apart from `producer` and XPD095) / `AnUngrantedEntitlementDisablesOnlyItsRules` / `ALicenseProblemNeverChangesTheExitCode`.
+- Gate: `NoLicenseGivesTheOssFindingsByteForByte` (the same fixture through `xping` and unlicensed `xping-pro`: identical results apart from `producer`, XPD095, XPD098 when config names a paid ID, and SARIF's `tool.driver.rules`, which lists the build's catalog) / `AnUngrantedEntitlementDisablesOnlyItsRules` / `ALicenseProblemNeverChangesTheExitCode`.
 - `license verify`: exit 0, 5 per state; `GraceIsExit5`.
 - No network: the whole suite runs with `HttpClient` construction forbidden by a test guard.
 
@@ -370,7 +379,7 @@ Business (the user decides):
 - **B1. What is paid at all?** Specs 068, 071, 072 and 073 each recommend free, and Spec 076's org policy is config. If all hold, the first paid features are Spec 076's dashboard and audit reports, and `xping-pro` has no paid rule yet. Recommended: build this spec together with Spec 076's first tool, and keep `xping-pro` (the executable, §11–§12) until a paid rule pack exists; reserve the range now either way.
 - **B2. Fail open or fail closed?** Recommended: open (§9.2), with `license verify` as the opt-in closed control. The alternative, a `check --require-license` that exits 5, suits compliance buyers but lets a billing lapse redden every PR.
 - **B3. Binding granularity and seats.** Recommended: per namespace, seats on trust (§7). Per repository is tighter but makes every new repository a support ticket.
-- **B4. Term and grace.** Recommended: at most 13 months, 30 days' grace, 30 days' warning (§8).
+- **B4. Term and grace.** Recommended: at most 396 days from issue, 30 days' grace, 30 days' warning (§8).
 - **B5. Public binaries?** Recommended: yes (§12.3). The alternative, downloads behind a customer token, needs a download service (a host Xping runs, which pre-spec R2 discourages) and new wrapper inputs.
 - **B6. License of the paid code.** Proprietary EULA, or FSL-1.1-MIT (pre-spec §10)? Affects only the private repository's `LICENSE` and the release notes.
 
@@ -384,7 +393,7 @@ Now (this PR):
 
 - **Spec 004** §3.3: XP500–XP999 reserved for paid rules.
 - **Spec 005** §16 and **Spec 019** §6.5: a pointer to §10.2 (paid IDs are the one exception to "unknown IDs are errors" and to XPD032 for unknown IDs, once this spec is built).
-- **Spec 007** §3.1: `producer.name` may be `xping-pro` once this spec is built, with a check-result minor bump then (§10, Q22).
+- **Spec 007** §3.1: `producer.name` may be `xping-pro` once this spec is built, with a check-result minor bump then (Spec 007 §10, Q22).
 - **Spec 068** O1: a paid XP011 would take an ID in XP500–XP999 instead.
 
 When built, in the PR that changes the behaviour (AGENTS.md):
