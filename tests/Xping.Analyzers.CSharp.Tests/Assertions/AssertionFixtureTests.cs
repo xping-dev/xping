@@ -14,7 +14,7 @@ namespace Xping.Analyzers.CSharp.Tests.Assertions;
 /// </summary>
 public sealed class AssertionFixtureTests
 {
-    // The folders built so far: §14.1's table, without the per-library folders of phase 4.
+    // Every folder of §14.1's table.
     public static TheoryData<string> Cases { get; } =
     [
         "xunit",
@@ -23,6 +23,9 @@ public sealed class AssertionFixtureTests
         "mstest",
         "fluentassertions",
         "shouldly",
+        "moq",
+        "nsubstitute",
+        "fakeiteasy",
         "conditions",
         "levels",
         "trivial",

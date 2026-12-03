@@ -86,9 +86,9 @@ A Moq or NSubstitute call in a file whose `using` is global in another file is n
 
 Shouldly's name prefix is the one entry point that can't tell its own members from a project's: `order.ShouldBeValid()` may be a custom extension declared elsewhere. So an unknown `Should…` member is **not** an unrecognized assertion: it falls through to step 6 and is a helper call (Should is a helper prefix, §12.3). Every other entry point with an unknown member is unrecognized (§4.5).
 
-FakeItEasy's `A` is not a static entry point: `A.Fake<T>()`, `A.Dummy<T>()` and `A.CallTo(…).Returns(…)` are setup, not assertions. Only an `A.CallTo…` chain whose next link is `MustHave…` or `MustNotHave…` is a verification; an unknown `Must…` link there is unrecognized.
+FakeItEasy's `A` is not a static entry point: `A.Fake<T>()`, `A.Dummy<T>()` and `A.CallTo(…).Returns(…)` are setup, not assertions. Only an `A.CallTo…` chain whose next link is `MustHave…` or `MustNotHave…` is a verification; an unknown `Must…` link there is unrecognized. FakeItEasy's argument filters may come before that link and are skipped: `WithAnyArguments`, `WhenArgumentsMatch`, `Where`, `WithReturnType`, `WithNonVoidReturnType`, `WithVoidReturnType`, and `A.CallToSet`'s `To(…)`.
 
-**A recognized call owns its parts.** The invocations inside a matched assertion's own syntax are part of it and are not checked again by §4.1: the `.Should()` of a chain, the `A.CallTo(…)` before a `MustHave…`, the `Received(…)` before the verified member, a `Times.…` argument, an NUnit constraint expression. Arguments that are code under test (`sut.Pay(x)` in a `throws` lambda, `calc.Calculate(order)` as a subject) are not parts: a helper call or assertion in them is read as usual.
+**A recognized call owns its parts.** The invocations inside a matched assertion's own syntax are part of it and are not checked again by §4.1: the `.Should()` of a chain, the `A.CallTo(…)` before a `MustHave…`, the `Received(…)` before the verified member (and the verified member's call itself), a `Times.…` argument, an NUnit constraint expression, and the calls inside a mock verification's lambda arguments (`g => g.Send(It.IsAny<Price>())`, `Received.InOrder(() => …)`): they describe calls, they don't make them. Arguments that are code under test (`sut.Pay(x)` in a `throws` lambda, `calc.Calculate(order)` as a subject) are not parts: a helper call or assertion in them is read as usual.
 
 ### 4.4 `using static` and aliases
 
@@ -154,7 +154,9 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 
 Roles: `subject`, `condition` (§9), `expected`, `throws` (the code that should throw: a lambda, anonymous method or delegate local, §8.3), `calls` (the verified mock member, §8.4), `body` (a container's lambdas), the numeric roles of Spec 003 §3.3 (`tolerance`, `precision`, `exactCount`, `minCount`, `maxCount`, `lowerBound`, `upperBound`), `times` (Moq's `Times`, §6.7), `constraint` (NUnit, §6.3), `ignored` (messages, comparers, format arguments, options that don't change strength).
 
-Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3: `{ "static": "Assert" }`, `{ "chain": "Should" }`, `{ "prefix": "Should" }`, `{ "attribute": "ExpectedException" }`; a chain row's `member` is `Should().<link>` and a prefix row's the method name, and the first parameter of either takes the receiver, as an extension method's `this` does: `subject`, `condition` or `throws` for the chain's or call's receiver, `ignored` where the receiver isn't the subject (`WithMessage`, a container); an attribute entry point's arguments bind to that member's rows like a call's, with named property assignments such as `AllowDerivedTypes = true` left out), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
+Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3: `{ "static": "Assert" }`, `{ "chain": "Should" }`, `{ "prefix": "Should" }`, `{ "attribute": "ExpectedException" }`, and for the mock libraries `{ "verification": "Verify" }` (Moq's `<mock>.Verify(…)`, one entry per verification member), `{ "received": "Received" }` (NSubstitute's `<sub>.Received(…).<member>`) and `{ "callTo": "A.CallTo" }` (FakeItEasy's `A.CallTo(…).<link>`, written `T.M`); a chain row's `member` is `Should().<link>`, a prefix row's the method name, a verification or received row's the verification member, a call-to row's the link's name (`MustHaveHappened`, `Then`), and the first parameter of each takes the receiver, as an extension method's `this` does: `subject`, `condition` or `throws` for the chain's or call's receiver, `calls` for a mock (or the call-to argument) that is the verified root, `ignored` where the receiver isn't the subject (`WithMessage`, a container, a Moq mock whose member comes from the lambda); an attribute entry point's arguments bind to that member's rows like a call's, with named property assignments such as `AllowDerivedTypes = true` left out), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
+
+A `times` sub-row is keyed by its path (`Times.Exactly`) and has a `level`; its parameters are counts or `ignored`. They bind to the `times` argument's own arguments when it is a call (`Times.Exactly(2)`); when it isn't (Moq's `Times.Once` method group, FakeItEasy's `Times.Exactly`), to the owning call's arguments of the parameters with the same name (`MustHaveHappened(2, Times.Exactly)`: the owning row's `numberOfTimes` is `ignored`, the sub-row's is the count). A sub-row's own ID uses the first member with a `times` parameter (`moq:Verify(Times.Exactly)`); a fact's matcher uses the member that read it (`moq:VerifyGet(Times.Exactly)`), as an NUnit constraint's forms do.
 
 ### 5.3 Matching a call to a row
 
@@ -183,7 +185,9 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter; a chain or prefix row has no parameter for the receiver; in a table with a chain or prefix entry point, a row belongs to none of its entry points.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter; a chain, prefix, verification, received or call-to row has no parameter for the receiver; in a table with one of those entry points, a row belongs to none of its entry points; a `callTo` entry point is not `T.M`.
+
+A `times` sub-table is refused when: no member has rows with a `times` parameter; a sub-row has a `qualifier`, or two share a path; a sub-row is not `kind: assertion`, has no `level`, is `trivial`, has `typeArgs` or an `expected` value, or a parameter that is neither a count nor `ignored`, `optional`, `params` or `strict`.
 
 A `constraints` sub-table is refused when: no member, or more than one, has rows with a `constraint` parameter (that member owns the sub-table, so its rows' IDs are `nunit:Assert.That(<path>)`); a sub-row has a `qualifier` (the path is the key, and two sub-rows share one); a sub-row is not `kind: assertion`, is `trivial`, has a `subject`, `condition`, `throws`, `calls`, `body`, `constraint` or `times` parameter, or an `optional` or `params` parameter. A sub-row with no `level` is a condition row (`Is.True`, `Is.False`: §9 reads `actual`) and has no parameters, `expected`, `implied` or `typeArgs`.
 
@@ -354,7 +358,9 @@ The table also has `ShouldBe(expected, TimeSpan)` (bounded, no parameter: not a 
 | `Times.AtMostOnce`, `Times.AtMost(n)` | bounded | `maxCount` |
 | `Times.Between(a, b, …)` | bounded | `minCount`, `maxCount` (an exclusive range moves each by one) |
 
-`Times.Once` and `Times.Once()` are the same row. A `times` argument the sub-table doesn't know is unrecognized. `VerifyAll()`, `Verify()` (verifiable setups) and static `Mock.Verify(…)`/`Mock.VerifyAll(…)`: shape, subject `<mock>` with aspect `calls`. `VerifyNoOtherCalls()`: exact, subject `<mock>`.
+`Times.Once` and `Times.Once()` are the same row. A `times` argument the sub-table doesn't know is unrecognized, and so is one held in a variable (the `times` parameter takes only the `times` class). `VerifyAll()`, `Verify()` (verifiable setups, qualifier `setups`) and static `Mock.Verify(…)`/`Mock.VerifyAll(…)`: shape, subject `<mock>` with aspect `calls` (several mocks give no subject). `VerifyNoOtherCalls()`: exact, subject `<mock>`.
+
+The table also has `VerifyAdd` and `VerifyRemove` (event subscriptions, read like `VerifySet`: `m => m.Changed += …` gives `Changed`), and `notAnAssertion` rows for `Mock.Of` and `Mock.Get`: `Mock` is a static entry point, so without them those setup calls would be unrecognized. `Times.Between`'s range kind is read by name: `…Inclusive` keeps the bounds, `…Exclusive` moves each by one, anything else drops both counts (the level stays bounded).
 
 ### 6.8 NSubstitute (`nsubstitute`)
 
@@ -367,7 +373,7 @@ The table also has `ShouldBe(expected, TimeSpan)` (bounded, no parameter: not a 
 | `DidNotReceive()`, `DidNotReceiveWithAnyArgs()` | exact | `exactCount` 0 |
 | `Received.InOrder(() => …)` | exact | No subject; the calls in its lambda are not assertions. |
 
-A property read (`sub.Received().Name`) and an event (`sub.Received().Changed += …`) are verifications too.
+A property read (`sub.Received().Name`) and an event (`sub.Received().Changed += …`) are verifications too. The verified member is the one right after `Received(…)`: `sub.Received().Log.Write(x)` verifies the `Log` read. A `Received(…)` with no member after it, or an indexer (`sub.Received()[0]`), is unrecognized. `Received(n)` with a non-constant `n` stays exact without a parameter (§10.1).
 
 ### 6.9 FakeItEasy (`fakeiteasy`)
 
@@ -382,6 +388,8 @@ A property read (`sub.Received().Name`) and an event (`sub.Received().Changed +=
 | `MustHaveHappened(n, Times.Exactly)` / `Times.OrMore` / `Times.OrLess` | from FakeItEasy's `times` sub-table: exact / shape for n = 1, else bounded / bounded | `exactCount` / `minCount` / `maxCount` n |
 | `MustHaveHappenedANumberOfTimesMatching(…)` | bounded | none |
 | `.Then(…)` (ordering) | exact | No subject. |
+
+The chain is read once, at its outermost call, like a fluent chain (§6.5): one fact per `Must…` or `Then` link. `Then`'s argument is another verification, read as usual. A link no row matches is unrecognized and ends the chain.
 
 ### 6.10 Libraries without rows
 
@@ -569,7 +577,7 @@ A `helperCalls { name, span }` entry (Spec 003 §3.3) is recorded for:
 
 ## 13. Spans and order
 
-- An assertion's span is the invocation (`Assert.Equal(…)`, `gateway.Verify(…)`, `A.CallTo(…).MustHaveHappened()`), without `await` and `;`. A fluent link's span runs from the receiver's start to the end of that link's argument list (`x.Should().NotBeNull()`, then `x.Should().NotBeNull().And.Be(3)`). Facts from `&&` parts on different roots share the call's span. `[ExpectedException]`: the attribute, without `[]`. A helper's assertions keep their spans in the helper.
+- An assertion's span is the invocation (`Assert.Equal(…)`, `gateway.Verify(…)`, `A.CallTo(…).MustHaveHappened()`), without `await` and `;`. A fluent link's span runs from the receiver's start to the end of that link's argument list (`x.Should().NotBeNull()`, then `x.Should().NotBeNull().And.Be(3)`); a FakeItEasy link's the same, from `A.CallTo`. An NSubstitute verification's span covers the verified member: `sub.Received(2).Send(x)`, `sub.Received().Name`. Facts from `&&` parts on different roots share the call's span. `[ExpectedException]`: the attribute, without `[]`. A helper's assertions keep their spans in the helper.
 - `text` is the source at the span (Spec 003 §2).
 - Order: by span (Spec 003 §2). Facts with the same span (`&&` parts, two call sites of one helper) keep source order: `FactsCanonicalForm` sorts stably.
 
@@ -641,7 +649,7 @@ The golden check compares `expected` without `resolved` (Spec 014's, as `valueOr
 | `samples/facts/` | The §14.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §15. |
 
-As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs. Phase 2 adds `ConstraintReader` (§6.3) and moves turning a matched row into a fact into `RowDrafts`, which the extractor and the constraint reader share. The `times` sub-table is still parsed only (phase 4). Phase 3 binds a chain link's or prefix call's receiver to the row's first parameter in `RowMatcher`; a link with no subject binds a placeholder that leaves the subject out, as an unmapped helper parameter does (§12.2).
+As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs. Phase 2 adds `ConstraintReader` (§6.3) and moves turning a matched row into a fact into `RowDrafts`, which the extractor and the constraint reader share. Phase 4 adds `CallReader` (§8.4 roots, the `times` sub-table) and the verification, received and call-to entry points (§5.2). Phase 3 binds a chain link's or prefix call's receiver to the row's first parameter in `RowMatcher`; a link with no subject binds a placeholder that leaves the subject out, as an unmapped helper parameter does (§12.2).
 
 No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model (`expected.resolved` is Spec 014's, §10.2).
 

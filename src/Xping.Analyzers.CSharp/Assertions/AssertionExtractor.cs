@@ -18,6 +18,13 @@ internal sealed class AssertionExtractor
 {
     private static readonly string[] HelperWords = ["Assert", "Verify", "Expect", "Check", "Ensure", "Should"];
 
+    // FakeItEasy's argument filters between `A.CallTo(…)` and its `Must…` link (§6.9): they narrow
+    // which calls count, as an argument matcher does, and are not part of the root.
+    private static readonly HashSet<string> CallToFilters = new(StringComparer.Ordinal)
+    {
+        "WithAnyArguments", "WhenArgumentsMatch", "Where", "WithReturnType", "WithNonVoidReturnType", "WithVoidReturnType", "To",
+    };
+
     private readonly AssertionFile _file;
     private readonly IReadOnlyList<AssertionTable> _tables;
     private readonly Dictionary<BaseMethodDeclarationSyntax, LocalScope> _scopes = [];
@@ -147,6 +154,14 @@ internal sealed class AssertionExtractor
         if (call.Expression is SimpleNameSyntax && frame.Scope.HasLocalFunction(identifier))
             return new Recognition(RecognitionKind.LocalFunction) { LocalFunction = frame.Scope.LocalFunction(identifier) };
 
+        // The member verified after NSubstitute's `Received(…)` is that verification's part (§4.3):
+        // the verification is read at its `Received(…)` call.
+        if (call.Expression is MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax inner }
+            && IsReceivedCall(inner, framework))
+        {
+            return Recognition.None;
+        }
+
         // 2. A same-file helper: before using static, as C# binds it (§4.1).
         (IReadOnlyList<MethodDeclarationSyntax> declared, bool extension) = _file.Candidates(call, identifier);
         if (extension && IsEntryPointReceiver(call))
@@ -217,6 +232,18 @@ internal sealed class AssertionExtractor
             return chain;
         if (Prefix(call, name, inPlay) is { } prefix)
             return prefix;
+        if (CallTo(call, inPlay) is { } callTo)
+            return callTo;
+
+        // `Mock.Verify(…)` is the static class's; `gateway.Verify(…)` and `sub.Received()` are the mock's.
+        if (call.Expression is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } verified
+            && !(ReceiverType(verified) is { } receiverType && inPlay.Any(t => t.StaticEntryPoints.Contains(receiverType))))
+        {
+            if (Verification(call, verified, inPlay) is { } verification)
+                return verification;
+            if (Received(call, verified, inPlay) is { } received)
+                return received;
+        }
 
         string? entry = null;
         switch (call.Expression)
@@ -256,9 +283,129 @@ internal sealed class AssertionExtractor
         }
 
         return matches.Count == 1
-            ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match }
+            ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match, Owned = VerifiedParts(matches[0].Match, call.ArgumentList.Arguments) }
             : new Recognition(RecognitionKind.Unrecognized);
     }
+
+    // §6.7: `<mock>.Verify(m => m.Send(…), …)`, the mock bound to the row's first parameter. Only
+    // with a lambda first argument or none: `hasher.Verify(pw, hash)` is not Moq's, and goes on to
+    // the helper step.
+    private static Recognition? Verification(InvocationExpressionSyntax call, MemberAccessExpressionSyntax access, List<AssertionTable> inPlay)
+    {
+        string method = access.Name.Identifier.ValueText;
+        List<AssertionTable> tables = [.. inPlay.Where(t => t.VerificationEntryPoints.Contains(method))];
+        SeparatedSyntaxList<ArgumentSyntax> arguments = call.ArgumentList.Arguments;
+        if (tables.Count == 0
+            || (arguments.Count > 0 && RowMatcher.ClassOf(arguments[0].Expression) != ArgumentClass.Lambda))
+        {
+            return null;
+        }
+
+        List<(AssertionTable Table, RowMatch Match)> matches = [];
+        foreach (AssertionTable table in tables)
+        {
+            if (table.ByMember.TryGetValue(method, out IReadOnlyList<AssertionRow>? rows))
+                matches.AddRange(RowMatcher.Match(rows, access.Expression, [.. arguments], RowMatcher.TypeArguments(access.Name)).Select(m => (table, m)));
+        }
+
+        return matches.Count == 1
+            ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match, Owned = VerifiedParts(matches[0].Match, arguments) }
+            : new Recognition(RecognitionKind.Unrecognized) { Owned = Lambdas(arguments) };
+    }
+
+    // §6.8: `<sub>.Received(n).<member>(…)`, read at the `Received(…)` call, which the member after it
+    // verifies: a call, a property read or an event. The span covers the member (§13).
+    private static Recognition? Received(InvocationExpressionSyntax call, MemberAccessExpressionSyntax access, List<AssertionTable> inPlay)
+    {
+        string method = access.Name.Identifier.ValueText;
+        List<AssertionTable> tables = [.. inPlay.Where(t => t.ReceivedEntryPoints.Contains(method))];
+        if (tables.Count == 0)
+            return null;
+
+        if (call.Parent is not MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } verified || verified.Expression != call)
+            return new Recognition(RecognitionKind.Unrecognized);
+        SyntaxNode node = verified.Parent is InvocationExpressionSyntax invoked && invoked.Expression == verified ? invoked : verified;
+
+        List<(AssertionTable Table, RowMatch Match)> matches = [];
+        foreach (AssertionTable table in tables)
+        {
+            if (table.ByMember.TryGetValue(method, out IReadOnlyList<AssertionRow>? rows))
+                matches.AddRange(RowMatcher.Match(rows, access.Expression, [.. call.ArgumentList.Arguments], RowMatcher.TypeArguments(access.Name)).Select(m => (table, m)));
+        }
+
+        return matches.Count == 1
+            ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match, Node = node, VerifiedMember = verified.Name.Identifier.ValueText }
+            : new Recognition(RecognitionKind.Unrecognized) { Node = node };
+    }
+
+    // §6.8: whether the call is a `Received(…)` of a library in play.
+    private bool IsReceivedCall(InvocationExpressionSyntax call, string framework) =>
+        call.Expression is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access
+        && _tables.Any(t => t.ReceivedEntryPoints.Contains(access.Name.Identifier.ValueText) && InPlay(t, framework));
+
+    // §6.9: `A.CallTo(…)` or `A.CallToSet(…)`, argument filters (`WithAnyArguments()`, `To(…)`), then a
+    // `MustHave…` or `MustNotHave…` link and the `Then(…)` links after it, read at the outermost call
+    // like a fluent chain. The call-to argument binds to each link row's first parameter. Without a
+    // `Must…` link next, it is setup (`Returns(…)`), not a verification.
+    private Recognition? CallTo(InvocationExpressionSyntax call, List<AssertionTable> inPlay)
+    {
+        foreach (AssertionTable table in inPlay.Where(t => t.CallToEntryPoints.Count > 0))
+        {
+            List<(InvocationExpressionSyntax Call, SimpleNameSyntax Name)> links = [];
+            InvocationExpressionSyntax current = call;
+            InvocationExpressionSyntax? start = null;
+            while (current.Expression is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access)
+            {
+                if (ReceiverType(access) is { } type && table.CallToEntryPoints.Contains(type + "." + access.Name.Identifier.ValueText))
+                {
+                    start = current;
+                    break;
+                }
+
+                links.Add((current, access.Name));
+                if (SyntaxText.Strip(access.Expression) is not InvocationExpressionSyntax next)
+                    break;
+                current = next;
+            }
+
+            if (start is not { ArgumentList.Arguments: [{ NameColon: null } argument] } || links.Count == 0)
+                continue;
+            links.Reverse();
+
+            int first = links.FindIndex(l => !CallToFilters.Contains(l.Name.Identifier.ValueText));
+            if (first < 0 || !links[first].Name.Identifier.ValueText.StartsWith("Must", StringComparison.Ordinal))
+                continue;
+
+            List<InvocationExpressionSyntax> owned = [start, .. links.Select(l => l.Call), .. Lambdas([argument])];
+            List<ChainLink> read = [];
+            foreach ((InvocationExpressionSyntax link, SimpleNameSyntax name) in links.Skip(first))
+            {
+                IReadOnlyList<RowMatch> matches = table.ByMember.TryGetValue(name.Identifier.ValueText, out IReadOnlyList<AssertionRow>? rows)
+                    ? RowMatcher.Match(rows, argument.Expression, [.. link.ArgumentList.Arguments], RowMatcher.TypeArguments(name))
+                    : [];
+                read.Add(new ChainLink(link, matches is [{ } match] ? match : null));
+                if (read[^1].Match is null)
+                    break;
+            }
+
+            return new Recognition(RecognitionKind.Chain) { Table = table, Links = read, Owned = owned };
+        }
+
+        return null;
+    }
+
+    // A verification's lambdas describe calls; they don't make them (§4.3: a recognized call owns
+    // its parts). Only for mock rows: a container's lambdas hold the test's own assertions.
+    private static List<InvocationExpressionSyntax> VerifiedParts(RowMatch match, IEnumerable<ArgumentSyntax> arguments) =>
+        match.Row.Aspect == SubjectAspect.Calls ? Lambdas(arguments) : [];
+
+    private static List<InvocationExpressionSyntax> Lambdas(IEnumerable<ArgumentSyntax> arguments) =>
+    [
+        .. arguments
+            .Select(a => SyntaxText.Strip(a.Expression))
+            .OfType<AnonymousFunctionExpressionSyntax>()
+            .SelectMany(l => l.DescendantNodes().OfType<InvocationExpressionSyntax>()),
+    ];
 
     // §6.5: `<receiver>.Should().M(…).And.N(…)`, read at its outermost call: one fact per link that
     // matches a row. Links after `.And` keep the receiver as their subject; links after anything
@@ -525,6 +672,13 @@ internal sealed class AssertionExtractor
 
         public IReadOnlyList<ChainLink> Links { get; init; } = [];
 
+        // The syntax the fact's span covers, when it isn't the call: NSubstitute's `Received(…)` is
+        // read with the member it verifies.
+        public SyntaxNode? Node { get; init; }
+
+        // NSubstitute: the member after `Received(…)`, which completes the calls root (§8.4).
+        public string? VerifiedMember { get; init; }
+
         // Steps 3–5: a row that is an assertion or holds them, a fluent chain, or an unrecognized call.
         public bool IsAssertion => Kind is RecognitionKind.Unrecognized or RecognitionKind.Chain
             || (Kind == RecognitionKind.Row && Match!.Row.Kind != RowKind.NotAnAssertion);
@@ -577,8 +731,9 @@ internal sealed class AssertionExtractor
                         HelperCalls.Add(new HelperCall { Name = recognition.Name!, Span = SyntaxText.SpanOf(call.SyntaxTree, call.Span) });
                         break;
                     case RecognitionKind.Row:
+                        owned.UnionWith(recognition.Owned);
                         Used.Add(recognition.Match!.Row.MatcherId);
-                        Assertions.AddRange(Facts(call, recognition.Table!, recognition.Match, frame));
+                        Assertions.AddRange(Facts(recognition.Node ?? call, recognition.Table!, recognition.Match, frame, recognition.VerifiedMember));
                         break;
                     case RecognitionKind.Chain:
                         owned.UnionWith(recognition.Owned);
@@ -597,7 +752,7 @@ internal sealed class AssertionExtractor
                         break;
                     case RecognitionKind.Unrecognized:
                         owned.UnionWith(recognition.Owned);
-                        Assertions.Add(Unrecognized(call, frame));
+                        Assertions.Add(Unrecognized(recognition.Node ?? call, frame));
                         break;
                 }
             }
@@ -671,7 +826,7 @@ internal sealed class AssertionExtractor
             }
         }
 
-        private List<AssertionFact> Facts(SyntaxNode node, AssertionTable table, RowMatch match, Frame frame)
+        private List<AssertionFact> Facts(SyntaxNode node, AssertionTable table, RowMatch match, Frame frame, string? verifiedMember = null)
         {
             AssertionRow row = match.Row;
             if (row.Kind == RowKind.NotAnAssertion || (row.Kind == RowKind.Container && row.Level is null))
@@ -698,6 +853,15 @@ internal sealed class AssertionExtractor
                     return [Unrecognized(node, frame)];
                 Used.UnionWith(reading.UsedRows);
                 drafts = [.. reading.Facts.Select(f => (f.Draft, $"{table.Library}:{row.Member}({f.Id})"))];
+            }
+            else if (row.Aspect == SubjectAspect.Calls)
+            {
+                // §6.7–§6.9: a mock verification, its level from the row or the times sub-table.
+                if (CallReader.Read(table, match, scopes, verifiedMember) is not { } reading)
+                    return [Unrecognized(node, frame)];
+                if (reading.TimesRow is { } times)
+                    Used.Add(times.MatcherId);
+                drafts = [(reading.Draft, reading.Matcher)];
             }
             else
             {

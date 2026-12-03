@@ -907,6 +907,132 @@ public sealed class AssertionExtractorTests
         Assert.Equal(first, second);
     }
 
+    [Theory]
+    [InlineData("gateway.Verify(g => g.Send(), Times.Frobnicate());")]
+    [InlineData("gateway.Verify(g => g.Send(), times);")]
+    [InlineData("gateway.VerifyAll(g => g.Send());")]
+    [InlineData("gateway.Received(1, 2).Send();")]
+    [InlineData("gateway.Received(1)[0] = 3;")]
+    [InlineData("A.CallTo(() => gateway.Send()).MustHaveHappenedSometimes();")]
+    public void AnUnknownVerificationIsUnrecognizedNeverGuessed(string call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        AssertionFact fact = OnlyMockFact(call);
+
+        Assert.Null(fact.Matcher);
+        Assert.Null(fact.Level);
+        Assert.Null(fact.Subject);
+    }
+
+    [Theory]
+    [InlineData("gateway.Verify(g => g.Send(It.IsAny<int>()));", "moq:Verify")]
+    [InlineData("gateway.Verify(g => g.Send(It.IsAny<int>()), Times.AtLeastOnce());", "moq:Verify(Times.AtLeastOnce)")]
+    [InlineData("gateway.Verify(g => g.Send(It.IsAny<int>()), Times.AtLeast(1));", "moq:Verify(Times.AtLeast)")]
+    [InlineData("gateway.Received().Send(Arg.Any<int>());", "nsubstitute:Received")]
+    [InlineData("A.CallTo(() => gateway.Send(A<int>._)).MustHaveHappened();", "fakeiteasy:MustHaveHappened")]
+    [InlineData("A.CallTo(() => gateway.Send(A<int>._)).MustHaveHappened(1, Times.OrMore);", "fakeiteasy:MustHaveHappened(Times.OrMore)")]
+    public void AtLeastOneCallIsShape(string call, string matcher)
+    {
+        AssertionFact fact = OnlyMockFact(call);
+
+        Assert.Equal(matcher, fact.Matcher);
+        Assert.Equal(AssertionLevel.Shape, fact.Level);
+        Assert.Equal(new AssertionSubject { Root = "gateway.Send", Aspect = SubjectAspect.Calls }, fact.Subject);
+        NumericParameter count = Assert.Single(fact.Parameters);
+        Assert.Equal((ParameterRole.MinCount, 1.0), (count.Role, count.Value));
+    }
+
+    [Theory]
+    [InlineData("gateway.Verify(g => g.Inner.Send(1), Times.Once());", "gateway.Inner.Send")]
+    [InlineData("_fixture.Gateway.Verify(g => g.Send(1), Times.Once());", "_fixture.Gateway.Send")]
+    [InlineData("this.gateway.VerifySet(g => g.Name = It.IsAny<string>(), Times.Once());", "gateway.Name")]
+    [InlineData("gateway.VerifyNoOtherCalls();", "gateway")]
+    [InlineData("gateway.Received(1).Inner.Send(1);", "gateway.Inner")]
+    [InlineData("A.CallTo(() => this.gateway.Inner.Send(1)).MustHaveHappenedOnceExactly();", "gateway.Inner.Send")]
+    [InlineData("A.CallTo(gateway).WithAnyArguments().MustNotHaveHappened();", "gateway")]
+    public void AVerifiedCallIsRootedAtTheMock(string call, string root) =>
+        Assert.Equal(new AssertionSubject { Root = root, Aspect = SubjectAspect.Calls }, OnlyMockFact(call).Subject);
+
+    [Theory]
+    [InlineData("Times.Between(1, 5, Moq.Range.Inclusive)", 1.0, 5.0)]
+    [InlineData("Times.Between(1, 5, Range.Exclusive)", 2.0, 4.0)]
+    [InlineData("Times.Between(1, 5, kind)", null, null)]
+    public void AnExclusiveRangeMovesEachBoundByOne(string times, double? min, double? max)
+    {
+        AssertionFact fact = OnlyMockFact($"gateway.Verify(g => g.Send(), {times});");
+
+        Assert.Equal("moq:Verify(Times.Between)", fact.Matcher);
+        Assert.Equal(AssertionLevel.Bounded, fact.Level);
+        Assert.Equal(min, fact.Parameters.SingleOrDefault(p => p.Role == ParameterRole.MinCount)?.Value);
+        Assert.Equal(max, fact.Parameters.SingleOrDefault(p => p.Role == ParameterRole.MaxCount)?.Value);
+    }
+
+    [Theory]
+    [InlineData("var mailer = Mock.Of<IMailer>(m => m.Ready);")]
+    [InlineData("var mock = Mock.Get(mailer);")]
+    [InlineData("A.CallTo(() => gateway.Send(1)).Returns(true);")]
+    [InlineData("var gateway = Substitute.For<IGateway>(); gateway.Send(1).Returns(true);")]
+    public void MockSetupIsNotAnAssertion(string body)
+    {
+        ExtractedAssertions extracted = Single(MockTest(body));
+
+        Assert.Empty(extracted.Assertions);
+        Assert.Empty(extracted.HelperCalls);
+    }
+
+    [Fact]
+    public void AVerificationOwnsTheCallsItDescribes()
+    {
+        ExtractedAssertions moq = Single(MockTest("gateway.Verify(g => g.VerifyPayment(It.IsAny<int>()));"));
+        ExtractedAssertions inOrder = Single(MockTest("Received.InOrder(() => { gateway.Connect(); gateway.AssertConnected(); });"));
+        ExtractedAssertions received = Single(MockTest("gateway.Received().VerifyPayment(1);"));
+
+        Assert.Equal("gateway.VerifyPayment", Assert.Single(moq.Assertions).Subject?.Root);
+        Assert.Equal("nsubstitute:Received.InOrder", Assert.Single(inOrder.Assertions).Matcher);
+        Assert.Equal("gateway.VerifyPayment", Assert.Single(received.Assertions).Subject?.Root);
+        Assert.Empty(moq.HelperCalls.Concat(inOrder.HelperCalls).Concat(received.HelperCalls));
+    }
+
+    [Fact]
+    public void ThenIsAnOrderingAssertionAndItsArgumentIsReadToo()
+    {
+        AssertionFact[] facts = [.. Single(MockTest(
+            "A.CallTo(() => gateway.Connect()).MustHaveHappened().Then(A.CallTo(() => gateway.Send(1)).MustHaveHappened());")).Assertions];
+
+        Assert.Equal(["fakeiteasy:MustHaveHappened", "fakeiteasy:Then", "fakeiteasy:MustHaveHappened"], facts.Select(f => f.Matcher));
+        Assert.Null(facts[1].Subject);
+        Assert.Equal(AssertionLevel.Exact, facts[1].Level);
+    }
+
+    [Fact]
+    public void MoqAndNSubstituteNeedTheirUsing()
+    {
+        ExtractedAssertions moq = Single(XUnit("gateway.Verify(g => g.Send(), Times.Once());"));
+        ExtractedAssertions nsubstitute = Single(XUnit("gateway.Received(1).Send();"));
+        ExtractedAssertions subNamespace = Single(XUnit("gateway.Verify(g => g.Send(), Times.Once());", usings: "using Moq.Protected;"));
+        ExtractedAssertions fakeItEasy = Single(XUnit("A.CallTo(() => gateway.Send()).MustHaveHappened();"));
+
+        Assert.Empty(moq.Assertions);
+        Assert.Equal("Verify", Assert.Single(moq.HelperCalls).Name);
+        Assert.Empty(nsubstitute.Assertions);
+        Assert.Empty(nsubstitute.HelperCalls);
+        Assert.Equal("moq:Verify(Times.Once)", Assert.Single(subNamespace.Assertions).Matcher);
+        Assert.Equal("fakeiteasy:MustHaveHappened", Assert.Single(fakeItEasy.Assertions).Matcher);
+    }
+
+    [Theory]
+    [InlineData("catch (MockException) { }", "gateway.Verify(g => g.Send(), Times.Once());", true)]
+    [InlineData("catch (ReceivedCallsException) { }", "gateway.Received(1).Send();", true)]
+    [InlineData("catch (ExpectationException) { }", "A.CallTo(() => gateway.Send()).MustHaveHappened();", true)]
+    [InlineData("catch (XunitException) { }", "gateway.Verify(g => g.Send(), Times.Once());", false)]
+    [InlineData("catch (MockException) { }", "gateway.Received(1).Send();", false)]
+    public void MockLibrariesThrowTheirOwnExceptions(string clause, string call, bool swallowed) =>
+        Assert.Equal(swallowed, OnlyMockFact($"try {{ {call} }} {clause}").Site?.Swallowed == true);
+
+    private static AssertionFact OnlyMockFact(string body) => Assert.Single(Single(MockTest(body)).Assertions);
+
+    private static string MockTest(string body) => XUnit(body, usings: "using Moq;\nusing NSubstitute;\nusing FakeItEasy;");
+
     private static AssertionFact OnlyFact(string body, string members = "") =>
         Assert.Single(Single(XUnit(body, members, "using System.Text.RegularExpressions;\nusing System.Threading.Tasks;")).Assertions);
 

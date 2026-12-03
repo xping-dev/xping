@@ -1,0 +1,20 @@
+{
+  "library": "nsubstitute",
+  "versions": ["5"],
+  "when": { "using": "NSubstitute" },
+  "entryPoints": [
+    { "received": "Received" }, { "received": "ReceivedWithAnyArgs" },
+    { "received": "DidNotReceive" }, { "received": "DidNotReceiveWithAnyArgs" },
+    { "static": "Received" }
+  ],
+  "exceptions": ["ReceivedCallsException"],
+  "rows": [
+    { "member": "Received", "params": [{ "name": "substitute", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "Received", "qualifier": "count", "params": [{ "name": "substitute", "role": "calls" }, { "name": "requiredNumberOfCalls", "role": "exactCount", "accepts": ["int", "other"] }], "aspect": "calls", "level": "exact" },
+    { "member": "ReceivedWithAnyArgs", "params": [{ "name": "substitute", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "ReceivedWithAnyArgs", "qualifier": "count", "params": [{ "name": "substitute", "role": "calls" }, { "name": "requiredNumberOfCalls", "role": "exactCount", "accepts": ["int", "other"] }], "aspect": "calls", "level": "exact" },
+    { "member": "DidNotReceive", "params": [{ "name": "substitute", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "exactCount", "value": 0 }], "level": "exact" },
+    { "member": "DidNotReceiveWithAnyArgs", "params": [{ "name": "substitute", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "exactCount", "value": 0 }], "level": "exact" },
+    { "member": "Received.InOrder", "params": [{ "name": "calls", "role": "ignored", "accepts": ["lambda"] }], "aspect": "calls", "level": "exact" }
+  ]
+}
