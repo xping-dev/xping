@@ -34,12 +34,29 @@ internal static class RowMatcher
     /// <param name="callArguments">The arguments, named ones with a <c>name:</c> label.</param>
     /// <param name="typeArguments">The written type arguments.</param>
     /// <returns>The matches, in row order.</returns>
-    public static IReadOnlyList<RowMatch> Match(IReadOnlyList<AssertionRow> rows, IReadOnlyList<ArgumentSyntax> callArguments, IReadOnlyList<TypeSyntax> typeArguments)
+    public static IReadOnlyList<RowMatch> Match(IReadOnlyList<AssertionRow> rows, IReadOnlyList<ArgumentSyntax> callArguments, IReadOnlyList<TypeSyntax> typeArguments) =>
+        Match(rows, receiver: null, callArguments, typeArguments);
+
+    /// <summary>
+    /// The rows a chain link or prefix call matches (§4.3): the receiver binds to each row's first
+    /// parameter, as an extension method's <c>this</c> does, and the arguments to the rest.
+    /// </summary>
+    /// <param name="rows">The candidate rows.</param>
+    /// <param name="receiver">The receiver: the subject, or a placeholder for none (<see cref="AssertionScopes.NoSubject"/>); null for a call without one.</param>
+    /// <param name="callArguments">The arguments, named ones with a <c>name:</c> label.</param>
+    /// <param name="typeArguments">The written type arguments.</param>
+    /// <returns>The matches, in row order.</returns>
+    public static IReadOnlyList<RowMatch> Match(
+        IReadOnlyList<AssertionRow> rows,
+        ExpressionSyntax? receiver,
+        IReadOnlyList<ArgumentSyntax> callArguments,
+        IReadOnlyList<TypeSyntax> typeArguments)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(callArguments);
         ArgumentNullException.ThrowIfNull(typeArguments);
 
+        int skip = receiver is null ? 0 : 1;
         HashSet<string> lambdaCalls = new(rows.SelectMany(r => r.LambdaCalls ?? []), StringComparer.Ordinal);
 
         List<RowMatch> matches = [];
@@ -51,12 +68,13 @@ internal static class RowMatcher
                 RowTypeArgs.Expected => typeArguments.Count == 1,
                 _ => true,
             };
-            if (!typesFit)
+            if (!typesFit || row.Parameters.Count < skip)
                 continue;
 
-            List<ArgumentBinder.Slot> slots = [.. row.Parameters.Select(p => new ArgumentBinder.Slot(p.Name, p.Optional, p.IsParams))];
-            if (ArgumentBinder.Bind(slots, callArguments) is not { } bound)
+            List<ArgumentBinder.Slot> slots = [.. row.Parameters.Skip(skip).Select(p => new ArgumentBinder.Slot(p.Name, p.Optional, p.IsParams))];
+            if (ArgumentBinder.Bind(slots, callArguments) is not { } rest)
                 continue;
+            IReadOnlyList<IReadOnlyList<ExpressionSyntax>> bound = receiver is null ? rest : [[receiver], .. rest];
 
             Dictionary<RowParameter, IReadOnlyList<ExpressionSyntax>> arguments = [];
             bool accepted = true;

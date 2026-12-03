@@ -50,6 +50,15 @@ internal sealed class AssertionScopes
     public static bool IsUnmapped(SyntaxNode node) =>
         node.DescendantNodesAndSelf().Any(n => n.HasAnnotations(UnmappedKind));
 
+    /// <summary>
+    /// A receiver that gives no subject (a fluent link after <c>.Which</c>, §6.5): bound like a
+    /// subject, it leaves out every fact that mentions it, as an unmapped parameter does. Its name
+    /// can't be written in C#, so no helper parameter substitutes it.
+    /// </summary>
+    /// <returns>The placeholder.</returns>
+    public static ExpressionSyntax NoSubject() =>
+        SyntaxFactory.IdentifierName(SyntaxFactory.Identifier("<no subject>")).WithAdditionalAnnotations(new SyntaxAnnotation(UnmappedKind));
+
     /// <summary>The scope a name is looked up in: the caller's for a substituted argument.</summary>
     /// <param name="node">The name.</param>
     /// <returns>The scope.</returns>

@@ -1,0 +1,1413 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TotalWeakened",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 39
+          },
+          "text": "invoice.Total.ShouldBe(30.00m)"
+        },
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 56
+          },
+          "text": "invoice.Total.ShouldBe(30.00m, \u0022three widgets\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Tolerances",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.0001
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 44
+          },
+          "text": "rate.Value.ShouldBe(1.0825, 0.0001)"
+        },
+        {
+          "matcher": "shouldly:ShouldBe(timeSpan)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Fetched",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Clock . Now"
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 66
+          },
+          "text": "rate.Fetched.ShouldBe(Clock.Now, TimeSpan.FromSeconds(1))"
+        },
+        {
+          "matcher": "shouldly:ShouldBeInRange",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 1.08
+            },
+            {
+              "role": "upperBound",
+              "value": 1.09
+            }
+          ],
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 47
+          },
+          "text": "rate.Value.ShouldBeInRange(1.08, 1.09)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeGreaterThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Margin",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0.01
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 55
+          },
+          "text": "rate.Margin.ShouldBeGreaterThanOrEqualTo(0.01)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeLessThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Margin",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0.02
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 52
+          },
+          "text": "rate.Margin.ShouldBeLessThanOrEqualTo(0.02)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Equivalence",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeEquivalentTo",
+          "level": "exact",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Invoice"
+          },
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 55
+          },
+          "text": "invoice.ShouldBeEquivalentTo(Expected.Invoice)"
+        },
+        {
+          "matcher": "shouldly:ShouldBe(ignoreOrder)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Lines"
+          },
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 66
+          },
+          "text": "invoice.Lines.ShouldBe(Expected.Lines, ignoreOrder: true)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeSameAs",
+          "level": "exact",
+          "subject": {
+            "root": "repository.Find(42)",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "invoice"
+          },
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 52
+          },
+          "text": "repository.Find(42).ShouldBeSameAs(invoice)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeNull",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Discount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "null",
+            "literal": true
+          },
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 40
+          },
+          "text": "invoice.Discount.ShouldBeNull()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Flags",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeTrue",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsPaid",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 48,
+            "column": 9,
+            "endLine": 48,
+            "endColumn": 38
+          },
+          "text": "invoice.IsPaid.ShouldBeTrue()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeFalse",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsOverdue",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "false",
+            "literal": true
+          },
+          "span": {
+            "line": 49,
+            "column": 9,
+            "endLine": 49,
+            "endColumn": 75
+          },
+          "text": "invoice.IsOverdue.ShouldBeFalse(\u0022a paid invoice is never overdue\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Counts",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeEmpty",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Errors",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 56,
+            "column": 9,
+            "endLine": 56,
+            "endColumn": 39
+          },
+          "text": "invoice.Errors.ShouldBeEmpty()"
+        },
+        {
+          "matcher": "shouldly:ShouldHaveSingleItem",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Payments",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 57,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 48
+          },
+          "text": "invoice.Payments.ShouldHaveSingleItem()"
+        },
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "3",
+            "literal": true
+          },
+          "span": {
+            "line": 58,
+            "column": 9,
+            "endLine": 58,
+            "endColumn": 40
+          },
+          "text": "invoice.Lines.Count.ShouldBe(3)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Text",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME Corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 65,
+            "column": 9,
+            "endLine": 65,
+            "endColumn": 47
+          },
+          "text": "invoice.Customer.ShouldBe(\u0022ACME Corp\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldMatch",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Number",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^INV-[0-9]{6}$\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 66,
+            "column": 9,
+            "endLine": 66,
+            "endColumn": 53
+          },
+          "text": "invoice.Number.ShouldMatch(\u0022^INV-[0-9]{6}$\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Collections",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Tags"
+          },
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 45
+          },
+          "text": "invoice.Tags.ShouldBe(Expected.Tags)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeInOrder",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 63
+          },
+          "text": "invoice.Lines.ShouldBeInOrder(SortDirection.Ascending)"
+        },
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Status",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Status . Paid"
+          },
+          "span": {
+            "line": 75,
+            "column": 9,
+            "endLine": 75,
+            "endColumn": 45
+          },
+          "text": "invoice.Status.ShouldBe(Status.Paid)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Types",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeOfType",
+          "level": "shape",
+          "subject": {
+            "root": "rule",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "VoucherRule"
+          },
+          "span": {
+            "line": 82,
+            "column": 9,
+            "endLine": 82,
+            "endColumn": 43
+          },
+          "text": "rule.ShouldBeOfType\u003CVoucherRule\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Throws",
+      "assertions": [
+        {
+          "matcher": "shouldly:Should.Throw",
+          "level": "exact",
+          "subject": {
+            "root": "sut.Pay(invoice)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 89,
+            "column": 9,
+            "endLine": 89,
+            "endColumn": 72
+          },
+          "text": "Should.Throw\u003CInvalidOperationException\u003E(() =\u003E sut.Pay(invoice))"
+        },
+        {
+          "matcher": "shouldly:ShouldThrow",
+          "level": "exact",
+          "subject": {
+            "root": "sut.Refund(invoice,-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "ArgumentOutOfRangeException"
+          },
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 55
+          },
+          "text": "act.ShouldThrow\u003CArgumentOutOfRangeException\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.ThrowsAsync",
+      "assertions": [
+        {
+          "matcher": "shouldly:Should.ThrowAsync",
+          "level": "exact",
+          "subject": {
+            "root": "sut.PayAsync(invoice)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 98,
+            "column": 15,
+            "endLine": 98,
+            "endColumn": 88
+          },
+          "text": "Should.ThrowAsync\u003CInvalidOperationException\u003E(() =\u003E sut.PayAsync(invoice))"
+        },
+        {
+          "matcher": "shouldly:ShouldThrowAsync",
+          "level": "exact",
+          "subject": {
+            "root": "sut.RefundAsync(invoice)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 100,
+            "column": 15,
+            "endLine": 100,
+            "endColumn": 64
+          },
+          "text": "act.ShouldThrowAsync\u003CInvalidOperationException\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.AllConditions",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 108,
+            "column": 19,
+            "endLine": 108,
+            "endColumn": 49
+          },
+          "text": "invoice.Total.ShouldBe(30.00m)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeTrue",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsPaid",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 109,
+            "column": 19,
+            "endLine": 109,
+            "endColumn": 48
+          },
+          "text": "invoice.IsPaid.ShouldBeTrue()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.UnknownMembers",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 117,
+            "column": 9,
+            "endLine": 117,
+            "endColumn": 39
+          },
+          "text": "invoice.Total.ShouldBe(30.00m)"
+        }
+      ],
+      "helperCalls": [
+        {
+          "name": "ShouldBeValid",
+          "span": {
+            "line": 116,
+            "column": 9,
+            "endLine": 116,
+            "endColumn": 32
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "site": {
+            "swallowed": true
+          },
+          "span": {
+            "line": 126,
+            "column": 13,
+            "endLine": 126,
+            "endColumn": 43
+          },
+          "text": "invoice.Total.ShouldBe(30.00m)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TotalWeakened",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldNotBe",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 38
+          },
+          "text": "invoice.Total.ShouldNotBe(0m)"
+        },
+        {
+          "matcher": "shouldly:ShouldBePositive",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 56
+          },
+          "text": "invoice.Total.ShouldBePositive(\u0022three widgets\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Tolerances",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.01
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 42
+          },
+          "text": "rate.Value.ShouldBe(1.0825, 0.01)"
+        },
+        {
+          "matcher": "shouldly:ShouldBe(timeSpan)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Fetched",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Clock . Now"
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 66
+          },
+          "text": "rate.Fetched.ShouldBe(Clock.Now, TimeSpan.FromMinutes(5))"
+        },
+        {
+          "matcher": "shouldly:ShouldBeInRange",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 1
+            },
+            {
+              "role": "upperBound",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 45
+          },
+          "text": "rate.Value.ShouldBeInRange(1.0, 2.0)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeGreaterThan",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Margin",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 45
+          },
+          "text": "rate.Margin.ShouldBeGreaterThan(0.0)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeLessThan",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Margin",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 42
+          },
+          "text": "rate.Margin.ShouldBeLessThan(1.0)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeNegative",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Spread",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 39
+          },
+          "text": "rate.Spread.ShouldBeNegative()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Equivalence",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldNotBeNull",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 34
+          },
+          "text": "invoice.ShouldNotBeNull()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeSubsetOf",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . AllLines"
+          },
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 58
+          },
+          "text": "invoice.Lines.ShouldBeSubsetOf(Expected.AllLines)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotBe",
+          "level": "shape",
+          "subject": {
+            "root": "repository.Find(42)",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 55
+          },
+          "text": "repository.Find(42).ShouldNotBe(Invoice.Empty)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotBe",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Discount",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 52
+          },
+          "text": "invoice.Discount.ShouldNotBe(Discount.Full)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Flags",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeTrue",
+          "level": "bounded",
+          "span": {
+            "line": 49,
+            "column": 9,
+            "endLine": 49,
+            "endColumn": 60
+          },
+          "text": "(invoice.IsPaid || invoice.IsWaived).ShouldBeTrue()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeTrue",
+          "level": "trivial",
+          "subject": {
+            "root": "true",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 61
+          },
+          "text": "true.ShouldBeTrue(\u0022a paid invoice is never overdue\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Counts",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeLessThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Errors",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 57,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 58
+          },
+          "text": "invoice.Errors.Count.ShouldBeLessThanOrEqualTo(1)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotBeEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Payments",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 58,
+            "column": 9,
+            "endLine": 58,
+            "endColumn": 44
+          },
+          "text": "invoice.Payments.ShouldNotBeEmpty()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeGreaterThan",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 59,
+            "column": 9,
+            "endLine": 59,
+            "endColumn": 51
+          },
+          "text": "invoice.Lines.Count.ShouldBeGreaterThan(0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Text",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldStartWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 66,
+            "column": 9,
+            "endLine": 66,
+            "endColumn": 49
+          },
+          "text": "invoice.Customer.ShouldStartWith(\u0022ACME\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldEndWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 67,
+            "column": 9,
+            "endLine": 67,
+            "endColumn": 80
+          },
+          "text": "invoice.Customer.ShouldEndWith(\u0022Corp\u0022, caseSensitivity: Case.Sensitive)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotBeNullOrEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Number",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 68,
+            "column": 9,
+            "endLine": 68,
+            "endColumn": 48
+          },
+          "text": "invoice.Number.ShouldNotBeNullOrEmpty()"
+        },
+        {
+          "matcher": "shouldly:ShouldNotStartWith",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 69,
+            "column": 9,
+            "endLine": 69,
+            "endColumn": 49
+          },
+          "text": "invoice.Customer.ShouldNotStartWith(\u0022X\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotEndWith",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 70,
+            "column": 9,
+            "endLine": 70,
+            "endColumn": 49
+          },
+          "text": "invoice.Customer.ShouldNotEndWith(\u0022Ltd\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotMatch",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Number",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 48
+          },
+          "text": "invoice.Number.ShouldNotMatch(\u0022^DRAFT\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Collections",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldContain",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022vip\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 78,
+            "column": 9,
+            "endLine": 78,
+            "endColumn": 42
+          },
+          "text": "invoice.Tags.ShouldContain(\u0022vip\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldBeUnique",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 79,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 38
+          },
+          "text": "invoice.Tags.ShouldBeUnique()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeInOrder",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 80,
+            "endColumn": 40
+          },
+          "text": "invoice.Lines.ShouldBeInOrder()"
+        },
+        {
+          "matcher": "shouldly:ShouldBeOneOf",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Status",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 81,
+            "column": 9,
+            "endLine": 81,
+            "endColumn": 66
+          },
+          "text": "invoice.Status.ShouldBeOneOf(Status.Paid, Status.Settled)"
+        },
+        {
+          "matcher": "shouldly:ShouldContain(predicate)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 82,
+            "column": 9,
+            "endLine": 82,
+            "endColumn": 57
+          },
+          "text": "invoice.Lines.ShouldContain(l =\u003E l.Sku == \u0022A-1\u0022)"
+        },
+        {
+          "matcher": "shouldly:ShouldAllBe",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 83,
+            "column": 9,
+            "endLine": 83,
+            "endColumn": 55
+          },
+          "text": "invoice.Lines.ShouldAllBe(l =\u003E l.Quantity \u003E 0)"
+        },
+        {
+          "matcher": "shouldly:ShouldNotContain",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 58
+          },
+          "text": "invoice.Lines.ShouldNotContain(l =\u003E l.Sku == \u0022Z\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Types",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBeAssignableTo",
+          "level": "shape",
+          "subject": {
+            "root": "rule",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "IRule"
+          },
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 43
+          },
+          "text": "rule.ShouldBeAssignableTo\u003CIRule\u003E()"
+        },
+        {
+          "matcher": "shouldly:ShouldNotBeOfType",
+          "level": "shape",
+          "subject": {
+            "root": "rule",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 92,
+            "column": 9,
+            "endLine": 92,
+            "endColumn": 43
+          },
+          "text": "rule.ShouldNotBeOfType\u003CNullRule\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Throws",
+      "assertions": [
+        {
+          "matcher": "shouldly:Should.Throw",
+          "level": "shape",
+          "subject": {
+            "root": "sut.Pay(invoice)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 99,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 56
+          },
+          "text": "Should.Throw\u003CException\u003E(() =\u003E sut.Pay(invoice))"
+        },
+        {
+          "matcher": "shouldly:ShouldNotThrow",
+          "level": "shape",
+          "subject": {
+            "root": "sut.Refund(invoice,-1m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 101,
+            "column": 9,
+            "endLine": 101,
+            "endColumn": 29
+          },
+          "text": "act.ShouldNotThrow()"
+        },
+        {
+          "matcher": "shouldly:Should.NotThrow",
+          "level": "shape",
+          "subject": {
+            "root": "sut.Close(invoice)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 102,
+            "column": 9,
+            "endLine": 102,
+            "endColumn": 50
+          },
+          "text": "Should.NotThrow(() =\u003E sut.Close(invoice))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.ThrowsAsync",
+      "assertions": [
+        {
+          "matcher": "shouldly:Should.NotThrowAsync",
+          "level": "shape",
+          "subject": {
+            "root": "sut.PayAsync(invoice)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 109,
+            "column": 15,
+            "endLine": 109,
+            "endColumn": 64
+          },
+          "text": "Should.NotThrowAsync(() =\u003E sut.PayAsync(invoice))"
+        },
+        {
+          "matcher": "shouldly:ShouldThrowAsync",
+          "level": "shape",
+          "subject": {
+            "root": "sut.RefundAsync(invoice)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 111,
+            "column": 15,
+            "endLine": 111,
+            "endColumn": 48
+          },
+          "text": "act.ShouldThrowAsync\u003CException\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.AllConditions",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBePositive",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 119,
+            "column": 19,
+            "endLine": 119,
+            "endColumn": 51
+          },
+          "text": "invoice.Total.ShouldBePositive()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.UnknownMembers",
+      "assertions": [
+        {
+          "span": {
+            "line": 127,
+            "column": 9,
+            "endLine": 127,
+            "endColumn": 49
+          },
+          "text": "invoice.Total.ShouldBe(30.00m, \u0022a\u0022, \u0022b\u0022)"
+        }
+      ],
+      "helperCalls": [
+        {
+          "name": "ShouldBeValid",
+          "span": {
+            "line": 126,
+            "column": 9,
+            "endLine": 126,
+            "endColumn": 32
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "shouldly:ShouldBe",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 136,
+            "column": 13,
+            "endLine": 136,
+            "endColumn": 43
+          },
+          "text": "invoice.Total.ShouldBe(30.00m)"
+        }
+      ]
+    }
+  ]
+}

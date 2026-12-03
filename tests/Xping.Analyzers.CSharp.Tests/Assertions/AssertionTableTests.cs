@@ -16,10 +16,27 @@ public sealed class AssertionTableTests
         IReadOnlyList<AssertionTable> tables = AssertionTables.All;
 
         Assert.Equal(AssertionTables.ResourceNames().Count, tables.Count);
-        Assert.Equal(["mstest", "nunit", "xunit"], tables.Select(t => t.Library));
+        Assert.Equal(["fluentassertions", "mstest", "nunit", "shouldly", "xunit"], tables.Select(t => t.Library));
         Assert.All(tables, t => Assert.NotEmpty(t.Rows));
         Assert.Contains("nunit:Assert.That(Is.EqualTo)", tables.Single(t => t.Library == "nunit").Constraints.Values.Select(r => r.MatcherId));
         Assert.Contains("ExpectedException", tables.Single(t => t.Library == "mstest").AttributeEntryPoints);
+        Assert.Contains("Should", tables.Single(t => t.Library == "fluentassertions").ChainEntryPoints);
+        Assert.Contains("Should", tables.Single(t => t.Library == "shouldly").PrefixEntryPoints);
+        Assert.Contains("Should", tables.Single(t => t.Library == "shouldly").StaticEntryPoints);
+    }
+
+    [Theory]
+    [InlineData("a chain row without a receiver parameter", """{ "chain": "Should" }""", """{ "member": "Should().Be", "params": [], "level": "exact" }""")]
+    [InlineData("a prefix row without a receiver parameter", """{ "prefix": "Should" }""", """{ "member": "ShouldBe", "params": [], "level": "exact" }""")]
+    [InlineData("a row of no entry point", """{ "chain": "Should" }""", """{ "member": "Expect().Be", "params": [SUBJECT], "level": "exact" }""")]
+    public void AnInvalidChainOrPrefixTableIsRefused(string rule, string entryPoint, string rows)
+    {
+        ArgumentNullException.ThrowIfNull(entryPoint);
+        ArgumentNullException.ThrowIfNull(rows);
+        string json = Table(rows).Replace("""{ "static": "Check" }""", entryPoint, StringComparison.Ordinal);
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
     }
 
     [Fact]
