@@ -1675,7 +1675,7 @@ One command that installs Xping into a repo (pre-spec §5 commands).
 - Detailed spec: [`user-facing/043-init.md`](user-facing/043-init.md). `InitPipeline` in `Xping.Cli/Init`: repository → `.xping.yml` validity → detection (provider from CI files then `origin`'s host; default branch from `origin/HEAD`; test command for one root .NET solution or project, else `--test-command`) → render → compare → write → `fingerprint add --attribute` (skipped with `--no-fingerprints`) → report and setup steps. Every check before the first write. One layout on every provider: a test job runs `xping capture` and uploads its sessions; `check` (PRs) and `record --fan-in` (default branch) are fan-in jobs after it, also when tests fail, so the writer credential and comment token never share a job with test code; `compact` on its own daily schedule at a minute derived from `origin`'s URL. Xping installed through the install-only wrappers (Specs 056–058); actions pinned by SHA from `pins.json`. A file that exists and differs is kept with XPD065 (`--force` replaces pipeline files and the AGENTS.md block, never `.xping.yml`); unknowns are XPD064, exit 2. **Staged, decided by the user on 2026-12-03** (§1.1): stage 1 (M2, GitHub) writes `test` (plain test step, TRX or JUnit uploaded as `xping-results.test`) and a diff-only `check` over those files, the AGENTS.md block without the `check --local` and fingerprint bullets, and no fingerprints; stage 2 (M3) adds `record` over the same files (under the `record` job's key) and `compact`, with the history setup steps; stage 3 (M4, with Spec 080) wraps the test step in `capture`, uploads sessions per job and leg (Spec 082's per-attempt names follow in M5), runs `fingerprint add` and writes the whole block; stage 4 (M5) adds GitLab and Azure DevOps. Upgrading is re-running `init --force`; no migration. `.xping/` added to `.gitignore`. This spec owns the AGENTS.md text. The setup steps are provisional until Spec 010 §11. No new exit code.
 
 ### Dependencies
-002, 005, 008, 010, 011, 024, 026, 036, 038, 040, 041, 042, 056–058 (install-only wrappers and pins), 080. Built interactively by the user, stage by stage, not by spec-runner: `on-hold` until stage 4 passes (its spec's §19).
+002, 005, 008, 010, 011, 024, 026, 036, 038, 039 (`check --local`, stage 3), 040, 041, 042, 047 (the GitHub adapter, stage 1), 048 and 049 (the Azure DevOps and GitLab adapters, stage 4), 056–058 (install-only wrappers and pins), 080. Built interactively by the user, stage by stage, not by spec-runner: `on-hold` until stage 4 passes (its spec's §19).
 
 ### Complexity
 M
@@ -1702,7 +1702,7 @@ Give coding agents the evidence and the rule "don't weaken tests; run `xping che
 - Detailed spec: [`user-facing/044-agent-skills.md`](user-facing/044-agent-skills.md). `SkillsPipeline` in `Xping.Cli/Skills`: repository → targets (`--target`, else detected from files git sees; none is new XPD066 `SkillTargetUnknown`, exit 2) → render (one body, a wrapper per target) → compare → write, with Spec 043's file rule and writer (kept with XPD065, renamed `FileKept`; `--force` replaces). The Rules section is inserted from Spec 043's AGENTS.md template, so the two can't drift; Spec 043 §9.1 gains a fifth rule against suppressions. The skill names only stable Spec 007 fields, checked against the schema by a test. No CLI version in the files. No new exit code.
 
 ### Dependencies
-005, 007, 019, 039, 042, 043, 080. Needs 043 stage 3 (`capture`: the shared file writer and the full AGENTS.md block). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+005, 007, 019, 039, 042, 043, 080. Needs 043 stage 3 (`capture`: the shared file writer and the full AGENTS.md block). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ### Architectural decisions
 - Bundle skills in the binary vs fetch from repo. **Decided: bundle** (no outbound calls), with the text in this repository so a field change and the skill change land in one PR.
@@ -2034,7 +2034,7 @@ Fill the provider contract for GitLab CI.
 - Detailed spec: [`integrations/049-gitlab-adapter.md`](integrations/049-gitlab-adapter.md). No `IProviderApi`: `CreateApi` stays `NoProviderApi` (everything is in env; a description cut at 2 700 characters is used as is). Fixtures and recorder in `samples/providers/gitlab/`, multi-line values as JSON strings. No new diagnostic. Updates Spec 008 (child pipelines with MR variables read as their MR, others stay `Other`; description rules; a fork MR pipeline run in the parent reads history with the job token), Spec 026 §4.1, Spec 011 §16, Spec 024 §4.2, Spec 035 §9.3 (`User-Agent`, `PRIVATE-TOKEN`), Spec 036 §15 (tiers from GitLab's docs), Spec 043 §17 and Spec 086 (`pipefail` holds for bash and BusyBox sh, not PowerShell or dash-only images).
 
 ### Dependencies
-008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040, 043 (`init`'s templates) for the real-run checks (phase 3). Phase 3 needs no built 043 stage: it checks Spec 043 §7.3's GitLab layout by hand, and 043 stage 4 (GitLab and Azure DevOps) needs this spec. While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively.
+008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040 for the real-run checks (phase 3). Not `init`: phase 3's real runs need no built `init`, and `init`'s GitLab stage needs this spec.
 
 ### Complexity
 S
@@ -2090,7 +2090,7 @@ Post the PR comment on GitHub fork PRs without `pull_request_target` ("pwn reque
 - Detailed spec: [`integrations/051-fork-safe-comment.md`](integrations/051-fork-safe-comment.md). `CommentRelayPipeline` in `Xping.Cli/Comments`. Stage 1 is `init`'s `xping.yml` (`name: Xping`), whose `check` writes the result with `--output` and uploads it on fork PRs only; stage 2 is a new `xping-comment.yml` on `workflow_run` with no checkout, no cache and no payload string in a step, where GitHub's `actions/download-artifact` (pinned ≥ 4.1.7) fetches the file, so Xping makes no download (open point: whether Xping may download from blob storage itself stays undecided). The PR always comes from Spec 047's lookup by current head, even when the payload lists one; the file must name the same provider, repository and PR number (new XPD076 `RelayedResultMismatch`, warning). Read with Spec 007's reader (8 MiB, a regular file only), rendered by Spec 035 with a fixed relay notice line (`CommentRelay`, trusted head SHA). Wiring errors (not a GitHub `workflow_run`, no token) are new XPD075 `CommentRelayUnavailable`, exit 2; an unreadable file is new XPD077 and a run with nothing to relay new XPD078 (warnings); everything the run or the file decides is exit 0, so a fork can't turn the relay red, and the result's outcome never sets it. The trusted re-run option is deferred to its own spec. No new exit code. Updates Specs 008 §3, 035 §8.3 and §12, 038 §5.2, 043 §7.2.
 
 ### Dependencies
-007, 008, 035, 036, 038, 043, 047, 056. Phase 3 needs 043 stage 1 (GitHub diff-only: the `check` job the relay follows). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+007, 008, 035, 036, 038, 043, 047, 056. Phase 3 needs 043 stage 1 (GitHub diff-only: the `check` job the relay follows). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ### Architectural decisions
 - The trusted re-run checks out PR code in a privileged job, which workflow linters (zizmor) flag. Accept it only if the review shows Xping never executes anything from the checkout (no build, no git hooks, no tool restore).
@@ -2195,7 +2195,7 @@ Backfill from GitHub Actions artifacts.
 - Detailed spec: [`integrations/055-github-artifacts-backfill.md`](integrations/055-github-artifacts-backfill.md). **Open point O1 decided by the user, 2026-12-03 (AGENTS.md updated):** every artifact download is a `302` from the API to Azure Blob Storage; the spec follows that one redirect (once, `https`, only to GitHub's documented artifact storage host `<account>.blob.core.windows.net` or `ApiUrl`'s own host, without `Authorization`, same caps) in one internal class, `GitHubArtifactDownload`, and no other client. `GitHubBackfillSource` in `Xping.Providers.GitHub/Backfill`. One repository-level artifact listing indexes runs with Xping artifacts, so runs without them cost no call. Runs: `actions/runs` (or `workflows/{file}/runs` with `--workflow`) by `branch`, `status=completed`, `created` windows halved on `total_count` to stay under GitHub's 1 000-result cap; `push`/`schedule`/`workflow_dispatch`, `success`/`failure`/`timed_out`, checked on the client. Artifacts are per run: an artifact's attempt is the one whose start window holds its `created_at` (attempts never overlap); its job comes from its name, the convention `xping-results.<job>[.<leg>]` or a user rule `--artifact <name>=<workflow>:<job>[:<leg>]`; `xping-results` and `xping-results-*` (and `--artifact <name>` alone) give session files only. Job start and runner name from the one job running at upload, else unknown. `digest` checked; expired artifacts `Expired` from the listing, counted. JUnit and TRX keys lack the runner class (XPD083); `capture` sessions are exact. No new diagnostic or exit code. Updates Specs 043 §7.2, §7.7, §14, 052 §3, §4.4, §4.7, §4.9, §5.1, §7.1, §7.2, §7.4, §10, §11, §12.2, §13, §15, 053 §3, §11, §12, 054 §3, §11, §12, §15.
 
 ### Dependencies
-020, 021, 022, 023, 024, 043, 047, 052. Needs 043 stage 3 (`capture`: the session artifacts the backfill reads and names). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+020, 021, 022, 023, 024, 043, 047, 052. Needs 043 stage 3 (`capture`: the session artifacts the backfill reads and names). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ### Complexity
 M
@@ -2301,7 +2301,7 @@ Keep evidence across "Re-run failed jobs" in the CI UI, which `xping capture` ca
 - Detailed spec: [`integrations/082-attempt-store.md`](integrations/082-attempt-store.md). GitHub only. **Xping downloads nothing:** the store is the run's own artifacts. The test job uploads `.xping/capture/` as `xping-results-<job>-<leg index>-<attempt>` (no `overwrite`), and `check` and `record` download every attempt with `actions/download-artifact` (`pattern: xping-results-*`, `merge-multiple: true`), so Spec 055 O1 doesn't apply; the history ref can't hold PR attempts (Q7). Content decides, never the name: `AttemptAdmission` in `Xping.Evidence`, before selection, keeps a session file's lower `runAttempt` when its `run` has this run's provider and run id and names no other repository or commit; it drops later attempts, other commits and, in a re-run, sessions naming no attempt (XPD084). Spec 023 and XP005's `ciRerun` need no change; `record` still writes its own attempt only. Not shared with Spec 051's artifact. GitLab and Azure DevOps read the latest attempt only (open point O1: sessions need a job attempt first; GitLab has no CI-native route to a retried job's artifacts). New XPD084 `AttemptSessionsDropped` (warning), XPD085 `NoEarlierAttemptRead` (info, `check` in attempt 2+). No new exit code. Updates Specs 008 §3.1, §8, §9, 022 §5, §7.1, §8, 043 §7.2, §7.7, §14.2, §15, §17, 047, 048 §13, 049 §13, 051, 052, 055 (O2 settled), 080 §6.2, §6.3.
 
 ### Dependencies
-001, 008, 022, 023, 032, 038, 043, 047, 080. Phase 2 needs 043 stage 3 (`capture`: the per-job session artifact it replaces). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+001, 008, 022, 023, 032, 038, 043, 047, 080. Phase 2 needs 043 stage 3 (`capture`: the per-job session artifact it replaces). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ### Architectural decisions
 - Share the artifact with Spec 051's two-stage flow, or keep them separate.
@@ -2477,7 +2477,7 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ### Dependencies
 
-027, 028–031 (phase 1); 035, 043 stage 1, 056 (phase 2; its `capture` cases need 043 stage 3 and 080); 040, 041, 043 stage 2, 083 (phase 3); 032, 039, 043 stage 3, 044, 080 (phase 4). Copies Spec 064's fixture code. Phase 4 needs 043 stage 3 (`capture`). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+027, 028–031 (phase 1); 035, 043 stage 1, 056 (phase 2; its `capture` cases need 043 stage 3 and 080); 040, 041, 043 stage 2, 083 (phase 3); 032, 039, 043 stage 3, 044, 080 (phase 4). Copies Spec 064's fixture code. Phase 4 needs 043 stage 3 (`capture`). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ## Spec 067: 4-Condition Agent Experiment
 - **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
@@ -2488,7 +2488,7 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ### Dependencies
 
-027, 039, 040, 043, 044, 065, 066, 080. Needs 043 stage 3 (`capture`: the full AGENTS.md block). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+027, 039, 040, 043, 044, 065, 066, 080. Needs 043 stage 3 (`capture`: the full AGENTS.md block). 043 stays `on-hold` until its stage 4 passes, so spec-runner won't start this spec before then: once that stage is in `main`, the user builds this spec interactively too.
 
 ---
 
@@ -2521,7 +2521,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 
 ### Dependencies
 
-005, 006, 008, 026, 038, 039, 040, 041, 043, 052, 083, 084. Phase 3 needs 043 stage 4 (GitLab and Azure DevOps: every provider's templates, whose history steps it changes). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+005, 006, 008, 026, 038, 039, 040, 041, 043, 052, 083, 084. Phase 3 needs 043 stage 4 (GitLab and Azure DevOps: every provider's templates, whose history steps it changes). spec-runner starts this spec only once 043 is `done`, which the user sets when stage 4 passes.
 
 ## Spec 070: Compiled-Assembly Identity Fallback
 
@@ -2554,7 +2554,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 
 ### Dependencies
 
-001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). spec-runner starts this spec only once 043 is `done`, which the user sets when stage 4 passes.
 
 ## Spec 073: Tree-sitter: Python
 
@@ -2565,7 +2565,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 
 ### Dependencies
 
-001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). spec-runner starts this spec only once 043 is `done`, which the user sets when stage 4 passes.
 
 ## Spec 074: Tree-sitter: JS/TS
 
@@ -2576,7 +2576,7 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 
 ### Dependencies
 
-001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 073, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). While 043 is `on-hold`, spec-runner won't start this spec: the user runs it interactively, or sets 043 `done` once that stage is in `main`.
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 073, 080, 081, 085, 086. Phase 5 needs 043 stage 4 (GitLab and Azure DevOps: detection and every provider's template). spec-runner starts this spec only once 043 is `done`, which the user sets when stage 4 passes.
 
 ## Spec 075: Offline License Validation
 

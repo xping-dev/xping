@@ -1,7 +1,7 @@
 ---
 spec: "049"
 status: on-hold
-depends_on: ["008", "010", "011", "024", "026", "035", "036", "038", "040", "043", "047"]
+depends_on: ["008", "010", "011", "024", "026", "035", "036", "038", "040", "047"]
 ---
 
 # Spec 049: GitLab Provider Adapter
@@ -310,6 +310,7 @@ Filled in by phase 3 (§10). Until then every check is open.
 - **Spec 024 §4.2** waited for a variable with the job's requested tags. GitLab has none (§4.4); updated.
 - **Spec 036 §15** left Code Quality tiers to this spec. Filled from GitLab's docs (§14); updated.
 - **Spec 043 §17** named only same-project MR authors as able to reach the comment token. Fork pipelines run in the parent added (§15).
+- **Front matter** listed Spec 043, whose stage 4 needs this spec: a cycle. Phase 3's real runs (§10) need no built `init`; removed.
 - **Spec 035 §9.3** gave `User-Agent` to GitHub and Azure DevOps only. GitLab added (§7).
 - **The breakdown** listed "MR notes (exists)" and "token: job token vs project access token" as in scope and depended on 008 and 010 only. Spec 035 owns the client, Spec 026 the read credential; this spec records the client's responses and settles the token roles (§6). Scope line and dependencies updated.
 
