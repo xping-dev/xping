@@ -90,6 +90,12 @@ public static class DiagnosticCodes
     /// </summary>
     public const string InternalError = "XPD018";
 
+    /// <summary>
+    /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
+    /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
+    /// </summary>
+    public const string OutputUnwritable = "XPD046";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -97,7 +103,7 @@ public static class DiagnosticCodes
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
-            or CheckResultUnreadable or WorkspaceUnavailable or InternalError => DiagnosticSeverity.Error,
+            or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped => DiagnosticSeverity.Warning,
