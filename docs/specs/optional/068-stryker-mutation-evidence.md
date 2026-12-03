@@ -8,7 +8,7 @@ depends_on: ["001", "002", "003", "004", "007", "017", "018", "019", "023", "027
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §3 "opt.", §9 "Mutation", §10 "Advanced rule packs"; Q19, Q26). This file says exactly what to build. Optional: built by demand after about 10 active teams (milestone M6), and only once O1 (§17) is decided.
 > Contract: the reader `StrykerReportReader` in `Xping.Evidence/Mutation` (§4), the input model `MutationEvidence` in `Xping.Core/Rules/Mutation` (§5), the options `--mutation` and `--mutation-base` on `check` (§6), and the rule `MutantsSurvivedRule` (XP011) in `Xping.Core/Rules/MutantsSurvived` with its evidence kinds and messages (§7, §8). Projects: `Xping.Core`, `Xping.Evidence`, `Xping.Cli`.
-> Two new diagnostics: XPD086 `MutationReportUnusable` (warning) and XPD087 `MutantsNotCompared` (info). One new rule ID, XP011, reserved in Spec 004 §3.3 now. Additions to closed sets: `RuleInput.Mutations` and evidence `source: mutation` (Spec 004), each a Spec 007 minor bump. One new `inputs.mutation[]` field in the check result (Spec 007 §3.2). No new exit code, config key, package or history field.
+> Three new diagnostics: XPD086 `MutationReportUnusable` (warning), XPD087 `MutantsNotCompared` (info) and XPD088 `MutationReportNotFound` (warning). One new rule ID, XP011, reserved in Spec 004 §3.3 now. Additions to closed sets: `RuleInput.Mutations` and evidence `source: mutation` (Spec 004), each a Spec 007 minor bump. One new `inputs.mutation[]` field in the check result (Spec 007 §3.2). No new exit code, config key, package or history field.
 
 ## 1. Summary
 
@@ -43,7 +43,7 @@ Xping reads files; how they get there is the customer's pipeline. The guide (§1
 - **`--disable-bail` on the base run.** By default Stryker stops a mutant at its first failing test, so `killedBy` names one killer, chosen by test order. A survived mutant is still survived; only which changed test gets the finding depends on it (§15).
 - **Coverage analysis `perTest`** (Stryker.NET's default), which diff mode needs to pick the tests.
 
-What Spec 064 found applies: Stryker can't start when its initial test run fails (a red test job), so a PR with a failing test has no head report: the glob matches nothing (XPD036) and XP011 is silent. Timing tests that fail under instrumentation are filtered out of the Stryker run by the customer (Spec 064 §5.1).
+What Spec 064 found applies: Stryker can't start when its initial test run fails (a red test job), so a PR with a failing test has no head report: the pattern finds no report (XPD088) and XP011 is silent. Timing tests that fail under instrumentation are filtered out of the Stryker run by the customer (Spec 064 §5.1).
 
 Xping makes no outbound call for any of this. Restoring the base report uses the CI provider's own cache or artifact steps, outside Xping (AGENTS.md hard rules).
 
@@ -65,15 +65,16 @@ Not an `IEvidenceImporter`: a report holds no test executions and makes no sessi
 
 - At most 256 MiB per file (a report embeds every source file). Larger: XPD002, "over 256 MiB". Read with `Utf8JsonReader` in one streaming pass; `source` texts are hashed as they stream, never kept.
 - Malformed JSON, a missing required field (`schemaVersion`, `thresholds`, `files`; per file `language`, `source`, `mutants`; per mutant `id`, `mutatorName`, `location`, `status`): XPD002, naming the JSON path.
-- `schemaVersion` must match `^\d+(\.\d+){0,2}$`, else XPD002 (an invalid `schemaVersion`, as for every reader). A major other than 1 or 2 (the schema's own range): XPD003, naming it. Unknown properties are ignored at every level, so a newer minor reads.
+- `schemaVersion` must match `^[0-9]{1,9}(\.[0-9]{1,9}){0,2}$` (ASCII digits, bounded, so the major always parses), else XPD002 (an invalid `schemaVersion`, as for every reader). A major other than 1 or 2 (the schema's own range): XPD003, naming it. Unknown properties are ignored at every level, so a newer minor reads.
 - Property names are matched ordinally (the schema is camelCase). Nothing else in the file is read: `config`, `framework`, `system`, `performance`, `thresholds` values, `description`, `statusReason`, `duration`.
 
 ### 4.2 Files and paths
 
 Each `files` entry becomes a `MutatedFile` with its source hash and two paths:
 
-- `ReportPath`: the key as written, `\` turned into `/`. Used for file pairing ties (§7.2) and shown when there is no repo path.
+- `ReportPath`: the key as written, `\` turned into `/`. Used for merging and pairing ties (§4.6, §7.2). Never written to output: it may hold a runner path (Spec 007 §2).
 - `RepoPath`: the repo-relative path on head, or null. Rooted (`/…`, a drive letter, UNC) and under `repositoryRoot` (compared without case when the root has a drive letter) → made relative. Relative and the report's `projectRoot` is rooted under `repositoryRoot` → combined, then made relative. Relative otherwise → kept when that file exists under `repositoryRoot`. Else null. `..` segments are resolved first; a result that leaves the root is null. Only head mutants become locations (§8.1), so a base report from another runner (`D:\a\1\s\…`) needs no repo path.
+- `ShownPath`: what output names the file by: `RepoPath`, else the last segment of `ReportPath` (the file name). Evidence, XPD087's sample paths and messages use it, so no runner or container path (`/home/runner/work/…`, `/src/…`) is written.
 
 ### 4.3 Mutants
 
@@ -81,7 +82,7 @@ Each mutant keeps its key fields, `status` and `killedBy`. `location` positions 
 
 ### 4.4 Tests
 
-`killedBy` holds test IDs; `testFiles[*].tests[]` gives each ID its `name`. A report with killed mutants but no `testFiles`, or with no `killedBy` on any killed mutant, can't say which test killed what: XPD086, and that side is unusable (§6.2).
+`killedBy` holds test IDs; `testFiles[*].tests[]` gives each ID its `name`. Only the **base** side needs them: the rule reads base `killedBy` (§7.3) and head status only (§7.4). A base report with killed mutants but no `testFiles`, or with no `killedBy` on any killed mutant, can't say which test killed what: XPD086, and that report is dropped; the other reports of the side are kept. Head reports are never dropped for it, and their test names are not resolved.
 
 ### 4.5 Names
 
@@ -93,7 +94,7 @@ Each test `name` becomes a run name with `TestNames.FromResult` (Spec 002 §4.3)
 
 First, within each report file, a mutant key that occurs more than once is ambiguous: all its mutants are dropped from that file (`keyAmbiguous`, XPD087). Two distinct mutants are never merged.
 
-Stryker.NET writes one report per tested project (or one per solution run). All reports of one side are then merged into one `MutationReport`: files with the same source hash **and** the same `ReportPath` from different reports are one file; their mutants with one key (one per report, after the step above) are one mutant, with `killedBy` unioned and the status of highest precedence: `Killed` > `Timeout` > `Survived` > `NoCoverage` > `CompileError` > `RuntimeError` > `Ignored` > `Pending`. So a source file mutated by two test projects' runs counts as killed when either project killed it. Files and mutants are ordered by `ReportPath`, then key, so input order never matters.
+Stryker.NET writes one report per tested project (or one per solution run), often from parallel jobs with different checkout paths. All reports of one side are then merged into one `MutationReport`: files from different reports with the same source hash are one file when their `RepoPath`s are equal, or, when either has none, when their `ReportPath`s are each other's unique best match by trailing `/` segments shared (at least the file name). Same-hash files that don't merge stay apart, for §7.2 step 3; their mutants with one key (one per report, after the step above) are one mutant, with `killedBy` unioned and the status of highest precedence: `Killed` > `Timeout` > `Survived` > `NoCoverage` > `CompileError` > `RuntimeError` > `Ignored` > `Pending`. So a source file mutated by two test projects' runs counts as killed when either project killed it. Files and mutants are ordered by `ReportPath`, then key, so input order never matters.
 
 ## 5. Model (`Xping.Core/Rules/Mutation`)
 
@@ -109,7 +110,7 @@ public sealed record MutationLeftOut(int SourceChanged, int FileAmbiguous, int K
 
 public sealed record MutationReport(IReadOnlyList<MutatedFile> Files);
 
-public sealed record MutatedFile(string ReportPath, string? RepoPath, string SourceHash, IReadOnlyList<Mutant> Mutants);
+public sealed record MutatedFile(string ReportPath, string? RepoPath, string ShownPath, string SourceHash, IReadOnlyList<Mutant> Mutants);
 
 public sealed record Mutant(string Mutator, string? Replacement, Span Location, MutantStatus Status,
     IReadOnlyList<string> KilledBy);                       // run names, open form, ordinal
@@ -128,7 +129,7 @@ public enum MutantStatus { Killed, Survived, NoCoverage, Timeout, CompileError, 
 xping check … [--mutation <pattern>…] [--mutation-base <pattern>…]
 ```
 
-- Patterns use `--results`' syntax and validation (Spec 023 §4.2: absolute or relative to the current directory, globs, XPD009 and exit 64 before anything runs), but only files: no store selection and no directory walk. A pattern that names a directory or a missing file, or a glob that matches nothing, is XPD036 (warning), never an error: a Stryker step that didn't run must not fail the check. No discovery: without the options XP011 has no input and is silent.
+- Patterns use `--results`' syntax and validation (Spec 023 §4.2: absolute or relative to the current directory, globs, XPD009 and exit 64 before anything runs), but only files: no store selection and no directory walk. A pattern that names a directory or a missing file, or a glob that matches nothing, is XPD088 (warning), never an error: a Stryker step that didn't run must not fail the check. No discovery: without the options XP011 has no input and is silent.
 - Also on `check --local` (Spec 039): a developer who ran Stryker locally gets the same rule. Not on `analyze` (Spec 027): batch mode has no reports.
 - No config key: the reports are a CI step's output, like `--results` on the command line. Wrapper inputs (Specs 056–058) are added by demand.
 
@@ -142,9 +143,9 @@ In the `import` stage (Spec 038 §4.4, §7.1), after the results: each side's pa
 |---|---|---|
 | Neither option | XP011 silent | nothing |
 | One option only | XP011 silent | XPD086 ("head report given without `--mutation-base`", or the reverse) |
-| A pattern that matches nothing, a missing file, a directory | That side is empty: XP011 silent | XPD036 (Spec 023) |
+| A pattern that matches nothing, a missing file, a directory | That side is empty: XP011 silent | XPD088 |
 | A matched file malformed, too large, or of another major | exit 2, as a result file (Spec 038 §6.1) | XPD002, XPD003 |
-| No test names (§4.4) | XP011 silent | XPD086 |
+| A base report without test names (§4.4) | That report dropped; XP011 silent when it was the only one | XPD086 |
 
 `mutations` is an **optional** input of XP011 (§7.1), so the engine never adds XPD029 for it: mutation testing is opt-in, and a check without it must not print a line about it. The diagnostics above say why a side that was asked for is missing.
 
@@ -152,7 +153,7 @@ A broken file the job passed explicitly is an input error, as for `--results`. A
 
 ### 6.3 Result
 
-`inputs.mutation[]` (Spec 007 §3.2, additive): one `{ path, side, state, mutants? }` per file, `side` `base | head`, `state` `read | failed | unusable`, `mutants` the count read; ordered by side (`base` first), then `path`. Absent when neither option was given. Spec 034's text reporter adds one line after "Results:": ``Mutation: 2 reports (1 base, 1 head), 1 840 mutants.``
+`inputs.mutation[]` (Spec 007 §3.2, additive): one `{ path, side, state, mutants? }` per file, `path` written as `results[].path` is (Spec 007 §2's path rule, through `MessageScrubber`), `side` `base | head`, `state` `read | failed | unusable`, `mutants` the count read; ordered by side (`base` first), then `path`. Absent when neither option was given. Spec 034's text reporter adds one line after "Results:": ``Mutation: 2 reports (1 base, 1 head), 1 840 mutants.``
 
 ## 7. Rule XP011
 
@@ -164,7 +165,7 @@ A broken file the job passed explicitly is an input error, as for `--results`. A
 
 - **Category `weakening`, default `warn`**, like XP001–XP004 (pre-spec §11.1): it reports the effect of a weakening. `policy.categories.weakening` covers it.
 - **`mutations` optional**, so a run without reports gets no XPD029 (§6.2); the rule returns no findings when it is `null`.
-- **No history, no changed files.** The base report is the "before"; Spec 004 §8 passes trivially. Which files changed doesn't matter: equal source text decides what compares (§7.2).
+- **No history, no changed files.** The base report is the "before"; Spec 004 §8 passes trivially. Equal source text decides what compares (§7.2), and the reports themselves say whether code changed (§7.6).
 - **`high` only when no report file changed** (§7.6); else `medium` with ceiling `info`. The thresholds (§7.5) keep single flips out.
 
 ### 7.2 File pairs (`MutationPairing`)
@@ -175,7 +176,7 @@ Before the rules run, `MutationPairing.Build` pairs files once:
 2. A hash with one file on each side is a pair.
 3. A hash with several files on a side (identical sources: generated or empty files): a base file and a head file pair when each is the other's **unique** best match by the number of trailing `/` segments their `ReportPath`s share. Pairs are one-to-one; every other file of that hash is left out (`fileAmbiguous`).
 4. A base file with no head file of the same hash (its source changed, or a stale base report) is left out (`sourceChanged`).
-5. `CodeChanged` is true when some base file left out in step 4 has a head file with another hash that is its unique best match by trailing `/` segments of `ReportPath`, sharing at least the file name: the same file, edited. A base file that no head file matches that way (not in a diff-mode head report) is left out but doesn't set it.
+5. `CodeChanged` is true when any file on either side is left without a partner by steps 2–4 (an edited, added, deleted or renamed-and-edited file, or a file a stale base report has and head doesn't). `fileAmbiguous` files don't set it: their text is the same on both sides. If Stryker's diff mode leaves unchanged files out of the head report, every such run sets it; phase 1 checks this, and the guide then says diff mode gives `medium` findings only.
 
 So a production change in the PR, or on `main` after the base report was made, removes that file's mutants from the comparison. It doesn't stop a mutant in an unchanged file from surviving because a file it depends on changed (a caller no longer reaching it): §7.6 lowers the confidence then. Renamed files pair by content. A mutant key on one side only (another Stryker version or mutation level) has no counterpart: `noVerdict`.
 
@@ -183,7 +184,7 @@ So a production change in the PR, or on `main` after the base report was made, r
 
 XP011 walks `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4) and skips a group as Spec 028 §4 does: an `unchanged` primary change or any `disabled` version (XP003's). Added and deleted tests are in no group: an added test killed nothing on base, and a deleted one is XP003's.
 
-The names of a version: `fqn:` keys of `DeclarationKeys.Of` (Spec 004 §7.4) computed without the fingerprint branch, as run names: the facts `name`, plus `<concrete>.<method>` per `concreteClasses`, in open form. Reports carry no fingerprints, so names are the join; Spec 017 pairs a renamed test, so `Old` names join the base report and `New` names the head report.
+The names of a version: `fqn:` keys of `DeclarationKeys.Of` (Spec 004 §7.4) computed without the fingerprint branch, as run names: the facts `name`, plus `<concrete>.<method>` per `concreteClasses`, in open form. Reports carry no fingerprints, so names are the join; Only `Old` names are joined, against the base report: head `killedBy` is never read (§7.4). Spec 017 pairs a renamed test, so its old name finds its base kills.
 
 - **Killed set**: every paired base mutant (§7.2) with status `Killed` whose `KilledBy` holds a name of any `Old` version of the group.
 - A mutant killed by two changed tests is in both groups' sets.
@@ -207,7 +208,8 @@ Let `K` be the killed set's size after leaving out `noVerdict` mutants, and `S` 
 ### 7.6 Confidence
 
 - `high` when `CodeChanged` is false: every report file on base has the same text on head, so a survivor can only come from the tests.
-- `medium`, ceiling `info` (Spec 004 §4.5), when `CodeChanged` is true: a production change in the PR, or on `main` after a stale base report, may have moved coverage between files. The PR's changed files alone aren't enough: the base report may be older than the merge base. Production files outside every report (a project Stryker didn't mutate) aren't seen (§15).
+- `medium`, ceiling `info` (Spec 004 §4.5), when `CodeChanged` is true: a production change in the PR, or on `main` after a stale base report, may have moved coverage between files (a deleted caller leaves its callee's mutants uncovered). The PR's changed files alone aren't enough: the base report may be older than the merge base. Production files outside every report (a project Stryker didn't mutate) aren't seen (§15).
+- **An exception to Q17**, which says co-changed production code never lowers a weakening finding (Spec 004 §4.5). XP001–XP004 read the test's own diff, which production code can't fake; XP011 reads an effect that a production change alone can cause. So an agent PR that edits `FeeCalculator.cs` and hollows its test gets XP011 at `info`, while XP001/XP004 still gate. O3 (§17).
 
 ## 8. Finding
 
@@ -216,26 +218,26 @@ Let `K` be the killed set's size after leaving out `noVerdict` mutants, and `S` 
 - **Subject**: `TestSubject.From(group.Primary)`. **ID**: `FindingIds.ForTest("XP011", Primary.Subject, changes, null)`. One finding per group.
 - **Confidence** per §7.6.
 - **Locations**, in order, without duplicates: (1) the primary change's head test span; (2) each survived mutant's head location, `Location` on `RepoPath` on `head`, for mutants whose file has a `RepoPath` (§4.2), at most 10, in survived-item order.
-- **Evidence order**: `mutantsSurvived`, then `mutantSurvived` items ordered by `RepoPath ?? ReportPath`, then location, then key, at most 10. All `source: mutation`.
+- **Evidence order**: `mutantsSurvived`, then `mutantSurvived` items ordered by `ShownPath`, then location, then key, at most 10. All `source: mutation`.
 
 ### 8.2 Evidence kinds
 
 | Kind | `data` keys |
 |---|---|
-| `mutantsSurvived` | `killedOnBase` (K), `survived` (S), `stillKilled` (K − S), `notCompared` (the killed set's `noVerdict` mutants, §7.4; files left out by the pairing are XPD087's), `codeChanged` (§7.6) |
-| `mutantSurvived` | `path` (`RepoPath ?? ReportPath`), `line`, `column`, `mutator`, `replacement`?, `status` (`survived` or `noCoverage`) |
+| `mutantsSurvived` | `compared` (K), `survived` (S), `stillKilled` (K − S), `notCompared` (the killed set's `noVerdict` mutants, §7.4; files left out by the pairing are XPD087's), `codeChanged` (§7.6) |
+| `mutantSurvived` | `path` (`ShownPath`, §4.2), `line`, `column`, `mutator`, `replacement`?, `status` (`survived` or `noCoverage`) |
 
-`replacement` is untrusted source text: in `text` through `FindingText.Quote`. Item texts: ``12 mutants killed on base; 3 survive on head, 9 still killed.`` and ``Mutant `Equality` at `src/Fees/FeeCalculator.cs:42` survives (`!=`).`` (`no test covers it` instead of `survives` for `noCoverage`).
+`replacement` is untrusted source text: in `text` through `FindingText.Quote`. Item texts: ``12 compared mutants killed on base; 3 survive on head, 9 still killed.`` (with `` 2 more not compared.`` when `notCompared` > 0) and ``Mutant `Equality` at `src/Fees/FeeCalculator.cs:42` survives (`!=`).`` (`no test covers it` instead of `survives` for `noCoverage`).
 
 ### 8.3 Message
 
-``<S> of the <K> mutants this test killed on base now survive.`` and, when `S = K`: ``All <K> mutants this test killed on base now survive.`` The test is not named (the subject carries it). Reporters need nothing new: Spec 035 and 036 show it with the other weakening findings, with the primary location as anchor; SARIF and Code Quality take it like any rule.
+``<S> of the <K> compared mutants this test killed on base now survive.`` and, when `S = K`: ``All <K> compared mutants this test killed on base now survive.`` "Compared" because `noVerdict` kills are left out of `K` (§7.5). The test is not named (the subject carries it). Reporters need nothing new: Spec 035 and 036 show it with the other weakening findings, with the primary location as anchor; SARIF and Code Quality take it like any rule.
 
 ## 9. What XP011 doesn't report
 
 - **Why** the test got weaker: XP001–XP004 say that from the diff. XP011 adds no cause, and the PR comment shows both on the same test.
 - A test that never killed anything on base (an empty killed set), and added tests.
-- Mutants in files whose source changed (§7.2). A PR that changes `FeeCalculator` and weakens its test only shows the mutants of unchanged files.
+- Mutants in files whose source changed (§7.2). A PR that changes `FeeCalculator` and weakens its test only shows the mutants of unchanged files, at `medium` (§7.6).
 - Shared helpers: a weakened `AssertFee` helper in an unchanged test changes no test's facts, so no group reads it. A later spec could read the reports for every test (results subjects, Spec 004 §4.1); not v1.
 - Score thresholds over the whole run (Stryker's own `--break-at` does that), and mutation score as a number per PR.
 - Non-C# tests: reports from StrykerJS or Stryker4s read, but their names join no facts until Specs 072–074.
@@ -244,10 +246,12 @@ Let `K` be the killed set's size after leaving out `noVerdict` mutants, and `S` 
 
 | Code | Name | Severity | When |
 |---|---|---|---|
-| **XPD086** | `MutationReportUnusable` | warning | A side can't be used: only one of `--mutation` and `--mutation-base` was given, or a report has killed mutants but no test names (§4.4: no `testFiles`, or no `killedBy`). Names the side and the file, with a hint (pass the other option; use Stryker's `json` reporter with per-test coverage). XP011 gets no input and is silent. |
-| **XPD087** | `MutantsNotCompared` | info | Once per check, from `MutationEvidence.LeftOut`, when any count is above zero: the counts per reason (`sourceChanged` and `fileAmbiguous` files; `keyAmbiguous`, `testUnresolved` and `invalid` entries) and up to three file paths. Emitted by the CLI after `MutationPairing.Build`, not by the rule. A high `sourceChanged` count means a stale base report. Per-test `noVerdict` mutants are in the finding's `notCompared`, not here. |
+| **XPD086** | `MutationReportUnusable` | warning | Only one of `--mutation` and `--mutation-base` was given (XP011 gets no input), or a base report has killed mutants but no test names (§4.4: no `testFiles`, or no `killedBy`; that report is dropped). Names the side and the file, with a hint (pass the other option; use Stryker's `json` reporter with per-test coverage). |
+| **XPD087** | `MutantsNotCompared` | info | Once per check, from `MutationEvidence.LeftOut`, when any count is above zero: the counts per reason (`sourceChanged` and `fileAmbiguous` files; `keyAmbiguous`, `testUnresolved` and `invalid` entries) and up to three files by `ShownPath`. Emitted by the CLI after `MutationPairing.Build`, not by the rule. A high `sourceChanged` count means a stale base report. Per-test `noVerdict` mutants are in the finding's `notCompared`, not here. |
 
-Both go to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md` when built.
+| **XPD088** | `MutationReportNotFound` | warning | A `--mutation` or `--mutation-base` pattern found no report: a glob matched nothing, or a literal path is missing or a directory (§6). Names the pattern. Not XPD036, which Spec 023 defines for result patterns whose literal paths are read and walked. |
+
+All three go to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnostics.md` when built.
 
 ## 11. Fixtures (`samples/mutation/`)
 
@@ -257,10 +261,10 @@ Both go to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagn
 
 ## 12. Tests
 
-- Reader (`Xping.Evidence.Tests/Mutation`): `BothSchemaMajorsRead` / `ANewerMajorIsXPD003` / `UnknownPropertiesAreIgnored` / `AMissingRequiredFieldIsXPD002WithItsPath` / `AnOversizedReportIsXPD002` / `SourceIsHashedNotKept` / `LineEndingsAndBomDontChangeTheHash` / `AnUnknownStatusReadsAsPending` / `AnInvalidLocationDropsTheMutant` / `TestIdsResolveToRunNames` / `ArgumentListsAreDropped` / `ACustomDisplayNameResolvesToNothing` / `NoTestFilesIsUnusable` / `AbsolutePathsUnderTheRootBecomeRepoRelative` / `AForeignRootHasNoRepoPath` / `ProjectRootIsApplied` / `ReportsOfOneSideMerge` (status precedence, `killedBy` union) / `DuplicateKeysInOneReportAreDropped` / `MergeOrderDoesntMatter` / `AnInvalidSchemaVersionIsXPD002` / `TheRecordedReportsRead` (§11, each framework).
-- Rule (`Xping.Core.Tests/Rules/MutantsSurvived`): `SurvivorsAfterAWeakeningFire` / `OneSurvivorIsSilent` / `UnderTenPercentIsSilent` / `AMutantKilledByAnotherTestOnHeadIsStillKilled` / `NoCoverageCountsAsSurvived` / `NoVerdictIsNotCompared` / `AChangedSourceFileIsLeftOut` / `ARenamedFilePairsByContent` / `IdenticalSourcesPairByPathSuffix` / `AnAmbiguousPairIsLeftOut` / `TwoBaseFilesNeverShareOneHeadFile` / `AnEditedFileSetsCodeChanged` / `AFileMissingFromADiffModeHeadIsNotAChange` / `LeftOutCountsEachReason` (pairing, `Xping.Core.Tests/Rules/Mutation`) / `CodeChangedMakesFindingsMedium` / `ARenamedTestJoinsByItsOldAndNewNames` / `AnInheritedTestJoinsByConcreteClass` / `ASplitIsComparedAsAGroup` / `AMergeIsComparedAgainstAllItsSources` / `AnUnchangedOrDisabledGroupIsSkipped` / `AddedAndDeletedTestsAreSilent` / `AMutantKilledByTwoChangedTestsCountsForBoth` / `SurvivedItemsAreCappedAtTen` / `ALocationNeedsARepoPath` / `TheMessageSaysAllWhenEverythingSurvived` / `ReplacementTextIsQuoted` / `ConfidenceIsHighOnlyWithoutCodeChanges`.
+- Reader (`Xping.Evidence.Tests/Mutation`): `BothSchemaMajorsRead` / `ANewerMajorIsXPD003` / `UnknownPropertiesAreIgnored` / `AMissingRequiredFieldIsXPD002WithItsPath` / `AnOversizedReportIsXPD002` / `SourceIsHashedNotKept` / `LineEndingsAndBomDontChangeTheHash` / `AnUnknownStatusReadsAsPending` / `AnInvalidLocationDropsTheMutant` / `TestIdsResolveToRunNames` / `ArgumentListsAreDropped` / `ACustomDisplayNameResolvesToNothing` / `NoTestFilesIsUnusable` / `AbsolutePathsUnderTheRootBecomeRepoRelative` / `AForeignRootHasNoRepoPath` / `ProjectRootIsApplied` / `ReportsOfOneSideMerge` (status precedence, `killedBy` union) / `DuplicateKeysInOneReportAreDropped` / `MergeOrderDoesntMatter` / `AnInvalidSchemaVersionIsXPD002` (non-ASCII digits, over nine digits) / `ABaseReportWithoutNamesIsDroppedAlone` / `AHeadReportNeedsNoNames` / `SameFileFromTwoCheckoutsMerges` / `ShownPathNeverHoldsARunnerPath` / `TheRecordedReportsRead` (§11, each framework).
+- Rule (`Xping.Core.Tests/Rules/MutantsSurvived`): `SurvivorsAfterAWeakeningFire` / `OneSurvivorIsSilent` / `UnderTenPercentIsSilent` / `AMutantKilledByAnotherTestOnHeadIsStillKilled` / `NoCoverageCountsAsSurvived` / `NoVerdictIsNotCompared` / `AChangedSourceFileIsLeftOut` / `ARenamedFilePairsByContent` / `IdenticalSourcesPairByPathSuffix` / `AnAmbiguousPairIsLeftOut` / `TwoBaseFilesNeverShareOneHeadFile` / `AnEditedFileSetsCodeChanged` / `ADeletedOrAddedFileSetsCodeChanged` / `AnAmbiguousFileDoesntSetCodeChanged` / `LeftOutCountsEachReason` (pairing, `Xping.Core.Tests/Rules/Mutation`) / `CodeChangedMakesFindingsMedium` / `ARenamedTestJoinsByItsOldName` / `AnInheritedTestJoinsByConcreteClass` / `ASplitIsComparedAsAGroup` / `AMergeIsComparedAgainstAllItsSources` / `AnUnchangedOrDisabledGroupIsSkipped` / `AddedAndDeletedTestsAreSilent` / `AMutantKilledByTwoChangedTestsCountsForBoth` / `SurvivedItemsAreCappedAtTen` / `ALocationNeedsARepoPath` / `TheMessageSaysAllWhenEverythingSurvived` / `ReplacementTextIsQuoted` / `ConfidenceIsHighOnlyWithoutCodeChanges`.
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic`, `AssertHistoryInvariant` over every rule case.
-- CLI (`Xping.Cli.Tests/Check`): `OnlyOneMutationOptionIsXPD086` / `NoMutationOptionsIsSilent` / `ABrokenReportIsExit2` / `AnEmptyMutationGlobIsNotAnError` / `AMissingLiteralReportIsNotAnError` / `ADirectoryIsNotWalked` / `LeftOutBecomesXPD087` / `MutationInputsAreInTheResult`. `TheRuleListMatchesTheCatalog` covers the new rule.
+- CLI (`Xping.Cli.Tests/Check`): `OnlyOneMutationOptionIsXPD086` / `NoMutationOptionsIsSilent` / `ABrokenReportIsExit2` / `AnEmptyMutationGlobIsXPD088` / `AMissingLiteralReportIsXPD088` / `ADirectoryIsNotWalked` / `LeftOutBecomesXPD087` / `MutationInputsAreInTheResult`. `TheRuleListMatchesTheCatalog` covers the new rule.
 - End to end (`Xping.Cli.IntegrationTests/Check`): `check --provider none --base <sha> --mutation … --mutation-base …` over a sample repo with the recorded reports: one XP011 finding on the weakened test, beside XP001.
 
 ## 13. Code changes
@@ -270,13 +274,15 @@ Both go to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagn
 | `Xping.Evidence/Mutation/` | New: `StrykerReportReader`, `MutationReadResult`, internal `StrykerTestNames` (§4.5), `MutationMerge` (§4.6). |
 | `Xping.Evidence/EvidenceFormat.cs` | Remove `StrykerJson` (§4). |
 | `Xping.Core/Rules/Mutation/` | New: `MutationEvidence`, `FilePair`, `MutationLeftOut`, `MutationReport`, `MutatedFile`, `Mutant`, `MutantStatus` (§5); `MutationPairing` (§7.2). |
-| `Xping.Core/Rules/` (Spec 004) | `RuleInput.Mutations`, `RuleInputs.Mutations`, `RuleContext.Mutations`; evidence source `mutation`; XP011 in `RuleCatalog` and `RuleIds`. Spec 004 §3.3, §4.4, §6.2, §7 updated in the same PR. |
+| `Xping.Core/Rules/` (Spec 004) | `RuleInput.Mutations`, `RuleInputs.Mutations`, `RuleContext.Mutations`; evidence source `mutation`; XP011 in `RuleCatalog` and `RuleIds`. Spec 004 §3.3, §4.4, §4.5 (the XP011 ceiling and the Q17 exception), §6.2, §7 updated in the same PR. |
 | `Xping.Core/Rules/MutantsSurvived/` | New: `MutantsSurvivedRule` (`IRule`), internal `MutantsSurvivedText` (§8). |
 | `Xping.Core/Results` (Spec 007) | `inputs.mutation[]` (§6.3), the `mutation` evidence source; Spec 007 §3.2 and §4 updated, minor bump, a golden with both. |
 | `Xping.Reporters` (Spec 034) | The "Mutation:" line (§6.3). |
 | `Xping.Cli/Check` (Spec 038), `--local` (Spec 039) | `--mutation`, `--mutation-base`; reading in `import` (§6.1), XPD087; `MutationEvidence` passed to `CheckEvaluation.Evaluate` (a new parameter, Spec 027 §9: `null` in `analyze`); the exit-2 row already in Spec 038 §6.1. |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `MutantsSurvivedRule` (Spec 018 §4), or not, per O1. |
-| `Xping.Core/Diagnostics`, `docs/reference/diagnostics.md` | XPD086, XPD087 (§10). |
+| `Xping.Core/Diagnostics`, `docs/reference/diagnostics.md` | XPD086, XPD087, XPD088 (§10). |
+| `Xping.Evidence/Xping.Evidence.csproj` | Description: Stryker reports are read into mutation evidence, not sessions. |
+| `Xping.Core/Results` `MessageScrubber` (Spec 007 §12) | Also scrubs `inputs.mutation[].path`. |
 | `Xping.Core/Rules/Guides/XP011.md`, `docs/reference/rules/xp011.md` | The guide (Spec 046): what it means, the Stryker.NET setup of §3 as a GitHub Actions example, what it doesn't report (§9). |
 | `samples/mutation/`, `samples/README.md` | §11. |
 
@@ -302,11 +308,12 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 | Per-test kills or suite survival | The killed set is per test (base `killedBy`); the loss is suite-wide (head status). Spec 064 §4 graded per-test kills on both sides; reading head status instead means a mutant another test still catches is no loss, and head bail or test order can't fake one (§7.4). |
 | Thresholds | `S ≥ 2` and `S / K ≥ 10 %` (§7.5), code constants. Spec 064's 10 points; the second survivor guards against one flaky kill. |
 | Rule ID and slug | XP011, the next free ID (Q19), reserved now in Spec 004 so another rule can't take it. `mutants-survived` names what was seen; "mutation-score drop" (the breakdown's wording) suggests a project score, which this isn't. |
+| Q17 | An exception: XP011 drops to `medium` when report code changed (§7.6), because its signal, unlike XP001–XP004's, can come from production code alone. |
 | Category and level | `weakening`, `warn`: measured effect of a weakening, at the same default as XP001–XP004. A team that provides reports has opted in. |
 | Pairing outside the rule | `MutationPairing` runs before the rules, so its counts become XPD087 without a rule emitting diagnostics (Spec 004 §6.1). |
 | Not an `IEvidenceImporter` | A report has no executions; forcing it into a session would invent tests (Spec 001 §7). `EvidenceFormat.StrykerJson` goes. |
 | Options, not config | Reports are per-job outputs, like `--results` from the command line; no `.xping.yml` key until a team asks (§6). |
-| Malformed report | Exit 2, as a malformed result file: the job passed it explicitly. An empty glob is only XPD036 (§6.2). |
+| Malformed report | Exit 2, as a malformed result file: the job passed it explicitly. An empty glob or missing file is only XPD088 (§6.2). |
 | Schema versions | Majors 1 and 2, the schema's own range; unknown fields ignored. The schema is public and versioned, so reading it is a stable contract. |
 
 ## 15. Risks
@@ -325,12 +332,16 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Spec 004 §3.3** has no room for an unbuilt rule's ID. A reservation line added there, so XP011 isn't reused before this spec is built.
 - **`EvidenceFormat.StrykerJson`** (code) implied Stryker is a results format; it is removed when this spec is built (§4).
 - **Spec 038 §6.1** listed the only exit-2 causes; a malformed mutation report is one (§6.2). Row added, marked as applying once this spec is built.
+- **Q17 and Spec 004 §4.5**: co-changed production code never lowers a weakening finding. XP011 is lowered when report code changed (§7.6); the exception is noted in Spec 004 §4.5 now and is O3.
+- **Spec 005 §11** used XP011 as its example of an unknown rule ID; the example now uses an ID no spec reserves.
+- **Spec 022 §13** says every `EvidenceFormat` but Stryker has its importer; still true until this spec removes `StrykerJson`, then there is no exception. Left as is.
 - **Spec 007 §15** said of `problem2-hollowed.json` "Spec 068 isn't a rule". Reworded: XP011 is a rule; that sample has no reports.
 
 ## 17. Open points
 
 - **O1. Open source or paid rule pack?** Pre-spec §10 lists "mutation-backed scoring" as a paid rule pack, built in `xping-pro` (Q26). Recommended: **all in the MIT CLI**. The reader and `MutationEvidence` must be in the OSS packages either way (no runtime plugins, so a paid rule can only read inputs the OSS build defines), so paid would hold back only a ~200-line rule; the customer already pays Stryker's runtime; and a free XP011 makes the "verification" pitch checkable by anyone. The alternative: the rule class lives in the private repo and `xping-pro` registers it; the OSS CLI then accepts the options but has no rule reading them, and Spec 075 must say how `.xping.yml` names a paid rule's ID in the OSS build.
 - **O2. Build earlier than M6?** Recommended: no, by demand after ~10 teams, as the breakdown says. Earlier only if Spec 064's Stryker result (its "What this means") shows teams already run Stryker and the demo (Spec 066) needs pre-spec Problem 2's mutation line.
+- **O3. May a production change lower XP011?** Recommended: yes, as §7.6 says (`medium`, ceiling `info` when any report file changed). Without it, a PR that deletes a caller gets a `high` finding on a test that did nothing wrong. The cost: on agent PRs that edit code and test together, XP011 never gates; XP001–XP004 still do. The alternative keeps XP011 `high` always (Q17 as written) and accepts those false positives.
 
 ## 18. Implementation phases
 

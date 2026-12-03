@@ -186,7 +186,7 @@ Two different things, kept apart:
 - XP003 `medium` findings: ceiling `info` (Spec 030 §5).
 - XP010 `testFilterChanged` findings (`medium`): ceiling `info`; a changed filter may run more tests or fewer (Spec 086 §5.5).
 
-A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message.
+A ceiling is set from the rule's other inputs, never from baselines (Q7). `PolicyLevels.ApplyCeiling(level, ceiling)` returns the lower of the two; Spec 019 calls it. XP001–XP004 never set one because production code changed in the same diff (Q17): deleting a test along with the class it tested is not lowered. It only adds context to the message. The one planned exception is XP011 (Spec 068 §7.6, optional, unbuilt): its signal, mutants that survive, can come from production code alone, so it gets `medium` and ceiling `info` when code in the mutation reports changed.
 
 ## 5. Finding ID
 
