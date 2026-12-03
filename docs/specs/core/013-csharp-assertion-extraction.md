@@ -292,7 +292,7 @@ The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contain
 | `Assert.Fail` | exact | No subject. |
 | `Assert.Inconclusive` | notAnAssertion | Spec 015. |
 
-The table also has: `Assert.ContainsSingle(predicate, collection)` (bounded), `Contains`/`DoesNotContain` with a predicate (bounded / shape) or a `StringComparison`, `StartsWith`/`EndsWith` and their `DoesNot…` forms with a `StringComparison`, `AreNotEqual` with an ignore-case flag or culture (shape), and the case-sensitive `AreEqual` overloads (`ignoreCase: false`, exact). MSTest's `IsGreaterThan(lowerBound, value)` family and `StringAssert` put the bound or value first; the rows follow the declaration order.
+The table also has: `Assert.ContainsSingle(predicate, collection)` (bounded), `Contains`/`DoesNotContain` with a predicate (bounded / shape) or a `StringComparison`, `StartsWith`/`EndsWith` and their `DoesNot…` forms with a `StringComparison`, `AreNotEqual` with an ignore-case flag or culture (shape), the case-sensitive `AreEqual` overloads (`ignoreCase: false`, exact), and `Assert.AreEqual(comparer)` (exact). The comparer row takes only a `new` expression: a name in the third argument reads as a `delta`, so a named tolerance (`const double Epsilon = 1e-4`) stays bounded with its value, and a comparer held in a name or field reads as a tolerance with no parameter. MSTest's `IsGreaterThan(lowerBound, value)` family and `StringAssert` put the bound or value first; the rows follow the declaration order.
 
 ### 6.5 FluentAssertions and AwesomeAssertions (`fluentassertions`)
 

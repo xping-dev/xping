@@ -22,8 +22,10 @@ public class InvoiceTests
     [TestMethod]
     public void RateToleranceLoosened()
     {
+        const double Epsilon = 0.5;
         var rate = RateTable.Fixed(1.0825).Today;
         Assert.AreEqual(1.0825, rate.Value, 0.01);
+        Assert.AreEqual(1.0825, rate.Value, Epsilon);
         Assert.AreEqual(1082L, rate.Basis, 100L);
     }
 
@@ -150,7 +152,6 @@ public class InvoiceTests
     public void Unrecognized()
     {
         var rate = RateTable.Fixed(1.0825).Today;
-        Assert.AreEqual(1.0825, rate.Value, precision);
         Assert.AreRoughlyEqual(1.0825, rate.Value);
     }
 }

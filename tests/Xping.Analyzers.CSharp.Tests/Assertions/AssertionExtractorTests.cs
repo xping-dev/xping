@@ -64,15 +64,12 @@ public sealed class AssertionExtractorTests
 
         Assert.Null(fact.Matcher);
         Assert.Null(fact.Level);
-
-        // MSTest: a delta and a comparer both take a name of unknown type.
-        AssertionFact mstest = Assert.Single(Single(MSTest("Assert.AreEqual(1.0825, rate, digits);")).Assertions);
-        Assert.Null(mstest.Matcher);
     }
 
     [Theory]
     [InlineData("Assert.AreEqual(1.08, rate, 0.01);", "mstest:Assert.AreEqual(tolerance)", "bounded")]
     [InlineData("Assert.AreEqual(100L, count, 5L);", "mstest:Assert.AreEqual(tolerance)", "bounded")]
+    [InlineData("Assert.AreEqual(1.0825, rate, epsilon);", "mstest:Assert.AreEqual(tolerance)", "bounded")]
     [InlineData("Assert.AreEqual(expected, cart, new CartComparer());", "mstest:Assert.AreEqual(comparer)", "exact")]
     [InlineData("Assert.AreEqual(\"a\", name, \"names differ\");", "mstest:Assert.AreEqual", "exact")]
     [InlineData("Assert.AreEqual(\"a\", name, true);", "mstest:Assert.AreEqual(ignoreCase)", "bounded")]
