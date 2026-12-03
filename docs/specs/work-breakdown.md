@@ -423,6 +423,7 @@ None.
 
 ### Architectural decisions
 - Syntax-only (the default from 002/003) confirmed or refuted by a pass bar and the census; semantic not costed here (Spec 071 measures its own). Outcome constrains Specs 012–016.
+- Outcome (2026-12-03, spec §11): syntax-only confirmed. Typical PR plus a ~5 000-test identity scan p95 2.1 s cold on 2 CPUs, 7.2 s on a 41 000-test repo, peak 270 MB. Every census item under 5 % except Shouldly from a csproj `<Using>` in one repo, which Spec 013 matches by name. Preprocessor policy P4. Roslyn 5.12.0.
 
 ### Complexity
 S
@@ -534,7 +535,7 @@ Find test methods in C# files and read their identity inputs, from syntax trees 
 ### Architectural decisions
 - Framework detection by attribute names only (no references), matching the by-name rule. `[Theory]` is NUnit only with an NUnit signal in the file.
 - Fingerprints are read from the first positional argument, a string literal with no escapes (the value appears verbatim in the source). A non-literal argument (`[TestFingerprint(Fingerprints.Checkout)]`) gets XPD026 "fingerprint must be a string literal" and the test counts as unfingerprinted. This keeps the Spec 033 text lookup sound (Q12).
-- Preprocessor symbols (provisional until Spec 009): parse with none, and again with every symbol the file's `#if`s name; a test active in either tree counts. Files with syntax errors are not analyzed.
+- Preprocessor symbols (P4, confirmed by Spec 009): parse with none, and again with every symbol the file's `#if`s name; a test active in either tree counts. Files with syntax errors are not analyzed.
 - `FingerprintEntry.Fingerprint` becomes nullable (Spec 002 §6.3), so an unfingerprinted declaration of the same run name makes it ambiguous.
 - Diagnostics (XPD007, XPD026) only for the new side of changed files; the scan reports only XPD027 (files skipped or unparsable).
 
@@ -573,7 +574,7 @@ List the assertions in each test with their matcher strength, so XP001 can see r
 - How to count assertions inside loops and helpers: decided in Spec 003 §3.3 (once per loop, once per helper call site). A helper's subjects are written in the caller's terms (parameters replaced by arguments); a deeper or overloaded same-file helper is a helper call (count unknown).
 - `try/catch`: an assertion is swallowed only by a clause with no filter that catches it (no type, `Exception`, or the library's exception) and neither throws nor asserts.
 - Subject normalization: strict. Trivia, `this.`, parentheses and `!` dropped; `?.` and local names kept; a fixed count-member list folds `items.Count` into `items`; `result.Fee` and a local copied from it are different subjects.
-- Overloads are told apart by argument syntax (literal kinds); two matching rows make the call unrecognized. Libraries are found by name: the framework's own `Assert` by the test's framework, Moq and NSubstitute only with their `using` in the file. Imports from other files are not seen (provisional until Spec 009's census).
+- Overloads are told apart by argument syntax (literal kinds); two matching rows make the call unrecognized. Libraries are found by name: the framework's own `Assert` by the test's framework, Moq and NSubstitute only with their `using` in the file. Imports from other files are not seen (Spec 009's census: under 0.2 % of tests).
 
 ### Complexity
 L
@@ -645,7 +646,7 @@ Detect tests that stop running while they stay in the file: skipped, ignored, co
 - One `skip` per test: whole-test unconditional, then conditional, then case skips. Case skips set a new optional flag `skip.cases` (Spec 003 §3.7 updated, no version bump).
 - Conditional: by the row, a non-literal condition, or a runtime skip not reached on every run (under `if`, in a `catch`, a lambda, …). A dated NUnit ignore is conditional (no clock).
 - A disabled test carries name, fingerprint, span, suppressions and body; only XP003 reads it, paired or not (Spec 003 §3.8 updated). A disabled copy next to a live test of the same name is dropped.
-- Compiled out means constant-false under every symbol assignment, provisional with Spec 012's P4: `#if DISABLED` reads as live until Spec 009 decides.
+- Compiled out means constant-false under every symbol assignment, with Spec 012's P4: `#if DISABLED` reads as live (Spec 009 kept P4: such symbols guard at most 0.07 % of tests).
 
 ### Complexity
 M

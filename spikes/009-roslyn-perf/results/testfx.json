@@ -1,0 +1,191 @@
+{
+  "repo": "testfx",
+  "sha": "7d6618f42377bd6fb5215076e76d089fac21ef9d",
+  "roslyn": "5.12.0.0",
+  "runtime": "10.0.15",
+  "processors": 2,
+  "csFiles": 4527,
+  "testFiles": 2168,
+  "testFilesWithIf": 558,
+  "testFilesWithParseErrors": 0,
+  "testFilesWithoutTests": {
+    "count": 1296,
+    "share": 59.78,
+    "topFolders": {
+      "src/MSTest": 731,
+      "test/UnitTests": 404,
+      "src/MTP": 44,
+      "test/Utilities": 42,
+      "test/IntegrationTests": 39,
+      "test/Performance": 33,
+      "samples/public": 2,
+      ".github/workflows": 1
+    }
+  },
+  "testMethods": 9979,
+  "testMethodsBySuffix": 4,
+  "dataRows": 6530,
+  "tests": 16509,
+  "fingerprinted": 0,
+  "frameworks": {
+    "mstest": 9973,
+    "xunit": 5,
+    "nunit": 1
+  },
+  "librariesByFile": {
+    "mstest": 627,
+    "xunit": 1,
+    "fluentassertions": 12,
+    "moq": 185,
+    "shouldly": 5,
+    "nsubstitute": 2
+  },
+  "otherMethodAttributes": {
+    "DoesNotReturn": 67,
+    "SuppressMessage": 47,
+    "UnconditionalSuppressMessage": 44,
+    "MethodImpl": 40,
+    "DllImport": 35,
+    "MarshalAs": 22,
+    "SupportedOSPlatform": 21,
+    "UnsupportedOSPlatform": 14,
+    "ClassCleanup": 14,
+    "TestCondition": 13,
+    "ClassInitialize": 12,
+    "Benchmark": 12,
+    "TestInitialize": 10,
+    "TestCleanup": 10,
+    "EditorBrowsable": 7,
+    "GlobalSetup": 7,
+    "NotNullIfNotNull": 6,
+    "DummySingleA": 6,
+    "StackTraceHidden": 5,
+    "Conditional": 4,
+    "Experimental": 4,
+    "Obsolete": 4,
+    "JsonRpcMethod": 4,
+    "DefaultDllImportSearchPaths": 4,
+    "DummyA": 4,
+    "AssemblyInitialize": 3,
+    "AssemblyCleanup": 3,
+    "SecurityCritical": 2,
+    "ModuleInitializer": 2,
+    "DebuggerDisableUserUnhandledExceptions": 2
+  },
+  "projects": {
+    "count": 107,
+    "withGlobalUsingsInCs": 5,
+    "withMsBuildUsings": 106
+  },
+  "replay": {
+    "commits": 50,
+    "oldest": "f597bb495b778171e71a43b025d7826196c15070",
+    "changedCsFiles": {
+      "count": 50,
+      "min": 1,
+      "p50": 5,
+      "p95": 37,
+      "max": 142,
+      "spread": 141
+    },
+    "changedTestFiles": {
+      "count": 50,
+      "min": 1,
+      "p50": 4,
+      "p95": 24,
+      "max": 142,
+      "spread": 141
+    }
+  },
+  "identityScan": {
+    "files": 2168,
+    "firstPassMs": 3348,
+    "warmMs": 1305,
+    "warmPerFileMs": {
+      "count": 2168,
+      "min": 0.008,
+      "p50": 0.324,
+      "p95": 1.687,
+      "max": 71.051,
+      "spread": 71.044
+    }
+  },
+  "census": {
+    "c1": {
+      "methods": 0,
+      "share": 0,
+      "resolvedByCsUsings": 0,
+      "resolvedByMsBuildUsings": 0,
+      "unresolved": 0,
+      "unresolvedShare": 0
+    },
+    "c2": {
+      "methods": 20,
+      "share": 0.2,
+      "alias": 0,
+      "globalUsingInCs": 0,
+      "msBuildUsing": 0,
+      "msBuildUsingShare": 0,
+      "msBuildUsingByLibrary": {},
+      "invisible": 20,
+      "invisibleShare": 0.2,
+      "invisibleByLibrary": {
+        "shouldly": 14,
+        "nsubstitute": 6
+      },
+      "frameworkAssertNotInFile": {
+        "Invisible": 8,
+        "MsBuild": 6122,
+        "Global": 507,
+        "Alias": 2
+      }
+    },
+    "c4": {
+      "sites": 94,
+      "literal": 31,
+      "sameFileConstant": 51,
+      "unresolved": 12,
+      "implicitDefault": 0,
+      "methods": 9,
+      "share": 0.09,
+      "methodsExcludingImplicitDefault": 9,
+      "shareExcludingImplicitDefault": 0.09
+    },
+    "c6": {
+      "testFilesWithIfShare": 25.74,
+      "inactiveWithNoDefines": 285,
+      "share": 2.78,
+      "byKind": {
+        "Framework": 277,
+        "DebugTrace": 3,
+        "Other": 5
+      }
+    }
+  },
+  "preprocessor": {
+    "totalMethods": 10264,
+    "p1": {
+      "lost": 285,
+      "share": 2.78,
+      "byKind": {
+        "Framework": 277,
+        "DebugTrace": 3,
+        "Other": 5
+      },
+      "ms": 1012.8
+    },
+    "p4": {
+      "lost": 5,
+      "share": 0.05,
+      "byKind": {
+        "Other": 5
+      },
+      "extraParses": 558,
+      "allSymbolsTreeFails": 1,
+      "extraMs": 320.7
+    },
+    "underOtherSymbol": 3,
+    "underOtherSymbolShare": 0.03,
+    "p2Triggered": false
+  }
+}

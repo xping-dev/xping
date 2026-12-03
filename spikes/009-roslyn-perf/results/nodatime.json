@@ -1,0 +1,139 @@
+{
+  "repo": "nodatime",
+  "sha": "6e024ddefed3ea21169f0eca5ab5c32312adb9cf",
+  "roslyn": "5.12.0.0",
+  "runtime": "10.0.15",
+  "processors": 2,
+  "csFiles": 492,
+  "testFiles": 228,
+  "testFilesWithIf": 31,
+  "testFilesWithParseErrors": 0,
+  "testFilesWithoutTests": {
+    "count": 54,
+    "share": 23.68,
+    "topFolders": {
+      "src/NodaTime.Benchmarks": 36,
+      "src/NodaTime.Test": 17,
+      "src/NodaTime.TzdbCompiler.Test": 1
+    }
+  },
+  "testMethods": 1781,
+  "testMethodsBySuffix": 0,
+  "dataRows": 1373,
+  "tests": 3154,
+  "fingerprinted": 0,
+  "frameworks": {
+    "nunit": 1781
+  },
+  "librariesByFile": {
+    "nunit": 156
+  },
+  "otherMethodAttributes": {
+    "Benchmark": 358,
+    "Category": 3
+  },
+  "projects": {
+    "count": 18,
+    "withGlobalUsingsInCs": 0,
+    "withMsBuildUsings": 0
+  },
+  "replay": {
+    "commits": 50,
+    "oldest": "955d19e86451729dbcf79ce6b1c38ceca3f7869d",
+    "changedCsFiles": {
+      "count": 50,
+      "min": 1,
+      "p50": 2,
+      "p95": 19,
+      "max": 459,
+      "spread": 458
+    },
+    "changedTestFiles": {
+      "count": 50,
+      "min": 1,
+      "p50": 1,
+      "p95": 15,
+      "max": 214,
+      "spread": 213
+    }
+  },
+  "identityScan": {
+    "files": 228,
+    "firstPassMs": 417.8,
+    "warmMs": 213,
+    "warmPerFileMs": {
+      "count": 228,
+      "min": 0.016,
+      "p50": 0.455,
+      "p95": 3.387,
+      "max": 18.642,
+      "spread": 18.626
+    }
+  },
+  "census": {
+    "c1": {
+      "methods": 0,
+      "share": 0,
+      "resolvedByCsUsings": 0,
+      "resolvedByMsBuildUsings": 0,
+      "unresolved": 0,
+      "unresolvedShare": 0
+    },
+    "c2": {
+      "methods": 0,
+      "share": 0,
+      "alias": 0,
+      "globalUsingInCs": 0,
+      "msBuildUsing": 0,
+      "msBuildUsingShare": 0,
+      "msBuildUsingByLibrary": {},
+      "invisible": 0,
+      "invisibleShare": 0,
+      "invisibleByLibrary": {},
+      "frameworkAssertNotInFile": {}
+    },
+    "c4": {
+      "sites": 0,
+      "literal": 0,
+      "sameFileConstant": 0,
+      "unresolved": 0,
+      "implicitDefault": 0,
+      "methods": 0,
+      "share": 0,
+      "methodsExcludingImplicitDefault": 0,
+      "shareExcludingImplicitDefault": 0
+    },
+    "c6": {
+      "testFilesWithIfShare": 13.6,
+      "inactiveWithNoDefines": 24,
+      "share": 1.33,
+      "byKind": {
+        "Framework": 20,
+        "DebugTrace": 4
+      }
+    }
+  },
+  "preprocessor": {
+    "totalMethods": 1805,
+    "p1": {
+      "lost": 24,
+      "share": 1.33,
+      "byKind": {
+        "Framework": 20,
+        "DebugTrace": 4
+      },
+      "ms": 236.8
+    },
+    "p4": {
+      "lost": 0,
+      "share": 0,
+      "byKind": {},
+      "extraParses": 31,
+      "allSymbolsTreeFails": 0,
+      "extraMs": 23.1
+    },
+    "underOtherSymbol": 0,
+    "underOtherSymbolShare": 0,
+    "p2Triggered": false
+  }
+}

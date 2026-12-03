@@ -8,7 +8,7 @@ depends_on: ["003", "009", "012", "013"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-014-c-timeout-extraction) (pre-spec §4 Problem 1). This file says exactly what to build.
 > Contract: the `timeouts` of Spec 003's facts for C# (§3.6 there) and the pattern table (§4). Project: `Xping.Analyzers.CSharp`. Internal: no public schema.
-> Spec 009 (Roslyn spike) has not run yet. This spec is syntax-only and reads only the file at hand, as Spec 013. Values it can't fold are `unresolved`; the spike's census item C4 counts them. If they are common, §5 changes.
+> [Spec 009 §11](../foundations/009-roslyn-performance-spike.md#11-decision-record)'s census keeps this spec syntax-only and per file: timeouts that aren't literals or same-file constants are at most 4.9 % of tests (aspnetcore, nearly all a no-argument `.DefaultTimeout()` helper), so they stay `unresolved` and §5 doesn't change.
 
 ## 1. Summary
 
