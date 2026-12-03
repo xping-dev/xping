@@ -306,7 +306,7 @@ Built on `feat/spec-019-policy` off `main`, one branch per phase (`phase/spec-01
 
 | Phase | Branch suffix | Covers | Tests from §9 | Depends on |
 |---|---|---|---|---|
-| 1. Levels | `1-levels` | §3, §4, §5, §7, §8: `PolicyEngine` without suppressions, `AuthorshipVerdict`. | Resolution, agents, sides, ceiling and off, locked, off set, summary, invariants, exit codes. | Spec 007 phase 1 |
-| 2. Suppressions | `2-suppressions` | §6, §10: `TestSubject.Version`, inline and config suppressions, `addedInChange`, XPD032. | Inline, config, order and marking, XPD032 scope; `HistoryNeverChangesALevel` extended to suppressions. | 1; Spec 046 phase 1 (`InlineSuppressible`, `SuggestedSuppressionKey`) |
+| 1. Levels | `1-levels` | §3, §4, §5, §7, §8: `PolicyEngine` without suppressions, `AuthorshipVerdict`. | Resolution, agents, sides, ceiling and off, locked, off set, summary, invariants, exit codes. | — (Spec 007 phase 1) |
+| 2. Suppressions | `2-suppressions` | §6, §10: `TestSubject.Version`, inline and config suppressions, `addedInChange`, XPD032. | Inline, config, order and marking, XPD032 scope; `HistoryNeverChangesALevel` extended to suppressions. | 1 (Spec 046 phase 1 [`InlineSuppressible`, `SuggestedSuppressionKey`]) |
 
 Phase 1 is what Spec 018 needs to receive the off set, and what the first rule needs to reach an exit code.

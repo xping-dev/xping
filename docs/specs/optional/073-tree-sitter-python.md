@@ -505,11 +505,11 @@ Built on `feat/spec-073-tree-sitter-python` off `main`, one branch per phase (`p
 
 | Phase | Branch suffix | Covers | Tests from §17 | Depends on |
 |---|---|---|---|---|
-| 1. Grammar | `1-grammar` | §4: Python in the shared layer (or Spec 072 §4–§5 whole, if 073 comes first), the gate's Python checks, the allow-list. | Parsing. | Spec 003 built |
-| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.5, §15: tests, fixtures, names, `PythonNames`, `PythonModuleIndex`, the importer's pytest rule, the nullable `hasCaseId`, fingerprints, scan, marker reader, writer, declared types, disabled tests, XPD093; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1; Specs 012, 020, 033, 042 built |
-| 3. Assertions | `3-assertions` | §9: tables, `assert` conditions, helpers, site; the `relativeTolerance` role. | Assertion goldens. | 2; Spec 013 built |
-| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; the optional mock `type`; `samples/facts/python-weakened/`. | Their goldens; end to end. | 3; Specs 014–016 built |
-| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s pytest detection; reference docs. | Rerun and XP010 tests. | 2; Specs 043, 081, 086 built |
+| 1. Grammar | `1-grammar` | §4: Python in the shared layer (or Spec 072 §4–§5 whole, if 073 comes first), the gate's Python checks, the allow-list. | Parsing. | — (Spec 003 built) |
+| 2. Discovery and identity | `2-identity` | §5, §6, §7, §8, §10.4–§10.5, §11.5, §15: tests, fixtures, names, `PythonNames`, `PythonModuleIndex`, the importer's pytest rule, the nullable `hasCaseId`, fingerprints, scan, marker reader, writer, declared types, disabled tests, XPD093; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1 (Specs 012, 020, 033, 042 built) |
+| 3. Assertions | `3-assertions` | §9: tables, `assert` conditions, helpers, site; the `relativeTolerance` role. | Assertion goldens. | 2 (Spec 013 built) |
+| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; the optional mock `type`; `samples/facts/python-weakened/`. | Their goldens; end to end. | 3 (Specs 014–016 built) |
+| 5. Around the analyzer | `5-integration` | §13, §14, §21's updates; `init`'s pytest detection; reference docs. | Rerun and XP010 tests. | 2 (Specs 043, 081, 086 built) |
 
 ## 21. Changes to other specs
 
@@ -529,3 +529,12 @@ When built, in the PR that changes the behaviour (AGENTS.md):
 - **Spec 081** §4, §9: pytest built (§13).
 - **Spec 086** §4.1, §5.5, §6, §9.2, §10: §14's kinds, readers and signals; `--cov-fail-under` on pytest commands.
 - **Spec 043** §5.3: a root `pyproject.toml` with a pytest section, `pytest.ini`, `tox.ini` or `setup.cfg` with one, or a root `conftest.py`, is recognized: test command `python -m pytest --junitxml=test-results/pytest.xml`, `results` glob `test-results/*.xml`, the template's toolchain comment naming Python.
+
+## 22. Acceptance criteria
+
+- Every test of §17 passes. Batch mode gives XP001–XP004 on the Python twins end to end.
+- The published output holds only allowed grammars, Python added.
+- pytest run names map to the repository root (§7), and pytest results join their source fingerprints.
+- §17's performance targets hold: the identity scan of 5 000 Python test files in at most 5 s on 2 CPUs, cold process, with the C# scan's 10 s still met; `PythonModuleIndex` within its limit.
+- §21's changes to other specs are made.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

@@ -402,7 +402,7 @@ Built on `feat/spec-032-xp005-failure-triage` off `main`, one branch per phase (
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Results and diff | `1-results` | §3–§5, §7, §8 rows 1, 3, 5, 7, 12, §9, §10 without history items; the `CheckRules` line; §13.1, §13.3. | Failing, ambiguous, re-runs, link, the verdict rows above, finding; the harness. | Spec 023 phases 1–2 (`TestRun`, `RunAssembler`, `ResultReader`); Specs 020 and 021 (importers for §13.1); Spec 018 phases 1–2. |
-| 2. History | `2-history` | §6, §8 rows 2, 4, 6, 8–11, the history items and message parts, §11; §13.2. | History, the remaining verdict rows, Problem 3; the harness with history. | 1; Spec 025 phases 1–2. |
+| 1. Results and diff | `1-results` | §3–§5, §7, §8 rows 1, 3, 5, 7, 12, §9, §10 without history items; the `CheckRules` line; §13.1, §13.3. | Failing, ambiguous, re-runs, link, the verdict rows above, finding; the harness. | — (Spec 023 phases 1–2 [`TestRun`, `RunAssembler`, `ResultReader`]; Specs 020 and 021 [importers for §13.1]; Spec 018 phases 1–2) |
+| 2. History | `2-history` | §6, §8 rows 2, 4, 6, 8–11, the history items and message parts, §11; §13.2. | History, the remaining verdict rows, Problem 3; the harness with history. | 1 (Spec 025 phases 1–2) |
 
 Phase 1 needs no history and no analyzer: it runs on sessions and hand-built `TestChange`s. Phase 2 carries the Problem 3 acceptance case.

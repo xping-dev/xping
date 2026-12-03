@@ -334,5 +334,5 @@ Built on `feat/spec-021-trx-importer` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Importer and VSTest | `1-vstest` | §3–§9, §11, §12; captures for the four `vstest-*` folders; `generic/`, `invalid/`; `basic.trx` moved; `SampleResultsTests` deleted. Confirms the VSTest rows of §10 and MSTest's retry shape (§17). | All; the crash tests on the VSTest captures. | Spec 020 phase 1 |
+| 1. Importer and VSTest | `1-vstest` | §3–§9, §11, §12; captures for the four `vstest-*` folders; `generic/`, `invalid/`; `basic.trx` moved; `SampleResultsTests` deleted. Confirms the VSTest rows of §10 and MSTest's retry shape (§17). | All; the crash tests on the VSTest captures. | — (Spec 020 phase 1) |
 | 2. MTP | `2-mtp` | Captures for the three `mtp-*` folders, retry files and a crash included (§9). Confirms the MTP rows and the host differences of §10. | Golden for the new folders; the crash tests on the MTP captures. | 1 |

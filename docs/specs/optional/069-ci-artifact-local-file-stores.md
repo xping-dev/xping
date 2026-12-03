@@ -338,9 +338,9 @@ Built on `feat/spec-069-ci-artifact-local-file-stores` off `main`, one branch pe
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Store | `1-store` | §5, §6.1, §7: `BundleHistoryStore`, the shared commit builder, `IFullHistoryStore`, `HistoryChainStart`; §11's measurement recorded. | Store and verifier tests. | Specs 006, 026, 084 built. |
-| 2. Commands | `2-commands` | §4, §8, §10: config keys, store selection, the gate split, every command's messages, XPD089; the other specs' updates of §13. | Config, CLI and end-to-end tests. | 1; Specs 005, 038–041, 052, 083 built. |
-| 3. Setup | `3-setup` | §9.4: `init` options and templates; checks 1–4 on real providers, results in `history.md`. | Template tests. | 2; Spec 043 built. |
+| 1. Store | `1-store` | §5, §6.1, §7: `BundleHistoryStore`, the shared commit builder, `IFullHistoryStore`, `HistoryChainStart`; §11's measurement recorded. | Store and verifier tests. | — (Specs 006, 026, 084 built) |
+| 2. Commands | `2-commands` | §4, §8, §10: config keys, store selection, the gate split, every command's messages, XPD089; the other specs' updates of §13. | Config, CLI and end-to-end tests. | 1 (Specs 005, 038–041, 052, 083 built) |
+| 3. Setup | `3-setup` | §9.4: `init` options and templates; checks 1–4 on real providers, results in `history.md`. | Template tests. | 2 (Spec 043 built) |
 
 Phase 3's checks:
 
@@ -350,3 +350,11 @@ Phase 3's checks:
 | 2 | Azure DevOps: `latestFromBranch` with `allowFailedBuilds` returns the previous `Record`'s artifact under the exclusive lock, with `lockBehavior: sequential` queueing every run | The template change of §15, or no Azure DevOps `ciArtifact` in `init` |
 | 3 | Both: a 40 MB file restores and saves within a minute | `history.md` notes the time; `retainDays` lower in `init` |
 | 4 | `localFile` on NFS v4 and SMB: `flock` excludes across two hosts; `File.Move` over the file is atomic for a reader on another host | `history.md` lists the file system as unsupported |
+
+## 19. Acceptance criteria
+
+- Every test of §12 passes, `HistoryStoreContract` included for both store kinds.
+- §11's measurement is recorded: open plus Spec 006 §12's `check` read within 3 s p95, or the miss and its fix recorded in §11.
+- Phase 3's checks 1–4 have results in `history.md`, and `init` offers only the setups whose checks passed.
+- A missing history file is XPD089, never a silent first run; only default-branch runs write, and no writer token is needed.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

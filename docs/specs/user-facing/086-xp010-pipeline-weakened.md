@@ -441,7 +441,7 @@ Built on `feat/spec-086-xp010-pipeline-weakened` off `main`, one branch per phas
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Pipelines | `1-pipelines` | §3–§5, §9, §10: the reader, the three providers, commands, pairing, signals, triggers, the finding and its texts, `BuiltInRole`, the `CheckRules` line, the guide; §11's pipeline cases. | Reader, steps, commands, pairing, signals, sides, finding, harness, guide. | Spec 018 phase 1 (`CheckRules`); Spec 011 phase 1 (`FileClassifier`, `ChangedFile` text) or `ChangedFile`s built by hand. |
-| 2. Config and build | `2-config` | §6–§8: test config, MSBuild, solutions, `.xping.yml`, `Decide`; the rest of §11. | Test config and build, `.xping.yml`, the remaining fixtures. | 1; Spec 019 phase 1 (`PolicyEngine`). |
+| 1. Pipelines | `1-pipelines` | §3–§5, §9, §10: the reader, the three providers, commands, pairing, signals, triggers, the finding and its texts, `BuiltInRole`, the `CheckRules` line, the guide; §11's pipeline cases. | Reader, steps, commands, pairing, signals, sides, finding, harness, guide. | — (Spec 018 phase 1 [`CheckRules`]; Spec 011 phase 1 [`FileClassifier`, `ChangedFile` text] or `ChangedFile`s built by hand) |
+| 2. Config and build | `2-config` | §6–§8: test config, MSBuild, solutions, `.xping.yml`, `Decide`; the rest of §11. | Test config and build, `.xping.yml`, the remaining fixtures. | 1 (Spec 019 phase 1 [`PolicyEngine`]) |
 
 Both phases run on hand-built `ChangedFile`s; no git and no analyzer. Batch fixtures (Spec 027 §12) come with Spec 065's dataset, which picks real pipeline PRs.

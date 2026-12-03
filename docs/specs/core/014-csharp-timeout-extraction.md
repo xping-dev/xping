@@ -396,8 +396,8 @@ Built on `feat/spec-014-csharp-timeouts` off `main`, one branch per phase (`phas
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Engine and calls | `1-engine` | §3–§7, §11: the table and loader, folding, same-file constants, framework attributes, cancellation, waits, delay races; the `slow-runner`, `framework-attributes`, `cancellation`, `waits`, `delay-race`, `values`, `not-limits`, `preprocessor` folders; §12.2. | All but elapsed, completion, polling and helpers. | Spec 012 |
-| 2. Assertions and helpers | `2-assertions` | §8–§10 (§8.5 once `ExpectedValue.Resolved` exists, Spec 085 phase 1; else a `TODO(spec)`): elapsed subjects through Spec 013's hook, completion rows, NUnit and FluentAssertions polling, helpers; the `elapsed`, `completion`, `polling`, `helpers` folders. | The rest. | 1, Spec 013 merged into `main` |
+| 1. Engine and calls | `1-engine` | §3–§7, §11: the table and loader, folding, same-file constants, framework attributes, cancellation, waits, delay races; the `slow-runner`, `framework-attributes`, `cancellation`, `waits`, `delay-race`, `values`, `not-limits`, `preprocessor` folders; §12.2. | All but elapsed, completion, polling and helpers. | — (Spec 012) |
+| 2. Assertions and helpers | `2-assertions` | §8–§10 (§8.5 once `ExpectedValue.Resolved` exists, Spec 085 phase 1; else a `TODO(spec)`): elapsed subjects through Spec 013's hook, completion rows, NUnit and FluentAssertions polling, helpers; the `elapsed`, `completion`, `polling`, `helpers` folders. | The rest. | 1 (Spec 013 merged into `main`) |
 
 If Spec 013 is merged before phase 1 starts, phase 1 reuses its "never written again" check; otherwise phase 1 builds it and Spec 013 reuses it. `EveryTimeoutFolderTheSpecListsExists` checks the folders of the phases merged so far, and `EveryPatternRowIsUsedByAFixture` runs over the rows and folders that exist, so each phase is green on its own (as Spec 013 §20). Phase 1 carries the slow-runner acceptance case, so its fixtures matter most.
 

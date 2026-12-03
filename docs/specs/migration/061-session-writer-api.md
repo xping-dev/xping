@@ -259,11 +259,12 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 Feature branch `feat/spec-061-session-writer-api` off `main` (AGENTS.md, Workflow).
 
-| Phase | Branch | Content | Depends on | Done when |
+| Phase | Branch suffix | Covers | Done when | Depends on |
 |---|---|---|---|---|
-| 1. Surface | `phase/spec-061-session-writer-api/1-surface` | §3, §5, §6, §7, §8, §13 except fixtures; the non-fixture tests of §12. | Spec 060 phase 2 (store reads gone), Spec 024 (`EnvironmentCapture`), Spec 022 phase 2 (`RepositoryRoot`, `ResolveForRead`). Not Spec 008 or 020: `RunCapture`, `DotNetOutputs` and `SourcePaths` are added by whichever lands first. | Build, format and tests green; `PublicAPI.Unshipped.txt` lists exactly §3's surface plus what was already public. |
-| — | `sdk-dotnet` branch | §9 against a local pack of phase 1; writes §10's files. | Phase 1 | SDK tests green. |
-| 2. SDK fixtures | `phase/spec-061-session-writer-api/2-sdk-fixtures` | §10 and its tests; Spec 022's fixture tests over them. | The SDK branch; Spec 022 phase 1 (importer) | §12 in full. Then the feature branch merges, and §11 steps 4–5 follow. |
+| 1. Surface | `1-surface` | §3, §5, §6, §7, §8, §13 except fixtures; the non-fixture tests of §12. | Build, format and tests green; `PublicAPI.Unshipped.txt` lists exactly §3's surface plus what was already public. | — (Spec 060 phase 2 [store reads gone], Spec 024 [`EnvironmentCapture`], Spec 022 phase 2 [`RepositoryRoot`, `ResolveForRead`]. Not Spec 008 or 020: `RunCapture`, `DotNetOutputs` and `SourcePaths` are added by whichever lands first) |
+| 2. SDK fixtures | `2-sdk-fixtures` | §10 and its tests; Spec 022's fixture tests over them. | §12 in full. Then the feature branch merges, and §11 steps 4–5 follow. | 1 (the `sdk-dotnet` branch below; Spec 022 phase 1 [importer]) |
+
+Between the two phases, an `sdk-dotnet` branch (in that repository, not a phase here) does §9 against a local pack of phase 1 and writes §10's files. It is done when the SDK tests are green; phase 2 starts after it.
 
 ## 16. Risks
 

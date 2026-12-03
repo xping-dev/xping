@@ -404,8 +404,8 @@ Built on `feat/spec-084-history-verify` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Verifier | `1-verifier` | §4, §11's `Xping.History/Verification`, the in-memory log, `Plan`'s truncation. | §13.1. | Spec 006 (done) |
-| 2. Verify command | `2-verify` | `GitHistoryLog`, §5, §7.1, §7.2, §8 for `verify`, exit code 4, XPD073, XPD061 shared, the docs' "Verifying history". | §13.2 except the store methods; §13.3 `verify`. | 1, Spec 026 phase 2, Spec 040 merged (`ProviderStage`) |
+| 1. Verifier | `1-verifier` | §4, §11's `Xping.History/Verification`, the in-memory log, `Plan`'s truncation. | §13.1. | — (Spec 006 [done]) |
+| 2. Verify command | `2-verify` | `GitHistoryLog`, §5, §7.1, §7.2, §8 for `verify`, exit code 4, XPD073, XPD061 shared, the docs' "Verifying history". | §13.2 except the store methods; §13.3 `verify`. | 1 (Spec 026 phase 2, Spec 040 merged [`ProviderStage`]) |
 | 3. Repair | `3-repair` | §6, §7.3, `HistoryRollback`, the store methods and the `NotHistory` exemption, XPD074, "Repairing history". | The rest of §13.2 and §13.3. | 2 |
 | 4. Cost | `4-cost` | §10's measurement, recorded here; the replay window only if the target is missed. | §13.4. | 2 |
 

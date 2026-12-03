@@ -346,8 +346,8 @@ Built on `feat/spec-054-gitlab-backfill` off `main`, one branch per phase (`phas
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Recordings | `1-recordings` | §9, §10, §16; rule changes the checks force | `TheFixturesAreScrubbed` over the new folder | Spec 049 phase 1 (recorder, scrubber) |
-| 2. Gzip | `2-gzip` | §6.1 | the `Xping.Providers.Abstractions.Tests` rows | 1 (runner-written fixtures); Spec 052 phase 1 |
-| 3. Source | `3-source` | §3–§8, §11, §13 | the rest of §12 | 2; Spec 052 phase 2 (for the end-to-end test); Spec 049 phase 2 (`GitLabApi.Request`); Spec 024 |
+| 1. Recordings | `1-recordings` | §9, §10, §16; rule changes the checks force | `TheFixturesAreScrubbed` over the new folder | — (Spec 049 phase 1 [recorder, scrubber]) |
+| 2. Gzip | `2-gzip` | §6.1 | the `Xping.Providers.Abstractions.Tests` rows | 1 (runner-written fixtures; Spec 052 phase 1) |
+| 3. Source | `3-source` | §3–§8, §11, §13 | the rest of §12 | 2 (Spec 052 phase 2 [for the end-to-end test]; Spec 049 phase 2 [`GitLabApi.Request`]; Spec 024) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and §16 has a result for every check in §10.

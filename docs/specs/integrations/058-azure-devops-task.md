@@ -315,9 +315,9 @@ Filled in by phase 2 against the first release: the hosts §10's trace saw, the 
 
 Built on `feat/spec-058-azure-devops-task` off `main`, one branch per phase (`phase/spec-058-azure-devops-task/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
 
-| Phase | Branch suffix | Covers | Checks | Depends on |
+| Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Task | `1-task` | §3–§10 in `docs/specs/followups/azure-devops-task/`; `integrations/azure-devops/` and its README row removed; `verifying-releases.md`; the migration-plan pointer | `tsc --strict`, `node --test` with the fakes and tamper cases, `tfx extension create` for both manifests, `actionlint` and `zizmor` on the workflows, run locally and noted in the PR | O1 decided; O2 decided; Spec 057 phase 1 (the bundle step) |
-| 2. Publish | `2-publish` | Publisher created and verified (O3); the repository and test organization set up; §10's Azure pipeline green against the first release with the bundle file; the pinning check; §14 filled in; `1.0.0` published; the version handed to Spec 043's `pins.json` | §10 | 1; CLI `v2.0.0-alpha.1` released with the bundle file |
+| 1. Task | `1-task` | §3–§10 in `docs/specs/followups/azure-devops-task/`; `integrations/azure-devops/` and its README row removed; `verifying-releases.md`; the migration-plan pointer | `tsc --strict`, `node --test` with the fakes and tamper cases, `tfx extension create` for both manifests, `actionlint` and `zizmor` on the workflows, run locally and noted in the PR | — (O1 decided; O2 decided; Spec 057 phase 1 [the bundle step]) |
+| 2. Publish | `2-publish` | Publisher created and verified (O3); the repository and test organization set up; §10's Azure pipeline green against the first release with the bundle file; the pinning check; §14 filled in; `1.0.0` published; the version handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.1` released with the bundle file) |
 
 Done when `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §10 is green for the released version, and §14 has a result for every *(expected)*.

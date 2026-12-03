@@ -517,9 +517,9 @@ Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Files | `1-files` | §3–§6, §8, §9, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, fingerprints, writing, XPD064, XPD065. | All but the template and setup tests. | Spec 042 phase 2, Spec 005 |
-| 2. Templates | `2-templates` | §7, §10 for GitHub, GitLab and Azure DevOps; `pins.json`; `docs/reference/ci.md`; the `samples/init/` provider fixtures. | The template, setup and golden tests. | 1; the install-only wrappers of Specs 056–058 named (their inputs, not their release) |
-| 3. Provider record | `3-spec-010` | §8's retention table, §10's final steps and the refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `retain-days`, `TheSetupStepsMatchTheCiReferencePage`. | 2, Spec 010 §11 |
+| 1. Files | `1-files` | §3–§6, §8, §9, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, fingerprints, writing, XPD064, XPD065. | All but the template and setup tests. | — (Spec 042 phase 2, Spec 005) |
+| 2. Templates | `2-templates` | §7, §10 for GitHub, GitLab and Azure DevOps; `pins.json`; `docs/reference/ci.md`; the `samples/init/` provider fixtures. | The template, setup and golden tests. | 1 (the install-only wrappers of Specs 056–058 named [their inputs, not their release]) |
+| 3. Provider record | `3-spec-010` | §8's retention table, §10's final steps and the refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `retain-days`, `TheSetupStepsMatchTheCiReferencePage`. | 2 (Spec 010 §11) |
 
 The feature branch merges into `main` after phase 3: provisional setup steps never ship.
 

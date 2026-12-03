@@ -283,7 +283,7 @@ Built on `feat/spec-031-xp004-sut-mocked` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Rule | `1-rule` | §3–§9: `ActedOn` and its fixture marks, the rule, its texts, the `CheckRules` line; §10.1–§10.2. | All but §10.3. | Spec 028 phase 1 (`ChangeGroups`, facts builder); Spec 017 phase 1; Spec 018 phases 1–2. |
-| 2. Batch fixtures | `2-batch` | §10.3. | The batch goldens. | 1; Spec 027 phase 1; Spec 016 phase 2 and Spec 017 phase 2 built. |
+| 1. Rule | `1-rule` | §3–§9: `ActedOn` and its fixture marks, the rule, its texts, the `CheckRules` line; §10.1–§10.2. | All but §10.3. | — (Spec 028 phase 1 [`ChangeGroups`, facts builder]; Spec 017 phase 1; Spec 018 phases 1–2) |
+| 2. Batch fixtures | `2-batch` | §10.3. | The batch goldens. | 1 (Spec 027 phase 1; Spec 016 phase 2 and Spec 017 phase 2 built) |
 
 Phase 1 needs no analyzer: it runs on hand-written facts. If Spec 016 phase 2 lands first, it writes `actedOn` and marks the fixtures; phase 1 then only checks them. Review the §5.1 and §5.4 cases as closely as the code: they decide whether XP004 can block.

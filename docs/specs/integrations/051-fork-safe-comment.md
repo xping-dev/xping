@@ -300,8 +300,8 @@ Built on `feat/spec-051-fork-safe-comment` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Notice | `1-notice` | §6, `CommentPlan`, Spec 035 §8.3's bound | `Xping.Reporters.Tests`, `Xping.Cli.Tests/Comments` | Spec 035 built |
-| 2. Command | `2-command` | §4, §5, §8, §9 | `Xping.Cli.IntegrationTests` | 1; Spec 047 phase 2; Spec 036 phase 2 (the printer) |
-| 3. Workflows | `3-workflows` | §7, §12's template and docs rows; one real run in Spec 047's test repo (a fork PR gets the relayed comment, a same-repo PR doesn't run the relay, a closed PR gets none) with the result in §14 | `Xping.Cli.Tests/Init` | 2; Specs 043, 056 built |
+| 1. Notice | `1-notice` | §6, `CommentPlan`, Spec 035 §8.3's bound | `Xping.Reporters.Tests`, `Xping.Cli.Tests/Comments` | — (Spec 035 built) |
+| 2. Command | `2-command` | §4, §5, §8, §9 | `Xping.Cli.IntegrationTests` | 1 (Spec 047 phase 2; Spec 036 phase 2 [the printer]) |
+| 3. Workflows | `3-workflows` | §7, §12's template and docs rows; one real run in Spec 047's test repo (a fork PR gets the relayed comment, a same-repo PR doesn't run the relay, a closed PR gets none) with the result in §14 | `Xping.Cli.Tests/Init` | 2 (Specs 043, 056 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, both rendered workflows pass actionlint and zizmor (with §7.2's one annotated exception), and the real run in phase 3 posts on a fork PR.

@@ -427,7 +427,7 @@ Built on `feat/spec-055-github-artifacts-backfill` off `main`, one branch per ph
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Recordings | `1-recordings` | §9, §10, §16; rule changes the checks force; Spec 043's template change | `TheFixturesAreScrubbed` over the new folder; Spec 043's template rows | Spec 047 phase 1 (recorder, scrubber) |
-| 2. Source | `2-source` | §3–§8, §11, §13; Spec 052's contract changes; AGENTS.md's sentence (O1) | the rest of §12 | 1; O1 accepted; Spec 052 phases 1–2; Spec 047 phase 2 (`GitHubApi.Request`); Spec 024 |
+| 1. Recordings | `1-recordings` | §9, §10, §16; rule changes the checks force; Spec 043's template change | `TheFixturesAreScrubbed` over the new folder; Spec 043's template rows | — (Spec 047 phase 1 [recorder, scrubber]) |
+| 2. Source | `2-source` | §3–§8, §11, §13; Spec 052's contract changes; AGENTS.md's sentence (O1) | the rest of §12 | 1 (O1 accepted; Spec 052 phases 1–2; Spec 047 phase 2 [`GitHubApi.Request`]; Spec 024) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and §16 has a result for every check in §10.

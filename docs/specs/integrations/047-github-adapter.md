@@ -311,8 +311,8 @@ Built on `feat/spec-047-github-adapter` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded context fixtures, `expected.json`; §8's API recordings made in the same runs. | §3.3. | Spec 008 phase 2 (the reader) |
-| 2. API | `2-api` | §4–§7, §10, §12 except the fixtures; Spec 008's changes. | `Api`, Abstractions, Cli. | 1; Spec 008 phase 1; Spec 035 phase 2 (the reshaped `GitHubApi`, `ApiUrl` join, public `VcsCredential`) |
-| 3. Real runs | `3-real-runs` | §9 and §15; updates to Specs 024, 035, 036, 038 with the results. Doc and fixture changes only, unless a check fails. | — | 2; Specs 026, 035, 036 built |
+| 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded context fixtures, `expected.json`; §8's API recordings made in the same runs. | §3.3. | — (Spec 008 phase 2 [the reader]) |
+| 2. API | `2-api` | §4–§7, §10, §12 except the fixtures; Spec 008's changes. | `Api`, Abstractions, Cli. | 1 (Spec 008 phase 1; Spec 035 phase 2 [the reshaped `GitHubApi`, `ApiUrl` join, public `VcsCredential`]) |
+| 3. Real runs | `3-real-runs` | §9 and §15; updates to Specs 024, 035, 036, 038 with the results. Doc and fixture changes only, unless a check fails. | — | 2 (Specs 026, 035, 036 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every GitHub field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, and §15 has a result for every check in §9.

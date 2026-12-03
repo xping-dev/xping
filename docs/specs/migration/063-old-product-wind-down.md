@@ -1,6 +1,6 @@
 ---
 spec: "063"
-status: ready
+status: on-hold
 depends_on: ["061"]
 ---
 
@@ -292,3 +292,11 @@ Business decisions for the Owner, all needed at T0 (A1).
 - **O2. Notice period.** Recommended: 30 days from the email, or the terms of service's notice period if longer. Shorter (not under the terms' period) if A4 finds no active account; longer (60–90 days) if a pilot customer relies on it daily.
 - **O3. Refunds for the $99 pilot.** Recommended: refund the unused part of any prepaid period; no charges after T0. The alternative, letting paid periods run to their end, means TS waits for the last one.
 - **O4. Offer data export?** Recommended: yes, on request until TS (§6.3); cheap when few accounts exist, and it answers a data-portability request the same way. The alternative, no export, needs the terms of service to allow it and is unfriendly to the people most likely to try the new product.
+
+## 15. Implementation phases
+
+Every step of §5 is done by a person in its role (§1); no agent publishes, sends or deletes anything. Work in this repository is built on `feat/spec-063-old-product-wind-down`, with one branch for the phase (`phase/spec-063-old-product-wind-down/1-record`) and a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Record | `1-record` | §5's "Done" column from the roles' records (counts, dates and resource names only, §6.1); F4's cleanup of `followups/` | Every §5 row has a date, or its "If none" skip noted; §6.5's record is noted as kept | — (after the roles of §2 finish stages A–F) |

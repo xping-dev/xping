@@ -366,9 +366,9 @@ Filled in by phase 2 against the first release: the hosts that §10's trace saw,
 
 Built on `feat/spec-057-gitlab-component` off `main`, one branch per phase (`phase/spec-057-gitlab-component/<n>-<name>`), each with a PR into the feature branch (AGENTS.md, Workflow).
 
-| Phase | Branch suffix | Covers | Checks | Depends on |
+| Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Component | `1-component` | §3–§10 in `docs/specs/followups/gitlab-component/`; the `release.yml` bundle step (§4.1); `verifying-releases.md`; the `followups/README.md` row | `shellcheck -s sh` on the extracted script and a YAML parse of every file, run locally and noted in the PR; the harness's bad-input and tamper cases run locally against a fixture archive (the provenance case needs phase 2); `release.yml`'s dry run still green | O1 decided |
-| 2. Publish | `2-publish` | The gitlab.com project created with §9.1's settings; §10 green against the first release that has the bundle file; §14 filled in; `1.0.0` released in the Catalog; the SHA handed to Spec 043's `pins.json` | §10 | 1; CLI `v2.0.0-alpha.1` released with the bundle file |
+| 1. Component | `1-component` | §3–§10 in `docs/specs/followups/gitlab-component/`; the `release.yml` bundle step (§4.1); `verifying-releases.md`; the `followups/README.md` row | `shellcheck -s sh` on the extracted script and a YAML parse of every file, run locally and noted in the PR; the harness's bad-input and tamper cases run locally against a fixture archive (the provenance case needs phase 2); `release.yml`'s dry run still green | — (O1 decided) |
+| 2. Publish | `2-publish` | The gitlab.com project created with §9.1's settings; §10 green against the first release that has the bundle file; §14 filled in; `1.0.0` released in the Catalog; the SHA handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.1` released with the bundle file) |
 
 Done when `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §10 is green in the gitlab.com project for the released SHA, and §14 has a result for every *(expected)*.

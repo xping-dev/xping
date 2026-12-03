@@ -435,7 +435,7 @@ Built on `feat/spec-040-record` off `main`, one branch per phase (`phase/spec-04
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Record | `1-record` | §3, §4 except §4.4, §5, §6, §7, §8, XPD056–XPD060, the shared stages, the docs. | All but the base-report tests. | Spec 008, Spec 023 (and `FU-006-0002`), Spec 024 phase 1, Spec 026 phase 2, Spec 038 phase 2 |
-| 2. Base reports | `2-base-reports` | §4.4. | The base-report tests. | 1, Spec 036 phase 2, Spec 037 |
+| 1. Record | `1-record` | §3, §4 except §4.4, §5, §6, §7, §8, XPD056–XPD060, the shared stages, the docs. | All but the base-report tests. | — (Spec 008, Spec 023 [and `FU-006-0002`], Spec 024 phase 1, Spec 026 phase 2, Spec 038 phase 2) |
+| 2. Base reports | `2-base-reports` | §4.4. | The base-report tests. | 1 (Spec 036 phase 2, Spec 037) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

@@ -1,6 +1,6 @@
 ---
 spec: "075"
-status: ready
+status: on-hold
 depends_on: ["004", "005", "007", "008", "011", "018", "019", "027", "038", "039", "046", "056", "057", "058", "061"]
 ---
 
@@ -411,10 +411,24 @@ When built, in the PR that changes the behaviour (AGENTS.md):
 
 Built on `feat/spec-075-offline-license-validation` off `main` for the OSS part; the private repository follows its own copy of the workflow.
 
-| Phase | Where | Covers | Tests from §15 | Depends on |
+| Phase | Branch suffix | Covers | Tests from §15 | Depends on |
 |---|---|---|---|---|
-| 1. Seam | this repository | §10, §11, §14 (codes, XPD098), exit code 5 declared, `Xping.App` split, `RuleCatalog` value, §18's "when built" OSS spec updates | this repository's | B1 decided; Specs 018, 019, 027, 038 built |
-| 2. Licensing | private | §5–§9, `Xping.Licensing`, the gate, `license verify`, the signing tool, the first key in the HSM | private, all but release | 1; §12.1 packages published |
-| 3. Release | private + wrappers | §12.2–§12.3, O1, Specs 056–058's `edition` input | release smoke test on four RIDs | 2; the first paid feature |
+| 1. Seam | `1-seam` | §10, §11, §14 (codes, XPD098), exit code 5 declared, `Xping.App` split, `RuleCatalog` value, §18's "when built" OSS spec updates | This repository's | — (B1 decided; Specs 018, 019, 027, 038 built) |
+
+Phases 2 and 3 are in the private repository, not phases here:
+
+- **2. Licensing** (private): §5–§9, `Xping.Licensing`, the gate, `license verify`, the signing tool, the first key in the HSM. Tests: the private ones, all but release. After phase 1 and §12.1's packages are published.
+- **3. Release** (private and the wrappers): §12.2–§12.3, O1, Specs 056–058's `edition` input. Tests: the release smoke test on four RIDs. After phase 2 and the first paid feature.
 
 Write `NoLicenseGivesTheOssFindingsByteForByte` first in phase 2: it is the property every customer relies on.
+
+## 20. Acceptance criteria
+
+This repository's part (phase 1). Phases 2 and 3 are checked in the private repository.
+
+- Every test of §15 for this repository passes.
+- No OSS assembly holds a licensing type, and `xping` composes no gate (`TheOssCompositionHasNoGate`).
+- XP500–XP999 is the paid range: the OSS catalog has no ID in it, and a paid ID in config is accepted with XPD098.
+- Exit code 5 is declared in `ExitCodes.cs` and `docs/reference/exit-codes.md`, and the sync test passes.
+- §18's "when built" changes to other specs are made.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

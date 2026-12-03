@@ -410,3 +410,7 @@ One phase on `feat/spec-034-json-text-reporters`. It starts when these are in `m
 - Spec 007 phases 1–3: the model and writer, the reader and `future-minor.json` (`AnUnknownRuleIsShownByItsTitle`), `IReporter` and the `--format` binding.
 - Nothing from Spec 019: the goldens build the model in C#.
 - Spec 027 phase 1 for XPD046 and `AnalyzeCommand`, or this spec adds XPD046 itself (§13) and Spec 027 wires `analyze`.
+
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. Reporters | `1-reporters` | §3–§10 and §13 | All of §12 | — (Spec 007 phases 1–3 in `main`; Spec 027 phase 1 or XPD046 here) |

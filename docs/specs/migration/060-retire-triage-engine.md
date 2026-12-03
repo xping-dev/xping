@@ -163,7 +163,7 @@ None that block. One for the record:
 
 Feature branch `feat/spec-060-retire-triage-engine` (the spec itself was written on a separate docs branch).
 
-| Phase | Branch | Content | Done when |
-|---|---|---|---|
-| 1. Engine | `phase/spec-060-retire-triage-engine/1-engine` | §3.1, §3.2, §3.4's `AddXpingLocalAnalysis`, §3.5's `.editorconfig`, Core statistics and Cli hosting test rows, §4.3. | Build, format and all tests green; no `Xping.Core.Triage` namespace. |
-| 2. Store | `phase/spec-060-retire-triage-engine/2-store` | §3.3, §3.4's factory, §3.5's Session and factory test rows, `StoredSessions`. | §5 in full. |
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Engine | `1-engine` | §3.1, §3.2, §3.4's `AddXpingLocalAnalysis`, §3.5's `.editorconfig`, Core statistics and Cli hosting test rows, §4.3. | Build, format and all tests green; no `Xping.Core.Triage` namespace. | — |
+| 2. Store | `2-store` | §3.3, §3.4's factory, §3.5's Session and factory test rows, `StoredSessions`. | §5 in full. | 1 |

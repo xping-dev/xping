@@ -520,11 +520,11 @@ Built on `feat/spec-072-tree-sitter-java` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests from §17 | Depends on |
 |---|---|---|---|---|
-| 1. Parser | `1-parser` | §4: the binding gate (spike results recorded in §4.1), packaging, the release smoke step on four RIDs (its Java checks arrive in phases 2 and 4, §4.2), `Parsing/`, XPD092; the router of §5.1 with no language registered. | Parsing; `ThePublishedOutputHoldsOnlyAllowedGrammars`. | Spec 003 built |
-| 2. Discovery and identity | `2-identity` | §5.1, §5.3–§5.4, §6–§8, §10.4–§10.5, §11.5: tests, names, fingerprints, inheritance, body, suppressions, disabled tests, scan, marker reader, writer, declared types; `JvmNames`, the importer's JVM rule; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1; Specs 012, 020, 033, 042 built |
-| 3. Assertions | `3-assertions` | §5.2, §9: tables (model moved to Core if needed), matching, helpers, site. | Tables; assertion goldens. | 2; Spec 013 built |
-| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; `samples/facts/java-weakened/`. | Their goldens; end to end. | 3; Specs 014–016 built |
-| 5. Around the analyzer | `5-integration` | §13, §14, §21's spec updates; `init`'s Java detection; reference docs. | Rerun and XP010 tests. | 2; Specs 043, 081, 086 built |
+| 1. Parser | `1-parser` | §4: the binding gate (spike results recorded in §4.1), packaging, the release smoke step on four RIDs (its Java checks arrive in phases 2 and 4, §4.2), `Parsing/`, XPD092; the router of §5.1 with no language registered. | Parsing; `ThePublishedOutputHoldsOnlyAllowedGrammars`. | — (Spec 003 built) |
+| 2. Discovery and identity | `2-identity` | §5.1, §5.3–§5.4, §6–§8, §10.4–§10.5, §11.5: tests, names, fingerprints, inheritance, body, suppressions, disabled tests, scan, marker reader, writer, declared types; `JvmNames`, the importer's JVM rule; captured reports. | Discovery, identity, writer and readers; Session and Evidence tests. | 1 (Specs 012, 020, 033, 042 built) |
+| 3. Assertions | `3-assertions` | §5.2, §9: tables (model moved to Core if needed), matching, helpers, site. | Tables; assertion goldens. | 2 (Spec 013 built) |
+| 4. Timeouts, skips, mocks | `4-facts` | §10.1–§10.3, §11.1–§11.4; `samples/facts/java-weakened/`. | Their goldens; end to end. | 3 (Specs 014–016 built) |
+| 5. Around the analyzer | `5-integration` | §13, §14, §21's spec updates; `init`'s Java detection; reference docs. | Rerun and XP010 tests. | 2 (Specs 043, 081, 086 built) |
 
 Phase 1 carries the risk: if the gate fails, the fallback replaces `TreeSitter.DotNet` before any Java code is written.
 
@@ -543,3 +543,12 @@ None now: Specs 002, 003, 011, 017, 018, 020, 033, 081 and 086 already point her
 - **Spec 086** §4.1, §7, §10: Maven, Gradle and JUnit Platform rows (§14).
 - **Spec 043** §5.3: a root `pom.xml` (`./mvnw -B verify` when `mvnw` exists, else `mvn -B verify`) or `build.gradle(.kts)` (`./gradlew test` when `gradlew` exists) is recognized as the test command, with `results` globs `**/target/surefire-reports/TEST-*.xml`, `**/target/failsafe-reports/TEST-*.xml`, `**/build/test-results/**/TEST-*.xml`; templates keep the toolchain comment.
 - **Spec 003** §12: the Java count-folding list; §9: `java-weakened`.
+
+## 22. Acceptance criteria
+
+- Every test of §17 passes. Batch mode gives XP001–XP004 on the Java twins end to end.
+- The release smoke step passes on all four RIDs, and the published output holds only allowed grammars.
+- Java run names match Surefire and Gradle (§7), and JUnit results join their source fingerprints.
+- The identity scan of 5 000 Java test files takes at most 5 s on 2 CPUs, cold process, and the C# scan's 10 s still holds in a mixed repository.
+- §21's changes to other specs are made; `ModuleBoundaryTests` is unchanged.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

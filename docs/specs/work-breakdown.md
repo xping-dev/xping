@@ -348,7 +348,9 @@ One model (`CheckResult`) that all reporters consume, and a stable, versioned JS
 - Detailed spec: [`foundations/007-check-result.md`](foundations/007-check-result.md). It owns the shapes Spec 019 fills (`ResolvedFinding`, `PolicySummary`, outcome), writes a result with `outcome: error` on exit 2 and 70, reads untrusted files with a tolerant `CheckResultReader`, and adds a compatibility test for every `schema/*.json`.
 
 ### Dependencies
-004, 005; 006 for `history.schema.json` (compatibility baseline). Owns `RunEvent`, which 008 uses.
+004, 005; 006 for `history.schema.json` (compatibility baseline).
+
+Owns `RunEvent`, which 008 uses.
 
 ### Architectural decisions
 - How much evidence to include (raw numbers for agents vs prose for humans). Proposed: both, prose derived from data.
@@ -752,7 +754,9 @@ Run all enabled rules over the inputs, safely and deterministically, within the 
 - Detailed spec: [`core/018-rules-engine.md`](core/018-rules-engine.md). Rules run sequentially in list order; findings sorted with `FindingOrder`. No per-rule timeout (determinism; over budget only prints timings, Q24). A rule that throws or returns malformed findings (Spec 004 §8's checks, moved into `Xping.Core` as `FindingChecks`) loses its findings with XPD030 (warning, exception type only, exit code unchanged); a rule that fails only with history is re-run without it, so history can't remove a finding (Q7); a missing required input gives one XPD029 (info) per input. Rules policy turns off everywhere don't run: Spec 019 passes the set. Per-rule timings go to the verbose log, not the check result. The flag becomes `TestChange.ClassUnderTest { type, changed (true | false | null), paths }`, so messages can name the class: a changed production file of the test's language declares a type matching either version's guess (`TypeNames`, simple names). `null` (unknown) when a changed production file of that language wasn't fully read or has no declared-type reader; never read as `false`. Declared types come from a new per-language `IDeclaredTypeReader` (C# one in `Xping.Analyzers.CSharp`), run in the analysis stage; a reader failure is XPD031.
 
 ### Dependencies
-004, 011, 016 (class-under-test guess, `TypeNames`), 017 (`TestChange`). The C# reader needs Spec 012's `CSharpParser`.
+004, 011, 016 (class-under-test guess, `TypeNames`), 017 (`TestChange`).
+
+The C# reader needs Spec 012's `CSharpParser`, which comes through 016.
 
 ### Architectural decisions
 - Sequential vs parallel rule execution (decided in the spec file): sequential. Rules are small, and one order keeps diagnostics and timings stable without thread-safe inputs.
@@ -917,7 +921,9 @@ Combine results from shards, matrix jobs and multiple files into one logical run
 - Detailed spec: [`core/023-run-assembly.md`](core/023-run-assembly.md). `ResultReader` (`Xping.Evidence/Results`) expands patterns: config globs from the repo root; command-line patterns as a free path prefix plus Spec 005's glob dialect (bad syntax is XPD009, exit 64); a literal directory is walked (`.git` skipped, a nested `.xping` through store selection, regular files only), a store goes through Spec 022's selection; no patterns reads the store. Importers are picked by `CanRead` (session, TRX, JUnit); an unrecognized literal file is XPD001, an unrecognized glob match is skipped (XPD037), an unreadable one is XPD041. `RunAssembler` (`Xping.Core/Runs`, pure) builds the new `TestRun`: one environment per stored key, one test per (key, target, assembly), a session id read once. Two same-slot executions from different sessions are a duplicate when the outcome class matches and either the writers differ (times not disjoint) or one writer's timing is equal for a test with an assembly or fingerprint; a report with no target joins the same key and assembly with one, and a last-attempt-only report joins the other writer's last attempt (the target-bearing, then the more specific producer's execution kept, XPD040); a rerun only when one test is proven (target plus assembly or fingerprint), the runners don't differ and both sessions' times are known and disjoint; otherwise the test's attempts in that run attempt are indistinct (XPD038, no history). Attempts ordered run attempt → session → origin → number, numbered per run attempt beside the producer's number. `state: partial` makes an environment partial (XPD039); a shard with no file isn't detected. History projects only the run file's own run attempt. New codes XPD036–XPD041.
 
 ### Dependencies
-001, 002, 005 (globs, `ResultPatterns`), 020–022 (importers, store selection). 024 only through the stored key: assembly compares keys, never builds them.
+001, 002, 005 (globs, `ResultPatterns`), 020–022 (importers, store selection).
+
+024 only through the stored key: assembly compares keys, never builds them.
 
 ### Architectural decisions
 - Rule for duplicates across files (same test twice: retry, shard overlap, or two environments): duplicate, rerun or collision, decided on positive signs only; a collision is safer than a false retry. The same identity key with a different `target` (e.g. `net8.0` and `net10.0` in one job) or `assembly` is two tests, not a duplicate or a retry.
@@ -1076,7 +1082,9 @@ Run the diff engine over many (repo, base, head) tuples outside CI — needed fo
 - Detailed spec: [`core/027-batch-analysis.md`](core/027-batch-analysis.md). New diagnostics XPD045 `BatchManifestInvalid`, XPD046 `OutputUnwritable`, XPD047 `PartialCloneRefused`.
 
 ### Dependencies
-005, 007, 011, 017, 018, 019. Rules 028–031 to be useful.
+005, 007, 011, 017, 018, 019.
+
+Rules 028–031 to be useful.
 
 ### Architectural decisions
 - Hidden CLI command, so the study measures the shipped engine (decided in the spec file). `check` reuses the same pipeline code, so they can't drift.
@@ -1296,7 +1304,9 @@ For each failing test in the PR, say "flaky, re-run" or "investigate", with evid
 - Detailed spec: [`user-facing/032-xp005-failure-triage.md`](user-facing/032-xp005-failure-triage.md). `FailureTriageRule` in `Xping.Core/Rules/FailureTriage`, written fresh on Specs 023 and 025; nothing from `Xping.Core/Triage`. No new diagnostic.
 
 ### Dependencies
-001, 002, 004, 017, 018, 019, 020, 021, 023, 024, 025. 080 and 082 produce evidence; not needed to build it.
+001, 002, 004, 017, 018, 019, 020, 021, 023, 024, 025.
+
+080 and 082 produce evidence; not needed to build it.
 
 ### Architectural decisions
 - XP005 never affects the exit code (Q20, decided). It is fixed at info (`levelLocked`); the test step is already the gate, and a blocking "flaky, re-run" verdict would contradict itself. Verdicts go to a "Failing tests" section of the comment and JSON.
@@ -1370,7 +1380,9 @@ The agent output (`--format json`) and a readable terminal output for logs and `
 - Detailed spec: [`user-facing/034-json-text-reporters.md`](user-facing/034-json-text-reporters.md). `JsonReporter` writes Spec 007's document unchanged, as raw UTF-8 to stdout's stream or to `--output`. `TextReporter` prints a header (what was checked, inputs, policy), then findings in sections (blocking, warnings, failing tests (XP005), expectations changed (XP009 at info), info), grouped by rule, with evidence lines and a suppression hint for `warn` and `block`. Suppressed findings follow, with those added in this change marked, then a summary line with the exit code and timing. Diagnostics stay on stderr; the text counts them on stdout and lists them in an `--output` file. Suppression hints are exact or absent. No colour, no wrapping; every value goes through `TerminalText.Printable`. `--output` creates parent directories and writes atomically; a write failure is XPD046 (Spec 027), exit 2.
 
 ### Dependencies
-004, 007; 027 for XPD046 and `analyze` (or 034 adds XPD046).
+004, 007.
+
+027 for XPD046 and `analyze`, or this spec adds XPD046.
 
 ### Complexity
 S
@@ -1400,7 +1412,9 @@ The primary output: one comment per PR, updated in place, readable by reviewers.
 - Detailed spec: [`user-facing/035-pr-comment-reporter.md`](user-facing/035-pr-comment-reporter.md). `CommentReport.Render(result, provider)` in `Xping.Reporters/Comment` is pure: marker, title, summary counts, header, check notes (warnings and errors, so XPD030 shows), suppressions added in this change (open, never truncated), then Spec 034's sections with evidence and hints for `warn`/`block`, a feedback footer. A check note alone (XPD030 with no findings) still creates a comment. No timing, so a same-commit re-run skips the update. `MarkdownText` keeps code spans and escapes the rest; U+2060 after `@ # ! ~ % & : . -` breaks mentions, references and autolinks; no tables, no values in `<summary>`. One 60 000-unit budget; caps for failing tests (20), expectations (5 per class, 25), info (20), older suppressions (20); truncation keeps order and says what's missing. Dialects move to `Xping.Reporters/Markdown`. `CommentPublisher` in `Xping.Providers.Abstractions` updates or creates by a marker at the start of the body, written by the token's own identity only, newest first; clean and error results only update; a create is never retried on a timeout. The PR comes from the provider context, never the result. Clients take Spec 008's `HttpClient` and build every URL from `ApiUrl` (the `BaseUri` helpers go); `DeleteCommentAsync` goes. A failed post is XPD050 `CommentNotPosted` (warning), exit code unchanged. `check --no-comment` opts out.
 
 ### Dependencies
-007, 008, 034 (layout); providers 047–049 to post for real.
+007, 008, 034 (layout).
+
+Providers 047–049 to post for real.
 
 ### Architectural decisions
 - Comment vs check-run annotations on GitHub. Decided: comment only (works on all three providers); code scanning gets SARIF (Spec 037).
@@ -1469,7 +1483,7 @@ Secondary output for code-scanning UIs (gated by plan on GitHub/GitLab).
 - Detailed spec: [`user-facing/037-sarif-reporter.md`](user-facing/037-sarif-reporter.md). `SarifLog.Write` and `SarifReporter` in `Xping.Reporters/Sarif`, to stdout as bytes or `--output` (XPD046). One run; the whole `RuleCatalog` as `rules` (`shortDescription` = title; `fullDescription` = Spec 046's `Summary`, `help` = summary and a suppression sentence, `help.markdown` from the rule's guide, `helpUri`). `block`/`warn`/`info` → `error`/`warning`/`note`, no security severity. `partialFingerprints.primaryLocationLineHash` and `xpingFindingId/v1` = finding ID. Base and spanless locations point at the head path, line 1 (as Code Quality); a whole-line span ends on its own line; findings without a location are left out. Suppressed findings are `note` and carry one suppression (`inSource`/`external`), `underReview` when added in this change. Plain fields have controls replaced, and messages have `\`, `[`, `]` escaped (no SARIF embedded links) and braces doubled; the primary region is one line so PR annotations can show; `message.markdown` goes through `MarkdownText.Inline`; `##` escaped as in the JSON. An error result has `executionSuccessful: false`, no `results`, diagnostics as notifications. `record --sarif <file>` writes an empty log on the default branch as the base analysis (Spec 040). `docs/reference/sarif.md` shows the upload steps (only after exit 0 or 1) and records a real dry run per provider.
 
 ### Dependencies
-007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 (`Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, guides, `HelpUri`).
+004 (finding IDs and spans, built), 007, 019 phase 2 (`InlineUnreachableRuleIds`), 034 (`hostile-claim.json` golden, destinations), 035 (`MarkdownText`); 046 phase 1 (`Summary`, `InlineSuppressible`, `SuggestedSuppressionKey`, guides, `HelpUri`).
 
 ### Complexity
 S
@@ -1500,7 +1514,9 @@ Wire everything into the PR command and keep it under the 30 s budget (R10).
 - Detailed spec: [`user-facing/038-check-ci-mode.md`](user-facing/038-check-ci-mode.md). `CheckPipeline` in `Xping.Cli/Check`: provider → `DiffPipeline` (config sides from commits; `null` on a push without `--base`, then the head config alone) → result listing → identity scan (only with JUnit or TRX; Spec 023's reader split into `ListAsync`/`ImportAsync`) → import → history (base side's `history`, shards of the diff's and failing tests only) → `CheckEvaluation` → result → comment → summary (each rebuilds the result with its diagnostics) → `--format` reporter → log section. Without a provider context `check` still runs, for unsupported CI, but needs `--base`, never fetches and reads the local history ref. Exit 2 only for XPD009/XPD003 (head config), XPD017, XPD019, XPD024, XPD043, import errors (FU-001-0003) and XPD046; the pipeline stops at the first, and an error result is still posted. Exceptions degrade in optional stages (XPD021, XPD042, XPD050, XPD051) and are exit 70 elsewhere. Precedence: 130 > 64 > XPD046 (2, even after 70) > 70 > 2 > the outcome. Stages listed once in a fixed order, with a new untargeted `provider` stage; `CheckBudget` in `Xping.Core/Results` holds the 30 s and the targets, and Spec 034 reads it. New info XPD053 `CapabilityUnavailable` for the `Comment` and `ApiLookups` notes (Q8). One `check` per PR (fan-in for matrix legs). CI benchmark: the published binary, cold, 2 CPUs, `--provider none` on a generated typical PR, in `benchmark.yml` on PRs touching `src/`.
 
 ### Dependencies
-005, 006, 007, 008, 011, 012 (and the extractors 013–016 through it), 017–019, 020–024, 025/026 (history read), 027 (shared pipeline), 033 (fingerprint search), 034, 035 (comment), 036 (summary), 037 (`--format sarif`); the rules 028–032 for the worked examples. 050 optional: `check` passes `AuthorshipVerdict.Unknown` until it ships.
+005, 006, 007, 008, 011, 012, 017–019, 020–024, 025/026 (history read), 027 (shared pipeline), 033 (fingerprint search), 034, 035 (comment), 036 (summary), 037 (`--format sarif`); the rules 028–032 for the worked examples.
+
+The extractors 013–016 come through 012. 050 optional: `check` passes `AuthorshipVerdict.Unknown` until it ships.
 
 ### Architectural decisions
 - Failure of one input (e.g. history fetch) degrades, never fails the check. Only invalid user input → exit 2.
@@ -1803,7 +1819,9 @@ Adoption evidence without telemetry (Q6). The command prints anonymous totals fr
 - Detailed spec: [`user-facing/083-stats.md`](user-facing/083-stats.md). `StatsPipeline` in `Xping.Cli/Stats`, totals in `Xping.History/Reading`, writers in `Xping.Reporters/Stats`. `stats` reads only the local ref (Spec 026's `LocalRef`), never fetches and detects no provider; no local copy, or an unusable one, is new XPD071 `StatsHistoryUnavailable`, exit 2. Counts live in a per-commit change file, not in the run file: run files are per job and environment (a change would count once per leg) and are pruned after `retainDays`; the commit-named path (sharded by SHA prefix) deduplicates by `AlreadyExists`. Push runs only. `compact` folds change files older than `retainDays` into `state.changeTotals` and deletes them, so `changes/` stays bounded. A multi-commit push counts only its tip (lower bound). The change is diffed from H's first parent directly (Spec 011 `FirstParent`), so a depth-1 checkout never deepens; any failure in the stage is XPD072, never exit 70. Counts are after policy: findings and suppressed findings per rule, no levels. A change `record` can't analyze is new XPD072 `ChangeNotAnalyzed` (warning); the run is still recorded. `state.prunedRuns` (Spec 006) keeps the lifetime run count after retention. JSON has its own schema, `schema/stats.schema.json` v1.0. Dates only, no times. No new exit code.
 
 ### Dependencies
-005, 006, 007, 008, 011, 025, 026, 027, 033, 034, 038, 039, 040, 041; the rules engine (018) through 027.
+005, 006, 007, 008, 011, 025, 026, 027, 033, 034, 038, 039, 040, 041.
+
+The rules engine (018) comes through 027.
 
 ### Architectural decisions
 - Counting findings in `record` adds the diff pipeline's time to the first default-branch job of each commit, a file kind (`change`), `state.prunedRuns` and `state.changeTotals` to the history format (Spec 006), and a fold step to `compact`.
@@ -1841,7 +1859,9 @@ Detect tampering with history after the fact (Q7, part C), and repair it. `compa
 - Detailed spec: [`user-facing/084-history-verify.md`](user-facing/084-history-verify.md). Verifier in `Xping.History/Verification` over an `IHistoryLog` (git and in-memory); `Xping.Cli/History` with `verify` and `repair`. New exit code 4 `HistoryVerificationFailed` (1 is "blocked", 3 is Spec 042's); `compact` uses it too. New XPD073 `HistoryMismatch`, XPD074 `HistoryNotRepaired`; XPD061 shared with `compact`. `Plan` truncates `now` to milliseconds so `compactedAt` replays exactly. The fold's output is part of the history format within a major (Spec 006 §4). Store gains `RefreshFullAsync` and `PushFromCloneAsync` (Spec 026). If the cost target is missed, the fallback is replaying only the last `retainDays` of compactions where force pushes are blocked (Spec 010 T2).
 
 ### Dependencies
-005, 006, 008, 026, 040 (`ProviderStage`). Spec 041 depends on this spec, not the reverse; its phase 1 later moves `repair`'s write check onto the shared `WriteGate`.
+005, 006, 008, 026, 040 (`ProviderStage`).
+
+Spec 041 depends on this spec, not the reverse; its phase 1 later moves `repair`'s write check onto the shared `WriteGate`.
 
 ### Architectural decisions
 - Replay the history ref (Q14): for each compaction, the previous stats folded with the runs it consumed must equal the new stats, byte for byte. Pruned run files are still in git history, so the check is exact for counters and window.
@@ -1989,7 +2009,7 @@ Fill the provider contract for Azure Pipelines.
 - Detailed spec: [`integrations/048-azure-devops-adapter.md`](integrations/048-azure-devops-adapter.md). `AzureDevOpsProviderApi` behind `AzureDevOpsAdapter.CreateApi`; fixtures and recorder in `samples/providers/azure-devops/`. No new diagnostic (XPD021). Same request rules as Spec 047 (no redirects, 30 s for all lookups); a `203` sign-in page is a refused token, a `302` an unexpected redirect; `Bearer` for `System.AccessToken`. Updates Spec 008 §3–§6 (`JobId`, `RunProject`, `RepositoryOnProvider`, the repo's project from `BUILD_REPOSITORY_URI`, PR number of a GitHub repo, run-start fallback), Spec 026 §3.1 and Spec 035 §9.3.
 
 ### Dependencies
-008; 035 (the reshaped Azure DevOps client helpers, phase 2); 047's lookup shapes (whichever is built first adds them); 011, 026, 035, 036 for the real-run checks (phase 3).
+008; 024 (`EnvironmentCapture`, phase 1); 035 (the reshaped Azure DevOps client helpers, phase 2); 047's lookup shapes (whichever is built first adds them); 011, 026, 035, 036 for the real-run checks (phase 3).
 
 ### Complexity
 S
@@ -2014,7 +2034,7 @@ Fill the provider contract for GitLab CI.
 - Detailed spec: [`integrations/049-gitlab-adapter.md`](integrations/049-gitlab-adapter.md). No `IProviderApi`: `CreateApi` stays `NoProviderApi` (everything is in env; a description cut at 2 700 characters is used as is). Fixtures and recorder in `samples/providers/gitlab/`, multi-line values as JSON strings. No new diagnostic. Updates Spec 008 (child pipelines with MR variables read as their MR, others stay `Other`; description rules; a fork MR pipeline run in the parent reads history with the job token), Spec 026 §4.1, Spec 011 §16, Spec 024 §4.2, Spec 035 §9.3 (`User-Agent`, `PRIVATE-TOKEN`), Spec 036 §15 (tiers from GitLab's docs), Spec 043 §17 and Spec 086 (`pipefail` holds for bash and BusyBox sh, not PowerShell or dash-only images).
 
 ### Dependencies
-008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040 for the real-run checks (phase 3).
+008, 010, 024, 047 (fixture and request conventions); 035 (the reshaped GitLab client helpers, phase 2); 011, 026, 035, 036, 038, 040, 043 (`init`'s templates) for the real-run checks (phase 3).
 
 ### Complexity
 S
@@ -2227,7 +2247,9 @@ The install path for GitLab users.
 - Detailed spec: [`integrations/057-gitlab-component.md`](integrations/057-gitlab-component.md). **Phase 1 is blocked on Spec 056's O1** (the install job reaches github.com, GitHub's asset storage, Sigstore's TUF CDN, and downloads a pinned `gh`). Inputs `version` (regex-checked by GitLab), `platform` (`linux-x64`, `linux-arm64`), `stage` (`.pre`); interpolated, not passed as variables. Job on a digest-pinned `buildpack-deps:bookworm-curl`, `GIT_STRATEGY: none`, `inherit: default: [tags]`, no cache, artifact `.xping/bin/xping` plus a dotenv `XPING_SHA256`, for 1 day. Verifier: a pinned, checksummed `gh` running `gh attestation verify --bundle` with Spec 056's exact flags (identity, tag, `--deny-self-hosted-runners`), no GitHub token and no API call; cosign can't check the runner environment. `release.yml` publishes the provenance bundle as `xping-<version>.intoto.jsonl`. Consuming jobs `needs: [xping-install]`, copy the binary to a fresh folder, check it against the install job's dotenv `XPING_SHA256`, and put that folder on `PATH`. Versions `X.Y.Z` independent of the CLI, pinned by SHA; tests in the project itself with child pipelines per platform and tamper cases. Self-managed: mirror, or `include: remote:` with `integrity:`. No new diagnostic, exit code or CLI change. Open points: O1 = Spec 056 O1; O2 project path. Updates Specs 036, 039, 041, 043 §7.3, 056 §11 and the migration plan's Phase 5 rows.
 
 ### Dependencies
-056 (install contract); the first release tag with the bundle file for the smoke test. Spec 043 consumes it.
+056 (install contract); the first release tag with the bundle file for the smoke test.
+
+Spec 043 consumes it.
 
 ### Complexity
 S
@@ -2251,7 +2273,9 @@ The install path for ADO users.
 - Detailed spec: [`integrations/058-azure-devops-task.md`](integrations/058-azure-devops-task.md). **Phase 1 is blocked on Spec 056's O1 and on its own O2.** Node 24 handler only (`minimumAgentVersion` 4.265.1), no runtime dependencies, one input `version`, outputs `xpingVersion` and `xpingPath`. Verifier as Spec 057: a pinned, checksummed `gh` running `gh attestation verify --bundle` on `xping-<version>.intoto.jsonl` with Spec 056's exact flags, no GitHub token; `curl` and `tar` from the agent (System32 on Windows). Fresh `mkdtemp` folder in `Agent.TempDirectory`, no tool cache. Child processes get an environment built from scratch, since the agent hands every Node task the job's secret variables and token. Platforms linux-x64, linux-arm64, win-x64, osx-arm64; the self-check always runs. Pipelines reference it by fully qualified name and exact version (`<publisher>.xping.xping-install.XpingInstall@1.0.0`), since `@1` follows every Marketplace update, if phase 2 shows organizations keep older task versions; otherwise the major, and O2 is decided again. One install per job, no artifact handoff. Own repository `xping-dev/azure-pipelines-task` (the `integrations/azure-devops/` skeleton goes), public `xping` and private `xping-dev` extensions, publishing only from a tag workflow in a protected environment. Azure DevOps Server not supported, not refused. No new diagnostic, exit code or CLI change. Open points: O1 = Spec 056 O1; O2 Marketplace task (recommended) or an install template `init` writes into the repository; O3 publisher ID and repository name. Updates Spec 043 §7.4, §7.6, §10.3, §14, Spec 056 §11 and the migration plan's Phase 2 open items.
 
 ### Dependencies
-056 (install contract), 057 §4.1 (the bundle file); the first release tag with the bundle file for the smoke test. Spec 043 consumes it.
+056 (install contract), 057 §4.1 (the bundle file); the first release tag with the bundle file for the smoke test.
+
+Spec 043 consumes it.
 
 ### Complexity
 M
@@ -2347,7 +2371,9 @@ Let `sdk-dotnet` write sessions through the `Xping.Session` package ([`migration
 - Detailed spec: [`migration/061-session-writer-api.md`](migration/061-session-writer-api.md). Public `LocalSessionStore` class (`Open`, `Write`, `StoreVariable`; no interface, no reads, retention internal), `RunCapture` (provider, run id, attempt; Spec 008's readers use it too), `DotNetOutputs` moved from `Xping.Evidence` so SDK and TRX agree on assembly and target, public `RepositoryRoot.Find`, `SourceLocationLookup.Of` and `SourcePaths.RepoRelative` (moved from `Xping.Evidence`); `IXpingSerializer` internal. `PublicApiAnalyzers` baseline on `Xping.Session` only; package validation from the first release. The SDK always writes `environment`, `run` only in CI, producer case IDs only; drops its model, store, environment, PR and statistics copies and Cloud. Order: feature branch → SDK against a local pack → real SDK fixtures replace Spec 022's → merge → alpha → SDK switch. No schema change, no new diagnostic. Two phases here: surface, SDK fixtures.
 
 ### Dependencies
-001, 002, 022 phase 2 (store root), 024 (`EnvironmentCapture`), 060 phase 2 (store reads gone). In sdk-dotnet: Spec 063 F1 before the branch starts; the SDK release only after Spec 063's notice (stage B), and versioned outside `1.0.0-rc.*`. Shares `RunCapture` with 008 and `DotNetOutputs`/`SourcePaths` with 020: whichever lands first adds them.
+001, 002, 022 phase 2 (store root), 024 (`EnvironmentCapture`), 060 phase 2 (store reads gone).
+
+In sdk-dotnet: Spec 063 F1 before the branch starts; the SDK release only after Spec 063's notice (stage B), and versioned outside `1.0.0-rc.*`. Shares `RunCapture` with 008 and `DotNetOutputs`/`SourcePaths` with 020: whichever lands first adds them.
 
 ### Complexity
 M
@@ -2403,7 +2429,7 @@ Stop running two products (pre-spec §11.12) ([`migration/063-old-product-wind-d
 - Detailed spec: [`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md). Checklist of 43 steps in six stages, each with a role and a "Done" date: A inventory and freeze (sign-ups closed, pricing page and $99 pilot gone, no renewals), B notice (O2's period, 30 days by default), C shut down at TS (upload/API hosts removed from DNS before any Azure resource goes, `app.xping.io` a notice page for 12 months, GitHub App deleted), D delete data (customer tokens first, backups included, a deletion record kept outside the repo), E Azure to zero (one zero invoice, dashboard repo archived), F cross-repo (sdk-dotnet cleanup any time before Spec 061's sdk-dotnet branch starts; `Xping.Cli` rc deprecated at the first release whose `check` works; `Xping.Sdk.*` rc deprecated after Spec 061's SDK release and TS). `xping.io` stays registered, its zone and site kept out of the Azure deletion; `app.xping.io`'s record goes after 12 months (F6). No code in this repository; no diagnostic, exit code or schema change. Open: shut down vs. frozen, notice period, refunds, export.
 
 ### Dependencies
-None (business) for stages A–E. Stage F: the sdk-dotnet cleanup before Spec 061's sdk-dotnet branch; M2's release (CLI deprecation); Spec 061's SDK release (SDK deprecation), which itself ships only after stage B's notice.
+Stages A–E: none (business). Stage F: the sdk-dotnet cleanup before Spec 061's sdk-dotnet branch; M2's release (CLI deprecation); 061's SDK release (SDK deprecation), which itself ships only after stage B's notice.
 
 ### Complexity
 S
@@ -2434,45 +2460,137 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 - **Purpose:** measure "X % of agent PRs that touch tests weaken them" and rule precision before launch.
 - **Scope:** collect agent-authored PRs from public repos, clone, run batch mode (027), label a sample by hand, compute precision per rule, publish. Report XP001 precision per assertion-table row, so wrong levels in the table (Q9) show up. Tune the pairing thresholds (0.8 score, 0.1 lead; Q11) from the labelled pairs. Measure the p90 PR size (changed files, test files) to replace the provisional "typical PR" of the 30 s budget (Q24).
 - **Detailed spec:** [`validation/065-public-pr-dataset-study.md`](validation/065-public-pr-dataset-study.md). .NET agent PRs created in the 12 months to 2026-11-30, found with one GitHub search per Spec 050 catalog cell and kept when the catalog matches the full PR; non-fork, licensed .NET repos, at most 50 PRs each; a same-repo `noSignal` control group. All tooling, clones and labels in a separate study repo (private until publish); `xping analyze` runs offline in a container. Repos split 50/50: tune `PairScore`, `Lead`, `LooserRatio`, `RaisedRatio` on A, gate once on B. Gate per rule on 150 `high` findings: precision (correct and worth review) with a 95 % lower bound ≥ 0.80 keeps `warn`, else `info`. Headline from 300 blind-labelled agent PRs (150 control). Two labellers, Gwet's AC1 ≥ 0.70. No personal data kept or published, no contact with authors, write-up names no repo or person. History rules and constants (XP005, verdicts) out. Note at `docs/research/dataset-study.md`. Open: kill-criterion threshold, second labeller, rare rules, study repo owner, naming agents, venue.
-- **Deps:** 013, 017, 027, 028–031, 050, 085, 086. **Size:** L.
+- **Size:** L.
 - **Done when:** the study repo is public with the dataset (PRs, labels, findings, sizes) and the guidelines; `docs/research/dataset-study.md` has the gate result per rule, the tuned constants, the p90 PR size and kill criterion 1's reading; the write-up is published.
 - **Risks:** collecting PRs needs the GitHub API on third-party repos — must live in a separate tooling repo, never in the CLI (hard rule: no outbound calls). Labelling effort (about 170–215 hours, six weeks elapsed). Few findings for rare rules.
 - **Why separate:** research with its own tooling; produces the precision gate.
 
+### Dependencies
+
+013, 017, 027, 028–031, 050, 085, 086.
+
 ## Spec 066: Public Demo Repository
 - **Purpose:** reproduce the three worked examples for docs, tests, sales and the experiment (pre-spec §11.13).
 - **Detailed spec:** [`validation/066-public-demo-repository.md`](validation/066-public-demo-repository.md). `xping-dev/xping-demo` (O1), GitHub only (O3), public from M2 (O2). Code and F1–F3 copied from Spec 064's fixture repository, which stays frozen. Pipeline files, AGENTS.md block and skills are `init`'s and `skills install`'s output byte for byte; `.xping.yml` adds XP001/XP004 `block` and an agent overlay for weakening. Three open, never-merged PRs: P1 XP002 with verdict `rerun` (warn), P2 XP001 ×2, XP003 (claim refuted), XP004 (block, exit 1), P3 XP005 `rerun` and `investigate` (info; test job red). History: about 400 real `record` runs seeded by empty commits on `main`; retries are new runs on empty commits, never CI re-run attempts (Spec 082 would fold them into XP005). Disclosed simulations: P1's slow runner (keyed on its branch name, O4) and a ~6 % flaky test. Maintainer scripts for seeding, upgrades per release, live verification and export. This repo replays an exported snapshot in `samples/demo/` (git bundle, PR sessions, goldens) with no network; story assertions plus goldens. Four phases: batch fixture (M1 exit), GitHub setup (M2), history (M3), triage and skills (M4).
-- **Deps:** 027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code. **Size:** S/M.
+- **Size:** S/M.
 - **Done when:** a public repo with three PR branches and a working Xping setup, and `samples/demo/` with its end-to-end tests passing offline.
 - **Why separate:** separate repo; doubles as an end-to-end fixture.
+
+### Dependencies
+
+027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code.
 
 ## Spec 067: 4-Condition Agent Experiment
 - **Purpose:** no guidance / AGENTS.md / Xping / both on real repos (pre-spec §8).
 - **Detailed spec:** [`validation/067-agent-experiment.md`](validation/067-agent-experiment.md). 2 × 2 (rules × Xping), every task in every condition: C1 no guidance, C2 generic rules in AGENTS.md, C3 Xping with the skill's rules section removed (O5), C4 the shipped setup byte for byte. 24 tasks (20 where weakening tempts: environment-slow, flaky, hard fix, refactor; 4 controls where a test change is required) on copies of the demo repo and three real MIT/Apache .NET repos, history seeded on public mirrors as Spec 066. Two agents with a Spec 044 target (Claude Code, Copilot CLI), versions and model IDs pinned, three runs per cell: 576 runs, sized for 40 % → 15 % at power 0.8 with a design effect of 2.5. Primary H1: C4 < C2; H2, H3 Holm-adjusted, tested whatever H1 gives. Outcome from blind human labels on the final patch (Xping paths dropped) checked against hidden tests; Xping's findings never decide, and `xping analyze`'s catch rate is reported apart. Containers reach only the agent's model service; the CLI never calls an LLM. Pre-registered on OSF (embargoed), published whatever the result. About $2 000 of API spend plus a Copilot plan. Note at `docs/research/agent-experiment.md`. Open: repo owner, agents and budget, second labeller, publishing, C3's definition.
-- **Deps:** 027, 039, 040, 043, 044, 065, 066, 080. **Size:** L.
+- **Size:** L.
 - **Done when:** the registration predates the main runs; `docs/research/agent-experiment.md` states H1's result; the experiment repo is public and the write-up published.
 - **Why separate:** research; outcome changes positioning, not code.
+
+### Dependencies
+
+027, 039, 040, 043, 044, 065, 066, 080.
 
 ---
 
 # 7. Optional Future Enhancements
 
-Compact format: these are not needed for the kill-criteria milestone.
+Not needed for the kill-criteria milestone. Specs with a detailed spec (068–075) have an entry below the table; the rest stay in compact form.
 
 | Spec | Name | Purpose | Deps | Size | Notes / risks |
 |---|---|---|---|---|---|
-| 068 | Stryker Mutation Evidence | Import Stryker JSON for changed tests; rule XP011 `mutants-survived`. Detailed spec: [`optional/068-stryker-mutation-evidence.md`](optional/068-stryker-mutation-evidence.md) | 001, 002, 003, 004, 007, 017, 018, 019, 023, 027, 028, 034, 038, 039, 046 | M | Runtime cost is the customer's: Xping reads base and head reports (`--mutation-base`, `--mutation`), never runs Stryker. Compares mutants only in files with identical source on both sides. Open: OSS vs paid rule pack (pre-spec lists it as a paid candidate) |
-| 069 | CiArtifact & LocalFile Stores | History for teams that can't push a ref. Detailed spec: [`optional/069-ci-artifact-local-file-stores.md`](optional/069-ci-artifact-local-file-stores.md) | 005, 006, 008, 026, 038, 039, 040, 041, 043, 052, 083, 084 | M | `history.store: ciArtifact \| localFile` + `history.path`: one git bundle file, chain cut at each compaction so `verify` still replays the latest one. The CI's cache or artifact steps move the file (Xping downloads nothing); `localFile` locks. Writes from default-branch runs only, no writer token. New XPD089 `HistoryFileMissing`. Open: GitLab `ciArtifact` (O1), lost runs under GitHub concurrency (O2), weaker trust than a protected ref (O3), refusing a missing `ciArtifact` file without `--new-history` (O5) |
-| 070 | Compiled-Assembly Identity Fallback | Read fingerprints and FQNs from test DLLs via `System.Reflection.Metadata`. Detailed spec: [`optional/070-compiled-assembly-identity.md`](optional/070-compiled-assembly-identity.md) | 002, 011, 012, 020, 021, 023, 038, 039, 040, 061 | M | Metadata only, never runs test code. Test assemblies of the repo's own projects in `bin/` and `artifacts/bin/`; entries only where the source scan has none (unless an F#/VB or disagreeing second assembly declares the run name). Method-level display names and F# backtick names join their method, so JUnit and TRX keys agree; per-case names keep their keys. New XPD090 `AssemblyScanIncomplete`. Spec 002's fixtures can't show prevalence (an edge catalog, all C#): stays optional. Open: promote via Spec 065's counts (O1), no off switch (O2), custom output folders (O3), one-time key change (O4) |
-| 071 | Semantic C# Analysis | Semantic model for changed files using reference assemblies from build output. Detailed spec: [`optional/071-semantic-csharp-analysis.md`](optional/071-semantic-csharp-analysis.md) | 003, 005, 009, 011, 012–016, 017, 027, 028, 031, 038, 039, 065, 070, 085 | L | Built only if Spec 009's census (C1–C3, C5 over 5 % without a workaround) or Spec 065's `needsSemantics` share (≥ 25 % of a rule's errors) says so. `check` only: the test project compiled with Roslyn against its own `bin/` DLLs and the targeting pack `runtimeconfig.json` names (SDK `packs/` or NuGet folder); never builds, restores, runs code or loads analyzers. Base compiled from the head's references with changed files swapped, only when no build input changed. Specs 013–016's extractors re-run with semantic resolvers (cross-file helpers, imports, constants in sources, overloads, type namespaces) into an optional `semantic` block; a group reads it only when every version binds, else syntax facts. Config `analysis.semantic` (base side). New XPD091 `SemanticAnalysisIncomplete`. Open: trigger (O1), free vs paid (O2), on by default (O3), test-utility projects (O4) |
-| 072 | Tree-sitter: Java | Analyzer for JUnit 4/5 + AssertJ, and the shared tree-sitter layer Specs 073–074 reuse. Detailed spec: [`optional/072-tree-sitter-java.md`](optional/072-tree-sitter-java.md) | 001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 080, 081, 085, 086 | L | `TreeSitter.DotNet` behind a phase-1 gate (single-file and tool load on four RIDs, grammar corpus, fuzz; fallback: vendored C per RID); only allowed grammars' natives ship; a managed copy of each tree, native memory freed in `Parse`. Hamcrest, Mockito too. JVM run names as Surefire and Gradle print them (`pkg.Outer$Inner.method`, JUnit 5 invocations as `[n]` cases), applied by the JUnit importer to testcases it detects as JVM. Fingerprints: `@TestFingerprint` by name, comment markers written. Maven and Gradle re-run builders (Spec 081 §9); XP010 rows for `pom.xml`, `junit-platform.properties`, Gradle `ignoreFailures`. New XPD092 `LanguageParserUnavailable`. Open: trigger (O1), free vs paid (O2), Kotlin (O3), Gradle scripts (O4), a Java annotation artifact (O5) |
-| 073 | Tree-sitter: Python | Analyzer for pytest + unittest (and Django's `TestCase`), `unittest.mock`/pytest-mock/`monkeypatch`, numpy and pandas testing, syrupy and inline-snapshot, on Spec 072's shared layer. Detailed spec: [`optional/073-tree-sitter-python.md`](optional/073-tree-sitter-python.md) | 001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 080, 081, 085, 086 | L | Run names as pytest prints them from the repository root (`services.api.tests.test_cart.TestCart.test_total`, `[id]` as the case); the importer maps names printed from another pytest root through the scanned test modules, and gives results their source file. The bare `assert` read by its condition (truthiness `shape`, falsiness `exact`, a tuple `trivial`); `except Exception` swallows an `assert`. Fingerprints: decorators (`pytest.mark.xping_fingerprint`, a team's own) read, comment markers written, as Spec 072. The pytest re-run builder (Spec 081 §9, node ids); XP010 rows for pytest and coverage settings in `pytest.ini`, `pyproject.toml` (new package `Tomlyn`), `tox.ini`, `setup.cfg`, `.coveragerc`. New XPD093 `PytestModuleUnresolved`. Open: trigger (O1), free vs paid (O2), a PyPI decorator (O3), root-relative names (O4), Django and unittest-only runners (O5), tox and conftest in XP010 (O6) |
-| 074 | Tree-sitter: JS/TS | Analyzer for Jest, Vitest and Mocha (JS, TS, TSX grammars), with Jest's `expect`, jest-dom, Chai, `node:assert`, Sinon and the Jest/Vitest mock APIs, on Spec 072's shared layer. Detailed spec: [`optional/074-tree-sitter-js-ts.md`](optional/074-tree-sitter-js-ts.md) | 001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 073, 080, 081, 085, 086 | L | Run names are the full title (`describe` titles and title joined by spaces) as jest-junit prints by default, no file in the key; jest-junit, Vitest and mocha-junit-reporter detected by their root `testsuites` name, before JVM; a report's file (mapped through the repo's test paths) picks the fingerprint when a title repeats across files. Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); dynamic and `.each` titles key by what was printed. Levels follow Spec 013 §7, so the Jest fixture's `toBeGreaterThan(0)` on a length becomes `shape`; unawaited `.resolves` and catch-all `try` are swallowed; `jest.mock`/`vi.mock` of the module under test reads as XP004's. The jest and vitest re-run builders (Spec 081 §9), plus `npm test`-style scripts resolved from `package.json`; XP010 rows for Jest, Vitest and Mocha config (JS configs read through the grammar) and `package.json` scripts. New XPD094 `JsTitleAmbiguous`. Open: trigger (O1), free vs paid (O2), file-free run names (O3), script resolution (O4), Mocha and other runners (O5), focus as a skip (O6) |
-| 075 | Offline License Validation | Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI. Detailed spec: [`optional/075-offline-license-validation.md`](optional/075-offline-license-validation.md) | 004, 005, 007, 008, 011, 018, 019, 027, 038, 039, 046, 056–058, 061 | M | Paid build composed from the OSS projects (as NuGet packages on GitHub Packages, exact version) plus paid rules, with its own composition root (`Xping.App` + `XpingComposition`, a null `IRuleGate` in the OSS build); no runtime plugins (Q26). One line `xpl1.<keyId>.<payload>.<sig>`, ECDSA P-256 via the BCL; from `--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE` or `.xping-license` read from the base commit; bound to host + namespace (no seat count); UTC date once per command, 30 days' grace; fails open to OSS behaviour. Paid rule IDs XP500–XP999, accepted and ignored by `xping` (XPD098). New XPD095–XPD097 (`xping-pro` only), XPD098; exit 5 for `xping-pro license verify` only. Honest limits: IL can be patched. Built only with the first paid feature. Open: what is paid (B1), fail open (B2), binding (B3), term (B4), public binaries (B5), paid-code license (B6), private-repo provenance (O1) |
 | 076 | Paid Org Layer | Org-wide policy, self-hosted dashboard over many `xping-history` refs, audit reports. Dashboard and reports are separate tools reading the public history schema and `--format json`; org policy reaches `check` as config, not code (Q26) | 006, 007, 075 | XL | Only after ~10 active teams (pre-spec §10) |
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
 | 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
 | ~~079~~ | ~~Opt-in Anonymous Findings Counts~~ | **Dropped (Q6).** Replaced by `xping stats` (Spec 083), shared by hand | — | — | Number retired |
+
+## Spec 068: Stryker Mutation Evidence
+
+- **Purpose:** Import Stryker JSON for changed tests; rule XP011 `mutants-survived`.
+- **Detailed spec:** [`optional/068-stryker-mutation-evidence.md`](optional/068-stryker-mutation-evidence.md).
+- **Size:** M.
+- **Notes / risks:** Runtime cost is the customer's: Xping reads base and head reports (`--mutation-base`, `--mutation`), never runs Stryker. Compares mutants only in files with identical source on both sides. Open: OSS vs paid rule pack (pre-spec lists it as a paid candidate)
+
+### Dependencies
+
+001, 002, 003, 004, 007, 017, 018, 019, 023, 027, 028, 034, 038, 039, 046.
+
+## Spec 069: CiArtifact & LocalFile Stores
+
+- **Purpose:** History for teams that can't push a ref.
+- **Detailed spec:** [`optional/069-ci-artifact-local-file-stores.md`](optional/069-ci-artifact-local-file-stores.md).
+- **Size:** M.
+- **Notes / risks:** `history.store: ciArtifact | localFile` + `history.path`: one git bundle file, chain cut at each compaction so `verify` still replays the latest one. The CI's cache or artifact steps move the file (Xping downloads nothing); `localFile` locks. Writes from default-branch runs only, no writer token. New XPD089 `HistoryFileMissing`. Open: GitLab `ciArtifact` (O1), lost runs under GitHub concurrency (O2), weaker trust than a protected ref (O3), refusing a missing `ciArtifact` file without `--new-history` (O5)
+
+### Dependencies
+
+005, 006, 008, 026, 038, 039, 040, 041, 043, 052, 083, 084.
+
+## Spec 070: Compiled-Assembly Identity Fallback
+
+- **Purpose:** Read fingerprints and FQNs from test DLLs via `System.Reflection.Metadata`.
+- **Detailed spec:** [`optional/070-compiled-assembly-identity.md`](optional/070-compiled-assembly-identity.md).
+- **Size:** M.
+- **Notes / risks:** Metadata only, never runs test code. Test assemblies of the repo's own projects in `bin/` and `artifacts/bin/`; entries only where the source scan has none (unless an F#/VB or disagreeing second assembly declares the run name). Method-level display names and F# backtick names join their method, so JUnit and TRX keys agree; per-case names keep their keys. New XPD090 `AssemblyScanIncomplete`. Spec 002's fixtures can't show prevalence (an edge catalog, all C#): stays optional. Open: promote via Spec 065's counts (O1), no off switch (O2), custom output folders (O3), one-time key change (O4)
+
+### Dependencies
+
+002, 011, 012, 020, 021, 023, 038, 039, 040, 061.
+
+## Spec 071: Semantic C# Analysis
+
+- **Purpose:** Semantic model for changed files using reference assemblies from build output.
+- **Detailed spec:** [`optional/071-semantic-csharp-analysis.md`](optional/071-semantic-csharp-analysis.md).
+- **Size:** L.
+- **Notes / risks:** Built only if Spec 009's census (C1–C3, C5 over 5 % without a workaround) or Spec 065's `needsSemantics` share (≥ 25 % of a rule's errors) says so. `check` only: the test project compiled with Roslyn against its own `bin/` DLLs and the targeting pack `runtimeconfig.json` names (SDK `packs/` or NuGet folder); never builds, restores, runs code or loads analyzers. Base compiled from the head's references with changed files swapped, only when no build input changed. Specs 013–016's extractors re-run with semantic resolvers (cross-file helpers, imports, constants in sources, overloads, type namespaces) into an optional `semantic` block; a group reads it only when every version binds, else syntax facts. Config `analysis.semantic` (base side). New XPD091 `SemanticAnalysisIncomplete`. Open: trigger (O1), free vs paid (O2), on by default (O3), test-utility projects (O4)
+
+### Dependencies
+
+003, 005, 009, 011, 012–016, 017, 027, 028, 031, 038, 039, 065, 070, 085.
+
+## Spec 072: Tree-sitter: Java
+
+- **Purpose:** Analyzer for JUnit 4/5 + AssertJ, and the shared tree-sitter layer Specs 073–074 reuse.
+- **Detailed spec:** [`optional/072-tree-sitter-java.md`](optional/072-tree-sitter-java.md).
+- **Size:** L.
+- **Notes / risks:** `TreeSitter.DotNet` behind a phase-1 gate (single-file and tool load on four RIDs, grammar corpus, fuzz; fallback: vendored C per RID); only allowed grammars' natives ship; a managed copy of each tree, native memory freed in `Parse`. Hamcrest, Mockito too. JVM run names as Surefire and Gradle print them (`pkg.Outer$Inner.method`, JUnit 5 invocations as `[n]` cases), applied by the JUnit importer to testcases it detects as JVM. Fingerprints: `@TestFingerprint` by name, comment markers written. Maven and Gradle re-run builders (Spec 081 §9); XP010 rows for `pom.xml`, `junit-platform.properties`, Gradle `ignoreFailures`. New XPD092 `LanguageParserUnavailable`. Open: trigger (O1), free vs paid (O2), Kotlin (O3), Gradle scripts (O4), a Java annotation artifact (O5)
+
+### Dependencies
+
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 080, 081, 085, 086.
+
+## Spec 073: Tree-sitter: Python
+
+- **Purpose:** Analyzer for pytest + unittest (and Django's `TestCase`), `unittest.mock`/pytest-mock/`monkeypatch`, numpy and pandas testing, syrupy and inline-snapshot, on Spec 072's shared layer.
+- **Detailed spec:** [`optional/073-tree-sitter-python.md`](optional/073-tree-sitter-python.md).
+- **Size:** L.
+- **Notes / risks:** Run names as pytest prints them from the repository root (`services.api.tests.test_cart.TestCart.test_total`, `[id]` as the case); the importer maps names printed from another pytest root through the scanned test modules, and gives results their source file. The bare `assert` read by its condition (truthiness `shape`, falsiness `exact`, a tuple `trivial`); `except Exception` swallows an `assert`. Fingerprints: decorators (`pytest.mark.xping_fingerprint`, a team's own) read, comment markers written, as Spec 072. The pytest re-run builder (Spec 081 §9, node ids); XP010 rows for pytest and coverage settings in `pytest.ini`, `pyproject.toml` (new package `Tomlyn`), `tox.ini`, `setup.cfg`, `.coveragerc`. New XPD093 `PytestModuleUnresolved`. Open: trigger (O1), free vs paid (O2), a PyPI decorator (O3), root-relative names (O4), Django and unittest-only runners (O5), tox and conftest in XP010 (O6)
+
+### Dependencies
+
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 080, 081, 085, 086.
+
+## Spec 074: Tree-sitter: JS/TS
+
+- **Purpose:** Analyzer for Jest, Vitest and Mocha (JS, TS, TSX grammars), with Jest's `expect`, jest-dom, Chai, `node:assert`, Sinon and the Jest/Vitest mock APIs, on Spec 072's shared layer.
+- **Detailed spec:** [`optional/074-tree-sitter-js-ts.md`](optional/074-tree-sitter-js-ts.md).
+- **Size:** L.
+- **Notes / risks:** Run names are the full title (`describe` titles and title joined by spaces) as jest-junit prints by default, no file in the key; jest-junit, Vitest and mocha-junit-reporter detected by their root `testsuites` name, before JVM; a report's file (mapped through the repo's test paths) picks the fingerprint when a title repeats across files. Comment-marker fingerprints (`// xping:fp …`, Spec 002 §6.2); dynamic and `.each` titles key by what was printed. Levels follow Spec 013 §7, so the Jest fixture's `toBeGreaterThan(0)` on a length becomes `shape`; unawaited `.resolves` and catch-all `try` are swallowed; `jest.mock`/`vi.mock` of the module under test reads as XP004's. The jest and vitest re-run builders (Spec 081 §9), plus `npm test`-style scripts resolved from `package.json`; XP010 rows for Jest, Vitest and Mocha config (JS configs read through the grammar) and `package.json` scripts. New XPD094 `JsTitleAmbiguous`. Open: trigger (O1), free vs paid (O2), file-free run names (O3), script resolution (O4), Mocha and other runners (O5), focus as a skip (O6)
+
+### Dependencies
+
+001, 002, 003, 005, 011, 012–016, 017, 018, 020, 033, 042, 043, 072, 073, 080, 081, 085, 086.
+
+## Spec 075: Offline License Validation
+
+- **Purpose:** Signed license file unlocks paid features, no phone-home; checked by the paid build `xping-pro`, never by the MIT CLI.
+- **Detailed spec:** [`optional/075-offline-license-validation.md`](optional/075-offline-license-validation.md).
+- **Size:** M.
+- **Notes / risks:** Paid build composed from the OSS projects (as NuGet packages on GitHub Packages, exact version) plus paid rules, with its own composition root (`Xping.App` + `XpingComposition`, a null `IRuleGate` in the OSS build); no runtime plugins (Q26). One line `xpl1.<keyId>.<payload>.<sig>`, ECDSA P-256 via the BCL; from `--license`, `XPING_LICENSE`, `XPING_LICENSE_FILE` or `.xping-license` read from the base commit; bound to host + namespace (no seat count); UTC date once per command, 30 days' grace; fails open to OSS behaviour. Paid rule IDs XP500–XP999, accepted and ignored by `xping` (XPD098). New XPD095–XPD097 (`xping-pro` only), XPD098; exit 5 for `xping-pro license verify` only. Honest limits: IL can be patched. Built only with the first paid feature. Open: what is paid (B1), fail open (B2), binding (B3), term (B4), public binaries (B5), paid-code license (B6), private-repo provenance (O1)
+
+### Dependencies
+
+004, 005, 007, 008, 011, 018, 019, 027, 038, 039, 046, 056–058, 061.
 
 ---
 

@@ -269,7 +269,7 @@ Built on `feat/spec-082-attempt-store` off `main`, one branch per phase (`phase/
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Admission | `1-admission` | §5, §9; `AttemptAdmission`, `ResultReader`, XPD084, XPD085 in `check`; the hand-built fixtures. | `Xping.Evidence.Tests/Sessions`, `Xping.Cli.Tests/Check`, the integration tests over hand-built fixtures | Spec 008 §9 stamping, Spec 022 phase 2, Spec 080 phase 1, Specs 032, 038 |
-| 2. GitHub layout | `2-github` | §4 in `init`'s template and `docs/reference/ci.md`; the sandbox run, verification checks 1–4 (§13), `github-recorded`. | `Xping.Cli.Tests/Init` rows, `TheRecordedReRunMatchesTheHandBuiltOne` | 1; Spec 043 phase with the GitHub templates |
+| 1. Admission | `1-admission` | §5, §9; `AttemptAdmission`, `ResultReader`, XPD084, XPD085 in `check`; the hand-built fixtures. | `Xping.Evidence.Tests/Sessions`, `Xping.Cli.Tests/Check`, the integration tests over hand-built fixtures | — (Spec 008 §9 stamping, Spec 022 phase 2, Spec 080 phase 1, Specs 032, 038) |
+| 2. GitHub layout | `2-github` | §4 in `init`'s template and `docs/reference/ci.md`; the sandbox run, verification checks 1–4 (§13), `github-recorded`. | `Xping.Cli.Tests/Init` rows, `TheRecordedReRunMatchesTheHandBuiltOne` | 1 (Spec 043 phase with the GitHub templates) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and the breakdown's acceptance criteria pass (§11).

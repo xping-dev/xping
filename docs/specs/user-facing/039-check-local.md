@@ -372,4 +372,6 @@ No new package or exit code.
 
 One phase on `feat/spec-039-check-local` off `main` (AGENTS.md, Workflow). It starts when Spec 038 phases 1–3 and Spec 011 phase 3 (local mode) are in `main`.
 
-Covers §3–§10 and §13; tests: all of §12. Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. Local mode | `1-check-local` | §3–§10 and §13 | All of §12; `dotnet build` clean, `dotnet test` and `dotnet format --verify-no-changes` pass | — (Spec 038 phases 1–3 and Spec 011 phase 3 in `main`) |

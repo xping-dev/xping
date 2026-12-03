@@ -389,8 +389,8 @@ Built on `feat/spec-033-fingerprint-integrity` off `main`, one branch per phase 
 
 | Phase | Branch suffix | Covers | Tests from §11 | Depends on |
 |---|---|---|---|---|
-| 1. Rules | `1-rules` | §2, §3, §5–§9: the three rules, `FingerprintValues`, `IFingerprintSearch.Find`'s token, `InMemoryFingerprintSearch`; the XP008 `CheckRules` line and regenerated goldens; §10.1, §10.2. | Judged, XP006, XP007, XP008, finding, prefetch; the harness. | Spec 028 phase 1 (facts builder); Spec 017 phase 1; Spec 018 phases 1–2. |
-| 2. Search | `2-search` | §4: `IFingerprintMarkerReader`, `CSharpFingerprintMarkerReader`, `GitFingerprintSearch`, `FingerprintSearches` in the CLI; the XP006 and XP007 `CheckRules` lines; §10.3. | Search, reader. | 1; Spec 011 phase 2 (`GitRunner`); Spec 012 phase 1 (`Discover`); Spec 027 phase 1 (`CheckEvaluation`). |
-| 3. Batch fixtures | `3-batch` | §10.4. | The batch goldens. | 2; Spec 027 phase 1; Specs 012, 014, 017 phase 2 built. |
+| 1. Rules | `1-rules` | §2, §3, §5–§9: the three rules, `FingerprintValues`, `IFingerprintSearch.Find`'s token, `InMemoryFingerprintSearch`; the XP008 `CheckRules` line and regenerated goldens; §10.1, §10.2. | Judged, XP006, XP007, XP008, finding, prefetch; the harness. | — (Spec 028 phase 1 [facts builder]; Spec 017 phase 1; Spec 018 phases 1–2) |
+| 2. Search | `2-search` | §4: `IFingerprintMarkerReader`, `CSharpFingerprintMarkerReader`, `GitFingerprintSearch`, `FingerprintSearches` in the CLI; the XP006 and XP007 `CheckRules` lines; §10.3. | Search, reader. | 1 (Spec 011 phase 2 [`GitRunner`]; Spec 012 phase 1 [`Discover`]; Spec 027 phase 1 [`CheckEvaluation`]) |
+| 3. Batch fixtures | `3-batch` | §10.4. | The batch goldens. | 2 (Spec 027 phase 1; Specs 012, 014, 017 phase 2 built) |
 
 Phase 1 runs on hand-written facts and an in-memory search. Review §5.1's kept/introduced split and §6.2's duplicate fix as closely as the code: they decide what can gate.

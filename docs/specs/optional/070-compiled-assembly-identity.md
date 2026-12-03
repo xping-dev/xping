@@ -357,7 +357,16 @@ Built on `feat/spec-070-compiled-assembly-identity` off `main`, one branch per p
 
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
-| 1. Reader | `1-reader` | §4, §5, §10: `Xping.Analyzers.DotNet`, the `AssemblyScan` records, fixtures of §11 with their captured reports; §4.4's expected assembly names confirmed; §10's measurement recorded. | `Xping.Analyzers.DotNet.Tests`. | Specs 011, 012 built (the equality test runs Spec 012's scan). |
-| 2. Joins | `2-joins` | §6–§9: `IdentitySources.Merge`, `FindMethod` and display entries, `ResultName` fields, `ResultIdentities` steps, `ResultStage`, XPD090; the spec updates of §16; reference docs. | Core, Session, Evidence and CLI tests. | 1; Specs 020, 021, 038–040 built. |
+| 1. Reader | `1-reader` | §4, §5, §10: `Xping.Analyzers.DotNet`, the `AssemblyScan` records, fixtures of §11 with their captured reports; §4.4's expected assembly names confirmed; §10's measurement recorded. | `Xping.Analyzers.DotNet.Tests`. | — (Specs 011, 012 built [the equality test runs Spec 012's scan]) |
+| 2. Joins | `2-joins` | §6–§9: `IdentitySources.Merge`, `FindMethod` and display entries, `ResultName` fields, `ResultIdentities` steps, `ResultStage`, XPD090; the spec updates of §16; reference docs. | Core, Session, Evidence and CLI tests. | 1 (Specs 020, 021, 038–040 built) |
 
 Phase 1 carries the most risk: the equality test proves the assembly scan names every Spec 002 fixture exactly as the source scan does. Write it first, before the inheritance edge cases.
+
+## 19. Acceptance criteria
+
+- Every test of §12 passes, the equality test included: the assembly scan names every Spec 002 fixture exactly as the source scan does.
+- Assemblies are read metadata-only: no `Assembly.Load`, no test code runs.
+- The source scan wins wherever it has an entry, and anything ambiguous gives no entry (§6).
+- §10's measurement is recorded: under 1 s for 20 000 tests, or the profile and fix recorded in §10.
+- §16's changes to other specs are made.
+- `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.

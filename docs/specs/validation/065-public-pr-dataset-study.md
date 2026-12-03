@@ -1,6 +1,6 @@
 ---
 spec: "065"
-status: ready
+status: on-hold
 depends_on: ["013", "017", "027", "028", "029", "030", "031", "050", "085", "086"]
 ---
 
@@ -420,3 +420,11 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 - **O4. Study repo owner.** Recommended: the `xping-dev` organization, private until §11.3. The alternative is a personal account, keeping the dataset apart from the product's name.
 - **O5. Name agents in the write-up?** Recommended: yes, per agent where it has at least 50 blind PRs, with intervals and without ranking language. The alternative pools all agents.
 - **O6. Venue and review of the write-up.** Recommended: xping.io, open access, after the Owner reads it; an optional preprint later.
+
+## 18. Implementation phases
+
+The study itself (§3–§10) runs in the study repo, done by the Owner, and needs no branch here. Work in this repository is built on `feat/spec-065-public-pr-dataset-study`, with one branch for the phase (`phase/spec-065-public-pr-dataset-study/1-note`) and a PR into the feature branch (AGENTS.md, Workflow).
+
+| Phase | Branch suffix | Covers | Done when | Depends on |
+|---|---|---|---|---|
+| 1. Note | `1-note` | §11.1's note at `docs/research/dataset-study.md`; §11.2's flagged rows, libraries and patterns as `backlog.yml` entries | §12 holds in full | — (after the Owner finishes §4–§10 in the study repo) |

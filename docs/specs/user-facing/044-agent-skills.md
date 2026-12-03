@@ -333,4 +333,6 @@ Module rule: all in `Xping.Cli`. The JSON major comes from `CheckResultSchema.Cu
 
 One phase on `feat/spec-044-agent-skills` off `main` (AGENTS.md, Workflow). It starts when these are in `main`: Spec 043 (the shared file writer, `ComparePlan` and the AGENTS.md template), Spec 007 (the check-result schema), Spec 039 (`check --agent`), Spec 042 (`fingerprint add <file>`) and Spec 080 (`capture`, and `.xping/capture/` as a local source), since the skill tells agents to run each. Milestone M4. Spec 043 reaches `main` only after its phase 3, which waits for Spec 010 §11; so does this spec. Writing `skill.md` and `targets.json` needs neither and can be drafted earlier.
 
-Covers §3–§11; tests: all of §12. Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
+| Phase | Branch suffix | Covers | Tests | Depends on |
+|---|---|---|---|---|
+| 1. Skills | `1-skills` | §3–§11 | All of §12; `dotnet build` clean, `dotnet test` and `dotnet format --verify-no-changes` pass | — (Specs 043, 007, 039, 042 and 080 in `main`) |

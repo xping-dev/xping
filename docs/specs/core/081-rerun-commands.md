@@ -393,7 +393,7 @@ Built on `feat/spec-081-rerun-commands` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Planner | `1-planner` | §3–§8, §11; goldens; the schema description. | `Xping.Core.Tests` | Spec 005 (in `main`) |
-| 2. Captures | `2-captures` | The `xunit-v3/` sample and the recorded runs (§13); confirms every *(expected)* in §4–§6 with real runs, correcting this spec and the goldens in the same PR. | `Xping.Cli.IntegrationTests` | 1; Spec 020 phase 1 (xUnit JUnit), Spec 021 phase 2 (MTP TRX) |
+| 1. Planner | `1-planner` | §3–§8, §11; goldens; the schema description. | `Xping.Core.Tests` | — (Spec 005 [in `main`]) |
+| 2. Captures | `2-captures` | The `xunit-v3/` sample and the recorded runs (§13); confirms every *(expected)* in §4–§6 with real runs, correcting this spec and the goldens in the same PR. | `Xping.Cli.IntegrationTests` | 1 (Spec 020 phase 1 [xUnit JUnit], Spec 021 phase 2 [MTP TRX]) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
