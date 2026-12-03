@@ -306,4 +306,54 @@ public sealed class RawDiffTests
         Assert.Throws<FormatException>(() => RawDiffParser.Parse(Raw(Header("100644", "100644", BlobA, BlobC, "R100"), "only-one")));
         Assert.Empty(RawDiffParser.Parse([]));
     }
+
+    [Fact]
+    public void OnlyUntrackedTestsAreAddedAndNeverAsRenames()
+    {
+        ChangePlan tracked = Plan(Raw(Header("100644", "000000", BlobA, Zero, "D"), "tests/OldTests.cs"));
+        RawPath[] untracked =
+        [
+            RawPath.FromText("tests/NewTests.cs"),
+            RawPath.FromText("src/Scratch.cs"),
+            RawPath.FromText("notes.txt"),
+            RawPath.FromBytes([.. "tests/Bad"u8, 0xFF, .. "Tests.cs"u8]),
+            RawPath.FromText("tests/../EscapeTests.cs"),
+        ];
+
+        ChangePlan plan = ChangePlanner.AddUntracked(tracked, untracked, Options, Zero.Length);
+
+        Assert.Equal(
+            [("tests/NewTests.cs", FileChangeStatus.Added), ("tests/OldTests.cs", FileChangeStatus.Deleted)],
+            plan.Files.Select(f => (f.Path, f.Status)));
+        PlannedFile added = plan.Files[0];
+        Assert.Equal((FileRole.Test, (string?)null, Zero), (added.Role, added.OldBlobId, added.NewBlobId));
+        Assert.True(added.NewFromWorkingTree);
+        Assert.Empty(plan.UnusablePaths);
+    }
+
+    [Fact]
+    public void AnUntrackedTestAtADeletedPathIsModified()
+    {
+        ChangePlan tracked = Plan(Raw(Header("100644", "000000", BlobA, Zero, "D"), "tests/ATests.cs"));
+
+        PlannedFile file = Assert.Single(ChangePlanner.AddUntracked(tracked, [RawPath.FromText("tests/ATests.cs")], Options, Zero.Length).Files);
+
+        Assert.Equal((FileChangeStatus.Modified, BlobA, Zero), (file.Status, file.OldBlobId, file.NewBlobId));
+    }
+
+    [Fact]
+    public void AHeadReadAsAbsentLeavesTheBaseSide()
+    {
+        ChangePlan plan = Plan(Raw(
+            Header("100644", "100644", BlobA, Zero, "M"), "tests/ATests.cs",
+            Header("100644", "100644", BlobA, Zero, "R090"), "tests/OldTests.cs", "tests/NewTests.cs",
+            Header("000000", "100644", Zero, Zero, "A"), "tests/AddedTests.cs"));
+
+        PlannedFile modified = ChangePlanner.WithoutHead(plan.Files.Single(f => f.Path == "tests/ATests.cs"))!;
+        PlannedFile renamed = ChangePlanner.WithoutHead(plan.Files.Single(f => f.Path == "tests/NewTests.cs"))!;
+
+        Assert.Equal((FileChangeStatus.Deleted, (string?)null), (modified.Status, modified.NewBlobId));
+        Assert.Equal(("tests/OldTests.cs", (string?)null, FileChangeStatus.Deleted), (renamed.Path, renamed.OldPath, renamed.Status));
+        Assert.Null(ChangePlanner.WithoutHead(plan.Files.Single(f => f.Path == "tests/AddedTests.cs")));
+    }
 }

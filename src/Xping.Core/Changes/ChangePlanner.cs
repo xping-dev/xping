@@ -74,6 +74,79 @@ public static class ChangePlanner
     }
 
     /// <summary>
+    /// Adds <c>WorkingTree</c> mode's untracked files (§5): only those whose role is
+    /// <see cref="FileRole.Test"/>, each <see cref="FileChangeStatus.Added"/> with its head read from
+    /// disk, never paired with a deleted file as a rename. An untracked test at a path the diff lists
+    /// as deleted (<c>git rm --cached</c>) is still on disk, so that file becomes
+    /// <see cref="FileChangeStatus.Modified"/> rather than appearing twice. Paths that can't be a repo
+    /// path are skipped without XPD022: their role can't be known, and untracked files only count
+    /// as tests.
+    /// </summary>
+    /// <param name="plan">The plan of the tracked changes.</param>
+    /// <param name="untracked">The paths <c>git ls-files --others --exclude-standard</c> lists.</param>
+    /// <param name="options">The base side's classification options.</param>
+    /// <param name="hashLength">The repo's object id length in hex digits (40, or 64 for SHA-256).</param>
+    /// <returns>The plan with the untracked tests, by path.</returns>
+    public static ChangePlan AddUntracked(ChangePlan plan, IEnumerable<RawPath> untracked, ClassificationOptions options, int hashLength)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(untracked);
+        ArgumentNullException.ThrowIfNull(options);
+
+        string zero = new('0', hashLength);
+        List<PlannedFile> files = [.. plan.Files];
+        foreach (RawPath raw in untracked)
+        {
+            if (raw.Text is not { } path || !RepoPaths.IsRepoRelative(path))
+                continue;
+            if (FileClassifier.Classify(path, options) != FileRole.Test)
+                continue;
+
+            int existing = files.FindIndex(f => string.Equals(f.Path, path, StringComparison.Ordinal));
+            if (existing < 0)
+            {
+                files.Add(Planned(path, null, FileChangeStatus.Added, options, null, zero));
+            }
+            else if (files[existing] is { Status: FileChangeStatus.Deleted } deleted)
+            {
+                files[existing] = Planned(path, null, FileChangeStatus.Modified, options, deleted.OldBlobId, zero) with
+                {
+                    Role = deleted.Role,
+                };
+            }
+        }
+
+        files.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
+        return plan with { Files = files };
+    }
+
+    /// <summary>
+    /// The file with its head side read as absent (§5: a symlink on disk, or a file gone since the
+    /// diff ran): a modified file becomes <see cref="FileChangeStatus.Deleted"/>, a renamed one a
+    /// deletion at its old path, and an added one is dropped.
+    /// </summary>
+    /// <param name="file">A planned file with a head side.</param>
+    /// <returns>The file without its head side, or null when nothing is left.</returns>
+    public static PlannedFile? WithoutHead(PlannedFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.Status switch
+        {
+            FileChangeStatus.Modified => file with { Status = FileChangeStatus.Deleted, NewBlobId = null },
+            FileChangeStatus.Renamed => file with
+            {
+                Path = file.OldPath!,
+                OldPath = null,
+                Status = FileChangeStatus.Deleted,
+                Language = FileClassifier.LanguageOf(file.OldPath!),
+                NewBlobId = null,
+            },
+            FileChangeStatus.Added => null,
+            _ => file,
+        };
+    }
+
+    /// <summary>
     /// Builds the changed file from its loaded sides (§7.2, §7.4). In <c>WorkingTree</c> mode a
     /// modified file whose head is unchanged is stat-dirty and dropped: its decoded text equals the
     /// base side's, or its working-tree blob id equals the base blob id (§5).
