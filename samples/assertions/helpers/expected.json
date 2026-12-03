@@ -1,0 +1,695 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.PartialRefundSplitsTheAmount",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "40",
+            "literal": true
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 44
+          },
+          "text": "Assert.Equal(40.00m, refund.Amount)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Balance",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "60",
+            "literal": true
+          },
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 46
+          },
+          "text": "Assert.Equal(60.00m, invoice.Balance)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.DefaultParameter",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.ExtensionMethodHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 39
+          },
+          "text": "Assert.True(refund.Amount \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.ParamsHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022VAT\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 46
+          },
+          "text": "Assert.Contains(\u0022VAT\u0022, invoice.Taxes)"
+        },
+        {
+          "matcher": "xunit:Assert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022EU\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 45
+          },
+          "text": "Assert.Contains(\u0022EU\u0022, invoice.Taxes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.TwoCallSites",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "first.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 49,
+            "column": 9,
+            "endLine": 49,
+            "endColumn": 38
+          },
+          "text": "Assert.True(first.Amount \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "second.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 39
+          },
+          "text": "Assert.True(second.Amount \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.NestedHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "span": {
+            "line": 57,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 58,
+            "column": 9,
+            "endLine": 58,
+            "endColumn": 39
+          },
+          "text": "Assert.True(refund.Amount \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.OverloadedHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "span": {
+            "line": 65,
+            "column": 9,
+            "endLine": 65,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.HelperWithoutAssertions",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "refund",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 72,
+            "column": 9,
+            "endLine": 72,
+            "endColumn": 31
+          },
+          "text": "Assert.NotNull(refund)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.CrossFileHelperNames",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "span": {
+            "line": 79,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "100",
+            "literal": true
+          },
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 80,
+            "endColumn": 45
+          },
+          "text": "Assert.Equal(100.00m, refund.Amount)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "refund.IsValid",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 81,
+            "column": 9,
+            "endLine": 81,
+            "endColumn": 36
+          },
+          "text": "Assert.True(refund.IsValid)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "Ledger.Entries",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 82,
+            "column": 9,
+            "endLine": 82,
+            "endColumn": 46
+          },
+          "text": "Assert.Equal(1, Ledger.Entries.Count)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "refund.Validated",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 83,
+            "column": 9,
+            "endLine": 83,
+            "endColumn": 38
+          },
+          "text": "Assert.True(refund.Validated)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.PartialRefundSplitsTheAmount",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "40",
+            "literal": true
+          },
+          "site": {
+            "viaHelper": "AssertRefund"
+          },
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 44
+          },
+          "text": "Assert.Equal(amount, refund.Amount)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Balance",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "60",
+            "literal": true
+          },
+          "site": {
+            "viaHelper": "AssertRefund"
+          },
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 47
+          },
+          "text": "Assert.Equal(balance, invoice.Balance)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "site": {
+            "viaHelper": "AssertRefund"
+          },
+          "span": {
+            "line": 88,
+            "column": 9,
+            "endLine": 88,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.DefaultParameter",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "site": {
+            "viaHelper": "AssertState"
+          },
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 93,
+            "endColumn": 42
+          },
+          "text": "Assert.Equal(state, refund.State)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.ExtensionMethodHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "refund.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "site": {
+            "viaHelper": "MustBePositive"
+          },
+          "span": {
+            "line": 118,
+            "column": 62,
+            "endLine": 118,
+            "endColumn": 92
+          },
+          "text": "Assert.True(refund.Amount \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.ParamsHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Subset",
+          "level": "bounded",
+          "expected": {
+            "fingerprint": "new HashSet \u003C string \u003E ( invoice . Taxes )"
+          },
+          "site": {
+            "viaHelper": "AssertContainsAll"
+          },
+          "span": {
+            "line": 98,
+            "column": 9,
+            "endLine": 98,
+            "endColumn": 79
+          },
+          "text": "Assert.Subset(new HashSet\u003Cstring\u003E(actual), new HashSet\u003Cstring\u003E(taxes))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.TwoCallSites",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "first.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "site": {
+            "viaHelper": "AssertPositive"
+          },
+          "span": {
+            "line": 101,
+            "column": 58,
+            "endLine": 101,
+            "endColumn": 88
+          },
+          "text": "Assert.True(refund.Amount \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "second.Amount",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "site": {
+            "viaHelper": "AssertPositive"
+          },
+          "span": {
+            "line": 101,
+            "column": 58,
+            "endLine": 101,
+            "endColumn": 88
+          },
+          "text": "Assert.True(refund.Amount \u003E 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.NestedHelper",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "refund.State",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "RefundState . Settled"
+          },
+          "site": {
+            "viaHelper": "AssertSettledAndPositive"
+          },
+          "span": {
+            "line": 105,
+            "column": 9,
+            "endLine": 105,
+            "endColumn": 56
+          },
+          "text": "Assert.Equal(RefundState.Settled, refund.State)"
+        }
+      ],
+      "helperCalls": [
+        {
+          "name": "AssertPositive",
+          "span": {
+            "line": 106,
+            "column": 9,
+            "endLine": 106,
+            "endColumn": 31
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.OverloadedHelper",
+      "helperCalls": [
+        {
+          "name": "AssertSettled",
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 30
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.HelperWithoutAssertions",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "refund",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 70,
+            "column": 9,
+            "endLine": 70,
+            "endColumn": 31
+          },
+          "text": "Assert.NotNull(refund)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.RefundServiceTests.CrossFileHelperNames",
+      "helperCalls": [
+        {
+          "name": "AssertRefundSettled",
+          "span": {
+            "line": 77,
+            "column": 9,
+            "endLine": 77,
+            "endColumn": 36
+          }
+        },
+        {
+          "name": "VerifyAsync",
+          "span": {
+            "line": 78,
+            "column": 15,
+            "endLine": 78,
+            "endColumn": 34
+          }
+        },
+        {
+          "name": "ShouldBeValid",
+          "span": {
+            "line": 79,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 31
+          }
+        }
+      ]
+    }
+  ]
+}

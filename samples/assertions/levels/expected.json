@@ -1,0 +1,641 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.LevelTests.ExactChecksBecomeNegative",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 44
+          },
+          "text": "Assert.Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.Same",
+          "level": "exact",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Invoices . Last"
+          },
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 44
+          },
+          "text": "Assert.Same(Invoices.Last, invoice)"
+        },
+        {
+          "matcher": "xunit:Assert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022VAT\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 46
+          },
+          "text": "Assert.Contains(\u0022VAT\u0022, invoice.Taxes)"
+        },
+        {
+          "matcher": "xunit:Assert.Matches",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 51
+          },
+          "text": "Assert.Matches(\u0022^INV-\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "xunit:Assert.InRange",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 29
+            },
+            {
+              "role": "upperBound",
+              "value": 31
+            }
+          ],
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 54
+          },
+          "text": "Assert.InRange(invoice.Total, 29.00m, 31.00m)"
+        },
+        {
+          "matcher": "xunit:Assert.IsType",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 44
+          },
+          "text": "Assert.IsType\u003CPaidInvoice\u003E(invoice)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.ASpecificExceptionBecomesAnyException",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Throws",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 72
+          },
+          "text": "Assert.Throws\u003CInvalidOperationException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "xunit:Assert.ThrowsAny",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "ArgumentException"
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 68
+          },
+          "text": "Assert.ThrowsAny\u003CArgumentException\u003E(() =\u003E invoice.Pay(-1m))"
+        },
+        {
+          "matcher": "xunit:Assert.Throws",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Refund(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 75
+          },
+          "text": "Assert.Throws\u003CInvalidOperationException\u003E(() =\u003E invoice.Refund(0m))"
+        },
+        {
+          "matcher": "xunit:Assert.Throws",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Void()",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 71
+          },
+          "text": "Assert.Throws\u003CInvalidOperationException\u003E(() =\u003E invoice.Void())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.NotEmptySpellingsAgree",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.NotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 39
+          },
+          "text": "Assert.NotEmpty(invoice.Lines)"
+        },
+        {
+          "matcher": "xunit:Assert.NotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 39
+          },
+          "text": "Assert.NotEmpty(invoice.Taxes)"
+        },
+        {
+          "matcher": "xunit:Assert.NotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 38
+          },
+          "text": "Assert.NotEmpty(invoice.Tags)"
+        },
+        {
+          "matcher": "xunit:Assert.NotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 41
+          },
+          "text": "Assert.NotEmpty(invoice.Credits)"
+        },
+        {
+          "matcher": "xunit:Assert.NotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 39
+          },
+          "text": "Assert.NotEmpty(invoice.Notes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.RealLowerBoundsStay",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 47,
+            "column": 9,
+            "endLine": 47,
+            "endColumn": 45
+          },
+          "text": "Assert.True(invoice.Lines.Count \u003E 1)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 48,
+            "column": 9,
+            "endLine": 48,
+            "endColumn": 46
+          },
+          "text": "Assert.True(invoice.Lines.Count \u003E= 2)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.LevelTests.ExactChecksBecomeNegative",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.NotEqual",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 43
+          },
+          "text": "Assert.NotEqual(0m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.NotSame",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Invoices . First"
+          },
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 48
+          },
+          "text": "Assert.NotSame(Invoices.First, invoice)"
+        },
+        {
+          "matcher": "xunit:Assert.DoesNotContain",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022GST\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 52
+          },
+          "text": "Assert.DoesNotContain(\u0022GST\u0022, invoice.Taxes)"
+        },
+        {
+          "matcher": "xunit:Assert.DoesNotMatch",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^TMP-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 56
+          },
+          "text": "Assert.DoesNotMatch(\u0022^TMP-\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "xunit:Assert.NotInRange",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 49
+          },
+          "text": "Assert.NotInRange(invoice.Total, 0m, 1m)"
+        },
+        {
+          "matcher": "xunit:Assert.IsNotType",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 48
+          },
+          "text": "Assert.IsNotType\u003CDraftInvoice\u003E(invoice)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.ASpecificExceptionBecomesAnyException",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.ThrowsAny",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 59
+          },
+          "text": "Assert.ThrowsAny\u003CException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "xunit:Assert.ThrowsAny",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "System . Exception"
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 67
+          },
+          "text": "Assert.ThrowsAny\u003CSystem.Exception\u003E(() =\u003E invoice.Pay(-1m))"
+        },
+        {
+          "matcher": "xunit:Assert.Throws",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Refund(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "global :: System . Exception"
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 74
+          },
+          "text": "Assert.Throws\u003Cglobal::System.Exception\u003E(() =\u003E invoice.Refund(0m))"
+        },
+        {
+          "matcher": "xunit:Assert.Throws(type)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Void()",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 63
+          },
+          "text": "Assert.Throws(typeof(Exception), () =\u003E invoice.Void())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.NotEmptySpellingsAgree",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 45
+          },
+          "text": "Assert.True(invoice.Lines.Count \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 47
+          },
+          "text": "Assert.True(invoice.Taxes.Length \u003E= 1)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Tags",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 40
+          },
+          "text": "Assert.True(invoice.Tags.Any())"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 50
+          },
+          "text": "Assert.True(invoice.Credits.Count() != 0)"
+        },
+        {
+          "matcher": "xunit:Assert.False",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 48
+          },
+          "text": "Assert.False(invoice.Notes.Length == 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.LevelTests.RealLowerBoundsStay",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 47,
+            "column": 9,
+            "endLine": 47,
+            "endColumn": 45
+          },
+          "text": "Assert.True(invoice.Lines.Count \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "trivial",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 48,
+            "column": 9,
+            "endLine": 48,
+            "endColumn": 46
+          },
+          "text": "Assert.True(invoice.Lines.Count \u003E= 0)"
+        }
+      ]
+    }
+  ]
+}

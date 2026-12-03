@@ -1,0 +1,25 @@
+{
+  "library": "fakeiteasy",
+  "versions": ["7", "8"],
+  "when": { "always": true },
+  "entryPoints": [{ "callTo": "A.CallTo" }, { "callTo": "A.CallToSet" }],
+  "exceptions": ["ExpectationException"],
+  "rows": [
+    { "member": "MustHaveHappened", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "MustHaveHappened", "qualifier": "times", "params": [{ "name": "call", "role": "calls" }, { "name": "numberOfTimes", "role": "ignored", "accepts": ["int", "other"] }, { "name": "timesOption", "role": "times", "accepts": ["times"] }], "aspect": "calls" },
+    { "member": "MustHaveHappenedOnceOrMore", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "MustHaveHappenedOnceExactly", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "exactCount", "value": 1 }], "level": "exact" },
+    { "member": "MustHaveHappenedTwiceExactly", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "exactCount", "value": 2 }], "level": "exact" },
+    { "member": "MustNotHaveHappened", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "exactCount", "value": 0 }], "level": "exact" },
+    { "member": "MustHaveHappenedTwiceOrMore", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 2 }], "level": "bounded" },
+    { "member": "MustHaveHappenedOnceOrLess", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "maxCount", "value": 1 }], "level": "bounded" },
+    { "member": "MustHaveHappenedTwiceOrLess", "params": [{ "name": "call", "role": "calls" }], "aspect": "calls", "implied": [{ "role": "maxCount", "value": 2 }], "level": "bounded" },
+    { "member": "MustHaveHappenedANumberOfTimesMatching", "params": [{ "name": "call", "role": "calls" }, { "name": "predicate", "role": "ignored", "accepts": ["lambda"] }], "aspect": "calls", "level": "bounded" },
+    { "member": "Then", "params": [{ "name": "call", "role": "ignored" }, { "name": "nextAssertion", "role": "ignored" }], "aspect": "calls", "level": "exact" }
+  ],
+  "times": [
+    { "member": "Times.Exactly", "params": [{ "name": "numberOfTimes", "role": "exactCount" }], "level": "exact" },
+    { "member": "Times.OrMore", "params": [{ "name": "numberOfTimes", "role": "minCount" }], "level": "bounded" },
+    { "member": "Times.OrLess", "params": [{ "name": "numberOfTimes", "role": "maxCount" }], "level": "bounded" }
+  ]
+}

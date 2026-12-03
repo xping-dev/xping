@@ -1,0 +1,430 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Charged",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.ChargeAsync",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 15,
+            "endLine": 19,
+            "endColumn": 54
+          },
+          "text": "gateway.Received(1).ChargeAsync(30.00m)"
+        },
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Log",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 32
+          },
+          "text": "gateway.Received(2).Log"
+        },
+        {
+          "matcher": "nsubstitute:DidNotReceive",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 59
+          },
+          "text": "gateway.DidNotReceive().Refund(Arg.Any\u003Cdecimal\u003E())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.AnyArguments",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:ReceivedWithAnyArgs(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 55
+          },
+          "text": "gateway.ReceivedWithAnyArgs(1).Charge(default)"
+        },
+        {
+          "matcher": "nsubstitute:DidNotReceiveWithAnyArgs",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 59
+          },
+          "text": "gateway.DidNotReceiveWithAnyArgs().Refund(default)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.PropertiesAndEvents",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Currency",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 40,
+            "column": 13,
+            "endLine": 40,
+            "endColumn": 42
+          },
+          "text": "settings.Received(1).Currency"
+        },
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 37
+          },
+          "text": "settings.Received(1).Changed"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Ordered",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received.InOrder",
+          "level": "exact",
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 11
+          },
+          "text": "Received.InOrder(() =\u003E { gateway.Connect(); gateway.Charge(30.00m); gateway.AssertConnected(); })"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "site": {
+            "swallowed": true
+          },
+          "span": {
+            "line": 64,
+            "column": 13,
+            "endLine": 64,
+            "endColumn": 47
+          },
+          "text": "gateway.Received(1).Charge(30.00m)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Charged",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.ChargeAsync",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 15,
+            "endLine": 19,
+            "endColumn": 53
+          },
+          "text": "gateway.Received().ChargeAsync(30.00m)"
+        },
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Log",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 31
+          },
+          "text": "gateway.Received().Log"
+        },
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Refund",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 61
+          },
+          "text": "gateway.Received(retries).Refund(Arg.Any\u003Cdecimal\u003E())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.AnyArguments",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:ReceivedWithAnyArgs",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 54
+          },
+          "text": "gateway.ReceivedWithAnyArgs().Charge(default)"
+        },
+        {
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 47
+          },
+          "text": "gateway.Received(1, 2).Refund(default)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.PropertiesAndEvents",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Currency",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 40,
+            "column": 13,
+            "endLine": 40,
+            "endColumn": 41
+          },
+          "text": "settings.Received().Currency"
+        },
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 36
+          },
+          "text": "settings.Received().Changed"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Ordered",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 37
+          },
+          "text": "gateway.Received().Connect()"
+        },
+        {
+          "matcher": "nsubstitute:Received",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 51,
+            "column": 9,
+            "endLine": 51,
+            "endColumn": 42
+          },
+          "text": "gateway.Received().Charge(30.00m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "nsubstitute:Received(count)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 60,
+            "column": 13,
+            "endLine": 60,
+            "endColumn": 47
+          },
+          "text": "gateway.Received(1).Charge(30.00m)"
+        }
+      ]
+    }
+  ]
+}

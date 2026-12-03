@@ -25,6 +25,9 @@
                   "root": "sut.Pay(invoice)",
                   "aspect": "throws"
                 },
+                "expected": {
+                  "fingerprint": "InvalidOperationException"
+                },
                 "span": {
                   "line": 14,
                   "column": 9,
@@ -132,6 +135,9 @@
                 "subject": {
                   "root": "sut.Pay(invoice)",
                   "aspect": "throws"
+                },
+                "expected": {
+                  "fingerprint": "Exception"
                 },
                 "span": {
                   "line": 14,

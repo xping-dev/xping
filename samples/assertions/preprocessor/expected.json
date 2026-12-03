@@ -1,0 +1,96 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.PreprocessorTests.TotalOnEveryTarget",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 13,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 44
+          },
+          "text": "Assert.Equal(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "xunit:Assert.Equal",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Currency",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022EUR\u0022",
+            "literal": true
+          },
+          "site": {
+            "viaHelper": "AssertCurrency"
+          },
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 46
+          },
+          "text": "Assert.Equal(\u0022EUR\u0022, invoice.Currency)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.PreprocessorTests.TotalOnEveryTarget",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 13,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 39
+          },
+          "text": "Assert.True(invoice.Total \u003E 0)"
+        },
+        {
+          "matcher": "xunit:Assert.NotNull",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Currency",
+            "aspect": "value"
+          },
+          "site": {
+            "viaHelper": "AssertCurrency"
+          },
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 41
+          },
+          "text": "Assert.NotNull(invoice.Currency)"
+        }
+      ]
+    }
+  ]
+}

@@ -123,6 +123,25 @@ internal sealed class ClassResolver
         return [.. classes];
     }
 
+    /// <summary>
+    /// The parts of a class and of each base on its chain that this resolver follows, the class's
+    /// own parts first: where a same-file helper may be declared (Spec 013 §12.1).
+    /// </summary>
+    /// <param name="model">A class model this resolver holds.</param>
+    /// <returns>The parts, nearest class first.</returns>
+    public IReadOnlyList<ClassModel> PartsWithBases(ClassModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!_nodeOf.TryGetValue(model, out ClassNode? node))
+            return [model];
+
+        List<ClassModel> parts = [];
+        HashSet<ClassNode> seen = [];
+        for (ClassNode? current = node; current is not null && seen.Add(current); current = BaseOf(current))
+            parts.AddRange(current.Parts);
+        return parts;
+    }
+
     private Dictionary<ClassNode, List<ClassNode>> Descendants()
     {
         if (_descendants is not null)

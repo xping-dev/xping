@@ -1,0 +1,200 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.VerifiesTheInvoice",
+      "assertions": [
+        {
+          "span": {
+            "line": 17,
+            "column": 16,
+            "endLine": 17,
+            "endColumn": 31
+          },
+          "text": "Verify(invoice)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.VerifyJsonAndVerifier",
+      "assertions": [
+        {
+          "span": {
+            "line": 24,
+            "column": 15,
+            "endLine": 24,
+            "endColumn": 43
+          },
+          "text": "VerifyJson(invoice.ToJson())"
+        },
+        {
+          "span": {
+            "line": 25,
+            "column": 15,
+            "endLine": 25,
+            "endColumn": 39
+          },
+          "text": "Verifier.Verify(invoice)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.Snapshooter",
+      "assertions": [
+        {
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 32
+          },
+          "text": "Snapshot.Match(invoice)"
+        },
+        {
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 32
+          },
+          "text": "invoice.MatchSnapshot()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.ApprovalsAndShouldlyApprovals",
+      "assertions": [
+        {
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 43
+          },
+          "text": "Approvals.Verify(invoice.ToText())"
+        },
+        {
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 47
+          },
+          "text": "invoice.ToText().ShouldMatchApproved()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.NFluent",
+      "assertions": [
+        {
+          "span": {
+            "line": 48,
+            "column": 9,
+            "endLine": 48,
+            "endColumn": 77
+          },
+          "text": "Check.That(invoice.Total).IsEqualTo(30.00m).And.IsStrictlyPositive()"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.VerifiesTheInvoice",
+      "helperCalls": [
+        {
+          "name": "Verify",
+          "span": {
+            "line": 16,
+            "column": 16,
+            "endLine": 16,
+            "endColumn": 31
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.VerifyJsonAndVerifier",
+      "helperCalls": [
+        {
+          "name": "VerifyJson",
+          "span": {
+            "line": 23,
+            "column": 15,
+            "endLine": 23,
+            "endColumn": 43
+          }
+        },
+        {
+          "name": "Verify",
+          "span": {
+            "line": 24,
+            "column": 15,
+            "endLine": 24,
+            "endColumn": 39
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.Snapshooter",
+      "assertions": [
+        {
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 32
+          },
+          "text": "Snapshot.Match(invoice)"
+        },
+        {
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 32
+          },
+          "text": "invoice.MatchSnapshot()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.ApprovalsAndShouldlyApprovals",
+      "assertions": [
+        {
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 43
+          },
+          "text": "Approvals.Verify(invoice.ToText())"
+        },
+        {
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 47
+          },
+          "text": "invoice.ToText().ShouldMatchApproved()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.SnapshotTests.NFluent",
+      "assertions": [
+        {
+          "span": {
+            "line": 47,
+            "column": 9,
+            "endLine": 47,
+            "endColumn": 52
+          },
+          "text": "Check.That(invoice.Total).IsEqualTo(30.00m)"
+        }
+      ]
+    }
+  ]
+}

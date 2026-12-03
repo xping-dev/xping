@@ -167,6 +167,10 @@
                   "root": "mailer.Sent",
                   "aspect": "count"
                 },
+                "expected": {
+                  "fingerprint": "1",
+                  "literal": true
+                },
                 "valueOrigin": {
                   "kind": "realCall"
                 },

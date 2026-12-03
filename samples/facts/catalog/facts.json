@@ -233,7 +233,7 @@
             },
             "assertions": [
               {
-                "matcher": "moq:Verify",
+                "matcher": "moq:Verify(Times.Exactly)",
                 "level": "exact",
                 "subject": {
                   "root": "gateway.Send",
@@ -254,7 +254,7 @@
                 "text": "gateway.Verify(g => g.Send(It.IsAny<Price>()), Times.Exactly(2))"
               },
               {
-                "matcher": "moq:Verify",
+                "matcher": "moq:Verify(Times.AtLeastOnce)",
                 "level": "shape",
                 "subject": {
                   "root": "gateway.Connect",
@@ -275,7 +275,7 @@
                 "text": "gateway.Verify(g => g.Connect(), Times.AtLeastOnce())"
               },
               {
-                "matcher": "moq:Verify",
+                "matcher": "moq:Verify(Times.AtMost)",
                 "level": "bounded",
                 "subject": {
                   "root": "gateway.Retry",
@@ -859,6 +859,9 @@
                 "subject": {
                   "root": "rule",
                   "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "VoucherRule"
                 },
                 "valueOrigin": {
                   "kind": "realCall"
@@ -1593,6 +1596,10 @@
                 "subject": {
                   "root": "sandbox.Publish(Prices.All)",
                   "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "true",
+                  "literal": true
                 },
                 "valueOrigin": {
                   "kind": "realCall"

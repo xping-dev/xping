@@ -8,12 +8,48 @@ using Xping.Testing;
 
 namespace Xping.Analyzers.CSharp.Tests;
 
-/// <summary>The C# sides of <c>samples/facts/</c> (Spec 012 §11.3), for the fields Spec 012 owns.</summary>
+/// <summary>
+/// The C# sides of <c>samples/facts/</c>, for the fields Spec 012 owns (§11.3) and the fields
+/// Spec 013 owns (§14.2).
+/// </summary>
 public sealed class FactsFixtureTests
 {
     private static readonly string Root = RepositoryPaths.Combine("samples", "facts");
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    // The JSON form requires a test span; the assertion part doesn't compare it.
+    private static readonly Span NoSpan = new() { Line = 1, Column = 1, EndLine = 1, EndColumn = 1 };
+
+    // Spec 012 §11.3.
+    private static readonly Part IdentityPart = new(
+        "identity",
+        Identity,
+        IdentityFields,
+        (want, actual) => want with
+        {
+            Name = actual.Name,
+            ConcreteClasses = actual.ConcreteClasses,
+            Fingerprint = actual.Fingerprint,
+            Parameterized = actual.Parameterized,
+            Framework = actual.Framework,
+            Span = actual.Span,
+            Suppressions = actual.Suppressions,
+            Body = actual.Body,
+        });
+
+    // Spec 013 §14.2. valueOrigin is Spec 016's: neither compared nor replaced.
+    private static readonly Part AssertionPart = new(
+        "assertions",
+        AssertionsOf,
+        AssertionFields,
+        (want, actual) => want with
+        {
+            Assertions = [.. actual.Assertions.Select((a, i) => want.Assertions.Count == actual.Assertions.Count
+                ? a with { ValueOrigin = want.Assertions[i].ValueOrigin }
+                : a)],
+            HelperCalls = actual.HelperCalls,
+        });
 
     public static TheoryData<string> Fixtures { get; } =
     [
@@ -25,7 +61,13 @@ public sealed class FactsFixtureTests
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    public void TheAnalyzerReproducesTheIdentityPartOfEveryFactsFixture(string fixture)
+    public void TheAnalyzerReproducesTheIdentityPartOfEveryFactsFixture(string fixture) => Check(fixture, IdentityPart);
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheAssertionPartOfEveryFactsFixture(string fixture) => Check(fixture, AssertionPart);
+
+    private static void Check(string fixture, Part part)
     {
         ChangeSetFacts facts = FactsJson.Read(File.ReadAllText(Path.Combine(Root, fixture, "facts.json")));
         List<string> differences = [];
@@ -35,15 +77,15 @@ public sealed class FactsFixtureTests
         {
             corrected.Add(file.Language != "csharp" ? file : file with
             {
-                Old = Compare(fixture, facts, file, "old", file.Old, differences),
-                New = Compare(fixture, facts, file, "new", file.New, differences),
+                Old = Compare(fixture, facts, file, "old", file.Old, part, differences),
+                New = Compare(fixture, facts, file, "new", file.New, part, differences),
             });
         }
 
         if (differences.Count > 0)
         {
             // artifacts/ is ignored by git: review the file, then copy it over facts.json.
-            string written = RepositoryPaths.Combine("artifacts", "facts", fixture + ".json");
+            string written = RepositoryPaths.Combine("artifacts", "facts", part.Name, fixture + ".json");
             Directory.CreateDirectory(Path.GetDirectoryName(written)!);
             File.WriteAllText(written, FactsJson.Write(facts with { Files = corrected }));
             Assert.Fail($"{fixture}: the analyzer differs from facts.json; the analyzer's fields written to {written}.\n" + string.Join("\n", differences));
@@ -51,7 +93,7 @@ public sealed class FactsFixtureTests
     }
 
     // The side with the analyzer's fields in place of the fixture's, where its tests line up.
-    private static FactsSide? Compare(string fixture, ChangeSetFacts facts, FileFacts file, string side, FactsSide? expected, List<string> differences)
+    private static FactsSide? Compare(string fixture, ChangeSetFacts facts, FileFacts file, string side, FactsSide? expected, Part part, List<string> differences)
     {
         if (expected is null)
             return null;
@@ -85,29 +127,19 @@ public sealed class FactsFixtureTests
         Dictionary<TestFacts, TestFacts> merged = new(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < want.Count; i++)
         {
-            string expectedJson = Identity(want[i]);
-            string actualJson = Identity(actual.Tests[i]);
+            string expectedJson = part.Json(want[i]);
+            string actualJson = part.Json(actual.Tests[i]);
             if (!string.Equals(expectedJson, actualJson, StringComparison.Ordinal))
             {
-                differences.Add($"{where}: {want[i].Name}: {string.Join(", ", Fields(want[i], actual.Tests[i]))}");
-                merged[want[i]] = want[i] with
-                {
-                    Name = actual.Tests[i].Name,
-                    ConcreteClasses = actual.Tests[i].ConcreteClasses,
-                    Fingerprint = actual.Tests[i].Fingerprint,
-                    Parameterized = actual.Tests[i].Parameterized,
-                    Framework = actual.Tests[i].Framework,
-                    Span = actual.Tests[i].Span,
-                    Suppressions = actual.Tests[i].Suppressions,
-                    Body = actual.Tests[i].Body,
-                };
+                differences.Add($"{where}: {want[i].Name}: {string.Join(", ", part.Fields(want[i], actual.Tests[i]))}");
+                merged[want[i]] = part.Take(want[i], actual.Tests[i]);
             }
         }
 
         return expected with { Tests = [.. expected.Tests.Select(t => merged.GetValueOrDefault(t, t))] };
     }
 
-    private static IEnumerable<string> Fields(TestFacts expected, TestFacts actual)
+    private static IEnumerable<string> IdentityFields(TestFacts expected, TestFacts actual)
     {
         if (!expected.ConcreteClasses.SequenceEqual(actual.ConcreteClasses))
             yield return "concreteClasses";
@@ -125,23 +157,41 @@ public sealed class FactsFixtureTests
             yield return "body";
     }
 
-    private static string Json(SuppressionFact suppression) => JsonSerializer.Serialize(suppression);
+    private static IEnumerable<string> AssertionFields(TestFacts expected, TestFacts actual)
+    {
+        if (!expected.Assertions.Select(a => Json(a with { ValueOrigin = null })).SequenceEqual(actual.Assertions.Select(a => Json(a with { ValueOrigin = null }))))
+            yield return "assertions";
+        if (!expected.HelperCalls.Select(Json).SequenceEqual(actual.HelperCalls.Select(Json)))
+            yield return "helperCalls";
+    }
+
+    private static string Json<T>(T value) => JsonSerializer.Serialize(value);
 
     // The fields Spec 012 owns, written through the facts JSON form so a difference reads as JSON.
-    private static string Identity(TestFacts test)
+    private static string Identity(TestFacts test) => AsJson(new TestFacts
     {
-        TestFacts identity = new()
-        {
-            Name = test.Name,
-            ConcreteClasses = test.ConcreteClasses,
-            Fingerprint = test.Fingerprint,
-            Parameterized = test.Parameterized,
-            Framework = test.Framework,
-            Span = test.Span,
-            Suppressions = test.Suppressions,
-            Body = test.Body,
-        };
+        Name = test.Name,
+        ConcreteClasses = test.ConcreteClasses,
+        Fingerprint = test.Fingerprint,
+        Parameterized = test.Parameterized,
+        Framework = test.Framework,
+        Span = test.Span,
+        Suppressions = test.Suppressions,
+        Body = test.Body,
+    });
 
+    // The fields Spec 013 owns, without valueOrigin (Spec 016's). The model has no
+    // expected.resolved yet (Spec 014's), so there is nothing else to leave out.
+    private static string AssertionsOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Assertions = [.. test.Assertions.Select(a => a with { ValueOrigin = null })],
+        HelperCalls = test.HelperCalls,
+    });
+
+    private static string AsJson(TestFacts test)
+    {
         ChangeSetFacts wrapper = new()
         {
             Files =
@@ -151,7 +201,7 @@ public sealed class FactsFixtureTests
                     Path = "x.cs",
                     Status = FileChangeStatus.Added,
                     Language = "csharp",
-                    New = new FactsSide { Analysis = SideAnalysis.Analyzed, Tests = [identity] },
+                    New = new FactsSide { Analysis = SideAnalysis.Analyzed, Tests = [test] },
                 },
             ],
         };
@@ -171,4 +221,12 @@ public sealed class FactsFixtureTests
         string path = side == "old" ? file.OldPath ?? file.Path : file.Path;
         return Path.Combine(folder, side + Path.GetExtension(path));
     }
+
+    // The fields one spec owns: their JSON to compare, which of them differ, and the expected
+    // test with the analyzer's values for them.
+    private sealed record Part(
+        string Name,
+        Func<TestFacts, string> Json,
+        Func<TestFacts, TestFacts, IEnumerable<string>> Fields,
+        Func<TestFacts, TestFacts, TestFacts> Take);
 }
