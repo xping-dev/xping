@@ -254,7 +254,7 @@ Package versions for the fixtures go in `Directory.Packages.props` under a `Fixt
 ## 12. Tests
 
 **`Xping.Analyzers.DotNet.Tests`** (new, mirrors the new project)
-- `EveryFixtureCaseGetsTheSameEntryFromTheAssemblyAsFromTheSource` (the four identity builds against Spec 012's scan of the same sources: equal run names, declaring names, parameterized flags, fingerprints; the scan's P4 union includes `#if XUNITV3` tests, so `identity-xunit2` is compared without the cases `cases.json` marks v3-only)
+- `EveryFixtureCaseGetsTheSameEntryFromTheAssemblyAsFromTheSource` (the four identity builds against Spec 012's scan of the same sources: equal run names, declaring names, parameterized flags, fingerprints; the scan's P4 union includes `#if XUNITV3` tests, so `identity-xunit2` is compared without the cases none of whose reports is in an `xunit-v2/` file)
 - `AnInheritedTestGetsOneEntryPerConcreteClass` / `AMethodHidingAnInheritedTestDropsIt` / `AnMSTestClassWithoutTheMarkerRunsNoTests` / `GenericFixturesGiveTheirOpenName`
 - `ABaseClassInAnotherAssemblyIsFollowed` / `SameNamedBasesInTwoNamespacesAreToldApart` / `ABaseInAMissingAssemblyIsNotFollowed`
 - `ADerivedTestAttributeMakesATest` / `CompilerGeneratedTypesAreSkipped`
