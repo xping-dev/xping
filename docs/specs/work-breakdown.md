@@ -2508,7 +2508,7 @@ Today is 2026-11-27. Kill-criteria date: end of Feb 2027 (~13 weeks). Milestones
 ### M4 — Triage & Local (weeks 10–13)
 - **Specs:** 081, 080, 060, 032, 022, 039, 042, 044, 086, 067.
 - **Deliverables:** `xping capture` for .NET; XP005 in PRs and `--local`, backed by re-run evidence; fingerprint codemod; agents get the skill (`xping skills install`, after 039, 042, 043, 080); agent experiment results.
-- **Exit:** all five core rules live; experiment runs started (Spec 067 needs a release with 044; its write-up follows about five weeks later and doesn't gate the kill criteria).
+- **Exit:** all five core rules live; experiment pilot started (Spec 067 seeds and pilots on a release with 039, 044 and 080; its write-up follows about five weeks after that release and doesn't gate the kill criteria).
 
 ### M5 — All Providers (after kill-criteria check, or earlier by demand)
 - **Specs:** 048, 049, 053, 054, 057, 058, 051, 082, 037, 061.
