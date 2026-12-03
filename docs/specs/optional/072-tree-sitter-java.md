@@ -249,7 +249,7 @@ A `testcase` outside a .NET suite is read with §7.2 when all hold:
 
 Otherwise it stays Spec 020 §5.1 step 4's whole name, until its language's spec lands. In `ResultIdentities.Builder` a JVM testcase gets `parseCase` from §7.2 (not Spec 002 §5.1) and the fingerprint lookup, so `fp:` keys and `fullyQualifiedName`/`concreteClass` work as in .NET. Kotlin and Scala results on the JVM get the same names; their tests have no source entries until a spec reads them (§16).
 
-The importer applies .NET rules first, then JVM. Specs 073–074 add their detectors after JVM's and must not overlap it; `TheDetectorsAreDisjoint` runs every fixture through every detector. JVM keys start fresh once when this lands (Spec 020 §17).
+The importer applies .NET rules first, then JS (Spec 074 §7.4: a root `testsuites` name only jest-junit, Vitest and mocha-junit-reporter print, so a root-level Vitest report reaches this rule only when its root is renamed), then JVM. Spec 073 adds its detector after JVM's. Detection is ordered, first match wins: the JVM rule is read only for testcases the .NET and JS rules didn't take, so it may accept a JS report on its own (a root-level Vitest report does). `TheDetectorsAreDisjoint` runs every fixture through the ordered detection and checks that each is taken by its own writer's rule (no earlier rule takes a fixture that belongs to a later writer), except named, pinned fixtures whose outcome a spec states (Spec 074 §7.4's renamed-root Vitest report, taken by this rule). JVM keys start fresh once when this lands (Spec 020 §17).
 
 ### 7.4 Member name (Spec 017 §4.2 step 4)
 
@@ -484,7 +484,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 **`Xping.Session.Tests`**: `JvmNamesParseEveryRowOfTheTable` / `AnUnrecoveredNameIsWholeWithNoCase` / `EveryJavaFixtureRecordGivesItsRunNameAndCase` (`samples/identity/java/cases.json`).
 
-**`Xping.Evidence.Tests`**: `SurefireAndGradleTestcasesAreJvm` / `PytestJestAndVitestTestcasesAreNotJvm` / `ConvertedNUnitCasesKeepTheirWholeNames` (trx2junit, NUnit's transform) / `TheDetectorsAreDisjoint` / `AJvmResultJoinsItsSourceFingerprint`.
+**`Xping.Evidence.Tests`**: `SurefireAndGradleTestcasesAreJvm` / `PytestJestAndVitestTestcasesAreNotReadAsJvm` (through the ordered detection) / `ConvertedNUnitCasesKeepTheirWholeNames` (trx2junit, NUnit's transform) / `TheDetectorsAreDisjoint` / `AJvmResultJoinsItsSourceFingerprint`.
 
 **`Xping.Core.Tests`**: rerun goldens (§13), `MavenAndGradlePlansDontDependOnTestOrder`; XP010 `PomSignalsFire` / `JUnitPlatformTimeoutModeDisabledFires` / `GradleIgnoreFailuresFires` / `AProfileCountsWhetherOrNotActive`.
 
@@ -499,7 +499,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Grammar lag.** New Java syntax the grammar doesn't parse makes the file `parseError`: silent, never wrong. The corpus shows which releases are covered.
 - **Writer names are partly expected** (§7.2, §7.3, §13): Gradle's `()`, nested classes' suites, display names. Phase 2's captures confirm; a difference changes this spec and the fixtures.
 - **Index case IDs** (§7.2) move per-case history when cases are reordered.
-- **JVM detection false positives** (§7.3): .NET reports outside a .NET suite (trx2junit, NUnit's JUnit transform: dotted classnames, suite named after the class, no `file`) and a vitest report at the repository root (`cart.test.ts` as both suite and classname) pass §7.3. Their names rarely fit §7.2's grammar: NUnit cases print values, never a type list with an invocation, so `Add(1,2)` stays whole as today; a plain `Add` was already `classname.name`. A .NET converter's `M()`-shaped name would lose its `()`: one key either way. `TheDetectorsAreDisjoint` covers trx2junit and NUnit-transform fixtures; Spec 074's detector settles vitest first.
+- **JVM detection false positives** (§7.3): .NET reports outside a .NET suite (trx2junit, NUnit's JUnit transform: dotted classnames, suite named after the class, no `file`) and a vitest report at the repository root (`cart.test.ts` as both suite and classname) pass §7.3. Their names rarely fit §7.2's grammar: NUnit cases print values, never a type list with an invocation, so `Add(1,2)` stays whole as today; a plain `Add` was already `classname.name`. A .NET converter's `M()`-shaped name would lose its `()`: one key either way. `TheDetectorsAreDisjoint` covers trx2junit and NUnit-transform fixtures; Spec 074's detector runs before this one and takes the vitest report first (§7.3).
 - **Gradle tests with injected parameters** (`t(TestInfo)`) stay whole names (§7.2): no fingerprint join, no re-run, one key per method all the same.
 - **Maven's Surefire/Failsafe split** follows the default includes (§13.1); custom includes need a template.
 - **`FooImpl` vs `Foo`.** `TypeNames.Matches` is exact plus `I` prefix; Java's `Impl` convention is missed by XP004 (recall only). Revisit with Spec 065-style data.
