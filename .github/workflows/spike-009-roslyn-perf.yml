@@ -1,0 +1,120 @@
+# Spec 009's spike: measures syntax-only Roslyn analysis on pinned public repos, on a runner pinned
+# to 2 CPUs (the size of a private-repo runner). Deleted with the harness when Spec 038's benchmark
+# lands. Runs on push to the spike's branches: GitHub offers manual runs only for workflows on the
+# default branch, so workflow_dispatch alone couldn't run before the spec merges.
+name: Spike 009 (Roslyn performance)
+
+on:
+  push:
+    branches:
+      - feat/spec-009-roslyn-spike
+      - phase/spec-009-roslyn-spike/**
+    paths:
+      - spikes/009-roslyn-perf/**
+      - .github/workflows/spike-009-roslyn-perf.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-009-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  measure:
+    name: Measure (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: aspnetcore
+            url: https://github.com/dotnet/aspnetcore.git
+            sha: 4d5a145bad163f87213c6ef04218eb4c544b7b67
+          - name: nodatime
+            url: https://github.com/nodatime/nodatime.git
+            sha: 6e024ddefed3ea21169f0eca5ab5c32312adb9cf
+          - name: testfx
+            url: https://github.com/microsoft/testfx.git
+            sha: 7d6618f42377bd6fb5215076e76d089fac21ef9d
+          - name: bitwarden-server
+            url: https://github.com/bitwarden/server.git
+            sha: 3eda7b5c1a222abfa5a831519d44e078609d908c
+          - name: automapper
+            url: https://github.com/AutoMapper/AutoMapper.git
+            sha: 6fb123e235695267d63355a5871773c206db200b
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REPO_DIR: ${{ runner.temp }}/repo
+      HARNESS: ${{ runner.temp }}/harness/roslyn-perf
+      RESULTS: ${{ runner.temp }}/results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Published like the CLI (release.yml): self-contained single file, compressed, no ReadyToRun.
+      - name: Publish harness
+        run: dotnet publish spikes/009-roslyn-perf/RoslynPerf.csproj -c Release -r linux-x64 -o "$RUNNER_TEMP/harness"
+
+      - name: Restore clone
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/repo
+          key: spike-009-clone-v1-${{ matrix.name }}-${{ matrix.sha }}
+
+      # Under $RUNNER_TEMP, never inside the checkout. Blobless and shallow enough for the replay's
+      # 3000-commit window; a non-cone sparse checkout of *.cs, since the harness reads only C# and the
+      # synthetic PR draws production files from the whole repo. Then the replay's blobs in one fetch.
+      - name: Clone
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          URL: ${{ matrix.url }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          git init -q "$REPO_DIR"
+          cd "$REPO_DIR"
+          git remote add origin "$URL"
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch -q --no-tags --filter=blob:none --depth=3000 origin "$SHA"
+          git sparse-checkout set --no-cone '*.cs'
+          git checkout -q --detach "$SHA"
+          "$HARNESS" replay-plan --repo "$REPO_DIR" > "$RUNNER_TEMP/blobs.txt"
+          echo "prefetching $(wc -l < "$RUNNER_TEMP/blobs.txt") blobs"
+          git -c fetch.negotiationAlgorithm=noop fetch -q --no-tags --no-write-fetch-head \
+            --recurse-submodules=no --filter=blob:none --stdin origin < "$RUNNER_TEMP/blobs.txt"
+          missing=$(GIT_NO_LAZY_FETCH=1 git cat-file --batch-check < "$RUNNER_TEMP/blobs.txt" | grep -c ' missing$' || true)
+          echo "missing after prefetch: $missing"
+          test "$missing" -eq 0
+          du -sh .git
+
+      - name: Runner
+        run: |
+          mkdir -p "$RESULTS"
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name|^CPU\(s\)'; free -m | head -2; } | tee "$RESULTS/runner.txt"
+
+      # Every measured process is pinned to 2 CPUs, the size of a private-repo runner (Spec 009 §5.2).
+      - name: Census
+        env:
+          NAME: ${{ matrix.name }}
+          DOTNET_PROCESSOR_COUNT: 2
+          GIT_NO_LAZY_FETCH: 1
+        run: taskset -c 0,1 "$HARNESS" census --repo "$REPO_DIR" --name "$NAME" --out "$RESULTS"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-009-${{ matrix.name }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
