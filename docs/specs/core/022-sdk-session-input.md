@@ -67,7 +67,7 @@ public sealed record StoreSelection(
 
 - One session per file (Spec 001 §7). The SDK writes one per test host, so one `dotnet test` over a solution writes several.
 - Pure and deterministic, as Spec 020 §3. `context.Clock` is not used: selection compares sessions with each other, never with now.
-- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, shared with the SDK; Spec 060 moves it there) and passes it in.
+- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, internal; whichever of this spec and Spec 060 lands first moves it there from `LocalSessionStoreFactory`) and passes it in.
 - Wiring the importer into `--results` auto-detection and the reader into the commands' default input is the commands' job (Specs 038–040).
 
 ## 4. Reading a file
