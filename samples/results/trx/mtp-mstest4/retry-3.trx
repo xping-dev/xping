@@ -1,0 +1,101 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Captured (Spec 021 §13): Microsoft.Testing.Platform 2.5.3 with Microsoft.Testing.Extensions.TrxReport and Microsoft.Testing.Extensions.Retry 2.5.3, MSTest 4.5.3 (EnableMSTestRunner), net10.0. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: tests/Acme.Shop.MSTest.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Mtp.Tests ‐‐results-directory /home/runner/work/acme/acme/TestResults/mtp/MSTest ‐‐report-trx ‐‐report-trx-filename MSTest.trx ‐‐retry-failed-tests 2
+     Attempt 3 of 3, the report the retry extension published to TestResults/mtp/MSTest: it holds only the tests attempt 3 ran. FailsOnceThenPasses has [Retry(3)] and fails on its first run: MSTest retries it in process and only the last run is written. TakesTooLong has [Timeout(200)]: Failed, not Timeout. FoldedRows folds its rows: three top-level results sharing one testId. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 021 §13: output cut to one line. -->
+<TestRun id="2156f0c8-9368-4bac-9b3b-ccc74a0f9c4d" name="@runner 2026-12-03 19:26:51.6457950" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-03T19:26:51.3731767Z" queuing="2026-12-03T19:26:51.3731767Z" start="2026-12-03T19:26:51.3731767Z" finish="2026-12-03T19:26:51.6461202Z" />
+  <TestSettings name="default" id="85b2ff64-22ec-4f62-9511-04d586c70a8e">
+    <Deployment runDeploymentRoot="_runner_2026-12-03_19_26_51.6457950" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="4d07b4b8-707e-4e41-8ed8-06173e5e3623" testId="15d50b4e-29cc-8e2a-b566-c6e9b96fc268" testName="TotalIsWrong" computerName="runner" duration="00:00:00.0072194" startTime="2026-12-03T19:26:51.4082235+00:00" endTime="2026-12-03T19:26:51.4214329+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="4d07b4b8-707e-4e41-8ed8-06173e5e3623">
+      <Output>
+        <ErrorInfo>
+          <Message>Assertion failed. Expected values to be equal.
+
+expected: 42
+actual:   41
+
+Assert.AreEqual(42, 41)</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 14
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="6a4a1551-ab14-4efc-981d-ee8758dc9d83" testId="1f208dff-1c03-8283-904b-1ec7889acf02" testName="ThrowsUnexpectedly" computerName="runner" duration="00:00:00.0006300" startTime="2026-12-03T19:26:51.4229703+00:00" endTime="2026-12-03T19:26:51.4236660+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="6a4a1551-ab14-4efc-981d-ee8758dc9d83">
+      <Output>
+        <ErrorInfo>
+          <Message>Test method Acme.Shop.Tests.CartTests.ThrowsUnexpectedly threw exception:
+System.InvalidOperationException: The cart is closed.</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 17
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="92a300c0-14da-419e-9643-aca33e5cb458" testId="13198317-6df1-8eb2-89a2-2c53639d3361" testName="TakesTooLong" computerName="runner" duration="00:00:00.2027728" startTime="2026-12-03T19:26:51.4236867+00:00" endTime="2026-12-03T19:26:51.6265546+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="92a300c0-14da-419e-9643-aca33e5cb458">
+      <Output>
+        <ErrorInfo>
+          <Message>Test 'TakesTooLong' timed out after 200ms</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="40386fa8-bb29-4157-9581-714eccb30eb5" testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" testName="FoldedRows (1)" computerName="runner" duration="00:00:00.0002762" startTime="2026-12-03T19:26:51.6268003+00:00" endTime="2026-12-03T19:26:51.6327432+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="40386fa8-bb29-4157-9581-714eccb30eb5" />
+    <UnitTestResult executionId="58ec8575-6cd0-48a9-8844-af0991a0307b" testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" testName="FoldedRows (2)" computerName="runner" duration="00:00:00.0005596" startTime="2026-12-03T19:26:51.6268003+00:00" endTime="2026-12-03T19:26:51.6327432+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="58ec8575-6cd0-48a9-8844-af0991a0307b">
+      <Output>
+        <ErrorInfo>
+          <Message>Assertion failed. Expected values to differ.
+
+notExpected: 2
+actual:      2
+
+Assert.AreNotEqual(2, n)</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.FoldedRows(Int32 n) in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 47
+   at InvokeStub_CartTests.FoldedRows(Object, Span`1)
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="e41431ac-1fe2-4205-a927-2a4ee4efba00" testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" testName="FoldedRows (3)" computerName="runner" duration="00:00:00.0000047" startTime="2026-12-03T19:26:51.6268003+00:00" endTime="2026-12-03T19:26:51.6327432+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Passed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="e41431ac-1fe2-4205-a927-2a4ee4efba00" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="TotalIsWrong" storage="/home/runner/work/acme/acme/tests/acme.shop.mstest.mtp.tests/bin/debug/net10.0/acme.shop.mstest.mtp.tests.dll" id="15d50b4e-29cc-8e2a-b566-c6e9b96fc268">
+      <Execution id="4d07b4b8-707e-4e41-8ed8-06173e5e3623" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Mtp.Tests.dll" adapterTypeName="executor://MSTestExtension/4.5.3" className="Acme.Shop.Tests.CartTests" name="TotalIsWrong" />
+    </UnitTest>
+    <UnitTest name="ThrowsUnexpectedly" storage="/home/runner/work/acme/acme/tests/acme.shop.mstest.mtp.tests/bin/debug/net10.0/acme.shop.mstest.mtp.tests.dll" id="1f208dff-1c03-8283-904b-1ec7889acf02">
+      <Execution id="6a4a1551-ab14-4efc-981d-ee8758dc9d83" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Mtp.Tests.dll" adapterTypeName="executor://MSTestExtension/4.5.3" className="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" />
+    </UnitTest>
+    <UnitTest name="TakesTooLong" storage="/home/runner/work/acme/acme/tests/acme.shop.mstest.mtp.tests/bin/debug/net10.0/acme.shop.mstest.mtp.tests.dll" id="13198317-6df1-8eb2-89a2-2c53639d3361">
+      <Execution id="92a300c0-14da-419e-9643-aca33e5cb458" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Mtp.Tests.dll" adapterTypeName="executor://MSTestExtension/4.5.3" className="Acme.Shop.Tests.CartTests" name="TakesTooLong" />
+    </UnitTest>
+    <UnitTest name="FoldedRows" storage="/home/runner/work/acme/acme/tests/acme.shop.mstest.mtp.tests/bin/debug/net10.0/acme.shop.mstest.mtp.tests.dll" id="161ba941-d196-8ec0-8bb4-7a4e369de77a">
+      <Execution id="40386fa8-bb29-4157-9581-714eccb30eb5" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.MSTest.Mtp.Tests.dll" adapterTypeName="executor://MSTestExtension/4.5.3" className="Acme.Shop.Tests.CartTests" name="FoldedRows" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="15d50b4e-29cc-8e2a-b566-c6e9b96fc268" executionId="4d07b4b8-707e-4e41-8ed8-06173e5e3623" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="1f208dff-1c03-8283-904b-1ec7889acf02" executionId="6a4a1551-ab14-4efc-981d-ee8758dc9d83" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="13198317-6df1-8eb2-89a2-2c53639d3361" executionId="92a300c0-14da-419e-9643-aca33e5cb458" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" executionId="40386fa8-bb29-4157-9581-714eccb30eb5" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" executionId="58ec8575-6cd0-48a9-8844-af0991a0307b" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="161ba941-d196-8ec0-8bb4-7a4e369de77a" executionId="e41431ac-1fe2-4205-a927-2a4ee4efba00" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="6" executed="6" passed="2" failed="4" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-12-03T19:26:51.6499488">
+        <Text>Exit code indicates failure: '2'. Please refer to https://aka.ms/testingplatform/exitcodes for more information.</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

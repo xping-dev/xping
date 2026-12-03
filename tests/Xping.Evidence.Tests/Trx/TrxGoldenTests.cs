@@ -86,6 +86,23 @@ public sealed class TrxGoldenTests : IDisposable
             session.Executions.Select(e => e.Identity.Key + " " + e.Identity.Assembly).Distinct();
     }
 
+    [Theory]
+    [InlineData("xunit-v3")]
+    [InlineData("nunit4")]
+    [InlineData("mstest4")]
+    public async Task VSTestAndMTPOfOneSuiteGiveTheSameKeys(string framework)
+    {
+        // The MTP capture's first attempt ran every test. Not the assembly: each host's capture is
+        // its own project.
+        TestSession vstest = await TrxSamples.SessionAsync($"vstest-{framework}/cart.trx");
+        TestSession mtp = await TrxSamples.SessionAsync($"mtp-{framework}/retry-1.trx");
+
+        Assert.Equal(Keys(vstest), Keys(mtp));
+
+        static IEnumerable<string> Keys(TestSession session) =>
+            session.Executions.Select(e => e.Identity.Key).Distinct().Order(StringComparer.Ordinal);
+    }
+
     public static TheoryData<string> IdentityReports() =>
     [
         .. Identity.Reports().Where(f => f.EndsWith(".trx", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
