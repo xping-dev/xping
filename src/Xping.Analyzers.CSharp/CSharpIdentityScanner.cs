@@ -52,7 +52,8 @@ public sealed class CSharpIdentityScanner : IIdentityScanner
 
         ClassResolver resolver = new(
             scanned.SelectMany(f => f.Classes),
-            globalUsings: scanned.SelectMany(f => f.GlobalUsings));
+            globalUsings: scanned.SelectMany(f => f.GlobalUsings),
+            globalAliases: scanned.SelectMany(f => f.GlobalAliases));
 
         HashSet<IdentityScanEntry> entries = [];
         foreach (ScannedFile file in scanned)
@@ -88,6 +89,7 @@ public sealed class CSharpIdentityScanner : IIdentityScanner
             discovery.Parsed,
             discovery.Classes,
             discovery.GlobalUsings,
+            discovery.GlobalAliases,
             [.. discovery.Tests.Select(t => new ScannedTest(
                 t.DeclaringClass, t.MethodName, t.DeclaringName, t.Framework, t.Parameterized, t.Fingerprint))]);
     }
@@ -100,6 +102,7 @@ public sealed class CSharpIdentityScanner : IIdentityScanner
         bool Parsed,
         IReadOnlyList<ClassModel> Classes,
         IReadOnlyList<TypeName> GlobalUsings,
+        IReadOnlyList<string> GlobalAliases,
         IReadOnlyList<ScannedTest> Tests);
 
     private sealed record ScannedTest(

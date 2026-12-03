@@ -121,6 +121,20 @@
       "tests": []
     },
     {
+      "path": "LegacyBase.cs",
+      "parsed": true,
+      "tests": [
+        {
+          "declaringName": "Acme.Legacy.LegacyBase.Old",
+          "line": 9,
+          "framework": "xunit",
+          "parameterized": false,
+          "fingerprint": null,
+          "markers": []
+        }
+      ]
+    },
+    {
       "path": "SharedBase.cs",
       "parsed": true,
       "tests": [

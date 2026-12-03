@@ -26,6 +26,10 @@ internal sealed class ClassResolver
     // §7.3 step 4: the namespaces of `global using` directives across the scanned files.
     private readonly List<string> _globalUsings;
 
+    // §7.3 step 3: the names of `global using` aliases across the scanned files. Their targets
+    // aren't followed; a name that matches one stops the lookup.
+    private readonly HashSet<string> _globalAliases;
+
     private readonly bool _nearOnly;
 
     /// <summary>Builds the resolver over a set of class models.</summary>
@@ -36,10 +40,16 @@ internal sealed class ClassResolver
     /// could have a nearer candidate in a file it doesn't see.
     /// </param>
     /// <param name="globalUsings">The namespaces of every scanned file's <c>global using</c> directives (step 4).</param>
-    public ClassResolver(IEnumerable<ClassModel> classes, bool nearOnly = false, IEnumerable<TypeName>? globalUsings = null)
+    /// <param name="globalAliases">The names of every scanned file's <c>global using</c> aliases (step 3).</param>
+    public ClassResolver(
+        IEnumerable<ClassModel> classes,
+        bool nearOnly = false,
+        IEnumerable<TypeName>? globalUsings = null,
+        IEnumerable<string>? globalAliases = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         _nearOnly = nearOnly;
+        _globalAliases = new HashSet<string>(globalAliases ?? [], StringComparer.Ordinal);
         _globalUsings = [.. (globalUsings ?? []).Select(u => u.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         // Partial parts with the same full name are one class; two non-partial declarations are
@@ -269,6 +279,12 @@ internal sealed class ClassResolver
         if (ownUsings || level >= 0)
         {
             yield return Alias(scope, -1, name);
+
+            // A `global using` alias sits beside the file's own top-level aliases in C#, so it
+            // binds the name before any using namespace. Its target isn't followed: decisive, empty.
+            if (_globalAliases.Contains(name.Segments[0]))
+                yield return ([], true);
+
             yield return (Using(scope, -1, scope.FileUsings, key), false);
 
             // 4. `global using` namespaces from any scanned file. They sit beside the file's own

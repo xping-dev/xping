@@ -10,4 +10,10 @@ namespace Acme.Cross.Usings
     public class ByGlobalUsing : GlobalBase
     {
     }
+
+    // Derives from the global alias's Acme.Packaged.LegacyBase, not Acme.Legacy.LegacyBase:
+    // not followed, so no entry for Old.
+    public class ByGlobalAlias : LegacyBase
+    {
+    }
 }

@@ -82,6 +82,19 @@ public sealed class CSharpIdentityScannerTests
     }
 
     [Fact]
+    public void AGlobalAliasStopsTheLookupBeforeAUsingNamespace()
+    {
+        // C# binds TestBase to the alias (a package class), not to Legacy's scanned TestBase.
+        IdentityScan scan = Scan(
+            ("GlobalUsings.cs", "global using TestBase = Acme.Testing.TestBase;\nglobal using Acme.Legacy;"),
+            ("Legacy.cs", "namespace Acme.Legacy { public abstract class TestBase { [Fact] public void Old() { } } }"),
+            ("CartTests.cs", "using Acme.Legacy;\nnamespace Shop.Tests { public class CartTests : TestBase { } }"));
+
+        Assert.Empty(scan.Entries);
+        Assert.Equal(1, scan.Tests);
+    }
+
+    [Fact]
     public void ANearerStepBeatsAGlobalUsing()
     {
         IdentityScan scan = Scan(
