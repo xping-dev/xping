@@ -312,8 +312,8 @@ The tour (§4.5) is the investor-call script: P2 (blocked, four findings), P1 (h
 Spec 067 owns its conditions and tasks. The demo gives it:
 
 - `main` builds and its tests pass except the flaky test's ~6 %;
-- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes exactly those (fingerprint markers may stay: nothing reads them without Xping);
-- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5.
+- the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes those, except the fingerprint attribute class and markers, which stay in every condition (removing the class breaks the build), and the workflows, which keep their build and test steps (Spec 067 §4.2);
+- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5. Spec 067 copies the code at a pinned commit into its own mirrors, with a neutral README and a CPU-bound `SimulatedWork`, and seeds its own history (Spec 067 §6.1).
 
 ## 12. Out of scope
 
