@@ -6,6 +6,8 @@ depends_on: ["001", "002", "003", "004", "007", "017", "018", "019", "023", "027
 
 # Spec 068: Stryker Mutation Evidence
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §3 "opt.", §9 "Mutation", §10 "Advanced rule packs"; Q19, Q26). This file says exactly what to build. Optional: built by demand after about 10 active teams (milestone M6), and only once O1 (§17) is decided.
 > Contract: the reader `StrykerReportReader` in `Xping.Evidence/Mutation` (§4), the input model `MutationEvidence` in `Xping.Core/Rules/Mutation` (§5), the options `--mutation` and `--mutation-base` on `check` (§6), and the rule `MutantsSurvivedRule` (XP011) in `Xping.Core/Rules/MutantsSurvived` with its evidence kinds and messages (§7, §8). Projects: `Xping.Core`, `Xping.Evidence`, `Xping.Reporters`, `Xping.Cli`.
 > Three new diagnostics: XPD086 `MutationReportUnusable` (warning), XPD087 `MutantsNotCompared` (info) and XPD088 `MutationReportNotFound` (warning). One new rule ID, XP011, reserved in Spec 004 §3.3 now. Additions to closed sets: `RuleInput.Mutations` and evidence `source: mutation` (Spec 004), each a Spec 007 minor bump. One new `inputs.mutation[]` field in the check result (Spec 007 §3.2). No new exit code, config key, package or history field.

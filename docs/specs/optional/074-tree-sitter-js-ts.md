@@ -6,6 +6,8 @@ depends_on: ["001", "002", "003", "005", "011", "012", "013", "014", "015", "016
 
 # Spec 074: Tree-sitter: JavaScript and TypeScript
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §6 "other languages via tree-sitter", §8, §10 "more languages" as a paid candidate). This file says exactly what to build. Optional: built only once O1 and O2 (§19) are decided.
 > Contract: the JavaScript and TypeScript facts of Spec 003 for Jest, Vitest and Mocha, with Jest's `expect`, jest-dom, Chai, `node:assert`, Sinon and the Jest/Vitest mock APIs (§6–§11); the JS run-name rule of Spec 002 §4.5 and its use in Spec 020's importer (§7); the jest and vitest re-run builders of Spec 081 §9, and `package.json` scripts as re-run commands (§13); XP010's `package.json`, Jest, Vitest and Mocha rows (§14). Reuses Spec 072's shared tree-sitter layer (§4–§5 there) unchanged, adding three grammars. Code: `Xping.Analyzers.TreeSitter/JavaScript`, `JsNames` and `TestPathIndex` in `Xping.Session/Identity`, the importer change in `Xping.Evidence/JUnit`, builders and `PackageScripts` in `Xping.Core/Rerun`, XP010 readers in `Xping.Core/Rules`.
 > One new diagnostic: XPD094 `JsTitleAmbiguous` (info, §15). No new package, exit code, rule or config key, and no `factsVersion` bump: §21 lists the additive changes to Specs 002, 003 and 081.

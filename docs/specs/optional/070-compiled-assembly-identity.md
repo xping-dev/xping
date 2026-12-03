@@ -6,6 +6,8 @@ depends_on: ["002", "011", "012", "020", "021", "023", "038", "039", "040", "061
 
 # Spec 070: Compiled-Assembly Identity Fallback
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §7; Q12 and its amendment, Q13). This file says exactly what to build. Optional: built by demand after about 10 active teams (milestone M6), unless open point O1 promotes it.
 > Contract: a second producer of Spec 002's fingerprint lookup pairs, read from compiled test assemblies with `System.Reflection.Metadata` (§4–§5); the rule that merges them with Spec 012's source scan (§6); and **display-name recovery**, which joins a result printed under a custom name to its method (§7). Code: a new project `Xping.Analyzers.DotNet`, `IdentitySources` in `Xping.Core/Facts`, small changes to `IFingerprintLookup`, `FingerprintLookup`, `ResultName` (`Xping.Session/Identity`) and `ResultIdentities` (`Xping.Evidence`).
 > One new diagnostic: XPD090 `AssemblyScanIncomplete` (info, §9). No new exit code, option, config key, schema field or package: `System.Reflection.Metadata` is in the .NET 10 shared framework, and `Xping.Session` already pins it.

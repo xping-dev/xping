@@ -6,6 +6,8 @@ depends_on: ["001", "002", "003", "005", "011", "012", "013", "014", "015", "016
 
 # Spec 073: Tree-sitter: Python
 
+> **On hold (2026-12-03): optional.** It is optional (work-breakdown section 7) and waits on demand or a decision, not on build work (PR #138). Set `status: ready` to release it.
+
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#7-optional-future-enhancements) (pre-spec §6 "other languages via tree-sitter: … Python decorators", §8, §10 "more languages" as a paid candidate). This file says exactly what to build. Optional: built only once O1 and O2 (§19) are decided.
 > Contract: the Python facts of Spec 003 for pytest and unittest, with `unittest.mock`, pytest-mock, `monkeypatch`, numpy and pandas testing, syrupy and inline-snapshot (§6–§11); Python's run-name rule (Spec 002 §4.5) and its use in Spec 020's importer (§7); the pytest re-run builder of Spec 081 §9 (§13); XP010's pytest and coverage config rows (§14). Reuses Spec 072's shared tree-sitter layer (§4–§5 there) unchanged, adding the Python grammar. Code: `Xping.Analyzers.TreeSitter/Python`, `PythonNames` and `PythonModuleIndex` in `Xping.Session/Identity`, the importer change in `Xping.Evidence/JUnit`, the builder in `Xping.Core/Rerun`, XP010 readers in `Xping.Core/Rules`.
 > One new diagnostic: XPD093 `PytestModuleUnresolved` (info, §15). One new package, `Tomlyn` (§14.2). No new exit code, rule or config key, and no `factsVersion` bump: §21 lists two additive changes to Spec 003 (a `relativeTolerance` role, an optional mock `type`).
