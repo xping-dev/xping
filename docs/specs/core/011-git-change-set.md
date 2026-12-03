@@ -377,7 +377,7 @@ Pure:
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commits: `MessagesAreCutAtACodePointBoundary` / `AnEmptyMessageKeepsItsCommit` (Spec 050 §9 adds the email and trailer cases)
 
-Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
+Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/Git/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 
 - `RenamesAndDeletesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLargeOnItsSideOnly` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText` / `GlobTestsInOtherLanguagesHaveNoText`
 - `AShallowCloneIsDeepenedUntilTheMergeBase` / `DeepeningStopsAfterThreeRounds` (XPD024) / `AMissingBaseIsFetchedOnce` / `UnrelatedHistoriesAreXPD024WithoutFetching` / `LocalModeNeverFetches` / `ADepthOneMergeCheckoutUsesItsFirstParent` (a `refs/pull/1/merge`-shaped commit cloned at depth 1)
@@ -401,7 +401,7 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 | `samples/facts/catalog`, `samples/README.md` | The copied file goes, and its `fileCap` sides move to a modified catalog file, so every `notAnalyzedReason` still has a fixture. The `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |
-| `tests/Shared/TempGitRepo.cs` | New helper. |
+| `tests/Shared/Git/TempGitRepo.cs` | New helper. |
 
 No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires the change set into it.
 
