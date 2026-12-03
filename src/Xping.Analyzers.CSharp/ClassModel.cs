@@ -120,8 +120,8 @@ internal sealed record NamespaceScope(IReadOnlyList<string> Segments, int Parent
 
 /// <summary>The <c>using</c> directives of one scope.</summary>
 /// <param name="Aliases">Alias name to target, for aliases whose target is a name.</param>
-/// <param name="Namespaces">The keys of the <c>using</c> namespaces, in source order.</param>
-internal sealed record UsingScope(IReadOnlyDictionary<string, TypeName> Aliases, IReadOnlyList<string> Namespaces)
+/// <param name="Namespaces">The <c>using</c> namespaces as written, in source order.</param>
+internal sealed record UsingScope(IReadOnlyDictionary<string, TypeName> Aliases, IReadOnlyList<TypeName> Namespaces)
 {
     /// <summary>No directives.</summary>
     public static UsingScope Empty { get; } = new(new Dictionary<string, TypeName>(StringComparer.Ordinal), []);

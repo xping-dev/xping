@@ -390,7 +390,7 @@ public static class CSharpTestDiscovery
         private static UsingScope Usings(SyntaxList<UsingDirectiveSyntax> usings)
         {
             Dictionary<string, TypeName> aliases = new(StringComparer.Ordinal);
-            List<string> namespaces = [];
+            List<TypeName> namespaces = [];
 
             // global using directives apply to every file of the project: step 4, not this scope.
             foreach (UsingDirectiveSyntax directive in usings.Where(u => !u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)))
@@ -400,7 +400,7 @@ public static class CSharpTestDiscovery
                 if (directive.Alias is { } alias)
                     aliases.TryAdd(alias.Name.Identifier.ValueText, name);
                 else if (!directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
-                    namespaces.Add(name.Key);
+                    namespaces.Add(name);
             }
 
             return new UsingScope(aliases, namespaces);

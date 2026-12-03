@@ -203,6 +203,27 @@ public sealed class CSharpTestDiscoveryTests
         Assert.Equal(["Acme.Tests.D.T", "Other.E.U"], RunNames(file));
     }
 
+    [Fact]
+    public void AUsingNamespaceIsResolvedFromItsEnclosingNamespace()
+    {
+        FileDiscovery file = Discover("""
+            namespace Acme.Shared { public abstract class TestBase { [Fact] public void T() { } } }
+            namespace Shared { public abstract class TestBase { [Fact] public void U() { } } }
+            namespace Acme.Tests
+            {
+                using Shared;
+                public class D : TestBase { }
+            }
+            namespace Other
+            {
+                using global::Shared;
+                public class E : TestBase { }
+            }
+            """);
+
+        Assert.Equal(["Acme.Tests.D.T", "Other.E.U"], RunNames(file));
+    }
+
     [Theory]
     [InlineData("public interface Fixture { }")]
     [InlineData("public struct Fixture { }")]

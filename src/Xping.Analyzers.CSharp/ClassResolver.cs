@@ -19,6 +19,10 @@ internal sealed class ClassResolver
     private readonly List<ClassNode> _nodes = [];
     private readonly Dictionary<ClassNode, ClassNode?> _bases = [];
 
+    // Every namespace a scanned file declares, with its outer namespaces: what a relative `using`
+    // namespace can bind to.
+    private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
+
     /// <summary>Builds the resolver over a set of class models.</summary>
     /// <param name="classes">The class models, in a deterministic order.</param>
     public ClassResolver(IEnumerable<ClassModel> classes)
@@ -49,6 +53,11 @@ internal sealed class ClassResolver
 
             node.Parts.Add(model);
             _nodeOf[model] = node;
+            foreach (NamespaceScope ns in model.Namespaces)
+            {
+                for (int length = 1; length <= ns.Segments.Count; length++)
+                    _namespaces.Add(string.Join('.', ns.Segments.Take(length)));
+            }
         }
     }
 
@@ -180,7 +189,7 @@ internal sealed class ClassResolver
             if (ownUsings || i < level)
             {
                 yield return Alias(scope, i, name);
-                yield return (Using(ns.Usings, key), false);
+                yield return (Using(scope, i, ns.Usings, key), false);
             }
 
             for (int length = ns.Segments.Count - 1; length > ns.ParentLength; length--)
@@ -191,7 +200,7 @@ internal sealed class ClassResolver
         if (ownUsings || level >= 0)
         {
             yield return Alias(scope, -1, name);
-            yield return (Using(scope.FileUsings, key), false);
+            yield return (Using(scope, -1, scope.FileUsings, key), false);
         }
     }
 
@@ -217,8 +226,30 @@ internal sealed class ClassResolver
         return ([], true);
     }
 
-    private IReadOnlyList<ClassNode> Using(UsingScope usings, string key) =>
-        [.. usings.Namespaces.SelectMany(u => Find(u + "." + key)).Distinct()];
+    private IReadOnlyList<ClassNode> Using(ClassModel scope, int level, UsingScope usings, string key) =>
+        [.. usings.Namespaces.SelectMany(u => Find(UsingNamespace(scope, level, u) + "." + key)).Distinct()];
+
+    // A `using` namespace written inside a namespace block is itself looked up from that block
+    // outwards, as an alias's target is: `using Shared;` inside `namespace Acme.Tests` means
+    // `Acme.Shared` when a scanned file declares it. Only declared namespaces are known, so one
+    // that exists only in a package or production code falls back to the global name.
+    private string UsingNamespace(ClassModel scope, int level, TypeName name)
+    {
+        if (name.Global)
+            return name.Key;
+        for (int i = level; i >= 0; i--)
+        {
+            NamespaceScope ns = scope.Namespaces[i];
+            for (int length = ns.Segments.Count; length > ns.ParentLength; length--)
+            {
+                string candidate = string.Join('.', ns.Segments.Take(length)) + "." + name.Key;
+                if (_namespaces.Contains(candidate))
+                    return candidate;
+            }
+        }
+
+        return name.Key;
+    }
 
     private List<ClassNode> Find(string key) =>
         _byKey.TryGetValue(key, out List<ClassNode>? nodes) ? nodes : [];
