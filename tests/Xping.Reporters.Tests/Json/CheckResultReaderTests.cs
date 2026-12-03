@@ -127,6 +127,7 @@ public sealed class CheckResultReaderTests
     [InlineData("v1.0")]
     [InlineData("0.9")]
     [InlineData("")]
+    [InlineData("1.0\n")]
     public void AMalformedVersionIsRefused(string version)
     {
         JsonNode document = Golden("problem1-timeout");

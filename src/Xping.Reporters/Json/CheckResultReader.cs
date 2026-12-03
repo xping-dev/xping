@@ -137,7 +137,7 @@ public static partial class CheckResultReader
         return string.Concat(text.AsSpan(0, keep), Ellipsis.ToString());
     }
 
-    [GeneratedRegex("^(?<major>[0-9]+)\\.[0-9]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(?<major>[0-9]+)\\.[0-9]+\\z", RegexOptions.CultureInvariant)]
     private static partial Regex VersionPattern();
 
     // The camelCase names the writer uses, mapped back to the enum value.
