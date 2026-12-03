@@ -1,12 +1,10 @@
 ---
 spec: "021"
-status: on-hold
+status: in-progress
 depends_on: ["001", "002", "020"]
 ---
 
 # Spec 021: TRX Importer
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phases 1 and 2 capture their samples by running VSTest and Microsoft.Testing.Platform hosts across test frameworks, with retries and a crash. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-021-trx-importer) (R4, Q3, Q13). This file says exactly what to build.
 > Contract: `IEvidenceImporter` (Spec 001 §7). Projects: `Xping.Evidence` (`Trx/`, reusing `Results/` from Spec 020 §11). No schema change. No new diagnostic code.
