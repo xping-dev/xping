@@ -66,7 +66,7 @@ Costs if built: one more surface to version with the check result (the tool's na
 xping mcp [--verbose]
 ```
 
-- Starts the server on stdin and stdout (§6) and runs until stdin closes.
+- Starts the server on stdin and stdout (§6) and runs until stdin closes. On end of input the running call is cancelled (no response), queued calls are dropped without responses, and the exit is 0, as for SIGTERM (§5.1).
 - No `--port`, `--host`, `--http` or `--transport`: there is one transport (§6).
 - The repository is the **current directory at startup**, as for every other command. Each `check` call finds the repository from it again (`git rev-parse --show-toplevel`, Spec 039), so a server started outside a repository still starts, and each call returns Spec 039's XPD017 result. Client-sent MCP `roots` are not read (O3).
 - `--verbose` writes Spec 039's verbose lines to stderr for each call.
@@ -135,9 +135,9 @@ Arguments are checked before anything runs, as a parse error is exit 64 on the C
 
 - Unknown argument, wrong type, or a length or count limit of §7.1.
 - `base` starting with `-`, or holding a control character.
-- A `results` pattern that fails Spec 023 §4's `ResultPatternSyntax.Validate` (the CLI's XPD009 and exit 64), is absolute, or holds `..` as a segment.
+- A `results` pattern that fails Spec 023 §4's `ResultPatternSyntax.Validate` (the CLI's XPD009 and exit 64), or is absolute.
 
-The CLI's `--results` takes any path because the person typing it owns the machine; an MCP caller is a model that may be acting on injected text, so the tool reads result files only inside the repository. Lexical checks don't stop a tracked symlink (`results/x.trx -> ~/.ssh/…`, or a link to another project's sessions folder), so containment is also enforced where files are opened: the tool runs Spec 023's reader with `ResultReadOptions.ContainRoot` set to the repository root. Every file the reader opens, from a pattern, a walk, a sessions store or a capture group, is opened only if its real path (symlinks resolved, at open time) is under that root; otherwise it isn't read and is XPD002 (error) with the reason `outside the repository`, so the result is an `error` the agent reads. The check is in the reader's own open, so nothing can change between check and read. The CLI leaves `ContainRoot` unset and is unchanged. Patterns are relative to the startup directory, as `--results` is to the current directory (Spec 023 §4), so the same pattern reads the same files through both.
+The CLI's `--results` takes any path because the person typing it owns the machine; an MCP caller is a model that may be acting on injected text, so the tool reads result files only inside the repository. A lexical check (no `..`) would both block a server started in a subdirectory from reaching `../TestResults` and miss a tracked symlink (`results/x.trx -> ~/.ssh/…`), so containment is enforced where files are opened instead: the tool sets `CheckOptions.ContainResults`, and Spec 023's reader applies it to **every file reached from a `results` pattern** (a literal file, a glob match, a file found by walking a directory or a sessions folder the pattern names). The reader opens the file, then checks the handle's final path (symlinks resolved by the OS, so nothing can be swapped between check and use) against the repository root the pipeline resolved, compared by real path; outside it, the handle is closed before a byte is read. A refused file is reported as Spec 023 §4.3 reports an unreadable one from the same source, with the reason `outside the repository`: a literal file is XPD002 (error), a glob or walk match is skipped with XPD041 (warning), so one stray link in a folder doesn't fail the check. The default local store, found without a pattern (Spec 039 §4.4, Spec 022 §6), is not contained: `XPING_LOCAL_STORE` and the SDK's profile fallback put it outside the repository on purpose, and the caller can't point it anywhere. The CLI leaves `ContainResults` false and is unchanged. Patterns are relative to the startup directory, as `--results` is to the current directory (Spec 023 §4), so the same pattern reads the same files through both.
 
 Calls run one at a time, in the order received; a second call waits in a queue. `check --local` reads git and files only, so serialising costs little and keeps `CliContext` and git simple.
 
@@ -151,7 +151,7 @@ Calls run one at a time, in the order received; a second call waits in a queue. 
 }
 ```
 
-- **The text is the bytes** `xping check --local --agent --format json` writes to stdout for the same repository and arguments, decoded as UTF-8, except `timing`, which is per call (§9) and is what `CheckResultJson.ForComparison` drops. `structuredContent` is the same document parsed. Clients that read only `content` get everything (MCP asks servers with an `outputSchema` to send both).
+- **The text is the bytes** `xping check --local --agent --format json` writes to stdout for the same repository and arguments, decoded as UTF-8, except `timing`, which is per call (§9) and is what `CheckResultJson.ForComparison` drops. `structuredContent` is the same document parsed, written compactly inside the response line; the original bytes, newlines included, travel only as the escaped `content[0].text` string, since a stdio message may hold no raw newline. Clients that read only `content` get everything (MCP asks servers with an `outputSchema` to send both).
 - **Every check result is a tool success**, `isError: false`, whatever its `outcome`: `block` (exit 1 on the CLI) and `error` (exit 2 or 70, Spec 039 §8) are answers the agent reads, as the skill says (Spec 044 §7.1). Setting `isError` for them would make some clients drop `structuredContent` or show the result as a failed call.
 - A check that produced **no result** (Spec 038 §6.2's reporter row: the JSON writer itself failed) is `isError: true` with one text item, the XPD018 line. That and §7.2's argument failures are the only `isError: true` results.
 - **No truncation.** The result is what the CLI writes, and it has no size bound: Spec 007's writer caps nothing (only its reader, §9 there, does). It grows with the change's findings and is sent twice (text and `structuredContent`). Clients cap tool output; a result over a client's cap is cut by the client, not by Xping, and the docs (§12) say how to raise the cap where the client allows it. Through the CLI the same result has the same size, so an agent reading stdout meets the same limit.
@@ -203,8 +203,9 @@ internal static class McpInstructions                 // §8: the paragraph plus
 ```
 
 - `CheckTool` builds a fresh `CliContext` per call over a `ConsoleIO` whose `OutputStream` is a `MemoryStream` (Spec 034 §3 gives `ConsoleIO` a stream beside its writers), with `TextWriter.Null` as its output writer and the process's stderr as its error writer. The JSON reporter writes into the buffer through Spec 034's `StandardOutputDestination`; the buffer is the tool result.
-- **Timing per call.** Spec 038 §4.1 dates `timing.startedAt` from the process start and measures `startup` from there, which in a server that lives for a whole session would grow with its uptime. `CheckPipeline.RunAsync` gains an optional `DateTimeOffset? startedAt`: the CLI passes nothing (process start, as now); `CheckTool` passes the time the call leaves the queue, so `startup` covers the argument checks and context set-up of that call only. `TheTimingIsPerCall` (§13) checks it.
-- **Containment.** `CheckOptions` gains `string? ResultRoot`, passed to Spec 023's `ResultReadOptions.ContainRoot` (§7.2); the CLI leaves it null. With `startedAt`, the only changes outside `Xping.Cli/Mcp`.
+- **Timing per call.** Spec 038 §4.1 dates `timing.startedAt` from the process start and measures `startup` from there, which in a server that lives for a whole session would grow with its uptime. `CheckPipeline.RunAsync` gains an optional `DateTimeOffset? startedAt`: the CLI passes nothing (process start, as now); `CheckTool` checks arguments on receipt (§7.2) and passes the time the call leaves the queue, so `startup` covers that call's context set-up only. `TheTimingIsPerCall` (§13) checks it.
+- **Containment.** `CheckOptions` gains `bool ContainResults`; the pipeline passes the repository root it resolved (real path) to Spec 023's `ResultReadOptions.ContainRoot` (§7.2). The CLI leaves it false. With `startedAt`, the only changes outside `Xping.Cli/Mcp`.
+- **stdin is the protocol too.** Each call's `ConsoleIO.Input` is `TextReader.Null`, and `GitRunner` gives every child process an empty stdin (redirected and closed), so neither git nor a filter or hook it runs can consume a client message.
 - `McpInstructions` uses Spec 044's `SkillText` for the body.
 - Module rule: all in `Xping.Cli`; nothing references it (AGENTS.md). No new project, no new package.
 
@@ -238,7 +239,7 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 **`Xping.Cli.Tests/Mcp`**
 
 - Protocol: `InitializeEchoesASupportedVersion` / `AnUnsupportedVersionGetsTheNewest` / `RequestsBeforeInitializeAreRejected` / `PingWorksBeforeInitialize` / `AnUnknownMethodIsMethodNotFound` / `AnUnknownNotificationIsIgnored` / `ALineThatIsNotJsonIsAParseError` / `AnOversizedLineIsRejectedAndSkipped` / `ResponsesNeverInterleave`
-- Tool: `ToolsListHasOnlyCheck` / `TheDescriptionIsTheSkillDescriptionPlusOneSentence` / `TheOutputSchemaIsTheCheckResultSchema` / `AnUnknownToolIsInvalidParams` / `AnUnknownArgumentIsAToolError` / `ABaseStartingWithADashIsAToolError` / `AnInvalidPatternIsAToolError` / `AResultsPatternOutsideTheRepositoryIsAToolError` /  `PatternsAreRelativeToTheStartupDirectory` / `CallsRunOneAtATime` / `ACancelledCallGetsNoResponse` / `ACancelledQueuedCallNeverRuns`
+- Tool: `ToolsListHasOnlyCheck` / `TheDescriptionIsTheSkillDescriptionPlusOneSentence` / `TheOutputSchemaIsTheCheckResultSchema` / `AnUnknownToolIsInvalidParams` / `AnUnknownArgumentIsAToolError` / `ABaseStartingWithADashIsAToolError` / `AnInvalidPatternIsAToolError` / `AnAbsolutePatternIsAToolError` /  `PatternsAreRelativeToTheStartupDirectory` / `CallsRunOneAtATime` / `ACancelledCallGetsNoResponse` / `ACancelledQueuedCallNeverRuns`
 - `TheInstructionsAreTheSkill` (the rendered instructions are §8's paragraph followed by `SkillText`'s body, byte for byte) / `TheServerDeclaresOnlyTools` / `TheServerSendsNoRequests`
 - Fixtures: sessions recorded from each Spec 044 client in `samples/mcp/` (handshake, `tools/list`, a `tools/call`), replayed through `McpServer` (`EachRecordedClientCompletesASession`).
 - `AMissingArgumentsObjectIsAnEmptyCall`
@@ -252,8 +253,9 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 - `NothingButJsonRpcOnStdout` (every stdout line parses as a JSON-RPC message, across a session with a `block` call, an `error` call and `--verbose`)
 - `TheToolWritesNoFile` (the working tree and `.git` are unchanged after calls)
 - `McpMakesNoNetworkCall` (a container double: no `HttpClient` resolved, as Spec 044's `InstallCallsNoNetwork`)
-- `ASymlinkedResultFileOutsideIsNotRead` / `ASymlinkedSessionsStoreOutsideIsNotRead` (both XPD002 `outside the repository`, `outcome: error`, the target's bytes never opened)
-- `StdinClosedIsExit0`
+- `ALiteralSymlinkOutsideIsXPD002` (`outcome: error`, no byte of the target read) / `AGlobbedSymlinkOutsideIsSkippedWithXPD041` / `ASessionsFolderSymlinkedOutsideIsNotRead` / `DotDotInsideTheRepositoryWorks` (server started in a subdirectory, `../TestResults/*.trx`) / `TheDefaultStoreOutsideTheRepositoryIsRead` (`XPING_LOCAL_STORE` outside, no `results`: as the CLI)
+- `GitGetsNoStdin` (a session where a call runs while the client sends the next request: the request is answered)
+- `StdinClosedIsExit0` (with a call running and one queued: no response to either, exit 0)
 
 **Process level** (`Xping.Cli.IntegrationTests/Mcp`, the built executable as a child process): `SigtermIsExit0`.
 
@@ -268,7 +270,7 @@ The server also never starts a process other than `git` (through `GitRunner`, as
 | Output | The CLI's JSON, byte for byte, as `structuredContent` and text (§7.3). |
 | `block` and `error` outcomes | Tool successes; the agent reads `outcome` (§7.3). |
 | Where the reading guidance lives | The skill's text, sent as `instructions` (§8). One source. |
-| `results` paths | Relative to the startup directory, as the CLI's; matched files only inside the repository, symlinks resolved, unlike the CLI (§7.2). |
+| `results` paths | Relative to the startup directory, as the CLI's; every file reached from them is read only if its real path is inside the repository, checked on the open handle, unlike the CLI (§7.2). The default store isn't contained. |
 | Bad arguments | Tool results with `isError: true`, so the model sees them; `-32602` only for an unknown tool or a malformed call (§7.2). |
 | MCP SDK | None; a hand-written loop on `System.Text.Json` (§9, O1). |
 | Repository | The startup directory; MCP `roots` ignored (§5, O3). |
@@ -297,8 +299,9 @@ Now (this PR):
 When built, in the PR that changes the behaviour (AGENTS.md):
 
 - **Spec 044**: `SkillText` exposes the rendered body for `McpInstructions` (§8), and §8 there notes that the skill text is also the MCP instructions.
-- **Spec 038** §4.1 and §9: `CheckPipeline.RunAsync`'s optional `startedAt`, `CheckOptions.ResultRoot` (§9).
-- **Spec 023** §4 and its C# API: `ResultReadOptions.ContainRoot` (§7.2).
+- **Spec 038** §4.1 and §9: `CheckPipeline.RunAsync`'s optional `startedAt`, `CheckOptions.ContainResults` (§9).
+- **Spec 023** §4.3, §7 and its C# API: `ResultReadOptions.ContainRoot`, and the `outside the repository` reason for XPD002 and XPD041 (§7.2); `docs/reference/diagnostics.md` to match.
+- **Spec 011** (`GitRunner`): children get an empty stdin (§9).
 - **Spec 046**: `docs/reference/mcp.md` and `xping mcp` in the command reference (§12).
 - **Spec 039** §13 "Out of scope": the MCP line points to this spec as built.
 
@@ -318,7 +321,7 @@ Write `TheToolResultIsTheCliOutput` first: it is the property that keeps MCP a w
 - `xping mcp` speaks MCP over stdio only; no listening socket or HTTP client exists in the process.
 - For each of Spec 039's end-to-end repositories, the `check` tool's result equals `xping check --local --agent --format json` after `CheckResultJson.ForComparison`.
 - The server's `instructions` are §8's paragraph plus Spec 044's skill body, byte for byte.
-- Argument failures are `isError: true` results naming the argument; a result file or store whose real path is outside the repository is never read.
+- Argument failures are `isError: true` results naming the argument; no byte of a file reached from a `results` pattern whose real path is outside the repository is read.
 - No new exit code, diagnostic, config key or package; `ExitCodes.cs`, `DiagnosticCodes` and their docs are unchanged.
 - §16's "when built" changes to other specs are made.
 - `dotnet build` is clean, and `dotnet test` and `dotnet format --verify-no-changes` pass.
