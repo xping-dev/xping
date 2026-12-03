@@ -20,7 +20,7 @@ public sealed partial class JUnitReadingTests : IDisposable
     [Theory]
     [InlineData("generic/gitlab.xml")]
     [InlineData("generic/times.xml")]
-    [InlineData("junitxml-logger/nunit-4.xml")]
+    [InlineData("junitxml-logger/nunit4.xml")]
     [InlineData("xunit/v2-console.xml")]
     [InlineData("xunit/v3-retry-1.xml")]
     [InlineData("invalid/external-entity.xml")]

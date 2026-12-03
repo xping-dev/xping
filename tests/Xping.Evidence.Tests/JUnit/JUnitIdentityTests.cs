@@ -64,7 +64,7 @@ public sealed class JUnitIdentityTests
         TestSession windows = await JUnitSamples.SessionAsync("generic/xunit-windows.xml");
 
         // A bare binary name: JunitXml.TestLogger, which doesn't escape.
-        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/xunit-v3.xml");
+        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/xunit3.xml");
 
         Assert.Equal("2,\"b \\\"quoted\\\"\"", Assert.Single(JUnitSamples.Named(linux, "Acme.Shop.Tests.CartTests.PricedItem(qty: 2, sku: \\\"b \\\\\\\"quoted\\\\\\\"\\\")")).Identity.CaseId);
         Assert.Equal("2,\"b \\\"quoted\\\"\"", Assert.Single(JUnitSamples.Named(windows, "Acme.Shop.Tests.CartTests.PricedItem(qty: 2, sku: \\\"b \\\\\\\"quoted\\\\\\\"\\\")")).Identity.CaseId);
@@ -100,7 +100,7 @@ public sealed class JUnitIdentityTests
     public async Task AFileAttributeUnderTheRootBecomesTheSource()
     {
         TestSession gitlab = await JUnitSamples.SessionAsync("generic/gitlab.xml");
-        TestSession mstest = await JUnitSamples.SessionAsync("junitxml-logger/mstest-4.xml");
+        TestSession mstest = await JUnitSamples.SessionAsync("junitxml-logger/mstest4.xml");
 
         Assert.Equal("api/orders_test.go", Assert.Single(JUnitSamples.Named(gitlab, "creates an order")).Identity.Source!.File);
         Assert.Equal("tests/Acme.Shop.MSTest.Tests/CartTests.cs", JUnitSamples.Named(mstest, "AddsAnItem")[0].Identity.Source!.File);
@@ -114,7 +114,7 @@ public sealed class JUnitIdentityTests
     public async Task TheLineIsNeverRead()
     {
         TestSession gitlab = await JUnitSamples.SessionAsync("generic/gitlab.xml");
-        TestSession mstest = await JUnitSamples.SessionAsync("junitxml-logger/mstest-4.xml");
+        TestSession mstest = await JUnitSamples.SessionAsync("junitxml-logger/mstest4.xml");
 
         Assert.Null(Assert.Single(JUnitSamples.Named(gitlab, "creates an order")).Identity.Source!.Line);
         Assert.All(mstest.Executions, e => Assert.Null(e.Identity.Source!.Line));
@@ -145,7 +145,7 @@ public sealed class JUnitIdentityTests
     [Fact]
     public async Task AFingerprintFromTheLookupKeysTheTest()
     {
-        ImportResult result = await JUnitSamples.ImportAsync("junitxml-logger/nunit-4.xml");
+        ImportResult result = await JUnitSamples.ImportAsync("junitxml-logger/nunit4.xml");
         TestSession session = Assert.Single(result.Sessions);
 
         TestIdentity adds = Assert.Single(JUnitSamples.Named(session, "AddsAnItem")).Identity;
@@ -168,7 +168,7 @@ public sealed class JUnitIdentityTests
     [Fact]
     public async Task TheAssemblyComesFromTheDotNetSuiteAndTheTargetOnlyFromAPath()
     {
-        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/xunit-v3.xml");
+        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/xunit3.xml");
         TestSession xunit = await JUnitSamples.SessionAsync("xunit/v3-retry-1.xml");
         TestSession gitlab = await JUnitSamples.SessionAsync("generic/gitlab.xml");
 

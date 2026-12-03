@@ -75,7 +75,7 @@ public sealed class JUnitTimeTests : IDisposable
     public async Task ATimestampWithoutAnOffsetIsAbsent()
     {
         TestSession session = await JUnitSamples.SessionAsync("generic/times.xml");
-        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/nunit-4.xml");
+        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/nunit4.xml");
 
         Assert.Equal(new DateTime(2026, 11, 30, 9, 0, 0, 250, DateTimeKind.Utc), Assert.Single(JUnitSamples.Named(session, "long test")).StartedAt);
         Assert.Null(Assert.Single(JUnitSamples.Named(session, "local time")).StartedAt);

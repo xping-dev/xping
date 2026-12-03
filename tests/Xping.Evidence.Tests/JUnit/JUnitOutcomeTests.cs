@@ -36,7 +36,7 @@ public sealed class JUnitOutcomeTests
     public async Task ATypeThatOnlyNamesTheElementIsNoExceptionType()
     {
         TestSession gitlab = await JUnitSamples.SessionAsync("generic/gitlab.xml");
-        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/mstest-4.xml");
+        TestSession logger = await JUnitSamples.SessionAsync("junitxml-logger/mstest4.xml");
         TestSession console = await JUnitSamples.SessionAsync("xunit/v2-console.xml");
 
         Assert.Null(Assert.Single(JUnitSamples.Named(gitlab, "rejects an empty order")).Failure!.ExceptionType);
