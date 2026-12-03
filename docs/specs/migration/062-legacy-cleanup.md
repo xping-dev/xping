@@ -21,7 +21,7 @@ This spec covers what nobody owns:
 - **Analyzer settings** copied from `sdk-dotnet` "so migrated code builds unchanged": a blanket `NoWarn` list, and an `.editorconfig` section header that silently scopes seven rules to `Internals/` folders only (§3.1).
 - **System.CommandLine** 2.0.15 → 3.0.0 (§3.5).
 
-Each deletion goes with the change that makes the thing dead. Where another spec's deletion leaves something unused (a package, an `InternalsVisibleTo`, a linked test file), that spec now says so (§8). What waits on the first release (the old CLI's code in `sdk-dotnet`) moves to Spec 063 (§4.3), so this spec's feature branch doesn't wait for a release.
+Each deletion goes with the change that makes the thing dead. Where another spec's deletion leaves something unused (a package, an `InternalsVisibleTo`, a linked test file), that spec now says so (§8). The old CLI's code in `sdk-dotnet` moves to Spec 063 (§4.3), which removes it before Spec 061's sdk-dotnet work starts.
 
 ## 2. Conventions
 
@@ -182,7 +182,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 | `IDE0005` in tests? | Yes, with documentation generation on and `CS1591` off. The build showed no other documentation warning in tests. |
 | Drop the OAuth field names? | Yes (§3.4). No flow produces them, and `code`/`state` over-redact. Token and secret names stay. |
 | System.CommandLine 3.0 now or later? | Now: it's a drop-in today, and every command spec adds options to the tree. |
-| The sdk-dotnet cleanup (breakdown scope) | Moved to Spec 063. It waits on the first release; keeping it here would hold this spec's feature branch, and with it §3.1's stricter settings, out of `main` until then. |
+| The sdk-dotnet cleanup (breakdown scope) | Moved to Spec 063, with the rest of the old product's cross-repo steps. It lands before Spec 061's sdk-dotnet work (Spec 063 §9), not with this spec's feature branch. |
 | Provenance headers | Kept (§2). |
 | Delete the `samples/` or `docs/specs/provenance/` history | No. Samples are the new product's; the commit maps are history. |
 

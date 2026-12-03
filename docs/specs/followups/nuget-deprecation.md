@@ -24,7 +24,7 @@ Do **not** unlist the rc versions (Q4): people pinned to them keep restoring, an
 
 ## `Xping.Sdk.*` 1.0.0-rc versions
 
-`Xping.Sdk.Core`, `Xping.Sdk.NUnit`, `Xping.Sdk.XUnit`, `Xping.Sdk.XUnit.V3`, `Xping.Sdk.MSTest`: every version published before R3 (today `1.0.0-rc.1` … `rc.8`). Tick them by number, so R3 is never deprecated even if it is itself a `1.0.0-rc`. Apply at gate R3 (the first SDK release built on `Xping.Session`, Spec 061 §11) and after the Cloud shutdown date TS. The SDK continues; only these versions are deprecated.
+`Xping.Sdk.Core`, `Xping.Sdk.NUnit`, `Xping.Sdk.XUnit`, `Xping.Sdk.XUnit.V3`, `Xping.Sdk.MSTest`: every version each package lists on nuget.org before R3 (read off at F3; the five may not share one list). Tick them by number, so R3 is never deprecated even if it is itself a `1.0.0-rc`. Apply at gate R3 (the first SDK release built on `Xping.Session`, Spec 061 §11) and after the Cloud shutdown date TS. The SDK continues; only these versions are deprecated.
 
 | Field | Value |
 |---|---|

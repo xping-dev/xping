@@ -2372,7 +2372,7 @@ Remove what the migration left that no other spec owns ([`migration/062-legacy-c
 - In: reword pilot-era comments and docs that no spec deletes; drop the Cloud login's OAuth field names from the secret patterns.
 - In: analyzer settings copied from sdk-dotnet: the blanket `NoWarn` list, and the `.editorconfig` section header that scopes seven rules to `Internals/` only. Findings in files another spec deletes are suppressed per file, not fixed.
 - In: System.CommandLine 2.0.15 → 3.0.0, before the command specs add options.
-- Out: everything another spec already deletes (060, 061, 008, 007, 034, 035, 058; list in §3.6). The sdk-dotnet cleanup moved to Spec 063: it waits on the first release.
+- Out: everything another spec already deletes (060, 061, 008, 007, 034, 035, 058; list in §3.6). The sdk-dotnet cleanup moved to Spec 063: it lands before Spec 061's sdk-dotnet work.
 - Detailed spec: [`migration/062-legacy-cleanup.md`](migration/062-legacy-cleanup.md). Rules for later specs: delete a package, `InternalsVisibleTo` or linked file with the change that makes it unused (Specs 008, 035, 060 updated); the spec removing the last `NotImplemented` call retires exit 69 (O1); applied drafts leave `followups/`.
 
 ### Dependencies
@@ -2398,12 +2398,12 @@ Stop running two products (pre-spec §11.12) ([`migration/063-old-product-wind-d
 
 ### Scope
 - In: decisions and steps for app.xping.io, pricing page ($99 pilot), GitHub App, Azure resources, xping.io messaging, NuGet deprecation (`followups/nuget-deprecation.md`).
-- In: the old CLI's code, package and README sections in `xping-dev/sdk-dotnet` (`followups/sdk-dotnet-cleanup.md`, moved from Spec 062), after the first release. Each applied draft is then deleted from `followups/` (Spec 062 §4.3).
+- In: the old CLI's code, package and README sections in `xping-dev/sdk-dotnet` (`followups/sdk-dotnet-cleanup.md`, moved from Spec 062), before Spec 061's sdk-dotnet work starts. Each applied draft is then deleted from `followups/` (Spec 062 §4.3).
 - In: existing Cloud users' data (notice, export on request, deletion including backups), the service hosts' DNS, deprecation of the `Xping.Sdk.*` rc versions.
-- Detailed spec: [`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md). Checklist of 43 steps in six stages, each with a role and a "Done" date: A inventory and freeze (sign-ups closed, pricing page and $99 pilot gone, no renewals), B notice (≥ 30 days), C shut down at TS (upload/API hosts removed from DNS before any Azure resource goes, `app.xping.io` a notice page for 12 months, GitHub App deleted), D delete data (customer tokens first, backups included, a deletion record kept outside the repo), E Azure to zero (one zero invoice, dashboard repo archived), F after the new product ships (sdk-dotnet cleanup at the first 2.x and before Spec 061's sdk-dotnet PR; `Xping.Cli` rc deprecated at the first release whose `check` works; `Xping.Sdk.*` rc deprecated after Spec 061's SDK release and TS). `xping.io` stays registered, its zone and site kept out of the Azure deletion; `app.xping.io`'s record goes after 12 months (F6). No code in this repository; no diagnostic, exit code or schema change. Open: shut down vs. frozen, notice period, refunds, export.
+- Detailed spec: [`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md). Checklist of 43 steps in six stages, each with a role and a "Done" date: A inventory and freeze (sign-ups closed, pricing page and $99 pilot gone, no renewals), B notice (≥ 30 days), C shut down at TS (upload/API hosts removed from DNS before any Azure resource goes, `app.xping.io` a notice page for 12 months, GitHub App deleted), D delete data (customer tokens first, backups included, a deletion record kept outside the repo), E Azure to zero (one zero invoice, dashboard repo archived), F cross-repo (sdk-dotnet cleanup any time before Spec 061's sdk-dotnet branch starts; `Xping.Cli` rc deprecated at the first release whose `check` works; `Xping.Sdk.*` rc deprecated after Spec 061's SDK release and TS). `xping.io` stays registered, its zone and site kept out of the Azure deletion; `app.xping.io`'s record goes after 12 months (F6). No code in this repository; no diagnostic, exit code or schema change. Open: shut down vs. frozen, notice period, refunds, export.
 
 ### Dependencies
-None (business) for stages A–E. Stage F: the first 2.x release (sdk-dotnet cleanup, before Spec 061's sdk-dotnet PR), M2's release (CLI deprecation), Spec 061's SDK release (SDK deprecation).
+None (business) for stages A–E. Stage F: the sdk-dotnet cleanup before Spec 061's sdk-dotnet branch; M2's release (CLI deprecation); Spec 061's SDK release (SDK deprecation), which itself ships only after stage B's notice.
 
 ### Complexity
 S

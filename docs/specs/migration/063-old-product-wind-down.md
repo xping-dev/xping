@@ -20,7 +20,7 @@ The old product is the Xping SDK's Cloud mode plus the hosted service behind it:
 - **Shut down** the service, its hosts and the GitHub App (stage C).
 - **Delete** every copy of customer data, and keep a record that it was done (stage D, §6).
 - **Delete** the Azure resources until the bill is zero (stage E).
-- After the new product ships: **clean up** `sdk-dotnet` and **deprecate** the old packages on nuget.org (stage F, §8, §9).
+- Across repositories: **clean up** `sdk-dotnet` before Spec 061's SDK work, and **deprecate** the old packages on nuget.org once their successors ship (stage F, §8, §9).
 
 Nothing here is published, sent or deleted by an agent. Every step is done by a person in the role named, and the "Done" column of §5 is filled in by the PR that records it.
 
@@ -62,17 +62,17 @@ If the inventory (A2–A6) or B1 contradicts an assumption, the Operator notes i
 | Gate | Meaning | Unlocks |
 |---|---|---|
 | **T0** | The Owner decides O1–O4 (§14) and sets the shutdown date **TS**. | Stages A, B |
-| **TS** | The shutdown date. At least 30 days after the notice email (B4; the notice page B3 when B4 is skipped), or the notice period in the terms of service if longer (O2). | Stages C, D, E |
-| **R1** | The first `Xping.Cli` 2.x on nuget.org, from this repository's release workflow (the M2 release `v2.0.0-alpha.1`, or an earlier alpha if Spec 061 O1 publishes one). | §9 (sdk-dotnet cleanup) |
+| **TS** | The shutdown date: O2's notice period after the notice email (B4; the notice page B3 when B4 is skipped). 30 days by default; never shorter than the terms of service require. | Stages C, D, E |
+| **S1** | Spec 061's sdk-dotnet branch is about to start §9 step 2 there (deleting the SDK's model and store copies). No release needed: the old CLI has no users. | §9 (sdk-dotnet cleanup), as its deadline |
 | **R2** | The first release in which `xping check` works on GitHub (roadmap M2). Planned as `v2.0.0-alpha.1`. | §8.1 (CLI deprecation) |
-| **R3** | The first `Xping.Sdk.*` release built on `Xping.Session` (Spec 061 §11 step 5). | §8.2 (SDK deprecation) |
+| **R3** | The first `Xping.Sdk.*` release built on `Xping.Session` (Spec 061 §11 step 5). It drops Cloud mode, so it ships only after the notice went out (B4, or B3 if B4 is skipped); the notice tells Cloud users not to upgrade before TS if they still want uploads. | §8.2 (SDK deprecation) |
 
-Stages A–E don't wait for the new product: the old service has nothing the new one needs (migration plan §1.2 drops all of it). Stage F waits on R1–R3. §9 also has a deadline: it lands no later than Spec 061's sdk-dotnet PR (§9).
+Stages A–E don't wait for the new product: the old service has nothing the new one needs (migration plan §1.2 drops all of it). Stage F waits on S1, R2 and R3. The new product also waits on stage B once: R3 ships after the notice.
 
 ```text
 T0 ── A freeze ── B notice ──(≥ 30 days)── TS ── C shut down ── D delete data ── E delete Azure ── zero bill
 
-R1 ── F1 sdk-dotnet cleanup      R2 ── F2 CLI deprecation      R3 ── F3 SDK deprecation
+now, before S1 ── F1 sdk-dotnet cleanup      R2 ── F2 CLI deprecation      R3 ── F3 SDK deprecation
 ```
 
 ## 5. Checklist
@@ -92,7 +92,7 @@ The inventories (A2–A6) and A11's check come first: they feed the decisions in
 | A5 | **Inventory third parties**: the billing provider, the email sender, the site's analytics, any support inbox or CRM. Per party: what it holds about Cloud users, and its deletion route. | Owner | |
 | A6 | **Inventory listings**: the GitHub App (its installations count), any GitHub Marketplace or Visual Studio Marketplace listing of the old product. | Operator | |
 | A7 | **Close sign-ups**: the Portal refuses new accounts and new organisations. If that needs a deploy, it is one of the few allowed until TS (§12). | Operator | |
-| A8 | **Stop selling**: remove the pricing page and the $99 pilot, the sign-up and log-in links and the "start" CTA (`xping.io/start`) from xping.io. Their URLs redirect (301) to the notice page (§10), so B3 is published first, the same day. | Site owner | |
+| A8 | **Stop selling**: the home page says Cloud closes on TS and links the notice; remove the pricing page and the $99 pilot, the sign-up and log-in links and the "start" CTA (`xping.io/start`) from xping.io. Their URLs redirect (301) to the notice page (§10), so B3 is published first, the same day. | Site owner | |
 | A9 | **Stop renewals**: cancel every pilot subscription at the end of its current period; no new charges after T0. Refunds per O3. | Billing admin | |
 | A10 | **Freeze the dashboard repository**: no merges except A7, B3's banner and security fixes until TS; after stage E it is archived (E5). | Operator | |
 | A11 | Check the terms of service and any pilot agreement for a notice period, refund or data-return clause (input to O2–O4); update the privacy policy and terms with §10's facts. | Owner, Site owner | |
@@ -103,7 +103,7 @@ If A4 finds no account with data and A5 no paying customer, skip B2, B4 and C7; 
 
 | # | Step | Owner | Done |
 |---|---|---|---|
-| B1 | Check U3 and U7 (the rc SDK's behaviour when `upload.xping.io` doesn't resolve, strict mode included) in `sdk-dotnet` at `1.0.0-rc.8`, so the notice says what users see. | SDK maintainer | |
+| B1 | Check U3 and U7 in `sdk-dotnet` at `1.0.0-rc.8`: the rc SDK's behaviour when `upload.xping.io` doesn't resolve (strict mode included), and what the rc CLI sends to `app.xping.io` with a stored token. The notice says what users see; C3's notice host must not keep what the CLI sends (§7). | SDK maintainer | |
 | B2 | Export the contact list for the notice from the user database: email and account name only, to a file kept by the Privacy contact. Used only for B4 and C7, deleted in D6. | Operator | |
 | B3 | Publish the notice page (`xping.io/cloud`, §10) and a banner in the Portal linking to it. | Site owner, Operator | |
 | B4 | Email every account owner the notice (§10). Send from the address users know. Keep the send log, not the content per user. | Privacy contact | |
@@ -141,21 +141,21 @@ Details in §6.4. Each row is recorded in the deletion record (§6.5).
 
 | # | Step | Owner | Done |
 |---|---|---|---|
-| E1 | Move what A2 marked to survive (the `xping.io` zone, the site's hosting) out of the subscription first, or keep it in a subscription that isn't closed; recreate and check its records (C6). Then delete every other resource group from A2 and check nothing else is left (`az resource list` shows only what survives). | Operator | |
+| E1 | Keep what A2 marked to survive (the `xping.io` zone, the site's hosting) in a subscription that isn't closed: move it with an Azure resource move, which keeps the zone's name servers. If the zone is recreated instead, the DNS admin first points the registrar's NS records at the new zone and checks that every surviving name resolves through it (`dig NS xping.io`, C6); only then is the old zone deleted. Then delete every other resource group from A2 and check nothing else is left (`az resource list` shows only what survives). | Operator | |
 | E2 | Cancel reservations and savings plans, or exchange them if the terms allow; remove budgets and alerts. | Operator | |
 | E3 | After one full billing period, the invoice for each subscription is zero. Record the amount and period here. | Operator | |
 | E4 | Cancel or close each subscription that holds nothing from A2's survivor list. | Operator | |
 | E5 | Archive `xping-dev/dashboard` on GitHub, private. Delete its environments, deploy keys and secrets first. | Operator | |
 
-### Stage F: after the new product ships
+### Stage F: cross-repo, gated on the new product
 
 | # | Step | Gate | Owner | Done |
 |---|---|---|---|---|
-| F1 | sdk-dotnet cleanup (§9), from `followups/sdk-dotnet-cleanup.md`. | R1, and before Spec 061's sdk-dotnet PR merges | SDK maintainer | |
+| F1 | sdk-dotnet cleanup (§9), from `followups/sdk-dotnet-cleanup.md`. | any time, before S1 | SDK maintainer | |
 | F2 | Deprecate `Xping.Cli` 1.0.0-rc.1…rc.8 (§8.1), from `followups/nuget-deprecation.md`. | R2 | Package owner | |
 | F3 | Deprecate `Xping.Sdk.*` 1.0.0-rc versions (§8.2), from the same draft. | R3 and TS | Package owner | |
 | F4 | Delete each applied draft from `followups/` and record where it went in `followups/README.md` (Spec 062 §4.3). | after F1, after F2 and F3 | Maintainer | |
-| F5 | xping.io home page: replace the old product with the new one, linking docs.xping.io and `xping-dev/xping`. Until R2 the home page says only that Cloud closed and a CI-native successor is in progress. | R2 | Site owner | |
+| F5 | xping.io home page: replace the old product with the new one, linking docs.xping.io and `xping-dev/xping`. Until then the home page keeps A8's text, and from TS says Cloud has closed. | R2 | Site owner | |
 | F6 | `app.xping.io`: 12 months after TS, delete its DNS record, **before** the static host or its configuration changes; check from outside that it no longer resolves. | TS + 12 months | DNS admin | |
 
 ## 6. Customer data
@@ -177,7 +177,7 @@ Offered on request until TS (O4), to an organisation's owner only. A user writes
 
 ### 6.4 Deletion
 
-For each store from A4, in order D1–D8:
+For each store from A4, in order D1–D9 (D9 last):
 
 | Store | Deleted means |
 |---|---|
@@ -198,7 +198,7 @@ The Privacy contact keeps, outside this repository: per store, what was deleted,
 | Host | After TS | Why |
 |---|---|---|
 | `upload.xping.io`, `api.xping.io`, any other service host | **No DNS record.** | rc SDKs and the rc CLI have these names compiled in (U3). A name that doesn't resolve receives nothing: no test data leaves a machine that still runs an rc package. |
-| `app.xping.io` | CNAME to the static site, showing the notice page, for 12 months; then no record (F6), removed before the static host changes. | Bookmarks and old emails land on an explanation. A static host takes no logins and stores no requests: the rc CLI's login fails there as it would on a missing host. |
+| `app.xping.io` | CNAME to the static site, showing the notice page, for 12 months; then no record (F6), removed before the static host changes. | Bookmarks and old emails land on an explanation. The host serves the notice at `/` only and 404 elsewhere, with no request-body logging (B1 says what the rc CLI would send); otherwise `app.xping.io` gets no record either. |
 | `xping.io` | Kept registered, auto-renew on, indefinitely. | If the domain lapsed, a new owner could serve `upload.xping.io` and receive data from rc packages that still run (U3). `docs.xping.io` and the new product's links live there too. |
 | `docs.xping.io` | Unchanged (migration plan §8). | Already moved, without Cloud pages. |
 
@@ -210,11 +210,11 @@ Neither is unlisted (migration plan Q4): a pinned version keeps restoring, and t
 
 ### 8.1 `Xping.Cli` 1.0.0-rc.1…rc.8 (F2, at R2)
 
-As drafted: reason **Legacy**, alternate `Xping.Cli` at the R2 version, the drafted message. Not at R1 if R1 is an earlier alpha: its `check` is a stub, so it is not yet an alternative.
+As drafted: reason **Legacy**, alternate `Xping.Cli` at the R2 version, the drafted message. Not at an earlier alpha (Spec 061 O1): its `check` is a stub, so it is not yet an alternative.
 
 ### 8.2 `Xping.Sdk.*` 1.0.0-rc versions (F3, at R3 and after TS)
 
-New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every version published before R3 (today 1.0.0-rc.1…rc.8; select by number, never by pattern, so R3 itself is never selected): reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
+New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every version each package lists on nuget.org before R3, read off at F3 (the packages may not share one version list; select by number, never by pattern, so R3 itself is never selected): reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
 
 The SDK itself continues (Spec 061); only its rc versions are deprecated.
 
@@ -226,9 +226,9 @@ The SDK itself continues (Spec 061); only its rc versions are deprecated.
 
 As drafted in `followups/sdk-dotnet-cleanup.md`: delete the old `src/Xping.Cli` and its tests, its nuspec README and packing in `release.yml`, and the README's CLI sections. One PR in `sdk-dotnet`.
 
-**Gate R1, deadline Spec 061's sdk-dotnet PR.** The old CLI references `Xping.Sdk.Core` as a project (migration plan §3). Spec 061 §9 deletes the SDK's model, store and statistics copies, which the old CLI uses, so the old CLI can't build after that PR. F1 lands first (or as that PR series' first commit). Spec 061 §11 now says so.
+**Any time, and before S1.** The old CLI references `Xping.Sdk.Core` as a project (migration plan §3). Spec 061 §9 step 2 deletes the SDK's model, store and statistics copies, which the old CLI uses, so the old CLI stops building there and Spec 061's SDK tests can't go green. F1 merges into sdk-dotnet's main before that branch starts. Spec 061 §11 now says so. Spec 062 moved this cleanup here to wait for the first release; that wait served nothing (the old CLI has no users and the draft's README link works without a release), and it can't be met: the first release that matters to the SDK comes after Spec 061's branch starts.
 
-Cloud wording in the SDK's README and package READMEs goes with the Cloud code, in Spec 061 §9 step 4, not here: until TS it still describes a working feature.
+Cloud wording in the SDK's README and package READMEs goes with the Cloud code, in Spec 061 §9 step 4, not here. The release with that change is R3, after the notice (§4).
 
 ## 10. Notice
 
@@ -269,13 +269,15 @@ The site's **privacy policy and terms** get the same facts with the notice (A11)
 | GitHub App | Deleted at TS (C4), not left installed. |
 | Deprecate `Xping.Sdk.*` rc versions | Yes, at R3 and after TS (§8.2). Reverses the draft's "not deprecated", which predates Spec 061 dropping Cloud. |
 | Unlist any rc version | No (migration plan Q4). |
-| When does the sdk-dotnet cleanup land? | R1, no later than Spec 061's sdk-dotnet PR (§9). |
+| When does the sdk-dotnet cleanup land? | Any time, before Spec 061's sdk-dotnet branch starts (§9). |
+| May the SDK drop Cloud before TS? | Yes, after the notice (R3, §4). Users who still want uploads stay on rc until TS; the notice says so. |
 | Track progress | In §5 of this file, one PR per stage. |
 
 ## 13. Conflicts found while writing this spec
 
 - **Spec 061 §11** switched `sdk-dotnet` to `Xping.Session` without mentioning the old CLI there, which references the SDK project and breaks when §9 of that spec deletes the copies. §11 now has F1 before its step 5. Its §9 step 4 now also removes the Cloud wording from the SDK's READMEs.
-- **`followups/sdk-dotnet-cleanup.md`** waited on "2.0.0-alpha.1"; now gate R1 and Spec 061's deadline.
+- **`followups/sdk-dotnet-cleanup.md`** and **Spec 062** (§4.3, §6) waited on the first release; now before S1 (§9). Spec 062's decision row and the breakdown scope updated.
+- **Spec 001 §6** said the pilot SDK had no users. True for what matters there (no local files to read); Cloud may still hold accounts and data. The A4 counts decide which rows of §5 apply; Spec 001 now says "no users whose files need reading".
 - **`followups/nuget-deprecation.md`** named `2.0.0-alpha.1` as the CLI alternative (now the R2 version) and said the SDK rc versions are not deprecated (now §8.2, with its message).
 - **`followups/README.md`** rows name the gates.
 - **Migration plan** Phase 4 setup step 2 (old CLI versions) leaves the pre-tag list and points here; the Phase 5 draft rows name the gates.
@@ -286,6 +288,6 @@ The site's **privacy policy and terms** get the same facts with the notice (A11)
 Business decisions for the Owner, all needed at T0 (A1).
 
 - **O1. Shut down, or keep Cloud running frozen?** Recommended: shut down at TS. Running it frozen keeps cost, customer data, stored tokens and patching duty, and fails the zero-cost criterion. Keep it only if a paying customer's contract requires it, and then only until that contract ends.
-- **O2. Notice period.** Recommended: 30 days from the email, or the terms of service's notice period if longer. Shorter if A4 finds no active account; longer (60–90 days) if a pilot customer relies on it daily.
+- **O2. Notice period.** Recommended: 30 days from the email, or the terms of service's notice period if longer. Shorter (not under the terms' period) if A4 finds no active account; longer (60–90 days) if a pilot customer relies on it daily.
 - **O3. Refunds for the $99 pilot.** Recommended: refund the unused part of any prepaid period; no charges after T0. The alternative, letting paid periods run to their end, means TS waits for the last one.
 - **O4. Offer data export?** Recommended: yes, on request until TS (§6.3); cheap when few accounts exist, and it answers a data-portability request the same way. The alternative, no export, needs the terms of service to allow it and is unfriendly to the people most likely to try the new product.

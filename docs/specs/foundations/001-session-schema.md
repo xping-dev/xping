@@ -210,7 +210,7 @@ The algorithm `Xping.Core/Signatures/FailureSignatureFactory` implements today, 
 
 ## 6. No backward compatibility
 
-The pilot SDK (`Xping.Sdk.Core` 1.0.0-rc.x) had no users, so nothing it wrote is read. `LegacySessionImporter` and its v0 test file are deleted. A file without a valid `schemaVersion` is invalid input (XPD002). `sdk-dotnet` moves to this schema instead (Spec 061, `followups/sdk-on-xping-session.md`).
+The pilot SDK (`Xping.Sdk.Core` 1.0.0-rc.x) had no users whose files need reading, so nothing it wrote is read (its Cloud accounts and data are Spec 063's). `LegacySessionImporter` and its v0 test file are deleted. A file without a valid `schemaVersion` is invalid input (XPD002). `sdk-dotnet` moves to this schema instead (Spec 061, `followups/sdk-on-xping-session.md`).
 
 ## 7. Importer contract (`Xping.Evidence`)
 
