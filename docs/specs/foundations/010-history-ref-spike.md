@@ -1,6 +1,6 @@
 ---
 spec: "010"
-status: ready
+status: on-hold
 depends_on: []
 ---
 
