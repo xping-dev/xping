@@ -11,21 +11,25 @@ namespace Xping.Evidence;
 /// Puts what the CLI knows about the run onto an imported session (Spec 001 §7).
 /// </summary>
 /// <remarks>
-/// Field by field: each property the context has wins, and each property only the file has is kept
-/// (an SDK-recorded <c>runner.cpuCount</c>, say). The environment key is rebuilt after the merge,
-/// unless it is an override.
 /// <para>
-/// A nested object is merged field by field only when both sides describe the same thing: the same
-/// job name, runner OS, pull request number or runner name, or that field missing on one side.
-/// Otherwise the context's object is taken whole. Mixing two jobs would build an environment key,
-/// and so a history group, for a job that never ran.
+/// <c>run</c> is merged field by field: each property the context has wins, and each property only
+/// the file has is kept. A pull request is merged only when both name the same number; otherwise the
+/// context's is taken whole. The file's own <c>runAttempt</c> is kept when it names the context's
+/// provider and run (Spec 008 §9): an earlier attempt's session stays that attempt's.
+/// </para>
+/// <para>
+/// <c>environment</c> is the file's, whole, when the file has one (Spec 008 §9): a session written
+/// by the SDK or <c>capture</c> was written in the job that ran the tests, and the command importing
+/// it may run in another. The context's is used for files without one, and in CI for files whose
+/// environment has no job. <c>--env</c> (an override on the context's environment) sets only the
+/// leg, and so the key, on files written by the context's job (same <c>job.name</c>).
 /// </para>
 /// </remarks>
 public static class SessionStamping
 {
     /// <summary>Stamps a session with the context's run and environment.</summary>
     /// <param name="session">The session as the file gave it.</param>
-    /// <param name="context">The import context.</param>
+    /// <param name="context">The import context. A context with a run is a CI context.</param>
     /// <returns>The stamped session.</returns>
     public static TestSession Stamp(TestSession session, ImportContext context)
     {
@@ -35,7 +39,7 @@ public static class SessionStamping
         return session with
         {
             Run = Merge(context.Run, session.Run),
-            Environment = Merge(context.Environment, session.Environment),
+            Environment = Merge(context.Environment, session.Environment, inCi: context.Run is not null),
         };
     }
 
@@ -48,46 +52,44 @@ public static class SessionStamping
         if (context is null || file is null)
             return context ?? file;
 
+        // Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
+        bool sameRun = file.Provider == context.Provider
+            && file.RunId is not null
+            && string.Equals(file.RunId, context.RunId, StringComparison.Ordinal);
+
         return new RunContext
         {
             Provider = context.Provider,
             Repository = context.Repository ?? file.Repository,
             RunId = context.RunId ?? file.RunId,
-            RunAttempt = context.RunAttempt ?? file.RunAttempt,
+            RunAttempt = sameRun && file.RunAttempt is not null ? file.RunAttempt : context.RunAttempt ?? file.RunAttempt,
             CommitSha = context.CommitSha ?? file.CommitSha,
             Branch = context.Branch ?? file.Branch,
             PullRequest = Merge(context.PullRequest, file.PullRequest),
         };
     }
 
-    /// <summary>Merges an environment, the context's values first, and rebuilds its key.</summary>
-    /// <param name="context">The context's environment.</param>
+    /// <summary>Picks a session's environment: the file's when it has one, else the context's.</summary>
+    /// <param name="context">The context's environment, <c>--env</c> applied.</param>
     /// <param name="file">The file's environment.</param>
-    /// <returns>The merged environment.</returns>
-    /// <remarks>
-    /// An override key wins over a built one wherever it comes from: the context's
-    /// (<c>--env</c>) first, else the file's (an SDK configured with one). Only a built key is
-    /// rebuilt, from the merged parts.
-    /// </remarks>
-    public static SessionEnvironment Merge(SessionEnvironment context, SessionEnvironment? file)
+    /// <param name="inCi">Whether the import runs in CI, where a file environment without a job is replaced.</param>
+    /// <returns>The environment. A file's stored key is kept unless <c>--env</c> applies to it.</returns>
+    public static SessionEnvironment Merge(SessionEnvironment context, SessionEnvironment? file, bool inCi)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        SessionEnvironment merged = file is null
-            ? context
-            : new SessionEnvironment
-            {
-                Key = context.Key,
-                KeySource = context.KeySource,
-                RunnerClass = Merge(context.RunnerClass, file.RunnerClass),
-                Job = Merge(context.Job, file.Job),
-                Runner = Merge(context.Runner, file.Runner),
-            };
+        // Written where its writer saw no provider: a host-only key must never reach CI history.
+        // TODO(spec 024): the context's key is built with it, and nothing rebuilds a key here.
+        if (file is null || (inCi && string.IsNullOrWhiteSpace(file.Job?.Name)))
+            return EnvironmentKey.Rebuild(context);
 
-        if (merged.KeySource == EnvironmentKeySource.Auto && file?.KeySource == EnvironmentKeySource.Override)
-            merged = merged with { Key = file.Key, KeySource = EnvironmentKeySource.Override };
+        if (context.KeySource == EnvironmentKeySource.Override
+            && string.Equals(context.Job?.Name, file.Job?.Name, StringComparison.Ordinal))
+        {
+            return EnvironmentKey.WithOverride(file, context.Job?.MatrixLeg);
+        }
 
-        return EnvironmentKey.Rebuild(merged);
+        return file;
     }
 
     private static PullRequestInfo? Merge(PullRequestInfo? context, PullRequestInfo? file) =>
@@ -99,43 +101,4 @@ public static class SessionStamping
                 BaseBranch = context.BaseBranch ?? file.BaseBranch,
                 HeadBranch = context.HeadBranch ?? file.HeadBranch,
             };
-
-    private static RunnerClass? Merge(RunnerClass? context, RunnerClass? file) =>
-        context is null || file is null || !Agree(context.Os, file.Os)
-            ? context ?? file
-            : new RunnerClass
-            {
-                Os = context.Os ?? file.Os,
-                Arch = context.Arch ?? file.Arch,
-                Image = context.Image ?? file.Image,
-                Pool = context.Pool ?? file.Pool,
-                Tags = context.Tags ?? file.Tags,
-            };
-
-    private static JobIdentity? Merge(JobIdentity? context, JobIdentity? file) =>
-        context is null || file is null || !Agree(context.Name, file.Name)
-            ? context ?? file
-            : new JobIdentity
-            {
-                Name = context.Name ?? file.Name,
-                MatrixLeg = context.MatrixLeg ?? file.MatrixLeg,
-            };
-
-    private static RunnerInfo? Merge(RunnerInfo? context, RunnerInfo? file) =>
-        context is null || file is null || !Agree(context.Name, file.Name)
-            ? context ?? file
-            : new RunnerInfo
-            {
-                Name = context.Name ?? file.Name,
-                Type = context.Type ?? file.Type,
-                CpuCount = context.CpuCount ?? file.CpuCount,
-            };
-
-    // Missing on either side, or equal on both.
-    private static bool Agree<T>(T? context, T? file)
-        where T : struct =>
-        context is null || file is null || context.Value.Equals(file.Value);
-
-    private static bool Agree(string? context, string? file) =>
-        context is null || file is null || string.Equals(context, file, StringComparison.Ordinal);
 }
