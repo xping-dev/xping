@@ -95,6 +95,7 @@ A pure helper deleted here can come back from git history when a spec needs it, 
 |---|---|
 | `.editorconfig`: the `[src/Xping.Core/Triage/**.cs]` section (`CA1812` off) and its comment | Delete. |
 | `tests/Xping.Core.Tests/Triage/` (16 files, 413 test methods, with `TestSessionFactory`, `EvidenceSamples`, `Calibration`) | Delete. |
+| `tests/Xping.Core.Tests/Xping.Core.Tests.csproj`: the `<Compile Include>` link to `Xping.Session.Tests/Diagnostics/RealFailureSamples.cs` | Delete: `FailureModeProviderTests` was its only user in `Xping.Core.Tests` (Spec 062 §4.1). The file stays in `Xping.Session.Tests`. |
 | `tests/Xping.Core.Tests/Statistics/`: `BenjaminiHochbergTests`, `FalseDiscoveryRateTests`, `BrunnerMunzelTests`, `HodgesLehmannTests`, `FisherExactTests`, `KendallTauTests`, `CochranArmitageTests`, `NormalTailTests`, `EvidenceLevelResolverTests` | Delete. |
 | `WilsonIntervalTests`, `QuantileTests`, `RobustDispersionTests` | Keep. Namespace `Xping.Core.Tests.Triage` → `Xping.Core.Tests.Statistics`; drop the `using Xping.Core.Triage`; delete the `DifferenceBoundNearestZero` and `NearestRank` cases; reword comments that name providers (§4.3). |
 | `tests/Xping.Cli.Tests/Hosting/ServiceCollectionExtensionsTests` | Keep `EveryRegisteredServiceCanBeBuilt`; drop the `IFindingProvider` count assertion and its using. |

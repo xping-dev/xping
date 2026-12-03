@@ -422,7 +422,7 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 | `Xping.Reporters/Comment` | `CommentReport`, `CommentBody`, `CommentKind` (§4–§8, §12). |
 | `Xping.Providers.Abstractions/Comments` | `CommentPublisher` and its records (§9); `IVcsProvider` and its records public, `FindOwnCommentAsync`, `VcsComment`, no `DeleteCommentAsync` or `Dialect`, `ApiUrl` (§10); `GfmMarkdownDialect`, `IMarkdownDialect`, `PlainTextDialect` deleted (moved or dropped). |
 | `Xping.Providers.Abstractions/ICiProviderAdapter.cs` | `CreateCommentClient` (§10). |
-| `Xping.Providers.GitHub`, `.GitLab`, `.AzureDevOps` | Clients: `HttpClient`, own-author find (§9.2), no delete; dialect files deleted; each adapter's `CreateCommentClient`. |
+| `Xping.Providers.GitHub`, `.GitLab`, `.AzureDevOps` | Clients: `HttpClient`, own-author find (§9.2), no delete; dialect files deleted; each adapter's `CreateCommentClient`. The `Microsoft.Extensions.Http` package reference goes from the three projects, and its pin from `Directory.Packages.props`: nothing uses `IHttpClientFactory` any more (Spec 062 §4.1). |
 | `Xping.Core/Diagnostics` | XPD050 `CommentNotPosted` in `DiagnosticCodes`; `docs/reference/diagnostics.md` gets its row. |
 | `Xping.Cli/Comments` | `PrCommentReporter` (§12). |
 | `Xping.Cli/Commands/CheckCommand.cs` | `--no-comment`. Spec 038 wires the reporter into the `posting` stage. |
