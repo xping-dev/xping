@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using System.Diagnostics;
+using Xping.Testing;
 
 namespace Xping.Cli.IntegrationTests;
 
@@ -9,17 +10,22 @@ namespace Xping.Cli.IntegrationTests;
 internal static class XpingProcess
 {
     public static Task<(int ExitCode, string Output, string Error)> RunAsync(string workingDirectory, params string[] args) =>
-        StartAsync("dotnet", workingDirectory, [Path.Combine(AppContext.BaseDirectory, "xping.dll"), .. args]);
+        StartAsync("dotnet", workingDirectory, [Path.Combine(AppContext.BaseDirectory, "xping.dll"), .. args], null);
+
+    /// <summary>Runs xping with <paramref name="environment"/> set after the inherited CI variables are removed.</summary>
+    public static Task<(int ExitCode, string Output, string Error)> RunAsync(
+        string workingDirectory, IReadOnlyDictionary<string, string> environment, params string[] args) =>
+        StartAsync("dotnet", workingDirectory, [Path.Combine(AppContext.BaseDirectory, "xping.dll"), .. args], environment);
 
     public static async Task GitAsync(string workingDirectory, params string[] args)
     {
-        var (exitCode, _, error) = await StartAsync("git", workingDirectory, args);
+        var (exitCode, _, error) = await StartAsync("git", workingDirectory, args, null);
         if (exitCode != 0)
             throw new InvalidOperationException($"git {string.Join(' ', args)} failed: {error}");
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> StartAsync(
-        string fileName, string workingDirectory, IReadOnlyList<string> args)
+        string fileName, string workingDirectory, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? environment)
     {
         var start = new ProcessStartInfo(fileName)
         {
@@ -35,6 +41,12 @@ internal static class XpingProcess
         // A git hook or wrapper that runs the tests may point git at its own repo; the temp repo must win.
         foreach (string variable in (string[])["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"])
             start.Environment.Remove(variable);
+
+        // The runner's CI variables must not reach the child: it would detect GitHub on Xping's own CI
+        // and nothing on a laptop (Spec 008 §13). A test sets only what it needs.
+        CiVariables.Strip(start.Environment);
+        foreach ((string name, string value) in environment ?? new Dictionary<string, string>())
+            start.Environment[name] = value;
         foreach (string arg in args)
             start.ArgumentList.Add(arg);
 

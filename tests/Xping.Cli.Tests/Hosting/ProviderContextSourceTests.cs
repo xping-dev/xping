@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xping.Cli.Hosting;
+using Xping.Core;
+using Xping.Core.Diagnostics;
+using Xping.Core.Runs;
+using Xping.Providers;
+using Xping.Providers.AzureDevOps;
+using Xping.Providers.Comments;
+using Xping.Providers.Environment;
+using Xping.Providers.GitHub;
+using Xping.Providers.GitLab;
+using Xping.Testing.Cli;
+using Xping.Testing.Providers;
+
+using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
+
+namespace Xping.Cli.Tests.Hosting;
+
+/// <summary>How commands get their CI provider (Spec 008 §7, §8, §13).</summary>
+public sealed class ProviderContextSourceTests
+{
+    private static readonly string NoRepo = Path.Combine(Path.GetTempPath(), "xping-no-such-dir-" + Guid.NewGuid().ToString("N"));
+
+    private static (int ExitCode, string Output, string Error) Run(
+        IEnvironmentVariableProvider? environment, ICiProviderAdapter? adapter, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exitCode = TestCli.Run(args, output, error, configureServices: services =>
+        {
+            services.AddSingleton<IWorkspace>(new FakeWorkspace(NoRepo));
+            if (environment is not null)
+                services.AddSingleton(environment);
+            if (adapter is not null)
+                services.AddSingleton(adapter);
+        });
+        return (exitCode, output.ToString(), error.ToString());
+    }
+
+    private static ProviderContextSource Source(IEnvironmentVariableProvider environment) =>
+        new(environment, [new GitHubAdapter(), new GitLabAdapter(), new AzureDevOpsAdapter()], NullLogger<ProviderContextSource>.Instance);
+
+    [Fact]
+    public void TheTestHostSeesNoCiEnvironment()
+    {
+        var (exitCode, _, error) = Run(null, null, "record", "--verbose");
+
+        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Contains("No CI provider detected", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("check", "auto")]
+    [InlineData("check", "github")]
+    [InlineData("record", "gitlab")]
+    [InlineData("backfill", "azure-devops")]
+    [InlineData("compact", "none")]
+    [InlineData("compact", "auto")]
+    [InlineData("record", "github")]
+    [InlineData("backfill", "none")]
+    public void ProviderAcceptsItsFiveValues(string command, string provider)
+    {
+        var (exitCode, _, error) = Run(null, null, command, "--provider", provider);
+
+        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Contains("not implemented", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("check", "jenkins")]
+    [InlineData("record", "GitHub")]
+    [InlineData("compact", "AzureDevOps")]
+    [InlineData("backfill", "")]
+    public void AnUnknownProviderIsAUsageError(string command, string provider)
+    {
+        var (exitCode, _, error) = Run(null, null, command, "--provider", provider);
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
+        Assert.Contains("--help` for usage.", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TwoActiveProvidersAreXPD019AndAnInputError()
+    {
+        var environment = new FakeEnvironment(("GITHUB_ACTIONS", "true"), ("TF_BUILD", "True"));
+
+        var (exitCode, _, error) = Run(environment, null, "record");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("several CI providers detected (GitHub, Azure DevOps); pass --provider", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AForcedProviderReportsItsMissingValuesAndGoesOn()
+    {
+        var (exitCode, _, error) = Run(null, null, "record", "--provider", "github");
+
+        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Contains("GITHUB_SERVER_URL", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheFakeAdapterIsWhatCommandsSee()
+    {
+        var adapter = new FakeProviderAdapter(SessionCiProvider.GitLab)
+        {
+            Context = new ProviderContext { Provider = SessionCiProvider.GitLab, Event = RunEvent.Scheduled, Repository = "group/fake", RunId = "4242" },
+        };
+        var environment = new FakeEnvironment((adapter.MarkerVariable, "true"));
+
+        var (exitCode, _, error) = Run(environment, adapter, "record", "--verbose");
+
+        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Contains("CI provider: GitLab, event Scheduled, repository group/fake, run 4242", error, StringComparison.Ordinal);
+        Assert.Equal(1, adapter.Reads);
+    }
+
+    [Fact]
+    public void SecretsAreRedactedFromVerboseLogs()
+    {
+        // No token shape: only the registration removes it.
+        string token = "job-secret-" + Guid.NewGuid().ToString("N");
+        var adapter = new FakeProviderAdapter
+        {
+            // A job value that happens to hold a token, logged with the context.
+            Context = new ProviderContext { Provider = SessionCiProvider.GitHub, Event = RunEvent.Push, Repository = token },
+            Secrets = new ProviderSecrets(new VcsCredential(token), null, null, []),
+        };
+        var environment = new FakeEnvironment((adapter.MarkerVariable, "true"));
+
+        var (_, _, error) = Run(environment, adapter, "compact", "--verbose");
+
+        Assert.Contains("CI provider: GitHub", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, error, StringComparison.Ordinal);
+        Assert.Contains($"repository {Redaction.Placeholder}", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheGitLabJobTokenIsTheHistoryReaderAndIsRedacted()
+    {
+        string jobToken = "job-token-" + Guid.NewGuid().ToString("N");
+        var environment = new FakeEnvironment(
+            ("GITLAB_CI", "true"), ("CI_SERVER_URL", "https://gitlab.example.com"), ("CI_JOB_TOKEN", jobToken));
+        using ProviderContextSource source = Source(environment);
+
+        ProviderResolution resolution = source.Resolve(ProviderChoice.Auto);
+
+        Assert.Equal(SessionCiProvider.GitLab, resolution.Context?.Provider);
+        Assert.Equal(jobToken, resolution.Secrets.HistoryReader?.Token);
+        Assert.Null(resolution.Secrets.Api);
+        Assert.Null(resolution.Secrets.HistoryWriter);
+        Assert.Equal($"token {Redaction.Placeholder}", Redaction.Scrub($"token {jobToken}"));
+    }
+
+    [Fact]
+    public void TheContextIsReadOnceAndHasCapabilities()
+    {
+        var adapter = new FakeProviderAdapter { Active = true };
+        using var source = new ProviderContextSource(new FakeEnvironment(), [adapter], NullLogger<ProviderContextSource>.Instance);
+
+        ProviderResolution first = source.Resolve(ProviderChoice.Auto);
+        ProviderResolution second = source.Resolve(ProviderChoice.Auto);
+
+        Assert.Same(first, second);
+        Assert.Equal(1, adapter.Reads);
+        Assert.NotEqual(ProviderCapabilities.NotDerived, first.Context?.Capabilities);
+        Assert.True(first.Context?.Capabilities.Summary.IsAvailable);
+    }
+
+    [Fact]
+    public void NoneGivesNoContextAndNoApi()
+    {
+        using ProviderContextSource source = Source(new FakeEnvironment(("GITHUB_ACTIONS", "true")));
+
+        ProviderResolution resolution = source.Resolve(ProviderChoice.None);
+
+        Assert.Null(resolution.Context);
+        Assert.Same(NoProviderApi.Instance, resolution.Api);
+        Assert.Empty(resolution.Diagnostics);
+    }
+
+    [Fact]
+    public void AmbiguityIsReportedWithoutReadingSecrets()
+    {
+        using ProviderContextSource source = Source(new FakeEnvironment(("GITHUB_ACTIONS", "true"), ("GITLAB_CI", "true")));
+
+        ProviderResolution resolution = source.Resolve(ProviderChoice.Auto);
+
+        Assert.True(resolution.IsAmbiguous);
+        Assert.Null(resolution.Context);
+        Assert.Equal([DiagnosticCodes.ProviderAmbiguous], resolution.Diagnostics.Select(d => d.Code));
+    }
+}

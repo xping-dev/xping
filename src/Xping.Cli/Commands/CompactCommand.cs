@@ -11,11 +11,16 @@ internal static class CompactCommand
 {
     public static Command Create(CliContext context)
     {
+        var provider = CommonOptions.Provider();
+
         var command = new Command("compact", "Roll raw history runs up into baselines and prune old runs.")
         {
-            CommonOptions.HistoryRef(), CommonOptions.RetainDays(), CommonOptions.DryRun(),
+            CommonOptions.HistoryRef(), CommonOptions.RetainDays(), CommonOptions.DryRun(), provider,
         };
-        command.SetAction(parseResult => RepoConfig.TryLoad(context, out _) ?? NotImplemented.Report(context, "compact"));
+        command.SetAction(parseResult =>
+            ProviderStep.TryResolve(context, parseResult.GetValue(provider), out _)
+            ?? RepoConfig.TryLoad(context, out _)
+            ?? NotImplemented.Report(context, "compact"));
         return command;
     }
 }

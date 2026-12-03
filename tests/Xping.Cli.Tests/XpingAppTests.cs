@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Hosting;
 using Xping.Cli.Tests.Hosting;
 using Xping.Core;
+using Xping.Testing.Cli;
 
 namespace Xping.Cli.Tests;
 
@@ -17,7 +18,7 @@ public sealed class XpingAppTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exitCode = XpingApp.Run(
+        int exitCode = TestCli.Run(
             args, output, error, configureServices: services => services.AddSingleton(workspace));
         return (exitCode, output.ToString(), error.ToString());
     }
