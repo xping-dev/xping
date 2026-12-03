@@ -103,7 +103,7 @@ The signature is over bytes, so there is no JSON canonicalization. The payload i
 | Field | Rules |
 |---|---|
 | `licenseId` | `[a-z0-9-]{1,64}`. Unique per license; the revocation list (§5.4) uses it. |
-| `licensee` | 1–200 characters, shown by `license verify` and in XPD095–XPD097. Never in the check result's findings. |
+| `licensee` | 1–200 characters, shown only by `license verify`. Never in the check result, diagnostics included (§9.4). |
 | `issued`, `validFrom`, `expires` | Dates; `issued ≤ validFrom ≤ expires`. |
 | `subjects` | 1–100 entries. `host`: a lowercase DNS name; optional `pathPrefix`: the path segments a self-hosted server's URLs start with before the namespace (`tfs` for Azure DevOps Server at `https://host/tfs/<collection>/…`, `gitlab` for GitLab on a relative root), only used for `origin` URLs (§7.1); `namespace`: one path segment, compared ordinal-ignore-case, or `*` (every namespace on that host, for self-hosted servers only: the signing tool refuses `*` on `github.com`, `gitlab.com`, `dev.azure.com`). |
 | `entitlements` | 1–50 distinct entitlement strings. Unknown ones are ignored (a newer license on an older build). |
@@ -125,7 +125,7 @@ A list of revoked `licenseId`s is compiled into each release. A revoked license 
 
 ## 6. Finding the license
 
-First match wins; later sources are not read:
+First match wins; later sources are not read. A variable that is unset, empty or whitespace only counts as absent (a fork PR's pipeline gets empty secrets), as Spec 008 treats empty provider variables:
 
 1. `--license <path>`, a global option of `xping-pro` (not of `xping`, whose parser keeps returning 64 for it).
 2. `XPING_LICENSE`: the file's content (one line), from a CI secret.
@@ -140,11 +140,11 @@ Why base: a PR can't turn paid rules off by deleting or replacing the file, as i
 
 That guarantee covers **source 4 only**. Sources 1–3 come from the pipeline definition, and on every provider a same-repository PR can edit the pipeline file that runs for it (a `pull_request` workflow, `.gitlab-ci.yml`, `azure-pipelines.yml`), so it can point `XPING_LICENSE_FILE` at nothing and fail open (§9.2). That is the same reach a PR already has over the whole `check` step (it can delete it), which only review rules on the pipeline files address, outside Xping's reach; it is no weaker than the OSS build. `XPING_LICENSE_FILE` and `--license` are paths in the job's file system, read as they are: a relative path resolves against the working directory, which on a PR is the PR's checkout.
 
-A path is read as a regular file only (no FIFO or device), at most 16 KiB; larger, unreadable or missing at an explicit path → `unreadable`. No source at all → `missing`.
+Every source, the repository file included, is capped at 16 KiB. A path is read as a regular file only (no FIFO or device); larger, unreadable or missing at an explicit path → `unreadable`. No source at all → `missing`.
 
 Guidance (reference docs): use the secret for public repositories, since a committed license is copyable (its binding still holds, §7). The file suits private repositories and developer machines, where `check --local` (Spec 039) and agents have no CI secrets. Fork PRs on GitHub get no secrets, so the file (read from base) is the way paid rules run there.
 
-`XPING_LICENSE` is registered with Spec 008's `Redaction`: a license is not secret in the cryptographic sense, but it is a customer's commercial document and stays out of logs.
+`XPING_LICENSE` is registered with Spec 008's `Redaction` at startup, for every command, through `XpingComposition.RedactedVariables` (§11): a license is not secret in the cryptographic sense, but it is a customer's commercial document and stays out of logs.
 
 ## 7. Binding
 
@@ -152,8 +152,8 @@ Guidance (reference docs): use the secret for public repositories, since a commi
 
 | Where | Host | Namespace |
 |---|---|---|
-| CI (Spec 008 context) | `ServerUrl`'s host, lowercase | The first segment of `Repository` (GitHub owner, GitLab top-level group, Azure DevOps organization). Azure DevOps on `*.visualstudio.com`: the organization, as Spec 008 derives it, with host `dev.azure.com`. |
-| Local, batch | `origin`'s URL (`git remote get-url origin`, Spec 011): `https://host/ns/…`, `ssh://[user@]host[:port]/ns/…`, `user@host:ns/…`; Azure DevOps `https://dev.azure.com/org/…`, `https://org.visualstudio.com/…`, `org@vs-ssh.visualstudio.com:v3/org/…`, `git@ssh.dev.azure.com:v3/org/…`, all mapped to host `dev.azure.com` and namespace `org`. When a subject for that host has a `pathPrefix` and the URL's path starts with it, the prefix is removed before the first segment is read, so `https://tfs.acme/tfs/DefaultCollection/Proj/_git/r` gives namespace `DefaultCollection`, as Spec 008 does in CI | as left |
+| CI (Spec 008 context), repository on the provider | `ServerUrl`'s host, lowercase | The first segment of `Repository` (GitHub owner, GitLab top-level group, Azure DevOps organization). Azure DevOps on `*.visualstudio.com`: the organization, as Spec 008 derives it, with host `dev.azure.com`. |
+| Local, batch, and CI when Spec 008's `RepositoryOnProvider` is false (Azure Pipelines building a GitHub or Bitbucket repository) | `origin`'s URL, with any user and password part removed first, as Spec 011 does (`https://org@dev.azure.com/…`, `https://gitlab-ci-token:…@host/…`) (`git remote get-url origin`, Spec 011): `https://host/ns/…`, `ssh://[user@]host[:port]/ns/…`, `user@host:ns/…`; Azure DevOps `https://dev.azure.com/org/…`, `https://org.visualstudio.com/…`, `org@vs-ssh.visualstudio.com:v3/org/…`, `git@ssh.dev.azure.com:v3/org/…`, all mapped to host `dev.azure.com` and namespace `org`. When a subject for that host has a `pathPrefix` and the URL's path starts with it, the prefix is removed before the first segment is read, so `https://tfs.acme/tfs/DefaultCollection/Proj/_git/r` gives namespace `DefaultCollection`, as Spec 008 does in CI | as left |
 
 Any other shape, no `origin`, or a CI context without `ServerUrl` or `Repository` → no subject → `unbound`. Reading the URL is local; nothing is fetched.
 
@@ -179,8 +179,8 @@ Rejected sources: the commit's committer date (set by the PR's author, and old f
 | Today | State | Paid features | Diagnostic |
 |---|---|---|---|
 | before `validFrom` | `notYetValid` | off | XPD095 |
-| `validFrom` … `expires − 31` | `valid` | on | none |
-| `expires − 30` … `expires` | `expiresSoon` | on | XPD096 (info) |
+| `validFrom` … `expires − 30` | `valid` | on | none |
+| `expires − 29` … `expires` | `expiresSoon` (the last 30 days) | on | XPD096 (info) |
 | `expires + 1` … `expires + 30` | `grace` | on | XPD097 (warning) |
 | after `expires + 30` | `expired` | off | XPD095 |
 
@@ -188,7 +188,7 @@ The grace period is so an invoice paid a week late never turns a team's CI diffe
 
 ### 8.3 Terms
 
-The signing tool issues terms of at most 396 days **counted from `issued`** (`expires − issued ≤ 396`, so a license can't be signed years before its term starts): annual contracts plus a month's overlap for renewal. With grace, a license works at most 426 days after it was signed. Longer terms would weaken revocation and key removal (§5.3, §5.4).
+The signing tool issues terms of at most 396 days **counted from `issued`** (`expires − issued ≤ 396`, so a license can't be signed years before its term starts): annual contracts plus a month's overlap for renewal. With grace, a license works at most 426 days after it was signed. Longer terms would weaken revocation and key removal (§5.3, §5.4). The tool also refuses to issue an envelope over 16 KiB (§5.1), whatever the field limits allow.
 
 ### 8.4 Determinism
 
@@ -215,7 +215,7 @@ Only where rules run: Spec 027's `CheckEvaluation`, so `check` (CI, `--local`) a
 
 ### 9.3 `xping-pro license verify`
 
-Prints the license's state, reason, `licenseId`, `licensee`, dates, subjects, entitlements and this repository's subject, from the same sources as `check` (§6). The repository file comes from the same commit `check` would read: in CI on a PR, the diff base that Spec 011 resolves from the provider context (fetched as Spec 011 fetches it); otherwise `HEAD`. Options: `--license`, `--base <ref>` (read `.xping-license` from that commit instead). Text only.
+Prints the license's state, reason, `licenseId`, `licensee`, dates, subjects, entitlements and this repository's subject, from the same sources as `check` (§6). The repository file comes from where `check` would read it: in CI on a PR or merge queue, the diff base that Spec 011 resolves from the provider context (fetched as Spec 011 fetches it); in CI on a push or schedule, `HEAD`; with no CI context, the working tree, as `check --local`. Options: `--license`, `--base <ref>` (read `.xping-license` from that commit instead). Text only.
 
 | Exit | When |
 |---|---|
@@ -264,6 +264,7 @@ public sealed record XpingComposition(
     IReadOnlyList<IRule> Rules,                      // in ID order; each Descriptor is Catalog's
     IReadOnlyList<Func<CliContext, Command>> Commands, // added after the OSS commands
     IReadOnlyList<Option<string>> GlobalOptions,     // recursive options added to the root (`--license`)
+    IReadOnlyList<string> RedactedVariables,         // registered with Redaction at startup (`XPING_LICENSE`)
     IRuleGate? Gate)                                 // null in the OSS build
 {
     public static XpingComposition Oss { get; }
@@ -282,7 +283,7 @@ public sealed record RuleGateInput(
     IReadOnlyDictionary<string, string> Options, // values of GlobalOptions given on the command line, by name
     Func<string, string?> Variable,         // IEnvironmentVariableProvider
     Func<string, int, byte[]?> ReadFile,    // a path in the job's file system, regular files only, up to a byte cap; null when absent
-    Func<string, byte[]?> ReadRepositoryFile, // a repository path at the commit §6 source 4 names; null when absent
+    Func<string, int, byte[]?> ReadRepositoryFile, // a repository path where §6 source 4 says, up to a byte cap; null when absent
     string? RepositoryFileCommit,           // that commit's SHA, null for the working tree (named in XPD095)
     DateOnly Today);                        // §8.1
 
@@ -400,6 +401,7 @@ When built, in the PR that changes the behaviour (AGENTS.md):
 
 - **Specs 004, 005, 018, 027, 037, 046**: `RuleCatalog` as a value from the composition (§11); `CheckRules.All` → `XpingComposition.Oss.Rules`; the gate in `CheckEvaluation`.
 - **AGENTS.md** module table: `Xping.App`.
+- **Spec 008**: `Redaction` takes the composition's `RedactedVariables`.
 - **Spec 038** §6 and **039**: the gate step and its diagnostics; exit codes unchanged.
 - **Specs 056–058**: the `edition` input (§12.3).
 - **Spec 061**: internal packages on GitHub Packages (§12.1).
