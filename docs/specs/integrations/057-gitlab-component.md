@@ -10,7 +10,7 @@ depends_on: ["056"]
 > Contract: one Catalog component, `install`, that defines a job `xping-install`. The job downloads one pinned Xping release, verifies it with the same checks as Spec 056 §4, and hands the binary to later jobs as an artifact. It runs no Xping command (§3). The install steps (§4), how other jobs use the binary (§5), the threat model (§6), the component project and its releases (§9). Code: `templates/install.yml`, `README.md`, `.gitlab-ci.yml`, `tests/`, `LICENSE.md` and `SECURITY.md` in `docs/specs/followups/gitlab-component/`, whose `check.yml`, `record.yml` and `compact.yml` are deleted (§11), copied to the new public gitlab.com project `xping-dev/xping-ci` (§11). One change in this repository: `release.yml` also publishes the provenance bundle as a release file (§4.1).
 > No new diagnostic, exit code, config key, package or public schema. The CLI is not changed. The job's own failures are failed jobs with a last log line (§7), never Xping exit codes: the CLI never ran.
 >
-> **Spec 056's open point O1 applies here as well and blocks phase 1.** The install job reaches `github.com`, GitHub's release-asset storage and Sigstore's trust-root CDN. On GitLab none of these hosts is the CI provider. It also downloads a pinned `gh` from `github.com/cli/cli`, the "pinned verification tool" that Spec 056 O1's recommended wording already covers. The host list is in §13. AGENTS.md is unchanged.
+> **Outbound traffic decided by the user, 2026-12-03 (Spec 056 O1):** the install job reaches `github.com`, GitHub's release-asset storage and Sigstore's trust-root CDN, none of them GitLab, and downloads a pinned, checksummed `gh` from `github.com/cli/cli`. AGENTS.md's Hard rules allow exactly this for the install integrations, with no customer data sent. The host list is in §13.
 
 ## 1. Summary
 
@@ -307,7 +307,7 @@ Then, outside this repository: create the gitlab.com project, copy the folder's 
 - **Spec 036 §4, §6.4, its decisions table and its conflicts:** the Code Quality artifact is declared by `init`'s `xping-check` and `xping-record` jobs (Spec 043 §7.3), not by a component. The breakdown's Spec 036 entry is updated too.
 - **Spec 039 §13 and its conflicts:** the GitLab skeleton's smoke step goes too (§11). Its row is reworded.
 - **Spec 041 §7:** the `compact.yml` fixes it listed live in `init`'s `xping-compact` job (Spec 043 §7.3), which already has them. The component has no `compact.yml`.
-- **Spec 056 §11:** the cosign question is settled as `gh` with `--bundle` from a pinned download (§4.2). Its O1 recommendation already names "a pinned verification tool".
+- **Spec 056 §11:** the cosign question is settled as `gh` with `--bundle` from a pinned download (§4.2). Its O1, decided 2026-12-03, allows the pinned `gh` download.
 - **Migration plan, Phase 5:** the `gitlab-component/` row and the "three components" deviation are superseded by this spec.
 
 ## 13. Decisions, risks and open points
@@ -327,7 +327,7 @@ Then, outside this repository: create the gitlab.com project, copy the folder's 
 | Tests | In the project, using the component at `$CI_COMMIT_SHA` (§10). |
 | New diagnostics or exit codes | None (§7). |
 
-Hosts the install job contacts (for Spec 056 O1):
+Hosts the install job contacts (allowed by Spec 056 O1 and AGENTS.md):
 
 - `github.com`, for the release downloads of `xping-dev/xping` and `cli/cli`;
 - GitHub's release-asset storage host that `github.com` redirects to *(expected: `release-assets.githubusercontent.com` or `objects.githubusercontent.com`; §10 records it)*;
@@ -337,7 +337,7 @@ There is no `api.github.com`. Besides that, the runner pulls the pinned image fr
 
 Open points:
 
-- **O1. Spec 056 O1 (user decision), not duplicated here.** If it is accepted as recommended, that wording already covers this spec: `xping-dev/xping`'s release, the Sigstore trust roots, and a pinned verification tool (here `gh` from `github.com/cli/cli`). If it is accepted without the verification tool, this spec needs a verifier that ships inside a pinned image. No suitable image exists today (§4.2). Phase 1 waits for the decision.
+- **O1. Spec 056 O1. Decided by the user, 2026-12-03:** the install integrations may fetch `xping-dev/xping`'s release, the Sigstore trust roots, and the pinned, checksummed `gh` from `github.com/cli/cli`, sending no customer data and no GitHub token. That covers this spec as written; the hosts are the list above.
 - **O2. Project path.** Recommended: `gitlab.com/xping-dev/xping-ci`, as in the skeleton. It needs the `xping-dev` group on gitlab.com, which hasn't been created yet. Check it when the project is created.
 
 Risks:
