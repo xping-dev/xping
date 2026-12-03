@@ -32,7 +32,7 @@ What already exists (migration Phases 2–5): session model + reader, local sess
 | **Providers** | `Xping.Providers.*` | CI context, tokens, PR authorship, comments, backfill sources | Provider contract |
 | **Reporters** | `Xping.Reporters` | JSON, text, PR comment, job summary, SARIF | Check result contract |
 | **CLI** | `Xping.Cli` | Command wiring, exit codes, `init`, `fingerprint`, `skills` | everything |
-| **Distribution** | other repos / `integrations/` | Action, GitLab component, ADO task | CLI only |
+| **Distribution** | other repos (`integrations/` until Spec 058 phase 1 moves the task out) | Action, GitLab component, ADO task | CLI only |
 | **Validation** | outside this repo | Dataset study, demo repo, agent experiment | Batch mode |
 
 Contracts between domains (each is a foundation spec):
@@ -2247,16 +2247,17 @@ As 056.
 The install path for ADO users.
 
 ### Scope
-- In: `integrations/azure-devops` task: download/verify binary and put it on `PATH` (install only, following Spec 056 §4's install contract; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing. It downloads from github.com, so Spec 056 O1 applies.
+- In: an install-only task `XpingInstall` (download/verify binary and put it on `PATH`, following Spec 056 §4's install contract; `init`'s pipelines run `xping` in script steps, Spec 043 §7.4); publisher ID; Marketplace listing. It downloads from github.com, so Spec 056 O1 applies.
+- Detailed spec: [`integrations/058-azure-devops-task.md`](integrations/058-azure-devops-task.md). **Phase 1 is blocked on Spec 056's O1 and on its own O2.** Node 24 handler only (`minimumAgentVersion` 4.265.1), no runtime dependencies, one input `version`, outputs `xpingVersion` and `xpingPath`. Verifier as Spec 057: a pinned, checksummed `gh` running `gh attestation verify --bundle` on `xping-<version>.intoto.jsonl` with Spec 056's exact flags, no GitHub token; `curl` and `tar` from the agent (System32 on Windows). Fresh `mkdtemp` folder in `Agent.TempDirectory`, no tool cache. Child processes get an environment built from scratch, since the agent hands every Node task the job's secret variables and token. Platforms linux-x64, linux-arm64, win-x64, osx-arm64; the self-check always runs. Pipelines reference it by fully qualified name and exact version (`<publisher>.xping.xping-install.XpingInstall@1.0.0`), since `@1` follows every Marketplace update, if phase 2 shows organizations keep older task versions; otherwise the major, and O2 is decided again. One install per job, no artifact handoff. Own repository `xping-dev/azure-pipelines-task` (the `integrations/azure-devops/` skeleton goes), public `xping` and private `xping-dev` extensions, publishing only from a tag workflow in a protected environment. Azure DevOps Server not supported, not refused. No new diagnostic, exit code or CLI change. Open points: O1 = Spec 056 O1; O2 Marketplace task (recommended) or an install template `init` writes into the repository; O3 publisher ID and repository name. Updates Spec 043 §7.4, §7.6, §10.3, §14, Spec 056 §11 and the migration plan's Phase 2 open items.
 
 ### Dependencies
-None among specs; the first release tag. Install only, like Spec 056.
+056 (install contract), 057 §4.1 (the bundle file); the first release tag with the bundle file for the smoke test. Spec 043 consumes it.
 
 ### Complexity
 M
 
 ### Acceptance Criteria
-- Task runs on a test ADO org; extension packages with `tfx`.
+- Task runs on a test ADO org on Linux and Windows hosted agents (macOS where an arm64 agent exists); tampered archives fail; extension packages with `tfx`.
 
 ### Risks
 - Node task runtime deprecations in ADO.
