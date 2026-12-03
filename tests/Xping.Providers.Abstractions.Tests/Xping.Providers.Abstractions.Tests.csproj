@@ -9,10 +9,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Moq" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Compile Include="..\Shared\Providers\*.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
   </ItemGroup>
 

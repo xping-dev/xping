@@ -27,8 +27,6 @@
     <InternalsVisibleTo Include="Xping.Core.Tests" />
     <!-- The run file excerpt reuses the signature's message normalization (Spec 006 §5.3). -->
     <InternalsVisibleTo Include="Xping.History" />
-    <InternalsVisibleTo Include="Xping.Providers.Abstractions" />
-    <InternalsVisibleTo Include="Xping.Providers.Abstractions.Tests" />
     <InternalsVisibleTo Include="xping" />
     <InternalsVisibleTo Include="Xping.Cli.Tests" />
   </ItemGroup>

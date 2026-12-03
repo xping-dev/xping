@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Core.Runs;
 using Xping.Providers.Environment;
-
-using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitHub;
 
@@ -12,36 +10,35 @@ namespace Xping.Providers.GitHub;
 public sealed class GitHubAdapter : ICiProviderAdapter
 {
     /// <inheritdoc />
-    public SessionCiProvider Provider => SessionCiProvider.GitHub;
+    public CiProvider Provider => CiProvider.GitHub;
 
     /// <inheritdoc />
     public bool IsActive(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
-        return ProviderValues.IsTrue(env, "GITHUB_ACTIONS");
+        return new ProviderEnvironment(env).IsTrue("GITHUB_ACTIONS");
     }
 
     /// <inheritdoc />
-    /// <remarks>TODO(spec 008 phase 2): the full §4 reader, the event file and XPD020.</remarks>
     public ProviderContextRead ReadContext(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
-
-        var context = new ProviderContext
-        {
-            Provider = SessionCiProvider.GitHub,
-            Event = RunEvent.Other,
-            ServerUrl = ProviderValues.HttpUrl(env.GetVariable("GITHUB_SERVER_URL")),
-            ApiUrl = ProviderValues.HttpUrl(env.GetVariable("GITHUB_API_URL")),
-        };
-        return new ProviderContextRead(context, []);
+        return GitHubContextReader.Read(env);
     }
 
     /// <inheritdoc />
     public ProviderSecrets ReadSecrets(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
+        return Secrets(env);
+    }
 
+    /// <inheritdoc />
+    /// <remarks>TODO(spec 047): the GitHub lookups.</remarks>
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+
+    internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
+    {
         string? token = env.GetVariable("GITHUB_TOKEN");
         return new ProviderSecrets(
             Api: ProviderSecrets.Credential(token),
@@ -49,8 +46,4 @@ public sealed class GitHubAdapter : ICiProviderAdapter
             HistoryReader: ProviderSecrets.Credential(token),
             RedactOnly: []);
     }
-
-    /// <inheritdoc />
-    /// <remarks>TODO(spec 047): the GitHub lookups.</remarks>
-    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
 }

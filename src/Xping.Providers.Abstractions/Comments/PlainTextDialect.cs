@@ -4,6 +4,8 @@
 // Copied from xping-dev/dashboard@f250a6e src/Core/Xping.Application/Core/Services/PullRequestReports/Rendering/Dialects/PlainTextDialect.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using Xping.Session.Models.Runs;
+
 namespace Xping.Providers.Comments;
 
 /// <summary>
@@ -14,7 +16,7 @@ internal sealed class PlainTextDialect : IMarkdownDialect
 {
     public static PlainTextDialect Instance { get; } = new();
 
-    public CiProvider Provider => CiProvider.None;
+    public CiProvider? Provider => null;
     public int BodyBudget => int.MaxValue;
     public string Details(string summary, string body) => $"{summary}\n\n{body}";
     public string LineBreak() => "\n";

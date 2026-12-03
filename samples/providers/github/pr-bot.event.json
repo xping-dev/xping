@@ -1,0 +1,21 @@
+{
+  "action": "opened",
+  "number": 45,
+  "pull_request": {
+    "number": 45,
+    "title": "Bump xunit from 2.8.0 to 2.9.0",
+    "body": "Bumps xunit.",
+    "user": { "login": "dependabot[bot]", "type": "Bot" },
+    "head": {
+      "ref": "dependabot/nuget/xunit-2.9.0",
+      "sha": "5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b",
+      "repo": { "full_name": "acme/widgets" }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+      "repo": { "full_name": "acme/widgets" }
+    }
+  },
+  "repository": { "full_name": "acme/widgets", "default_branch": "main" }
+}

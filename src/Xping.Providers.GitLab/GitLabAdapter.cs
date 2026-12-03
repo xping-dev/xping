@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Core.Runs;
 using Xping.Providers.Environment;
-
-using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitLab;
 
@@ -12,29 +10,20 @@ namespace Xping.Providers.GitLab;
 public sealed class GitLabAdapter : ICiProviderAdapter
 {
     /// <inheritdoc />
-    public SessionCiProvider Provider => SessionCiProvider.GitLab;
+    public CiProvider Provider => CiProvider.GitLab;
 
     /// <inheritdoc />
     public bool IsActive(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
-        return ProviderValues.IsTrue(env, "GITLAB_CI");
+        return new ProviderEnvironment(env).IsTrue("GITLAB_CI");
     }
 
     /// <inheritdoc />
-    /// <remarks>TODO(spec 008 phase 2): the full §4 reader and XPD020.</remarks>
     public ProviderContextRead ReadContext(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
-
-        var context = new ProviderContext
-        {
-            Provider = SessionCiProvider.GitLab,
-            Event = RunEvent.Other,
-            ServerUrl = ProviderValues.HttpUrl(env.GetVariable("CI_SERVER_URL")),
-            ApiUrl = ProviderValues.HttpUrl(env.GetVariable("CI_API_V4_URL")),
-        };
-        return new ProviderContextRead(context, []);
+        return GitLabContextReader.Read(env);
     }
 
     /// <inheritdoc />
@@ -45,7 +34,15 @@ public sealed class GitLabAdapter : ICiProviderAdapter
     public ProviderSecrets ReadSecrets(IEnvironmentVariableProvider env)
     {
         ArgumentNullException.ThrowIfNull(env);
+        return Secrets(env);
+    }
 
+    /// <inheritdoc />
+    /// <remarks>Everything Xping reads on GitLab is in the environment (Spec 008 §6): nothing to look up, for good.</remarks>
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+
+    internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
+    {
         string? jobToken = env.GetVariable("CI_JOB_TOKEN");
         bool inFork = InFork(env);
         return new ProviderSecrets(
@@ -55,16 +52,11 @@ public sealed class GitLabAdapter : ICiProviderAdapter
             RedactOnly: inFork && ProviderSecrets.Credential(jobToken) is { } redact ? [redact.Token] : []);
     }
 
-    /// <inheritdoc />
-    /// <remarks>Everything Xping reads on GitLab is in the environment (Spec 008 §6): nothing to look up, for good.</remarks>
-    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
-
-    // A fork MR pipeline run in the fork: the MR's target project is another one.
-    private static bool InFork(IEnvironmentVariableProvider env)
+    /// <summary>A fork MR pipeline run in the fork: the MR's target project is another one.</summary>
+    internal static bool InFork(IEnvironmentVariableProvider env)
     {
-        string? project = env.GetVariable("CI_PROJECT_ID")?.Trim();
-        string? target = env.GetVariable("CI_MERGE_REQUEST_PROJECT_ID")?.Trim();
-        return !string.IsNullOrEmpty(project) && !string.IsNullOrEmpty(target)
-            && !string.Equals(project, target, StringComparison.Ordinal);
+        string? project = ProviderEnvironment.Trimmed(env.GetVariable("CI_PROJECT_ID"));
+        string? target = ProviderEnvironment.Trimmed(env.GetVariable("CI_MERGE_REQUEST_PROJECT_ID"));
+        return project is not null && target is not null && !string.Equals(project, target, StringComparison.Ordinal);
     }
 }

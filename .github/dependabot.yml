@@ -26,7 +26,7 @@ updates:
       microsoft-extensions:
         patterns: ['Microsoft.Extensions.*', 'System.*']
       test:
-        patterns: ['xunit*', 'Moq', 'NSubstitute', 'WireMock.Net', 'AwesomeAssertions']
+        patterns: ['xunit*', 'NSubstitute', 'WireMock.Net', 'AwesomeAssertions']
 
   # Stay on the .NET 10 LTS line: patches and minors only. The move to the next LTS (.NET 12) is a
   # deliberate change of global.json, the target framework and this base image together.

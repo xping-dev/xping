@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>Xping.Providers</RootNamespace>
-    <Description>CI provider contract for Xping: environment detection, pull request context and PR comments.</Description>
+    <Description>CI provider contract for Xping: the provider context, adapter selection and PR comments.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Xping.Providers.Abstractions.Tests" />
+    <!-- ProviderEnvironment: the readers' shared parsing. -->
     <InternalsVisibleTo Include="Xping.Providers.GitHub" />
     <InternalsVisibleTo Include="Xping.Providers.GitLab" />
     <InternalsVisibleTo Include="Xping.Providers.AzureDevOps" />
@@ -19,8 +20,6 @@
     <InternalsVisibleTo Include="Xping.Providers.AzureDevOps.Tests" />
     <InternalsVisibleTo Include="xping" />
     <InternalsVisibleTo Include="Xping.Cli.Tests" />
-    <!-- Moq builds its proxies here; the detector tests mock internal interfaces. -->
-    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 
 </Project>

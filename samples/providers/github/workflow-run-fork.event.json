@@ -1,0 +1,13 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 9876543300,
+    "event": "pull_request",
+    "head_branch": "main",
+    "head_sha": "1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9d0c",
+    "head_repository": { "full_name": "contributor/widgets" },
+    "repository": { "full_name": "acme/widgets" },
+    "pull_requests": []
+  },
+  "repository": { "full_name": "acme/widgets", "default_branch": "main" }
+}

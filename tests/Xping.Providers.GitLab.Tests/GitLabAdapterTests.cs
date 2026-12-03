@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Core.Runs;
 using Xping.Testing.Providers;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Providers.GitLab.Tests;
 
-// TODO(spec 008 phase 2): the §13 reader tests over samples/providers/gitlab.
 public sealed class GitLabAdapterTests
 {
     private readonly GitLabAdapter _adapter = new();
@@ -37,8 +35,6 @@ public sealed class GitLabAdapterTests
         Assert.Equal(SessionCiProvider.GitLab, read.Context.Provider);
         Assert.Equal(new Uri("https://gitlab.example"), read.Context.ServerUrl);
         Assert.Equal(new Uri("https://gitlab.example/api/v4"), read.Context.ApiUrl);
-        Assert.Equal(RunEvent.Other, read.Context.Event);
-        Assert.Empty(read.Diagnostics);
     }
 
     [Fact]

@@ -4,6 +4,8 @@
 // Copied from xping-dev/dashboard@f250a6e src/Core/Xping.Application/Core/Services/PullRequestReports/Rendering/IMarkdownDialect.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using Xping.Session.Models.Runs;
+
 namespace Xping.Providers.Comments;
 
 /// <summary>The emoji a report uses. Rendered as Unicode on every dialect.</summary>
@@ -21,7 +23,8 @@ internal enum ReportEmoji
 /// </summary>
 internal interface IMarkdownDialect
 {
-    CiProvider Provider { get; }
+    /// <summary>The provider that publishes in this dialect; <see langword="null"/> for one nothing publishes in.</summary>
+    CiProvider? Provider { get; }
 
     /// <summary>The longest body the renderer produces, in characters.</summary>
     int BodyBudget { get; }
