@@ -516,7 +516,7 @@ Now (this PR): **Spec 002** §4.5's example said pytest prints `module::test`; i
 
 When built, in the PR that changes the behaviour (AGENTS.md):
 
-- **Spec 002** §4.5: Python's rule (§7.1–§7.2); §6.2: Python's native markers (§8.1); §6.3: `IFingerprintLookup.Find(string runName, bool? hasCaseId)`, `null` skipping §4.3 step 5's guard (§7.3); §10: `samples/identity/python/`.
+- **Spec 002** §4.5: Python's rule (§7.1–§7.2); §6.2: Python's native markers (§8.1); §6.3: `IFingerprintLookup.Find(string runName, bool? hasCaseId)`, `null` skipping §4.3 step 5's guard (§7.3); §7: `ResultIdentities.Builder` can mark an identity `indistinct` before the session pass (an ambiguous pytest module, §7.2 step 4), and step 4's other effects apply to it; §10: `samples/identity/python/`.
 - **Spec 003** §3.3 and §6.2: parameter role `relativeTolerance` (looser when larger, ratio `new / old`), additive (an older reader drops an unknown role, §5); §3.4: mock `type` optional, absent for a mock with no spec (`TypeNames.Matches` never matches an absent type), also needed by Spec 074's `jest.fn()`; §12: Python's count folding; §9: `python-weakened`. Neither change bumps `factsVersion` (§5: no field renamed, removed or redefined).
 - **Spec 011** §6.2: Python test file names `test_*.py`, `*_test.py`, `tests.py`, `conftest.py`; §14.1's `TestConfig` paths; §7.1: `*.ambr` text loaded (Spec 085 below).
 - **Spec 013** §5 and **Specs 014–016** §4: Python's tables in `Xping.Core/Facts/Tables` (Spec 072 §5.2).
