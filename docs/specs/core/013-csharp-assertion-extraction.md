@@ -8,7 +8,7 @@ depends_on: ["003", "009", "012"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-013-c-assertion-extraction) (Q9, Q17). This file says exactly what to build.
 > Contract: the `assertions` and `helperCalls` of Spec 003's facts for C# (§3.3 there), the per-library tables (§5, §6) and the level rules every language follows (§7). Project: `Xping.Analyzers.CSharp`. Internal: no public schema.
-> Spec 009 (Roslyn spike) has not run yet. This spec is syntax-only and reads only the file at hand. Where the spike's census may change that (`using static` and aliases from other files, §4.4), it picks a provisional default and says so.
+> [Spec 009 §11](../foundations/009-roslyn-performance-spike.md#11-decision-record)'s census keeps this spec syntax-only and per file (§4.4).
 
 ## 1. Summary
 
@@ -90,11 +90,11 @@ FakeItEasy's `A` is not a static entry point: `A.Fake<T>()`, `A.Dummy<T>()` and 
 
 **A recognized call owns its parts.** The invocations inside a matched assertion's own syntax are part of it and are not checked again by §4.1: the `.Should()` of a chain, the `A.CallTo(…)` before a `MustHave…`, the `Received(…)` before the verified member, a `Times.…` argument, an NUnit constraint expression. Arguments that are code under test (`sut.Pay(x)` in a `throws` lambda, `calc.Calculate(order)` as a subject) are not parts: a helper call or assertion in them is read as usual.
 
-### 4.4 `using static` and aliases (provisional)
+### 4.4 `using static` and aliases
 
 - `using static Xunit.Assert;` (any namespace, `global using static` too) in **this file** makes an unqualified `Equal(…)` a call through the static entry point `Assert`, when step 2 didn't take it and the imported library has a row (of any kind) for that name. An unqualified name no imported table lists (`SeedAsync()`, `CreateSut()`, inherited from a base in another file) is not routed: it goes on to steps 6–7. Two imported entry points that both have a row for the call make it unrecognized.
 - `using XAssert = Xunit.Assert;` in this file makes `XAssert` the entry point `Assert`: an alias reads as its target's type name.
-- Imports in other files (a `GlobalUsings.cs`, a project-level `<Using>`) are not seen: `IStaticAnalyzer` reads one file pair (Spec 003 §4). Such calls are silent. Spec 009's census (C1, C2) counts them. If they are common, `SourceFilePair` gains the repo's global usings (as Spec 012 §9 collects them for the scan) and this section changes.
+- Imports in other files (a `GlobalUsings.cs`, a project-level `<Using>`) are not seen: `IStaticAnalyzer` reads one file pair (Spec 003 §4). Such calls are silent. Spec 009's census found them rare (§11.4 there): bare assertions through an import from elsewhere at most 0.19 % of tests, Moq or NSubstitute imported from another file at most 0.06 %. The one common case, Shouldly from a csproj `<Using>` (88 % of AutoMapper's tests), is in play anyway (§4.2). So `SourceFilePair` doesn't gain global usings.
 
 ### 4.5 Unrecognized assertions
 
@@ -648,7 +648,7 @@ No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognize
 ## 18. Risks
 
 - **The long tail** of assertion styles is XP001's main precision risk (breakdown). Unrecognized facts and helper calls keep it on the safe side: they count or make the count unknown, never compare a level. Spec 065 reports precision per matcher ID; a wrong row is a one-line data fix.
-- **Imports from other files** (`global using static Xunit.Assert;`, `global using Moq;`) aren't seen (§4.4). Unqualified asserts are then silent and Moq verifications are helper calls. Spec 009's census (C1, C2) decides whether `SourceFilePair` gains global usings.
+- **Imports from other files** (`global using static Xunit.Assert;`, `global using Moq;`) aren't seen (§4.4). Unqualified asserts are then silent and Moq verifications are helper calls. Spec 009's census found them under 0.2 % of tests (§4.4).
 - **Custom assertion libraries and project helpers in other files** are helper calls at best, silent at worst (a helper named `RefundLooksRight`). Config v1 has no key (Spec 005 §6.7).
 - **Overloads by type** are guessed from argument syntax (§5.3). An argument of unknown type in a typed slot makes the call unrecognized, so a few real assertions don't compare.
 - **Assertions that never run** aren't seen as such: in a lambda nobody calls, in an un-awaited `Task.Run`, in `Record.Exception(() => …)`. They count as live.

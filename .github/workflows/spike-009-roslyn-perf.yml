@@ -24,6 +24,8 @@ concurrency:
 
 env:
   DOTNET_NOLOGO: true
+  # §9's extras (parallel, warm vs cold). Off unless B1–B3 fail or pass with under 2 s spare.
+  EXTRAS: 'false'
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
@@ -118,6 +120,49 @@ jobs:
           DOTNET_PROCESSOR_COUNT: 2
           GIT_NO_LAZY_FETCH: 1
         run: taskset -c 0,1 "$HARNESS" census --repo "$REPO_DIR" --name "$NAME" --out "$RESULTS"
+
+      # The real PRs (§4): warm, one process, for the size distribution and per-level costs.
+      - name: Real-PR replay
+        env:
+          NAME: ${{ matrix.name }}
+          DOTNET_PROCESSOR_COUNT: 2
+          GIT_NO_LAZY_FETCH: 1
+        run: taskset -c 0,1 "$HARNESS" replay --repo "$REPO_DIR" --name "$NAME" --out "$RESULTS"
+
+      # The synthetic typical PR (§4, §6): 30 seeds, one cold process per run. Each seed runs with the
+      # full identity scan (B2 on aspnetcore) and with a random ~5 000-test subset of it (B1).
+      - name: Synthetic PR (cold, sequential)
+        env:
+          NAME: ${{ matrix.name }}
+          DOTNET_PROCESSOR_COUNT: 2
+        run: |
+          for seed in $(seq 1 30); do
+            for scan in full 5000; do
+              args=(synthetic --repo "$REPO_DIR" --name "$NAME" --census "$RESULTS/$NAME.files.jsonl" --out "$RESULTS/$NAME.synthetic.jsonl" --seed "$seed")
+              if [ "$scan" != full ]; then args+=(--scan-tests "$scan"); fi
+              taskset -c 0,1 "$HARNESS" "${args[@]}"
+            done
+          done
+
+      # §9 step 4, skipped under the early exit: parallel over files (max 2) and the warm-vs-cold split.
+      - name: Synthetic PR (extras)
+        if: env.EXTRAS == 'true'
+        env:
+          NAME: ${{ matrix.name }}
+          DOTNET_PROCESSOR_COUNT: 2
+        run: |
+          for seed in $(seq 1 30); do
+            taskset -c 0,1 "$HARNESS" synthetic --repo "$REPO_DIR" --name "$NAME" --census "$RESULTS/$NAME.files.jsonl" \
+              --out "$RESULTS/$NAME.synthetic.jsonl" --seed "$seed" --scan-tests 5000 --parallel 2
+            taskset -c 0,1 "$HARNESS" synthetic --repo "$REPO_DIR" --name "$NAME" --census "$RESULTS/$NAME.files.jsonl" \
+              --out "$RESULTS/$NAME.synthetic.jsonl" --seed "$seed" --scan-tests 5000 --repeat 2
+          done
+
+      - name: Summarize
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          "$HARNESS" summarize --name "$NAME" --out "$RESULTS"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -1,0 +1,187 @@
+{
+  "repo": "bitwarden-server",
+  "synthetic": {
+    "fullScan-parallel1": {
+      "runs": 30,
+      "scanSubset": false,
+      "parallel": 1,
+      "scanTests": {
+        "count": 30,
+        "min": 24617,
+        "p50": 24617,
+        "p95": 24617,
+        "max": 24617,
+        "spread": 0
+      },
+      "totalMs": {
+        "count": 30,
+        "min": 2946.9,
+        "p50": 3273.7,
+        "p95": 3555.1,
+        "max": 3744.9,
+        "spread": 798
+      },
+      "prMs": {
+        "count": 30,
+        "min": 297.7,
+        "p50": 378.3,
+        "p95": 498.4,
+        "max": 516.2,
+        "spread": 218.5
+      },
+      "scanMs": {
+        "count": 30,
+        "min": 2593.2,
+        "p50": 2914.7,
+        "p95": 3195.6,
+        "max": 3246.5,
+        "spread": 653.3
+      },
+      "warmTotalMs": null,
+      "peakWorkingSetMb": {
+        "count": 30,
+        "min": 167.4,
+        "p50": 171.4,
+        "p95": 175.5,
+        "max": 175.7,
+        "spread": 8.3
+      },
+      "processUptimeMs": {
+        "count": 30,
+        "min": 3212.1,
+        "p50": 3536.8,
+        "p95": 3817.6,
+        "max": 4001.8,
+        "spread": 789.7
+      }
+    },
+    "subset5000-parallel1": {
+      "runs": 30,
+      "scanSubset": true,
+      "parallel": 1,
+      "scanTests": {
+        "count": 30,
+        "min": 5000,
+        "p50": 5010,
+        "p95": 5079,
+        "max": 5083,
+        "spread": 83
+      },
+      "totalMs": {
+        "count": 30,
+        "min": 848.5,
+        "p50": 946.8,
+        "p95": 1069.9,
+        "max": 1133.5,
+        "spread": 285
+      },
+      "prMs": {
+        "count": 30,
+        "min": 282,
+        "p50": 373.5,
+        "p95": 485.2,
+        "max": 511.9,
+        "spread": 229.9
+      },
+      "scanMs": {
+        "count": 30,
+        "min": 533.8,
+        "p50": 578,
+        "p95": 654,
+        "max": 671.3,
+        "spread": 137.5
+      },
+      "warmTotalMs": null,
+      "peakWorkingSetMb": {
+        "count": 30,
+        "min": 124.8,
+        "p50": 126.1,
+        "p95": 138.1,
+        "max": 141.3,
+        "spread": 16.5
+      },
+      "processUptimeMs": {
+        "count": 30,
+        "min": 1065.5,
+        "p50": 1164,
+        "p95": 1287.8,
+        "max": 1354.1,
+        "spread": 288.6
+      }
+    }
+  },
+  "replay": {
+    "repo": "bitwarden-server",
+    "commits": 50,
+    "newest": "fd2a02a195bf5bbe85eff3e89a4aa92d3f5dd0fc",
+    "oldest": "8c88e007893b73d7b83593e12ad97b25129ffcf7",
+    "fileSides": 813,
+    "testFileSides": 378,
+    "changedFilesPerPr": {
+      "count": 50,
+      "min": 1,
+      "p50": 6,
+      "p95": 35,
+      "max": 43,
+      "spread": 42
+    },
+    "changedTestFilesPerPr": {
+      "count": 50,
+      "min": 1,
+      "p50": 2,
+      "p95": 16,
+      "max": 28,
+      "spread": 27
+    },
+    "fileSizeKb": {
+      "count": 813,
+      "min": 0.165,
+      "p50": 6.956,
+      "p95": 120.792,
+      "max": 187.851,
+      "spread": 187.686
+    },
+    "perFileMs": {
+      "l0": {
+        "count": 813,
+        "min": 0.005,
+        "p50": 0.258,
+        "p95": 4.032,
+        "max": 26.448,
+        "spread": 26.443
+      },
+      "l1": {
+        "count": 378,
+        "min": 0.023,
+        "p50": 0.423,
+        "p95": 4.725,
+        "max": 24.409,
+        "spread": 24.387
+      },
+      "l2": {
+        "count": 378,
+        "min": 0.025,
+        "p50": 0.619,
+        "p95": 7.134,
+        "max": 41.096,
+        "spread": 41.071
+      },
+      "productionTypes": {
+        "count": 435,
+        "min": 0.008,
+        "p50": 0.113,
+        "p95": 4.014,
+        "max": 16.966,
+        "spread": 16.957
+      }
+    },
+    "perPrMs": {
+      "count": 50,
+      "min": 0.29,
+      "p50": 6.709,
+      "p95": 69.39,
+      "max": 80.982,
+      "spread": 80.692
+    }
+  }
+}

@@ -8,7 +8,7 @@ depends_on: ["002", "003", "009", "011"]
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-012-c-test-discovery--fingerprint-reading) (pre-spec §7, §11.5; Q12 and its amendment). This file says exactly what to build.
 > Contract: the identity part of Spec 003's facts for C# (§8), the `IIdentityScanner` contract and the C# scanner that feeds Spec 002's `FingerprintLookup` (§9). Projects: `Xping.Analyzers.CSharp`, plus small changes in `Xping.Core` (`Facts`, `Changes`, diagnostics) and `Xping.Session` (`Identity`). In-process only: no public schema.
-> Spec 009 (Roslyn spike) has not run yet. Where this spec depends on it (the preprocessor policy, the scan budget, the Roslyn version), it picks a provisional default and says so. The spike's record may change those parts; that change updates this file.
+> [Spec 009 §11](../foundations/009-roslyn-performance-spike.md#11-decision-record) confirmed this spec's defaults: P4 for preprocessor symbols, the identity-scan budget with no fallback, Roslyn 5.12.0.
 
 ## 1. Summary
 
@@ -36,18 +36,18 @@ As Spec 003 §2: spans 1-based with an exclusive end, columns in UTF-16 code uni
 
 A side where either tree (§3.2) has an error-severity syntax diagnostic, other than CS1029 from an active `#error` directive (the usual `#else #error Unsupported framework` fallback is active in the no-symbols tree), is `notAnalyzed`/`parseError` with XPD008 (Spec 003 §3.1), in facts and in the scan alike. Roslyn recovers from errors, but a recovered tree can put a method in the wrong class. A wrong name is worse than none. A second tree that fails is not dropped on its own: the side would then lose its tests under `#if` while the other side keeps them, and the matcher would read them as deleted. Defining every symbol at once can combine branches no real build combines (`#if NET48` and `#if NET8_0` each opening a class header), so such a file is not analyzed under P4 (§15).
 
-### 3.2 Preprocessor symbols (provisional)
+### 3.2 Preprocessor symbols
 
 **Policy P4, two-pass union.** Parse once with no symbols. If the file has any `#if` or `#elif`, parse again with every symbol any of its `#if`/`#elif` conditions names defined (`true` and `false` excluded, they are literals). A test is a test when it is active in **either** tree.
 
 - `#if NET8_0_OR_GREATER`, `#if DEBUG` and other one-symbol guards: active in the second tree.
 - `#if !NET48` and `#else` branches: active in the first.
 - `#if false`, and code no symbol assignment reaches (`#if A && !A`): active in neither. Only such a **constant-false** condition is what Spec 003 §3.8 calls `disabled`/`preprocessor`; Spec 015 evaluates the condition to decide, never reads one tree's inactive regions alone.
-- **Lost regions**: middle `#elif` branches (`#if A … #elif B … #else`) and conditions that mix a symbol and a negated one (`#if NET8_0_OR_GREATER && !WINDOWS`) are inactive in both trees but not constant-false. Their tests are neither tests nor disabled: they are missing from that side, as under P1. Spec 009's census says how common they are (§15).
+- **Lost regions**: middle `#elif` branches (`#if A … #elif B … #else`) and conditions that mix a symbol and a negated one (`#if NET8_0_OR_GREATER && !WINDOWS`) are inactive in both trees but not constant-false. Their tests are neither tests nor disabled: they are missing from that side, as under P1. Spec 009 measured them at 0.05 % of tests at most (§15).
 
 Merging: the two trees have the same text, so one method is the same method in both when its **identifier token** starts at the same position (attributes under `#if` can move the span's start, never the name). It counts once. Its facts (attributes, fingerprint, body, and Specs 013–016's fields) come from the **second tree** when the test is active there, else from the first, so `#if` code inside a test body or around an attribute is read the same way every time. A method written twice, once per branch (`#if X [Fact] void A() {…} #else [Fact] void A() {…} #endif`), is two declarations with the same name, like an overload.
 
-Why not Spec 009's options: P1 (no symbols) drops every test under `#if NET8_0_OR_GREATER`, so wrapping a test in such a guard reads as a deletion (false XP003). P2 needs the project files, and `IStaticAnalyzer` is pure (Spec 003 §4: no IO), so the caller would have to find and read `.csproj` and `Directory.Build.props` for every changed file. P4 needs only the file and costs a second parse only for files with `#if`. **Spec 009 measures P4 next to P1, and P2 only when P4 loses or misreads over 1 % of tests** (Spec 009 §8). If the spike picks P2, `SourceFilePair` gains the symbol sets and this section changes.
+Why not Spec 009's options: P1 (no symbols) drops every test under `#if NET8_0_OR_GREATER`, so wrapping a test in such a guard reads as a deletion (false XP003). P2 needs the project files, and `IStaticAnalyzer` is pure (Spec 003 §4: no IO), so the caller would have to find and read `.csproj` and `Directory.Build.props` for every changed file. P4 needs only the file and costs a second parse only for files with `#if`. **Spec 009 measured P4 next to P1** (§11.5 there): on five repos P1 loses up to 2.8 % of tests, P4 at most 0.05 %, and at most 0.07 % sit under a symbol that is neither a framework symbol nor `DEBUG`/`TRACE`. P2's trigger (over 1 %) never fired, so P2 wasn't measured and P4 stays.
 
 ## 4. Test methods
 
@@ -231,7 +231,7 @@ A test in an abstract class with no concrete class in the scan gives no entry. A
 
 - Files are parsed in parallel (`Parallel.ForEach`, degree `Environment.ProcessorCount`). Each tree is reduced to its class models and test declarations (§7.1), then dropped; entries are resolved after all files are read and sorted, so the order of work never shows.
 - Budget: inside the analysis stage, 10 s on a typical repo (Q24's 5 000 tests) together with the changed-file analysis, and up to 15 s on a 20 000-test repo (Spec 009 B1–B2, Spec 038).
-- Spec 009 measures it. If a bar fails, its fallback (ReadyToRun, a body-skipping parse) is applied here and noted in this section. The when-rule (§9.1) is already in.
+- Spec 009 measured it (§11.3 there), with the changed-file analysis, cold, on 2 CPUs: p95 2.1 s on a ~5 000-test repo and 7.2 s on a 41 000-test one; peak memory 270 MB. No fallback (ReadyToRun, a body-skipping parse) is needed. The when-rule (§9.1) is already in.
 
 ### 9.6 Diagnostics
 
@@ -323,7 +323,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 
 | Where | Change |
 |---|---|
-| `Directory.Packages.props` | `Microsoft.CodeAnalysis.CSharp`, the version Spec 009 recorded (if the spike hasn't run, the latest stable; the spike then confirms it). The PR states the reason: Roslyn is the parser the pre-spec names (§7, §9). |
+| `Directory.Packages.props` | `Microsoft.CodeAnalysis.CSharp` 5.12.0 is already there (Spec 009). |
 | `Xping.Analyzers.CSharp` | References `Microsoft.CodeAnalysis.CSharp` and `Xping.Session` (allowed, AGENTS.md). New: `CSharpParser` (§3), `TestAttributes` + `TestAttributes.json` (§4), `CSharpTestDiscovery` (per file: tests, class models, markers; §4–§6, §9.7), `ClassResolver` (§7), `CSharpIdentityScanner` (§9). `CSharpTestAnalyzer` fills the §8 fields; its `TODO(spec)` narrows to Specs 013–016. |
 | `Xping.Core/Facts` | `IIdentityScanner`, `SourceFile`, `IdentityScan`, `IdentityScanEntry` (§9.3); `FactsCanonicalForm` orders tests by span end after `name` (§8.4). |
 | `Xping.Core/Changes` | `TestFiles` (§9.2). |
@@ -341,7 +341,7 @@ No new exit code. Nothing is wired into a command: Specs 038 and 040 call `TestF
 | Question | Decision |
 |---|---|
 | Syntax or semantics | Syntax only (Specs 002, 003, 009). |
-| Preprocessor symbols | P4, two-pass union, provisional until Spec 009; one method across trees by its identifier's position; facts from the second tree when it has the test; an error in either tree fails the side (§3.1, §3.2). |
+| Preprocessor symbols | P4, two-pass union, confirmed by Spec 009 §11.5; one method across trees by its identifier's position; facts from the second tree when it has the test; an error in either tree fails the side (§3.1, §3.2). |
 | Files with syntax errors | Not analyzed, not scanned (§3.1). |
 | Custom test attributes | A fixed table with well-known extension packages; no config key in v1 (§4.2). |
 | `Theory` | NUnit with an NUnit signal in the file, else xUnit (§4.3). |
@@ -357,12 +357,11 @@ No new exit code. Nothing is wired into a command: Specs 038 and 040 call `TestF
 
 ## 15. Risks
 
-- **Spec 009 hasn't run.** P4, the scan budget and the Roslyn version are provisional. If the scan misses the budget, the fallbacks in §9.5 apply; if P2 wins, `SourceFilePair` gains symbol sets.
-- **Custom test attributes** derived from `Fact` or `TestMethod` are missed (§4.2). Their changes get no findings and their results no fingerprint. A config key for extra names comes when a team asks (Spec 005 §6.7).
+- **Custom test attributes** derived from `Fact` or `TestMethod` are missed (§4.2). Their changes get no findings and their results no fingerprint. A config key for extra names comes when a team asks (Spec 005 §6.7). Spec 009 found 3.2 % of bitwarden/server's tests marked only by such attributes (`[DatabaseTheory]`, `[BillingFact]`).
 - **Bases outside the scan's view** (a project-level `<Using>`, a base class in a package or a production folder) aren't followed (§7.3): those inherited tests stay FQN-keyed. Coarse, never mixed.
 - **A wrong unique base.** A base resolved in scope while the real base is a same-named class the scan can't see (a package type shadowed by a `using` order the approximation gets wrong) could join a result to the wrong declaration, but only when that class also declares a test with the same method name. Accepted.
 - **NUnit parameterized fixtures** (`[TestFixture("a")]` on a non-generic class) print the arguments in the class name; those results join nothing and stay FQN-keyed. Spec 002's fixtures don't cover them.
-- **P4's lost regions** (§3.2): tests under a middle `#elif` or a mixed condition (`#if A && !B`) are missing, so wrapping a test in such a guard reads as a deletion (XP003). And a file whose all-symbols tree doesn't parse is not analyzed at all (§3.1). Spec 009's census counts both; if they are common, P2 replaces P4.
+- **P4's lost regions** (§3.2): tests under a middle `#elif` or a mixed condition (`#if A && !B`) are missing, so wrapping a test in such a guard reads as a deletion (XP003). And a file whose all-symbols tree doesn't parse is not analyzed at all (§3.1). Spec 009 counted both: at most 0.05 % of tests lost, and one file in testfx's 2 168 that fails.
 - **Skipped files** (over 1 MiB, missing on disk) contribute no classes to base resolution (§7.3), so a base name ambiguous with a class in such a file can look unique. Rare: the cap is 1 MiB of source.
 - **Generic concrete classes are left out of `concreteClasses`** (§8.1): Spec 004's `DeclarationKeys` misses the history of a base-class test run on an NUnit generic fixture. Rare; the scan is unaffected (the lookup opens names).
 - **Local names in `body.tokens`** are found by syntax; a member read without `this.` that shares a local's name becomes `$` (§8.2). Both versions get the same treatment.

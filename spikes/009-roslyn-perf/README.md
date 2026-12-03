@@ -43,7 +43,9 @@ Every number in Spec 009 §11 comes from the workflow, which runs on push to the
 
 | File | What |
 |---|---|
-| `<name>.json` | Summary, committed to `results/` (artifacts expire). §11 is written from these. |
+| `<name>.json` | Census summary, committed to `results/` (artifacts expire). §11 is written from these. |
+| `<name>.timings.json` | Synthetic-PR runs (grouped by scan variant) and the real-PR replay, committed to `results/`. |
+| `<name>.synthetic.jsonl`, `<name>.replay.json` | Raw synthetic runs, one line each, and the replay summary. Workflow artifact only. |
 | `<name>.files.jsonl` | Raw, one line per test file. Workflow artifact only. |
 | `runner.txt` | The runner's CPU and memory. Workflow artifact only. |
 
