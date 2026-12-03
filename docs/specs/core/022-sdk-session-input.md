@@ -67,7 +67,7 @@ public sealed record StoreSelection(
 
 - One session per file (Spec 001 §7). The SDK writes one per test host, so one `dotnet test` over a solution writes several.
 - Pure and deterministic, as Spec 020 §3. `context.Clock` is not used: selection compares sessions with each other, never with now.
-- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, internal; whichever of this spec and Spec 060 lands first moves it there from `LocalSessionStoreFactory`) and passes it in.
+- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, internal here and made public by Spec 061 §3; whichever of this spec and Spec 060 lands first moves it there from `LocalSessionStoreFactory`) and passes it in.
 - Wiring the importer into `--results` auto-detection and the reader into the commands' default input is the commands' job (Specs 038–040).
 
 ## 4. Reading a file
@@ -194,7 +194,7 @@ The same session read twice (a store and a glob over the same file) has one `ses
 | `Xping.Session/Diagnostics/RepositoryRoot` | `Find`: the nearest `.git` wins; `*.sln`/`*.slnx` only when no `.git` is found (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead(startDirectory, explicitStore)` (§6, no create, no probe); `ProfileFallback(root)` split out of `Resolve` so both use one key. |
 | `Xping.Session/Store/Internals/SessionFileName` | Reused as is: `SearchPattern`, `TryParseStartedAt`. |
-| `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal until Spec 061 decides the public surface. |
+| `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal (Spec 061 §3); the SDK writes only through `LocalSessionStore`. |
 | `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
 
 The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows. Spec 060 deletes them.
@@ -217,7 +217,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests c
 
 | Path | Content |
 |---|---|
-| `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 replaces them with files the SDK writes (§13). |
+| `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 §10 replaces them with files the SDK writes (§13); its local file has a host-only `environment` and no `run`. |
 | `sdk/<case>.session.json` | The expected stamped session per fixture, under the fixed context of Spec 020 §13. |
 | `stores/<case>/files.json` | One store per case: a list of `{ fileName, session }` entries, `session` naming a JSON file in the case folder. The test gzips each into a temp `sessions/` directory under its `fileName`, so cases stay readable in review. |
 | `stores/<case>/expected.json` | The context (`run`, `environment` or none) and the expected selection: session ids in order, `latestEnd`, diagnostics. |
@@ -282,7 +282,7 @@ Update `samples/README.md`.
 |---|---|
 | `Xping.Evidence/Sessions` (new) | `SessionImporter` (§3–§5), `SessionStores` (§6, §8), `SessionStoreReader`, `StoreSelection` (§7). |
 | `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034, XPD035 wordings. |
-| `Xping.Session/Store/LocalSessionStore` | `internal const string StoreVariable = "XPING_LOCAL_STORE"`, moved from `Xping.Cli/Services/LocalSessionStoreFactory`, unless Spec 060 phase 2 already moved it (phase 1 here). |
+| `Xping.Session/Store/LocalSessionStore` | `internal const string StoreVariable = "XPING_LOCAL_STORE"` (public from Spec 061), moved from `Xping.Cli/Services/LocalSessionStoreFactory`, unless Spec 060 phase 2 already moved it (phase 1 here). |
 | `Xping.Evidence/EvidenceFormat` | Drop the `TODO(spec 022)` remark: every format but Stryker (Spec 068) has its importer. |
 | `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. Also moves `SourceLocationLookup`'s root (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead`, `ProfileFallback` (§9). |

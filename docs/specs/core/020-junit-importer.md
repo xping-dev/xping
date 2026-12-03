@@ -113,7 +113,7 @@ The rule is per suite, not per file: a merged file can hold both writers. Phase 
 From the .NET suite's name, after `\` → `/`:
 
 - `assembly`: the last path segment without the extension (`Acme.Shop.Tests`).
-- `target`: a .NET target framework moniker (TFM): `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Checked in order: the segment before the file name, if it is a TFM; else, if that segment is a runtime identifier (`<os>[-<qualifier>]-<arch>`, `arch` one of `x64`, `x86`, `arm64`, `arm`, `s390x`, `ppc64le`, `loongarch64`, `riscv64`: `win-x64`, `linux-musl-x64`), the segment before it, if it is a TFM. Otherwise absent. The TFM check comes first, so `net8.0-windows` is never taken for a runtime identifier.
+- `target`: a .NET target framework moniker (TFM): `net<major>.<minor>` with an optional platform suffix (`net10.0`, `net8.0-windows`), `netcoreapp<major>.<minor>`, `net<2–3 digits>` (`net48`) or `netstandard<major>.<minor>`. Checked in order: the segment before the file name, if it is a TFM; else, if that segment is an artifacts-layout folder (below), its target; else, if it is a runtime identifier (`<os>[-<qualifier>]-<arch>`, `arch` one of `x64`, `x86`, `arm64`, `arm`, `s390x`, `ppc64le`, `loongarch64`, `riscv64`: `win-x64`, `linux-musl-x64`), the segment before it, if it is a TFM. Otherwise absent. An artifacts-layout folder (`UseArtifactsOutput`: `<config>[_<tfm>][_<rid>]`) is a segment with a `_` whose last `_`-separated TFM part is the target (`debug_net8.0`, `release_net8.0_win-x64` → `net8.0`; Spec 061 §6); RIDs have no `_`, so it is checked before them. The TFM check comes first, so `net8.0-windows` is never taken for a runtime identifier.
 
 No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results never carry `target` (§17). Spec 021 reads the same values from TRX's `TestMethod codeBase` path with the same helper (`DotNetOutputs.Parse`), so JUnit and TRX of one run agree on `assembly` (Spec 021 §5.3; `storage` is lowercased, so it is only a fallback).
 
@@ -121,7 +121,7 @@ No .NET suite: both absent. JunitXml.TestLogger writes no path, so its results n
 
 ### 5.4 Source
 
-`identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `ResultSources.RepoRelative(file, context.RepositoryRoot)`:
+`identity.source.file` from the `testcase`'s `file` attribute (pytest's legacy family, jest-junit with `addFileAttribute`, GitLab-style files), via `SourcePaths.RepoRelative(file, context.RepositoryRoot)` (`Xping.Session`, Spec 061 §3):
 
 - `\` → `/`, a leading `./` dropped. The repository root is normalized the same way, without a trailing `/`.
 - Rooted (§2) and under the repository root: made relative. "Under" means the root followed by `/`, so `/home/r/acme` never matches `/home/r/acme-other/x.js`. Compared without case when the root has a drive letter.
@@ -248,8 +248,8 @@ Spec 021 mirrors this spec. These helpers are written here, used by both, and te
 |---|---|
 | `ResultXml` | `RootElement(head)` (§4.1), `CreateReader(stream)` (§4.2). |
 | `ResultImport` | The frame every XML importer shares: read the bytes once, derive the session id, build and stamp the session, add XPD005 and XPD006, and map exceptions through `ImportDiagnostics.FromException`. The format-specific part is a callback that adds executions to a `TestSessionBuilder` and reports XPD004s. |
-| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). |
-| `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. |
+| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). Lives in `Xping.Session/Models/Executions`, public: the SDK names its assembly and target with it (Spec 061 §6). |
+| `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. Lives in `Xping.Session/Identity` as `SourcePaths.RepoRelative`, public: the SDK writes `source.file` with it (Spec 061 §3). |
 | `ResultTimestamps.Parse(text)` | Offset-required ISO 8601 → UTC (§8). |
 | `Attempts.Number(groups)` | Numbering and origins within attempt groups (§7.3). TRX inner results use it too. |
 
@@ -309,8 +309,8 @@ Update `samples/README.md`.
 - `AMissingClassnameFallsBackToTheSuiteNameButNeverToAPath`
 - `OnlyXunitsOwnWriterIsUnescaped` (a Windows path too, on any host)
 - `OutsideADotNetSuiteATitleIsOneWholeName` (jest `adds (once)` / `adds (twice)` are two keys with no case)
-- `TheAssemblyAndTargetComeFromADllPath` (with and without a runtime identifier folder)
-- `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
+- `TheAssemblyAndTargetComeFromADllPath` (with and without a runtime identifier folder, and an artifacts-layout folder; in `Xping.Session.Tests` with `DotNetOutputs`, Spec 061 §12)
+- In `Xping.Session.Tests` with `SourcePaths` (Spec 061 §12): `AFileAttributeBecomesARepoRelativeSource` (Windows paths and root too; a sibling folder sharing the root's prefix isn't under it) / `AFileOutsideTheRepositoryIsDropped` / `ARelativeFileIsDropped` / `TheLineIsNeverRead`
 - `AnUnsafeDisplayNameIsXPD006NotAnError`
 - `AFingerprintFromTheLookupKeysTheTest`
 
@@ -343,7 +343,7 @@ Update `samples/README.md`.
 | Where | Change |
 |---|---|
 | `Xping.Evidence/JUnit` (new) | `JUnitImporter` (§3); internal reader, testcase expansion (§7.1), writer rules (§5.2, §6.3). |
-| `Xping.Evidence/Results` (new) | §11 helpers. |
+| `Xping.Evidence/Results` (new) | §11 helpers, except `DotNetOutputs` and `RepoRelative` (`Xping.Session`, Spec 061 §3, §6). |
 | `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
 | `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
 | `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `WrongRoot(path, expected, found)` (XPD001, §12; Spec 021 reuses it), with the XPD001 docs (`FormatUnknown`'s XML doc, `docs/reference/diagnostics.md`) widened as Spec 001 §8 now reads; `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |
