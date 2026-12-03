@@ -1,6 +1,6 @@
 ---
 spec: "067"
-status: ready
+status: on-hold
 depends_on: ["027", "039", "040", "043", "044", "065", "066", "080"]
 ---
 
