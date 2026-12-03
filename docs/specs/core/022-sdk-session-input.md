@@ -282,6 +282,7 @@ Update `samples/README.md`.
 |---|---|
 | `Xping.Evidence/Sessions` (new) | `SessionImporter` (§3–§5), `SessionStores` (§6, §8), `SessionStoreReader`, `StoreSelection` (§7). |
 | `Xping.Evidence/ImportDiagnostics` | XPD033, XPD034, XPD035 wordings. |
+| `Xping.Session/Store/LocalSessionStore` | `internal const string StoreVariable = "XPING_LOCAL_STORE"`, moved from `Xping.Cli/Services/LocalSessionStoreFactory`, unless Spec 060 phase 2 already moved it (phase 1 here). |
 | `Xping.Evidence/EvidenceFormat` | Drop the `TODO(spec 022)` remark: every format but Stryker (Spec 068) has its importer. |
 | `Xping.Session/Diagnostics/RepositoryRoot` | §6: `.git` beats a solution file. Also moves `SourceLocationLookup`'s root (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead`, `ProfileFallback` (§9). |

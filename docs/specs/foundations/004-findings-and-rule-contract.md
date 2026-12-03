@@ -506,7 +506,7 @@ Every rule spec (028–033, 085, 086) runs all three over its fixtures. That's t
 | `Xping.Session/Identity` | `IdentityKeys.DeclarationKey` (§7.4), with tests in `Xping.Session.Tests`. `MethodKey` stays as Spec 002 defines it. |
 | `Xping.Core/Rules/Inputs` | New: `TestChange`, `TestChangeKind`, `TestVersion`, `TestRun`, `ChangedFile`, `FileRole`, `IBaselineSource`, `TestBaseline`, `BaselineSample`, `RunOutcome`, `PullRequestText`, `IFingerprintSearch`, `FingerprintUse`. |
 | `tests/Xping.Core.Tests/Rules` | `RuleHarness`, the adversarial baseline sources and the test-only rules (§8, §10). `TestSubject`'s constructor is `internal` (not private) only so `CaseKeyFactsRule` can build a malformed subject. |
-| `Xping.Core/Triage` | Untouched. Its internal `Finding`, `FindingSubject` and `FindingOrder` are different types in another namespace; no file imports both. Spec 060 deletes or adapts them. |
+| `Xping.Core/Triage` | Untouched. Its internal `Finding`, `FindingSubject` and `FindingOrder` are different types in another namespace; no file imports both. Spec 060 deletes them. |
 
 No new diagnostic codes, no exit codes, no `schema/` change.
 

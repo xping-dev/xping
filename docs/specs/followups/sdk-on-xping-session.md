@@ -12,7 +12,7 @@
 ## Steps
 
 ### In xping-dev/xping
-1. **Decide the public writer API.** Recommendation: a small `SessionStore` facade (`Create(options, logger)`, `Write(TestSession)`; no reads: the SDK only writes, and Spec 060 deleted the store's reads), the public `TestIdentityBuilder`, and `XpingJsonSerializer` behind `IXpingSerializer` with a public factory. Store internals (file names, header scan, retention) stay internal.
+1. **Decide the public writer API.** Recommendation: a small `SessionStore` facade (`Create(options, logger)`, `Write(TestSession)`; no reads: the SDK only writes, and Spec 060 deletes the store's reads), the public `TestIdentityBuilder`, and `XpingJsonSerializer` behind `IXpingSerializer` with a public factory. Store internals (file names, header scan, retention) stay internal.
 2. **Make it a contract:**
    - add API compatibility checks (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or package validation against the previous version) to `Xping.Session` only;
    - add a test that a session written through the facade validates against `schema/session.schema.json`.
@@ -41,5 +41,5 @@
 |---|---|
 | The two repositories release on different cadences | `Xping.Session` follows SemVer for its public API; the SDK pins a minimum version. Schema changes follow `schema/README.md`: additive within a major; the SDK writes only the current version. |
 | netstandard2.0 constraints leak into the CLI | Only `Xping.Session` is netstandard2.0. Rules, analyzers and providers stay net10.0. |
-| A hot path regresses (the SDK records per test) | Keep the `LocalStorePerformanceTests` write budgets in `Xping.Session.Tests` (Spec 060 deleted the read budget with the reads). Add an SDK benchmark before switching. |
+| A hot path regresses (the SDK records per test) | Keep the `LocalStorePerformanceTests` write budgets in `Xping.Session.Tests` (Spec 060 deletes the read budget with the reads). Add an SDK benchmark before switching. |
 | The SDK has a test framework that tests itself through the SDK (dogfooding) | Unchanged: it records through the package instead of project-internal code. |
