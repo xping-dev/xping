@@ -191,6 +191,32 @@ public sealed class ProviderContextLookupsTests
     }
 
     [Fact]
+    public async Task ADescriptionTheContextAlreadyHadIsNotReported()
+    {
+        var api = new RecordingProviderApi
+        {
+            PullRequestText = new ApiLookup<PullRequestDetails>(
+                null,
+                ApiLookupStatus.Partial,
+                [
+                    new LookupGap("PullRequest.Title", 500, "server error", null),
+                    new LookupGap("PullRequest.Description", 500, "server error", null),
+                ]),
+        };
+        ProviderContext pr = Push with
+        {
+            Event = RunEvent.PullRequest,
+            PullRequest = new PullRequestRef { Number = 7, Description = "from env" },
+        };
+
+        (ProviderContext completed, IReadOnlyList<Diagnostic> diagnostics) = await ProviderContextLookups.CompleteAsync(pr, ContextNeeds.PullRequestText, api, Ct);
+
+        Assert.Equal("from env", completed.PullRequest!.Description);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Contains("PullRequest.Title", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task NoProviderApiAddsNoDiagnostic()
     {
         (ProviderContext completed, IReadOnlyList<Diagnostic> diagnostics) = await ProviderContextLookups.CompleteAsync(

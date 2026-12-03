@@ -96,7 +96,10 @@ public static class ProviderContextLookups
                 };
             }
 
-            Report(lookup, [PullRequestTitle, PullRequestDescription], diagnostics);
+            string[] missing = pullRequest.Description is null
+                ? [PullRequestTitle, PullRequestDescription]
+                : [PullRequestTitle];
+            Report(lookup, missing, diagnostics);
         }
 
         context = context with { Capabilities = ProviderCapabilities.From(context, api) };
