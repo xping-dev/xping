@@ -59,10 +59,10 @@ The section `[**/Internals/**.cs]` sets `CA1812` to `none`. Every line after it 
 | `CA1010`, `CA1710`, `CA1711` | 0 | Delete. |
 | `CA1716` | 1, `DurationFormatterTests` | Delete; the file goes (§3.2). |
 | `CA1056` | 1, `PullRequestContext` (doomed, Spec 008) | Delete; pragma in the doomed file. |
-| `CA1031` | 30. Survivors: `XpingApp` (the two top-level handlers), `StaticAnalysis` (an analyzer failure makes the file's tests unknown, Spec 018), `SourceLocationLookup` (best-effort PDB read). Doomed: `EnvironmentDetector` (17), the three PR detectors and the composite (5), `EnvironmentDetectorTests` (6), `FindingCoordinator` (1, Spec 060). `SystemEnvironmentVariableProvider` (1) is deleted (§3.2). | Delete from `NoWarn`. Each survivor gets `[SuppressMessage("Design", "CA1031", Justification = "…")]` on the method, saying why every exception is caught there (the comment already in the `catch` is the reason). Later code that catches everything does the same; that is the point. |
+| `CA1031` | 32 sites. Survivors (4): `XpingApp` (the two top-level handlers, the cancelled one included: its `when` filter doesn't satisfy the rule), `StaticAnalysis` (an analyzer failure makes the file's tests unknown, Spec 018), `SourceLocationLookup` (best-effort PDB read). Doomed (27): `EnvironmentDetector` (15), the three PR detectors and the composite (5), `EnvironmentDetectorTests` (6), `FindingCoordinator` (1, Spec 060). Deleted here (1): `SystemEnvironmentVariableProvider` (§3.2). | Delete from `NoWarn`. Each survivor gets `[SuppressMessage("Design", "CA1031", Justification = "…")]` on the method, saying why every exception is caught there (the comment already in the `catch` is the reason). Later code that catches everything does the same; that is the point. |
 | `CA1848`, `CA1873` | 46 and 28. Survivors: `JsonSessionStore` (9 + 9), `StoreRetention` (1 + 1), `AzureDevOpsVcsProvider` (1), `VerboseLoggerProviderTests` (6). Doomed: the PR detectors, `PullRequestEnvironment`, `EnvironmentDetector`. | Delete from `NoWarn`. Survivors in `src/` log through `[LoggerMessage]` source-generated methods (the generator ships in `Microsoft.Extensions.Logging.Abstractions`, already referenced, and works for `Xping.Session`'s netstandard2.0 target); the containing classes become `partial`. Messages, levels and event IDs stay as they are. `VerboseLoggerProviderTests` drives `ILogger.LogInformation` on purpose: a file-level suppression with that reason. |
-| Test `CA1515`, `CA2007`, `CA1859` | — | Keep, with their reasons (public test classes; no `ConfigureAwait` in tests; internal services called through their interface). The `CA1859` comment loses "migrated". |
-| Test `CA1707` | 272 test names with `_`, 74 outside doomed files. Survivors: the three `*VcsProviderContractTests` (44) and `FailureSiteExtensionsTests`, `TestOutcomeExtensionsTests` (6). Deleted here: `StackFrameLookupTests` (15), `DurationFormatterTests` (9). Doomed: `Xping.Providers.Abstractions.Tests/{Environment,PullRequest}`. | Delete from `NoWarn`. Rename survivors to sentences (AGENTS.md, Tests): `IsFailure_FailingOutcome_ReturnsTrue` → `AFailingOutcomeIsAFailure`, and so on. |
+| Test `CA1515`, `CA2007`, `CA1859` | — | Keep, with their reasons (public test classes; no `ConfigureAwait` in tests; internal services called through their interface). The `xUnit1051` comment, the only one naming `sdk-dotnet`, goes with the rule. |
+| Test `CA1707` | 272 test names with `_`, 74 outside doomed files. Survivors: the three `*VcsProviderContractTests` (44) and `FailureSiteExtensionsTests`, `TestOutcomeExtensionsTests` (6). Deleted here: `StackFrameLookupTests` (15), `DurationFormatterTests` (9). Doomed (198): every test file in `Xping.Providers.Abstractions.Tests/Environment` and `/PullRequest`. | Delete from `NoWarn`. Rename survivors to sentences (AGENTS.md, Tests): `IsFailure_FailingOutcome_ReturnsTrue` → `AFailingOutcomeIsAFailure`, and so on. |
 | Test `xUnit1051` | 121. Survivors: the three `*VcsProviderContractTests` (42). Doomed: `EnvironmentDetectorTests`, `NoOpEnvironmentDetectorTests`. | Delete from `NoWarn`. Survivors pass `TestContext.Current.CancellationToken`. |
 | (new) Test `CS1591` | — | Add, and set `GenerateDocumentationFile` to `true` for test projects. `IDE0005` only runs when the compiler produces documentation; today test projects turn it off, so the build would instead warn that `IDE0005` can't run. Test classes need no XML docs. |
 
@@ -70,7 +70,7 @@ After this, `src/` projects have `NoWarn` `1701;1702` and test projects `CA1515;
 
 #### 3.1.3 Doomed files
 
-A doomed file still in `main` when this spec's phase 2 lands gets one line under its headers: `#pragma warning disable <codes> // Deleted by Spec <NNN> §<n>.`, listing only the codes that fire in it (an unused suppression is itself reported, `IDE0079`). The pragma goes with the file. If the other spec lands first, there is nothing to do. Today the list is: `EnvironmentDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestContext.cs` (`CA1056`), `AzureDevOpsPullRequestDetector.cs`, `CompositePullRequestContextDetector.cs`, `GitHubPullRequestDetector.cs`, `GitLabPullRequestDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestEnvironment.cs` (`CA1848`, `CA1873`), and in `Xping.Providers.Abstractions.Tests` `EnvironmentDetectorTests.cs` (`CA1031`, `CA1707`, `xUnit1051`), `NoOpEnvironmentDetectorTests.cs` (`xUnit1051`) and the `PullRequest/` test files (`CA1707`), all Spec 008 §12.1; `FindingCoordinator.cs` (`CA1031`, Spec 060 §3.1).
+A doomed file still in `main` when this spec's phase 2 lands gets one line under its headers: `#pragma warning disable <codes> // Deleted by Spec <NNN> §<n>.`, listing only the codes that fire in it (an unused suppression is itself reported, `IDE0079`). The pragma goes with the file. If the other spec lands first, there is nothing to do. Today the list is: `EnvironmentDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestContext.cs` (`CA1056`), `AzureDevOpsPullRequestDetector.cs`, `CompositePullRequestContextDetector.cs`, `GitHubPullRequestDetector.cs`, `GitLabPullRequestDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestEnvironment.cs` (`CA1848`, `CA1873`), and in `Xping.Providers.Abstractions.Tests` `EnvironmentDetectorTests.cs` (`CA1031`, `CA1707`, `xUnit1051`), `NoOpEnvironmentDetectorTests.cs` (`CA1707`, `xUnit1051`), `EnvironmentInfoBuilderTests.cs` and every `PullRequest/` test file with underscore names (`CA1707`), all Spec 008 §12.1; `FindingCoordinator.cs` (`CA1031`, Spec 060 §3.1).
 
 ### 3.2 Dead code
 
@@ -90,7 +90,7 @@ Members of the kept `Xping.Session/Diagnostics` files are all in use: `StackFram
 |---|---|---|
 | `Xping.Cli/Hosting/CancelKeyHandler.cs` remarks | `login` closes its listener; `report`, `where` and `clear` never look at the token; the `clear` prompt. | The rule without the old commands: a command that watches the token enters a cooperative section and stops cleanly (`check` and `backfill` exit 130 this way, Specs 038 and 052); for any other command, and for a second press, the process ends. |
 | `Xping.Cli/Hosting/VerboseLoggerProvider.cs` remarks | "a `--json` document" | "`--format json` output". |
-| `tests/Xping.Cli.Tests/Hosting/VerboseLoggerProviderTests.cs` | Categories `Xping.Cli.Auth`, `Xping.Sdk.Core.Uploader`. | `Xping.Cli.Commands` for the CLI's own category, and `Xping.History` for one outside `Xping.Cli.*`. |
+| `tests/Xping.Cli.Tests/Hosting/VerboseLoggerProviderTests.cs` | Categories `Xping.Cli.Auth`, `Xping.Sdk.Core.Uploader`; `MessagesAndExceptionsAreScrubbed` logs `sent code={Code}` and expects it redacted, which §3.4 stops. | `Xping.Cli.Commands` for the CLI's own category, and `Xping.History` for one outside `Xping.Cli.*`. The scrub test logs `sent token={Token}` instead. |
 | `Xping.Cli/Hosting/Redaction.cs` header and pattern comments | "the rest of Auth/ is not migrated"; "a token response body, or the stored credential record … (IXpingSerializer writes camelCase)". | The provenance line stays; "Auth/" and the credential record go. The `TODO(spec)` is Spec 008 §7's. If Spec 007 phase 1 has moved the patterns to `SecretScrubber`, reword there. |
 | `Directory.Build.props` comments | "Same suppressions as sdk-dotnet…", "the tests migrated from sdk-dotnet…" | §3.1.2. |
 | `Xping.Session/SessionSchema.cs`, `Serialization/SessionDocument.cs`, `docs/reference/diagnostics.md` (XPD003), `schema/README.md` | "the pilot SDK's files", "the pilot's `0.1`". | Name what a reader can check: files written by `Xping.Sdk.*` 1.0.0-rc packages (no `schemaVersion`, or `0.1`). "Pilot" is internal vocabulary; these texts are read by SDK users. |
@@ -106,7 +106,7 @@ Comments that name Xping Cloud, the Portal or the dashboard in doomed files (`En
 |---|---|
 | `code`, `state`, `device_code`, `code_verifier`, `deviceCode`, `codeVerifier` | Delete from both patterns. |
 | `token`, `access_token`, `refresh_token`, `id_token`, `client_secret` and their camelCase forms, `Authorization` and `X-API-Key` headers, JWTs, registered values | Keep: generic secret shapes, cheap to keep. |
-| `RedactionTests` | Drop the Cloud examples (`xpg_live_…` keys, `client_id=xping-cli`, `/callback?code=`, the "stored record" test name); keep one case per kept pattern; add `ExitCodesAndStatesAreNotSecrets` (`code=2`, `"state": "cancelled"` are kept). |
+| `RedactionTests` | Drop the Cloud examples (`xpg_live_…` keys, `client_id=xping-cli`, `/callback?code=`, the "stored record" test name; the dotted-name case `Xping.Cli.Auth failed in System.Net.Http` becomes `Xping.Cli.Commands failed in System.Net.Http`); keep one case per kept pattern; add `ExitCodesAndStatesAreNotSecrets` (`code=2`, `"state": "cancelled"` are kept). |
 
 ### 3.5 System.CommandLine
 
@@ -115,7 +115,7 @@ Comments that name Xping Cloud, the Portal or the dashboard in doomed files (`En
 | Item | Verdict |
 |---|---|
 | `System.CommandLine` | 3.0.0. Do it before the command specs (038–044, 052, 080, 083, 084) add their options, so none is written twice. The behaviours `XpingApp` depends on stay pinned by the existing tests: parse errors exit 64 with a scrubbed message, `--version` prints SemVer without build metadata, no arguments or bare `help` shows help and exits 64, the parser installs no Ctrl+C handler (`ProcessTerminationTimeout = null`) and no default exception handler. |
-| `.github/dependabot.yml` | Its `System.*` major-update ignore (meant for runtime-line packages) also hid System.CommandLine majors. Narrow it to `System.Text.Json` and `System.Reflection.Metadata`, the `System.*` packages that follow the .NET 10 line; keep `Microsoft.Extensions.*`. |
+| `.github/dependabot.yml` | Its `System.*` major-update ignore (meant for runtime-line packages) also hid System.CommandLine majors. Narrow it, and the `microsoft-extensions` group's `System.*` pattern, to `System.Text.Json` and `System.Reflection.Metadata`, the `System.*` packages that follow the .NET 10 line; keep `Microsoft.Extensions.*`. System.CommandLine then gets its own PRs, majors included. |
 
 ### 3.6 Owned by other specs
 
@@ -166,8 +166,8 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 
 - `dotnet build` is clean, `dotnet format --verify-no-changes` passes, `dotnet test` passes for every project.
 - `Directory.Build.props`: `NoWarn` is `1701;1702` for `src/` and `CA1515;CA2007;CA1859;CS1591` for tests, each with a reason that doesn't name `sdk-dotnet`. `.editorconfig` has no `Internals` section, and `IDE0005` is a warning for every `.cs` file.
-- `grep -rn "DurationFormatter\|StackFrameLookup\|SystemEnvironmentVariableProvider\|ArgumentValidation\|CallerArgumentExpression" src tests` finds nothing.
-- `grep -rniE "xping cloud|\bportal\b|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers, `NoCloudDependencyTests`, and files §3.6 assigns to a spec not yet in `main`.
+- `grep -rn "DurationFormatter\|StackFrameLookup\|SystemEnvironmentVariableProvider\|ArgumentValidation\|CallerArgumentExpression" src tests --include='*.cs' --include='*.csproj'` finds nothing.
+- `grep -rniE "xping cloud|\bportal\b|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers, `NoCloudDependencyTests`, and files §3.6 assigns to a spec not yet in `main`. `grep -rni "pilot" docs/reference schema --include='*.md'` finds nothing.
 - `Directory.Packages.props` has System.CommandLine 3.0.x.
 
 ## 6. Decisions
@@ -175,7 +175,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 | Question | Decision |
 |---|---|
 | Fix analyzer findings in code another spec deletes? | No. Suppress per file with the spec's name (§3.1.3); the line goes with the file. Fixing 17 catch-alls in `EnvironmentDetector` that Spec 008 deletes is wasted work, and keeping the global `NoWarn` until then lets new code in the meantime grow the same findings. |
-| `CA1031`: global suppression or per site? | Per site, with a reason. Five deliberate catch-alls survive; a later spec that adds one (Spec 018's rule isolation) writes its reason too. |
+| `CA1031`: global suppression or per site? | Per site, with a reason. Four deliberate catch-alls survive, in three files; a later spec that adds one (Spec 018's rule isolation) writes its reason too. |
 | `CA1848`/`CA1873`: suppress or `[LoggerMessage]`? | `[LoggerMessage]`: 11 calls in `src/`, the analyzer's own fix, and it works on netstandard2.0. Tests keep a scoped suppression. |
 | `IDE0005` in tests? | Yes, with documentation generation on and `CS1591` off. The build showed no other documentation warning in tests. |
 | Drop the OAuth field names? | Yes (§3.4). No flow produces them, and `code`/`state` over-redact. Token and secret names stay. |
