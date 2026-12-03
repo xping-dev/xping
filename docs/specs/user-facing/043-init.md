@@ -157,7 +157,7 @@ Why three jobs and not one:
 - **One `check` per PR** (Spec 038 §8).
 - **`check` and `record` run when tests fail**, or history counts no failures (Spec 040 §7.2) and the PR gets no report.
 
-**Before `capture` (stages 1 and 2).** The same jobs, with result files instead of sessions: the rule above, and §7.7's that result-file artifacts never reach a fan-in, start with stage 3. `test` runs the test command as a plain step and uploads its result files as the artifact `xping-results.test`: Spec 055 §5.1's name for a job's result files, so a later backfill attributes them to `test`. One name with `overwrite: true`, so a re-run of the test job replaces it instead of failing with 409 (§7.2); nothing reads an earlier attempt before XP005. The upload path is §8's `results` pattern; with `--test-command`, `TestResults/`, and the step's comment says to write TRX or JUnit there or change the path. `check` and `record` download it with `pattern: xping-results.test` and `merge-multiple: true` into `$RUNNER_TEMP/xping-results`: a pattern that matches nothing doesn't fail the step, as `name:` would when tests wrote no file and nothing was uploaded. The `xping` step creates the folder first, so that run reads as no results (XPD029) and pass that folder as `--results`, so config `results` is never globbed in a job that didn't run the tests. `record` has no `--fan-in`. TRX and JUnit carry no environment, so each job imports them under its own key (Spec 040 §7.2, Spec 038 §5.1):
+**Before `capture` (stages 1 and 2).** The same jobs, with result files instead of sessions: the rule above, and §7.7's that result-file artifacts never reach a fan-in, start with stage 3. `test` runs the test command as a plain step and uploads its result files as the artifact `xping-results.test`: Spec 055 §5.1's name for a job's result files, so a later backfill attributes them to `test`. One name with `overwrite: true`, so a re-run of the test job replaces it instead of failing with 409 (§7.2); nothing reads an earlier attempt before XP005. The upload path is §8's `results` pattern; with `--test-command`, `TestResults/`, and the step's comment says to write TRX or JUnit there or change the path. `check` and `record` download it with `pattern: xping-results.test` and `merge-multiple: true` into `$RUNNER_TEMP/xping-results`: a pattern that matches nothing doesn't fail the step, as `name:` would when tests wrote no file and nothing was uploaded. The `xping` step creates the folder first, so a run with no upload reads as no results (XPD029), and passes that folder as `--results`, so config `results` is never globbed in a job that didn't run the tests. `record` has no `--fan-in`. TRX and JUnit carry no environment, so each job imports them under its own key (Spec 040 §7.2, Spec 038 §5.1):
 
 - `check`'s run matches no history environment, so XP002 compares with every one (Spec 029 §7.1 step 4) and computes no runner factor (Spec 029 §7.2): its `rerun` and `suiteSlowdown` verdicts can't fire until stage 3. XP003 reads no results (Spec 030 §3). In stage 1 there is no history, so `check` is diff-only.
 - `record` writes the run under the `record` job's key, not `test`'s. A backfill (Spec 055 §5.1) of the same artifact, for runs `record` didn't write (stage 1's), attributes it to `test`, as stage 3's sessions are (Spec 008 §9). So until stage 3 history has two keys for one test job, and the upgrade leaves `record`'s key behind: once the `test` key has any run, XP002 keeps only it and has no history verdict until it reaches the floor (5 passing samples, Spec 029 §7.1 steps 3–4). Accepted: the other way, the writer credential in the test job, breaks the first rule above.
@@ -171,7 +171,7 @@ Two new files (one in stage 1; three from Spec 051's phase 3, below):
 - `.github/workflows/xping.yml`: `on: pull_request`, `merge_group`, `push` to the default branch. Jobs `test`, `check` (`name: xping check`), `record` (from stage 2).
 - `.github/workflows/xping-compact.yml`: `on: schedule` (§7.5) and `workflow_dispatch`. Job `compact`. From stage 2.
 
-Stage 1 keeps the `push` trigger: the default-branch run uploads results a later backfill reads (Spec 055), and stage 2 adds only a job. Stages 1 and 2 have no capture step: the test command runs in a plain `run: |` step, and the upload and download steps are §7.1's; the artifact rules below (per-attempt names, `pattern`, `merge-multiple`, `include-hidden-files`) start with stage 3.
+Stage 1 keeps the `push` trigger: the default-branch run uploads results a later backfill reads (Spec 055), and stage 2 adds only a job. Stages 1 and 2 have no capture step: the test command runs in a plain `run: |` step, and the upload and download steps are §7.1's; the artifact rules below (session names, `include-hidden-files`) start with stage 3; stages 1–2 already download with `pattern` and `merge-multiple` (§7.1).
 
 Details:
 
@@ -180,7 +180,7 @@ Details:
 - `actions/checkout` at depth 1. `check` keeps the default `persist-credentials: true`: it deepens to the merge base itself (Spec 011 §4.3), which needs them. `test` sets `persist-credentials: false`, so test code can't read the job token from `.git/config` (as Azure DevOps, §7.4). `record` and `compact` set it to `false` too: they read history with their own credentials (Spec 026 §4).
 - Xping is installed with `xping-dev/action` (install only, Spec 056), with `version` set to the CLI's version, right after checkout and the toolchain setup actions and before any step that runs repository code (Spec 056 §5); a template test checks the order. Commands then run as plain `run:` steps, so the YAML shows what runs.
 - The upload step sets `include-hidden-files: true`: `actions/upload-artifact` skips hidden folders such as `.xping/` by default and would upload nothing.
-- The artifact is named per job, leg and run attempt, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, without `overwrite` (Spec 082 §4.1). Stage 3 ships before Spec 082 (M5), whose `AttemptAdmission` keeps a fan-in from reading two attempts as one run; until its phase 2 the name has no `-${{ github.run_attempt }}` and the upload sets `overwrite: true`, so a re-run replaces attempt 1's sessions and XP005 sees no CI re-run evidence; `check` and `record` download every attempt's with `pattern: xping-results-*` and `merge-multiple: true` (Spec 082 §4.2). Artifact names are unique per run, not per attempt, so a fixed name fails a re-run of the test job with 409 (as Spec 051 §7.1 found), and `overwrite: true` would replace attempt 1's sessions, which XP005 reads as CI re-run evidence (Spec 082). The prefix is Spec 055 §5.1's convention for session artifacts, so `xping backfill` reads every attempt later.
+- Stage 3 names the artifact per job and leg, `xping-results-${{ github.job }}-${{ strategy.job-index }}`, with `overwrite: true`, so a re-run replaces attempt 1's sessions and XP005 sees no CI re-run evidence: it ships before Spec 082 (M5), whose `AttemptAdmission` keeps a fan-in from reading two attempts as one run. Spec 082 phase 2 then adds the attempt, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, without `overwrite` (Spec 082 §4.1); `check` and `record` download every attempt's with `pattern: xping-results-*` and `merge-multiple: true` (Spec 082 §4.2). Artifact names are unique per run, not per attempt, so a fixed name fails a re-run of the test job with 409 (as Spec 051 §7.1 found), and `overwrite: true` would replace attempt 1's sessions, which XP005 reads as CI re-run evidence (Spec 082). The prefix is Spec 055 §5.1's convention for session artifacts, so `xping backfill` reads every attempt later.
 - `GITHUB_TOKEN: ${{ github.token }}` is mapped on `check` and `record` steps (Spec 008 §7).
 - `check` and `record`: `needs: test`, `if: ${{ !cancelled() && <event> }}`. The upload step in `test`: `if: ${{ !cancelled() }}`.
 - `record` and `compact` declare `environment: xping-history` and mint the writer token there (§10.1). `XPING_HISTORY_TOKEN` is set on the `xping` step only.
@@ -240,7 +240,7 @@ Details:
 - `--env` is every matrix dimension except shard dimensions, in the order the `matrix` block lists them, joined with `-`: `--env "${{ matrix.os }}-${{ matrix.db }}"`.
 - A dimension is a shard dimension when its name, lowercased with `-` and `_` removed, is one of `shard`, `shards`, `shardindex`, `chunk`, `chunks`, `partition`, `slice`, `split`, `nodeindex`, `cinodeindex`. Shards of one job are one environment (Spec 024 §5); Spec 023 merges them.
 - A key that only `include` adds is a dimension too.
-- Each leg, shards included, uploads its own artifact under §7.2's name, `xping-results-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}`, and the fan-in jobs download them with `pattern: xping-results-*` and `merge-multiple: true`, which leaves out the `xping-results.<job>` JUnit and TRX artifacts of Spec 055's convention: they must not reach a fan-in (§7.1). The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
+- Each leg, shards included, uploads its own artifact under §7.2's name (`xping-results-${{ github.job }}-${{ strategy.job-index }}`, with `-${{ github.run_attempt }}` from Spec 082 phase 2), and the fan-in jobs download them with `pattern: xping-results-*` and `merge-multiple: true`, which leaves out the `xping-results.<job>` JUnit and TRX artifacts of Spec 055's convention: they must not reach a fan-in (§7.1). The sessions carry their leg, so the name only has to be unique; Spec 055 §5.1 reads `xping-results-*` as session files.
 
 GitLab and Azure DevOps name the leg themselves (Spec 024 §5.2, §5.3): no `--env`. Code that reads an existing matrix comes with an edit mode, if ever (§16).
 
@@ -256,7 +256,7 @@ schemaVersion: "1.0"
 policy:
   default: warn
 
-# Test result files your test command writes (xping capture reads them after the first run).
+# Test result files your test command writes.
 results:
   - "**/TestResults/*.trx"
 ```
@@ -283,7 +283,7 @@ results:
 <!-- xping:end -->
 ```
 
-- Before stage 3, the block leaves out the third and fourth bullets: `check --local` (Spec 039) and `fingerprint add` (Spec 042) don't exist yet, and an agent told to run them would fail. Stage 3's block has all five; `--force` replaces the shorter one (§6.4).
+- Before stage 3, the block leaves out the third bullet and the fourth's second sentence: `check --local` (Spec 039) and `fingerprint add` (Spec 042) don't exist yet, and an agent told to run them would fail. The rule against changing fingerprints stays. Stage 3's block has all five; `--force` replaces the shorter one (§6.4).
 - Markers are whole lines. A file with a begin marker and no end marker, or two blocks, is `kept` with XPD065 (`markers`): `init` doesn't guess where the block ends.
 - Only AGENTS.md. Agent instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`) stay the team's; neither command writes them. Skill files are `xping skills install`'s (Spec 044); the setup steps suggest it (§10.4).
 
@@ -303,7 +303,7 @@ From stage 3 (Spec 042 is M4). `FingerprintAddPipeline` in process with `--attri
 
 Printed after the files, per provider, numbered. `init` can't do them: they are provider settings, and `init` calls no API (§1). The same text is in `docs/reference/ci.md`; a test keeps them equal (§14).
 
-Stage 1 prints only what needs no history: GitHub steps 5 and 6 (renumbered 1 and 2) and the plan tiers' ruleset line. Stage 2 adds the rest.
+Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: GitHub steps 5 and 6 (renumbered 1 and 2) and the plan tiers' ruleset line (Spec 010 §13, from GitHub's docs). Stage 2 adds the rest.
 
 **Provisional.** Spec 010 picks the writer credential per provider and records each step's plan (§11 there), and it hasn't run. The steps below follow Spec 010 §5's proposed candidates with its tie-break (token over HTTPS): G1, L1, A1. `TODO(spec)`: Spec 010 §11 replaces them, and if it picks a deploy key anywhere, §7 changes to `XPING_HISTORY_SSH_KEY` there (Spec 008 §7).
 
@@ -469,7 +469,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
 - `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds` / `ACrlfCheckoutIsUnchanged` (every file of `github-dotnet`'s `after/`, and AGENTS.md, with CRLF line ends: all `Unchanged`)
 - `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
-- Stages (§1.1): `EachStageWritesOnlyItsJobs` (stage 1: no `record`, no compact file, no `environment:`, no writer-credential setup step; stages 1–2: no `xping capture`) / `BeforeCaptureTheFanInJobsReadTheResultArtifact` (`xping-results.test` with `overwrite: true`, downloaded by name into a created `$RUNNER_TEMP/xping-results`, passed as `--results`; `record` without `--fan-in`) / `TheAgentsBlockNamesOnlyCommandsTheReleaseHas` (before stage 3: no `check --local` or `fingerprint add` bullet) / `AProviderWithoutTemplatesIsXPD064`
+- Stages (§1.1): `EachStageWritesOnlyItsJobs` (stage 1: no `record`, no compact file, no `environment:`, no writer-credential setup step; stages 1–2: no `xping capture`) / `BeforeCaptureTheFanInJobsReadTheResultArtifact` (`xping-results.test` with `overwrite: true`, downloaded by name into a created `$RUNNER_TEMP/xping-results`, passed as `--results`; `record` without `--fan-in`) / `TheAgentsBlockNamesOnlyCommandsTheReleaseHas` (before stage 3: no `check --local` or `fingerprint add`) / `AProviderWithoutTemplatesIsXPD064`. These assert one stage's output: the PR of the stage that changes it rewrites or deletes each, so the feature branch stays green.
 - `InitOptionsParse` (`XpingAppTests`' `init` rows move from not-implemented to parsing)
 
 **`Xping.Cli.IntegrationTests/Init`** (`TempGitRepo`, Spec 011)
@@ -559,6 +559,6 @@ Built on `feat/spec-043-init` off `main`, one branch per phase (`phase/spec-043-
 | 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact and §7.2's per-attempt names and downloads, `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
 | 5. GitLab and Azure DevOps (stage 4) | `5-gitlab-azure` | §7.3, §7.4, §10.2, §10.3 in stage 3's layout; the provider gate goes. | The GitLab and Azure DevOps template, golden and setup tests; fixtures `gitlab-new`, `gitlab-existing`, `azure-devops`. | 4 (Specs 048, 049, 057, 058) |
 
-Provisional setup steps never ship: stage 1 prints none (§10), and phase 3 waits for Spec 010 §11.
+Provisional setup steps never ship: stage 1 prints only steps Spec 010 §11 doesn't decide (§10), and phase 3 waits for it.
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
