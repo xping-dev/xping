@@ -356,7 +356,7 @@ Pending files are never deleted, with one exception: a pending run whose `starte
 
 ## 11. `IHistoryStore`
 
-The store moves bytes; `HistoryJson` (de)serializes. Implementations: an in-memory store (this spec, for tests), git (Spec 026), CI artifacts and local directory (Spec 069).
+The store moves bytes; `HistoryJson` (de)serializes. Implementations: an in-memory store (this spec, for tests), git (Spec 026), and one git bundle file kept by the CI or on a persistent disk (Spec 069).
 
 ```csharp
 public interface IHistoryStore
@@ -397,13 +397,13 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 
 - **Snapshot**: every read sees one state; changes after `OpenAsync` aren't visible.
 - **Batch read**: `ReadManyAsync` returns the same bytes as `ReadAsync` for each path. A store that fetches lazily (Spec 026's blobless fetch) fetches all missing paths in one request.
-- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
+- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). For Spec 069's `ciArtifact` store this holds only inside one lock domain; across CI jobs the CI must serialize writers (Spec 069 §6.2). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
 - **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
 - **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` and `changes/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
-- **No method edits a run file.** Spec 084 relies on it. Its rollback, which restores earlier bytes, goes through the git store only (Spec 026 §6.6).
+- **No method edits a run file.** Spec 084 relies on it. Its rollback, which restores earlier bytes, goes through the stores' full-history push only (Spec 026 §6.6; Spec 069 §7.3 for the bundle store).
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
-Writing only from the default branch, the writer credential and the ref checks are Spec 026's.
+Writing only from the default branch, the writer credential and the ref checks are Spec 026's; Spec 069's file stores keep the branch rule and need no credential.
 
 ## 12. Size estimate
 
@@ -491,7 +491,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 | Runner name | Never in history: Spec 001 marks it sensitive. The breakdown's Spec 024 line saying it is stored is corrected. |
 | Excerpt redaction | Fixed pattern list (§5.3), then Spec 001 normalization, then a 200-character cut. |
 | Fold ownership | The fold (counters, window, aliases, retention) is this spec's, since `compact`, `check` and `verify` must share it. Spec 025 keeps the derived numbers (rates, Wilson, quantiles, confidence); Spec 024 the runner slowdown factor; Spec 041 the command and IO. |
-| `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds its own. |
+| `HistoryStoreKind` | Deleted. Stores are `IHistoryStore` implementations; Spec 069 adds `BundleHistoryStore`, chosen by `history.store`. |
 | Per-rule finding counts (Spec 083) | Not in the run file: one change file per commit under `changes/` (Spec 083 §5), so a change counts once whatever the number of jobs, and retention never deletes it. Added to v1.0 (nothing is released). |
 
 ## 14. Tests
