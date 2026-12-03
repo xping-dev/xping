@@ -51,10 +51,10 @@ There is no other input: no token, no checksum override, no switch to skip verif
 
 | Output variable | |
 |---|---|
-| `version` | The installed version, equal to the input. |
-| `path` | Absolute path of the folder holding `xping` (`xping.exe` on Windows), also prepended to `PATH` for later steps. |
+| `xpingVersion` | The installed version, equal to the input. |
+| `xpingPath` | Absolute path of the folder holding `xping` (`xping.exe` on Windows), also prepended to `PATH` for later steps. |
 
-Both are declared in `task.json`'s `outputVariables` and set with `task.setvariable`, so a step with `name: install` exposes `$(install.path)` *(expected)*.
+Both are declared in `task.json`'s `outputVariables` and set with `task.setvariable` and `isOutput=true`, so a step with `name: install` exposes `$(install.xpingPath)` *(expected)*. Not `version` and `path`: Azure Pipelines variable names ignore case, so a `path` variable would be `PATH`, and a `version` variable would overwrite a team's own.
 
 The input reaches the task as the environment variable `INPUT_VERSION`, after Azure Pipelines has expanded any macro in it. Only the checked value is used.
 
@@ -69,14 +69,14 @@ The input reaches the task as the environment variable `INPUT_VERSION`, after Az
 
 The archive names are `release.yml`'s (Spec 056 §3.3); the `gh` names are `cli/cli`'s release files *(expected; phase 1 copies them, with each file's entry path, from the pinned release)*. The task reads `AGENT_OS` and `AGENT_OSARCHITECTURE`. Any other pair fails (§7). The Linux builds need glibc and ICU.
 
-Tools the agent needs: `curl` and `tar` (Windows 10 1803 and Windows Server 2019 and later ship both in System32). Microsoft-hosted images have them *(expected)*. `gh` on the agent is not used, even when one is installed (§4.2).
+Tools the agent needs: `curl` and `tar` (Windows 10 1803 and Windows Server 2019 and later ship both in System32), plus `gzip` on Linux and macOS (GNU `tar -z` runs it), CA certificates, and on Linux glibc and ICU for the self-check (§4.4 step 8). Microsoft-hosted images have them *(expected)*. `gh` on the agent is not used, even when one is installed (§4.2).
 
-**Container jobs.** A Node task in a `container:` job runs inside the container. It works when the image has `curl`, `tar` and glibc; not tested. A step with `target: host` installs on the host instead, where the container's later steps can't see it; the README says so.
+**Container jobs.** A Node task in a `container:` job runs inside the container. It works when the image has `curl`, `tar`, `gzip`, CA certificates, glibc and ICU; not tested. A step with `target: host` installs on the host instead, where the container's later steps can't see it; the README says so.
 
 ### 3.4 `task.json` and logging
 
 - `name: XpingInstall`, `friendlyName: Install Xping`, `category: Tool`, `instanceNameFormat: Install xping $(version)`, `version` equal to the extension's (§9.3), the skeleton's task GUID (`1ccd307a-…`, never published).
-- `restrictions`: `commands.mode: restricted` (the task needs only `issue`, `complete`, `setvariable` and `prependpath`), and `settableVariables.allowed: [PATH, version, path]`, so the task can't set any other variable *(expected: `prependpath` counts as setting `PATH`; phase 1 confirms against the agent's docs)*.
+- `restrictions`: `commands.mode: restricted` (the task needs only `issue`, `complete`, `setvariable` and `prependpath`), and `settableVariables.allowed: [PATH, xpingVersion, xpingPath]`, so the task can't set any other variable *(expected: `prependpath` counts as setting `PATH`; phase 1 confirms against the agent's docs)*.
 - Logging commands are printed with the agent's escaping rules for property and message values (`%` as `%AZP25`, `;` as `%3B`, `]` as `%5D`, CR as `%0D`, LF as `%0A`), copied from `azure-pipelines-task-lib` with its MIT notice. An unchecked value is never put in a logging command (§7).
 - A failure prints `##vso[task.issue type=error]<message>`, then `##vso[task.complete result=Failed;]<message>`, and exits 1.
 
@@ -104,25 +104,25 @@ The agent gives every Node task the job's secret variables (as `SECRET_<NAME>` e
 | `SystemRoot`, `windir` | Copied (Windows only; Windows processes need them). |
 | `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `GH_CONFIG_DIR`, `TMP`, `TEMP`, `TMPDIR` | Subfolders of the fresh folder (§4.4 step 2), so `gh`'s config and its Sigstore trust-root cache start empty and are left nowhere else. |
 | `GH_HOST` | `github.com`. |
-| `HTTPS_PROXY`, `NO_PROXY` | From the agent's proxy settings, when set (below). |
+| `HTTPS_PROXY`, `NO_PROXY`, `SSL_CERT_FILE` | From the agent's proxy and certificate settings, when set (below). |
 
 Nothing else is set. So no `GH_TOKEN`, `GH_REPO`, `SECRET_*`, `ENDPOINT_*` or `SYSTEM_ACCESSTOKEN` reaches a child process.
 
-**Proxy.** A self-hosted agent configured with a proxy exposes it to tasks as `AGENT_PROXYURL`, `AGENT_PROXYUSERNAME`, `AGENT_PROXYBYPASSLIST` and the secret `SECRET_AGENT_PROXYPASSWORD` *(expected; phase 1 confirms the names against the agent's source)*. The task builds `HTTPS_PROXY` from them (credentials percent-encoded into the URL) and `NO_PROXY` from the bypass list, and passes them to `curl` and `gh`. The proxy URL is never printed. Proxies are honoured on purpose, as in Spec 057 §6: TLS still authenticates github.com, and the provenance check doesn't depend on the network. That is the only secret the task reads.
+**Proxy.** A self-hosted agent configured with a proxy exposes it to tasks as `AGENT_PROXYURL`, `AGENT_PROXYUSERNAME`, `AGENT_PROXYBYPASSLIST` and the secret `SECRET_AGENT_PROXYPASSWORD` *(expected; phase 1 confirms the names against the agent's source)*. The task builds `HTTPS_PROXY` from them (credentials percent-encoded into the URL) and passes it to `curl` and `gh`. The bypass list is a JSON array of regular expressions, which neither `curl` nor Go reads, so the task doesn't copy it: it tests each host name of §13's list against the expressions itself, and puts the literal names that match into `NO_PROXY`. A self-hosted agent behind a TLS-inspecting proxy has its root certificate in the machine's trust store, or in the file the agent names as its CA certificate (`AGENT_CAINFO` *(expected)*); when that file is set, the task passes it to `curl` (`--cacert`) and to `gh` (`SSL_CERT_FILE`). The proxy URL is never printed. Proxies are honoured on purpose, as in Spec 057 §6: TLS still authenticates github.com, and the provenance check doesn't depend on the network. That is the only secret the task reads.
 
 ### 4.4 Steps
 
 In order. Each failure stops the task with §7's message, and nothing later runs.
 
-1. **Input and platform.** `INPUT_VERSION` matches §3.2's pattern and is one line; `AGENT_OS` and `AGENT_OSARCHITECTURE` are in §3.3; `AGENT_TEMPDIRECTORY` is set. `curl` and `tar` exist (§3.1's paths).
+1. **Input and platform.** `INPUT_VERSION` matches §3.2's pattern and is one line; `AGENT_OS` and `AGENT_OSARCHITECTURE` are in §3.3; `AGENT_TEMPDIRECTORY` is set. `curl` and `tar` exist (§3.1's paths), and `gzip` on Linux and macOS.
 2. **Fresh folder.** `fs.mkdtempSync(path.join(AGENT_TEMPDIRECTORY, 'xping-'))`, with `bin`, `tools` and the §4.3 subfolders inside it. `Agent.TempDirectory` is emptied by the agent after every job; the random name keeps a second install in the same job apart. Never `Agent.ToolsDirectory` and no tool cache: no earlier job can leave an `xping` or a `gh` for a later one (Spec 056 §4 step 2).
 3. **Verifier.** Download the `gh` file for the agent (§3.3) from `https://github.com/cli/cli/releases/download/v<gh>/<file>`, check it against the pinned SHA-256, and extract only the `gh` entry (`gh.exe` on Windows) into `<folder>/tools`.
-4. **Download.** `curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output <file>` for `<archive>`, `SHA256SUMS` and `xping-<version>.intoto.jsonl`, each from `https://github.com/xping-dev/xping/releases/download/v<version>/<file>`. Plain release downloads, not API calls: no token, no API rate limit. A missing file is a download failure that names the file.
+4. **Download.** `curl` with the arguments `--fail`, `--silent`, `--show-error`, `--location`, `--proto`, `=https`, `--proto-redir`, `=https`, `--retry`, `3`, `--output`, `<file>`, `<url>` (array elements, no shell quoting: Spec 057's flags) for `<archive>`, `SHA256SUMS` and `xping-<version>.intoto.jsonl`, each from `https://github.com/xping-dev/xping/releases/download/v<version>/<file>`. Plain release downloads, not API calls: no token, no API rate limit. A missing file is a download failure that names the file.
 5. **Checksum.** Spec 056 §4 step 4, unchanged: exactly one `SHA256SUMS` line has `<archive>` as its name field, and it equals the archive's SHA-256 (Node's `crypto`).
 6. **Provenance.** Spec 057 §4.2's command, with `<folder>/tools/gh`: `--bundle "<folder>/xping-<version>.intoto.jsonl"` and Spec 056 §4 step 5's flags. Arguments are passed as an array (`execFile`), never through a shell. This is the proof of origin, the same check GitHub and GitLab installs make.
 7. **Extract.** Only the binary entry: `tar -xzf <archive> -C <folder>/bin xping`, or on Windows `tar.exe -xf <archive> -C <folder>\bin xping.exe`.
 8. **Self-check.** `<folder>/bin/xping --version`, with one trailing CR removed, must print exactly `<version>` (Spec 056 §4 step 7). The agent is the machine that will run `xping`, so the check always runs. It is the first run of the win-x64 build on Azure DevOps (`release.yml` smoke-tests linux-x64 and osx-arm64 only).
-9. **Publish.** `##vso[task.prependpath]<folder>/bin`, the output variables `version` and `path`, and one line: `xping <version> installed and verified (<archive>, sha256 <digest>)`.
+9. **Publish.** `##vso[task.prependpath]<folder>/bin`, the output variables `xpingVersion` and `xpingPath`, and one line: `xping <version> installed and verified (<archive>, sha256 <digest>)`.
 
 What the task never does: run anything from the archive before step 8, read the workspace or any repository file, read a secret variable other than the proxy password, write outside `<folder>`, call a host outside §13's list, or send anything about the repository or job.
 
@@ -183,9 +183,9 @@ Each failure ends the task as §3.4 says. These are the task's failures, not Xpi
 | `version` empty or not matching §3.2's pattern | Spec 056 §6's message. The value is not echoed. |
 | Platform not in §3.3 | `No Xping build for <os>/<arch>. Builds: Linux X64, Linux ARM64, Windows X64, macOS ARM64.` (`<os>` and `<arch>` only when they are one of the agent's documented values, else `unknown`.) |
 | `AGENT_TEMPDIRECTORY` missing | `The task must run on an Azure Pipelines agent (Agent.TempDirectory is not set).` |
-| `curl` or `tar` missing | `<tool> was not found; the task needs curl and tar on the agent (built into Windows 10 1803 and Windows Server 2019 and later).` |
+| `curl`, `tar` or `gzip` missing | `<tool> was not found; the task needs curl and tar on the agent (built into Windows 10 1803 and Windows Server 2019 and later), and gzip on Linux and macOS.` |
 | The `gh` download or its checksum fails | Spec 057 §7's message. |
-| A release download fails | `Could not download <file> from the v<version> release of xping-dev/xping. curl's message is in the log above.` |
+| A release download fails | `Could not download <file> from the v<version> release of xping-dev/xping. curl's message is in the log above; behind a TLS-inspecting proxy, the agent needs its root certificate (see the README).` |
 | Checksum differs, no single `SHA256SUMS` line, provenance fails, no binary entry | Spec 056 §6's messages. |
 | `--version` fails or differs | Spec 056 §6's message. |
 
@@ -204,15 +204,15 @@ Builds of pull requests from forks (Azure Repos forks, or GitHub repositories bu
 ### 9.2 Publisher and extensions
 
 - **Publisher** `<publisher>` (§13, O3), with two members using MFA. A public listing needs a **verified** publisher; verification is requested when the publisher is created and must be granted before phase 2's public release.
-- **Two extensions**, as Microsoft recommends: `<publisher>.xping` (public, `vss-extension.json`) and `<publisher>.xping-dev` (private, `vss-extension.dev.json`, shared only with the test organization, §10). Same files, different manifests. The dev extension gets a different task GUID and name (`XpingInstallDev`) so both can be installed in one organization.
+- **Two extensions**, as Microsoft recommends: `<publisher>.xping` (public, `vss-extension.json`) and `<publisher>.xping-dev` (private, `vss-extension.dev.json`, shared only with the test organization, §10). Same source, different manifests. The dev build also rewrites the packaged copy of `task.json` (a second fixed GUID, name `XpingInstallDev`) before `tfx extension create`, so both extensions can be installed in one organization; §10 checks that the two `.vsix` files carry different task IDs and names.
 - `vss-extension.json`: `id: xping`, `name: Xping`, categories `Azure Pipelines`, tags (`testing`, `pull-request`, `code-review`), `content.details: overview.md`, `repository` → the repository, `public: true`, `files: [tasks/XpingInstallV1]` with only `task.json`, `index.js` and the icon (no `node_modules`, no tests), one contribution `xping-install` of type `ms.vss-distributed-task.task`. The listing name avoids "Azure DevOps" as a brand in the name (Marketplace rule).
 - `overview.md`: what the task does and doesn't do, §5's example and rules, the organization setup, platforms, what is verified (link to `verifying-releases.md`), troubleshooting ("A task is missing", proxy, Node runner), and the link to `docs/reference/ci.md`.
 
 ### 9.3 Versions and publishing
 
-- SemVer `X.Y.Z`; the extension's version and the task's version are equal (`vss-extension.json` `version`, `task.json` `version.Major/Minor/Patch`), set from the tag. Its own cadence: any task version installs any CLI version. The first release is `1.0.0`, cut after the CLI's first release that has the bundle file. A new major (`XpingInstallV2`) ships as a second task folder in the same extension, as Microsoft's own tasks do.
-- **Publishing** runs only from the repository's GitHub workflow `release.yml` on a `v*` tag, in an environment `marketplace` with a required reviewer: `npm ci`, `tsc`, `tfx extension create` for both manifests, then `tfx extension publish` of the public `.vsix`. Credential: Marketplace **Trusted Publishing** (OIDC from that workflow and environment, no stored secret) if `tfx` can publish an Azure DevOps extension with it *(expected; phase 2 checks — Microsoft documents it for `vsce` and `VsixPublisher`)*; otherwise a PAT with only the Marketplace (publish) scope, of a dedicated publisher member, as an environment secret with the shortest expiry Microsoft allows and a calendar reminder to rotate it. The workflow also attaches both `.vsix` files to the GitHub release with `actions/attest-build-provenance`, so anyone can check what was published.
-- The release checklist: bump the `gh` pin with Spec 057's (§4.2), publish the candidate to the dev extension (`workflow_dispatch` of `release.yml` with `channel: dev`), run §10's Azure pipeline green on it, tag, approve the environment, and hand the version to Spec 043's `pins.json`.
+- SemVer `X.Y.Z`; the extension's version and the task's version are equal (`vss-extension.json` `version`, `task.json` `version.Major/Minor/Patch`), set from the tag for the public extension. The dev extension has its own sequence, `0.<run number>.0` from the dispatching workflow run, so it only grows and never collides with a release version. Its own cadence: any task version installs any CLI version. The first release is `1.0.0`, cut after the CLI's first release that has the bundle file. A new major (`XpingInstallV2`) ships as a second task folder in the same extension, as Microsoft's own tasks do.
+- **Publishing** runs only from the repository's GitHub workflow `release.yml`: on a `v*` tag it publishes the public extension, in an environment `marketplace` with a required reviewer; on `workflow_dispatch` it publishes only the dev extension, in an environment `marketplace-dev`. Each run: `npm ci`, `tsc`, `tfx extension create`, then `tfx extension publish` of that channel's `.vsix`. Credential: Marketplace **Trusted Publishing** (OIDC from that workflow and environment, no stored secret) if `tfx` can publish an Azure DevOps extension with it *(expected; phase 2 checks — Microsoft documents it for `vsce` and `VsixPublisher`)*; otherwise a PAT with only the Marketplace (publish) scope, of a dedicated publisher member, as an environment secret with the shortest expiry Microsoft allows and a calendar reminder to rotate it. The workflow also attaches both `.vsix` files to the GitHub release with `actions/attest-build-provenance`, so anyone can check what was published.
+- The release checklist: bump the `gh` pin with Spec 057's (§4.2), publish the candidate to the dev extension (`workflow_dispatch` of `release.yml`), run §10's Azure pipeline green on it, tag, approve the environment, and hand the version to Spec 043's `pins.json`.
 - A broken release is fixed by a new patch version, never by republishing a version (§5's pin).
 
 ### 9.4 Azure DevOps Server
@@ -223,21 +223,22 @@ Not supported in v1, not refused. Azure DevOps Server can install Marketplace ex
 
 **In GitHub Actions** (`ci.yml` on PRs and `main`, weekly `schedule`), on `ubuntu-latest` and `windows-latest`:
 
-- `tsc --strict --noEmit`, then `node --test` (Node 24) on `test/`, no network. The task's process runner and file system are a seam; tests run `index.js` with fake `curl`, `tar` and `gh` executables first on `PATH` (Linux) or injected paths (Windows) and a fixture archive with its `SHA256SUMS`:
+- `tsc --strict --noEmit`, then `node --test` (Node 24) on `test/`, no network. The task's tool paths, `gh` digests and process runner are passed into its `run` function by the module's entry point; tests import the module and pass fakes (`curl`, `tar`, `gh`) and the fixture's digests, with a fixture archive and its `SHA256SUMS`. The seam is a function argument only: no environment variable or input can change a tool path, URL or digest, since pipeline variables reach the task as environment variables (§6). Cases:
   - bad inputs (`latest`, `v2.0.0`, `2.0`, `2.0.0; id`, `2.0.0` followed by a line break and `##vso[task.setvariable variable=PATH]x`): each fails at step 1, runs no tool, and prints no logging command other than the error;
   - each §3.3 platform builds the right file names, and an unknown one fails;
   - **tamper cases**: one byte flipped (checksum fails); one byte flipped and `SHA256SUMS` rewritten (the fake `gh` is called and its failure is the provenance message); a tampered `gh` file (fails at step 3); each case fails at its own step, told apart by message;
   - **environment**: with `SECRET_X`, `ENDPOINT_AUTH_SYSTEMVSSCONNECTION`, `GH_TOKEN` and `SYSTEM_ACCESSTOKEN` set, the fakes record their environment, which holds none of them and equals §4.3's table;
-  - the proxy variables become `HTTPS_PROXY` and `NO_PROXY`, and the URL appears in no output;
+  - the proxy variables become `HTTPS_PROXY`; a bypass list of expressions gives `NO_PROXY` with exactly the matching literal host names; the URL appears in no output; a CA file setting reaches `--cacert` and `SSL_CERT_FILE`;
+  - the packaged `task.json` of the dev and public `.vsix` differ in ID and name;
   - logging-command escaping round-trips every character of §3.4's list.
 - `tfx extension create` for both manifests (breakdown acceptance), and a check that each `.vsix` holds only `task.json`, `index.js`, the icon, the manifest and `overview.md`.
 - `actionlint` and `zizmor --persona=auditor` on the workflows.
 
 **In Azure Pipelines** (`azure-pipelines.yml`, in a test organization that has the dev extension installed; run on demand for a candidate, on `main`, and weekly), against the release named in one variable (first: `2.0.0-alpha.1`):
 
-- **Install, each platform**: Microsoft-hosted `ubuntu-latest`, `windows-latest` and `macOS-latest`, each with the dev task then a `script` that checks `xping --version` from `PATH` and both output variables. `macOS-latest` must be arm64 for osx-arm64 *(expected; otherwise that leg uses an arm64 image name and §14 records it)*. Linux arm64 runs on a self-hosted or Managed DevOps Pools agent if the test organization has one *(expected; otherwise untested and §14 says so)*.
+- **Install, each platform**: Microsoft-hosted `ubuntu-latest`, `windows-latest` and `macOS-latest`, each with the dev task then a `script` that checks `xping --version` from `PATH`, both output variables, and that `PATH` still finds `dotnet` and `git`. `macOS-latest` must be arm64 for osx-arm64 *(expected; otherwise that leg uses an arm64 image name and §14 records it)*. Linux arm64 runs on a self-hosted or Managed DevOps Pools agent if the test organization has one *(expected; otherwise untested and §14 says so)*.
 - **No secrets leak**: with a secret variable defined in the pipeline, a `script` step after the install checks that the installed folder holds only `xping` and that the task's log shows no proxy URL; the child environment itself is covered by the unit tests.
-- **Pinning** (once in phase 2, recorded in §14): publish dev `1.0.0`, run a pipeline pinned `@1.0.0`, publish `1.0.1` with a changed log line, run again: the pinned pipeline still runs `1.0.0`'s content, and a pipeline pinned `@1` runs `1.0.1`'s. Then try to publish a `.vsix` whose task keeps `1.0.0` with changed content: the Marketplace or the organization must refuse it or keep serving the original.
+- **Pinning** (once in phase 2, recorded in §14): publish dev `0.N.0`, run a pipeline pinned `@0.N.0`, publish `0.M.0` with a changed log line, run again: the pinned pipeline still runs `0.N.0`'s content, and a pipeline pinned `@0` runs `0.M.0`'s. Then try to publish a `.vsix` whose task keeps `0.N.0` with changed content: the Marketplace or the organization must refuse it or keep serving the original.
 - **No outbound surprise**: on `ubuntu-latest`, the task under `strace -f -e trace=connect` (or `curl --write-out '%{url_effective}'` and `GH_DEBUG=api`), and the hosts match §13's list. Informational, recorded in §14.
 
 No test in `xping-dev/xping` runs the task. Spec 043's template tests check the task reference (qualified name, exact version from `pins.json`), its `version` input and its place in each job.
@@ -258,7 +259,7 @@ Then, outside this repository: create the publisher and request verification, cr
 - **Spec 043 §7.4:** the install step is `<publisher>.xping.xping-install.XpingInstall@<exact version>` with `version`, right after checkout and `UseDotNet@2`, before any repository code, in each of `test`, `check`, `record` and `compact`, with no `env:`. §7.6's `pins.json` holds the task's qualified name and exact version, not its major. §10.3 gains a first step: an org admin installs the extension, and "Disable Marketplace tasks" stays off. §14 gains `TheAzureInstallTaskIsPinnedAndFirst`.
 - **Spec 056 §11:** the Spec 058 bullet is settled: a Node 24 task with no runtime dependencies, using Spec 057's pinned `gh` and bundle with §4's exact flags.
 - **Migration plan, Phase 2:** the open item about the Marketplace publisher ID in `integrations/azure-devops/vss-extension.json` points here; the skeleton goes (§11).
-- **Breakdown entry:** scope, dependencies (056, 057 §4.1) and acceptance updated.
+- **Breakdown entry:** scope, dependencies (056, 057 §4.1) and acceptance updated; the Distribution row no longer names `integrations/`.
 
 ## 13. Decisions, risks and open points
 
@@ -298,7 +299,7 @@ Risks:
 
 ## 14. Results
 
-Filled in by phase 2 against the first release: the hosts §10's trace saw, the asset storage host, whether `prependpath` needs `PATH` in `settableVariables`, the proxy variable names, the hosted macOS architecture, whether Linux arm64 was tested, whether exact pins hold and whether a version's content can be replaced, and whether `tfx` publishes with Trusted Publishing. Until then every *(expected)* is open.
+Filled in by phase 2 against the first release: the hosts §10's trace saw, the asset storage host, whether `prependpath` needs `PATH` in `settableVariables`, the proxy and CA variable names, the hosted macOS architecture, whether Linux arm64 was tested, whether exact pins hold and whether a version's content can be replaced, and whether `tfx` publishes with Trusted Publishing. Until then every *(expected)* is open.
 
 ## 15. Conflicts found while writing this spec
 
