@@ -1,0 +1,37 @@
+<!-- Captured (Spec 021 §13): JunitXml.TestLogger 8.1.0 over VSTest (Microsoft.NET.Test.Sdk 18.12.0), MSTest.TestFramework and MSTest.TestAdapter 4.5.3, net10.0: the run cart.trx is from. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: dotnet test tests/Acme.Shop.MSTest.Tests/Acme.Shop.MSTest.Tests.csproj ‐‐no-build ‐‐filter 'FullyQualifiedName!~CrashTests' ‐‐logger 'trx;LogFileName=/home/runner/work/acme/acme/TestResults/trx/MSTest.trx' ‐‐logger 'junit;LogFilePath=/home/runner/work/acme/acme/TestResults/junit/MSTest.xml'
+     Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuites>
+  <testsuite name="Acme.Shop.MSTest.Tests.dll" tests="12" skipped="1" failures="4" errors="0" time="0.2133736" timestamp="2026-12-03T18:39:38" hostname="runner" id="0" package="Acme.Shop.MSTest.Tests.dll">
+    <properties />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AddsAnItem" time="0.0027334" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="12" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="TotalIsWrong" time="0.0035227" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="15">
+      <failure type="failure" message="Assertion failed. Expected values to be equal.&#xA;&#xA;expected: 42&#xA;actual:   41&#xA;&#xA;Assert.AreEqual(42, 41)">at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs:line 16
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" time="0.0002787" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="18">
+      <failure type="failure" message="Test method Acme.Shop.Tests.CartTests.ThrowsUnexpectedly threw exception:&#xD;&#xA;System.InvalidOperationException: The cart is closed.">at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs:line 19
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AppliesADiscount" time="0.0000001" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="21">
+      <skipped />
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem (1,&quot;a&quot;)" time="0.0000622" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="25" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem (2,&quot;b \&quot;quoted\&quot;&quot;)" time="0.0000677" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="25" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FailsOnceThenPasses" time="0.0000239" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="30" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="TakesTooLong" time="0.2056230" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="34">
+      <failure type="failure" message="Test 'TakesTooLong' timed out after 200ms"></failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FoldedRows (1)" time="0.0002553" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="39" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FoldedRows (2)" time="0.0007169" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="39">
+      <failure type="failure" message="Assertion failed. Expected values to differ.&#xA;&#xA;notExpected: 2&#xA;actual:      2&#xA;&#xA;Assert.AreNotEqual(2, n)">at Acme.Shop.Tests.CartTests.FoldedRows(Int32 n) in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs:line 43
+   at InvokeStub_CartTests.FoldedRows(Object, Span`1)
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FoldedRows (3)" time="0.0000055" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="39" />
+    <testcase classname="Acme.Shop.Tests.DerivedCartTests" name="InheritedTest" time="0.0000843" file="/home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Tests/CartTests.cs" line="51" />
+    <system-out>Test Framework Informational Messages:</system-out>
+  </testsuite>
+</testsuites>

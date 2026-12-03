@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §5.3): no definition has a codeBase, so storage names the assembly, lowercased.
+     DefinedTwice is given twice with the same method and two storages: skipped. -->
+<TestRun id="5703a9e0-0000-4000-8000-000000000000" name="storage" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="5703a9e0-0000-4000-8000-0000000000d1" testName="AddsAnItem" outcome="Passed" />
+    <UnitTestResult testId="5703a9e0-0000-4000-8000-0000000000d2" testName="DefinedTwice" outcome="Passed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="AddsAnItem" storage="/home/runner/work/acme/acme/tests/acme.shop.tests/bin/debug/net8.0/acme.shop.tests.dll" id="5703a9e0-0000-4000-8000-0000000000d1">
+      <TestMethod className="Acme.Shop.Tests.CartTests" name="AddsAnItem" />
+    </UnitTest>
+    <UnitTest name="DefinedTwice" storage="/home/runner/work/acme/acme/tests/acme.shop.tests/bin/debug/net8.0/acme.shop.tests.dll" id="5703a9e0-0000-4000-8000-0000000000d2">
+      <TestMethod className="Acme.Shop.Tests.CartTests" name="DefinedTwice" />
+    </UnitTest>
+    <UnitTest name="DefinedTwice" storage="/home/runner/work/acme/acme/tests/acme.shop.tests/bin/debug/net10.0/acme.shop.tests.dll" id="5703a9e0-0000-4000-8000-0000000000d2">
+      <TestMethod className="Acme.Shop.Tests.CartTests" name="DefinedTwice" />
+    </UnitTest>
+  </TestDefinitions>
+</TestRun>

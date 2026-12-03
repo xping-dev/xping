@@ -1,0 +1,31 @@
+<!-- Captured (Spec 021 §13): JunitXml.TestLogger 8.1.0 over VSTest (Microsoft.NET.Test.Sdk 18.12.0), NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, net10.0: the run cart.trx is from. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: dotnet test tests/Acme.Shop.NUnit.Tests/Acme.Shop.NUnit.Tests.csproj ‐‐no-build ‐‐filter 'FullyQualifiedName!~CrashTests' ‐‐logger 'trx;LogFileName=/home/runner/work/acme/acme/TestResults/trx/NUnit.trx' ‐‐logger 'junit;LogFilePath=/home/runner/work/acme/acme/TestResults/junit/NUnit.xml'
+     Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 020 §13: output cut to one line. -->
+<testsuites>
+  <testsuite name="Acme.Shop.NUnit.Tests.dll" tests="8" skipped="1" failures="2" errors="0" time="0.011685000000000001" timestamp="2026-12-03T18:38:47" hostname="runner" id="0" package="Acme.Shop.NUnit.Tests.dll">
+    <properties />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AddsAnItem" time="0.0018780" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="AppliesADiscount" time="0.0000550">
+      <skipped />
+      <system-out>Waiting for the pricing service</system-out>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="FailsOnceThenPasses" time="0.0073100" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(1,&quot;a&quot;)" time="0.0001340" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="PricedItem(2,&quot;b \&quot;quoted\&quot;&quot;)" time="0.0000610" />
+    <testcase classname="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" time="0.0011050">
+      <failure type="failure" message="System.InvalidOperationException : The cart is closed.">at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 16
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+1)    at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 16
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.CartTests" name="TotalIsWrong" time="0.0010270">
+      <failure type="failure" message="  Assert.That(41, Is.EqualTo(42))&#xA;  Expected: 42&#xA;  But was:  41&#xA;">at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 13
+
+1)    at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Tests/CartTests.cs:line 13</failure>
+    </testcase>
+    <testcase classname="Acme.Shop.Tests.DerivedCartTests" name="InheritedTest" time="0.0001150" />
+    <system-out>Test Framework Informational Messages:</system-out>
+  </testsuite>
+</testsuites>
