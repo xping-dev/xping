@@ -1,12 +1,10 @@
 ---
 spec: "020"
-status: on-hold
+status: in-progress
 depends_on: ["001", "002"]
 ---
 
 # Spec 020: JUnit Importer
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phases 1 and 2 capture their samples by running the real writers (the .NET JUnit loggers, xUnit, Maven Surefire, Gradle, pytest, jest) with retries on. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-020-junit-importer) (R4, Q3, Q13). This file says exactly what to build.
 > Contract: `IEvidenceImporter` (Spec 001 §7). Projects: `Xping.Evidence` (`JUnit/`, and `Results/` shared with Spec 021). No schema change. No new diagnostic code.
