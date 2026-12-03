@@ -7,7 +7,11 @@ using Xping.Cli.Services;
 using Xping.Core.Triage;
 using Xping.Core.Triage.Providers;
 using Xping.Core.Triage.Windowing;
+using Xping.Providers;
+using Xping.Providers.AzureDevOps;
 using Xping.Providers.Environment;
+using Xping.Providers.GitHub;
+using Xping.Providers.GitLab;
 
 namespace Xping.Cli.Hosting;
 
@@ -28,6 +32,10 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IWorkspace, GitWorkspace>();
         services.AddSingleton<IReporterFactory, ReporterFactory>();
         services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
+        services.AddSingleton<ICiProviderAdapter, GitHubAdapter>();
+        services.AddSingleton<ICiProviderAdapter, GitLabAdapter>();
+        services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
+        services.AddSingleton<ProviderContextSource>();
         services.AddXpingLocalAnalysis();
         return services;
     }

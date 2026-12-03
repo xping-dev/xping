@@ -9,9 +9,8 @@ namespace Xping.Cli.Hosting;
 /// Reads the environment variables of this process.
 /// </summary>
 /// <remarks>
-/// The auth commands read <c>CI</c>, the SSH and display variables and the <c>XPING_*</c> settings
-/// through this seam, so a test decides them instead of inheriting the runner's (which sets
-/// <c>CI=true</c>).
+/// Provider detection (Spec 008) and the <c>XPING_*</c> settings read through this seam, so a test
+/// decides the variables instead of inheriting the runner's: Xping's own CI is GitHub Actions.
 /// </remarks>
 internal sealed class ProcessEnvironment : IEnvironmentVariableProvider
 {
