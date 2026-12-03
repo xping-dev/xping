@@ -5,6 +5,7 @@
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
 using Xping.Providers.Comments;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.AzureDevOps;
 
@@ -15,7 +16,7 @@ namespace Xping.Providers.AzureDevOps;
 /// </summary>
 internal sealed class AzureDevOpsMarkdownDialect : GfmMarkdownDialect
 {
-    public override CiProvider Provider => CiProvider.AzureDevOps;
+    public override CiProvider? Provider => CiProvider.AzureDevOps;
 
     public override string LineBreak() => "\n";
 }

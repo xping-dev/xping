@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using Xping.Core.Diagnostics;
+using Xping.Core.Runs;
+using Xping.Providers;
+using Xping.Providers.Environment;
+
+using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
+
+namespace Xping.Testing.Providers;
+
+/// <summary>
+/// An adapter that returns a context and API a test chose (Spec 008 §13). Active when
+/// <see cref="MarkerVariable"/> is <c>true</c>, unless <see cref="Active"/> says otherwise.
+/// Spec 038's <c>check</c> tests drive the real host with it.
+/// </summary>
+internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCiProvider.GitHub) : ICiProviderAdapter
+{
+    public SessionCiProvider Provider { get; } = provider;
+
+    /// <summary>The marker variable; defaults to <c>FAKE_CI_&lt;provider&gt;</c>.</summary>
+    public string MarkerVariable { get; init; } = "FAKE_CI_" + provider.ToString().ToUpperInvariant();
+
+    /// <summary>Overrides the marker check when set.</summary>
+    public bool? Active { get; init; }
+
+    /// <summary>The context <see cref="ReadContext"/> returns.</summary>
+    public ProviderContext Context { get; init; } = new() { Provider = provider, Event = RunEvent.Push };
+
+    /// <summary>The diagnostics <see cref="ReadContext"/> returns with it.</summary>
+    public IReadOnlyList<Diagnostic> Diagnostics { get; init; } = [];
+
+    public ProviderSecrets Secrets { get; init; } = ProviderSecrets.None;
+
+    public IProviderApi Api { get; init; } = NoProviderApi.Instance;
+
+    /// <summary>How many times <see cref="ReadContext"/> ran.</summary>
+    public int Reads { get; private set; }
+
+    public bool IsActive(IEnvironmentVariableProvider env) =>
+        Active ?? string.Equals(env.GetVariable(MarkerVariable), "true", StringComparison.OrdinalIgnoreCase);
+
+    public ProviderContextRead ReadContext(IEnvironmentVariableProvider env)
+    {
+        Reads++;
+        return new ProviderContextRead(Context with { Provider = Provider }, Diagnostics);
+    }
+
+    public ProviderSecrets ReadSecrets(IEnvironmentVariableProvider env) => Secrets;
+
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => Api;
+}

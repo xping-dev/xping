@@ -20,11 +20,16 @@ internal static class BackfillCommand
             Description = "Import at most this many runs.",
         };
 
+        var provider = CommonOptions.Provider();
+
         var command = new Command("backfill", "Import past default-branch test results from the CI provider into history.")
         {
-            since, maxRuns, CommonOptions.HistoryRef(), CommonOptions.DryRun(),
+            since, maxRuns, CommonOptions.HistoryRef(), CommonOptions.DryRun(), provider,
         };
-        command.SetAction(parseResult => RepoConfig.TryLoad(context, out _) ?? NotImplemented.Report(context, "backfill"));
+        command.SetAction(parseResult =>
+            ProviderStep.TryResolve(context, parseResult.GetValue(provider), out _)
+            ?? RepoConfig.TryLoad(context, out _)
+            ?? NotImplemented.Report(context, "backfill"));
         return command;
     }
 }

@@ -5,11 +5,12 @@
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
 using Xping.Providers.Comments;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitHub;
 
 /// <summary>GitHub-flavoured Markdown, as GitHub renders it.</summary>
 internal sealed class GitHubMarkdownDialect : GfmMarkdownDialect
 {
-    public override CiProvider Provider => CiProvider.GitHub;
+    public override CiProvider? Provider => CiProvider.GitHub;
 }

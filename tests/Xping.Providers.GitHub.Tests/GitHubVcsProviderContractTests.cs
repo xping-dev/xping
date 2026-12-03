@@ -15,6 +15,7 @@ using WireMock.Server;
 
 using Xping.Providers.Comments;
 using Xping.Providers.GitHub;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitHub.Tests;
 

@@ -11,6 +11,7 @@ using Xping.Core.Results;
 using Xping.Reporters;
 using Xping.Reporters.Json;
 using Xping.Testing;
+using Xping.Testing.Cli;
 
 namespace Xping.Cli.IntegrationTests;
 
@@ -39,7 +40,7 @@ public sealed class CheckResultOutputTests : IDisposable
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exitCode = XpingApp.Run(args, output, error, configureServices: services =>
+        int exitCode = TestCli.Run(args, output, error, configureServices: services =>
         {
             services.AddSingleton(workspace);
             if (reporters is not null)

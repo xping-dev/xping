@@ -1,12 +1,49 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Providers.Environment;
+using Xping.Session.Models.Runs;
+
 namespace Xping.Providers.AzureDevOps;
 
-/// <summary>The AzureDevOps provider adapter.</summary>
-/// <remarks>TODO(spec): detection, PR context and comments (Phase 3 migration).</remarks>
+/// <summary>The Azure Pipelines adapter (Spec 008 §8).</summary>
 public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 {
     /// <inheritdoc />
     public CiProvider Provider => CiProvider.AzureDevOps;
+
+    /// <inheritdoc />
+    public bool IsActive(IEnvironmentVariableProvider env)
+    {
+        ArgumentNullException.ThrowIfNull(env);
+        return new ProviderEnvironment(env).IsTrue("TF_BUILD");
+    }
+
+    /// <inheritdoc />
+    public ProviderContextRead ReadContext(IEnvironmentVariableProvider env)
+    {
+        ArgumentNullException.ThrowIfNull(env);
+        return AzureDevOpsContextReader.Read(env);
+    }
+
+    /// <inheritdoc />
+    public ProviderSecrets ReadSecrets(IEnvironmentVariableProvider env)
+    {
+        ArgumentNullException.ThrowIfNull(env);
+        return Secrets(env);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>TODO(spec 048): the Azure DevOps lookups.</remarks>
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+
+    internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
+    {
+        string? token = env.GetVariable("SYSTEM_ACCESSTOKEN");
+        return new ProviderSecrets(
+            Api: ProviderSecrets.Credential(token),
+            HistoryWriter: ProviderSecrets.Credential(env.GetVariable("XPING_HISTORY_TOKEN")),
+            HistoryReader: ProviderSecrets.Credential(token),
+            RedactOnly: []);
+    }
 }

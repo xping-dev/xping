@@ -91,6 +91,24 @@ public static class DiagnosticCodes
     public const string InternalError = "XPD018";
 
     /// <summary>
+    /// Several CI providers are active and <c>--provider</c> is <c>auto</c> (Spec 008 §8). Names them.
+    /// Exit 2.
+    /// </summary>
+    public const string ProviderAmbiguous = "XPD019";
+
+    /// <summary>
+    /// A CI provider value was missing or malformed, or the event file unreadable (Spec 008 §11).
+    /// Lists the variables, never their values. One per command.
+    /// </summary>
+    public const string ProviderContextIncomplete = "XPD020";
+
+    /// <summary>
+    /// A provider API lookup left a field unknown (Spec 008 §6): the field, the HTTP status and the
+    /// permission it needs. Never a token or a response body.
+    /// </summary>
+    public const string ProviderLookupFailed = "XPD021";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -103,10 +121,12 @@ public static class DiagnosticCodes
     public static DiagnosticSeverity SeverityOf(string code) => code switch
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
-            or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable => DiagnosticSeverity.Error,
+            or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
+            or ProviderAmbiguous => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
-            or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped => DiagnosticSeverity.Warning,
+            or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
+            or ProviderContextIncomplete or ProviderLookupFailed => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

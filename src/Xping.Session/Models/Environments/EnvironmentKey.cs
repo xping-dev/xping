@@ -63,6 +63,31 @@ public static class EnvironmentKey
         };
     }
 
+    /// <summary>
+    /// Applies <c>--env</c> (Spec 008 §9): sets the matrix leg and builds the key from the
+    /// environment's parts, marked as an override. The runner class and job name stay as they are.
+    /// </summary>
+    /// <param name="environment">The environment.</param>
+    /// <param name="envOverride">The <c>--env</c> value. Trimmed; blank is no override.</param>
+    /// <returns>The environment with the leg and key set, or as it was when there is no override.</returns>
+    /// <remarks>TODO(spec 024): the final key format and the value checks (§7).</remarks>
+    public static SessionEnvironment WithOverride(SessionEnvironment environment, string? envOverride)
+    {
+        if (environment is null)
+            throw new System.ArgumentNullException(nameof(environment));
+
+        if (Present(envOverride) is not { } leg)
+            return environment;
+
+        JobIdentity job = (environment.Job ?? new JobIdentity()) with { MatrixLeg = leg };
+        return environment with
+        {
+            Job = job,
+            Key = Build(environment.RunnerClass, job),
+            KeySource = EnvironmentKeySource.Override,
+        };
+    }
+
     // The schema's spelling of each value. A value this version doesn't know is left out of the key
     // rather than read as another OS or architecture.
     private static string? Name(RunnerOs? os) => os switch

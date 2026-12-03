@@ -93,7 +93,8 @@ internal static class XpingApp
                 error,
                 services.GetRequiredService<IWorkspace>(),
                 services.GetRequiredService<IReporterFactory>(),
-                services.GetRequiredService<TimeProvider>());
+                services.GetRequiredService<TimeProvider>(),
+                services.GetRequiredService<ProviderContextSource>());
             var verbose = new Option<bool>("--verbose")
             {
                 Description = "Write diagnostics to standard error.",
