@@ -142,12 +142,16 @@ internal static class SubjectNormalizer
         if (code is null || receiver is null)
             return true;
 
-        // The parameter, not a member of the same name (`s.s`) after a dot.
+        // The parameter, not a member of the same name (`s.s`) after a dot, and only where an
+        // expression may stand: a named-argument label (`Move(x: 1)`), an anonymous member name
+        // or a type of the same name can't take a parenthesized expression.
         string name = parameters[0].Identifier.ValueText;
         IdentifierNameSyntax[] uses = [.. code.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
             .Where(n => n.Identifier.ValueText == name
                 && !(n.Parent is MemberAccessExpressionSyntax member && member.Name == n)
-                && n.Parent is not MemberBindingExpressionSyntax)];
+                && n.Parent is not (MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax
+                    or QualifiedNameSyntax or AliasQualifiedNameSyntax)
+                && !SyntaxFacts.IsInTypeOnlyContext(n))];
 
         // Parenthesized so precedence holds; Root drops the parentheses around a name or call.
         code = code.ReplaceNodes(uses, (original, _) => SyntaxFactory.ParenthesizedExpression(receiver.WithoutTrivia()).WithTriviaFrom(original));
