@@ -313,7 +313,7 @@ Spec 067 owns its conditions and tasks. The demo gives it:
 
 - `main` builds and its tests pass except the flaky test's ~6 %;
 - the README's "Xping files" table: `.xping.yml`, the three workflows, AGENTS.md's block between its markers, the skill files, the fingerprint attribute class and markers, the `.gitignore` line, `.github/CODEOWNERS`. A condition without Xping removes those: the fingerprint attribute class and markers together by a scripted rewrite (removing the class alone breaks the build), and the workflows keep their build and test steps under a neutral name (Spec 067 §4.2);
-- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5. Spec 067 copies the code at a pinned commit into its own mirrors, with a neutral README, a CPU-bound `SimulatedWork`, the timed test in a non-parallel collection and a racier flaky test, and seeds its own history (Spec 067 §6.1, §6.2, §6.4).
+- no experiment branch or PR in the demo repository: the demo's PR list stays the three of §5. Spec 067 copies the code at a pinned commit into its own mirrors, with a neutral README, a CPU-bound `SimulatedWork` without the branch-keyed multiplier, the timed test in a non-parallel collection and a racier flaky test in its F task only, and seeds its own history (Spec 067 §6.1, §6.2, §6.4).
 
 ## 12. Out of scope
 
