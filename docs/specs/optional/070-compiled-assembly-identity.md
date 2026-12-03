@@ -1,7 +1,7 @@
 ---
 spec: "070"
 status: ready
-depends_on: ["002", "012", "020", "021", "038", "039", "040", "061"]
+depends_on: ["002", "011", "012", "020", "021", "023", "038", "039", "040", "061"]
 ---
 
 # Spec 070: Compiled-Assembly Identity Fallback
@@ -81,7 +81,7 @@ Each candidate is opened read-only (`FileShare.ReadWrite | FileShare.Delete`) an
 - **A reference assembly** (`System.Runtime.CompilerServices.ReferenceAssemblyAttribute` on the assembly): skipped silently.
 - **Not a test assembly**: its assembly references name none of `xunit.core` (xUnit v2), `xunit.v3.core` (v3), `nunit.framework`, `Microsoft.VisualStudio.TestPlatform.TestFramework`, `MSTest.TestFramework` (MSTest) *(expected; phase 1 confirms each name against the fixture builds of §11 and corrects this list)*. Skipped silently: a production project's DLL.
 
-Copies of one build are read once: candidates with the same module version ID (MVID) are deduplicated, keeping the first path. Two different builds of one project (`Debug` and `Release`, `net8.0` and `net10.0`, or a stale one) are both read; §6 keeps their entries only when they agree.
+Copies of one build are read once: candidates with the same module version ID (MVID) are deduplicated, keeping the first path in ordinal order. `Scan` sorts its input itself, so the copy kept, and the folder its dependencies come from, never depend on the caller's order. Two different builds of one project (`Debug` and `Release`, `net8.0` and `net10.0`, or a stale one) are both read; §6 keeps their entries only when they agree.
 
 ## 5. Reading an assembly (`AssemblyIdentityScanner`)
 
@@ -108,7 +108,7 @@ Same rules as Spec 012 §7.2, read from metadata instead of resolved by name:
 - A test declared in class `D` runs on every **concrete class** `C` in the test assembly that is `D` or derives from it: not abstract (a static class, abstract and sealed in metadata, counts for the tests it declares itself: F# modules, static test classes), and for `mstest` with the class marker on `C` itself. A generic `C` counts, as in Spec 012.
 - A class that declares a method with the same name as an inherited test drops that test for itself and its subclasses.
 - **Base types are exact.** A `TypeDefinition` is in the same module. A `TypeReference` is resolved through its resolution scope: an assembly reference opens `<simple name>.dll` (or `.exe`) **from the test assembly's own folder** (the build copies dependencies there), metadata-only, following `ExportedType` forwarders; a nested reference goes through its enclosing type. A `TypeSpecification` (a generic instantiation) resolves to its generic type definition. A base that can't be resolved (the assembly isn't in the folder, or doesn't define the type) is not followed: those inherited tests give no entries, which is coarse and never mixed. **The walk ends quietly at the core library**: a type reference whose assembly is the core library (`System.Runtime`, `mscorlib`, `netstandard`, `System.Private.CoreLib`) or whose namespace is `System` or starts with `System.` is never opened. A framework-dependent build has no core library in its folder, and `System.Object`, `System.Attribute` and their kin hold no tests. Only an unresolved **class** base outside those counts for XPD090; an unresolved attribute base just means "not a test attribute". Cycles and chains over 32 steps stop the walk, for classes and attributes alike.
-- Dependency assemblies are opened only when a base type or an attribute type needs them, each at most once per folder, and give no entries of their own.
+- Dependency assemblies are opened only when a base type or an attribute type needs them, each at most once per folder, and give no entries of their own. A dependency file that can't be read (no metadata, truncated, any exception while reading it) counts as missing: that base isn't followed (`BasesNotFollowed`), that attribute isn't a test attribute, and the test assembly's other entries stay. §5.1's per-assembly rule applies only to the test assembly's own file.
 
 ### 5.4 Names
 
@@ -120,10 +120,10 @@ Same rules as Spec 012 §7.2, read from metadata instead of resolved by name:
 
 For each test and each concrete class it runs on, the scan adds display entries `(run class, text, method, parameterized)`:
 
-- **Method-level display name.** xUnit: the named argument `DisplayName` (a string) on a `Fact`-derived attribute. MSTest: the named argument `DisplayName`. A positional string is not a display name: in MSTest 4 it is `callerFilePath` (`samples/identity/mstest4/src/Plain.cs`, and the `cases.json` entry `TestMethod("Checkout works")`). NUnit has no method-level name. Two different display names on one method give none.
+- **Method-level display name.** xUnit: the named argument `DisplayName` (a string) on a `Fact`-derived attribute. MSTest: the named argument `DisplayName`, or the positional string of a constructor whose signature (read from the attribute's `MemberReference` or `MethodDefinition` blob, as §5.6) is exactly one `string` parameter: MSTest 3's `TestMethodAttribute(string displayName)`. MSTest 4's `(string callerFilePath, int callerLineNumber)` has two, so its string is never read (`samples/identity/mstest4/src/Plain.cs`, and the `cases.json` entry `TestMethod("Checkout works")`). NUnit has no method-level name. Two different display names on one method give none.
 - **A method name that isn't a C# identifier** (F# double-backtick names): the method name itself.
 
-`text` is trimmed, with whitespace runs collapsed to one space (as Spec 002 §4.3 step 4); empty gives no entry. **Per-case names are never read** (NUnit `TestCase.TestName`, MSTest `DataRow.DisplayName`, xUnit data-row names, names set at run time): mapping them to the method would give every case the same key, and Spec 002 §7 would then mark them indistinct and drop their history, where today each keeps a stable key of its own.
+`text` is trimmed, with whitespace runs collapsed to one space (as Spec 002 §4.3 step 4); empty gives no entry. **Per-case names never join** (NUnit `TestCase.TestName`, MSTest `DataRow.DisplayName`, xUnit data-row names, names set at run time): mapping them to the method would give every case the same key, and Spec 002 §7 would then mark them indistinct and drop their history, where today each keeps a stable key of its own. The static ones (the `TestName` and `DisplayName` named arguments, NUnit templates with `{` left out) are recorded as **blockers**: display entries with no method, so a row printed `Checkout works` is never joined to another method whose method-level display name is `Checkout works` (§7.1).
 
 ### 5.6 Fingerprints
 
@@ -158,7 +158,7 @@ public sealed record AssemblyScan(
     IReadOnlyList<AssemblySkip> Skipped,            // unreadable candidates (§4.4), ordinal by path
     int BasesNotFollowed);                          // unresolved class bases outside the core library (§5.3)
 
-public sealed record AssemblyScanEntry(string RunName, string Assembly, FingerprintEntry Entry);
+public sealed record AssemblyScanEntry(string RunName, string Assembly, bool FromUnscannedLanguage, FingerprintEntry Entry);  // .fsproj or .vbproj
 public sealed record AssemblySkip(string Path, AssemblySkipReason Reason);  // IoError, BadImage, TooLarge
 ```
 
@@ -169,7 +169,7 @@ public sealed record AssemblySkip(string Path, AssemblySkipReason Reason);  // I
 `IdentitySources.Merge(IdentityScan? source, AssemblyScan? assemblies)` in `Xping.Core/Facts` returns the pairs for `FingerprintLookup.From` (Spec 002 §6.3). Grouped by the open form of the run name (`TestNames.Open`):
 
 1. A run name the source scan has entries for keeps **only the source entries**. The assembly entries for it are dropped, so the scan's rules stay in charge of C#: a non-literal fingerprint stays missing, and a comment marker (absent from every assembly) keeps its value.
-2. **Except** when the assembly entries for that run name come from **two or more assemblies** (by simple name): then the source and the assembly entries are all kept, so the lookup sees the ambiguity and gives no fingerprint. Without this, a C# test and an F# test with the same run name in two projects would share the C# fingerprint, because the source scan sees only one of them.
+2. **Except** when the assembly entries for that run name come from **two or more assemblies** (by simple name) **and** either one of those assemblies was built from a project the source scan can't read (a `.fsproj` or `.vbproj`, §4.2), or their entries disagree on the declaring name or the parameterized flag (fingerprints aside). Then the source and the assembly entries are all kept, so the lookup sees the ambiguity and gives no fingerprint. Without this, a C# test and an F# test with the same run name in two projects would share the C# fingerprint, because the source scan sees only one of them. One C# file linked into two test projects (a `net48` and a `net10.0` project with different assembly names) is not caught: both entries agree, so the source keeps its answer, a comment-marker fingerprint included.
 3. A run name the source scan has no entry for takes the assembly entries. Two builds of one project that disagree (a stale `Debug` beside a fresh `Release`) give two different entries for one run name, so no fingerprint: coarse, never mixed.
 
 Display entries come only from assemblies; the source scan has none. `FingerprintLookup.From(pairs, displayNames)` takes both.
@@ -190,14 +190,15 @@ public interface IFingerprintLookup
     string? FindMethod(string runClass, string displayText, bool parameterized);
 }
 
-public sealed record DisplayNameEntry(string RunClass, string Text, string Method, bool IsParameterized);
+// Method null: a blocker (a per-case name, §5.5), which joins nothing and makes the text ambiguous.
+public sealed record DisplayNameEntry(string RunClass, string Text, string? Method, bool IsParameterized);
 ```
 
-`FingerprintLookup.FindMethod` returns the method when exactly one distinct method has that `(open run class, text)` across every display entry, and its `IsParameterized` equals the argument. It returns null when two methods share the text, and when the text is also the name of a **different** test method of that class in the lookup's entries: there the printed name could be either (TRX prints method `Checkout`, xUnit's JUnit prints `Foo`'s display name `Checkout`), and the result keeps today's reading.
+`FingerprintLookup.FindMethod` returns the method when exactly one distinct method has that `(open run class, text)` across every display entry, and its `IsParameterized` equals the argument. It returns null when two methods share the text, when a blocker has it, and when the text is also the name of a **different** test method of that class in the lookup's entries: there the printed name could be either (TRX prints method `Checkout`, xUnit's JUnit prints `Foo`'s display name `Checkout`), and the result keeps today's reading.
 
 ### 7.2 In `ResultIdentities.Builder`
 
-Applied only when the builder has a lookup and `parseCase` is true (a .NET result, Spec 020 §5.1). `ResultName` gains `RunClass` (the class part of `RunName`) and `Text` (the method text after Spec 002 §4.3 step 1, with whitespace runs collapsed), both set by `TestNames.FromResult`.
+Applied only when the builder has a lookup and `parseCase` is true (a .NET result, Spec 020 §5.1). `ResultName` gains `RunClass` (the report's class column after Spec 002 §4.3 step 2, never found by splitting `RunName`: an F# method name may hold a `.`) and `Text` (the method text after Spec 002 §4.3 step 1, with whitespace runs collapsed), both set by `TestNames.FromResult`.
 
 Let `D` be the display name after the same normalization (undo the writer's escaping, trim, drop a `<RunClass>.` prefix, collapse whitespace runs). TRX's `testName` is the display name while its `TestMethod name` is the method, so `D` and `Text` differ there; JUnit writers that print only the display name give `D` = `Text`.
 
@@ -229,7 +230,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 - Assemblies are read in parallel (one task per distinct MVID). Entries are sorted after all reads, so the order of work never shows.
 - Target: **under 1 s for 20 000 tests** across all assemblies, inside `analysis`'s 10 s with the source scan (Spec 038 §7.1). Reading the type, method and attribute tables of one assembly is linear and needs no other file unless a base or attribute type lives elsewhere.
-- Phase 1 measures it on this repository's own test assemblies and on a generated 20 000-test assembly, and records the numbers here. If it misses, the first cut is to stop reading assemblies whose every run name the source scan already covers; it changes no entry that §6 keeps.
+- Phase 1 measures it on this repository's own test assemblies and on a generated 20 000-test assembly, and records the numbers here. If it misses, phase 1 profiles the scan and records the fix here. No cut may drop display entries or the per-assembly run names §6 step 2 needs: both come from assemblies the source scan fully covers too.
 
 ## 11. Fixtures (`samples/assemblies/`)
 
@@ -252,7 +253,7 @@ Package versions for the fixtures go in `Directory.Packages.props` under a `Fixt
 - `ABaseClassInAnotherAssemblyIsFollowed` / `SameNamedBasesInTwoNamespacesAreToldApart` / `ABaseInAMissingAssemblyIsNotFollowed`
 - `ADerivedTestAttributeMakesATest` / `CompilerGeneratedTypesAreSkipped`
 - `TheFingerprintIsTheFirstStringArgumentMatchedByName` (all four spellings; `MyTestFingerprint` and a named property are not) / `AConstantFingerprintIsReadAsItsValue` / `TwoDisagreeingFingerprintAttributesGiveNone`
-- `MethodLevelDisplayNamesAreRead` / `PerCaseNamesAreNeverRead` / `FSharpBacktickNamesBecomeDisplayEntries`
+- `MethodLevelDisplayNamesAreRead` (MSTest 3's one-string constructor, not MSTest 4's caller info) / `PerCaseNamesAreOnlyBlockers` / `AnUnreadableDependencyCostsOnlyItsBases` / `FSharpBacktickNamesBecomeDisplayEntries`
 - `NoTestCodeRuns` (the `gaps` marker file is never written)
 - `AFileWithoutMetadataIsSkippedSilently` / `UnreadableFilesAreSkippedWithAReason` / `AReferenceAssemblyIsSkipped` / `AProductionAssemblyIsNotRead`
 - `IdenticalCopiesAreReadOnce` (MVID) / `TheScanDoesNotDependOnTheOrderOfFiles`
@@ -261,10 +262,10 @@ Package versions for the fixtures go in `Directory.Packages.props` under a `Fixt
 
 **`Xping.Core.Tests`**
 - `TheSourceScanShadowsTheAssemblyScan` / `AConstantFingerprintStaysMissingWhenTheSourceSeesTheTest` / `ACommentMarkedTestKeepsItsFingerprint`
-- `AnAssemblyOnlyTestGetsItsFingerprint` / `ARunNameInTwoAssembliesGetsNoFingerprint` / `TwoBuildsThatDisagreeGiveNoFingerprint`
+- `AnAssemblyOnlyTestGetsItsFingerprint` / `ARunNameInACSharpAndAnFSharpAssemblyGetsNoFingerprint` / `AFileLinkedIntoTwoProjectsKeepsItsSourceFingerprint` / `TwoBuildsThatDisagreeGiveNoFingerprint`
 
 **`Xping.Session.Tests`**
-- `ADisplayNameJoinsOnlyOneMethod` / `ADisplayNameThatIsAnotherTestsNameIsNotJoined` / `TheParameterRuleAppliesToDisplayNames` / `DisplayNamesCompareByTheOpenClassName`
+- `ADisplayNameJoinsOnlyOneMethod` / `ABlockerMakesADisplayNameAmbiguous` / `ADisplayNameThatIsAnotherTestsNameIsNotJoined` / `TheParameterRuleAppliesToDisplayNames` / `DisplayNamesCompareByTheOpenClassName`
 
 **`Xping.Evidence.Tests`**
 - `MethodLevelDisplayNamesKeyLikeTheirTrxResults` (from `display-names.json`: each JUnit-only record's key equals the method's key from a TRX of the same build)
@@ -285,7 +286,7 @@ Package versions for the fixtures go in `Directory.Packages.props` under a `Fixt
 | `src/Xping.Analyzers.DotNet` (new) | `TestAssemblies`, `AssemblyIdentityScanner`, the framework table (§5.2) as data like Spec 012's `TestAttributes.json`. References Core and Session. |
 | `Xping.Core/Facts` | `AssemblyScan`, `AssemblyScanEntry`, `AssemblySkip`, `AssemblySkipReason`; `IdentitySources.Merge` (§6). |
 | `Xping.Session/Identity` | `IFingerprintLookup.FindMethod`, `DisplayNameEntry`, `FingerprintLookup.From(pairs, displayNames)` and `FindMethod` (§7.1); `ResultName.RunClass` and `Text`, set by `TestNames.FromResult` (§7.2). Public API files updated. |
-| `Xping.Evidence/ResultIdentities` | §7.2's steps; step 3 skips `WithDisplayNameCase` and passes `hasCaseId: false` to `Find`. |
+| `Xping.Evidence/ResultIdentities` | §7.2's steps; step 3 skips `WithDisplayNameCase` and passes `hasCaseId: false` to `Find`; `concreteClass` from `name.RunClass`, and the private `ClassOf` (last-`.` split) deleted. |
 | `Xping.Cli` | `ResultStage` step 2 and the post-import check (§8). |
 | `Xping.Core/Diagnostics` | XPD090; `docs/reference/diagnostics.md`. |
 | `samples/assemblies/`, `Directory.Packages.props`, `Xping.slnx`, `samples/README.md` | §11. |
@@ -334,7 +335,7 @@ None now: Spec 002 §6.2 and §6.3 already name this spec as the metadata produc
 
 - **Spec 002** §4.3 step 4 and §13: a custom display name joins its method when the lookup has a display entry (§7). §6.3: `FindMethod`, `DisplayNameEntry`, `From(pairs, displayNames)`. Work-breakdown acceptance criteria for Spec 002: the first documented exception narrows to per-case names.
 - **Spec 012** §15: derived attributes, unseen bases and lost regions are filled from the build output when there is one.
-- **Specs 038** §4.4 and §7.1, **039**, **040** §4.4: step 2 runs both scans; `analysis` includes the assembly scan.
+- **Specs 038** §4.4 and §7.1, **039**, **040** §4.4: step 2 runs both scans; `analysis` includes the assembly scan. **Spec 038 §6.2**: an assembly scan failure is XPD090 and the run continues (§8), an exception to "a throw in `analysis` is XPD018, exit 70".
 - **Spec 020** §5.1 and **021**: the importers pass `RunClass` and `Text` through `ResultName`; nothing else changes.
 
 ## 17. Open points
