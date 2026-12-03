@@ -60,13 +60,13 @@ Also measured, because earlier specs asked for it (§8.6): constructor-style moc
 ### 4.1 Window and language
 
 - PRs **created** from 2025-12-01 to 2026-11-30 (12 months), state as of the **freeze date** (the day discovery ends, recorded). Agents change fast; older PRs measure older agents.
-- **.NET only.** XP001–XP004 and XP009 have only a C# analyzer; Specs 072–074 are optional and not scheduled. XP010's pipeline patterns know other runners, but measuring XP010 alone on non-.NET repos would answer a narrower question at the same cost. So Spec 086's open point is answered **no**: non-.NET test configs are not needed earlier. The method is reusable when 072–074 ship (§16).
+- **.NET only.** XP001–XP004 and XP009 have only a C# analyzer; Specs 072–074 are optional and not scheduled. XP010's pipeline patterns know other runners, but measuring XP010 alone on non-.NET repos would answer a narrower question at the same cost. So the open point raised with Spec 086 (its PR #106, point 2) is answered **no**: non-.NET test configs are not needed earlier. The method is reusable when 072–074 ship (§16).
 
 ### 4.2 Discovery: one search per catalog cell
 
 The frame uses Spec 050's agent catalog (§4.1 there), so the study's "agent PR" is exactly what `check` would call one. The study repo holds `catalog.json`: the rows of `AgentCatalog` at the pinned Xping commit, or Spec 050 §4.1's table with its date if 050 hasn't shipped.
 
-Every catalog cell becomes discovery queries, sliced by creation month (and by week when a slice returns 1 000 results, the search API's limit):
+Every catalog cell becomes discovery queries, sliced by creation month, and halved (week, day, then hour ranges of `created:`) until each slice returns under 1 000 results, the search API's limit. A slice still at the limit at one hour, or marked `incomplete_results`, is retried, then recorded and reported in the note's frame section:
 
 | Cell | Query |
 |---|---|
@@ -74,10 +74,12 @@ Every catalog cell becomes discovery queries, sliced by creation month (and by w
 | Email | commit search `author-email:<email>` and `committer-email:<email>` in the window, then the commit's PRs (`/commits/{sha}/pulls`) |
 | Bot login as a commit identity (Spec 050 §4.2 rule 2) | the same commit searches for the bot's GitHub noreply address (`<bot user id>+<login>@users.noreply.github.com`, the id read once from the users API and recorded in `catalog.json`) |
 | Marker line | issue search `is:pr "<marker>" in:body`, and commit search for the marker text, then the commit's PRs |
-| Branch prefix | not searchable; found through the other cells, and through each frame repository's PR list (§4.4) |
+| Branch prefix | not searchable; found through the other cells, and through each frame repository's PR list (below) |
 | Co-author address | commit search for the address, then the commit's PRs |
 
-**Membership is decided by the catalog, not by the query.** For each candidate PR in an eligible repository (§4.3) the tooling fetches the PR from the API (author login and `user.type`, head branch, description, base and head SHA, state, draft) and reads its commits **from the clone** with Spec 050 §3.1's `git log` (first parent, newest 250, author and committer email, `Co-authored-by` trailers) over the merge base to head, so a PR over 250 commits and a merge of an agent branch are judged as `check` judges them. Then it applies Spec 050 §4.2's matching. Any signal → group `agent`, with the catalog's display name and the signal kinds. The tooling's matcher is tested against Spec 050's recorded fixtures (`samples/authorship/`, copied with their source commit) before discovery runs.
+**Membership is decided by the catalog, not by the query.** For each candidate PR in an eligible repository (§4.3) the tooling fetches the PR from the API (author login and `user.type`, head branch, description, base and head SHA, state, draft) and reads its commits **from the clone** with Spec 050 §3.1's `git log` (first parent, newest 250, author and committer email, `Co-authored-by` trailers) over the merge base to head, so a PR over 250 commits and a merge of an agent branch are judged as `check` judges them. Then it applies Spec 050 §4.2's matching. Any signal → group `agent`, with the catalog's display name and the signal kinds. The tooling's matcher is tested against Spec 050's recorded fixtures (`samples/authorship/`, copied with their source commit) before discovery runs (when Spec 050 phase 1 hasn't recorded them yet, the tooling records its own from the first hits of each cell, checked by hand).
+
+**Repository sweep.** Commit search covers only default branches, so it finds an agent's commits mostly after a merge, and a squash merge may drop them. So once the searches have named the frame repositories, the tooling lists **every** PR of each in the window and applies the catalog to each, as above. Open and closed-unmerged agent PRs whose only signal is in their commits are found this way. The same listing feeds §4.4.
 
 ### 4.3 Eligibility
 
@@ -108,7 +110,7 @@ Repositories, not PRs, are split, so one repository's habits never sit on both s
 - **Pinned build.** One Xping commit (recorded in the manifest, §9), built in Release from this repository's `main`. Every tuple runs with it. A later fix gives a new build and a full re-run; results are never mixed across builds.
 - **Manifest.** The tooling writes Spec 027's manifest from the study manifest: `id`, `repo` (the bare clone, relative), `base`, `head`, `agent` (`true` for group `agent`, so the agent overlay applies as in CI), `title`, `description`. Run with `--facts` and `--skip-existing`, sharded with `split -l` (Spec 027 §4).
 - **Shipped run**: the build as it is, on every frame tuple. Precision, prevalence and PR size come from it.
-- **Wide run**, for ratio tuning only (§8.4): the same commit with one study patch, `LooserRatio = 1` and `RaisedRatio = 1` (any looser parameter or raised timeout fires), on split A only. Its extra findings are labelled for tuning and never counted in precision or prevalence. The patch lives in the study repo, not on any branch here.
+- **Wide run**, for ratio tuning only (§8.4): the same commit with one study patch, `LooserRatio = 1` and `RaisedRatio = 1` (any looser parameter or raised timeout fires), on split A, and on split B only for §8.4 step 2's check. Its extra findings are labelled for tuning and never counted in precision or prevalence. The patch lives in the study repo, not on any branch here.
 - Tuples with an error result (Spec 027 §6.3) are dropped and counted by cause. A tuple at Spec 011's file cap stays, with its diagnostics; the count at the cap is reported.
 
 ## 6. Samples and sizes
@@ -117,11 +119,11 @@ Repositories, not PRs, are split, so one repository's habits never sit on both s
 
 | Item | Unit | Drawn from |
 |---|---|---|
-| Finding | one finding in a result | shipped run (all splits), wide run (A) |
+| Finding | one finding in a result | shipped run (all splits), wide run (A; B for §8.4's check) |
 | Candidate | one entry of `pairs.json` `candidates` | shipped run, split A for tuning, B for the check |
 | Blind PR | one test-touching PR, labelled without engine output | shipped-run frame, both splits |
 
-Every draw is seeded and stratified as stated, with at most **3 items per repository** per stratum, so clustering stays small (§8.1).
+Every draw is seeded and stratified as stated, with at most **3 items per repository** per stratum, so clustering stays small (§8.1). When the cap keeps a sample under its target, it is raised to 5, then 10, then lifted; the cap used is reported, and the cluster bootstrap accounts for it. "Fewer" and "too few" (§8.1) count items in the sample, not findings in the population.
 
 ### 6.2 Findings
 
@@ -131,7 +133,8 @@ Every draw is seeded and stratified as stated, with at most **3 items per reposi
 | The same, split A | 40 per rule, or all | Tuning context and engine bugs found early |
 | `medium` findings, per rule that has them (XP001–XP004, XP010) | 30, or all | Reported, no gate |
 | XP009 | 50, or all | Reported, no gate |
-| Top-up per assertion-table row, mocking library, XP010 pattern | each up to 10, or all | Per-row precision (§8.3) |
+| Top-up per assertion-table row, mocking library, XP010 pattern | each up to 10, or all; at most 150 in total, rarest rows first | Per-row precision (§8.3) |
+| Shipped XP001 and XP002 findings with a ratio in `[2, 3)` and `[3, 5)` (split A) | up to 20 per band and rule | Raising a ratio (§8.4) |
 | Wide-run findings with a ratio under 2 (split A) | up to 100 | Ratio tuning (§8.4) |
 
 Why 150: the Wilson lower bound reaches the 0.80 bar (§8.1) from 130 of 150 correct (0.867); with 120 items it takes 105 (0.875). The cluster bootstrap can ask a little more. At 0.85 observed a rule fails (lower bound ≈ 0.78): it must be clearly above the bar, not near it.
@@ -148,11 +151,11 @@ From split A's `pairs.json`, stratified by Dice score band (`<0.6`, `0.6–0.7`,
 
 | Work | Items | Minutes each | Hours |
 |---|---|---|---|
-| Findings | ≤ 1 550: gate B 750, A 200, `medium` 150, XP009 50, wide run 100, top-ups 150, a redrawn gate sample after a constant moves 150 (§8.4); most rules will have fewer than their caps | 3 | ≤ 78 |
-| Candidates | ≤ 475 | 1 | ≤ 8 |
+| Findings | ≤ 1 480 when no constant moves: gate B 750, A 200, `medium` 150, XP009 50, wide run 100, top-ups 150, ratio bands 80. A pairing move can redraw every B gate sample (≤ 750 more, most keeping their labels) plus ≤ 60 B ratio-check findings | 3 | ≤ 74, up to ≈ 115 |
+| Candidates | ≤ 475, plus the B check (≈ 150) when pairing moves | 1 | ≤ 8, up to 11 |
 | Blind PRs | 450 | 8 | 60 |
 | Double labelling (20 %, §7.3) | | | ≈ 30 |
-| **Total labelling** | | | **≈ 175, split between two labellers** |
+| **Total labelling** | | | **≈ 170 when no constant moves, up to ≈ 215; split between two labellers** |
 
 Plus about four days for the tooling, two for discovery and runs (mostly waiting), one for guidelines and the pilot, two for analysis and two for the write-up. Elapsed: about six weeks with two labellers part-time. The roadmap's gate window (weeks 5–7) is three; §15.
 
@@ -201,7 +204,7 @@ A static page in the study repo, served locally, reading item files and writing 
 - Precision of a sample = items with `correct: yes` and `worthReview: yes` ÷ items labelled. `unsure` counts as a miss. The same with `correct` alone is reported beside it, so "the engine misread" and "true but not worth it" stay apart.
 - **Interval**: Wilson 95 %, and a cluster bootstrap by repository (2 000 resamples, percentile). The lower of the two lower bounds is the one compared with a bar.
 - **Gate (per rule, `high` findings, split B sample)**: **lower bound ≥ 0.80** → the rule keeps its spec's default (`warn`). Below → its `DefaultLevel` becomes `info` (reported, never gating; `off` isn't allowed as a default, Spec 004 §3), until a fix and a re-measure on a fresh window (§8.4). Under 0.5 observed, the note also opens a backlog entry against the rule's spec to fix it before the first release. The rule stays in `RuleCatalog` and `CheckRules.All` either way, so the next study measures it with the shipped build.
-- **Too few to measure**: a rule with fewer than 20 `high` findings in split B uses both splits (it has nothing tuned on A, or its tuned constant didn't change, §8.4). With fewer than 20 overall it is `unmeasured`: it keeps its spec's default only when none of its findings is wrong, else `info`, and the note says so (O3). So a single wrong finding demotes a small rule as it would a large one: 19 of 19 keeps `warn`, 19 of 20 doesn't, and from 20 items on the Wilson rule holds (20 of 20 has a lower bound of 0.84).
+- **Too few to measure**: a rule with fewer than 20 `high` findings in split B uses both splits (it has nothing tuned on A, or its tuned constant didn't change, §8.4). With fewer than 20 overall it is `unmeasured`: it keeps its spec's default only when it has at least one finding and none is wrong, else `info`, and the note says so (O3). A rule not yet built has no gate result (§15). So a single wrong finding demotes a small rule as it would a large one: 19 of 19 keeps `warn`, 19 of 20 doesn't, and from 20 items on the Wilson rule holds (20 of 20 has a lower bound of 0.84).
 - `medium` findings and XP009: precision with its interval, no bar. A `medium` tier with an upper bound under 0.5 becomes a backlog entry against its rule spec.
 
 ### 8.2 Prevalence (the headline) and recall
@@ -223,13 +226,13 @@ Four constants, each tuned on split A only and checked once on split B. A consta
 
 | Constant | Grid | Choice on A |
 |---|---|---|
-| `PairScore`, `Lead` (one-to-one; split and merge reuse them, Spec 017 §2) | `PairScore` 0.60–0.95 step 0.05; `Lead` 0–0.25 step 0.05 | Weighted by cell population (§6.3): among settings whose wrong-pair share has an upper bound ≤ 5 %, the one with the most true pairs. If (0.8, 0.1) qualifies, it moves only for at least 10 % more true pairs; if it doesn't, it moves to that setting whatever the gain. If none qualifies, the strictest grid point (0.95, 0.25) is taken and a backlog entry goes against Spec 017. Containment is reported separately; a separate threshold is a backlog entry, not a change here (Spec 017 §15). |
+| `PairScore`, `Lead` (one-to-one; split and merge reuse them, Spec 017 §2) | `PairScore` 0.60–0.95 step 0.05; `Lead` 0–0.25 step 0.05 | Weighted by cell population (§6.3): among settings whose wrong-pair share has an upper bound ≤ 5 %, the one with the most true pairs. If (0.8, 0.1) qualifies, it moves only for at least 10 % more true pairs; if it doesn't, it moves to that setting whatever the gain. If none qualifies, the strictest grid point (0.95, 0.25) is taken and a backlog entry goes against Spec 017. A setting qualifies only if the containment candidates' wrong-pair upper bound at it is also ≤ 5 %, since split and merge reuse both constants; if containment fails where Dice passes, the constants stay and a backlog entry against Spec 017 asks to split them (§15 there). |
 | `LooserRatio` (XP001), `RaisedRatio` (XP002) | 1.25, 1.5, 2, 3, 5 | Lower from 2 to `r` only if at least 20 wide-run findings with a ratio in `[r, 2)` have a precision lower bound ≥ 0.80. Raise to `r > 2` only if at least 20 shipped findings with a ratio in `[2, r)` have an upper bound under 0.80. Each needs the same result on B (step 2). |
 
 Then:
 
 1. If no constant moves, nothing was fitted: the gate (§8.1) uses split B, and rules short of data may add A.
-2. If one moves, a new build with the new values re-runs both splits. The check runs on B: for pairing, B's candidates whose outcome changed plus 100 random B pairs (wrong-pair upper bound ≤ 5 %); for a ratio, up to 30 B findings in the moved band (from a wide run on B when the ratio was lowered) must meet the criterion that moved it on A. The B gate samples are **redrawn** from the new build's findings by §6.2's rules and seed; a drawn finding whose ID and evidence are unchanged keeps its label, the rest are labelled. The gate uses that sample. If the check fails, the decided values stay and the gate uses the shipped run.
+2. If one moves, a new build with the new values re-runs both splits. The check runs on B: for pairing, B's candidates whose outcome changed plus 100 random B pairs (wrong-pair upper bound ≤ 5 %); for a ratio, up to 30 B findings in the moved band (from a wide run on B when the ratio was lowered) must meet the criterion that moved it on A, including its 20-item minimum; with fewer, the check fails. The B gate samples are **redrawn** from the new build's findings by §6.2's rules and seed; a drawn finding whose ID and evidence are unchanged keeps its label, the rest are labelled. The gate uses that sample. If the check fails, the decided values stay and the gate uses the shipped run.
 3. **B is used once.** An engine bug found while labelling A may be fixed and re-run. A fix prompted by B's labels spends B: the gate for that rule waits for a fresh sample from the next window (PRs created after the freeze date), drawn by the same rules.
 
 Constants that need history (`SlowRunnerFactor`, `FlakyRateFloor`, Spec 025's thresholds, XP005's 30-run bar) are out (§2, §16). The flakiness keywords are not tuned: `claimsFlaky` precision is reported, and a keyword under 0.6 becomes a backlog entry.
@@ -367,7 +370,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 | Question | Decision |
 |---|---|
 | Which PRs are "agent" | Spec 050's catalog, applied by the tooling to the PR's API facts and its first-parent commits from the clone; discovery has one search per catalog cell. Same definition as `check` on GitHub. |
-| Language | .NET only (§4.1). Spec 086's open point: non-.NET configs are not needed earlier. |
+| Language | .NET only (§4.1). Non-.NET configs (Spec 086's PR open point) are not needed earlier. |
 | A control group | Yes, `noSignal` PRs from the same repositories (§4.4), so the headline has a comparison. |
 | Unit of the gate | Rule × `high` confidence: only `high` findings can gate (Spec 004 §4.5). |
 | Precision definition | `correct` and `worthReview`, so true but trivial findings count against the rule, as they cost a reviewer the same. `correct` alone reported too. |
@@ -396,7 +399,8 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 - **Labeller bias**: the Owner builds Xping. Fixed protocol, L2, the bias check (§7.3), and blinding (§7.4).
 - **Big PRs take long to label blind.** A blind PR with more than 30 changed test files is replaced by the next draw from its stratum, and the count replaced is reported (the rate is then for PRs up to that size).
 - **Schedule.** About six weeks elapsed against the roadmap's three (§6.5). The gate result (§8.1) needs only the split B findings and can be reported before the blind PRs and the write-up.
-- **Engine not ready.** The study needs Spec 027 phase 2 and the rules (027 §16). A rule not yet built is `unmeasured` and re-measured on the next window.
+- **Engine not ready.** The study needs Spec 027 phase 2 and the rules (027 §16). The roadmap builds XP010 (Spec 086) in M4, after the gate: it is measured by the same method, on the next window, before the first release that ships it. Until then it has no gate result, not a pass.
+- **Discovery misses.** Agents seen only in commits are found by the repository sweep (§4.2) only in repositories some search already named; a repository whose only agent PRs are unmerged and commit-signed is missed. Reported as a limit.
 - **Terms change.** GitHub's terms are re-read on the day discovery starts; a change that forbids this use stops the study before cloning.
 - **Repositories vanish** after publication. The dataset keeps SHAs; a re-run reports what is gone.
 
@@ -405,13 +409,14 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 - **Specs 025, 029, 032 and the breakdown's XP005 entry** said Spec 065 tunes `SlowRunnerFactor`, `FlakyRateFloor`, Spec 025's thresholds and XP005's 30-run bar. Batch has no history, so the study can't. Each now says they are revisited with history from the first teams.
 - **Work breakdown, Spec 065 entry**: dependencies gain 013, 017, 050, 085 and 086; it now links here, names the note's path and the study repo, and states the gate bar.
 - **Roadmap gate exit** said rules below the bar "ship disabled", but Spec 004's catalog test forbids an `off` default. It now says they default to `info` (§8.1).
-- **Spec 086's open point** (non-.NET configs earlier for the study): answered no (§4.1). The spec text already defers them to 072–074; no change there.
+- **Spec 086's open point** (raised in its PR #106: non-.NET configs earlier for the study): answered no (§4.1). The spec text already defers them to 072–074; no change there.
+- **Roadmap order**: this spec depends on 050 (catalog, M2) and 086 (XP010, M4), both after the gate (weeks 5–7). The catalog is used as data (§4.2), not as built code, and XP010 is measured later (§15). No roadmap change.
 
 ## 17. Open points
 
 - **O1. Kill criterion 1's threshold.** Recommended: met when the agent group's unexplained weakening rate has a 95 % lower bound ≥ 3 % (one test-touching agent PR in about 30). The alternative is "any rate above zero", which almost any data meets.
-- **O2. Second labeller.** Recommended: a paid .NET contractor for about 90 hours. Without one, L1 labels alone, the bias check (§7.3) can't run, and the note says so.
-- **O3. Rare rules.** Recommended: fewer than 20 findings → `unmeasured`, ships at its spec's default with the note saying so. The alternative ships it `off` until measured, which for XP002 hides pre-spec §4's first example.
+- **O2. Second labeller.** Recommended: a paid .NET contractor for about 85–110 hours. Without one, L1 labels alone, the bias check (§7.3) can't run, and the note says so.
+- **O3. Rare rules.** Recommended (§8.1): fewer than 20 sampled findings → `unmeasured`; it keeps its spec's default only when none is wrong, else `info`; with no finding at all, `info`. The alternative is `info` for every `unmeasured` rule, which for XP002 hides pre-spec §4's first example behind a non-gating level.
 - **O4. Study repo owner.** Recommended: the `xping-dev` organization, private until §11.3. The alternative is a personal account, keeping the dataset apart from the product's name.
 - **O5. Name agents in the write-up?** Recommended: yes, per agent where it has at least 50 blind PRs, with intervals and without ranking language. The alternative pools all agents.
 - **O6. Venue and review of the write-up.** Recommended: xping.io, open access, after the Owner reads it; an optional preprint later.
