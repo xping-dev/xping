@@ -132,7 +132,7 @@ Same shapes as the top-level fields (Spec 003 §3.3–§3.7), plus §7.7's `type
 
 The test is found in the compilation's tree by its method's identifier token position (both trees have the same text, as Spec 012 §3.2 merges P4 trees). A test active in the facts tree but inactive under the build's symbols (§5.2) gets no `semantic` block. Disabled tests (Spec 003 §3.8) never get one.
 
-Spec 017 pairs on the top-level fields and `body`, which this spec never changes. Its "unchanged" (§6.1 there: equal canonical JSON without spans and text) includes the block, so a test in a changed file whose own text didn't change, but whose constant in another changed file did, reads as `modified`.
+Spec 017 pairs on the top-level fields and `body`, which this spec never changes. Its "unchanged" (§6.1 there: equal canonical JSON without spans and text) leaves the block out too, so a block present on one side only never turns an unchanged test into a changed one (which Specs 033 and 086 would then judge). §7.2 settles the other direction.
 
 ### 7.2 Which facts a rule reads (`SemanticFacts.Apply`)
 
@@ -141,7 +141,7 @@ Spec 017 pairs on the top-level fields and `body`, which this spec never changes
 - every version in it has a `semantic` block: each version's `assertions`, `helperCalls`, `timeouts`, `skip`, `mocks`, `constructions` and `classUnderTest` are replaced by the block's, and the block is dropped;
 - otherwise: the block is dropped from every version, and the syntax facts stay.
 
-Kinds and pairs are never changed. Every rule (Specs 028–033, 085, 086 and Spec 018's flag) then reads one kind of fact per group without knowing which. Batch mode's facts dump (Spec 027) writes the facts before `Apply`, so both are visible.
+Pairs are never changed. One kind is: an `unchanged` change in a group that now reads semantic facts becomes `modified` when its versions' applied facts differ by Spec 017 §6.1's equality (a test in a changed file whose own text didn't change, but whose constant in another changed file did). No other kind changes. Every rule (Specs 028–033, 085, 086 and Spec 018's flag) then reads one kind of fact per group without knowing which. Batch mode's facts dump (Spec 027) writes the facts before `Apply`, so both are visible.
 
 ### 7.3 Helpers (Specs 013 §12, 014 §10, 015 §9, 016 §3)
 
@@ -280,7 +280,7 @@ Each case is a small xUnit v3 project (NUnit or MSTest where the case needs it) 
 - `TheNewestTargetFrameworkBuildIsChosen` / `ReferencesExcludeTheTestAssemblyAndReferenceAssemblies` / `FrameworkPacksComeFromTheRuntimeConfig` / `TheDotnetRootFollowsTheEnvironmentThenPathThenDefaults` / `ASelfContainedBuildNeedsNoPack` / `SymbolsComeFromTheBuildFolder` / `UnsupportedProjectsAreSkippedWithAReason`
 
 **`Xping.Core.Tests`**
-- `AGroupReadsSemanticFactsOnlyWhenEveryVersionHasThem` / `ALoneAddedTestUsesItsBlock` / `ApplyNeverChangesKindsOrPairs`
+- `AGroupReadsSemanticFactsOnlyWhenEveryVersionHasThem` / `ALoneAddedTestUsesItsBlock` / `ApplyChangesOnlyUnchangedToModified` / `ABlockOnOneSideKeepsATestUnchanged`
 - `TypeNamespacesThatDifferDoNotMatch` / `AMissingNamespaceMatchesAsToday`
 - Config: `AnalysisSemanticIsReadFromTheBase`
 
@@ -344,6 +344,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 None now: Specs 003, 009, 016, 031 and 038 already point here, and nothing above contradicts a built spec. When built, in the PR that changes the behaviour (AGENTS.md):
 
 - **Spec 003** §3.2: the `semantic` block; §3.4, §3.5: `typeNamespace`; §12: same-named types resolved when semantic facts are read.
+- **Spec 017** §6.1: equality leaves out the `semantic` block (§7.1); `SemanticFacts.Apply` may turn `unchanged` into `modified` (§7.2).
 - **Spec 005** §6.5: `analysis.semantic`; `schema/config.schema.json`.
 - **Specs 013** §4.2–§4.4, §5.3, §12; **014** §5.2, §10, §16; **015** §9; **016** §9.5, §15: what the semantic resolvers answer (§7).
 - **Spec 028** §15 and **029** §16: helpers in the project's own sources are followed when semantic facts are read.
