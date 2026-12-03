@@ -1,0 +1,185 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "ci",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/orders",
+    "event": "pullRequest",
+    "run": {
+      "id": "11223344556",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 218,
+      "baseBranch": "main",
+      "headBranch": "perf/batch-timeout"
+    },
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+      "ref": "refs/pull/218/merge"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": [
+      {
+        "path": "artifacts/test-results/orders.trx",
+        "format": "trx",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 412
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "refs/heads/xping/history",
+      "runs": 412
+    }
+  },
+  "policy": {
+    "authorship": "human",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_9cd2b155f643a792",
+      "ruleId": "XP002",
+      "slug": "timeout-loosened",
+      "title": "Timeout loosened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Timeout raised 8× (250 ms → 2000 ms); p99 236 ms over the last 100 of 412 runs; runner 1.7× slower: re-run, don't change the test.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 13,
+            "column": 25,
+            "endLine": 13,
+            "endColumn": 77
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "timeoutChange",
+          "source": "diff",
+          "data": {
+            "change": "raised",
+            "newLine": 13,
+            "newMs": 2000,
+            "newText": "new CancellationTokenSource(TimeSpan.FromSeconds(2))",
+            "oldLine": 13,
+            "oldMs": 250,
+            "oldText": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))",
+            "ratio": 8.0,
+            "source": "cancellationToken"
+          },
+          "text": "Timeout raised from 250 ms to 2000 ms (8×)."
+        },
+        {
+          "kind": "durationBaseline",
+          "source": "history",
+          "data": {
+            "dispersion": 0.18,
+            "p50Ms": 141.2,
+            "p95Ms": 212.75,
+            "p99Ms": 236.46,
+            "quantile": "p99",
+            "runs": 412,
+            "samples": 100,
+            "window": 100
+          },
+          "text": "p99 236 ms over the last 100 of 412 runs on `main`."
+        },
+        {
+          "kind": "runnerSpeed",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "factor": 1.7,
+            "tests": 120
+          },
+          "text": "This run's runner was 1.7× slower than usual (median of 120 tests)."
+        },
+        {
+          "kind": "timeoutVerdict",
+          "source": "verdict",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "factor": 1.7,
+            "oldMs": 250,
+            "p99Ms": 236.46,
+            "productionChanged": false,
+            "verdict": "rerun"
+          },
+          "text": "The old limit cleared p99 on `main`, and this runner was 1.7× slower: re-run, don't change the test."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "high",
+        "runs": 100
+      }
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [],
+  "timing": {
+    "startedAt": "2026-11-30T09:14:03.120Z",
+    "durationMs": 6182,
+    "stages": [
+      {
+        "name": "startup",
+        "durationMs": 778
+      },
+      {
+        "name": "provider",
+        "durationMs": 772
+      },
+      {
+        "name": "git",
+        "durationMs": 772
+      },
+      {
+        "name": "analysis",
+        "durationMs": 772
+      },
+      {
+        "name": "import",
+        "durationMs": 772
+      },
+      {
+        "name": "history",
+        "durationMs": 772
+      },
+      {
+        "name": "rules",
+        "durationMs": 772
+      },
+      {
+        "name": "policy",
+        "durationMs": 772
+      }
+    ]
+  }
+}

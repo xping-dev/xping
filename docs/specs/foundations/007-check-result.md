@@ -31,7 +31,7 @@ As Spec 004 §2: camelCase names and enum values, absent instead of `null` or pl
 | Topic | Rule |
 |---|---|
 | Sensitive data | The result never holds a field marked `x-xping-sensitive` in another schema: no raw failure message or stack trace, no runner name. It is uploaded as a CI artifact and rendered into PR comments, so it leaves the machine. Rules build evidence from non-sensitive fields only (XP005 uses `signature.exceptionType` and `site`, not `failure.message`). |
-| Paths | No runner path (`/home/runner/work/…`) is written anywhere. Every path field (`results[].path`, `diagnostics[].file`, locations) is repo-relative; a file outside the repo root is written by file name only. XPD012's `<base-sha>:.xping.yml` form is kept. In diagnostic messages, the builder (§12) replaces the repo root with nothing (`/home/runner/work/r/r/src/A.cs` → `src/A.cs`) and the user's home directory with `~`, with either separator. |
+| Paths | No runner path (`/home/runner/work/…`) is written anywhere. Every path field (`results[].path`, `diagnostics[].file`, locations) is repo-relative; a file outside the repo root is written by file name only. XPD012's `<base-sha>:.xping.yml` form is kept. In diagnostic messages, the builder (§12) replaces the repo root with nothing (`/home/runner/work/r/r/src/A.cs` → `src/A.cs`) and the user's home directory with `~`, with either separator. Only a whole directory is replaced (`/work/r` in `/work/r2` is left alone), case-insensitively; a bare repo root not followed by a separator becomes `.`. |
 | Untrusted text | Text quoted from PR text or source is already a code span built by `FindingText` (Spec 004 §4.3). The writer doesn't escape beyond JSON; reporters escape for their own medium. |
 
 ## 3. Document
@@ -151,8 +151,10 @@ C# types Spec 019 returns, defined here in `Xping.Core/Results`:
 
 ```csharp
 public sealed record ResolvedFinding(Finding Finding, PolicyLevel Level, ReportedSuppression? Suppression);
-public sealed record PolicySummary(Authorship Authorship, AppliedPolicy Applied, IReadOnlyList<PolicySignal> Signals);
+public sealed record PolicySummary(Authorship? Authorship, AppliedPolicy? Applied, IReadOnlyList<PolicySignal> Signals);
 ```
+
+`Authorship` and `Applied` are null only when read from a file with an unknown value (§9).
 
 `Level` is never `Off` (019 drops those). `Suppression` non-null means the finding goes to `suppressed[]`.
 
@@ -302,7 +304,10 @@ public static class CheckResults
 - `Build` takes descriptors from `RuleCatalog` (an unknown rule ID is a bug: it throws), sorts (§8), and sets `Outcome` and `ExitCode` (§6). `Error` requires at least one `error` diagnostic and an exit code of 2 or 70.
 - `MessageScrubber(string? repoRoot, string? homeDirectory, SecretScrubber secrets)` applies `secrets` and then §2's path rule to diagnostic messages, and the path rule to `diagnostics[].file` and `results[].path`. Pure: the CLI passes in the two directories and a snapshot of the known secrets. Both builders run every diagnostic through it, so no caller can skip it, and the same inputs give the same bytes (§8) whatever else the process registered.
 - `SecretScrubber` in `Xping.Core/Diagnostics`: immutable, built from a set of known secret values, `Scrub(string)` replaces them and the built-in patterns with `<secret>`. It holds the one pattern list in the repo. Phase 1 moves today's `Redaction` patterns into it; `Redaction` stays in `Xping.Cli/Hosting` as the process-wide registry (`AddSecret`), delegates matching to `SecretScrubber`, and gives the builders a snapshot (`Redaction.Snapshot()`). Its placeholder changes from `[redacted]` to `<secret>`, Spec 006's. Phase 2, after Spec 006 is in `main`, moves 006's `SecretRedaction` patterns (§5.3) into `SecretScrubber` and deletes `SecretRedaction`; `FailureExcerpt` uses `SecretScrubber` with no known secrets, so history excerpts are unchanged. Phase 2 updates Spec 006's code-changes row in the same PR.
-- Nullable `Category`, `Confidence`, `Subject`, `Mode` happen only on read (§9); `Build` always sets them.
+- Nullable `Category`, `Confidence`, `Subject`, `Mode`, `ReportedEvidence.Source`, `ReportedSuppression.Source`, `PolicySummary.Authorship` and `Applied` happen only on read (§9); `Build` always sets them.
+- `ReportedSubject` is `ReportedTestSubject(Key, Origin, Name, Fingerprint?, CaseId?, PreviousName?)` or `ReportedFileSubject(Path)` (path checked like `FileSubject`). `ReportedEvidence(Kind, Source?, Data, Text)` keeps `Data` in ordinal key order. The records compare their lists element by element, so a round trip can be checked with `Equals`.
+- `DiagnosticOrder.Comparer` is §8's diagnostic order. `Build` and `Error` sort diagnostics with it and result files by path; the writer applies both orders again, so a hand-built result writes the same bytes.
+- `CheckOutcomes.ExitCode(outcome, errorCode = null)` takes `errorCode` only for `error`, and only 2 or 70.
 - `CheckResultSchema.Current = "1.0"`; a test keeps it equal to the schema's `const`, as `SessionSchema.Current`.
 
 `Xping.Reporters`: `IReporter`, `ReportFormat`, `Json/CheckResultJson` (`Write`, `ForComparison`), `Json/CheckResultReader`, `Json/CheckResultReadOptions`.
@@ -336,11 +341,11 @@ public static class CheckResults
 
 `Xping.Reporters.Tests/Json`:
 
-- `EachGoldenIsWrittenByteForByte` (theory over §15's samples except `future-*`, built in C# in `CheckResultSamples`) / `EveryEnumValueIsInAGolden` / `EveryRunEventRoundTrips` (each `inputs.event` value, model → JSON → model)
+- `EachGoldenIsWrittenByteForByte` (theory over §15's samples except `future-*`, built in C# in `CheckResultSamples`) / `EveryEnumValueIsInAGolden` / `EveryRunEventIsWrittenCamelCase` (phase 1, each `inputs.event` value) / `EveryRunEventRoundTrips` (phase 2, each value model → JSON → model)
 - `EveryGoldenMatchesTheSchema` / `WhatTheWriterWritesMatchesTheSchema` / `TheFutureFixturesAreNotSchemaValid`
-- `ARoundTripIsLossless` (`full.json`: model → JSON → model equal)
-- `DoublesKeepTheirTypeAcrossARoundTrip` (`8.0`, `0.061`, `1E-7`, a list of doubles) / `IntegersStayIntegers`
-- `AbsentValuesAreNotWritten` / `EmptyArraysAreWritten` / `OutputIsTheSameOnEveryOs` (LF, no BOM, final newline)
+- `ARoundTripIsLossless` (phase 2, `full.json`: model → JSON → model equal)
+- `DoublesAreWrittenWithAFractionOrExponent` / `AListOfDoublesKeepsTheFractions` (phase 1: `8.0`, `0.061`, `1E-07`) / `DoublesKeepTheirTypeAcrossARoundTrip` (phase 2, the same values read back) / `IntegersStayIntegers`
+- `AbsentValuesAreNotWritten` / `EmptyArraysAreWritten` / `OutputIsTheSameOnEveryOs` (LF, no BOM, final newline) / `RunsOfHashesAreEscaped` / `ALoneHashIsKept`
 - `ForComparisonDropsOnlyTimingAndVersion`
 - `NoSensitiveDataIsInTheSchema`: the check-result schema has no `failure`, `stackTrace` or `runner` property at any depth, and no property marked `x-xping-sensitive`. Compared by the parent object's name, not the bare property name, since `message` and `name` are legitimate here (a finding's message is not `failure.message`).
 - Reader:
@@ -376,11 +381,11 @@ Golden files, each written byte-for-byte by the writer, except the two `future-*
 | `error-config.json` | `outcome: error`, exit 2, two XPD009 diagnostics with line and column (`file` is `.xping.yml`, repo-relative), no `policy`. |
 | `no-history.json` | A human PR with no history ref: `authorship: human`, `applied: base`, `history.state: missing`, one XP008 `info`. Outcome `pass`. |
 | `batch.json` | `mode: batch` (Spec 027): no provider fields, `inputs.base` and `inputs.head` with `ref`, `inputs.changes`, `results: []`, no `history`, one XPD029 ("No test results: skipped XP005."). Outcome `pass`, exit 0. |
-| `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
+| `full.json` | Every property at least once, and every value of the enums that repeat within one document: every evidence `source`, `results[].state`, finding `level`, `category`, `ceiling`, `confidence`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`. Also a file subject, a base location with `headPath`, a `ceiling`, a `discriminator`, a config suppression with `path`. Single-valued enums take `ci`, `block`, `authorship: unknown` and `history.state: unreadable`. |
 | `future-minor.json` | `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design. |
 | `future-major.json` | `schemaVersion: "2.0"`. |
 
-Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, `batch` `batch`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.event` is exempt: the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`), and `EveryRunEventRoundTrips` covers all seven values.
+Across the goldens, every value of the single-valued enums appears once: `mode` (problem 3 `local`, `batch` `batch`, the rest `ci`), `outcome` (`warn`, `block`, `pass`, `error`), `authorship` and `applied` (problem 2, `no-history`, `full`), `history.state` (problem 1 `available`, `no-history` `missing`, `full` `unreadable`). `EveryEnumValueIsInAGolden` checks it against the schema. `inputs.provider` takes `gitHub` (problems 1 and 2, `full`), `gitLab` (`no-history`) and `azureDevOps` (`error-config`). Two are exempt: `inputs.event`, where the goldens use `pullRequest` (problems 1 and 2, `no-history`, `error-config`) and `mergeQueue` (`full`) and `EveryRunEventIsWrittenCamelCase` covers all seven values; and `exitCode` 70, which only an internal error writes (phase 3's CLI tests).
 
 `samples/README.md` gets these rows.
 
@@ -390,7 +395,7 @@ Across the goldens, every value of the single-valued enums appears once: `mode` 
 |---|---|
 | `schema/check-result.schema.json`, `schema/README.md` | New schema (JSON Schema 2020-12, `additionalProperties: false` on every object, a `description` on every property); README row, and the baseline, `x-xping-version` and "what the schemas are for" rules of §10. |
 | `schema/session.schema.json`, `config.schema.json`, `history.schema.json` | Top-level `x-xping-version: "1.0"` (§10). No other change. `history.schema.json` is the one Spec 006 rewrote, so phase 2 starts after 006 is in `main`. |
-| `Xping.Core/Results` | New: §12 model, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`, `MessageScrubber`. |
+| `Xping.Core/Results` | New: §12 model, `ReportedSubject`, `ReportedEvidence`, `ResolvedFinding`, `PolicySummary`, `PolicySignal`, `Authorship`, `AppliedPolicy`, `ReportedSuppression`, `SuppressionSource`, `CheckInputs` and its parts, `CheckTiming`, `StageTiming`, `CheckOutcome`, `CheckOutcomes`, `CheckMode`, `ProducerInfo`, `CheckResults`, `CheckResultSchema`, `MessageScrubber`, `DiagnosticOrder`. |
 | `Xping.Core/Runs` | New: `RunEvent` (§3.2), shared with Spec 008. |
 | `Xping.Core/Diagnostics/SecretScrubber.cs`, `Xping.Cli/Hosting/Redaction.cs` | `SecretScrubber` new, with today's `Redaction` patterns (phase 1) and Spec 006's `SecretRedaction` patterns (phase 2). `Redaction` keeps the registry and delegates (§12). |
 | `Xping.History/Projection/SecretRedaction.cs`, Spec 006 §16 | Phase 2: deleted; `FailureExcerpt` uses `SecretScrubber`. |
@@ -399,7 +404,7 @@ Across the goldens, every value of the single-valued enums appears once: `mode` 
 | `Xping.Cli/Commands/CheckCommand.cs`, `RepoConfig.cs` | `--format` bound to `ReportFormat`. On a config error, a workspace failure or an exception in the action, write the error result (§7) with `--format json`. The workspace failure becomes XPD017. The `NotImplemented` path is unchanged (exit 69, no result). |
 | `tests/Xping.Cli.IntegrationTests` | `FakeReporter`. |
 | `tests/Xping.Cli.IntegrationTests/SchemaBaselines/` | Copies of all four `schema/*.json`. |
-| `samples/check-results/`, `samples/README.md` | §15. |
+| `samples/check-results/`, `samples/README.md`, `.gitattributes` | §15; the goldens kept LF on checkout. |
 
 No new exit codes. No new package: `JsonSchema.Net` is already used in tests.
 
@@ -427,6 +432,6 @@ Built on `feat/spec-007-check-result` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Model, schema and writer | `1-writer` | §2–§6, §8, §12 model and builders, `RunEvent`, `SecretScrubber` with `Redaction`'s patterns, `MessageScrubber`, `schema/check-result.schema.json` and README row, §15 samples except `future-*`, `samples/README.md`, all four codes XPD015–XPD018 with their doc rows (so phases 2 and 3 don't both edit them). | `Xping.Core.Tests/Results`; writer, golden, schema and round-trip tests in `Xping.Reporters.Tests/Json`. | — |
-| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, Spec 006's patterns into `SecretScrubber`, §10 compatibility test, `x-xping-version` on the other three schemas and baselines for all four, `schema/README.md` rules. | Reader tests; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1 (and Spec 006 in `main`) |
+| 1. Model, schema and writer | `1-writer` | §2–§6, §8, §12 model and builders, `RunEvent`, `SecretScrubber` with `Redaction`'s patterns, `MessageScrubber`, `schema/check-result.schema.json` and README row, §15 samples except `future-*`, `samples/README.md`, all four codes XPD015–XPD018 with their doc rows (so phases 2 and 3 don't both edit them). | `Xping.Core.Tests/Results`; writer, golden and schema tests in `Xping.Reporters.Tests/Json`. The round-trip tests need the reader and are phase 2's. | — |
+| 2. Reader and compatibility | `2-reader` | §9 reader, `future-minor.json` and `future-major.json`, Spec 006's patterns into `SecretScrubber`, §10 compatibility test, `x-xping-version` on the other three schemas and baselines for all four, `schema/README.md` rules. | Reader tests; `ARoundTripIsLossless`, `EveryRunEventRoundTrips`, `DoublesKeepTheirTypeAcrossARoundTrip`; `SchemaCompatibilityTests`; `TheFutureFixturesAreNotSchemaValid`. | 1 (and Spec 006 in `main`) |
 | 3. Reporter contract and CLI | `3-cli` | §7, §11: `IReporter`, `ReportFormat` trimmed, `FakeReporter`, `--format` binding, error results from `check`. | `Xping.Cli.IntegrationTests` tests from §14 except `SchemaCompatibilityTests`. | 1 |

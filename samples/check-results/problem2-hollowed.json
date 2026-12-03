@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "ci",
+  "outcome": "block",
+  "exitCode": 1,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/billing",
+    "event": "pullRequest",
+    "run": {
+      "id": "11223399001",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 73,
+      "baseBranch": "main",
+      "headBranch": "agent/fee-calculator-refactor"
+    },
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+      "ref": "refs/pull/73/merge"
+    },
+    "changes": {
+      "files": 3,
+      "testFiles": 1
+    },
+    "results": [
+      {
+        "path": "artifacts/test-results/billing.trx",
+        "format": "trx",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 186
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "refs/heads/xping/history",
+      "runs": 380
+    }
+  },
+  "policy": {
+    "authorship": "agent",
+    "applied": "agent",
+    "signals": [
+      {
+        "kind": "coAuthoredBy",
+        "text": "`Co-authored-by: Claude` in 3 commits."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "xf_01bdf7354cab0c9e",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "block",
+      "message": "Assertion on `breakdown.Tax` removed; nothing else checks it.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 43
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "level": "exact",
+            "oldLine": 19,
+            "root": "breakdown.Tax",
+            "text": "Assert.Equal(8.93m, breakdown.Tax)"
+          },
+          "text": "`Assert.Equal(8.93m, breakdown.Tax)` removed."
+        }
+      ],
+      "confidence": "high",
+      "discriminator": "breakdown.Tax"
+    },
+    {
+      "id": "xf_fdf6952af51ee73a",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "block",
+      "message": "Assertion on `breakdown.Total` removed; nothing else checks it.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 46
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "level": "exact",
+            "oldLine": 20,
+            "root": "breakdown.Total",
+            "text": "Assert.Equal(51.43m, breakdown.Total)"
+          },
+          "text": "`Assert.Equal(51.43m, breakdown.Total)` removed."
+        }
+      ],
+      "confidence": "high",
+      "discriminator": "breakdown.Total"
+    },
+    {
+      "id": "xf_31f4bae8560c19cc",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test skipped as flaky, but it never failed in 380 runs on `main`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 21,
+            "endColumn": 26
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testSkipped",
+          "source": "diff",
+          "data": {
+            "how": "skipAttribute",
+            "newLine": 21,
+            "text": "[Fact(Skip = \"flaky\")]"
+          },
+          "text": "Skipped with `[Fact(Skip = \"flaky\")]`."
+        },
+        {
+          "kind": "flakinessClaim",
+          "source": "diff",
+          "data": {
+            "claim": "flaky",
+            "where": "skipReason"
+          },
+          "text": "The skip reason says the test is flaky: `flaky`."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "finalFailures": 0,
+            "firstAttemptFailures": 0,
+            "flakyRuns": 0,
+            "rate": 0.0,
+            "rateHigh": 0.0097,
+            "rateLow": 0.0,
+            "runs": 380,
+            "runsSinceLastFailure": 380
+          },
+          "text": "0 failures in 380 runs on `main`."
+        },
+        {
+          "kind": "flakinessVerdict",
+          "source": "verdict",
+          "data": {
+            "verdict": "notFlaky"
+          },
+          "text": "Not flaky: no failure in 380 runs on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "high",
+        "runs": 380
+      }
+    },
+    {
+      "id": "xf_05c584e5796f5ef0",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "block",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 52
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 12,
+            "oldLine": 12,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `new Mock<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 18,
+            "returns": "42.5",
+            "root": "fee",
+            "setupLine": 13,
+            "text": "Assert.Equal(42.50m, fee)"
+          },
+          "text": "`Assert.Equal(42.50m, fee)` checks `fee`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [
+    {
+      "id": "xf_f44df76f5d0a94d9",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "block",
+      "message": "Assertion on `breakdown.Currency` removed; nothing else checks it.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 48
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "level": "exact",
+            "oldLine": 21,
+            "root": "breakdown.Currency",
+            "text": "Assert.Equal(\"EUR\", breakdown.Currency)"
+          },
+          "text": "`Assert.Equal(\"EUR\", breakdown.Currency)` removed."
+        }
+      ],
+      "confidence": "high",
+      "discriminator": "breakdown.Currency",
+      "suppression": {
+        "source": "inline",
+        "rules": [
+          "XP001"
+        ],
+        "reason": "Currency is checked by CurrencyTests.",
+        "file": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+        "line": 16,
+        "addedInChange": true
+      }
+    }
+  ],
+  "diagnostics": [],
+  "timing": {
+    "startedAt": "2026-11-30T10:02:41.007Z",
+    "durationMs": 7310,
+    "stages": [
+      {
+        "name": "startup",
+        "durationMs": 919
+      },
+      {
+        "name": "provider",
+        "durationMs": 913
+      },
+      {
+        "name": "git",
+        "durationMs": 913
+      },
+      {
+        "name": "analysis",
+        "durationMs": 913
+      },
+      {
+        "name": "import",
+        "durationMs": 913
+      },
+      {
+        "name": "history",
+        "durationMs": 913
+      },
+      {
+        "name": "rules",
+        "durationMs": 913
+      },
+      {
+        "name": "policy",
+        "durationMs": 913
+      }
+    ]
+  }
+}

@@ -72,8 +72,8 @@ public sealed class VerboseLoggerProviderTests : IDisposable
             new InvalidOperationException("refresh_token=abc failed"), "sent code={Code}", "xyz");
 
         string written = _error.ToString();
-        Assert.Contains("sent code=[redacted]", written, StringComparison.Ordinal);
-        Assert.Contains("refresh_token=[redacted] failed", written, StringComparison.Ordinal);
+        Assert.Contains("sent code=<secret>", written, StringComparison.Ordinal);
+        Assert.Contains("refresh_token=<secret> failed", written, StringComparison.Ordinal);
         Assert.DoesNotContain("xyz", written, StringComparison.Ordinal);
         Assert.DoesNotContain("abc", written, StringComparison.Ordinal);
     }
