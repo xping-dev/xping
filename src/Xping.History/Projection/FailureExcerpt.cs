@@ -26,7 +26,7 @@ public static class FailureExcerpt
             return null;
 
         // Redaction runs on the raw text: normalization would rewrite the shapes the patterns look for.
-        string text = MessageNormaliser.Normalise(SecretScrubber.PatternsOnly.Scrub(message));
+        string text = MessageNormaliser.Normalise(SecretScrubber.FailureExcerpts.Scrub(message));
         if (text.Length == 0)
             return null;
 

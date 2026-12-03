@@ -28,12 +28,18 @@ public sealed partial class SecretScrubber
 
     // Longest first: a shorter secret inside a longer one would otherwise leave the rest behind.
     private readonly ImmutableArray<string> _secrets;
+    private readonly bool _longRuns;
 
     /// <summary>Creates a scrubber for <paramref name="secrets"/> and the built-in patterns.</summary>
     /// <param name="secrets">Known secret values. Values shorter than <see cref="MinimumSecretLength"/> are ignored.</param>
-    public SecretScrubber(IEnumerable<string> secrets)
+    /// <param name="longRuns">
+    /// Whether to also replace long base64-like runs. Only for failure excerpts: in a diagnostic or
+    /// on stderr the same row would hide runner paths and commit SHAs, which the reader needs.
+    /// </param>
+    public SecretScrubber(IEnumerable<string> secrets, bool longRuns = false)
     {
         ArgumentNullException.ThrowIfNull(secrets);
+        _longRuns = longRuns;
         _secrets =
         [
             .. secrets
@@ -46,6 +52,12 @@ public sealed partial class SecretScrubber
 
     /// <summary>A scrubber with no known secrets: the built-in patterns only.</summary>
     public static SecretScrubber PatternsOnly { get; } = new([]);
+
+    /// <summary>
+    /// The scrubber for history failure excerpts (Spec 006 §5.3): no known secrets, and every
+    /// pattern including long base64-like runs.
+    /// </summary>
+    public static SecretScrubber FailureExcerpts { get; } = new([], longRuns: true);
 
     /// <summary>The known secret values, longest first.</summary>
     public IReadOnlyList<string> Secrets => _secrets;
@@ -81,7 +93,8 @@ public sealed partial class SecretScrubber
         text = Jwt().Replace(text, Placeholder);
         text = LooseJwt().Replace(text, Placeholder);
         text = SlackToken().Replace(text, Placeholder);
-        text = LongBase64().Replace(text, Placeholder);
+        if (_longRuns)
+            text = LongBase64().Replace(text, Placeholder);
 
         return text;
     }

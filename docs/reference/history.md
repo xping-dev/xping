@@ -58,7 +58,7 @@ Redaction is best effort. It can't know your CI's own masked values, which is wh
 | `\bxox[abprs]-[A-Za-z0-9-]{10,}` | Slack tokens |
 | `[A-Za-z0-9+/_-]{40,}={0,2}` | Long base64-like runs (Azure keys, SAS signatures) |
 
-The list is fixed in code (`Xping.Core.Diagnostics.SecretScrubber`), the same list that scrubs diagnostics in a check result and Xping's own error output. New patterns may be added in a minor release.
+The list is fixed in code (`Xping.Core.Diagnostics.SecretScrubber`), the same list that scrubs diagnostics in a check result and Xping's own error output, except the long-run row: there it would hide runner paths and commit SHAs, so it applies to excerpts only. New patterns may be added in a minor release.
 
 ## Size
 

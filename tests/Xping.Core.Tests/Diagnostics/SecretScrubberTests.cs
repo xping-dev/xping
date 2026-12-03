@@ -33,5 +33,13 @@ public sealed class SecretScrubberTests
         Assert.Equal(expected, SecretScrubber.PatternsOnly.Scrub(text));
 
     [Fact]
+    public void ALongRunIsASecretOnlyInAFailureExcerpt()
+    {
+        string key = new('A', 44);
+        Assert.Equal(key, SecretScrubber.PatternsOnly.Scrub(key));
+        Assert.Equal(SecretScrubber.Placeholder, SecretScrubber.FailureExcerpts.Scrub(key));
+    }
+
+    [Fact]
     public void NullScrubsToEmpty() => Assert.Equal(string.Empty, SecretScrubber.PatternsOnly.Scrub(null));
 }

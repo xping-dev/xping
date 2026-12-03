@@ -42,7 +42,7 @@ public sealed class FailureExcerptTests
     {
         string message = "Request failed: " + input + " (end)";
 
-        string redacted = SecretScrubber.PatternsOnly.Scrub(message);
+        string redacted = SecretScrubber.FailureExcerpts.Scrub(message);
         string excerpt = FailureExcerpt.Of(message)!;
 
         Assert.Contains(SecretScrubber.Placeholder, redacted, StringComparison.Ordinal);
@@ -54,8 +54,8 @@ public sealed class FailureExcerptTests
     [Fact]
     public void KeyValueRedactionKeepsTheKey()
     {
-        Assert.Equal("DB_PASSWORD=<secret>; next", SecretScrubber.PatternsOnly.Scrub("DB_PASSWORD=hunter2; next"));
-        Assert.Equal("signature=fine", SecretScrubber.PatternsOnly.Scrub("signature=fine"));
+        Assert.Equal("DB_PASSWORD=<secret>; next", SecretScrubber.FailureExcerpts.Scrub("DB_PASSWORD=hunter2; next"));
+        Assert.Equal("signature=fine", SecretScrubber.FailureExcerpts.Scrub("signature=fine"));
     }
 
     // A key prefix loop in front of the keyword backtracks quadratically over a long word run:
@@ -65,7 +65,7 @@ public sealed class FailureExcerptTests
     {
         string message = "payload " + new string('a', 500_000) + " then db_connection_PASSWORD=hunter2 end";
 
-        string redacted = await Task.Run(() => SecretScrubber.PatternsOnly.Scrub(message), TestContext.Current.CancellationToken);
+        string redacted = await Task.Run(() => SecretScrubber.FailureExcerpts.Scrub(message), TestContext.Current.CancellationToken);
         string? excerpt = await Task.Run(() => FailureExcerpt.Of(message), TestContext.Current.CancellationToken);
 
         // The long run is a base64-like secret.

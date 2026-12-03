@@ -366,7 +366,7 @@ public static partial class CheckResultReader
             if (suppressed)
             {
                 suppression = Object(finding, "suppression", where + ".suppression") is { } element
-                    ? ReadSuppression(element)
+                    ? ReadSuppression(element, where + ".suppression")
                     : null;
                 if (suppression is null)
                     return Skipped<ReportedFinding>(where, "a suppressed finding without a usable suppression");
@@ -503,7 +503,7 @@ public static partial class CheckResultReader
             return new HistoryConfidence(level, runs);
         }
 
-        private static ReportedSuppression? ReadSuppression(JsonElement suppression)
+        private ReportedSuppression? ReadSuppression(JsonElement suppression, string where)
         {
             if (String(suppression, "reason") is not { } reason
                 || String(suppression, "file") is not { } file
@@ -528,11 +528,9 @@ public static partial class CheckResultReader
                 reason,
                 file,
                 line,
-                String(suppression, "test"),
-                String(suppression, "path"),
-                TryGet(suppression, "addedInChange", out JsonElement added) && added.ValueKind is JsonValueKind.True or JsonValueKind.False
-                    ? added.GetBoolean()
-                    : null);
+                OptionalString(suppression, "test", where + ".test"),
+                OptionalString(suppression, "path", where + ".path"),
+                OptionalBoolean(suppression, "addedInChange", where + ".addedInChange"));
         }
 
         private Diagnostic? ReadDiagnostic(JsonElement diagnostic, string where)

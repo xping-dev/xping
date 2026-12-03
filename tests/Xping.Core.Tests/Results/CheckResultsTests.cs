@@ -219,6 +219,19 @@ public sealed class CheckResultsTests
         Assert.Equal(expected, result.Diagnostics.Single().Message);
     }
 
+    [Theory]
+    [InlineData("Can't read " + Root + "/src/Orders.Service.Tests/Integration/OrderCheckoutTests.cs.", "Can't read src/Orders.Service.Tests/Integration/OrderCheckoutTests.cs.")]
+    [InlineData("Base commit 0123456789abcdef0123456789abcdef01234567 not found.", "Base commit 0123456789abcdef0123456789abcdef01234567 not found.")]
+    [InlineData("Skipped history/runs/2026/0123456789abcdef0123456789abcdef01234567.json.", "Skipped history/runs/2026/0123456789abcdef0123456789abcdef01234567.json.")]
+    public void LongPathsAndCommitShasAreNotSecrets(string message, string expected)
+    {
+        Diagnostic diagnostic = DiagnosticCodes.Create(DiagnosticCodes.InternalError, message);
+
+        CheckResult result = Error(ExitCodes.InternalError, [diagnostic], Scrubber(windows: false));
+
+        Assert.Equal(expected, result.Diagnostics.Single().Message);
+    }
+
     [Fact]
     public void SecretsAreRemovedFromMessages()
     {

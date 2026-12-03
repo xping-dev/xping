@@ -481,6 +481,27 @@ public sealed class CheckResultReaderTests
         AssertSkipped(diagnostics, "suppressed[0]");
     }
 
+    [Theory]
+    [InlineData("test")]
+    [InlineData("path")]
+    [InlineData("addedInChange")]
+    public void AWrongTypedOptionalSuppressionValueIsDropped(string field)
+    {
+        JsonNode document = Golden("full");
+        document["suppressed"]![0]!["suppression"]![field] = field == "addedInChange" ? "yes" : 42;
+
+        (CheckResult? result, IReadOnlyList<Diagnostic> diagnostics) = Read(document);
+
+        ReportedSuppression suppression = result!.Suppressed[0].Suppression!;
+        Assert.Null(field switch
+        {
+            "test" => (object?)suppression.Test,
+            "path" => suppression.Path,
+            _ => suppression.AddedInChange,
+        });
+        AssertSkipped(diagnostics, $"suppressed[0].suppression.{field}");
+    }
+
     public static TheoryData<string> HostileCases() =>
         ["span", "spanZero", "headPathOnHead", "headPathAbsolute", "headPathSame", "fileSubject", "runs", "ceiling"];
 
