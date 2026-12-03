@@ -32,9 +32,11 @@ public static class CSharpTestDiscovery
         if (parsed.HasErrors)
         {
             // A recovered tree can put a method in the wrong class; its class names still block
-            // a lookup that would otherwise look unique (§7.3).
+            // a lookup that would otherwise look unique, and its global alias names still stop
+            // one before the using namespaces (§7.3).
             Walk blockers = new(path, parsed.First, nunitSignal: false, blocker: true, cancellationToken);
-            return new FileDiscovery(path, parsed: false, [], [], blockers.Classes, [], []);
+            return new FileDiscovery(
+                path, parsed: false, [], [], blockers.Classes, [], [.. blockers.GlobalAliases.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
         }
 
         bool nunit = parsed.Trees.Any(t => HasNUnitSignal(t, cancellationToken));

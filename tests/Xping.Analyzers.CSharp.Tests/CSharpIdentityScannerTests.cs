@@ -95,6 +95,18 @@ public sealed class CSharpIdentityScannerTests
     }
 
     [Fact]
+    public void AGlobalAliasInAnUnparsedFileStillStopsTheLookup()
+    {
+        IdentityScan scan = Scan(
+            ("GlobalUsings.cs", "global using LegacyBase = Acme.Packaged.LegacyBase;\nclass Broken {"),
+            ("Usings.cs", "global using Acme.Legacy;"),
+            ("Legacy.cs", "namespace Acme.Legacy { public abstract class LegacyBase { [Fact] public void Old() { } } }"),
+            ("CartTests.cs", "namespace Shop.Tests { public class ByGlobalAlias : LegacyBase { } }"));
+
+        Assert.Empty(scan.Entries);
+    }
+
+    [Fact]
     public void ANearerStepBeatsAGlobalUsing()
     {
         IdentityScan scan = Scan(

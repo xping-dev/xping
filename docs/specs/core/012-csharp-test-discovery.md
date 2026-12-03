@@ -142,7 +142,7 @@ A qualified name (`Shared.TestBase`) is resolved the same way, with its first se
 
 A candidate must be in scope: one `TestBase` in the whole repo is still not taken when its namespace isn't visible from the deriving file, because the real base may be a same-named class in a package. Cycles stop the walk.
 
-**Files that couldn't be read still count as candidates.** A file with syntax errors (§3.1) contributes the full names of the classes its first tree declares, as blockers: they can make a step ambiguous but are never a base. Otherwise a parse error in one of two same-named bases would make the other look unique. Skipped files (§9.2) have no text and contribute nothing (§15).
+**Files that couldn't be read still count as candidates.** A file with syntax errors (§3.1) contributes the full names of the classes its first tree declares, as blockers: they can make a step ambiguous but are never a base. Its first tree's `global using` alias names are kept too: such an alias still binds its name at step 3, so the base is not followed. Its `global using` namespaces are not: they could only add candidates. Otherwise a parse error in one of two same-named bases would make the other look unique. Skipped files (§9.2) have no text and contribute nothing (§15).
 
 ## 8. Facts (`CSharpTestAnalyzer`)
 
