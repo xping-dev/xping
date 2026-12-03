@@ -131,6 +131,12 @@ public static class DiagnosticCodes
     public const string FingerprintNotLiteral = "XPD026";
 
     /// <summary>
+    /// The identity scan skipped test files or couldn't parse them (Spec 012 §9.6). One per scan,
+    /// with counts and up to five paths per reason. Their tests stay FQN-keyed.
+    /// </summary>
+    public const string IdentityScanIncomplete = "XPD027";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -151,7 +157,7 @@ public static class DiagnosticCodes
             or ProviderContextIncomplete or ProviderLookupFailed
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
             or FingerprintNotLiteral => DiagnosticSeverity.Warning,
-        TestsWithoutFingerprint => DiagnosticSeverity.Info,
+        TestsWithoutFingerprint or IdentityScanIncomplete => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

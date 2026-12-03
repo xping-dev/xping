@@ -32,9 +32,11 @@ public static class CSharpTestDiscovery
         if (parsed.HasErrors)
         {
             // A recovered tree can put a method in the wrong class; its class names still block
-            // a lookup that would otherwise look unique (§7.3).
+            // a lookup that would otherwise look unique, and its global alias names still stop
+            // one before the using namespaces (§7.3).
             Walk blockers = new(path, parsed.First, nunitSignal: false, blocker: true, cancellationToken);
-            return new FileDiscovery(path, parsed: false, [], [], blockers.Classes);
+            return new FileDiscovery(
+                path, parsed: false, [], [], blockers.Classes, [], [.. blockers.GlobalAliases.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
         }
 
         bool nunit = parsed.Trees.Any(t => HasNUnitSignal(t, cancellationToken));
@@ -45,6 +47,8 @@ public static class CSharpTestDiscovery
         Dictionary<int, HashSet<string>> methodNames = [];
         Dictionary<int, HashSet<string>> attributes = [];
         Dictionary<int, PendingTest> tests = [];
+        SortedDictionary<string, TypeName> globalUsings = new(StringComparer.Ordinal);
+        SortedSet<string> globalAliases = new(StringComparer.Ordinal);
         foreach (SyntaxTree tree in parsed.Trees)
         {
             Walk walk = new(path, tree, nunit, blocker: false, cancellationToken);
@@ -58,6 +62,11 @@ public static class CSharpTestDiscovery
 
             foreach (PendingTest test in walk.Tests)
                 tests.TryAdd(test.Position, test);
+
+            foreach (TypeName name in walk.GlobalUsings)
+                globalUsings.TryAdd(name.Key, name);
+
+            globalAliases.UnionWith(walk.GlobalAliases);
         }
 
         Dictionary<int, ClassModel> merged = classes.ToDictionary(
@@ -74,7 +83,9 @@ public static class CSharpTestDiscovery
             parsed: true,
             found,
             [.. found.SelectMany(t => Diagnostics(path, t))],
-            [.. merged.Values.OrderBy(c => c.Position)]);
+            [.. merged.Values.OrderBy(c => c.Position)],
+            [.. globalUsings.Values],
+            [.. globalAliases]);
     }
 
     private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)
@@ -177,8 +188,25 @@ public static class CSharpTestDiscovery
             _blocker = blocker;
             CompilationUnitSyntax root = (CompilationUnitSyntax)tree.GetRoot(cancellationToken);
             _fileUsings = Usings(root.Usings);
+            GlobalUsings = [.. root.Usings
+                .Where(u => u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword)
+                    && u.Alias is null
+                    && !u.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+                .Select(u => u.NamespaceOrType is { } target ? TypeName.From(target) : null)
+                .OfType<TypeName>()];
+            GlobalAliases = [.. root.Usings
+                .Where(u => u.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword) && u.Alias is not null)
+                .Select(u => u.Alias!.Name.Identifier.ValueText)];
             Members(root.Members, [], [], [], cancellationToken);
         }
+
+        // §7.3 step 4: global using namespaces apply to every file of the project, so the scan
+        // collects them across files. Always global names: they are written at the top level.
+        public List<TypeName> GlobalUsings { get; }
+
+        // §7.3 step 3: a `global using` alias binds its name in every file of the project. Its
+        // target isn't followed, so only the name is kept: it stops the lookup.
+        public List<string> GlobalAliases { get; }
 
         public List<ClassModel> Classes { get; } = [];
 
@@ -508,13 +536,17 @@ public sealed class FileDiscovery
         bool parsed,
         IReadOnlyList<DiscoveredTest> tests,
         IReadOnlyList<Diagnostic> diagnostics,
-        IReadOnlyList<ClassModel> classes)
+        IReadOnlyList<ClassModel> classes,
+        IReadOnlyList<TypeName> globalUsings,
+        IReadOnlyList<string> globalAliases)
     {
         Path = path;
         Parsed = parsed;
         Tests = tests;
         Diagnostics = diagnostics;
         Classes = classes;
+        GlobalUsings = globalUsings;
+        GlobalAliases = globalAliases;
     }
 
     /// <summary>The file's path, as given.</summary>
@@ -537,6 +569,12 @@ public sealed class FileDiscovery
 
     // The file's class models (§7.1); blockers when it has syntax errors (§7.3).
     internal IReadOnlyList<ClassModel> Classes { get; }
+
+    // The namespaces of the file's `global using` directives in either tree (§7.3 step 4), by key.
+    internal IReadOnlyList<TypeName> GlobalUsings { get; }
+
+    // The names of the file's `global using` aliases in either tree (§7.3 step 3), ordinal.
+    internal IReadOnlyList<string> GlobalAliases { get; }
 }
 
 /// <summary>One test declaration (Spec 012 §4.1).</summary>
