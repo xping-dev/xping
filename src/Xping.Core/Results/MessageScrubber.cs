@@ -147,6 +147,14 @@ public sealed class MessageScrubber
             if (found < 0)
                 break;
 
+            // "/home/u" in "/backup/home/u" is inside another path: not a whole directory.
+            if (found > 0 && ContinuesPath(text[found - 1]))
+            {
+                builder.Append(text, start, found + 1 - start);
+                start = found + 1;
+                continue;
+            }
+
             int end = found + directory.Length;
             char? next = end < text.Length ? text[end] : null;
             builder.Append(text, start, found - start);
@@ -180,6 +188,10 @@ public sealed class MessageScrubber
             return index + 1 < text.Length && char.IsLetterOrDigit(text[index + 1]);
         return char.IsLetterOrDigit(c) || c is '-' or '_' or '~';
     }
+
+    // Whether a character before a match makes it part of a longer path or name.
+    private static bool ContinuesPath(char c) =>
+        char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '~' or '/' or '\\';
 
     private static IEnumerable<string> Forms(string path)
     {

@@ -180,6 +180,9 @@ public sealed class CheckResultsTests
     [InlineData(true, @"Cache in C:\Users\runner\.nuget.", @"Cache in ~\.nuget.")]
     [InlineData(false, "Other runner: /home/runner2/x.", "Other runner: /home/runner2/x.")]
     [InlineData(false, "Sibling: " + Root + "-old/x.", "Sibling: ~/work/orders/orders-old/x.")]
+    [InlineData(false, "Can't read /backup" + Home + "/notes.txt.", "Can't read /backup" + Home + "/notes.txt.")]
+    [InlineData(false, "Can't read /mnt" + Root + "/x.", "Can't read /mnt" + Root + "/x.")]
+    [InlineData(false, "Paths: '" + Root + "/a', (" + Home + "/b), x=" + Home + "/c", "Paths: 'a', (~/b), x=~/c")]
     public void RunnerPathsAreRemovedFromMessages(bool windows, string message, string expected)
     {
         MessageScrubber scrubber = Scrubber(windows);
