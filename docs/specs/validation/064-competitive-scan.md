@@ -98,7 +98,7 @@ A run where the tool posted no review or report is invalid: it is retried, never
 
 ### 5.1 Fixture repository
 
-Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself, which Spec 066 may reuse:
+Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself; Spec 066 copies its code and F1–F3 into a separate demo repository (Spec 066 §3), so this one stays frozen as the scan's evidence:
 
 - a new GitHub repository owned by the Owner (O3); synthetic code only, never customer or Xping product code. It is created **private** and made public (so T2 and T5 are free and the evidence is linkable) only after the vendor-terms check (§5.3 step 0);
 - .NET 10, xUnit, a small `OrderService` / `FeeCalculator` domain matching pre-spec §4, about 40 production and test files so a refactor PR has noise to hide in;
@@ -214,7 +214,7 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 
 | Question | Decision |
 |---|---|
-| Wait for Spec 066's demo repo? | No. It waits on rules 028–032; pre-spec §12 puts the scan second. A minimal fixture repo is built here; Spec 066 may reuse it. |
+| Wait for Spec 066's demo repo? | No. It waits on rules 028–032; pre-spec §12 puts the scan second. A minimal fixture repo is built here; Spec 066 copies its code and F1–F3 into its own repository and leaves this one frozen. |
 | Which worked examples? | Pre-spec §4's three as F1–F3, plus F4–F7 so XP009, XP010 and false positives are covered. |
 | One PR per signal, or Problem 2 as one PR? | One PR, as in §4. A 40-file refactor is where reviewers miss things; one-signal PRs would overstate LLM coverage. |
 | How to handle LLM randomness? | Three runs per PR and per row, graded "yes" only at 2 of 3. Deterministic tools run twice. |
@@ -241,4 +241,4 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 
 - **O1. Publish named results?** Recommended: yes, in `docs/research/` once the repository is public, after the vendor-terms check (§11). The alternative is to keep the note private (outside this repository) and publish only the "how we differ" table without grades.
 - **O2. Paid access.** Copilot code review needs a Copilot plan with premium requests; the scan assumes the Owner's existing plan. Self-hosted PR-Agent needs an LLM API key: 44 reviews cost a few dollars. Recommended: no new subscriptions, but allow that capped API spend; a tool needing a subscription is graded from docs only and marked so. Without the API spend, T3 runs as the hosted Qodo Merge free tier and its Q4 is graded from docs.
-- **O3. Fixture repository owner.** Recommended: the `xping-dev` organization, named so Spec 066 can rename and reuse it. The alternative, a personal account, keeps it away from the product's name while results are unpublished.
+- **O3. Fixture repository owner.** Recommended: the `xping-dev` organization. Spec 066 copies from it rather than renaming it, so the name only needs to suit the scan. The alternative, a personal account, keeps it away from the product's name while results are unpublished.
