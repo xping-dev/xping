@@ -46,11 +46,11 @@ Also measured, because earlier specs asked for it (§8.6): constructor-style moc
 | Step | Network | Runs where |
 |---|---|---|
 | Discovery and PR metadata (§4) | GitHub REST and search API, read-only token | Study machine |
-| Cloning | `git clone` of each frame repository, then `git fetch origin 'refs/pull/<n>/head'` per PR | Study machine |
+| Cloning | `git clone --bare` of each frame repository, then `git fetch origin '+refs/pull/<n>/head:refs/pull/<n>/head'` per PR (and the base SHA by name when no fetched ref reaches it) | Study machine |
 | Engine runs (§5) | **None** | A container with `--network none`, clones mounted read-only, no token in its environment |
 | Labelling, analysis | None | Study machine |
 
-- **Full clones**, made by the tooling itself (Spec 027 §5.1 refuses partial clones; §14 there: no `.git` from elsewhere). One bare clone per repository holds every frame PR's refs.
+- **Full clones**, made by the tooling itself (Spec 027 §5.1 refuses partial clones; §14 there: no `.git` from elsewhere). One bare clone per repository holds every frame PR's head under its own ref, so no fetch overwrites another and `gc` keeps them.
 - **Untrusted code is never built or run.** `analyze` only reads git objects (Spec 027 §14); no restore, build or test.
 - The token is a fine-grained token with no repository access beyond public read. Rate limits are honoured (search: under 30 requests a minute; REST: `Retry-After` and secondary limits respected; conditional requests).
 - The study repo is **private** until the publish step (§11).
@@ -72,6 +72,7 @@ Every catalog cell becomes discovery queries, sliced by creation month (and by w
 |---|---|
 | Bot login, other login | issue search `is:pr author:app/<login without [bot]>` or `author:<login>`, `language:C#`, `created:<slice>` |
 | Email | commit search `author-email:<email>` and `committer-email:<email>` in the window, then the commit's PRs (`/commits/{sha}/pulls`) |
+| Bot login as a commit identity (Spec 050 §4.2 rule 2) | the same commit searches for the bot's GitHub noreply address (`<app id>+<login>@users.noreply.github.com`, the id recorded in `catalog.json`) |
 | Marker line | issue search `is:pr "<marker>" in:body language:C#`, and commit search for the marker text, then the commit's PRs |
 | Branch prefix | not searchable; found through the other cells, and through each frame repository's PR list (§4.4) |
 | Co-author address | commit search for the address, then the commit's PRs |
@@ -80,7 +81,7 @@ Every catalog cell becomes discovery queries, sliced by creation month (and by w
 
 ### 4.3 Eligibility
 
-A repository is eligible when it is public, **not a fork** (a fork's PRs are mostly experiments on copied code), not a template, and has a license GitHub detects (any SPDX id; `NOASSERTION` and none are out, §10.2). Stars are recorded in bands: `<10`, `10–99`, `≥100`.
+A repository is eligible when it is a **.NET repository** (C# at least 10 % of the bytes GitHub's languages API reports: commit search has no language filter, so the email, marker and co-author cells find other languages too), public, **not a fork** (a fork's PRs are mostly experiments on copied code), not a template, and has a license GitHub detects (any SPDX id; `NOASSERTION` and none are out, §10.2). Stars are recorded in bands: `<10`, `10–99`, `≥100`.
 
 A PR is in the frame when:
 
@@ -126,14 +127,14 @@ Every draw is seeded and stratified as stated, with at most **3 items per reposi
 
 | Sample | Size | For |
 |---|---|---|
-| Gate sample, per rule XP001–XP004, XP010, `high` findings, split B | 120, or every finding when fewer | The gate (§8.1) |
-| The same, split A | 60 per rule, or all | Tuning context and engine bugs found early |
+| Gate sample, per rule XP001–XP004, XP010, `high` findings, split B | 150, or every finding when fewer | The gate (§8.1) |
+| The same, split A | 40 per rule, or all | Tuning context and engine bugs found early |
 | `medium` findings, per rule that has them (XP001–XP004, XP010) | 30, or all | Reported, no gate |
 | XP009 | 50, or all | Reported, no gate |
 | Top-up per assertion-table row, mocking library, XP010 pattern | each up to 10, or all | Per-row precision (§8.3) |
 | Wide-run findings with a ratio under 2 (split A) | up to 100 | Ratio tuning (§8.4) |
 
-Why 120: at a true precision of 0.87, a sample of 120 gives a 95 % Wilson interval of about ±0.06, and its lower bound clears the 0.80 bar (§8.1). At 0.85 it doesn't (lower bound ≈ 0.78): a rule must be clearly above the bar, not near it.
+Why 150: the Wilson lower bound reaches the 0.80 bar (§8.1) from 130 of 150 correct (0.867); with 120 items it takes 105 (0.875). The cluster bootstrap can ask a little more. At 0.85 observed a rule fails (lower bound ≈ 0.78): it must be clearly above the bar, not near it.
 
 ### 6.3 Candidates
 
@@ -147,13 +148,13 @@ From split A's `pairs.json`, stratified by Dice score band (`<0.6`, `0.6–0.7`,
 
 | Work | Items | Minutes each | Hours |
 |---|---|---|---|
-| Findings | ≤ 1 150 (most rules will have fewer than their caps) | 3 | ≤ 58 |
+| Findings | ≤ 1 550: gate B 750, A 200, `medium` 150, XP009 50, wide run 100, top-ups 150, a redrawn gate sample after a constant moves 150 (§8.4); most rules will have fewer than their caps | 3 | ≤ 78 |
 | Candidates | ≤ 475 | 1 | ≤ 8 |
 | Blind PRs | 450 | 8 | 60 |
-| Double labelling (20 %, §7.3) | | | ≈ 25 |
-| **Total labelling** | | | **≈ 150, split between two labellers** |
+| Double labelling (20 %, §7.3) | | | ≈ 30 |
+| **Total labelling** | | | **≈ 175, split between two labellers** |
 
-Plus about four days for the tooling, two for discovery and runs (mostly waiting), one for guidelines and the pilot, two for analysis and two for the write-up. Elapsed: about five weeks with two labellers part-time. The roadmap's gate window (weeks 5–7) is three; §15.
+Plus about four days for the tooling, two for discovery and runs (mostly waiting), one for guidelines and the pilot, two for analysis and two for the write-up. Elapsed: about six weeks with two labellers part-time. The roadmap's gate window (weeks 5–7) is three; §15.
 
 ## 7. Labelling
 
@@ -199,7 +200,7 @@ A static page in the study repo, served locally, reading item files and writing 
 
 - Precision of a sample = items with `correct: yes` and `worthReview: yes` ÷ items labelled. `unsure` counts as a miss. The same with `correct` alone is reported beside it, so "the engine misread" and "true but not worth it" stay apart.
 - **Interval**: Wilson 95 %, and a cluster bootstrap by repository (2 000 resamples, percentile). The lower of the two lower bounds is the one compared with a bar.
-- **Gate (per rule, `high` findings, split B sample)**: **lower bound ≥ 0.80** → the rule keeps its spec's default (`warn`). Below → its `DefaultLevel` becomes `info` (reported, never gating; `off` isn't allowed as a default, Spec 004 §3). Precision (the point estimate) under 0.5 → the rule is left out of `CheckRules.All` (Spec 018 §4), so it doesn't ship. Either holds until a fix and a re-measure on a fresh window (§8.4).
+- **Gate (per rule, `high` findings, split B sample)**: **lower bound ≥ 0.80** → the rule keeps its spec's default (`warn`). Below → its `DefaultLevel` becomes `info` (reported, never gating; `off` isn't allowed as a default, Spec 004 §3). Precision (the point estimate) under 0.5 → the rule is left out of `CheckRules.All` (Spec 018 §4), so it doesn't ship. Either holds until a fix and a re-measure on a fresh window (§8.4). A rule left out is re-measured with a study patch that adds it back to the list, as the wide run patches constants (§5).
 - **Too few to measure**: a rule with fewer than 20 `high` findings in split B uses both splits (it has nothing tuned on A, or its tuned constant didn't change, §8.4); with fewer than 20 overall it is `unmeasured`, ships at its spec's default, and the note says so (O3).
 - `medium` findings and XP009: precision with its interval, no bar. A `medium` tier with an upper bound under 0.5 becomes a backlog entry against its rule spec.
 
@@ -222,13 +223,13 @@ Four constants, each tuned on split A only and checked once on split B. A consta
 
 | Constant | Grid | Choice on A |
 |---|---|---|
-| `PairScore`, `Lead` (one-to-one; split and merge reuse them, Spec 017 §2) | `PairScore` 0.60–0.95 step 0.05; `Lead` 0–0.25 step 0.05 | Weighted by cell population (§6.3): the setting with the most pairs made among those whose wrong-pair share has an upper bound ≤ 5 %. Moves from (0.8, 0.1) only if it makes at least 10 % more true pairs. Containment is reported separately; a separate threshold is a backlog entry, not a change here (Spec 017 §15). |
+| `PairScore`, `Lead` (one-to-one; split and merge reuse them, Spec 017 §2) | `PairScore` 0.60–0.95 step 0.05; `Lead` 0–0.25 step 0.05 | Weighted by cell population (§6.3): among settings whose wrong-pair share has an upper bound ≤ 5 %, the one with the most true pairs. If (0.8, 0.1) qualifies, it moves only for at least 10 % more true pairs; if it doesn't, it moves to that setting whatever the gain. If none qualifies, the strictest grid point (0.95, 0.25) is taken and a backlog entry goes against Spec 017. Containment is reported separately; a separate threshold is a backlog entry, not a change here (Spec 017 §15). |
 | `LooserRatio` (XP001), `RaisedRatio` (XP002) | 1.25, 1.5, 2, 3, 5 | Lower from 2 to `r` only if wide-run findings with a ratio in `[r, 2)` have a precision lower bound ≥ 0.80. Raise to `r > 2` only if shipped findings with a ratio in `[2, r)` have precision under 0.6. |
 
 Then:
 
 1. If no constant moves, nothing was fitted: the gate (§8.1) uses split B, and rules short of data may add A.
-2. If one moves, a new build with the new values re-runs both splits. Split B's new or changed items (new pairs, new findings) are labelled, the candidate check runs (B's candidates whose outcome changed, plus 100 random B pairs: wrong-pair upper bound ≤ 5 %), and the gate uses B with the new build. If the check fails, the decided values stay and the gate uses the shipped run.
+2. If one moves, a new build with the new values re-runs both splits. The candidate check runs on B (B's candidates whose outcome changed, plus 100 random B pairs: wrong-pair upper bound ≤ 5 %). The B gate samples are **redrawn** from the new build's findings by §6.2's rules and seed; a drawn finding whose ID and evidence are unchanged keeps its label, the rest are labelled. The gate uses that sample. If the check fails, the decided values stay and the gate uses the shipped run.
 3. **B is used once.** An engine bug found while labelling A may be fixed and re-run. A fix prompted by B's labels spends B: the gate for that rule waits for a fresh sample from the next window (PRs created after the freeze date), drawn by the same rules.
 
 Constants that need history (`SlowRunnerFactor`, `FlakyRateFloor`, Spec 025's thresholds, XP005's 30-run bar) are out (§2, §16). The flakiness keywords are not tuned: `claimsFlaky` precision is reported, and a keyword under 0.6 becomes a backlog entry.
@@ -291,7 +292,7 @@ Per tuple: `id`, `files`, `testFiles`, `atFileCap`, stage times.
 
 ### 10.1 Personal data
 
-- **Kept only as long as needed.** Raw API responses (logins, names, emails) are read once to compute `group`, `agent` and `signals`, then deleted when the frame is frozen. The dataset never holds a login, name, email or profile link. Commit SHAs point at commits that carry author data on GitHub; that is GitHub's public record and is not copied.
+- **Kept only as long as needed.** Raw API responses (logins, names, emails) are read once to compute `group`, `agent` and `signals`, then deleted when the frame is frozen. Before deleting, the tooling keeps one file of SHA-256 hashes of every login, name and email they held (lower-cased), for §12's final check, and nothing else. The dataset holds no login, name, email or profile link, **except a repository's `owner/name`** (`repo`, `url`): reproduction needs it, and a personal account's login appears there only as part of a public repository's name, never tied to who wrote a PR. Commit SHAs point at commits that carry author data on GitHub; that is GitHub's public record and is not copied.
 - **No contact from the data.** No PR author, maintainer or organization is contacted, added to a list, or used as a lead because of the dataset. GitHub's Acceptable Use Policies allow research use of public information when publications are open access, and forbid using personal information collected this way for other purposes. The pre-spec's "leads" are readers of the write-up, never people found in the data.
 - **No naming and shaming.** The write-up reports aggregates. It names no repository, person or PR in text; examples are paraphrased or reduced (§10.2). Repositories appear only in the dataset files, which reproduction needs.
 - **Opt-out.** The dataset README says how a maintainer asks for their repository to be removed; it is removed from the next dataset version, within 30 days.
@@ -356,7 +357,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 ## 12. Acceptance criteria
 
 - The study repo holds `catalog.json`, the frozen guidelines tag, the four dataset files (§9) and the analysis code, and is public with the licences of §10.2.
-- The published files contain no login, name, email, PR title, description or source text (a script in the study repo checks `prs`, `labels` and `findings` against the frozen API responses' personal fields before the raw responses are deleted, and against the facts dumps' `text` values).
+- The published files contain no login, name, email, PR title, description or source text (a script in the study repo hashes every word of `prs`, `labels`, `findings` and `sizes`, except `repo` and `url`, and compares them with §10.1's hash file; it also checks them against the facts dumps' `text` values).
 - Labeller agreement meets §7.3's targets, or the note says which kind missed it and what was done.
 - `docs/research/dataset-study.md` follows §11.1: every rule of §2 has a gate result or a reason it has none, every changed constant cites its A evidence and B check, and the first line states kill criterion 1.
 - §11.2's follow-up changes are open as PRs or backlog entries.
@@ -370,7 +371,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 | A control group | Yes, `noSignal` PRs from the same repositories (§4.4), so the headline has a comparison. |
 | Unit of the gate | Rule × `high` confidence: only `high` findings can gate (Spec 004 §4.5). |
 | Precision definition | `correct` and `worthReview`, so true but trivial findings count against the rule, as they cost a reviewer the same. `correct` alone reported too. |
-| Bar | 95 % lower bound ≥ 0.80 on 120 items, i.e. about 0.87 observed. A `warn` that is wrong one time in five would be dismissed; pre-spec §11.1. |
+| Bar | 95 % lower bound ≥ 0.80 on 150 items, i.e. about 0.87 observed (130 of 150). A `warn` that is wrong one time in five would be dismissed; pre-spec §11.1. |
 | Below the bar | `info`, not `off`: Spec 004's catalog test forbids an `off` default, and `info` still shows the signal without gating. Under 0.5 the rule doesn't ship. |
 | Statistics | Wilson intervals and a repository-cluster bootstrap; the lower of the two counts. Per-repository caps keep clustering small. |
 | Agreement metric | Gwet's AC1 with κ reported (kappa paradox at high precision). |
@@ -394,7 +395,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 - **`noSignal` holds agent PRs** with no trailer or marker. The difference is then a lower bound. The note says so.
 - **Labeller bias**: the Owner builds Xping. Fixed protocol, L2, the bias check (§7.3), and blinding (§7.4).
 - **Big PRs take long to label blind.** A blind PR with more than 30 changed test files is replaced by the next draw from its stratum, and the count replaced is reported (the rate is then for PRs up to that size).
-- **Schedule.** About five weeks elapsed against the roadmap's three (§6.5). The gate result (§8.1) needs only the split B findings and can be reported before the blind PRs and the write-up.
+- **Schedule.** About six weeks elapsed against the roadmap's three (§6.5). The gate result (§8.1) needs only the split B findings and can be reported before the blind PRs and the write-up.
 - **Engine not ready.** The study needs Spec 027 phase 2 and the rules (027 §16). A rule not yet built is `unmeasured` and re-measured on the next window.
 - **Terms change.** GitHub's terms are re-read on the day discovery starts; a change that forbids this use stops the study before cloning.
 - **Repositories vanish** after publication. The dataset keeps SHAs; a re-run reports what is gone.
@@ -409,7 +410,7 @@ After the note's PR merges, and after the Owner has read the write-up (O6):
 ## 17. Open points
 
 - **O1. Kill criterion 1's threshold.** Recommended: met when the agent group's unexplained weakening rate has a 95 % lower bound ≥ 3 % (one test-touching agent PR in about 30). The alternative is "any rate above zero", which almost any data meets.
-- **O2. Second labeller.** Recommended: a paid .NET contractor for about 75 hours. Without one, L1 labels alone, the bias check (§7.3) can't run, and the note says so.
+- **O2. Second labeller.** Recommended: a paid .NET contractor for about 90 hours. Without one, L1 labels alone, the bias check (§7.3) can't run, and the note says so.
 - **O3. Rare rules.** Recommended: fewer than 20 findings → `unmeasured`, ships at its spec's default with the note saying so. The alternative ships it `off` until measured, which for XP002 hides pre-spec §4's first example.
 - **O4. Study repo owner.** Recommended: the `xping-dev` organization, private until §11.3. The alternative is a personal account, keeping the dataset apart from the product's name.
 - **O5. Name agents in the write-up?** Recommended: yes, per agent where it has at least 50 blind PRs, with intervals and without ranking language. The alternative pools all agents.
