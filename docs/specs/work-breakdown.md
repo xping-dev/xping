@@ -2257,7 +2257,7 @@ The install path for ADO users.
 M
 
 ### Acceptance Criteria
-- Task runs on a test ADO org on Linux, Windows and macOS hosted agents; tampered archives fail; extension packages with `tfx`.
+- Task runs on a test ADO org on Linux and Windows hosted agents (macOS where an arm64 agent exists); tampered archives fail; extension packages with `tfx`.
 
 ### Risks
 - Node task runtime deprecations in ADO.
