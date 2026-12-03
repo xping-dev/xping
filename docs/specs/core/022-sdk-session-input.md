@@ -67,7 +67,7 @@ public sealed record StoreSelection(
 
 - One session per file (Spec 001 §7). The SDK writes one per test host, so one `dotnet test` over a solution writes several.
 - Pure and deterministic, as Spec 020 §3. `context.Clock` is not used: selection compares sessions with each other, never with now.
-- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStoreFactory.StoreVariable`, shared with the SDK) and passes it in.
+- Nothing here reads environment variables. The CLI reads `XPING_LOCAL_STORE` (`LocalSessionStore.StoreVariable` in `Xping.Session`, shared with the SDK; Spec 060 moves it there) and passes it in.
 - Wiring the importer into `--results` auto-detection and the reader into the commands' default input is the commands' job (Specs 038–040).
 
 ## 4. Reading a file
@@ -197,7 +197,7 @@ The same session read twice (a store and a glob over the same file) has one `ses
 | `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal until Spec 061 decides the public surface. |
 | `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
 
-The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows (Spec 060).
+The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows. Spec 060 deletes them.
 
 ## 10. Diagnostics
 
