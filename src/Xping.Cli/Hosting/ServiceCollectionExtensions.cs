@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Reporting;
 using Xping.Cli.Services;
 using Xping.Core.Triage;
 using Xping.Core.Triage.Providers;
@@ -25,6 +26,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEnvironmentVariableProvider, ProcessEnvironment>();
         services.AddSingleton<IWorkspace, GitWorkspace>();
+        services.AddSingleton<IReporterFactory, ReporterFactory>();
         services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
         services.AddXpingLocalAnalysis();
         return services;

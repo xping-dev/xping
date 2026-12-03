@@ -175,7 +175,7 @@ Suppressed findings never count. `CheckOutcomes.From(findings)` computes the out
 |---|---|---|
 | 0, 1 | yes | Full result. |
 | 2 | yes | `outcome: error`, the diagnostics that caused it (at least one `error`), `inputs` as far as known, no `policy`, no findings. |
-| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD018 InternalError` diagnostic with the exception type and message, scrubbed for secrets and paths by the builder (§12), no stack trace. stderr gets the same line as today. |
+| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD018 InternalError` diagnostic with the exception type and message, scrubbed for secrets and paths by the builder (§12), no stack trace. stderr gets the same line as today. If reporting it fails too, that failure is dropped: stderr and `--verbose` describe the original exception. |
 | 64 | no | The command line didn't parse, so `--format` may itself be the error. stderr only. |
 | 69, 130 | no | Not implemented (temporary) or cancelled. |
 
@@ -194,7 +194,7 @@ With `--format json`, stdout carries only the JSON (or nothing, with `--output`)
 - UTF-8 without BOM, indented with two spaces, `\n` line ends, a final `\n`. Same encoder as the session writer (`JavaScriptEncoder.UnsafeRelaxedJsonEscaping`), so names with `<` or `'` stay readable.
 - Absent values are left out, never written as `null`. Empty arrays are written (`"findings": []`), so a reader can tell "none" from an older writer.
 - **Order.** `findings` and `suppressed` by `FindingOrder` (Spec 004 §5.1), done by the builder (§12). `diagnostics` by code, then file (absent first), line, column, message, all ordinal, so config errors stay in line order. `results` by path.
-- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
+- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. The CLI keeps them on stdout too: when stdout is redirected it writes UTF-8 without BOM to the raw stream, whatever the console's code page (`Program.StandardOutput`); a terminal keeps `Console.Out`, whose encoding is the one the console displays. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
 - **Log commands.** Inside a string, every `#` in a run of two or more is written as `\u0023`, so `##vso[` and `##[` never appear in the bytes an Azure DevOps agent scans (Spec 036 §8). The value reads back the same. `Utf8JsonWriter`'s encoder decides per character, so a string holding `##` is escaped by the writer's own helper and written with `WriteRawValue`; every other string goes through the encoder as before, and a lone `#` (`#412`) stays as it is.
 
 ## 9. Reader
@@ -273,7 +273,8 @@ public interface IReporter
 ```
 
 - A reporter is built with its destination (stdout, `--output` file, provider client); the result is its only input.
-- Expected failures (no token, fork PR, Q8) are returned as diagnostics, never thrown. An exception is a bug; Spec 038 catches it, adds a warning (XPD050 for the comment, XPD051 for the summary, Spec 038 §6.2) and keeps going. Exit code unchanged, except that failing to write the `--format` output (a bad `--output` path) is exit 2.
+- Expected failures (no token, fork PR, Q8) are returned as diagnostics, never thrown. An exception is a bug; Spec 038 catches it, adds a warning (XPD050 for the comment, XPD051 for the summary, Spec 038 §6.2) and keeps going. Exit code unchanged, except that failing to write the `--format` output (a bad `--output` path) is exit 2: `XPD046 OutputUnwritable` (Spec 027 §11's generic code, added by this spec's phase 3), on stderr only since the result wasn't written. An error result keeps its own code (2 or 70).
+- `JsonReporter` (`Xping.Reporters/Json`) is the `json` reporter: `ToWriter(stdout)` or `ToFile(path)`. It serializes before it touches the destination, so a writer exception leaves no partial file. The CLI builds reporters through an `IReporterFactory` seam; `text` and, until Spec 037, `sarif` are a reporter that writes nothing yet (the diagnostics are already on stderr; Spec 034 adds stdout text).
 - **Order.** Side reporters (comment, summary) run first, the `--format` reporter last, so the JSON includes their diagnostics and the `posting` stage. Spec 036's job-log section comes after it: it isn't a reporter and adds no diagnostic (Spec 036 §7).
 - **`--format`** is `text | json | sarif`, one value, default `text`. `ReportFormat` keeps only `Text`, `Json`, `Sarif`: the PR comment and CI summary are side outputs chosen by provider and capability (Specs 035, 036), not formats.
 - `FakeReporter` in `tests/Xping.Cli.IntegrationTests` records every result it's given. CLI tests use it. Not in `tests/Shared`: `Directory.Build.targets` compiles that folder into every test project, and most don't reference `Xping.Reporters`.
@@ -315,7 +316,7 @@ public static class CheckResults
 - `CheckOutcomes.ExitCode(outcome, errorCode = null)` takes `errorCode` only for `error`, and only 2 or 70.
 - `CheckResultSchema.Current = "1.0"`; a test keeps it equal to the schema's `const`, as `SessionSchema.Current`.
 
-`Xping.Reporters`: `IReporter`, `ReportFormat`, `Json/CheckResultJson` (`Write`, `ForComparison`), `Json/CheckResultReader`, `Json/CheckResultReadOptions`.
+`Xping.Reporters`: `IReporter`, `ReportFormat`, `Json/CheckResultJson` (`Write`, `ForComparison`), `Json/JsonReporter`, `Json/CheckResultReader`, `Json/CheckResultReadOptions`.
 
 ## 13. Decisions
 
@@ -404,10 +405,10 @@ Across the goldens, every value of the single-valued enums appears once: `mode` 
 | `Xping.Core/Runs` | New: `RunEvent` (§3.2), shared with Spec 008. |
 | `Xping.Core/Diagnostics/SecretScrubber.cs`, `Xping.Cli/Hosting/Redaction.cs` | `SecretScrubber` new, with today's `Redaction` patterns (phase 1) and Spec 006's `SecretRedaction` patterns (phase 2). `Redaction` keeps the registry and delegates (§12). |
 | `Xping.History/Projection/SecretRedaction.cs`, Spec 006 §16 | Phase 2: deleted; `FailureExcerpt` uses `SecretScrubber`. |
-| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD015 `CheckResultUnreadable` (error), XPD016 `CheckResultPartSkipped` (warning), XPD017 `WorkspaceUnavailable` (error), XPD018 `InternalError` (error). |
-| `Xping.Reporters` | `IReporter`; `ReportFormat` loses `PrComment` and `JobSummary`; new `Json/CheckResultJson`, `Json/CheckResultReader`, `Json/CheckResultReadOptions`. |
+| `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD015 `CheckResultUnreadable` (error), XPD016 `CheckResultPartSkipped` (warning), XPD017 `WorkspaceUnavailable` (error), XPD018 `InternalError` (error). Phase 3: XPD046 `OutputUnwritable` (error), as Spec 027 §11 defines it. |
+| `Xping.Reporters` | `IReporter`; `ReportFormat` loses `PrComment` and `JobSummary`; new `Json/CheckResultJson`, `Json/JsonReporter`, `Json/CheckResultReader`, `Json/CheckResultReadOptions`. |
 | `Xping.Cli/Commands/CheckCommand.cs`, `RepoConfig.cs` | `--format` bound to `ReportFormat`. On a config error, a workspace failure or an exception in the action, write the error result (§7) with `--format json`. The workspace failure becomes XPD017. The `NotImplemented` path is unchanged (exit 69, no result). |
-| `tests/Xping.Cli.IntegrationTests` | `FakeReporter`. |
+| `tests/Xping.Cli.IntegrationTests` | `FakeReporter`, which also stands in for the CLI's `IReporterFactory`; the in-process tests reach `XpingApp` through `InternalsVisibleTo`. |
 | `tests/Xping.Cli.IntegrationTests/SchemaBaselines/` | Copies of all four `schema/*.json`. |
 | `samples/check-results/`, `samples/README.md`, `.gitattributes` | §15; the goldens kept LF on checkout. |
 
