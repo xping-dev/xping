@@ -147,7 +147,7 @@ The verdict is built from the primary signal. When it has no `L` (an `unresolved
 
 - **`P ≤ L`**: the test's slowest normal run fit under the old limit. Durations are the whole test's, which is at least as long as any part a limit covers, so this holds for every source.
 - **`P × f > L`**: this runner was slow enough to push a normal run past the old limit. That is Problem 1: 236 ms × 1.7 = 401 ms > 250 ms. A runner 1.7× slower under a test whose p99 is 50 ms explains nothing: `limitHeld`.
-- **`SlowRunnerFactor`** keeps a factor of 1.05 from reading as a slow runner. Spec 065 tunes it.
+- **`SlowRunnerFactor`** keeps a factor of 1.05 from reading as a slow runner. Revisited with history from the first teams; Spec 065 can't tune it (batch has no history, Spec 065 §2).
 - **`limitTight`** only for a whole-test limit. A `WaitAsync` limit covers part of the test, so a test p99 above it says nothing about the part.
 - **`rerun` on a partial limit** rests on `P ≤ L`, which holds for every source: the old limit cleared every normal run, so raising it isn't needed. `P × f > L` only shows that a slow runner *could* have pushed the whole test past `L`; for a limit around one call it may not have. The advice ("don't change the test") stays sound; the explanation is a likely one, not a proof (§16).
 - **`suiteSlowdown`, never `rerun`, when production changed** (Spec 024 §9.2): production code excludes no test from the factor, so a PR that slows shared code slows every test and looks like a slow runner. The wording says both are possible.

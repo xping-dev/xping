@@ -321,7 +321,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 13. Risks
 
-- **Thresholds are judgment calls.** The count thresholds rest on the rule of three; the quantile ones on the default window. Spec 065's dataset study can move them; they are constants in one place.
+- **Thresholds are judgment calls.** The count thresholds rest on the rule of three; the quantile ones on the default window. They are constants in one place, revisited with history from the first teams; Spec 065's dataset study can't (batch has no history, Spec 065 §2).
 - **p99 from a window of 100 is close to the maximum.** One slow outlier in the window moves it. Accepted: for a timeout, the slowest normal run is the question, and `durationBaseline` also carries p95.
 - **Pass-only durations** drop flaky runs, so a test that is often flaky has fewer samples and lower confidence. That is the honest answer.
 - **Case runs aren't independent.** Rates over combined cases count case runs; confidence uses the largest case's runs (§6.1), so the interval may look narrower than the evidence is. Text cites counts over case runs and no interval.
