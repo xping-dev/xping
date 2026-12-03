@@ -2376,7 +2376,7 @@ Remove what the migration left that no other spec owns ([`migration/062-legacy-c
 - Detailed spec: [`migration/062-legacy-cleanup.md`](migration/062-legacy-cleanup.md). Rules for later specs: delete a package, `InternalsVisibleTo` or linked file with the change that makes it unused (Specs 008, 035, 060 updated); the spec removing the last `NotImplemented` call retires exit 69 (O1); applied drafts leave `followups/`.
 
 ### Dependencies
-None. Three phases, each startable now.
+None. Three phases; phase 2 after phase 1.
 
 ### Complexity
 S
@@ -2391,7 +2391,7 @@ S
 ### Why separate
 Low-risk chores that shouldn't ride along with feature specs.
 
-## Spec 063: Old Product Wind-Down (Non-Code)
+## Spec 063: Old Product Wind-Down
 
 ### Purpose
 Stop running two products (pre-spec §11.12).
