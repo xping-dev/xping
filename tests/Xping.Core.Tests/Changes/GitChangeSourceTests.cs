@@ -663,11 +663,12 @@ public sealed class GitChangeSourceTests
         using TempGitRepo repo = TempGitRepo.Init();
         string head = repo.Commit("config", (".xping.yml", "version: 1\r\n"), ("nested/[x].yml", "nested\n"));
 
-        Assert.Equal("version: 1\n", Source.ReadFile(repo.Root, head, ".xping.yml", Token));
-        Assert.Equal("nested\n", Source.ReadFile(repo.Root, head, "nested/[x].yml", Token));
-        Assert.Null(Source.ReadFile(repo.Root, head, "missing.yml", Token));
-        Assert.Null(Source.ReadFile(repo.Root, head, "nested", Token));
-        ChangeSetException error = Assert.Throws<ChangeSetException>(() => Source.ReadFile(repo.Root, OtherSha, ".xping.yml", Token));
+        Assert.Equal("version: 1\n", Source.ReadFile(repo.Root, head, ".xping.yml", allowFetch: false, Token));
+        Assert.Equal("version: 1\n", Source.ReadFile(repo.Root, head, ".xping.yml", allowFetch: true, Token));
+        Assert.Equal("nested\n", Source.ReadFile(repo.Root, head, "nested/[x].yml", allowFetch: false, Token));
+        Assert.Null(Source.ReadFile(repo.Root, head, "missing.yml", allowFetch: false, Token));
+        Assert.Null(Source.ReadFile(repo.Root, head, "nested", allowFetch: false, Token));
+        ChangeSetException error = Assert.Throws<ChangeSetException>(() => Source.ReadFile(repo.Root, OtherSha, ".xping.yml", allowFetch: false, Token));
         Assert.Equal(DiagnosticCodes.DiffBaseNotFound, error.Diagnostic.Code);
     }
 

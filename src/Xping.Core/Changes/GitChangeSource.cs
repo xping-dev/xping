@@ -98,10 +98,14 @@ public sealed class GitChangeSource
     /// <param name="repoRoot">The repo root.</param>
     /// <param name="commitSha">The commit.</param>
     /// <param name="path">A repo-relative path.</param>
+    /// <param name="allowFetch">
+    /// CI <c>Commits</c> mode: a partial clone may fetch the blob lazily from <c>origin</c> (§9).
+    /// Otherwise <c>GIT_NO_LAZY_FETCH</c> is set and a missing blob gets the refetch hint.
+    /// </param>
     /// <param name="cancellationToken">Kills git and propagates.</param>
     /// <returns>The text, CRLF read as LF; null when the commit has no such file.</returns>
     /// <exception cref="ChangeSetException">The commit itself is missing, or git failed.</exception>
-    public string? ReadFile(string repoRoot, string commitSha, string path, CancellationToken cancellationToken)
+    public string? ReadFile(string repoRoot, string commitSha, string path, bool allowFetch, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(repoRoot);
         ArgumentException.ThrowIfNullOrEmpty(commitSha);
@@ -109,7 +113,7 @@ public sealed class GitChangeSource
         if (!RepoPaths.IsRepoRelative(path))
             return null;
 
-        Repo repo = new(_git, repoRoot, noLazyFetch: true, cancellationToken);
+        Repo repo = new(_git, repoRoot, noLazyFetch: !allowFetch, cancellationToken);
         string commit = repo.ResolveCommit(commitSha)
             ?? throw Fail($"Commit {PathText.Escape(commitSha)} is not in this clone, so {PathText.Escape(path)} can't be read at it.");
 
@@ -130,7 +134,7 @@ public sealed class GitChangeSource
             if (fields.Length != 3 || fields[1] != "blob" || fields[0] is "120000")
                 return null;
 
-            byte[] bytes = repo.ReadBlobs([fields[2]], AllowFetchHint(repo, allowFetch: false))[fields[2]];
+            byte[] bytes = repo.ReadBlobs([fields[2]], AllowFetchHint(repo, allowFetch))[fields[2]];
             LoadedSide side = SourceDecoder.Decode(bytes);
 
             // A file with a NUL byte is still handed over as text, so a reader reports it as broken

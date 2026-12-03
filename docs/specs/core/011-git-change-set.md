@@ -313,8 +313,10 @@ public sealed class GitChangeSource
     public ChangeRange? Resolve(ChangeRequest request, CancellationToken cancellationToken);
 
     // A file's text at a commit; null when the commit has no such file. Throws ChangeSetException when the
-    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file).
-    public string? ReadFile(string repoRoot, string commitSha, string path, CancellationToken cancellationToken);
+    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file). allowFetch is
+    // ChangeRequest.AllowFetch in CI Commits mode: a partial clone may then fetch the blob lazily (§9); otherwise
+    // GIT_NO_LAZY_FETCH is set and a blob that can't be read gets §9's refetch hint.
+    public string? ReadFile(string repoRoot, string commitSha, string path, bool allowFetch, CancellationToken cancellationToken);
 
     public ChangeSet Load(ChangeRequest request, ChangeRange range, ClassificationOptions options, CancellationToken cancellationToken);
 }
