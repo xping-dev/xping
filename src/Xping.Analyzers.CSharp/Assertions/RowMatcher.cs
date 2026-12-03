@@ -26,7 +26,20 @@ internal static class RowMatcher
         ArgumentNullException.ThrowIfNull(invocation);
         ArgumentNullException.ThrowIfNull(name);
 
-        IReadOnlyList<TypeSyntax> typeArguments = name is GenericNameSyntax generic ? [.. generic.TypeArgumentList.Arguments] : [];
+        return Match(rows, invocation.ArgumentList.Arguments, TypeArguments(name));
+    }
+
+    /// <summary>The rows the arguments and type arguments match: a call's, an attribute's or a constraint link's.</summary>
+    /// <param name="rows">The candidate rows.</param>
+    /// <param name="callArguments">The arguments, named ones with a <c>name:</c> label.</param>
+    /// <param name="typeArguments">The written type arguments.</param>
+    /// <returns>The matches, in row order.</returns>
+    public static IReadOnlyList<RowMatch> Match(IReadOnlyList<AssertionRow> rows, IReadOnlyList<ArgumentSyntax> callArguments, IReadOnlyList<TypeSyntax> typeArguments)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(callArguments);
+        ArgumentNullException.ThrowIfNull(typeArguments);
+
         HashSet<string> lambdaCalls = new(rows.SelectMany(r => r.LambdaCalls ?? []), StringComparer.Ordinal);
 
         List<RowMatch> matches = [];
@@ -42,7 +55,7 @@ internal static class RowMatcher
                 continue;
 
             List<ArgumentBinder.Slot> slots = [.. row.Parameters.Select(p => new ArgumentBinder.Slot(p.Name, p.Optional, p.IsParams))];
-            if (ArgumentBinder.Bind(slots, invocation.ArgumentList.Arguments) is not { } bound)
+            if (ArgumentBinder.Bind(slots, callArguments) is not { } bound)
                 continue;
 
             Dictionary<RowParameter, IReadOnlyList<ExpressionSyntax>> arguments = [];
@@ -64,6 +77,12 @@ internal static class RowMatcher
 
         return matches;
     }
+
+    /// <summary>The type arguments written on a name (<c>T</c> in <c>Throws&lt;T&gt;</c>).</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The type arguments; empty for a non-generic name.</returns>
+    public static IReadOnlyList<TypeSyntax> TypeArguments(SimpleNameSyntax name) =>
+        name is GenericNameSyntax generic ? [.. generic.TypeArgumentList.Arguments] : [];
 
     /// <summary>The class of an argument (§5.3).</summary>
     /// <param name="argument">The argument's expression.</param>

@@ -1,0 +1,2100 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TotalWeakened",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreEqual",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 47
+          },
+          "text": "Assert.AreEqual(30.00m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 73
+          },
+          "text": "Assert.AreEqual\u003Cdecimal\u003E(30.00m, invoice.Total, \u0022three widgets\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.RateToleranceLoosened",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.0001
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 52
+          },
+          "text": "Assert.AreEqual(1.0825, rate.Value, 0.0001)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.0001
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 53
+          },
+          "text": "Assert.AreEqual(1.0825, rate.Value, Epsilon)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Basis",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 1
+            }
+          ],
+          "expected": {
+            "fingerprint": "1082",
+            "literal": true
+          },
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 47
+          },
+          "text": "Assert.AreEqual(1082L, rate.Basis, 1L)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.CustomerName",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreEqual(caseSensitive)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME Corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 62
+          },
+          "text": "Assert.AreEqual(\u0022ACME Corp\u0022, invoice.Customer, false)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(caseSensitiveCulture)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME Corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 92
+          },
+          "text": "Assert.AreEqual(\u0022ACME Corp\u0022, invoice.Customer, false, CultureInfo.InvariantCulture)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(comparer)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Owner",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Customer"
+          },
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 82
+          },
+          "text": "Assert.AreEqual(Expected.Customer, invoice.Owner, new CustomerComparer())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.FoundInvoiceIsTheSameInstance",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreSame",
+          "level": "exact",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "repository . Find ( 42 )"
+          },
+          "span": {
+            "line": 45,
+            "column": 9,
+            "endLine": 45,
+            "endColumn": 53
+          },
+          "text": "Assert.AreSame(repository.Find(42), invoice)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNull",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Discount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "null",
+            "literal": true
+          },
+          "span": {
+            "line": 46,
+            "column": 9,
+            "endLine": 46,
+            "endColumn": 40
+          },
+          "text": "Assert.IsNull(invoice.Discount)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Flags",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsTrue",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsPaid",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 38
+          },
+          "text": "Assert.IsTrue(invoice.IsPaid)"
+        },
+        {
+          "matcher": "mstest:Assert.IsFalse",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsOverdue",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "false",
+            "literal": true
+          },
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 77
+          },
+          "text": "Assert.IsFalse(invoice.IsOverdue, \u0022a paid invoice is never overdue\u0022)"
+        },
+        {
+          "matcher": "mstest:Assert.That",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 51
+          },
+          "text": "Assert.That(() =\u003E invoice.Total == 30.00m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Counts",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.HasCount",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 42
+          },
+          "text": "Assert.HasCount(2, invoice.Lines)"
+        },
+        {
+          "matcher": "mstest:Assert.IsEmpty",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 40
+          },
+          "text": "Assert.IsEmpty(invoice.Credits)"
+        },
+        {
+          "matcher": "mstest:Assert.ContainsSingle",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "1",
+            "literal": true
+          },
+          "span": {
+            "line": 64,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 45
+          },
+          "text": "Assert.ContainsSingle(invoice.Taxes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Bounds",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsGreaterThan",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 29.99
+            }
+          ],
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 52
+          },
+          "text": "Assert.IsGreaterThan(29.99m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsGreaterThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 30
+            }
+          ],
+          "span": {
+            "line": 72,
+            "column": 9,
+            "endLine": 72,
+            "endColumn": 58
+          },
+          "text": "Assert.IsGreaterThanOrEqualTo(30m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsLessThan",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 30.01
+            }
+          ],
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 49
+          },
+          "text": "Assert.IsLessThan(30.01m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsLessThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 30
+            }
+          ],
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 55
+          },
+          "text": "Assert.IsLessThanOrEqualTo(30m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsInRange",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 29.99
+            },
+            {
+              "role": "upperBound",
+              "value": 30.01
+            }
+          ],
+          "span": {
+            "line": 75,
+            "column": 9,
+            "endLine": 75,
+            "endColumn": 56
+          },
+          "text": "Assert.IsInRange(29.99m, 30.01m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsPositive",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 76,
+            "column": 9,
+            "endLine": 76,
+            "endColumn": 41
+          },
+          "text": "Assert.IsPositive(invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNegative",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Refund",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 77,
+            "column": 9,
+            "endLine": 77,
+            "endColumn": 42
+          },
+          "text": "Assert.IsNegative(invoice.Refund)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Partial",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 48
+          },
+          "text": "Assert.Contains(\u0022Widget\u0022, invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:Assert.Contains(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u00220042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 77
+          },
+          "text": "Assert.Contains(\u00220042\u0022, invoice.Reference, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:Assert.Contains(predicate)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 66
+          },
+          "text": "Assert.Contains(sku =\u003E sku.StartsWith(\u0022W\u0022), invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:Assert.StartsWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 53
+          },
+          "text": "Assert.StartsWith(\u0022INV-\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.StartsWith(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022inv-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 88,
+            "column": 9,
+            "endLine": 88,
+            "endColumn": 89
+          },
+          "text": "Assert.StartsWith(\u0022inv-\u0022, invoice.Reference, StringComparison.OrdinalIgnoreCase)"
+        },
+        {
+          "matcher": "mstest:Assert.EndsWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u002242\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 89,
+            "column": 9,
+            "endLine": 89,
+            "endColumn": 49
+          },
+          "text": "Assert.EndsWith(\u002242\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.EndsWith(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u002242\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 90,
+            "column": 9,
+            "endLine": 90,
+            "endColumn": 75
+          },
+          "text": "Assert.EndsWith(\u002242\u0022, invoice.Reference, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:Assert.MatchesRegex",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^INV-[0-9]{4}$\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 65
+          },
+          "text": "Assert.MatchesRegex(\u0022^INV-[0-9]{4}$\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.ContainsSingle(predicate)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 92,
+            "column": 9,
+            "endLine": 92,
+            "endColumn": 68
+          },
+          "text": "Assert.ContainsSingle(sku =\u003E sku == \u0022Widget\u0022, invoice.Skus)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TypeIsExact",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsInstanceOfType",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 99,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 54
+          },
+          "text": "Assert.IsInstanceOfType\u003CPaidInvoice\u003E(invoice)"
+        },
+        {
+          "matcher": "mstest:Assert.IsInstanceOfType(type)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 62
+          },
+          "text": "Assert.IsInstanceOfType(invoice, typeof(PaidInvoice))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.PayingNothingThrows",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.ThrowsException",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 107,
+            "column": 9,
+            "endLine": 107,
+            "endColumn": 81
+          },
+          "text": "Assert.ThrowsException\u003CInvalidOperationException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsExceptionAsync",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.PayAsync(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 108,
+            "column": 15,
+            "endLine": 108,
+            "endColumn": 97
+          },
+          "text": "Assert.ThrowsExceptionAsync\u003CInvalidOperationException\u003E(() =\u003E invoice.PayAsync(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsExactly",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 109,
+            "column": 9,
+            "endLine": 109,
+            "endColumn": 79
+          },
+          "text": "Assert.ThrowsExactly\u003CInvalidOperationException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsExactlyAsync",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.PayAsync(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 110,
+            "column": 15,
+            "endLine": 110,
+            "endColumn": 95
+          },
+          "text": "Assert.ThrowsExactlyAsync\u003CInvalidOperationException\u003E(() =\u003E invoice.PayAsync(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.Throws",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 111,
+            "endColumn": 72
+          },
+          "text": "Assert.Throws\u003CInvalidOperationException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsAsync",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.PayAsync(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 112,
+            "column": 15,
+            "endLine": 112,
+            "endColumn": 88
+          },
+          "text": "Assert.ThrowsAsync\u003CInvalidOperationException\u003E(() =\u003E invoice.PayAsync(0m))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.PayingNothingThrowsByAttribute",
+      "assertions": [
+        {
+          "matcher": "mstest:ExpectedException",
+          "level": "exact",
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 116,
+            "column": 6,
+            "endLine": 116,
+            "endColumn": 58
+          },
+          "text": "ExpectedException(typeof(InvalidOperationException))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.RefundsAreNotSupported",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.Fail",
+          "level": "exact",
+          "span": {
+            "line": 126,
+            "column": 13,
+            "endLine": 126,
+            "endColumn": 53
+          },
+          "text": "Assert.Fail(\u0022refunds are not supported\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.LinesExact",
+      "assertions": [
+        {
+          "matcher": "mstest:CollectionAssert.AreEqual",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Widget\u0022 , \u0022Gadget\u0022 }"
+          },
+          "span": {
+            "line": 133,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 78
+          },
+          "text": "CollectionAssert.AreEqual(new[] { \u0022Widget\u0022, \u0022Gadget\u0022 }, invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AreEqual(comparer)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Widget\u0022 , \u0022Gadget\u0022 }"
+          },
+          "span": {
+            "line": 134,
+            "column": 9,
+            "endLine": 134,
+            "endColumn": 102
+          },
+          "text": "CollectionAssert.AreEqual(new[] { \u0022Widget\u0022, \u0022Gadget\u0022 }, invoice.Skus, StringComparer.Ordinal)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AreEquivalent",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Gadget\u0022 , \u0022Widget\u0022 }"
+          },
+          "span": {
+            "line": 135,
+            "column": 9,
+            "endLine": 135,
+            "endColumn": 83
+          },
+          "text": "CollectionAssert.AreEquivalent(new[] { \u0022Gadget\u0022, \u0022Widget\u0022 }, invoice.Skus)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.LinesPartial",
+      "assertions": [
+        {
+          "matcher": "mstest:CollectionAssert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 142,
+            "column": 9,
+            "endLine": 142,
+            "endColumn": 58
+          },
+          "text": "CollectionAssert.Contains(invoice.Skus, \u0022Widget\u0022)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.IsSubsetOf",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Catalog . Skus"
+          },
+          "span": {
+            "line": 143,
+            "column": 9,
+            "endLine": 143,
+            "endColumn": 64
+          },
+          "text": "CollectionAssert.IsSubsetOf(invoice.Skus, Catalog.Skus)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AllItemsAreUnique",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 144,
+            "column": 9,
+            "endLine": 144,
+            "endColumn": 57
+          },
+          "text": "CollectionAssert.AllItemsAreUnique(invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AllItemsAreNotNull",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 145,
+            "column": 9,
+            "endLine": 145,
+            "endColumn": 59
+          },
+          "text": "CollectionAssert.AllItemsAreNotNull(invoice.Lines)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AllItemsAreInstancesOfType",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Line"
+          },
+          "span": {
+            "line": 146,
+            "column": 9,
+            "endLine": 146,
+            "endColumn": 81
+          },
+          "text": "CollectionAssert.AllItemsAreInstancesOfType(invoice.Lines, typeof(Line))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Reference",
+      "assertions": [
+        {
+          "matcher": "mstest:StringAssert.Contains",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u00220042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 153,
+            "column": 9,
+            "endLine": 153,
+            "endColumn": 57
+          },
+          "text": "StringAssert.Contains(invoice.Reference, \u00220042\u0022)"
+        },
+        {
+          "matcher": "mstest:StringAssert.Contains(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u00220042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 154,
+            "column": 9,
+            "endLine": 154,
+            "endColumn": 83
+          },
+          "text": "StringAssert.Contains(invoice.Reference, \u00220042\u0022, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:StringAssert.StartsWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 155,
+            "column": 9,
+            "endLine": 155,
+            "endColumn": 59
+          },
+          "text": "StringAssert.StartsWith(invoice.Reference, \u0022INV-\u0022)"
+        },
+        {
+          "matcher": "mstest:StringAssert.StartsWith(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 156,
+            "column": 9,
+            "endLine": 156,
+            "endColumn": 85
+          },
+          "text": "StringAssert.StartsWith(invoice.Reference, \u0022INV-\u0022, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:StringAssert.EndsWith",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u002242\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 157,
+            "column": 9,
+            "endLine": 157,
+            "endColumn": 55
+          },
+          "text": "StringAssert.EndsWith(invoice.Reference, \u002242\u0022)"
+        },
+        {
+          "matcher": "mstest:StringAssert.EndsWith(comparison)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u002242\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 158,
+            "column": 9,
+            "endLine": 158,
+            "endColumn": 81
+          },
+          "text": "StringAssert.EndsWith(invoice.Reference, \u002242\u0022, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:StringAssert.Matches",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new Regex ( \u0022^INV-[0-9]{4}$\u0022 )"
+          },
+          "span": {
+            "line": 159,
+            "column": 9,
+            "endLine": 159,
+            "endColumn": 77
+          },
+          "text": "StringAssert.Matches(invoice.Reference, new Regex(\u0022^INV-[0-9]{4}$\u0022))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Unrecognized",
+      "assertions": [
+        {
+          "span": {
+            "line": 166,
+            "column": 9,
+            "endLine": 166,
+            "endColumn": 51
+          },
+          "text": "Assert.AreRoughlyEqual(1.0825, rate.Value)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TotalWeakened",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreNotEqual",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 46
+          },
+          "text": "Assert.AreNotEqual(0m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.AreNotEqual(option)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 61
+          },
+          "text": "Assert.AreNotEqual\u003Cdecimal\u003E(0m, invoice.Total, 0.5m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.RateToleranceLoosened",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.01
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 50
+          },
+          "text": "Assert.AreEqual(1.0825, rate.Value, 0.01)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.5
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 53
+          },
+          "text": "Assert.AreEqual(1.0825, rate.Value, Epsilon)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(tolerance)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Basis",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 100
+            }
+          ],
+          "expected": {
+            "fingerprint": "1082",
+            "literal": true
+          },
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 49
+          },
+          "text": "Assert.AreEqual(1082L, rate.Basis, 100L)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.CustomerName",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreEqual(ignoreCase)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022acme corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 61
+          },
+          "text": "Assert.AreEqual(\u0022acme corp\u0022, invoice.Customer, true)"
+        },
+        {
+          "matcher": "mstest:Assert.AreEqual(ignoreCaseCulture)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022acme corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 91
+          },
+          "text": "Assert.AreEqual(\u0022acme corp\u0022, invoice.Customer, true, CultureInfo.InvariantCulture)"
+        },
+        {
+          "matcher": "mstest:Assert.AreNotEqual(culture)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 85
+          },
+          "text": "Assert.AreNotEqual(\u0022\u0022, invoice.Customer, true, CultureInfo.InvariantCulture)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.FoundInvoiceIsTheSameInstance",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.AreNotSame",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Invoice . Empty"
+          },
+          "span": {
+            "line": 45,
+            "column": 9,
+            "endLine": 45,
+            "endColumn": 50
+          },
+          "text": "Assert.AreNotSame(Invoice.Empty, invoice)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNotNull",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 46,
+            "column": 9,
+            "endLine": 46,
+            "endColumn": 34
+          },
+          "text": "Assert.IsNotNull(invoice)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Flags",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsTrue",
+          "level": "bounded",
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 58
+          },
+          "text": "Assert.IsTrue(invoice.IsPaid || invoice.IsWaived)"
+        },
+        {
+          "matcher": "mstest:Assert.IsFalse",
+          "level": "trivial",
+          "subject": {
+            "root": "false",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "false",
+            "literal": true
+          },
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 39
+          },
+          "text": "Assert.IsFalse(false, \u0022never\u0022)"
+        },
+        {
+          "matcher": "mstest:Assert.That",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 46
+          },
+          "text": "Assert.That(() =\u003E invoice.Total \u003E 0m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Counts",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsNotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 41
+          },
+          "text": "Assert.IsNotEmpty(invoice.Lines)"
+        },
+        {
+          "matcher": "mstest:Assert.IsGreaterThanOrEqualTo",
+          "level": "trivial",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 64
+          },
+          "text": "Assert.IsGreaterThanOrEqualTo(0, invoice.Credits.Count)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Taxes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 64,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 41
+          },
+          "text": "Assert.IsNotEmpty(invoice.Taxes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Bounds",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsGreaterThan",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 48
+          },
+          "text": "Assert.IsGreaterThan(0m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsGreaterThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 72,
+            "column": 9,
+            "endLine": 72,
+            "endColumn": 57
+          },
+          "text": "Assert.IsGreaterThanOrEqualTo(0m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsLessThan",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 48
+          },
+          "text": "Assert.IsLessThan(1000m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsLessThanOrEqualTo",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 57
+          },
+          "text": "Assert.IsLessThanOrEqualTo(1000m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsInRange",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            },
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 75,
+            "column": 9,
+            "endLine": 75,
+            "endColumn": 51
+          },
+          "text": "Assert.IsInRange(0m, 1000m, invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsPositive",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 76,
+            "column": 9,
+            "endLine": 76,
+            "endColumn": 41
+          },
+          "text": "Assert.IsPositive(invoice.Total)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNegative",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Refund",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 77,
+            "column": 9,
+            "endLine": 77,
+            "endColumn": 42
+          },
+          "text": "Assert.IsNegative(invoice.Refund)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Partial",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.DoesNotContain",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Gizmo\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 53
+          },
+          "text": "Assert.DoesNotContain(\u0022Gizmo\u0022, invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotContain(comparison)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022TMP\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 82
+          },
+          "text": "Assert.DoesNotContain(\u0022TMP\u0022, invoice.Reference, StringComparison.Ordinal)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotContain(predicate)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 72
+          },
+          "text": "Assert.DoesNotContain(sku =\u003E sku.StartsWith(\u0022X\u0022), invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotStartWith",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022TMP-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 59
+          },
+          "text": "Assert.DoesNotStartWith(\u0022TMP-\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotStartWith(comparison)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022tmp-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 88,
+            "column": 9,
+            "endLine": 88,
+            "endColumn": 95
+          },
+          "text": "Assert.DoesNotStartWith(\u0022tmp-\u0022, invoice.Reference, StringComparison.OrdinalIgnoreCase)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotEndWith",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022-DRAFT\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 89,
+            "column": 9,
+            "endLine": 89,
+            "endColumn": 59
+          },
+          "text": "Assert.DoesNotEndWith(\u0022-DRAFT\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotEndWith(comparison)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022-draft\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 90,
+            "column": 9,
+            "endLine": 90,
+            "endColumn": 95
+          },
+          "text": "Assert.DoesNotEndWith(\u0022-draft\u0022, invoice.Reference, StringComparison.OrdinalIgnoreCase)"
+        },
+        {
+          "matcher": "mstest:Assert.DoesNotMatchRegex",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^TMP\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 60
+          },
+          "text": "Assert.DoesNotMatchRegex(\u0022^TMP\u0022, invoice.Reference)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNotEmpty",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 92,
+            "column": 9,
+            "endLine": 92,
+            "endColumn": 40
+          },
+          "text": "Assert.IsNotEmpty(invoice.Skus)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.TypeIsExact",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.IsNotInstanceOfType",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 99,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 58
+          },
+          "text": "Assert.IsNotInstanceOfType\u003CDraftInvoice\u003E(invoice)"
+        },
+        {
+          "matcher": "mstest:Assert.IsNotInstanceOfType(type)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 66
+          },
+          "text": "Assert.IsNotInstanceOfType(invoice, typeof(DraftInvoice))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.PayingNothingThrows",
+      "assertions": [
+        {
+          "matcher": "mstest:Assert.ThrowsException",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 107,
+            "column": 9,
+            "endLine": 107,
+            "endColumn": 65
+          },
+          "text": "Assert.ThrowsException\u003CException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsExceptionAsync",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.PayAsync(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 108,
+            "column": 15,
+            "endLine": 108,
+            "endColumn": 81
+          },
+          "text": "Assert.ThrowsExceptionAsync\u003CException\u003E(() =\u003E invoice.PayAsync(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.Throws",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 109,
+            "column": 9,
+            "endLine": 109,
+            "endColumn": 56
+          },
+          "text": "Assert.Throws\u003CException\u003E(() =\u003E invoice.Pay(0m))"
+        },
+        {
+          "matcher": "mstest:Assert.ThrowsAsync",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.PayAsync(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "System . Exception"
+          },
+          "span": {
+            "line": 110,
+            "column": 15,
+            "endLine": 110,
+            "endColumn": 79
+          },
+          "text": "Assert.ThrowsAsync\u003CSystem.Exception\u003E(() =\u003E invoice.PayAsync(0m))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.PayingNothingThrowsByAttribute",
+      "assertions": [
+        {
+          "matcher": "mstest:ExpectedException",
+          "level": "shape",
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 114,
+            "column": 6,
+            "endLine": 114,
+            "endColumn": 68
+          },
+          "text": "ExpectedException(typeof(Exception), AllowDerivedTypes = true)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.RefundsAreNotSupported"
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.LinesExact",
+      "assertions": [
+        {
+          "matcher": "mstest:CollectionAssert.AreNotEqual",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Gadget\u0022 }"
+          },
+          "span": {
+            "line": 131,
+            "column": 9,
+            "endLine": 131,
+            "endColumn": 71
+          },
+          "text": "CollectionAssert.AreNotEqual(new[] { \u0022Gadget\u0022 }, invoice.Skus)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AreNotEqual(comparer)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Gadget\u0022 }"
+          },
+          "span": {
+            "line": 132,
+            "column": 9,
+            "endLine": 132,
+            "endColumn": 95
+          },
+          "text": "CollectionAssert.AreNotEqual(new[] { \u0022Gadget\u0022 }, invoice.Skus, StringComparer.Ordinal)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.AreNotEquivalent",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Gadget\u0022 }"
+          },
+          "span": {
+            "line": 133,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 76
+          },
+          "text": "CollectionAssert.AreNotEquivalent(new[] { \u0022Gadget\u0022 }, invoice.Skus)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.LinesPartial",
+      "assertions": [
+        {
+          "matcher": "mstest:CollectionAssert.DoesNotContain",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Gizmo\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 140,
+            "column": 9,
+            "endLine": 140,
+            "endColumn": 63
+          },
+          "text": "CollectionAssert.DoesNotContain(invoice.Skus, \u0022Gizmo\u0022)"
+        },
+        {
+          "matcher": "mstest:CollectionAssert.IsNotSubsetOf",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Catalog . Retired"
+          },
+          "span": {
+            "line": 141,
+            "column": 9,
+            "endLine": 141,
+            "endColumn": 70
+          },
+          "text": "CollectionAssert.IsNotSubsetOf(invoice.Skus, Catalog.Retired)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Reference",
+      "assertions": [
+        {
+          "matcher": "mstest:StringAssert.DoesNotMatch",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new Regex ( \u0022^TMP\u0022 )"
+          },
+          "span": {
+            "line": 148,
+            "column": 9,
+            "endLine": 148,
+            "endColumn": 72
+          },
+          "text": "StringAssert.DoesNotMatch(invoice.Reference, new Regex(\u0022^TMP\u0022))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceTests.Unrecognized",
+      "assertions": [
+        {
+          "span": {
+            "line": 155,
+            "column": 9,
+            "endLine": 155,
+            "endColumn": 51
+          },
+          "text": "Assert.AreRoughlyEqual(1.0825, rate.Value)"
+        }
+      ]
+    }
+  ]
+}

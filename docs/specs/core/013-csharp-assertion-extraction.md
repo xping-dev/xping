@@ -147,13 +147,14 @@ One JSON file per library, embedded in `Xping.Analyzers.CSharp` (`Assertions/xun
 | `aspect` | `value` (default), `count`, `throws`, `calls` (Spec 003 §3.3). |
 | `level` | `exact`, `bounded`, `shape`. No row is `trivial`: that comes from the subject (§7.3). Absent on a row whose level comes from a `condition`, `constraint` or `times` parameter. |
 | `expected` | A constant expected value the call implies (`Single` → `1`, `Empty` → `0`, `Null` → `null`), written as source text and normalized like any other (§10.2). |
+| `implied` | Numeric parameters the call implies without an argument: `[{ "role": "lowerBound", "value": 0, "strict": true }]` for `Positive`. `role` is a numeric role, `value` a number, `strict` only on a bound. They are added before the parameters read from arguments, so §7.2 rule 3 reads them. |
 | `lambdaCalls` | On a row with a `lambda` parameter: the row matches only when that lambda's body calls one of these members (`["Excluding", "Including", "ExcludingMissingMembers"]`). A row of the same member without it matches only when the body calls none of them. |
 | `kind` | `assertion` (default), `container` (§11.2), `notAnAssertion` (skips, `Assert.Pass`, `Assume`: Spec 015 reads those). A `container` with a `level` (`Assert.Collection`, `SatisfyRespectively`) is also an assertion; on the `count` aspect its expected value is the number of `body` arguments. |
 | `perElement` | On a container: its body runs once per element, so assertions in it are `inLoop` (§11.1). |
 
 Roles: `subject`, `condition` (§9), `expected`, `throws` (the code that should throw: a lambda, anonymous method or delegate local, §8.3), `calls` (the verified mock member, §8.4), `body` (a container's lambdas), the numeric roles of Spec 003 §3.3 (`tolerance`, `precision`, `exactCount`, `minCount`, `maxCount`, `lowerBound`, `upperBound`), `times` (Moq's `Times`, §6.7), `constraint` (NUnit, §6.3), `ignored` (messages, comparers, format arguments, options that don't change strength).
 
-Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
+Library-level fields: `library`, `versions` (the major versions the rows cover, e.g. `["2", "3"]`: the header §6 asks for), `when` (§4.2; one of `{ "framework": "xunit" }`, `{ "always": true }`, `{ "using": "Moq" }`), `entryPoints` (§4.3: `{ "static": "Assert" }`, `{ "attribute": "ExpectedException" }`; an attribute entry point's arguments bind to that member's rows like a call's, with named property assignments such as `AllowDerivedTypes = true` left out), `exceptions` (the library's own assertion exception types, §11.3), and the sub-tables `constraints` (NUnit) and `times` (any library: Moq's `Times.…`, FakeItEasy's `Times.Exactly`/`OrMore`/`OrLess` with the count argument it qualifies).
 
 ### 5.3 Matching a call to a row
 
@@ -183,6 +184,8 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 ### 5.5 Validation
 
 The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+
+A `constraints` sub-table is refused when: no member, or more than one, has rows with a `constraint` parameter (that member owns the sub-table, so its rows' IDs are `nunit:Assert.That(<path>)`); a sub-row has a `qualifier` (the path is the key, and two sub-rows share one); a sub-row is not `kind: assertion`, is `trivial`, has a `subject`, `condition`, `throws`, `calls`, `body`, `constraint` or `times` parameter, or an `optional` or `params` parameter. A sub-row with no `level` is a condition row (`Is.True`, `Is.False`: §9 reads `actual`) and has no parameters, `expected`, `implied` or `typeArgs`.
 
 ## 6. Libraries
 
@@ -230,8 +233,11 @@ The tables below are the content the data files must cover, grouped. Each file l
 | `DoesNotThrow`, `DoesNotThrowAsync` | shape, throws | |
 | `Fail` | exact | No subject. |
 | `That` | §6.3 | |
-| `Multiple`, `MultipleAsync`, `EnterMultipleScope` (a `using`) | container | `EnterMultipleScope` needs no row: assertions in its scope are read as usual. |
+| `Multiple`, `MultipleAsync` | container | |
+| `EnterMultipleScope` (a `using`) | notAnAssertion | Not a container: assertions in its scope are read as usual. It still needs a row, or the bare `Assert.EnterMultipleScope()` call would be unrecognized. |
 | `Pass`, `Ignore`, `Inconclusive`, `Warn`, `Assume.That` | notAnAssertion | Spec 015 reads `Ignore` and `Inconclusive`; `Warn` doesn't fail the test. |
+
+The table also has rows the groups above don't name: `IsNotAssignableFrom` (shape), `CollectionAssert.IsEmpty` (exact, count, `0`), `CollectionAssert.IsNotEmpty` (shape, count), `CollectionAssert.IsNotSupersetOf`, `FileAssert.DoesNotExist`, `DirectoryAssert.DoesNotExist` (shape), `Catch(any)` (`Catch(code)` with no type: shape), and comparer qualifiers of `CollectionAssert.AreEqual`, `AreNotEqual` and `IsOrdered`.
 
 ### 6.3 NUnit constraints (`Assert.That`)
 
@@ -239,14 +245,17 @@ The tables below are the content the data files must cover, grouped. Each file l
 
 The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contains`, through the `constraints` sub-table keyed by its path without `Not` (`Is.EqualTo`, `Has.Count.EqualTo`, `Does.StartWith`, `Throws.TypeOf`). Then the modifiers below. The matcher ID is the base path with the level-changing parts as written (`nunit:Assert.That(Is.Not.EqualTo)`, `nunit:Assert.That(Is.EqualTo.Within)`, `nunit:Assert.That(Is.EqualTo.IgnoreCase)`), so one ID has one level; `MatcherIdsAreUniqueAcrossTables` checks the base rows, and the coverage test counts a base row used when any of its forms is.
 
-- `Not` anywhere in the path makes it negative: `shape` (§7.2). `Is.Not.Null` is shape, as `NotNull`.
+- `Not` anywhere in the path makes it negative: `shape` (§7.2), with no parameters and no expected value. `Is.Not.Null` is shape, as `NotNull`. On a condition row it flips the condition instead (`Is.Not.False` reads as `Is.True`).
 - `.Within(n)` makes it `bounded` with `tolerance` n, qualifier `.Within` (`nunit:Assert.That(Is.EqualTo.Within)`). With `.Percent`, `.Ulps` or a time unit (`.Seconds`) after it, the tolerance is in another unit: no parameter.
 - `.IgnoreCase`, `.IgnoreWhiteSpace`: `bounded`.
 - `.Using(…)`, `.AsCollection`, `.After(…)` (a polling delay; Spec 014 owns time) don't change the level.
 - `.And` or `&`: one fact, as `&&` in §9: the parts share `actual`, so they merge (the strongest level, all their parameters). `Is.GreaterThanOrEqualTo(1).And.LessThanOrEqualTo(10)` then reads like `InRange`.
-- `.Or` or `|`: one assertion with the weakest part's level, at most `bounded`, no parameters, no expected.
+- `.Or` or `|`: one assertion with the weakest part's level, at most `bounded`, no parameters, no expected. `.And` binds tighter than `.Or`, as in NUnit. A `&` or `|` ID joins the parts' paths with that operator: `nunit:Assert.That(Is.GreaterThan&Is.LessThan)`.
 - `Has.Count.` and `Has.Length.` are a prefix: they set aspect `count` and the rest is read from the table (`Has.Count.EqualTo(3)`, `Has.Count.GreaterThan(0)`, `Has.Count.Zero`), so §7.2 rule 3 applies.
-- `.With.Message…`, `.With.Property(…)…`, `Has.Property(…).…`: an extra assertion with that level and no subject.
+- `.With.Message…`, `.With.Property(…)…`, `Has.Property(…).…`: an extra assertion with that level and no subject. Everything after `With` belongs to the extra. Its path is looked up under `Is` first, then the other starts, taking the longest match (`.With.Message.EqualTo` → `Is.EqualTo`, `.With.Message.Contain` → `Does.Contain`), and its ID keeps the written prefix: `nunit:Assert.That(With.Message.EqualTo)`, `nunit:Assert.That(Has.Property.GreaterThan)`.
+- `Has.Some.` and `Has.All.` read the inner constraint the same way. The fact is about `actual`, `bounded` (or `shape` when the inner part is negative), with no parameters; its ID includes the inner path (`nunit:Assert.That(Has.All.Not.Null)`).
+- An ID writes the links in source order, without the dropped modifiers (`.Using`, `.AsCollection`, `.After…`, a unit after `.Within`).
+- A row with `typeArgs: expected` also takes a single `typeof(T)` argument (`Is.TypeOf(typeof(PaidCart))`).
 - A constraint held in a variable, `new …Constraint(…)`, or a path the sub-table doesn't have: unrecognized.
 
 | Constraint | Level | Notes |
@@ -282,6 +291,8 @@ The constraint is read as a chain from `Is`, `Has`, `Does`, `Throws` or `Contain
 | `[ExpectedException(typeof(T))]` | exact, throws | No subject (the whole body). `AllowDerivedTypes` doesn't change it; `shape` for `Exception`. |
 | `Assert.Fail` | exact | No subject. |
 | `Assert.Inconclusive` | notAnAssertion | Spec 015. |
+
+The table also has: `Assert.ContainsSingle(predicate, collection)` (bounded), `Contains`/`DoesNotContain` with a predicate (bounded / shape) or a `StringComparison`, `StartsWith`/`EndsWith` and their `DoesNot…` forms with a `StringComparison`, `AreNotEqual` with an ignore-case flag or culture (shape), the case-sensitive `AreEqual` overloads (`ignoreCase: false`, exact), and `Assert.AreEqual(comparer)` (exact). The comparer row takes only a `new` expression: a name in the third argument reads as a `delta`, so a named tolerance (`const double Epsilon = 1e-4`) stays bounded with its value, and a comparer held in a name or field reads as a tolerance with no parameter. MSTest's `IsGreaterThan(lowerBound, value)` family and `StringAssert` put the bound or value first; the rows follow the declaration order.
 
 ### 6.5 FluentAssertions and AwesomeAssertions (`fluentassertions`)
 
@@ -626,7 +637,7 @@ The golden check compares `expected` without `resolved` (Spec 014's, as `valueOr
 | `samples/facts/` | The §14.2 corrections. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §15. |
 
-As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs.
+As built in phase 1: helper resolution (§12) lives in `AssertionExtractor` and `AssertionFile` rather than a separate `HelperResolver`; the internal hooks for Specs 014 and 016 are not built yet and are added with those specs. Phase 2 adds `ConstraintReader` (§6.3) and moves turning a matched row into a fact into `RowDrafts`, which the extractor and the constraint reader share. The `times` sub-table is still parsed only (phase 4).
 
 No new package (Roslyn arrives with Spec 012). No new diagnostic: an unrecognized assertion is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). No change to Spec 003's model (`expected.resolved` is Spec 014's, §10.2).
 

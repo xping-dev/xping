@@ -65,6 +65,51 @@ internal static class AssertionHarness
         }
         """;
 
+    /// <summary>An NUnit test class around a body.</summary>
+    /// <param name="body">The test body's statements.</param>
+    /// <param name="members">Other members of the class.</param>
+    /// <returns>The source.</returns>
+    public static string NUnit(string body, string members = "") => $$"""
+        using System;
+        using NUnit.Framework;
+        using NUnit.Framework.Legacy;
+
+        namespace Acme.Tests;
+
+        public class CartTests
+        {
+            [Test]
+            public async Task Checks()
+            {
+                {{body}}
+            }
+
+            {{members}}
+        }
+        """;
+
+    /// <summary>An MSTest test class around a body.</summary>
+    /// <param name="body">The test body's statements.</param>
+    /// <param name="attributes">Attributes on the test besides <c>[TestMethod]</c>.</param>
+    /// <returns>The source.</returns>
+    public static string MSTest(string body, string attributes = "") => $$"""
+        using System;
+        using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+        namespace Acme.Tests;
+
+        [TestClass]
+        public class CartTests
+        {
+            [TestMethod]
+            {{attributes}}
+            public async Task Checks()
+            {
+                {{body}}
+            }
+        }
+        """;
+
     /// <summary>
     /// The JSON form of each test's assertions and helper calls (Spec 013 §14.1): the fields as
     /// Spec 003's JSON form writes them, in canonical order.

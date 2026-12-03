@@ -221,8 +221,13 @@ internal sealed class ConditionReader(AssertionScopes scopes)
         return fact;
     }
 
-    // x && y: parts with the same root are one fact, the strongest level and all their parameters.
-    private static List<DraftFact> Merge(List<DraftFact> parts)
+    /// <summary>
+    /// <c>x &amp;&amp; y</c> (and NUnit's <c>.And</c>, §6.3): parts with the same root are one fact,
+    /// the strongest level and all their parameters.
+    /// </summary>
+    /// <param name="parts">The parts.</param>
+    /// <returns>One fact per root.</returns>
+    internal static List<DraftFact> Merge(List<DraftFact> parts)
     {
         List<DraftFact> merged = [];
         Dictionary<string, DraftFact> byRoot = new(StringComparer.Ordinal);
@@ -254,8 +259,13 @@ internal sealed class ConditionReader(AssertionScopes scopes)
         return merged;
     }
 
-    // x || y: the weakest part's level, at most bounded; the parts' root when they share one.
-    private static DraftFact Either(List<DraftFact> parts)
+    /// <summary>
+    /// <c>x || y</c> (and NUnit's <c>.Or</c>, §6.3): the weakest part's level, at most bounded, no
+    /// parameters, no expected value; the parts' root when they share one.
+    /// </summary>
+    /// <param name="parts">The parts; at least one.</param>
+    /// <returns>The one fact.</returns>
+    internal static DraftFact Either(List<DraftFact> parts)
     {
         AssertionLevel level = parts.Min(p => p.Level);
         DraftFact fact = new() { Level = level > AssertionLevel.Bounded ? AssertionLevel.Bounded : level };

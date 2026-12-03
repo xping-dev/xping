@@ -16,14 +16,16 @@ public sealed class AssertionTableTests
         IReadOnlyList<AssertionTable> tables = AssertionTables.All;
 
         Assert.Equal(AssertionTables.ResourceNames().Count, tables.Count);
-        Assert.Contains(tables, t => t.Library == "xunit");
+        Assert.Equal(["mstest", "nunit", "xunit"], tables.Select(t => t.Library));
         Assert.All(tables, t => Assert.NotEmpty(t.Rows));
+        Assert.Contains("nunit:Assert.That(Is.EqualTo)", tables.Single(t => t.Library == "nunit").Constraints.Values.Select(r => r.MatcherId));
+        Assert.Contains("ExpectedException", tables.Single(t => t.Library == "mstest").AttributeEntryPoints);
     }
 
     [Fact]
     public void MatcherIdsAreUniqueAcrossTables()
     {
-        string[] ids = [.. AssertionTables.All.SelectMany(t => t.Rows).Select(r => r.MatcherId)];
+        string[] ids = [.. AssertionTables.All.SelectMany(t => t.AllRows).Select(r => r.MatcherId)];
         Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
 
         AssertionTable first = AssertionTables.Parse(Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }"""));
@@ -64,10 +66,46 @@ public sealed class AssertionTableTests
     [InlineData("strict on a non-bound", """{ "member": "Check.Equal", "params": [{ "name": "expected", "role": "expected", "strict": true }, SUBJECT], "level": "exact" }""")]
     [InlineData("empty accepts", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "actual", "role": "subject", "accepts": [] }], "level": "exact" }""")]
     [InlineData("duplicate parameter names", """{ "member": "Check.Equal", "params": [EXPECTED, { "name": "expected", "role": "subject" }], "level": "exact" }""")]
+    [InlineData("implied non-numeric role", """{ "member": "Check.Positive", "params": [SUBJECT], "implied": [{ "role": "expected", "value": 0 }], "level": "bounded" }""")]
+    [InlineData("implied without a value", """{ "member": "Check.Positive", "params": [SUBJECT], "implied": [{ "role": "lowerBound" }], "level": "bounded" }""")]
+    [InlineData("implied strict on a non-bound", """{ "member": "Check.Once", "params": [SUBJECT], "implied": [{ "role": "exactCount", "value": 1, "strict": true }], "level": "exact" }""")]
+    [InlineData("implied unknown field", """{ "member": "Check.Positive", "params": [SUBJECT], "implied": [{ "role": "lowerBound", "value": 0, "colour": "red" }], "level": "bounded" }""")]
     public void AnInvalidTableIsRefused(string rule, string rows)
     {
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(Table(rows)));
         Assert.False(string.IsNullOrEmpty(error.Message), rule);
+    }
+
+    [Fact]
+    public void AValidConstraintTableLoads()
+    {
+        AssertionTable table = AssertionTables.Parse(ConstraintTable("""{ "member": "Is.EqualTo", "params": [{ "name": "expected", "role": "expected" }], "level": "exact" }, { "member": "Is.True", "params": [] }"""));
+
+        Assert.Equal(["t:Check.That(Is.EqualTo)", "t:Check.That(Is.True)"], table.Constraints.Values.Select(r => r.MatcherId).Order(StringComparer.Ordinal));
+        Assert.Equal(3, table.AllRows.Count());
+    }
+
+    [Theory]
+    [InlineData("two constraints with one path", """{ "member": "Is.Null", "params": [], "level": "exact" }, { "member": "Is.Null", "params": [], "level": "shape" }""")]
+    [InlineData("a constraint with a qualifier", """{ "member": "Is.Null", "qualifier": "q", "params": [], "level": "exact" }""")]
+    [InlineData("a constraint with a subject", """{ "member": "Is.EqualTo", "params": [SUBJECT], "level": "exact" }""")]
+    [InlineData("a condition constraint with arguments", """{ "member": "Is.True", "params": [EXPECTED] }""")]
+    [InlineData("an optional constraint argument", """{ "member": "Is.EqualTo", "params": [{ "name": "expected", "role": "ignored", "optional": true }], "level": "exact" }""")]
+    [InlineData("a trivial constraint", """{ "member": "Is.Null", "params": [], "level": "trivial" }""")]
+    [InlineData("a constraint that isn't an assertion", """{ "member": "Is.Null", "kind": "notAnAssertion", "params": [] }""")]
+    public void AnInvalidConstraintTableIsRefused(string rule, string constraints)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(ConstraintTable(constraints)));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
+    }
+
+    [Fact]
+    public void AConstraintTableNeedsOneOwner()
+    {
+        string json = Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }""")
+            .Replace("\"rows\"", "\"constraints\": [{ \"member\": \"Is.Null\", \"params\": [], \"level\": \"exact\" }], \"rows\"", StringComparison.Ordinal);
+
+        Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
     }
 
     [Theory]
@@ -83,6 +121,13 @@ public sealed class AssertionTableTests
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
         Assert.False(string.IsNullOrEmpty(error.Message), rule);
     }
+
+    private static string ConstraintTable(string constraints) =>
+        Table("""{ "member": "Check.That", "params": [SUBJECT, { "name": "expression", "role": "constraint", "accepts": ["constraint"] }] }""")
+            .Replace("\"rows\"", "\"constraints\": [" + Fill(constraints) + "], \"rows\"", StringComparison.Ordinal);
+
+    private static string Fill(string rows) =>
+        rows.Replace("SUBJECT", Subject, StringComparison.Ordinal).Replace("EXPECTED", Expected, StringComparison.Ordinal);
 
     private static string Table(string rows, string library = "t") =>
         $$"""{ "library": "{{library}}", "when": { "framework": "xunit" }, "entryPoints": [{ "static": "Check" }], "rows": [{{rows.Replace("SUBJECT", Subject, StringComparison.Ordinal).Replace("EXPECTED", Expected, StringComparison.Ordinal)}}] }""";

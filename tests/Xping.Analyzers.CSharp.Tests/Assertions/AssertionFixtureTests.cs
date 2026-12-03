@@ -14,10 +14,13 @@ namespace Xping.Analyzers.CSharp.Tests.Assertions;
 /// </summary>
 public sealed class AssertionFixtureTests
 {
-    // The folders built so far: §14.1's table, without the per-library folders of phases 2–4.
+    // The folders built so far: §14.1's table, without the per-library folders of phases 3–4.
     public static TheoryData<string> Cases { get; } =
     [
         "xunit",
+        "nunit-classic",
+        "nunit-constraints",
+        "mstest",
         "conditions",
         "levels",
         "trivial",
@@ -85,9 +88,10 @@ public sealed class AssertionFixtureTests
         }
 
         // Each phase adds its tables and their folders together, so every table present is covered.
+        // A constraint row counts as used when any of its forms is (§6.3).
         foreach (AssertionTable table in AssertionTables.All)
         {
-            string[] unused = [.. table.Rows.Select(r => r.MatcherId).Where(id => !used.Contains(id))];
+            string[] unused = [.. table.AllRows.Select(r => r.MatcherId).Where(id => !used.Contains(id))];
             Assert.True(unused.Length == 0, $"{table.Library}: rows no fixture uses: {string.Join(", ", unused)}");
         }
     }
