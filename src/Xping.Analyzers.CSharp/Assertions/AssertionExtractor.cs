@@ -24,6 +24,10 @@ internal sealed class AssertionExtractor
     private readonly Dictionary<BaseMethodDeclarationSyntax, LocalScope> _scopes = [];
     private readonly Dictionary<(SyntaxNode Body, string Framework), bool> _holds = [];
 
+    // §12.1's probe, outermost first, and the lowest index in it the current probe met again.
+    private readonly List<(SyntaxNode Body, string Framework)> _probing = [];
+    private int _lowestProbing = int.MaxValue;
+
     /// <summary>Prepares extraction for one tree of one file.</summary>
     /// <param name="file">The tree's declarations and directives.</param>
     /// <param name="tables">The assertion tables.</param>
@@ -62,15 +66,33 @@ internal sealed class AssertionExtractor
     {
         if (body is null)
             return false;
-        if (_holds.TryGetValue((body, framework), out bool holds))
+        (SyntaxNode, string) key = (body, framework);
+        if (_holds.TryGetValue(key, out bool holds))
             return holds;
 
         // A recursive method is looked at once: assume no while its own body is read.
-        _holds[(body, framework)] = false;
+        int depth = _probing.IndexOf(key);
+        if (depth >= 0)
+        {
+            _lowestProbing = Math.Min(_lowestProbing, depth);
+            return false;
+        }
+
+        depth = _probing.Count;
+        int outerLowest = _lowestProbing;
+        _lowestProbing = int.MaxValue;
+        _probing.Add(key);
         Frame probe = new(null, scope, new AssertionScopes(scope), Depth: 1, CallSite: null, Caller: null, ViaHelper: null);
         holds = body.DescendantNodes().OfType<InvocationExpressionSyntax>()
             .Any(call => Recognize(call, probe, framework, Mode.Probe) is { Kind: RecognitionKind.HelperCall } or { IsAssertion: true });
-        _holds[(body, framework)] = holds;
+        _probing.RemoveAt(depth);
+
+        // A yes is final. A no that leaned on an outer method's "assume no" may change once that
+        // method is done, so it isn't kept: the answer must not depend on which method was asked first.
+        bool leansOnOuter = !holds && _lowestProbing < depth;
+        if (!leansOnOuter)
+            _holds[key] = holds;
+        _lowestProbing = leansOnOuter ? Math.Min(outerLowest, _lowestProbing) : outerLowest;
         return holds;
     }
 

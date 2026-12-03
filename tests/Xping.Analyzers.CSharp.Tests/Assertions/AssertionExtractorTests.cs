@@ -329,6 +329,43 @@ public sealed class AssertionExtractorTests
         Assert.Equal("CheckRefund", Assert.Single(extracted.HelperCalls).Name);
     }
 
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public void MutuallyRecursiveHelpersHoldAnAssertionWhicheverIsAskedFirst(string first, string second)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        IReadOnlyList<(string Name, ExtractedAssertions Extracted)> tests = Extract($$"""
+            using Xunit;
+
+            public class CartTests
+            {
+                [Fact]
+                public void First() => RunFirst();
+
+                [Fact]
+                public void Second() => RunSecond();
+
+                private static void RunFirst() => {{first}}(1);
+                private static void RunSecond() => {{second}}(2);
+
+                private static void A(int n)
+                {
+                    if (n > 0)
+                        B(n - 1);
+                    Assert.True(n >= 0);
+                }
+
+                private static void B(int n) => A(n);
+            }
+            """);
+
+        Assert.Equal(2, tests.Count);
+        Assert.Equal(first, Assert.Single(tests[0].Extracted.HelperCalls).Name);
+        Assert.Equal(second, Assert.Single(tests[1].Extracted.HelperCalls).Name);
+    }
+
     [Fact]
     public void ASameFileExtensionDoesNotCaptureTheLibraryEntryPoint()
     {
