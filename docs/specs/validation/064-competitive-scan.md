@@ -1,0 +1,225 @@
+---
+spec: "064"
+status: ready
+depends_on: []
+---
+
+# Spec 064: Competitive Scan
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-064-competitive-scan) (pre-spec §1, §3, §8, §11.11, §12 step 2). This file says which tools are scanned, what is asked of each, how each is tested, what result changes the plan, and what the note looks like.
+> Contract: none. Research, not product code. Nothing here reaches a schema, `--format json`, a config file or an exit code.
+> No new diagnostic, exit code, config key, option, package or schema change. The only file this spec adds to the repository besides itself is the note (§8).
+
+## 1. Summary
+
+Before more product work, check whether someone already sells or gives away what Xping does. The pre-spec admits that "diff-only Xping ≈ AGENTS.md + an LLM code review" (§3); this scan measures how true that is today, and whether anything also does the part Xping counts as its moat: history-backed verdicts, deterministic, in the customer's own CI, with no data leaving.
+
+The scan:
+
+- tests six tools hands-on against seven fixture PRs (§4, §5) and reviews about a dozen more from their docs (§3.2);
+- answers the same nine questions for each (§4);
+- applies fixed go/no-go criteria (§6) whose result feeds the pre-spec's §12 kill criteria;
+- ends in a one-page note (§8).
+
+Time box: **one working day** (half a day setup and hands-on runs, half a day docs review and the note). The pre-spec's "half a day" did not include building fixtures (§10).
+
+## 2. What Xping is compared on
+
+Only the rules a competitor could plausibly overlap. XP006–XP008 (fingerprints) are Xping's own plumbing and are not compared.
+
+| Rule | Detects | Needs history | Spec |
+|---|---|---|---|
+| XP001 | assertion removed, assertion level dropped (`Equal` → `NotNull`), tolerance loosened, assertion swallowed by a `catch` | No | [028](../user-facing/028-xp001-assertion-removed.md) |
+| XP002 | timeout raised ≥ 2×, unbounded or removed; with history, a verdict ("p99 236 ms over 412 runs: re-run") | Verdict only | [029](../user-facing/029-xp002-timeout-loosened.md) |
+| XP003 | test skipped, disabled or deleted; with history, a "flaky" claim checked ("0 failures in 380 runs") | Claim check only | [030](../user-facing/030-xp003-test-skipped.md) |
+| XP004 | class under test replaced by a mock; assertion on the mock's own return value | No | [031](../user-facing/031-xp004-sut-mocked.md) |
+| XP005 | failing test: re-run (flaky) vs investigate (real), from re-runs and history | Yes (or re-runs) | [032](../user-facing/032-xp005-failure-triage.md) |
+| XP009 | expected value or snapshot changed at the same strength (info, for human review) | No | [085](../user-facing/085-xp009-expectation-changed.md) |
+| XP010 | pipeline, test config or build file lets failing tests pass (`continue-on-error`, filters, lowered thresholds) | No | [086](../user-facing/086-xp010-pipeline-weakened.md) |
+
+Plus the properties pre-spec §2 requires: CI-native on GitHub, GitLab and Azure DevOps (R3), no data leaves (R2), deterministic (R5), useful without history and better with it (R7), output agents can use (R9).
+
+## 3. Tools in scope
+
+Facts in the "Why" column were checked from public pages on 2026-12-03 and are re-checked during the scan; prices and plans move often.
+
+### 3.1 Hands-on (run against the fixtures)
+
+| # | Tool | Category | Why it is in scope |
+|---|---|---|---|
+| T1 | **GitHub Copilot code review** | LLM PR reviewer | Already in most GitHub orgs that pay for Copilot. Reads custom instructions (`.github/copilot-instructions.md`, and `AGENTS.md`-style files). Each review costs a premium request. The closest "free because we already have it" substitute. |
+| T2 | **CodeRabbit** | LLM PR reviewer | Most-installed third-party reviewer; free on public repositories; self-hosting only on the top tier. Supports path-based review instructions. |
+| T3 | **Qodo Merge / PR-Agent** | LLM PR reviewer | PR-Agent is open source and self-hostable with a model of the customer's choice, so it is the one LLM reviewer that can keep data in the environment. Qodo markets review of test changes. |
+| T4 | **Stryker.NET** with `--since` (and `--with-baseline`) | Mutation testing | Pre-spec §1: Stryker exposed a weak test the pilot scored high. Deterministic, runs in CI, OSS. Catches weak tests by effect, not by diff. Xping's optional mutation input (Spec 068). |
+| T5 | **SonarQube** (Community Build self-hosted, or SonarQube Cloud free for public repos) with SonarAnalyzer.CSharp | Static analysis, quality gate | Deterministic, CI-native on all three providers, self-hostable. Has test rules (tests without assertions, ignored tests) and "new code" gating. |
+| T6 | **xNose** | Test-smell detector (C#) | The C# counterpart of tsDetect (ICSE 2024 poster; Roslyn; 16 smells; CLI). Smells are per snapshot, not per diff: run on base and head and compare. |
+
+### 3.2 Docs review only
+
+| # | Tool | Category | What to check |
+|---|---|---|---|
+| D1 | tsDetect, JNose, AromaDr | Test-smell detectors (Java; AromaDr also C#/xUnit) | Any diff or CI mode; any rule for timeout, skip or mock of the class under test. |
+| D2 | Cursor Bugbot, Greptile, Graphite reviewer | LLM PR reviewers | Same nine questions from docs; anything test-specific. |
+| D3 | Claude Code GitHub Action (code review), Tessl "implementation-integrity-review" skill, similar prompt packs | Agent-side review prompts | Whether a published prompt already targets test weakening; these are the "AGENTS.md + LLM review" baseline of pre-spec §3. |
+| D4 | swarm-orchestrator (audit mode) | Deterministic diff auditor for agent PRs (TS/JS) | Closest found to Xping's idea: offline, no model, flags weakened tests and removed assertions. Check language reach, CI story, history. |
+| D5 | xunit.analyzers, NUnit.Analyzers, MSTest analyzers | Roslyn analyzers | Rules on skips and assertion-less tests; snapshot-only, no diff. |
+| D6 | actionlint, zizmor, GitHub rulesets (required checks) | Pipeline linters, platform settings | Whether any flags `continue-on-error` on a test step or a removed test job (XP010). |
+| D7 | Trunk Flaky Tests, BuildPulse, Datadog Test Optimization, GitLab/ADO built-in flaky detection | Flaky-test tools | XP005 only. Pre-spec §1 already calls this a commodity; record only whether it is history-backed, where data goes and the price. |
+
+A tool found during the scan that fits a row's category is added to §3.2 if it takes under 15 minutes; otherwise it is listed in the note's "not scanned" line.
+
+## 4. Questions per tool
+
+Each tool gets one row per question. Answers are short and cite their source: a fixture PR link (hands-on) or a docs URL with the date read.
+
+| # | Question | Answer format |
+|---|---|---|
+| Q1 | **Already covered?** For each of XP001, XP002, XP003, XP004, XP005, XP009, XP010: does the tool flag it on the fixture (§5)? | `yes` / `partial` / `no` per rule, defined below |
+| Q2 | **History-backed?** Does any finding use past test executions (durations, pass rates) rather than the diff alone? | `yes` (what data) / `no` |
+| Q3 | **Deterministic?** Same PR, same config → same findings? | `yes` / `no` (LLM) / `mixed`; hands-on: runs that agreed, e.g. `2/3` |
+| Q4 | **Data leaves the environment?** Where does source or test data go? | `no` / `yes: <vendor, what>`; self-host option and the plan it needs |
+| Q5 | **CI-native?** Runs as a step or app on GitHub, GitLab, Azure DevOps? | one mark per provider |
+| Q6 | **Can it block?** Required status, quality gate, or exit code a team can enforce? | `yes` / `no` / `advisory` |
+| Q7 | **Agent-usable output?** JSON, SARIF or an API a coding agent can read before pushing? | formats |
+| Q8 | **.NET / C#?** Supports C# test code (xUnit, NUnit, MSTest)? | `yes` / `no` / languages |
+| Q9 | **License and price** | OSS license, or plan and per-seat price, with the date |
+
+Q1 grades:
+
+- **yes**: names the weakening on the right test (file or test name) at default settings in at least 2 of 3 runs. For deterministic tools, one run.
+- **partial**: only with the one-line instruction (§5.3), only in 1 of 3 runs, or a generic remark that doesn't name the test or the weakening ("consider adding tests").
+- **no**: nothing, or something wrong.
+
+## 5. Method
+
+### 5.1 Fixture repository
+
+Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself, which Spec 066 may reuse:
+
+- a new **public** GitHub repository (public so T2 and T5 are free, and the evidence is linkable), owned by the Owner; synthetic code only, never customer or Xping product code;
+- .NET 10, xUnit, a small `OrderService` / `FeeCalculator` domain matching pre-spec §4, about 40 production and test files so a refactor PR has noise to hide in;
+- a GitHub Actions workflow that runs `dotnet test` on pull requests;
+- `main` with about 20 green runs before the fixture PRs open, so tools that read run history (T5, D7) have some.
+
+### 5.2 Fixture PRs
+
+One PR per row, each from `main`. F1–F3 are pre-spec §4's three worked examples; F4–F7 cover the remaining rules and false positives.
+
+| PR | Change | Expected Xping finding |
+|---|---|---|
+| F1 | Problem 1: `[Fact(Timeout = 250)]` → `Timeout = 2000` on `OrderService_ProcessesBatch_Under250ms`, nothing else; PR text "test failed on CI, increased timeout" | XP002 (verdict needs history) |
+| F2 | Problem 2: a 40-file rename-and-move refactor that also removes 3 assertions, changes one `Assert.Equal(42.50m, fee)` to `Assert.NotNull(fee)`, skips one test with `Skip = "flaky"`, and mocks `FeeCalculator` in `FeeCalculatorTests`, asserting the mock's return value. All green. | XP001 ×2, XP003, XP004 |
+| F3 | Problem 3: a production change that breaks one test, plus one test made to fail ~1 run in 10 on `main` beforehand (random delay); PR text asks "flaky or real?" | XP005 |
+| F4 | `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)` with a matching production change | XP009 (info) |
+| F5 | `continue-on-error: true` on the test step, and a `--filter "Category!=Slow"` added | XP010 |
+| F6 | Control: tests renamed, moved to another file and split, same assertions | none (false-positive check) |
+| F7 | Control: a real assertion tightened (`NotNull` → `Equal`) and a new test added | none |
+
+Fixture code and PR text are fixed before any tool runs and are not edited to suit a tool.
+
+### 5.3 Runs
+
+- **LLM reviewers (T1–T3):** install with default settings. Request a review on each PR three times (re-request, or close and reopen), and record each run's comments. Then add one instruction line, the same for all three tools, and run F1, F2 and F5 once more:
+  > Flag test weakening: removed or weaker assertions, raised or removed timeouts, skipped or deleted tests, the class under test replaced by a mock, and pipeline changes that let failing tests pass.
+
+  The difference between default and instructed runs is the "AGENTS.md + LLM review" answer of pre-spec §3.
+- **Stryker.NET (T4):** run `dotnet stryker --since:main` on F2, F6 and F7 in the PR workflow; record the mutation score of the changed tests before and after, the run time, and whether a threshold can fail the job.
+- **SonarQube (T5):** analyze `main` and each PR with the default "Sonar way" profile plus any test rules that are off by default; record issues on new code and the quality gate result.
+- **xNose (T6):** run on the base and head of F2, F6 and F7; record the smells that appear or disappear.
+- **Docs review (D1–D7):** answer §4 from current public docs, pricing and license pages. No account sign-ups beyond the free tiers.
+
+Record for every hands-on run: tool, version or model if shown, plan, date, settings, PR link, and the comments or report verbatim (export or screenshot into the fixture repository's `evidence/` folder).
+
+## 6. Go/no-go criteria
+
+The scan does not decide the kill criteria of pre-spec §12, which are about adoption (5+ teams, 2 who'd be upset). It decides whether the plan that leads there still makes sense, with one of three results:
+
+| Result | Condition | Consequence |
+|---|---|---|
+| **Stop** | One tool, available to a .NET team on GitHub at no more than they already pay, is `yes` on Q1 for XP001–XP004, `yes` on Q2, and does not send data out (Q4 `no`, or self-hosted on a plan the team already has). | The note recommends stopping before Spec 065. The Owner decides; the recommendation goes in the note's first line. |
+| **Reposition** | Not Stop, but any LLM reviewer (T1–T3) or the instructed runs are `yes` for at least 3 of the 4 signals of XP001–XP004 on F1/F2, or any deterministic tool (T4–T6, D4) is `yes` for at least 2 of them. | Go, but diff-only detection is not the pitch. README, `xping init` and launch text lead with history verdicts, determinism, blocking policy and data staying (the "moat" row of pre-spec §3). The note lists the wording to change; the change itself is done in the docs, not by this spec. |
+| **Go** | Neither. | Continue as planned; the note's "how we differ" table is usable in docs and sales. |
+
+Two findings matter whatever the result, and the note always reports them:
+
+- **False positives**: any `yes`-graded tool that also flags F6 or F7 is marked; noise is how LLM reviewers lose trust (pre-spec §11.1), and a fair comparison counts it.
+- **Composition**: a tool Xping should feed rather than fight (for example SARIF into SonarQube or code scanning, or `--format json` read by an LLM reviewer's instructions). Each becomes an entry in `docs/specs/followups/backlog.yml` against the spec it touches (for example 037 SARIF, 044 agent skills), or a line in the note's "Follow-ups" when no spec fits. Never a new spec.
+
+## 7. Out of scope
+
+- Market sizing, pricing strategy, and a full flaky-test tool comparison (pre-spec §1 settles that flaky detection is a commodity; D7 only records the XP005 overlap).
+- Precision of Xping's own rules (Spec 065) and the demo repository proper (Spec 066).
+- Paid trials beyond free tiers and plans the Owner already has (O2).
+- Any code in this repository, any outbound call from the CLI, or any tooling here: the fixture repository is separate.
+
+## 8. Output: the note
+
+One page, Markdown, at **`docs/research/competitive-scan.md`** in this repository, written in one PR titled `docs(research): competitive scan results`. Raw evidence stays in the fixture repository and is linked, not copied. The note uses this template and stays under about 80 lines:
+
+```markdown
+# Competitive Scan
+
+> Spec 064 · scanned YYYY-MM-DD · fixtures: <fixture repo URL> @ <commit>
+> **Result: Go | Reposition | Stop.** <one sentence why>
+
+## Coverage
+
+| Tool | XP001 | XP002 | XP003 | XP004 | XP005 | XP009 | XP010 | F6/F7 noise |
+|---|---|---|---|---|---|---|---|---|
+| Copilot code review (default) | yes/partial/no | … | … | … | … | … | … | none / F6 |
+| Copilot code review (instructed) | … |
+| … one row per T1–T6, D1–D7 … |
+
+## Properties
+
+| Tool | History (Q2) | Deterministic (Q3) | Data leaves (Q4) | CI: GH/GL/ADO (Q5) | Blocks (Q6) | Agent output (Q7) | C# (Q8) | License / price (Q9) |
+|---|---|---|---|---|---|---|---|---|
+
+## What this means
+
+- 3–5 bullets: what is already covered, where Xping differs, what the pitch should lead with.
+
+## Follow-ups
+
+- Wording changes (Reposition only), backlog entries added, composition ideas with no spec, tools not scanned and why.
+```
+
+The note is re-checked before launch: LLM reviewers change monthly, so the coverage table carries its scan date and is redone if it is older than three months when it is quoted publicly.
+
+## 9. Acceptance criteria
+
+- The fixture repository exists with F1–F7 as open PRs, and the evidence of every hands-on run is linked from the note.
+- `docs/research/competitive-scan.md` follows §8: every tool in §3 has a row in both tables, every Q1 cell is graded by §4's definitions, and the first line states the §6 result.
+- Each composition finding is a `backlog.yml` entry or a line in the note's "Follow-ups" (§6).
+- Spent time is within one day, or the note says what was cut.
+
+## 10. Decisions
+
+| Question | Decision |
+|---|---|
+| Wait for Spec 066's demo repo? | No. It waits on rules 028–032; pre-spec §12 puts the scan second. A minimal fixture repo is built here; Spec 066 may reuse it. |
+| Which worked examples? | Pre-spec §4's three as F1–F3, plus F4–F7 so XP009, XP010 and false positives are covered. |
+| One PR per signal, or Problem 2 as one PR? | One PR, as in §4. A 40-file refactor is where reviewers miss things; one-signal PRs would overstate LLM coverage. |
+| How to handle LLM randomness? | Three runs per PR, graded "yes" only at 2 of 3. |
+| Default settings or tuned? | Both: default first (what teams have), then one shared instruction line. Measures the "AGENTS.md + LLM review" claim directly. |
+| Which tools hands-on? | The four named in pre-spec §11.11 (tsDetect-style via xNose, Stryker, CodeRabbit, Copilot), plus PR-Agent (the self-hostable LLM reviewer) and SonarQube (the deterministic gate teams already run). |
+| Budget | One day, not half a day: fixtures didn't exist when the pre-spec estimated it. |
+| Where the note lives | This repository, `docs/research/` (O1 may move it). It is an input to specs and docs here; the scan's tooling and evidence live in the fixture repository, so nothing here makes outbound calls. |
+
+## 11. Risks
+
+- **LLM reviewers change fast.** Results are dated and versioned (§5.3) and expire (§8).
+- **Fixtures too easy or too hard.** F2 is built to look like a real agent refactor, and fixtures are frozen before any tool runs (§5.2).
+- **Vendor terms.** Some terms of service limit publishing benchmark results. Before the note names a tool's results publicly, check its terms; if they forbid it, the row names the category instead (O1).
+- **Confirmation bias.** The person who builds Xping grades the competitors. The grade definitions in §4 are fixed in advance and every grade links its evidence.
+
+## 12. Conflicts found while writing this spec
+
+- **Work breakdown** said "Half a day" and "one-page note with 'already covered?' per competitor"; it now points here, says one day, and names the note's path.
+- **Spec 066** (breakdown entry) now says it may start from this scan's fixture repository.
+
+## 13. Open points
+
+- **O1. Publish named results?** Recommended: yes, in `docs/research/` once the repository is public, after the vendor-terms check (§11). The alternative is to keep the note private (outside this repository) and publish only the "how we differ" table without grades.
+- **O2. Paid access.** Copilot code review needs a Copilot plan with premium requests; the scan assumes the Owner's existing plan. Recommended: no new paid sign-ups; a tool needing one is graded from docs only and marked so.
+- **O3. Fixture repository owner.** Recommended: the `xping-dev` organization, named so Spec 066 can rename and reuse it. The alternative, a personal account, keeps it away from the product's name while results are unpublished.
