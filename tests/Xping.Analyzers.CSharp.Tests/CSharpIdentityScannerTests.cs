@@ -238,8 +238,14 @@ public sealed class CSharpIdentityScannerTests
         for (int f = 0; f < 2000; f++)
         {
             StringBuilder source = new();
-            source.Append(CultureInfo.InvariantCulture, $"using Xunit;\n\nnamespace Acme.Generated.Area{f % 40}\n{{\n");
-            string baseList = f % 5 == 4 ? $" : Class{f - 1}" : string.Empty;
+            bool derived = f % 5 == 4;
+            source.Append("using Xunit;\n");
+
+            // The base is in another file and namespace: a using brings it into scope (§7.3).
+            if (derived)
+                source.Append(CultureInfo.InvariantCulture, $"using Acme.Generated.Area{(f - 1) % 40};\n");
+            source.Append(CultureInfo.InvariantCulture, $"\nnamespace Acme.Generated.Area{f % 40}\n{{\n");
+            string baseList = derived ? $" : Class{f - 1}" : string.Empty;
             source.Append(CultureInfo.InvariantCulture, $"    public class Class{f}{baseList}\n    {{\n");
             for (int t = 0; t < 10; t++)
             {
@@ -256,6 +262,9 @@ public sealed class CSharpIdentityScannerTests
         watch.Stop();
 
         Assert.Equal(20_000, scan.Tests);
+
+        // Each of the 400 derived classes also runs its base's 10 tests.
+        Assert.Equal(24_000, scan.Entries.Count);
         TestContext.Current.SendDiagnosticMessage($"Scanned {scan.Tests} tests in {watch.Elapsed.TotalSeconds:F2} s.");
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), $"The scan took {watch.Elapsed.TotalSeconds:F2} s.");
     }
