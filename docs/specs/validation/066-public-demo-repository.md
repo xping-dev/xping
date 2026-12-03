@@ -39,7 +39,7 @@ Rules of thumb: **the setup is `init`'s, byte for byte.** Pipeline files are nev
 - **Owner and name**: `xping-dev/xping-demo` (O1). MIT. Synthetic code only, never customer or Xping product code.
 - **Visibility**: created private in phase 1, made public in phase 2 when the GitHub setup works (O2).
 - **Provider**: GitHub only (O3). GitLab and Azure DevOps copies are out of scope until M5 demand (§12).
-- **Separate from Spec 064's fixture repository.** That repository carries competitor tooling (SonarScanner, Stryker, xNose, PR-Agent) and an `evidence` branch, and it must stay frozen at the commit its note cites. The demo has to change with every Xping release and must show nothing but Xping. So the demo **copies** the fixture repository's `src/` and `tests/` at the cited commit (no git history) and re-applies the diffs of F1, F2 and F3 as P1, P2 and P3. The scan's examples and the demo's then describe the same code. F4–F7 are not copied (§12). Where the demo differs from the fixtures (fingerprints, timed tests, the flaky test from the start, §4.2), the README says so in one line.
+- **Separate from Spec 064's fixture repository.** That repository carries competitor tooling (SonarScanner, Stryker, xNose, PR-Agent) and an `evidence` branch, and it must stay frozen at the commit its note cites. The demo has to change with every Xping release and must show nothing but Xping. So the demo **copies** the fixture repository's `src/` and `tests/` from its `main` before §5.3 step 3 of Spec 064 (without F3's flaky test; the demo has its own, §4.2), with no git history, and re-makes F1, F2 and F3 as P1, P2 and P3 on the demo's code, by hand or script, to the same description (§5). F2's diff isn't applied as a patch: the demo's fingerprints and `SimulatedWork` calls change its context lines. The scan's examples and the demo's then describe the same code. F4–F7 are not copied (§12). Where the demo differs from the fixtures (fingerprints, timed tests, the flaky test from the start, §4.2), the README says so in one line.
 - If Spec 064 has not run when phase 1 starts, the demo is built first by §4 and the scan copies from it instead. Either way the code is shared by copy, never by renaming one repository into the other.
 
 ## 4. Contents of `main`
@@ -54,10 +54,10 @@ AGENTS.md                         one line about the project, then init's block 
 .gitignore                        .NET ignores, plus init's `.xping/` line
 global.json                       .NET 10 SDK, exact version
 Directory.Build.props             nullable on, warnings as errors
-Directory.Packages.props          xunit.v3, Moq, Microsoft.NET.Test.Sdk, exact versions
+Directory.Packages.props          xunit.v3, xunit.runner.visualstudio, Moq, Microsoft.NET.Test.Sdk, exact versions (VSTest: `init` picks `dotnet test Shop.slnx --logger trx`, Spec 043 §5.3)
 Shop.slnx                         one root solution, so init detects `dotnet test` (Spec 043 §5.3)
 src/Shop/{Orders,Billing,Checkout,Inventory,Shipping}/*.cs   about 20 files
-tests/Shop.Tests/<same folders>/*Tests.cs                     about 20 files, about 70 tests
+tests/Shop.Tests/<same folders>/*Tests.cs                     about 20 files, about 150 tests (theory cases counted)
 tests/Shop.Tests/Support/SimulatedWork.cs                     §4.2
 tests/Shop.Tests/TestFingerprintAttribute.cs                  the fingerprint attribute class (§4.2)
 .github/CODEOWNERS                                            the Xping files (§4.4)
@@ -73,7 +73,7 @@ Scripts use `bash`, `git` and `gh` only. They run on the maintainer's machine, n
 
 - **Domain**: as Spec 064 §5.1: `OrderService`, `FeeCalculator : IFeeCalculator`, `TaxCalculator`, `CheckoutService`, `StockService`, `StockCache`, shipping quotes. Names in §5 are fixed; the rest is free.
 - **Framework**: xUnit v3 with `[Fact]`/`[Theory]`, Moq for mocks. Every test carries a fingerprint from phase 1 on, so P2's moves pair by fingerprint even in batch mode (§6.3). Phase 1 comes before Spec 042's codemod (M4), so the fingerprints are written once by a one-off script in the codemod's form: an attribute class named `TestFingerprintAttribute` in the test project, matched by name (Spec 002 §6.2), and `[TestFingerprint("<new GUID>")]` on every test. `init`'s fingerprint step (Spec 043 §9.3) later finds nothing to add, so no commit and no SHA changes.
-- **Timed tests.** At least 40 tests outside `OrderServiceTests` call `SimulatedWork.RunAsync(ms)` with 10–40 ms, so Spec 024 §9's slowdown factor has 30 or more eligible tests (median ≥ 5 ms) in P1's run, after the changed file is excluded.
+- **Timed tests.** At least 110 tests (theory cases count one each) outside `OrderServiceTests` call `SimulatedWork.RunAsync(ms)` with 10–40 ms, so Spec 024 §9's slowdown factor has 100 or more eligible tests (median ≥ 5 ms) in P1's run, after the changed file is excluded. 100 is what makes `runnerSpeed`, and so XP002's `historyConfidence`, `high` (Spec 029 §7.4); 30 would give only a factor at `medium`. Run in parallel, they add a few seconds.
 - **`OrderService_ProcessesBatch_Under250ms`** in `tests/Shop.Tests/Orders/OrderServiceTests.cs`: `[Fact(Timeout = 250)]`, `async` (xUnit applies `Timeout` only to async tests), simulated work of 150 ms plus 0–40 ms jitter. Its p99 on `main` sits near 190 ms, about 60 ms under the limit, so it never fails on `main`.
 - **Simulated slow runner** (§4.6): `SimulatedWork` multiplies every delay by 1.7 when `GITHUB_HEAD_REF` is exactly `demo/1-timeout-loosened`, else by 1. GitHub's hosted runners are too even to show Problem 1's slow runner on demand, and `Task.Delay` doesn't slow down with the machine anyway. Keyed on the branch so no pipeline file changes (§4.4). On P1's run the test takes about 255–325 ms (typically about 290): over the old 250 ms limit, under the new 2000.
 - **The flaky test**, `Shop.Tests.Inventory.StockCacheTests.Refreshes_AfterExpiry`: a cache refresh raced against a read with random jitter, failing about 6 % of runs, on `main` from the first commit. It passes when re-run alone about 94 % of the time, so `capture` records most failures as `flaky`.
@@ -105,7 +105,7 @@ results:
 
 ### 4.4 The Xping setup
 
-- Pipeline files, the AGENTS.md block and the skill files are exactly what `xping init` and `xping skills install` write for the pinned CLI version. Re-running both on `main` with that version reports every file unchanged (acceptance, §13). Nothing in the demo needs a pipeline edit: the slow runner is keyed on the branch name (§4.2), and history is seeded by pushes (§7).
+- Pipeline files, the AGENTS.md block and the skill files are exactly what `xping init` and `xping skills install` write for the pinned CLI version. Re-running both on `main` with that version reports every file unchanged, except `.xping.yml`, which differs from `init`'s template and is kept with XPD065 (Spec 043 §6.1) (acceptance, §13). Nothing in the demo needs a pipeline edit: the slow runner is keyed on the branch name (§4.2), and history is seeded by pushes (§7).
 - `init` pins the CLI version in each `xping-dev/action` step (Spec 056) and every action by SHA (Spec 043 §7.6). Upgrading is §9.2.
 - **Setup steps** are Spec 043 §10.1's, all six: the GitHub App with Contents read and write, the `xping-history` environment, both rulesets on `xping-history`, the required status check `xping check` on `main`, and CODEOWNERS for the Xping files.
 - **Demo-only settings**, in the README's maintainer section:
@@ -250,7 +250,7 @@ Also every 50 days at least, since GitHub turns off scheduled workflows in a pub
 
 ### 9.3 Restarting history
 
-When a release changes the environment key (Spec 024) or the history format's major (Spec 006), the old history no longer matches. The Owner lifts the deletion ruleset on `xping-history`, deletes the branch, restores the ruleset and runs §7 again. Nothing migrates (AGENTS.md).
+When a release changes the environment key (Spec 024) or the history format's major (Spec 006), or GitHub moves `ubuntu-latest` to a new image (the key holds the image, Spec 024 §6), the old history no longer matches. §9.2 step 4 checks the key in the new run's sessions against the history's before calling a difference a regression. To make image moves deliberate, the README's maintainer notes say so; `runs-on` stays `init`'s. The Owner lifts the deletion ruleset on `xping-history`, deletes the branch, restores the ruleset and runs §7 again. Nothing migrates (AGENTS.md).
 
 ## 10. End-to-end fixture in this repository
 
@@ -280,7 +280,7 @@ Before the first release nothing is released, so a PR that changes the session o
 
 ### 10.3 Tests (`tests/Xping.Cli.IntegrationTests/Demo/`)
 
-Setup per test, with `TempGitRepo` (Spec 011), in this order: `git clone --bare samples/demo/demo.bundle` as `origin`; a working clone of it under a fixed `GIT_COMMITTER_DATE`; `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history`; checkout of the branch. Only then is `remote.origin.uploadpack` set to a script that writes a marker file (as Spec 039 §12.2), so setup's own clone and fetch never trip it. Working-tree file times are set before the sessions' ends, so no XPD054 (as Spec 039's `Problem3Locally`). A `FakeProviderAdapter` fails on any call.
+Setup per test, with `TempGitRepo` (Spec 011), in this order: `git clone --bare samples/demo/demo.bundle` as `origin`; a working clone of it under a fixed `GIT_COMMITTER_DATE`; `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history`; `git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main` (as Spec 039 §12.2, so `check --local` finds its base without a bundle `HEAD`); checkout of the branch. Only then is `remote.origin.uploadpack` set to a script that writes a marker file (as Spec 039 §12.2), so setup's own clone and fetch never trip it. Working-tree file times are set before the sessions' ends, so no XPD054 (as Spec 039's `Problem3Locally`). A `FakeProviderAdapter` fails on any call.
 
 | Test | Checks |
 |---|---|
@@ -380,6 +380,7 @@ Each phase here starts only after the Owner has done that phase's demo work and 
 ## 17. Conflicts found while writing this spec
 
 - **Spec 064** said the demo "may reuse" its fixture repository (§5.1, §10) and recommended naming it so Spec 066 "can rename and reuse it" (O3). Both now say Spec 066 copies the code and F1–F3 into a separate repository, and the fixture repository stays frozen.
+- **Work breakdown, overview table**: the Validation row said "outside this repo"; it now notes Spec 066's fixture and tests here.
 - **Roadmap order** (not changed here): `init` (043) is in M2 but its workflow needs `capture` (080, M4). Phase 2 follows whichever comes later; the roadmap's own conflict belongs to Spec 043's owner.
 - **Work breakdown, Spec 066 entry**: links here, names the repository, the fixture folder and the phases; the dependencies now list what the phases need.
 

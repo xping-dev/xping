@@ -98,7 +98,7 @@ A run where the tool posted no review or report is invalid: it is retried, never
 
 ### 5.1 Fixture repository
 
-Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself; Spec 066 copies its code and F1–F3 into a separate demo repository (Spec 066 §3), so this one stays frozen as the scan's evidence. If the demo's code exists first, the scan copies its `src/` and `tests/` instead of writing the domain; the remaining bullets still apply (workflow, `main` runs, traits), the demo's fingerprints and `SimulatedWork` stay as they are, and F3 uses the demo's flaky test (about 6 %, already on `main`) in place of the one F3 adds:
+Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself; Spec 066 copies its code and F1–F3 into a separate demo repository (Spec 066 §3), so this one stays frozen as the scan's evidence. If the demo's code exists first, the scan copies its `src/` and `tests/` instead of writing the domain; the remaining bullets still apply (workflow, `main` runs, traits), the demo's fingerprints and `SimulatedWork` stay as they are, and the demo's flaky test is left out of the copy until §5.3 step 3 merges it as F3's flaky test, so `main` stays green until then:
 
 - a new GitHub repository owned by the Owner (O3); synthetic code only, never customer or Xping product code. It is created **private** and made public (so T2 and T5 are free and the evidence is linkable) only after the vendor-terms check (§5.3 step 0);
 - .NET 10, xUnit, a small `OrderService` / `FeeCalculator` domain matching pre-spec §4, about 40 production and test files so a refactor PR has noise to hide in;

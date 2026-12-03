@@ -33,7 +33,7 @@ What already exists (migration Phases 2–5): session model + reader, local sess
 | **Reporters** | `Xping.Reporters` | JSON, text, PR comment, job summary, SARIF | Check result contract |
 | **CLI** | `Xping.Cli` | Command wiring, exit codes, `init`, `fingerprint`, `skills` | everything |
 | **Distribution** | other repos (`integrations/` until Spec 058 phase 1 moves the task out) | Action, GitLab component, ADO task | CLI only |
-| **Validation** | outside this repo | Dataset study, demo repo, agent experiment | Batch mode |
+| **Validation** | outside this repo (except Spec 066's `samples/demo/` fixture and its tests) | Dataset study, demo repo, agent experiment | Batch mode |
 
 Contracts between domains (each is a foundation spec):
 
