@@ -65,6 +65,14 @@ internal static class AssertionTables
         string library = RequiredString(root, "library", "(unknown)");
         CheckFields(root, LibraryFields, library, "the table");
 
+        // §5.2: the major versions the rows cover, as an array of digit strings (["2", "3"]).
+        foreach (JsonElement version in OptionalArray(root, "versions", library))
+        {
+            string major = StringValue(version, library, "a version");
+            if (!major.All(char.IsAsciiDigit))
+                throw Invalid(library, $"version '{major}' is not a major version number");
+        }
+
         TableWhen when = When(root, library);
         HashSet<string> statics = new(StringComparer.Ordinal);
         foreach (JsonElement entry in Array(root, "entryPoints", library))

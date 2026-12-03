@@ -1,6 +1,6 @@
 {
   "library": "xunit",
-  "versions": "xunit.assert 2.9 (xUnit v2) and xunit.v3.assert 3.x (xUnit v3)",
+  "versions": ["2", "3"],
   "when": { "framework": "xunit" },
   "entryPoints": [{ "static": "Assert" }],
   "exceptions": ["XunitException"],

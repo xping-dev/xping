@@ -56,7 +56,8 @@ internal sealed class AssertionExtractor
         return scope;
     }
 
-    // §12.1: "holds an assertion" means a call in the body that §4.1 steps 3–5 take.
+    // §12.1: a candidate counts when it holds an assertion (a call §4.1 steps 3–5 take) or a helper
+    // call (step 6, or a nested same-file call that itself counts); one with neither gives nothing.
     private bool HoldsAssertion(SyntaxNode? body, LocalScope scope, string framework)
     {
         if (body is null)
@@ -68,7 +69,7 @@ internal sealed class AssertionExtractor
         _holds[(body, framework)] = false;
         Frame probe = new(null, scope, new AssertionScopes(scope), Depth: 1, CallSite: null, Caller: null, ViaHelper: null);
         holds = body.DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Any(call => Recognize(call, probe, framework, Mode.Probe).IsAssertion);
+            .Any(call => Recognize(call, probe, framework, Mode.Probe) is { Kind: RecognitionKind.HelperCall } or { IsAssertion: true });
         _holds[(body, framework)] = holds;
         return holds;
     }
@@ -88,11 +89,11 @@ internal sealed class AssertionExtractor
 
         // 2. A same-file helper: before using static, as C# binds it (§4.1).
         (IReadOnlyList<MethodDeclarationSyntax> declared, bool extension) = _file.Candidates(call, identifier);
+        if (extension && IsEntryPointReceiver(call))
+            declared = [];
         List<MethodDeclarationSyntax> candidates = [.. declared.Where(m => Fits(m, call.ArgumentList.Arguments.Count, extension))];
         if (candidates.Count > 0)
         {
-            if (mode == Mode.Probe)
-                return Recognition.None;
             if (mode == Mode.Walk && candidates.Count == 1 && frame.Depth == 0)
                 return new Recognition(RecognitionKind.Follow) { Helper = candidates[0], Extension = extension };
             return candidates.Any(c => HoldsAssertion(c, framework))
@@ -107,9 +108,6 @@ internal sealed class AssertionExtractor
         // 5. A library without rows (§6.10).
         if (Unrowed(call, identifier) is { } unrowed)
             return unrowed;
-
-        if (mode == Mode.Probe)
-            return Recognition.None;
 
         // 6. A helper name (§12.3), or an instance call to a same-file method that asserts.
         if (IsHelperName(identifier) && !_file.Declares(identifier))
@@ -160,11 +158,7 @@ internal sealed class AssertionExtractor
         {
             case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access:
                 {
-                    if (access.Expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax))
-                        return null;
-                    string? typeName = SyntaxText.TypeNameOf(access.Expression);
-                    if (access.Expression is IdentifierNameSyntax alias && _file.Aliases.TryGetValue(alias.Identifier.ValueText, out string? target))
-                        typeName = target;
+                    string? typeName = ReceiverType(access);
                     if (typeName is null || !inPlay.Any(t => t.StaticEntryPoints.Contains(typeName)))
                         return null;
                     entry = typeName;
@@ -200,6 +194,22 @@ internal sealed class AssertionExtractor
             ? new Recognition(RecognitionKind.Row) { Table = matches[0].Table, Match = matches[0].Match }
             : new Recognition(RecognitionKind.Unrecognized);
     }
+
+    // The type name a `T.M(…)` receiver names, through a `using` alias (§4.4).
+    private string? ReceiverType(MemberAccessExpressionSyntax access)
+    {
+        if (access.Expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax))
+            return null;
+        if (access.Expression is IdentifierNameSyntax alias && _file.Aliases.TryGetValue(alias.Identifier.ValueText, out string? target))
+            return target;
+        return SyntaxText.TypeNameOf(access.Expression);
+    }
+
+    // C# binds `Assert.M(…)` to the static class, never to an extension method with `Assert` as `this`.
+    private bool IsEntryPointReceiver(InvocationExpressionSyntax call) =>
+        call.Expression is MemberAccessExpressionSyntax access
+        && ReceiverType(access) is { } typeName
+        && _tables.Any(t => t.StaticEntryPoints.Contains(typeName));
 
     private bool InPlay(AssertionTable table, string framework) =>
         table.When.Always
@@ -289,7 +299,7 @@ internal sealed class AssertionExtractor
         // Asks what a call is without following anything (a catch block, a loop's container).
         Check,
 
-        // Asks only whether §4.1 steps 3–5 take the call (§12.1's "holds an assertion").
+        // Asks whether the call is an assertion or a helper call, following nothing (§12.1's probe).
         Probe,
     }
 

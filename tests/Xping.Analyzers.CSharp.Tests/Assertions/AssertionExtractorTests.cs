@@ -200,6 +200,19 @@ public sealed class AssertionExtractorTests
         }
     }
 
+    [Theory]
+    [InlineData("Assert.True(invoice is PaidInvoice);")]
+    [InlineData("Assert.False(invoice is not PaidInvoice);")]
+    [InlineData("Assert.True(!(invoice is not PaidInvoice));")]
+    public void NegationPushesThroughATypePattern(string call)
+    {
+        AssertionFact fact = OnlyFact(call);
+
+        Assert.Equal(AssertionLevel.Shape, fact.Level);
+        Assert.Equal("invoice", fact.Subject?.Root);
+        Assert.Equal("PaidInvoice", fact.Expected?.Fingerprint);
+    }
+
     [Fact]
     public void AndSplitsByRootAndOrWithTwoRootsHasNoSubject()
     {
@@ -300,6 +313,45 @@ public sealed class AssertionExtractorTests
         AssertionFact fact = Assert.Single(extracted.Assertions);
         Assert.Equal("refund.State", fact.Subject?.Root);
         Assert.Equal("AssertPositive", Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Fact]
+    public void ANestedHelperHoldingOnlyAHelperCallIsAHelperCall()
+    {
+        ExtractedAssertions extracted = Single(XUnit(
+            "CheckAll(refund);",
+            """
+            private static void CheckAll(Refund refund) => CheckRefund(refund);
+            private static void CheckRefund(Refund refund) => AssertRefundSettled(refund);
+            """));
+
+        Assert.Empty(extracted.Assertions);
+        Assert.Equal("CheckRefund", Assert.Single(extracted.HelperCalls).Name);
+    }
+
+    [Fact]
+    public void ASameFileExtensionDoesNotCaptureTheLibraryEntryPoint()
+    {
+        ExtractedAssertions extracted = Single("""
+            using Xunit;
+
+            public class CartTests
+            {
+                [Fact]
+                public void Checks() => Assert.Contains(item, basket.Items);
+            }
+
+            public static class BasketExtensions
+            {
+                public static void Contains(this Basket basket, Item item, Item other) => Assert.Equal(item, other);
+            }
+            """);
+
+        AssertionFact fact = Assert.Single(extracted.Assertions);
+        Assert.Equal("xunit:Assert.Contains", fact.Matcher);
+        Assert.Equal(AssertionLevel.Bounded, fact.Level);
+        Assert.Null(fact.Site?.ViaHelper);
+        Assert.Empty(extracted.HelperCalls);
     }
 
     [Fact]

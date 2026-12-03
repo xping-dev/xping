@@ -158,9 +158,10 @@ internal sealed class ConditionReader(AssertionScopes scopes)
                 return TypeCheck(pattern.Expression, type.Type, not);
             case DeclarationPatternSyntax declaration:
                 return TypeCheck(pattern.Expression, declaration.Type, not);
-            case ConstantPatternSyntax { Expression: TypeSyntax name } when not:
-                // `is not Foo` parses as a constant pattern; negated, it is shape either way.
-                return TypeCheck(pattern.Expression, name, negated: true);
+            case ConstantPatternSyntax { Expression: TypeSyntax name }:
+                // `is not Foo` parses as a constant pattern; an outer `!` or `Assert.False` can cancel
+                // its `not`, so the net polarity decides (`Assert.False(x is not Foo)` is `x is Foo`).
+                return TypeCheck(pattern.Expression, name, not);
             default:
                 return null;
         }

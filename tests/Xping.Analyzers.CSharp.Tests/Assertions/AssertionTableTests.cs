@@ -75,6 +75,9 @@ public sealed class AssertionTableTests
     [InlineData("unknown when", """{ "library": "t", "when": { "moon": "full" }, "entryPoints": [], "rows": [] }""")]
     [InlineData("unknown entry point kind", """{ "library": "t", "when": { "framework": "xunit" }, "entryPoints": [{ "portal": "Check" }], "rows": [] }""")]
     [InlineData("not JSON", """{ "library": """)]
+    [InlineData("versions as text", """{ "library": "t", "versions": "2.9 and 3.x", "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("versions as numbers", """{ "library": "t", "versions": [2, 3], "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
+    [InlineData("version not a major", """{ "library": "t", "versions": ["2.9"], "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
     public void AnInvalidTableHeaderIsRefused(string rule, string json)
     {
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));

@@ -182,7 +182,7 @@ A row's `accepts` lists the classes it takes; `other` is listed wherever the par
 
 ### 5.5 Validation
 
-The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
+The loader refuses a table (a test failure, never a user error: the tables are embedded) when: a field or role is unknown; `versions` is not an array of major version numbers written as strings; two rows share a matcher ID; more than one row of a `member` has no `qualifier` (one base row may go without; every other row of that member needs one); a `kind: assertion` row has no `level` and no `condition`, `constraint` or `times` parameter (those take the level from §9, §6.3 or §6.7, and must not have one), or more than one parameter with a `subject`, `condition`, `throws` or `calls` role (none is allowed: `Assert.Fail`, `WithMessage`, `Raises` have no subject); a `container` has no `body`; `typeArgs: expected` is set on a row that also has an `expected` parameter.
 
 ## 6. Libraries
 
@@ -521,7 +521,7 @@ A call is to a **same-file helper** when its target is a method declared in this
 
 - `M(…)`, `this.M(…)`, `base.M(…)`: a method named `M` in the test's class, its enclosing classes, or its bases declared in this file (resolved as Spec 012 §8.1 resolves same-file bases);
 - `T.M(…)`: a method named `M` in a class with type name `T` declared in this file;
-- `x.M(…)`: an extension method named `M` declared in a static class in this file, with `x` as its first argument.
+- `x.M(…)`: an extension method named `M` declared in a static class in this file, with `x` as its first argument. Not when `x` names a table's static entry point (`Assert`, through an alias too): C# binds `Assert.Contains(…)` to the static class, so it goes to the row.
 
 The candidates are filtered by argument count (optional parameters and `params` allowed). Then:
 
@@ -529,7 +529,7 @@ The candidates are filtered by argument count (optional parameters and `params` 
 - **More than one candidate** (overloads with the same count), and one of them holds an assertion: a `helperCalls` entry. Which one runs depends on types the analyzer doesn't know.
 - **A candidate that holds no assertion and no helper call**: nothing.
 
-"Holds an assertion" means its body has a call that §4.1 steps 3–5 take.
+"Holds an assertion" means its body has a call that §4.1 steps 3–5 take, or a helper call: one that step 6 takes, or a same-file call whose candidates hold an assertion in this sense. So a helper whose only line is a cross-file `AssertRefund(r)` still gives a `helperCalls` entry where it isn't followed.
 
 ### 12.2 Substitution
 
