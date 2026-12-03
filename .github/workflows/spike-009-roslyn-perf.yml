@@ -11,6 +11,7 @@ on:
       - phase/spec-009-roslyn-spike/**
     paths:
       - spikes/009-roslyn-perf/**
+      - '!spikes/009-roslyn-perf/results/**'
       - .github/workflows/spike-009-roslyn-perf.yml
   workflow_dispatch:
 
