@@ -46,16 +46,19 @@ Redaction is best effort. It can't know your CI's own masked values, which is wh
 |---|---|
 | `-----BEGIN [A-Z ]*PRIVATE KEY-----` up to the matching `END` line or end of text | PEM keys |
 | `://[^/\s:@]+:[^/\s@]+@` → `://<secret>@` | Credentials in URLs |
+| `(?i)\b(Authorization\|X-API-Key)\s*:\s*` then the rest of the line | HTTP auth headers (only the value) |
 | `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers, also after a key (`token: Bearer …`) |
 | `(?i)(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`) |
+| `(code\|refresh_token\|access_token\|id_token\|device_code\|code_verifier\|client_secret\|token\|state)=[^&\s]+`, not after a letter, digit or `_` | OAuth form fields (only the value) |
+| `"(code\|refresh_token\|…\|clientSecret)"\s*:\s*"…"` | OAuth fields in a quoted JSON body (only the value) |
 | `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
 | `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
 | `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |
-| `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*` | JWTs |
+| `eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+`, `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*` | JWTs |
 | `\bxox[abprs]-[A-Za-z0-9-]{10,}` | Slack tokens |
 | `[A-Za-z0-9+/_-]{40,}={0,2}` | Long base64-like runs (Azure keys, SAS signatures) |
 
-The list is fixed in code (`Xping.History.Projection.SecretRedaction`). New patterns may be added in a minor release.
+The list is fixed in code (`Xping.Core.Diagnostics.SecretScrubber`), the same list that scrubs diagnostics in a check result and Xping's own error output, except the long-run row: there it would hide runner paths and commit SHAs, so it applies to excerpts only. New patterns may be added in a minor release.
 
 ## Size
 

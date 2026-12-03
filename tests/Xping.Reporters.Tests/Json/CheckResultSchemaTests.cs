@@ -53,6 +53,18 @@ public sealed class CheckResultSchemaTests
         Assert.True(results.IsValid, Describe(results));
     }
 
+    // Hand-written reader fixtures (§15): a later minor and a later major. The v1.0 schema pins its
+    // version and closes its enums, so neither passes; the reader reads the minor anyway (§9).
+    [Theory]
+    [InlineData("future-minor")]
+    [InlineData("future-major")]
+    public void TheFutureFixturesAreNotSchemaValid(string name)
+    {
+        EvaluationResults results = Validate(File.ReadAllText(CheckResultSamples.PathOf(name)));
+
+        Assert.False(results.IsValid);
+    }
+
     [Fact]
     public void ASuppressionInFindingsIsNotSchemaValid()
     {

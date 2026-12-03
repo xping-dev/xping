@@ -37,6 +37,8 @@ Fixtures for tests and documentation. Keep them small and realistic.
 | `check-results/no-history.json` | A human GitLab MR with no history ref (`history.state: missing`) and one XP008 `info`. Outcome `pass` |
 | `check-results/batch.json` | `mode: batch`: no provider fields, base and head refs, `results: []`, no `history`, one XPD029. Outcome `pass` |
 | `check-results/full.json` | Every property at least once, and every value of the enums that repeat within one document (evidence `source`, `results[].state`, `level`, `category`, `confidence`, `ceiling`, `historyConfidence.level`, subject `kind` and `origin`, location `side`, suppression `source`, diagnostic `severity`) |
+| `check-results/future-minor.json` | Hand-written reader fixture, not written by the writer: `schemaVersion: "1.7"`, unknown properties at every level, rule XP099, an unknown evidence kind and unknown enum values. Not schema-valid by design; `CheckResultReader` reads it (Spec 007 §9) |
+| `check-results/future-major.json` | Hand-written reader fixture: `schemaVersion: "2.0"`, which `CheckResultReader` refuses with XPD015 |
 | `identity/cases.json` | The identity fixture table: every report file with its writer, escaping and culture, and one entry per test case with the run name and case ID every one of its records must give |
 
 Identity reports were captured with xunit.v3 4.0.3, xunit 2.9.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1, MSTest 4.5.3, Microsoft.NET.Test.Sdk 18.12.0, JunitXml.TestLogger 8.1.0, Microsoft.Testing.Extensions.TrxReport 2.5.3 and the .NET 10 SDK, on macOS (en-US, and de-DE through `LANG=de_DE.UTF-8`).

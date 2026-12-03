@@ -143,16 +143,19 @@ Patterns, case-insensitive where it says so, applied in this order:
 |---|---|
 | `-----BEGIN [A-Z ]*PRIVATE KEY-----` up to the matching `END` line or end of text | PEM keys |
 | `://[^/\s:@]+:[^/\s@]+@` → `://<secret>@` | Credentials in URLs |
+| `(?i)\b(Authorization\|X-API-Key)\s*:\s*` then the rest of the line | HTTP auth headers (only the value; Spec 007 §12) |
 | `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers, also after a key (`token: Bearer …`); runs before the `key=value` row, which would otherwise mask only the word `Bearer` |
 | `(?i)(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`, `accessToken:`) |
+| `(code\|refresh_token\|access_token\|id_token\|device_code\|code_verifier\|client_secret\|token\|state)=[^&\s]+`, not after a letter, digit or `_` | OAuth form fields (only the value; Spec 007 §12) |
+| `"(code\|refresh_token\|…\|clientSecret)"\s*:\s*"…"` | OAuth fields in a quoted JSON body (only the value; Spec 007 §12) |
 | `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
 | `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
 | `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |
-| `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*` | JWTs |
+| `eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+` (Spec 007 §12), `\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*` | JWTs |
 | `\bxox[abprs]-[A-Za-z0-9-]{10,}` | Slack tokens |
 | `[A-Za-z0-9+/_-]{40,}={0,2}` | Long base64-like runs (Azure keys, SAS signatures) |
 
-Redaction is best effort: it can't know the CI's own masked values. That is why the excerpt is opt-in. The list is fixed in code and documented in `docs/reference/history.md`; adding a pattern is a minor change.
+Redaction is best effort: it can't know the CI's own masked values. That is why the excerpt is opt-in. The list is fixed in code and documented in `docs/reference/history.md`; adding a pattern is a minor change. It is `SecretScrubber` in `Xping.Core/Diagnostics`, the one pattern list in the repository (Spec 007 §12): check result diagnostics and the CLI's stderr use it too, which is where the header, form-field and JSON-member rows come from.
 
 ### 5.4 Name
 
@@ -534,7 +537,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 | `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `HistoryProducer`, `StatsState`, `FoldedRun`, `AliasRecord`, `AliasStatus`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. The environment, timeout budget and signature are Session's `SessionEnvironment`, `TimeoutBudget` and `FailureSignature`; the writer never writes `runner.name`, and the schema refuses a file that has it. |
 | `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
 | `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
-| `Xping.History/Projection` | Built: `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)`; Spec 023 changes it to `Project(EnvironmentRun, RunProjectionOptions)` with `RunAttempt` (§5.1, `FU-006-0002`). → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt` with `SecretRedaction`. |
+| `Xping.History/Projection` | Built: `RunProjection.Project(IReadOnlyList<TestSession>, RunProjectionOptions)`; Spec 023 changes it to `Project(EnvironmentRun, RunProjectionOptions)` with `RunAttempt` (§5.1, `FU-006-0002`). → `RunProjectionResult`: the `RunFile`s, or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt`, redacting with `SecretScrubber.PatternsOnly` (`Xping.Core/Diagnostics`; Spec 007 phase 2 moved the patterns there and deleted `SecretRedaction`). |
 | `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan` + `CompactionRefusal`, `AliasResolution` (internal), `HistoryOptions` (producer, window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
 | `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |

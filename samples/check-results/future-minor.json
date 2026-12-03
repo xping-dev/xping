@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.7",
+  "producer": {
+    "name": "xping",
+    "version": "1.9.0+f00dbab",
+    "edition": "community"
+  },
+  "mode": "replay",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "provider": "bitbucket",
+    "repository": "acme/orders",
+    "event": "release",
+    "run": {
+      "id": "77001",
+      "attempt": 2,
+      "url": "https://ci.example/runs/77001"
+    },
+    "head": {
+      "sha": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+      "signed": true
+    },
+    "results": [
+      {
+        "path": "artifacts/orders.xml",
+        "format": "nunit3",
+        "state": "partial",
+        "sessions": 1,
+        "warnings": 3
+      }
+    ],
+    "history": {
+      "state": "stale",
+      "runs": 50,
+      "ageDays": 4
+    },
+    "sandbox": {
+      "kind": "container"
+    }
+  },
+  "policy": {
+    "authorship": "bot",
+    "applied": "team",
+    "signals": [
+      {
+        "kind": "botAccount",
+        "text": "The PR was opened by `renovate[bot]`.",
+        "weight": 0.9
+      }
+    ],
+    "profile": "strict"
+  },
+  "findings": [
+    {
+      "id": "xf_0123456789abcdef",
+      "ruleId": "XP099",
+      "slug": "assertion-moved-to-helper",
+      "title": "Assertion moved to an unchecked helper",
+      "category": "security",
+      "level": "block",
+      "message": "The assertion on `order.Total` moved into a helper that is never called.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.OrderTests.TotalIsSummed",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderTests.TotalIsSummed",
+        "framework": "xunit"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderTests.cs",
+          "side": "head",
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 52,
+            "byteOffset": 1210
+          },
+          "blame": "abc1234"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "helperNeverCalled",
+          "source": "callGraph",
+          "data": {
+            "callers": 0,
+            "helper": "AssertTotal",
+            "reachable": false,
+            "scores": [0.25, 0.5]
+          },
+          "text": "`AssertTotal` has no callers.",
+          "url": "https://example.invalid/explain/XP099"
+        }
+      ],
+      "confidence": "low",
+      "ceiling": "block",
+      "historyConfidence": {
+        "level": "veryHigh",
+        "runs": 900
+      },
+      "severityScore": 87
+    },
+    {
+      "id": "xf_fedcba9876543210",
+      "ruleId": "XP002",
+      "slug": "timeout-loosened",
+      "title": "Timeout loosened",
+      "category": "weakening",
+      "level": "critical",
+      "message": "Timeout raised 4× (500 ms → 2000 ms).",
+      "subject": {
+        "kind": "suite",
+        "name": "Acme.Orders.Tests"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "merged",
+          "span": {
+            "line": 12,
+            "column": 5,
+            "endLine": 12,
+            "endColumn": 60
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head"
+        }
+      ],
+      "evidence": [],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [
+    {
+      "id": "xf_1111222233334444",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed",
+      "category": "weakening",
+      "level": "block",
+      "message": "Assertion removed.",
+      "locations": [],
+      "evidence": [],
+      "confidence": "high",
+      "suppression": {
+        "source": "codeowners",
+        "rules": ["XP001"],
+        "reason": "Replaced by a contract test.",
+        "file": "CODEOWNERS",
+        "line": 3,
+        "approvedBy": "someone"
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD099",
+      "severity": "notice",
+      "message": "A diagnostic this Xping doesn't know.",
+      "hint": "Upgrade."
+    }
+  ],
+  "timing": {
+    "startedAt": "2027-03-01T10:00:00.000Z",
+    "durationMs": 4200,
+    "stages": [
+      {
+        "name": "mutation",
+        "durationMs": 1200,
+        "cached": true
+      }
+    ]
+  },
+  "attestation": {
+    "digest": "sha256:0000"
+  }
+}
