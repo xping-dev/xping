@@ -1,7 +1,7 @@
 ---
 spec: "066"
 status: ready
-depends_on: ["027", "028", "029", "030", "031", "032", "035", "039", "040", "041", "043", "044", "056", "064", "080", "082"]
+depends_on: ["027", "028", "029", "030", "031", "032", "035", "039", "040", "041", "043", "044", "056", "064", "080", "083"]
 ---
 
 # Spec 066: Public Demo Repository
@@ -75,7 +75,7 @@ Scripts use `bash`, `git` and `gh` only. They run on the maintainer's machine, n
 - **Framework**: xUnit v3 with `[Fact]`/`[Theory]`, Moq for mocks. Every test carries a fingerprint from phase 1 on, so P2's moves pair by fingerprint even in batch mode (§6.3). Phase 1 comes before Spec 042's codemod (M4), so the fingerprints are written once by a one-off script in the codemod's form: an attribute class named `TestFingerprintAttribute` in the test project, matched by name (Spec 002 §6.2), and `[TestFingerprint("<new GUID>")]` on every test. `init`'s fingerprint step (Spec 043 §9.3) later finds nothing to add, so no commit and no SHA changes.
 - **Timed tests.** At least 40 tests outside `OrderServiceTests` call `SimulatedWork.RunAsync(ms)` with 10–40 ms, so Spec 024 §9's slowdown factor has 30 or more eligible tests (median ≥ 5 ms) in P1's run, after the changed file is excluded.
 - **`OrderService_ProcessesBatch_Under250ms`** in `tests/Shop.Tests/Orders/OrderServiceTests.cs`: `[Fact(Timeout = 250)]`, `async` (xUnit applies `Timeout` only to async tests), simulated work of 150 ms plus 0–40 ms jitter. Its p99 on `main` sits near 190 ms, about 60 ms under the limit, so it never fails on `main`.
-- **Simulated slow runner** (§4.6): `SimulatedWork` multiplies every delay by 1.7 when `GITHUB_HEAD_REF` is exactly `demo/1-timeout-loosened`, else by 1. GitHub's hosted runners are too even to show Problem 1's slow runner on demand, and `Task.Delay` doesn't slow down with the machine anyway. Keyed on the branch so no pipeline file changes (§4.4). On P1's run the test takes about 320 ms: over the old 250 ms limit, under the new 2000.
+- **Simulated slow runner** (§4.6): `SimulatedWork` multiplies every delay by 1.7 when `GITHUB_HEAD_REF` is exactly `demo/1-timeout-loosened`, else by 1. GitHub's hosted runners are too even to show Problem 1's slow runner on demand, and `Task.Delay` doesn't slow down with the machine anyway. Keyed on the branch so no pipeline file changes (§4.4). On P1's run the test takes about 255–325 ms (typically about 290): over the old 250 ms limit, under the new 2000.
 - **The flaky test**, `Shop.Tests.Inventory.StockCacheTests.Refreshes_AfterExpiry`: a cache refresh raced against a read with random jitter, failing about 6 % of runs, on `main` from the first commit. It passes when re-run alone about 94 % of the time, so `capture` records most failures as `flaky`.
 - Every other test is deterministic. `main` is red whenever the flaky test fails, about 6 % of runs, even when `capture`'s re-run passes: a pass on re-run never turns a build green (Q30). The README says so.
 
@@ -119,7 +119,7 @@ results:
 Sections, in order:
 
 1. **Tour**: the three PRs, one paragraph each: the problem in pre-spec §4's words, a link to the PR, the comment's key line quoted, and the check status. P2 first if the reader has one minute.
-2. **Run it locally**: clone, `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history` (Spec 039 §4.5), check out a demo branch, `xping capture -- dotnet test`, `xping check --local`, then the same with `--agent` on P1 (§6.2).
+2. **Run it locally**: clone, `git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history` (Spec 039 §4.5), check out a demo branch, `xping capture -- dotnet test Shop.slnx --logger trx` (`init`'s test command, Spec 043 §5.3: plain `dotnet test` writes no TRX), `xping check --local`, then the same with `--agent` on P1 (§6.2).
 3. **What is simulated** (§4.6).
 4. **Xping files**: a table of every file or line Xping put in the repository and the command that wrote it (§11.3).
 5. **Try it yourself**: fork with all branches, open a PR in your fork from a `demo/` branch to your fork's `main`. `check` works in the fork (the history branch came with the fork); `record` and `compact` need §4.4's setup.
@@ -147,7 +147,7 @@ Each branch has one commit on top of `main` (P2 may have two: the move, then the
 ### 5.1 P1: `demo/1-timeout-loosened`
 
 - **Change**: `[Fact(Timeout = 250)]` → `[Fact(Timeout = 2000)]` on `OrderService_ProcessesBatch_Under250ms`. Nothing else (F1).
-- **PR**: "Fix failing OrderService batch test". Description: the test failed on CI at about 320 ms, so the timeout is now 2 s.
+- **PR**: "Fix failing OrderService batch test". Description: the test failed on CI at about 290 ms, so the timeout is now 2 s.
 
 ### 5.2 P2: `demo/2-hollowed-refactor`
 
@@ -200,10 +200,10 @@ With the history of §7 and the pinned CLI. Levels after policy (§4.3). Numbers
 
 | Branch | Command | Expected |
 |---|---|---|
-| P1 | `xping capture -- dotnet test`, then `xping check --local` | XP002 `warn`, outcome `warn`, exit 0; no runner factor locally (laptop key, Spec 024 §9.3), so the verdict reads ``, within the old limit`` |
+| P1 | `xping capture -- dotnet test Shop.slnx --logger trx`, then `xping check --local` | XP002 `warn`, outcome `warn`, exit 0; no runner factor locally (laptop key, Spec 024 §9.3), so the verdict reads ``, within the old limit`` |
 | P1 | `xping check --local --agent` | XP002 `block` through the agent overlay, `policy.applied: agent`, exit 1 |
 | P2 | `xping check --local` | as §6.1, exit 1 |
-| P3 | `xping capture -- dotnet test`, then `xping check --local` | the real failure ``Failed all 3 runs on this commit, the same way: investigate.``; the flaky test only in the rare local run where it fails (the README says so). The pure history verdicts (``Flaky on `main` (<rate>), not linked to this change: re-run`` and ``Never failed in <runs> runs on `main`, and this change touches it: investigate``, Spec 032 §10.3) are the fixture's `p3-initial` case (§10.3) |
+| P3 | the same two commands | the real failure ``Failed all 3 runs on this commit, the same way: investigate.``; the flaky test only in the rare local run where it fails (the README says so). The pure history verdicts (``Flaky on `main` (<rate>), not linked to this change: re-run`` and ``Never failed in <runs> runs on `main`, and this change touches it: investigate``, Spec 032 §10.3) are the fixture's `p3-initial` case (§10.3) |
 
 ### 6.3 Batch (Spec 027, M1)
 
@@ -217,8 +217,8 @@ Pre-spec §4 cites about 400 runs; the verdicts need at least 100 passing sample
 - **Why pushes**: `init`'s workflow records only on default-branch pushes (Spec 043 §7.1). A `workflow_dispatch` trigger would mean editing the pipeline (§4.4), and a second seeding workflow would get another environment key (Spec 024 §5.1 includes the workflow file), so its history would never match a PR.
 - **Why not backfill** (Spec 055): it needs the same 400 CI runs to exist first, and it is blocked on its O1 (following GitHub's artifact redirect to blob storage). It may replace seeding once it ships; the outcome is the same history.
 - **Count**: 400 by default. Then wait over 24 h for the settle time, run `xping-compact.yml` by hand (Spec 041 §7) and check `xping stats` shows the expected per-test counts.
-- **Cost**: about 400 × 3 jobs × 2–3 minutes. Free on a public repository; on a private one it uses the organization's Actions minutes, so seeding waits for phase 3, after the repo is public (O2).
-- **When**: phase 3, and again only when history must restart (§9.3).
+- **Cost**: about 400 × 2 jobs (`test` and `record`; `check` runs on PRs only) × 2–3 minutes. Free on a public repository; on a private one it uses the organization's Actions minutes, so seeding waits for phase 3, after the repo is public (O2).
+- **When**: phase 3, and again only when history must restart (§9.3). Always with `init`'s workflow in place, so `capture` wraps the tests: a flaky failure that passes on `capture`'s re-run is recorded as `flaky`, which XP005's "flaky on main" needs (Spec 032 §6.2). Without `capture`, every flaky failure is a final failure and P3's flaky test reads `failsOnMain`.
 
 ## 8. Running the PRs
 
@@ -233,7 +233,7 @@ Pre-spec §4 cites about 400 runs; the verdicts need at least 100 passing sample
 | `seed-history.sh <count>` | §7 |
 | `open-prs.sh` | §8 |
 | `upgrade.sh <version>` | §9.2 |
-| `verify-live.sh` | For each PR, through `gh`: the newest run's `xping check` and test job conclusions match §6.1; Xping's comment exists (Spec 035's marker); for P1/P2 no extra XP005 line; for P3 both XP005 lines. When P3's newest run lacks either failure, or P1's or P2's has a stray flaky failure, it pushes an empty `ci: retry` commit to that branch and waits for the new run; never a re-run attempt (§6.1). At most 100 retries per branch (at 6 %, P3 needs about 17 on average). Prints a pass/fail table. |
+| `verify-live.sh` | For each PR, through `gh`: the newest run's `xping check` and test job conclusions match §6.1; Xping's comment exists (Spec 035's marker); each finding's rule, test, level, verdict and reason in the comment match §6.1 (P1 and P2 with no XP005; P3 with both, the flaky one `rerun`, the real one `investigate`). When the comment doesn't match (P3's run lacks a failure or the flaky test failed its re-runs too; P1's or P2's has a stray flaky failure), it pushes an empty `ci: retry` commit to that branch and waits for the new run; never a re-run attempt (§6.1). At most 100 retries per branch (at 6 %, P3 needs about 17 on average). Prints a pass/fail table. |
 | `export-fixture.sh <dir>` | §10.2 |
 
 ### 9.2 Upgrading the CLI
@@ -246,7 +246,7 @@ On every Xping release, by the Owner (O1's maintainer; a step of the release che
 4. If anything in §6.1 changed, it is either a regression (fix Xping) or an intended change (update §6.1 and the fixture in the same Xping PR).
 5. `export-fixture.sh`, then refresh `samples/demo/` here (§10.2).
 
-Also every 50 days at least, since GitHub turns off scheduled workflows in a public repository after 60 days without activity, which would stop `compact`.
+Also every 50 days at least, since GitHub turns off scheduled workflows in a public repository after 60 days without activity, which would stop `compact`. That refresh always pushes: `seed-history.sh 1`, which also records one more real run, even when no release changed anything.
 
 ### 9.3 Restarting history
 
@@ -274,7 +274,7 @@ When a release changes the environment key (Spec 024) or the history format's ma
 
 ### 10.2 Export and refresh
 
-`export-fixture.sh <dir>` (demo repo, uses the network): fetch every ref, build the orphan history commit from the real tip's tree, `git bundle create`, download each PR's shown run's artifacts (`xping-results-*`, Spec 082 §4.1), write `demo.lock.json`. In this repository a PR copies `<dir>` into `samples/demo/`, runs `RegenerateDemoGoldens`, and is reviewed like any golden change. Goldens are this repository's output for fixed inputs; inputs change only on export.
+`export-fixture.sh <dir>` (demo repo, uses the network): fetch every ref, build the orphan history commit from the real tip's tree, `git bundle create`, download each PR's shown run's artifacts (`xping-results-*`, Spec 043 §7.2), write `demo.lock.json`. In this repository a PR copies `<dir>` into `samples/demo/`, runs `RegenerateDemoGoldens`, and is reviewed like any golden change. Goldens are this repository's output for fixed inputs; inputs change only on export.
 
 Before the first release nothing is released, so a PR that changes the session or history format here can't re-run the demo with its own build. Such a PR updates `samples/demo/results/` by hand, as it does `samples/sessions/`, or, for history, marks the history cases `Skip` with `TODO(spec)` pointing here until the next export. After the first release, formats only change additively within a major (AGENTS.md).
 
@@ -339,9 +339,11 @@ Work in the demo repository is done by the Owner and needs no branch here. Work 
 | Phase | Roadmap | Demo repository | This repository | Branch suffix |
 |---|---|---|---|---|
 | 1. Code and branches | M1 | §4.1–§4.2 code with fingerprints, `.xping.yml`, the three branches; private; no CI | `samples/demo/` with the bundle (no history ref), lock and `analyze` goldens; `TheDemoBundleMatchesItsLock`, `BatchModeRunsOnEveryDemoBranch`. This is M1's "batch mode runs on the demo repo" | `1-batch` |
-| 2. GitHub setup | M2 | `init` with the first release, setup steps, PRs opened, public | `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork` | `2-setup` |
+| 2. GitHub setup | M2 (needs 080) | `init` with the first release that has `capture`, setup steps, PRs opened, public | `p1` and `p2` cases diff-only (sessions without history), `TheDemoNeedsNoNetwork` | `2-setup` |
 | 3. History | M3 | §7 seeding, compact, PRs retried (§8) | History ref in the bundle; `p1`/`p2` with verdicts; `TheAgentFlagBlocksTheTimeoutPullRequest` | `3-history` |
-| 4. Triage and skills | M4 | `capture` in the workflow (comes with `init`), skills installed, P3 shown, §9 scripts complete | `p3`, `p3-initial`; all of §10.3 | `4-triage` |
+| 4. Triage and skills | M4 | XP005 in the release, skills installed, P3 shown, §9 scripts complete | `p3`, `p3-initial`; all of §10.3 | `4-triage` |
+
+Dependencies per phase: 1 needs 027 and 028–031 (the batch findings); 2 needs 035, 043, 056 and 080 (`init`'s workflow wraps the tests in `capture`, Spec 043 §7.1, and names the session artifacts, §7.2); 3 needs 040, 041 and 083 (`xping stats`, §7); 4 needs 032, 039 and 044. The roadmap puts 080 in M4 and `init` in M2, so phase 2 can't finish before `capture` exists, whatever the milestone column says.
 
 Each phase here starts only after the Owner has done that phase's demo work and run `export-fixture.sh`: the export is its input, and no agent can make it from this repository. The spec's feature branch merges into `main` when phase 4 is done. M1's exit is checked on the feature branch after phase 1.
 
@@ -378,6 +380,7 @@ Each phase here starts only after the Owner has done that phase's demo work and 
 ## 17. Conflicts found while writing this spec
 
 - **Spec 064** said the demo "may reuse" its fixture repository (§5.1, §10) and recommended naming it so Spec 066 "can rename and reuse it" (O3). Both now say Spec 066 copies the code and F1–F3 into a separate repository, and the fixture repository stays frozen.
+- **Roadmap order** (not changed here): `init` (043) is in M2 but its workflow needs `capture` (080, M4). Phase 2 follows whichever comes later; the roadmap's own conflict belongs to Spec 043's owner.
 - **Work breakdown, Spec 066 entry**: links here, names the repository, the fixture folder and the phases; the dependencies now list what the phases need.
 
 ## 18. Open points
