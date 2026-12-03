@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §5.3): only one definition has a codeBase. The other gets no assembly or target,
+     never its storage. -->
+<TestRun id="c0deba5e-0000-4000-8000-000000000000" name="partial-codebase" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="c0deba5e-0000-4000-8000-0000000000d1" testName="HasCodeBase" outcome="Passed" />
+    <UnitTestResult testId="c0deba5e-0000-4000-8000-0000000000d2" testName="HasStorageOnly" outcome="Passed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="HasCodeBase" storage="/home/runner/work/acme/acme/tests/acme.shop.tests/bin/debug/net8.0/acme.shop.tests.dll" id="c0deba5e-0000-4000-8000-0000000000d1">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.CartTests" name="HasCodeBase" />
+    </UnitTest>
+    <UnitTest name="HasStorageOnly" storage="/home/runner/work/acme/acme/tests/acme.shop.tests/bin/debug/net8.0/acme.shop.tests.dll" id="c0deba5e-0000-4000-8000-0000000000d2">
+      <TestMethod className="Acme.Shop.Tests.CartTests" name="HasStorageOnly" />
+    </UnitTest>
+  </TestDefinitions>
+</TestRun>

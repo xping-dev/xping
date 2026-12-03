@@ -90,6 +90,22 @@ public static class ImportDiagnostics
             path,
             line);
 
+    /// <summary>
+    /// XPD004: one TRX result was left out. Counts result elements in document order, parents and
+    /// result kinds that are not read included.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="index">The result's position among the file's result elements, from 0.</param>
+    /// <param name="reason">Why.</param>
+    /// <param name="line">The line, when known.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultSkipped(string path, int index, string reason, int? line = null) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.ExecutionSkipped,
+            string.Create(CultureInfo.InvariantCulture, $"Result {index} was skipped: {reason}"),
+            path,
+            line);
+
     /// <summary>XPD004 for each execution <see cref="SessionDocument.Read"/> left out.</summary>
     /// <param name="path">The file.</param>
     /// <param name="result">What the read returned.</param>

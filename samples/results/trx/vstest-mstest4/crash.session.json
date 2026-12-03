@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "a3c20334-a4fe-5776-a3c6-31de60320508",
+  "startedAt": "2026-12-03T18:39:39.2999566Z",
+  "endedAt": "2026-12-03T18:39:39.4569565Z",
+  "state": "partial",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": []
+}

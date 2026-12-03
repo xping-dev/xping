@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "80ef4376-b5aa-5983-b559-a26511ab770a",
+  "startedAt": "2026-11-30T09:15:00Z",
+  "endedAt": "2026-11-30T09:15:01Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsAnItem",
+        "displayName": "AddsAnItem",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1,
+      "startedAt": "2026-11-30T09:15:00.1Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.DefinedTwiceAlike",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.DefinedTwiceAlike",
+        "displayName": "DefinedTwiceAlike",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.AfterTheOrderedTest",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AfterTheOrderedTest",
+        "displayName": "AfterTheOrderedTest",
+        "assembly": "Acme.Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed"
+    }
+  ]
+}

@@ -18,9 +18,6 @@ public sealed class JUnitGoldenTests
     // non-.NET rules (Spec 020 §10). The excerpt stays for the name and case parsers (Spec 002).
     private static readonly string[] NotReadAsDotNet = ["xunit-v2/xunit-junit.xml"];
 
-    private static readonly Lazy<JsonSchema> Schema = new(() =>
-        JsonSchema.FromText(File.ReadAllText(RepositoryPaths.Combine("schema", "session.schema.json"))));
-
     public static TheoryData<string> Reports() => [.. JUnitSamples.Reports()];
 
     [Theory]
@@ -41,7 +38,7 @@ public sealed class JUnitGoldenTests
         string json = await File.ReadAllTextAsync(JUnitSamples.ExpectedOf(report), TestContext.Current.CancellationToken);
         using JsonDocument document = JsonDocument.Parse(json);
 
-        EvaluationResults results = Schema.Value.Evaluate(
+        EvaluationResults results = SessionSchemaFile.Schema.Evaluate(
             document.RootElement,
             new EvaluationOptions { OutputFormat = OutputFormat.List, RequireFormatValidation = true });
 
