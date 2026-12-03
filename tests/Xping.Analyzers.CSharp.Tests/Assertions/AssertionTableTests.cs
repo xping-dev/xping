@@ -16,13 +16,67 @@ public sealed class AssertionTableTests
         IReadOnlyList<AssertionTable> tables = AssertionTables.All;
 
         Assert.Equal(AssertionTables.ResourceNames().Count, tables.Count);
-        Assert.Equal(["fluentassertions", "mstest", "nunit", "shouldly", "xunit"], tables.Select(t => t.Library));
+        Assert.Equal(["fakeiteasy", "fluentassertions", "moq", "mstest", "nsubstitute", "nunit", "shouldly", "xunit"], tables.Select(t => t.Library));
         Assert.All(tables, t => Assert.NotEmpty(t.Rows));
         Assert.Contains("nunit:Assert.That(Is.EqualTo)", tables.Single(t => t.Library == "nunit").Constraints.Values.Select(r => r.MatcherId));
         Assert.Contains("ExpectedException", tables.Single(t => t.Library == "mstest").AttributeEntryPoints);
         Assert.Contains("Should", tables.Single(t => t.Library == "fluentassertions").ChainEntryPoints);
         Assert.Contains("Should", tables.Single(t => t.Library == "shouldly").PrefixEntryPoints);
         Assert.Contains("Should", tables.Single(t => t.Library == "shouldly").StaticEntryPoints);
+        Assert.Contains("Verify", tables.Single(t => t.Library == "moq").VerificationEntryPoints);
+        Assert.Contains("moq:Verify(Times.Exactly)", tables.Single(t => t.Library == "moq").Times.Values.Select(r => r.MatcherId));
+        Assert.Contains("Received", tables.Single(t => t.Library == "nsubstitute").ReceivedEntryPoints);
+        Assert.Contains("A.CallTo", tables.Single(t => t.Library == "fakeiteasy").CallToEntryPoints);
+        Assert.Contains("fakeiteasy:MustHaveHappened(Times.OrMore)", tables.Single(t => t.Library == "fakeiteasy").Times.Values.Select(r => r.MatcherId));
+    }
+
+    [Fact]
+    public void AValidTimesTableLoads()
+    {
+        AssertionTable table = AssertionTables.Parse(TimesTable("""{ "member": "Times.Exactly", "params": [{ "name": "n", "role": "exactCount" }], "level": "exact" }"""));
+
+        AssertionRow row = Assert.Single(table.Times.Values);
+        Assert.Equal("t:Check.Calls(Times.Exactly)", row.MatcherId);
+        Assert.Equal(2, table.AllRows.Count());
+    }
+
+    [Theory]
+    [InlineData("two times rows with one path", """{ "member": "Times.Once", "params": [], "level": "exact" }, { "member": "Times.Once", "params": [], "level": "bounded" }""")]
+    [InlineData("a times row with a qualifier", """{ "member": "Times.Once", "qualifier": "q", "params": [], "level": "exact" }""")]
+    [InlineData("a times row without a level", """{ "member": "Times.Once", "params": [] }""")]
+    [InlineData("a trivial times row", """{ "member": "Times.Once", "params": [], "level": "trivial" }""")]
+    [InlineData("a times row with a subject", """{ "member": "Times.Once", "params": [SUBJECT], "level": "exact" }""")]
+    [InlineData("an optional times argument", """{ "member": "Times.Exactly", "params": [{ "name": "n", "role": "ignored", "optional": true }], "level": "exact" }""")]
+    [InlineData("a times row that isn't an assertion", """{ "member": "Times.Once", "kind": "notAnAssertion", "params": [] }""")]
+    [InlineData("a times row with an expected value", """{ "member": "Times.Once", "params": [], "expected": "1", "level": "exact" }""")]
+    public void AnInvalidTimesTableIsRefused(string rule, string times)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(TimesTable(times)));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
+    }
+
+    [Fact]
+    public void ATimesTableNeedsAnOwner()
+    {
+        string json = Table("""{ "member": "Check.Equal", "params": [EXPECTED, SUBJECT], "level": "exact" }""")
+            .Replace("\"rows\"", "\"times\": [{ \"member\": \"Times.Once\", \"params\": [], \"level\": \"exact\" }], \"rows\"", StringComparison.Ordinal);
+
+        Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
+    }
+
+    [Theory]
+    [InlineData("a verification row without a receiver parameter", """{ "verification": "Verify" }""", """{ "member": "Verify", "params": [], "aspect": "calls", "level": "shape" }""")]
+    [InlineData("a call-to link without a parameter for the call", """{ "callTo": "A.CallTo" }""", """{ "member": "MustHaveHappened", "params": [], "aspect": "calls", "level": "shape" }""")]
+    [InlineData("a call-to entry point that isn't T.M", """{ "callTo": "CallTo" }""", """{ "member": "MustHaveHappened", "params": [SUBJECT], "aspect": "calls", "level": "shape" }""")]
+    [InlineData("a row of no verification entry point", """{ "verification": "Verify" }""", """{ "member": "Expect", "params": [SUBJECT], "level": "exact" }""")]
+    public void AnInvalidVerificationTableIsRefused(string rule, string entryPoint, string rows)
+    {
+        ArgumentNullException.ThrowIfNull(entryPoint);
+        ArgumentNullException.ThrowIfNull(rows);
+        string json = Table(rows).Replace("""{ "static": "Check" }""", entryPoint, StringComparison.Ordinal);
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => AssertionTables.Parse(json));
+        Assert.False(string.IsNullOrEmpty(error.Message), rule);
     }
 
     [Theory]
@@ -142,6 +196,10 @@ public sealed class AssertionTableTests
     private static string ConstraintTable(string constraints) =>
         Table("""{ "member": "Check.That", "params": [SUBJECT, { "name": "expression", "role": "constraint", "accepts": ["constraint"] }] }""")
             .Replace("\"rows\"", "\"constraints\": [" + Fill(constraints) + "], \"rows\"", StringComparison.Ordinal);
+
+    private static string TimesTable(string times) =>
+        Table("""{ "member": "Check.Calls", "params": [{ "name": "mock", "role": "calls" }, { "name": "times", "role": "times", "accepts": ["times"] }], "aspect": "calls" }""")
+            .Replace("\"rows\"", "\"times\": [" + Fill(times) + "], \"rows\"", StringComparison.Ordinal);
 
     private static string Fill(string rows) =>
         rows.Replace("SUBJECT", Subject, StringComparison.Ordinal).Replace("EXPECTED", Expected, StringComparison.Ordinal);

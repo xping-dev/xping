@@ -1,0 +1,819 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ChargedOnce",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 73
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.Once())"
+        },
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 53
+          },
+          "text": "gateway.Verify(g =\u003E g.Connect(), Times.Once)"
+        },
+        {
+          "matcher": "moq:Verify(Times.Never)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 95
+          },
+          "text": "gateway.Verify(g =\u003E g.Refund(It.IsAny\u003Cdecimal\u003E()), Times.Never(), \u0022nothing to refund\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Retries",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Exactly)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 3
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 77
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.Exactly(3))"
+        },
+        {
+          "matcher": "moq:Verify(Times.Between)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Log.Write",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            },
+            {
+              "role": "maxCount",
+              "value": 5
+            }
+          ],
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 103
+          },
+          "text": "gateway.Verify(g =\u003E g.Log.Write(It.IsAny\u003Cstring\u003E()), Times.Between(1, 5, Moq.Range.Inclusive))"
+        },
+        {
+          "matcher": "moq:Verify(Times.AtMostOnce)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Disconnect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "maxCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 64
+          },
+          "text": "gateway.Verify(g =\u003E g.Disconnect(), Times.AtMostOnce())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.AtLeastOneCall",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.AtLeastOnce)",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 62
+          },
+          "text": "gateway.Verify(g =\u003E g.Connect(), Times.AtLeastOnce())"
+        },
+        {
+          "matcher": "moq:Verify(Times.AtLeast)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 43,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 77
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.AtLeast(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.PropertiesAndEvents",
+      "assertions": [
+        {
+          "matcher": "moq:VerifyGet(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Currency",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 58
+          },
+          "text": "settings.VerifyGet(s =\u003E s.Currency, Times.Once())"
+        },
+        {
+          "matcher": "moq:VerifySet(Times.Exactly)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Region",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 67
+          },
+          "text": "settings.VerifySet(s =\u003E s.Region = \u0022EU\u0022, Times.Exactly(1))"
+        },
+        {
+          "matcher": "moq:VerifyAdd(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 85
+          },
+          "text": "settings.VerifyAdd(s =\u003E s.Changed \u002B= It.IsAny\u003CEventHandler\u003E(), Times.Once())"
+        },
+        {
+          "matcher": "moq:VerifyRemove(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 88
+          },
+          "text": "settings.VerifyRemove(s =\u003E s.Changed -= It.IsAny\u003CEventHandler\u003E(), Times.Once())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.NothingElse",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 65,
+            "column": 9,
+            "endLine": 65,
+            "endColumn": 60
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(30.00m), Times.Once())"
+        },
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "Mock.Get(mailer).Send",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 66,
+            "column": 9,
+            "endLine": 66,
+            "endColumn": 80
+          },
+          "text": "Mock.Get(mailer).Verify(m =\u003E m.Send(It.IsAny\u003CReceipt\u003E()), Times.Once())"
+        },
+        {
+          "matcher": "moq:VerifyNoOtherCalls",
+          "level": "exact",
+          "subject": {
+            "root": "gateway",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 67,
+            "column": 9,
+            "endLine": 67,
+            "endColumn": 37
+          },
+          "text": "gateway.VerifyNoOtherCalls()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "site": {
+            "swallowed": true
+          },
+          "span": {
+            "line": 76,
+            "column": 13,
+            "endLine": 76,
+            "endColumn": 77
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.Once())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ThroughAHelper",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Exactly)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "site": {
+            "viaHelper": "VerifyCharged"
+          },
+          "span": {
+            "line": 102,
+            "column": 9,
+            "endLine": 102,
+            "endColumn": 78
+          },
+          "text": "mock.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.Exactly(times))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.NotMoq",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "hasher.Verify(\u0022pw\u0022,hash)",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 98,
+            "column": 9,
+            "endLine": 98,
+            "endColumn": 47
+          },
+          "text": "Assert.True(hasher.Verify(\u0022pw\u0022, hash))"
+        }
+      ],
+      "helperCalls": [
+        {
+          "name": "Verify",
+          "span": {
+            "line": 98,
+            "column": 21,
+            "endLine": 98,
+            "endColumn": 46
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ChargedOnce",
+      "assertions": [
+        {
+          "matcher": "moq:Verify",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 59
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()))"
+        },
+        {
+          "matcher": "moq:Verify",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 54
+          },
+          "text": "gateway.Verify(g =\u003E g.Connect(), \u0022connected\u0022)"
+        },
+        {
+          "matcher": "moq:Verify(Times.AtMost)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "maxCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 97
+          },
+          "text": "gateway.Verify(g =\u003E g.Refund(It.IsAny\u003Cdecimal\u003E()), Times.AtMost(1), \u0022nothing to refund\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Retries",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.AtLeast)",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 77
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.AtLeast(1))"
+        },
+        {
+          "matcher": "moq:Verify(Times.Between)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Log.Write",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            },
+            {
+              "role": "maxCount",
+              "value": 9
+            }
+          ],
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 104
+          },
+          "text": "gateway.Verify(g =\u003E g.Log.Write(It.IsAny\u003Cstring\u003E()), Times.Between(0, 10, Moq.Range.Exclusive))"
+        },
+        {
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 64
+          },
+          "text": "gateway.Verify(g =\u003E g.Disconnect(), Times.Frobnicate())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.AtLeastOneCall",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.AtLeast)",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 43,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 59
+          },
+          "text": "gateway.Verify(g =\u003E g.Connect(), Times.AtLeast(1))"
+        },
+        {
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 66
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), times)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.PropertiesAndEvents",
+      "assertions": [
+        {
+          "matcher": "moq:VerifyGet",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Currency",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 44
+          },
+          "text": "settings.VerifyGet(s =\u003E s.Currency)"
+        },
+        {
+          "matcher": "moq:VerifySet",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Region",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 63
+          },
+          "text": "settings.VerifySet(s =\u003E s.Region = It.IsAny\u003Cstring\u003E())"
+        },
+        {
+          "matcher": "moq:VerifyAdd",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 71
+          },
+          "text": "settings.VerifyAdd(s =\u003E s.Changed \u002B= It.IsAny\u003CEventHandler\u003E())"
+        },
+        {
+          "matcher": "moq:VerifyRemove",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Changed",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 56,
+            "column": 9,
+            "endLine": 56,
+            "endColumn": 74
+          },
+          "text": "settings.VerifyRemove(s =\u003E s.Changed -= It.IsAny\u003CEventHandler\u003E())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.NothingElse",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(setups)",
+          "level": "shape",
+          "subject": {
+            "root": "gateway",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 66,
+            "column": 9,
+            "endLine": 66,
+            "endColumn": 25
+          },
+          "text": "gateway.Verify()"
+        },
+        {
+          "matcher": "moq:Mock.Verify",
+          "level": "shape",
+          "subject": {
+            "root": "Mock.Get(mailer)",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 67,
+            "column": 9,
+            "endLine": 67,
+            "endColumn": 38
+          },
+          "text": "Mock.Verify(Mock.Get(mailer))"
+        },
+        {
+          "matcher": "moq:Mock.VerifyAll",
+          "level": "shape",
+          "span": {
+            "line": 68,
+            "column": 9,
+            "endLine": 68,
+            "endColumn": 50
+          },
+          "text": "Mock.VerifyAll(gateway, Mock.Get(mailer))"
+        },
+        {
+          "matcher": "moq:VerifyAll",
+          "level": "shape",
+          "subject": {
+            "root": "gateway",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 69,
+            "column": 9,
+            "endLine": 69,
+            "endColumn": 28
+          },
+          "text": "gateway.VerifyAll()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.Once)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 78,
+            "column": 13,
+            "endLine": 78,
+            "endColumn": 77
+          },
+          "text": "gateway.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.Once())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ThroughAHelper",
+      "assertions": [
+        {
+          "matcher": "moq:Verify(Times.AtLeast)",
+          "level": "trivial",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 0
+            }
+          ],
+          "site": {
+            "viaHelper": "VerifyCharged"
+          },
+          "span": {
+            "line": 104,
+            "column": 9,
+            "endLine": 104,
+            "endColumn": 78
+          },
+          "text": "mock.Verify(g =\u003E g.Charge(It.IsAny\u003Cdecimal\u003E()), Times.AtLeast(times))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.NotMoq",
+      "helperCalls": [
+        {
+          "name": "Verify",
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 34
+          }
+        }
+      ]
+    }
+  ]
+}

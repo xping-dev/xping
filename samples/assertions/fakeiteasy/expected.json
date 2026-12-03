@@ -1,0 +1,586 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ChargedOnce",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceExactly",
+          "level": "exact",
+          "subject": {
+            "root": "_gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 78
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Charge(30.00m)).MustHaveHappenedOnceExactly()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedTwiceExactly",
+          "level": "exact",
+          "subject": {
+            "root": "_gateway.Log.Write",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 87
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Log.Write(A\u003Cstring\u003E._)).MustHaveHappenedTwiceExactly()"
+        },
+        {
+          "matcher": "fakeiteasy:MustNotHaveHappened",
+          "level": "exact",
+          "subject": {
+            "root": "_gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 82
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Refund(A\u003Cdecimal\u003E.Ignored)).MustNotHaveHappened()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Counts",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened(Times.Exactly)",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 3
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 88
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(A\u003Cdecimal\u003E._)).MustHaveHappened(3, Times.Exactly)"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedTwiceOrMore",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 72
+          },
+          "text": "A.CallTo(() =\u003E gateway.Connect()).MustHaveHappenedTwiceOrMore()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceOrLess",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Disconnect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "maxCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 74
+          },
+          "text": "A.CallTo(() =\u003E gateway.Disconnect()).MustHaveHappenedOnceOrLess()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappened(Times.OrLess)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Reset",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "maxCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 74
+          },
+          "text": "A.CallTo(() =\u003E gateway.Reset()).MustHaveHappened(2, Times.OrLess)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Ordered",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceExactly",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 72
+          },
+          "text": "A.CallTo(() =\u003E gateway.Connect()).MustHaveHappenedOnceExactly()"
+        },
+        {
+          "matcher": "fakeiteasy:Then",
+          "level": "exact",
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 88
+          },
+          "text": "A.CallTo(() =\u003E gateway.Connect()).MustHaveHappenedOnceExactly() .Then(A.CallTo(() =\u003E gateway.Charge(30.00m)).MustHaveHappenedOnceExactly())"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceExactly",
+          "level": "exact",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 43,
+            "column": 19,
+            "endLine": 43,
+            "endColumn": 87
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(30.00m)).MustHaveHappenedOnceExactly()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Setters",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceExactly",
+          "level": "exact",
+          "subject": {
+            "root": "settings.Region",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 82
+          },
+          "text": "A.CallToSet(() =\u003E settings.Region).To(\u0022EU\u0022).MustHaveHappenedOnceExactly()"
+        },
+        {
+          "matcher": "fakeiteasy:MustNotHaveHappened",
+          "level": "exact",
+          "subject": {
+            "root": "settings",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "exactCount",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 49
+          },
+          "text": "A.CallTo(settings).MustNotHaveHappened()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.SetupIsNotAVerification",
+      "assertions": [
+        {
+          "matcher": "xunit:Assert.True",
+          "level": "exact",
+          "subject": {
+            "root": "new BillingService(gateway).Pay(Invoice.For(30.00m))",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 74
+          },
+          "text": "Assert.True(new BillingService(gateway).Pay(Invoice.For(30.00m)))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "site": {
+            "swallowed": true
+          },
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 70
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(30.00m)).MustHaveHappened()"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.ChargedOnce",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "_gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 67
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Charge(30.00m)).MustHaveHappened()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedOnceOrMore",
+          "level": "shape",
+          "subject": {
+            "root": "_gateway.Log.Write",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 85
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Log.Write(A\u003Cstring\u003E._)).MustHaveHappenedOnceOrMore()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedTwiceOrLess",
+          "level": "bounded",
+          "subject": {
+            "root": "_gateway.Refund",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "maxCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 90
+          },
+          "text": "A.CallTo(() =\u003E _gateway.Refund(A\u003Cdecimal\u003E.Ignored)).MustHaveHappenedTwiceOrLess()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Counts",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened(Times.OrMore)",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 87
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(A\u003Cdecimal\u003E._)).MustHaveHappened(1, Times.OrMore)"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappened(Times.OrMore)",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 76
+          },
+          "text": "A.CallTo(() =\u003E gateway.Connect()).MustHaveHappened(2, Times.OrMore)"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappenedANumberOfTimesMatching",
+          "level": "bounded",
+          "subject": {
+            "root": "gateway.Disconnect",
+            "aspect": "calls"
+          },
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 96
+          },
+          "text": "A.CallTo(() =\u003E gateway.Disconnect()).MustHaveHappenedANumberOfTimesMatching(n =\u003E n \u003C 3)"
+        },
+        {
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 68
+          },
+          "text": "A.CallTo(() =\u003E gateway.Reset()).MustHaveHappenedSometimes()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Ordered",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Connect",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 61
+          },
+          "text": "A.CallTo(() =\u003E gateway.Connect()).MustHaveHappened()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 43,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 66
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(30.00m)).MustHaveHappened()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Setters",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "settings.Region",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 62
+          },
+          "text": "A.CallToSet(() =\u003E settings.Region).MustHaveHappened()"
+        },
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "settings",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 65
+          },
+          "text": "A.CallTo(settings).WithAnyArguments().MustHaveHappened()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.SetupIsNotAVerification"
+    },
+    {
+      "name": "Acme.Billing.Tests.PaymentTests.Swallowed",
+      "assertions": [
+        {
+          "matcher": "fakeiteasy:MustHaveHappened",
+          "level": "shape",
+          "subject": {
+            "root": "gateway.Charge",
+            "aspect": "calls"
+          },
+          "parameters": [
+            {
+              "role": "minCount",
+              "value": 1
+            }
+          ],
+          "site": {
+            "swallowed": true
+          },
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 70
+          },
+          "text": "A.CallTo(() =\u003E gateway.Charge(30.00m)).MustHaveHappened()"
+        }
+      ]
+    }
+  ]
+}

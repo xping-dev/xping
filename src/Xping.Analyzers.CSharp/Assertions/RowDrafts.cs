@@ -81,13 +81,36 @@ internal static class RowDrafts
         draft.ExpectsExceptionType = row.Aspect == SubjectAspect.Throws
             && (row.TypeArgs == RowTypeArgs.Expected || row.WithRole(ParameterRoleKind.Expected) is not null);
 
+        AddParameters(draft, row, match.Arguments, scopes);
+        return draft;
+    }
+
+    /// <summary>
+    /// Adds a row's numeric parameters (§10.1) to a draft: the implied ones first, then those read
+    /// from arguments that are numeric constants.
+    /// </summary>
+    /// <param name="draft">The draft.</param>
+    /// <param name="row">The row.</param>
+    /// <param name="arguments">The arguments bound to the row's parameters, unsubstituted.</param>
+    /// <param name="scopes">Where names are looked up and helper parameters substituted.</param>
+    public static void AddParameters(
+        DraftFact draft,
+        AssertionRow row,
+        IReadOnlyDictionary<RowParameter, IReadOnlyList<ExpressionSyntax>> arguments,
+        AssertionScopes scopes)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(scopes);
+
         foreach (ImpliedParameter implied in row.Implied)
             draft.Parameters.Add(new DraftParameter(LevelRules.NumericRole(implied.Role)!.Value, implied.Value, implied.Strict));
 
         foreach (RowParameter parameter in row.Parameters)
         {
             if (LevelRules.NumericRole(parameter.Role) is not { } role
-                || !match.Arguments.TryGetValue(parameter, out IReadOnlyList<ExpressionSyntax>? values)
+                || !arguments.TryGetValue(parameter, out IReadOnlyList<ExpressionSyntax>? values)
                 || values is not [{ } value])
             {
                 continue;
@@ -96,8 +119,6 @@ internal static class RowDrafts
             if (Number(value, scopes) is { } number)
                 draft.Parameters.Add(new DraftParameter(role, number, parameter.Strict));
         }
-
-        return draft;
     }
 
     /// <summary>A numeric argument's value (§10.1), in the caller's terms; null when it isn't a numeric constant.</summary>

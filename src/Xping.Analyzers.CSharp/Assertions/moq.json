@@ -1,0 +1,41 @@
+{
+  "library": "moq",
+  "versions": ["4"],
+  "when": { "using": "Moq" },
+  "entryPoints": [
+    { "verification": "Verify" }, { "verification": "VerifyGet" }, { "verification": "VerifySet" },
+    { "verification": "VerifyAdd" }, { "verification": "VerifyRemove" },
+    { "verification": "VerifyAll" }, { "verification": "VerifyNoOtherCalls" },
+    { "static": "Mock" }
+  ],
+  "exceptions": ["MockException"],
+  "rows": [
+    { "member": "Verify", "params": [{ "name": "mock", "role": "ignored" }, { "name": "expression", "role": "calls", "accepts": ["lambda"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "Verify", "qualifier": "times", "params": [{ "name": "mock", "role": "ignored" }, { "name": "expression", "role": "calls", "accepts": ["lambda"] }, { "name": "times", "role": "times", "accepts": ["times"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls" },
+    { "member": "Verify", "qualifier": "setups", "params": [{ "name": "mock", "role": "calls" }], "aspect": "calls", "level": "shape" },
+    { "member": "VerifyGet", "params": [{ "name": "mock", "role": "ignored" }, { "name": "expression", "role": "calls", "accepts": ["lambda"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "VerifyGet", "qualifier": "times", "params": [{ "name": "mock", "role": "ignored" }, { "name": "expression", "role": "calls", "accepts": ["lambda"] }, { "name": "times", "role": "times", "accepts": ["times"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls" },
+    { "member": "VerifySet", "params": [{ "name": "mock", "role": "ignored" }, { "name": "setterExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "VerifySet", "qualifier": "times", "params": [{ "name": "mock", "role": "ignored" }, { "name": "setterExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "times", "role": "times", "accepts": ["times"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls" },
+    { "member": "VerifyAdd", "params": [{ "name": "mock", "role": "ignored" }, { "name": "addExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "VerifyAdd", "qualifier": "times", "params": [{ "name": "mock", "role": "ignored" }, { "name": "addExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "times", "role": "times", "accepts": ["times"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls" },
+    { "member": "VerifyRemove", "params": [{ "name": "mock", "role": "ignored" }, { "name": "removeExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls", "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "VerifyRemove", "qualifier": "times", "params": [{ "name": "mock", "role": "ignored" }, { "name": "removeExpression", "role": "calls", "accepts": ["lambda"] }, { "name": "times", "role": "times", "accepts": ["times"] }, { "name": "failMessage", "role": "ignored", "accepts": ["string"], "optional": true }], "aspect": "calls" },
+    { "member": "VerifyAll", "params": [{ "name": "mock", "role": "calls" }], "aspect": "calls", "level": "shape" },
+    { "member": "VerifyNoOtherCalls", "params": [{ "name": "mock", "role": "calls" }], "aspect": "calls", "level": "exact" },
+    { "member": "Mock.Verify", "params": [{ "name": "mocks", "role": "calls", "params": true }], "aspect": "calls", "level": "shape" },
+    { "member": "Mock.VerifyAll", "params": [{ "name": "mocks", "role": "calls", "params": true }], "aspect": "calls", "level": "shape" },
+    { "member": "Mock.Of", "kind": "notAnAssertion", "typeArgs": "any", "params": [{ "name": "arguments", "role": "ignored", "params": true }] },
+    { "member": "Mock.Get", "kind": "notAnAssertion", "typeArgs": "any", "params": [{ "name": "mocked", "role": "ignored" }] }
+  ],
+  "times": [
+    { "member": "Times.Once", "params": [], "implied": [{ "role": "exactCount", "value": 1 }], "level": "exact" },
+    { "member": "Times.Never", "params": [], "implied": [{ "role": "exactCount", "value": 0 }], "level": "exact" },
+    { "member": "Times.Exactly", "params": [{ "name": "callCount", "role": "exactCount" }], "level": "exact" },
+    { "member": "Times.AtLeastOnce", "params": [], "implied": [{ "role": "minCount", "value": 1 }], "level": "shape" },
+    { "member": "Times.AtLeast", "params": [{ "name": "callCount", "role": "minCount" }], "level": "bounded" },
+    { "member": "Times.AtMostOnce", "params": [], "implied": [{ "role": "maxCount", "value": 1 }], "level": "bounded" },
+    { "member": "Times.AtMost", "params": [{ "name": "callCount", "role": "maxCount" }], "level": "bounded" },
+    { "member": "Times.Between", "params": [{ "name": "callCountFrom", "role": "minCount" }, { "name": "callCountTo", "role": "maxCount" }, { "name": "rangeKind", "role": "ignored" }], "level": "bounded" }
+  ]
+}

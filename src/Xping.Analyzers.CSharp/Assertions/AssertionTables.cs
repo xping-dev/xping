@@ -34,7 +34,10 @@ internal static class AssertionTables
 
     private static readonly HashSet<string> WhenFields = new(StringComparer.Ordinal) { "framework", "always", "using" };
 
-    private static readonly HashSet<string> EntryPointKinds = new(StringComparer.Ordinal) { "static", "chain", "prefix", "verification", "attribute" };
+    private static readonly HashSet<string> EntryPointKinds = new(StringComparer.Ordinal)
+    {
+        "static", "chain", "prefix", "verification", "received", "callTo", "attribute",
+    };
 
     private static readonly Lazy<IReadOnlyList<AssertionTable>> Embedded = new(LoadEmbedded);
 
@@ -80,6 +83,9 @@ internal static class AssertionTables
         HashSet<string> attributes = new(StringComparer.Ordinal);
         HashSet<string> chains = new(StringComparer.Ordinal);
         HashSet<string> prefixes = new(StringComparer.Ordinal);
+        HashSet<string> verifications = new(StringComparer.Ordinal);
+        HashSet<string> received = new(StringComparer.Ordinal);
+        HashSet<string> callTos = new(StringComparer.Ordinal);
         foreach (JsonElement entry in Array(root, "entryPoints", library))
         {
             if (entry.ValueKind != JsonValueKind.Object)
@@ -90,9 +96,19 @@ internal static class AssertionTables
                     throw Invalid(library, $"unknown entry point kind '{property.Name}'");
                 string name = property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString()! : throw Invalid(library, $"entry point '{property.Name}' is not a string");
 
-                // TODO(spec): Spec 013 §20 phase 4 — verification entry points.
                 switch (property.Name)
                 {
+                    case "verification":
+                        verifications.Add(name);
+                        break;
+                    case "received":
+                        received.Add(name);
+                        break;
+                    case "callTo":
+                        if (name.Split('.') is not [{ Length: > 0 }, { Length: > 0 }])
+                            throw Invalid(library, $"callTo entry point '{name}' is not T.M");
+                        callTos.Add(name);
+                        break;
                     case "static":
                         statics.Add(name);
                         break;
@@ -115,13 +131,10 @@ internal static class AssertionTables
 
         List<AssertionRow> rows = [.. Array(root, "rows", library).Select(r => Row(r, library, owner: null))];
 
-        // TODO(spec): Spec 013 §20 phase 4 — read the times sub-table.
-        foreach (JsonElement row in OptionalArray(root, "times", library))
-            Row(row, library, owner: null);
-
         Validate(library, rows);
-        ValidateReceivers(library, rows, statics, chains, prefixes);
+        ValidateReceivers(library, rows, new EntryPoints(statics, chains, prefixes, [.. verifications, .. received], callTos));
         Dictionary<string, AssertionRow> constraints = Constraints(root, library, rows);
+        Dictionary<string, AssertionRow> times = Times(root, library, rows);
 
         return new AssertionTable
         {
@@ -131,8 +144,12 @@ internal static class AssertionTables
             AttributeEntryPoints = attributes,
             ChainEntryPoints = chains,
             PrefixEntryPoints = prefixes,
+            VerificationEntryPoints = verifications,
+            ReceivedEntryPoints = received,
+            CallToEntryPoints = callTos,
             Exceptions = exceptions,
             Constraints = constraints,
+            Times = times,
             Rows = rows,
             ByMember = rows
                 .GroupBy(r => r.Member, StringComparer.Ordinal)
@@ -253,6 +270,49 @@ internal static class AssertionTables
         }
 
         return constraints;
+    }
+
+    // §6.7, §6.9: the times sub-table. Its rows give the level and the count of a row with a times
+    // parameter; their own IDs use the first such member (moq:Verify(Times.Exactly)), and a fact's
+    // matcher uses the member that read it (moq:VerifyGet(Times.Exactly)).
+    private static Dictionary<string, AssertionRow> Times(JsonElement root, string library, List<AssertionRow> rows)
+    {
+        List<JsonElement> elements = OptionalArray(root, "times", library);
+        Dictionary<string, AssertionRow> times = new(StringComparer.Ordinal);
+        if (elements.Count == 0)
+            return times;
+
+        string? owner = rows.FirstOrDefault(r => r.Parameters.Any(p => p.Role == ParameterRoleKind.Times))?.Member
+            ?? throw Invalid(library, "a times sub-table needs a member whose rows take a times parameter");
+
+        foreach (JsonElement element in elements)
+        {
+            AssertionRow row = Row(element, library, owner);
+            string id = row.MatcherId;
+            if (row.Qualifier is not null)
+                throw Invalid(library, $"times row {id} has a qualifier: its path is its ID");
+            if (!times.TryAdd(row.Member, row))
+                throw Invalid(library, $"two times rows have path '{row.Member}'");
+            if (row.Kind != RowKind.Assertion)
+                throw Invalid(library, $"times row {id} is not an assertion");
+            if (row.Level is null)
+                throw Invalid(library, $"times row {id} has no level");
+            if (row.Level == AssertionLevel.Trivial)
+                throw Invalid(library, $"{id} is trivial: that comes from the subject (§7.3)");
+            if (row.TypeArgs != RowTypeArgs.None || row.Expected is not null)
+                throw Invalid(library, $"times row {id} has type arguments or an expected value");
+            foreach (RowParameter parameter in row.Parameters)
+            {
+                if (parameter.Role != ParameterRoleKind.Ignored && LevelRules.NumericRole(parameter.Role) is null)
+                    throw Invalid(library, $"{id}.{parameter.Name} is neither a count nor ignored");
+                if (parameter.Optional || parameter.IsParams)
+                    throw Invalid(library, $"{id}.{parameter.Name} is optional or params");
+                if (parameter.Strict)
+                    throw Invalid(library, $"{id}.{parameter.Name} is strict but not a bound");
+            }
+        }
+
+        return times;
     }
 
     private static AssertionRow Row(JsonElement row, string library, string? owner)
@@ -396,22 +456,34 @@ internal static class AssertionTables
         return name.Length > prefix.Length && name.StartsWith(prefix, StringComparison.Ordinal) && char.IsUpper(name[prefix.Length]);
     }
 
-    // A chain or prefix row binds the receiver to its first parameter, so it needs one; a chain
-    // row's member is `<start>().<link>`, and a row of no entry point could never match.
-    private static void ValidateReceivers(string library, List<AssertionRow> rows, HashSet<string> statics, HashSet<string> chains, HashSet<string> prefixes)
+    // A chain, prefix, verification or call-to row binds the receiver to its first parameter, so it
+    // needs one; a chain row's member is `<start>().<link>`, a verification row's the verification
+    // name, a call-to row's a link name, and a row of no entry point could never match.
+    private static void ValidateReceivers(string library, List<AssertionRow> rows, EntryPoints entries)
     {
+        bool receiverKinds = entries.Chains.Count > 0 || entries.Prefixes.Count > 0 || entries.Verifications.Count > 0 || entries.CallTos.Count > 0;
         foreach (AssertionRow row in rows)
         {
-            bool chain = chains.Any(c => row.Member.StartsWith(c + "().", StringComparison.Ordinal) && row.Member.Length > c.Length + 3);
-            bool prefix = !row.Member.Contains('.', StringComparison.Ordinal) && prefixes.Any(p => IsPrefixed(row.Member, p));
+            bool dotted = row.Member.Contains('.', StringComparison.Ordinal);
+            bool chain = entries.Chains.Any(c => row.Member.StartsWith(c + "().", StringComparison.Ordinal) && row.Member.Length > c.Length + 3);
+            bool prefix = !dotted && entries.Prefixes.Any(p => IsPrefixed(row.Member, p));
+            bool verification = entries.Verifications.Contains(row.Member);
+            bool link = !dotted && entries.CallTos.Count > 0;
             int dot = row.Member.IndexOf('.', StringComparison.Ordinal);
-            bool member = dot > 0 && statics.Contains(row.Member[..dot]);
-            if ((chain || prefix) && row.Parameters.Count == 0)
+            bool member = dot > 0 && entries.Statics.Contains(row.Member[..dot]);
+            if ((chain || prefix || verification || link) && row.Parameters.Count == 0)
                 throw Invalid(library, $"{row.MatcherId} has no parameter for the receiver");
-            if ((chains.Count > 0 || prefixes.Count > 0) && !chain && !prefix && !member)
+            if (receiverKinds && !chain && !prefix && !verification && !link && !member)
                 throw Invalid(library, $"{row.MatcherId} belongs to none of the table's entry points");
         }
     }
+
+    private sealed record EntryPoints(
+        HashSet<string> Statics,
+        HashSet<string> Chains,
+        HashSet<string> Prefixes,
+        HashSet<string> Verifications,
+        HashSet<string> CallTos);
 
     private static void CheckFields(JsonElement element, HashSet<string> known, string library, string where)
     {

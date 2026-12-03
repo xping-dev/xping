@@ -33,6 +33,25 @@ internal sealed class AssertionTable
     /// </summary>
     public IReadOnlySet<string> PrefixEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The member names of its verification entry points (<c>Verify</c> for <c>mock.Verify(m =&gt; m.Send())</c>), §4.3.
+    /// A row's member is the name; its first parameter takes the receiver (the mock).
+    /// </summary>
+    public IReadOnlySet<string> VerificationEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The member names of its received-call entry points (<c>Received</c> for <c>sub.Received(2).Send()</c>), §4.3.
+    /// A row's member is the name; its first parameter takes the receiver, and the member after the
+    /// call is the verified one.
+    /// </summary>
+    public IReadOnlySet<string> ReceivedEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Its call-to entry points (<c>A.CallTo</c> for <c>A.CallTo(() =&gt; fake.Send()).MustHaveHappened()</c>), §4.3,
+    /// as <c>T.M</c>. A row's member is a link's name; its first parameter takes the call-to argument.
+    /// </summary>
+    public IReadOnlySet<string> CallToEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Its own assertion exception types, by type name (§11.3).</summary>
     public required IReadOnlySet<string> Exceptions { get; init; }
 
@@ -45,8 +64,14 @@ internal sealed class AssertionTable
     /// <summary>The <c>constraints</c> sub-table (NUnit, §6.3), each row keyed by its path (<c>Is.EqualTo</c>).</summary>
     public IReadOnlyDictionary<string, AssertionRow> Constraints { get; init; } = new Dictionary<string, AssertionRow>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The <c>times</c> sub-table (Moq, FakeItEasy, §6.7, §6.9), each row keyed by its path
+    /// (<c>Times.Exactly</c>). Its rows give the level of a row with a <c>times</c> parameter.
+    /// </summary>
+    public IReadOnlyDictionary<string, AssertionRow> Times { get; init; } = new Dictionary<string, AssertionRow>(StringComparer.Ordinal);
+
     /// <summary>Every row, sub-table rows included.</summary>
-    public IEnumerable<AssertionRow> AllRows => Rows.Concat(Constraints.Values);
+    public IEnumerable<AssertionRow> AllRows => Rows.Concat(Constraints.Values).Concat(Times.Values);
 }
 
 /// <summary>A table's <c>when</c> (§4.2): exactly one of its conditions is set.</summary>
@@ -210,7 +235,7 @@ internal enum ParameterRoleKind
     /// <summary>Spec 003's <c>upperBound</c>.</summary>
     UpperBound,
 
-    /// <summary>Moq's <c>Times</c> (§6.7).</summary>
+    /// <summary>A <c>Times.…</c> argument, read through the <c>times</c> sub-table (§6.7, §6.9).</summary>
     Times,
 
     /// <summary>An NUnit constraint (§6.3).</summary>
