@@ -1,13 +1,14 @@
 ---
 spec: "063"
 status: ready
-depends_on: []
+depends_on: ["061"]
 ---
 
 # Spec 063: Old Product Wind-Down
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-063-old-product-wind-down). This file says what happens to each part of the old product, in which order, and who does it.
 > Contract: none. Nothing here reaches a schema, `--format json`, a config file or an exit code of this repository.
+> Depends on Spec 061 for stage F only (F1, F3); stages A–E depend on nothing.
 > No new diagnostic, exit code, config key, option, package or schema change. The only code change is in `xping-dev/sdk-dotnet` (§9).
 
 ## 1. Summary
@@ -61,7 +62,7 @@ If the inventory (A2–A6) or B1 contradicts an assumption, the Operator notes i
 | Gate | Meaning | Unlocks |
 |---|---|---|
 | **T0** | The Owner decides O1–O4 (§14) and sets the shutdown date **TS**. | Stages A, B |
-| **TS** | The shutdown date. At least 30 days after the notice goes out (B3), or the notice period in the terms of service if longer (O2). | Stages C, D, E |
+| **TS** | The shutdown date. At least 30 days after the notice email (B4; the notice page B3 when B4 is skipped), or the notice period in the terms of service if longer (O2). | Stages C, D, E |
 | **R1** | The first `Xping.Cli` 2.x on nuget.org, from this repository's release workflow (the M2 release `v2.0.0-alpha.1`, or an earlier alpha if Spec 061 O1 publishes one). | §9 (sdk-dotnet cleanup) |
 | **R2** | The first release in which `xping check` works on GitHub (roadmap M2). Planned as `v2.0.0-alpha.1`. | §8.1 (CLI deprecation) |
 | **R3** | The first `Xping.Sdk.*` release built on `Xping.Session` (Spec 061 §11 step 5). | §8.2 (SDK deprecation) |
@@ -85,20 +86,20 @@ The inventories (A2–A6) and A11's check come first: they feed the decisions in
 | # | Step | Owner | Done |
 |---|---|---|---|
 | A1 | Decide O1–O4 from A2–A6 and A11; set T0 and TS; record them here. | Owner | |
-| A2 | **Inventory Azure**: every subscription, resource group and resource, with its monthly cost (Cost Management, last 3 months). Include reservations, savings plans, budgets and alerts, and any resource outside the main group (DNS zones, Front Door, container registries, Log Analytics workspaces). List here by resource group, not by secret or connection string. | Operator | |
+| A2 | **Inventory Azure**: every subscription, resource group and resource, with its monthly cost (Cost Management, last 3 months). Include reservations, savings plans, budgets and alerts, and any resource outside the main group (DNS zones, Front Door, container registries, Log Analytics workspaces). List here by resource group, not by secret or connection string. Mark what must survive: the `xping.io` DNS zone and the hosting of xping.io, the notice page and anything else §7 keeps, if any of it is in Azure. | Operator | |
 | A3 | **Inventory hosts**: every DNS record in `xping.io` that points at Azure or at the service, and every custom domain bound to an Azure resource. | DNS admin | |
 | A4 | **Inventory data**: per store (each database, storage account, queue, Key Vault, Application Insights / Log Analytics, email service), what it holds, its backups (point-in-time, long-term retention, geo-redundant copies, soft delete) and their retention. Count, without exporting anything: accounts, organisations, projects with an upload in the last 90 days, active API keys, stored provider credentials, GitHub App installations. Record only the counts here. | Operator | |
 | A5 | **Inventory third parties**: the billing provider, the email sender, the site's analytics, any support inbox or CRM. Per party: what it holds about Cloud users, and its deletion route. | Owner | |
 | A6 | **Inventory listings**: the GitHub App (its installations count), any GitHub Marketplace or Visual Studio Marketplace listing of the old product. | Operator | |
 | A7 | **Close sign-ups**: the Portal refuses new accounts and new organisations. If that needs a deploy, it is one of the few allowed until TS (§12). | Operator | |
-| A8 | **Stop selling**: remove the pricing page and the $99 pilot, the sign-up and log-in links and the "start" CTA (`xping.io/start`) from xping.io. Their URLs redirect (301) to the notice page (§10). | Site owner | |
+| A8 | **Stop selling**: remove the pricing page and the $99 pilot, the sign-up and log-in links and the "start" CTA (`xping.io/start`) from xping.io. Their URLs redirect (301) to the notice page (§10), so B3 is published first, the same day. | Site owner | |
 | A9 | **Stop renewals**: cancel every pilot subscription at the end of its current period; no new charges after T0. Refunds per O3. | Billing admin | |
 | A10 | **Freeze the dashboard repository**: no merges except A7, B3's banner and security fixes until TS; after stage E it is archived (E5). | Operator | |
 | A11 | Check the terms of service and any pilot agreement for a notice period, refund or data-return clause (input to O2–O4); update the privacy policy and terms with §10's facts. | Owner, Site owner | |
 
 ### Stage B: notice (T0 + 7 days at most)
 
-Skip B2–B4 if A4 finds no account with data and A5 no paying customer; publish the notice page (B3) anyway.
+If A4 finds no account with data and A5 no paying customer, skip B2, B4 and C7; B3 is always done.
 
 | # | Step | Owner | Done |
 |---|---|---|---|
@@ -118,7 +119,7 @@ Skip B2–B4 if A4 finds no account with data and A5 no paying customer; publish
 | C4 | Delete the GitHub App (`xping-dev` → Settings → Developer settings → GitHub Apps → the app → Advanced → Delete). This uninstalls it everywhere and invalidates its tokens and private keys. Delete any OAuth app used only for sign-in the same way. | Operator | |
 | C5 | Unpublish the Marketplace listings from A6. | Operator | |
 | C6 | Check from outside: `upload.xping.io` and `api.xping.io` don't resolve; `app.xping.io` shows the notice; the GitHub App's page returns 404. | DNS admin | |
-| C7 | Email the users from B2 that the service is closed and their data is being deleted by TS + 7 days. | Privacy contact | |
+| C7 | Email the users from B2 that the service is closed and their data is being deleted by TS + 7 days, except the items with later end dates (§6.4). | Privacy contact | |
 
 ### Stage D: delete data (TS to TS + 7 days)
 
@@ -134,16 +135,16 @@ Details in §6.4. Each row is recorded in the deletion record (§6.5).
 | D6 | Delete the B2 contact list, the email service's contact data, and the site analytics' user-level data for Cloud users. | Privacy contact | |
 | D7 | Ask each third party from A5 to delete Cloud users' data, except what the law requires to keep (invoices, §6.4). | Privacy contact | |
 | D8 | Delete local copies: exports made for B5 (after their link expired), dumps or databases on developer machines, CI secrets of the dashboard repository. Each holder confirms in writing. | Operator | |
-| D9 | Update the privacy policy: Cloud data deleted on <date>, what is kept and until when (§6.4). | Site owner | |
+| D9 | Update the privacy policy: Cloud data deleted on <date>; each item kept past TS + 7 days (invoices, backups or vaults that can't be purged earlier, third parties still deleting) with its end date (§6.4). | Site owner | |
 
 ### Stage E: Azure to zero (after D)
 
 | # | Step | Owner | Done |
 |---|---|---|---|
-| E1 | Delete every resource group from A2. Check nothing is left in the subscription (`az resource list` is empty). | Operator | |
+| E1 | Move what A2 marked to survive (the `xping.io` zone, the site's hosting) out of the subscription first, or keep it in a subscription that isn't closed; recreate and check its records (C6). Then delete every other resource group from A2 and check nothing else is left (`az resource list` shows only what survives). | Operator | |
 | E2 | Cancel reservations and savings plans, or exchange them if the terms allow; remove budgets and alerts. | Operator | |
 | E3 | After one full billing period, the invoice for each subscription is zero. Record the amount and period here. | Operator | |
-| E4 | Cancel or close each subscription. | Operator | |
+| E4 | Cancel or close each subscription that holds nothing from A2's survivor list. | Operator | |
 | E5 | Archive `xping-dev/dashboard` on GitHub, private. Delete its environments, deploy keys and secrets first. | Operator | |
 
 ### Stage F: after the new product ships
@@ -155,6 +156,7 @@ Details in §6.4. Each row is recorded in the deletion record (§6.5).
 | F3 | Deprecate `Xping.Sdk.*` 1.0.0-rc versions (§8.2), from the same draft. | R3 and TS | Package owner | |
 | F4 | Delete each applied draft from `followups/` and record where it went in `followups/README.md` (Spec 062 §4.3). | after F1, after F2 and F3 | Maintainer | |
 | F5 | xping.io home page: replace the old product with the new one, linking docs.xping.io and `xping-dev/xping`. Until R2 the home page says only that Cloud closed and a CI-native successor is in progress. | R2 | Site owner | |
+| F6 | `app.xping.io`: 12 months after TS, delete its DNS record, **before** the static host or its configuration changes; check from outside that it no longer resolves. | TS + 12 months | DNS admin | |
 
 ## 6. Customer data
 
@@ -171,7 +173,7 @@ Nothing. The new product has no service (AGENTS.md, hard rules), so no Cloud dat
 
 ### 6.3 Export
 
-Offered on request until TS (O4). A user writes to the Privacy contact from the account's email address. The Operator exports that account's organisations' data (projects, sessions, test results) as JSON, one archive per request, shared through a link that expires after 7 days. The Privacy contact logs the request date, the account (in the log kept with the deletion record, not in this repository) and the delivery date. After TS, no exports: the data is gone. Nothing reads the export: the new product doesn't import it, and the SDK's local store already holds what the user ran locally.
+Offered on request until TS (O4), to an organisation's owner only. A user writes to the Privacy contact; the Privacy contact confirms by a reply to the email address on the account (not the sender header) and checks in the database that the account owns the organisation. A member who is not an owner gets only their own account data. The Operator then exports that organisation's data (projects, sessions, test results) as JSON, one archive per request, shared through a link that expires after 7 days. The Privacy contact logs the request date, the account (in the log kept with the deletion record, not in this repository) and the delivery date. After TS, no exports: the data is gone. Nothing reads the export: the new product doesn't import it, and the SDK's local store already holds what the user ran locally.
 
 ### 6.4 Deletion
 
@@ -196,7 +198,7 @@ The Privacy contact keeps, outside this repository: per store, what was deleted,
 | Host | After TS | Why |
 |---|---|---|
 | `upload.xping.io`, `api.xping.io`, any other service host | **No DNS record.** | rc SDKs and the rc CLI have these names compiled in (U3). A name that doesn't resolve receives nothing: no test data leaves a machine that still runs an rc package. |
-| `app.xping.io` | CNAME to the static site, showing the notice page, for 12 months; then no record. | Bookmarks and old emails land on an explanation. A static host takes no logins and stores no requests: the rc CLI's login fails there as it would on a missing host. |
+| `app.xping.io` | CNAME to the static site, showing the notice page, for 12 months; then no record (F6), removed before the static host changes. | Bookmarks and old emails land on an explanation. A static host takes no logins and stores no requests: the rc CLI's login fails there as it would on a missing host. |
 | `xping.io` | Kept registered, auto-renew on, indefinitely. | If the domain lapsed, a new owner could serve `upload.xping.io` and receive data from rc packages that still run (U3). `docs.xping.io` and the new product's links live there too. |
 | `docs.xping.io` | Unchanged (migration plan §8). | Already moved, without Cloud pages. |
 
@@ -212,7 +214,7 @@ As drafted: reason **Legacy**, alternate `Xping.Cli` at the R2 version, the draf
 
 ### 8.2 `Xping.Sdk.*` 1.0.0-rc versions (F3, at R3 and after TS)
 
-New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every 1.0.0-rc version: reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
+New here. `Xping.Sdk.Core`, `.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`, every version published before R3 (today 1.0.0-rc.1…rc.8; select by number, never by pattern, so R3 itself is never selected): reason **Legacy**, alternate the same package at the R3 version. Message (in the draft) says that Cloud mode ended on TS, that the rc versions write a session format the new CLI doesn't read, and that the R3 version writes local sessions for `xping`. It waits for both gates: before TS, Cloud mode still works; before R3, there is no alternative.
 
 The SDK itself continues (Spec 061); only its rc versions are deprecated.
 
@@ -234,7 +236,7 @@ One text, used for the notice page (B3), the email (B4) and the Portal banner. F
 
 - Xping Cloud (app.xping.io) closes on **TS**. Sign-ups closed on T0.
 - Billing: no renewals after T0; refunds per O3.
-- All Cloud data (accounts, uploaded test results, stored tokens) is deleted by TS + 7 days, backups included. Invoices are kept as the law requires.
+- All Cloud data (accounts, uploaded test results, stored tokens) is deleted by TS + 7 days, backups included, except items the privacy policy lists with their end dates (D9): invoices, as the law requires, and any backup or vault that can't be purged sooner.
 - Export: on request to the Privacy contact until TS, as JSON (§6.3). Nothing migrates to the new product.
 - What to do: remove `ApiKey`/`ProjectId`/Cloud mode from SDK configuration (B1 says whether strict mode would otherwise fail a run); revoke the GitLab or Azure DevOps tokens you gave Xping; the GitHub App is removed on TS, nothing to do.
 - What comes next: a CI-native, open-source CLI that needs no account and sends no data anywhere; link to `xping-dev/xping` and docs.xping.io.
@@ -276,7 +278,7 @@ The site's **privacy policy and terms** get the same facts with the notice (A11)
 - **`followups/sdk-dotnet-cleanup.md`** waited on "2.0.0-alpha.1"; now gate R1 and Spec 061's deadline.
 - **`followups/nuget-deprecation.md`** named `2.0.0-alpha.1` as the CLI alternative (now the R2 version) and said the SDK rc versions are not deprecated (now §8.2, with its message).
 - **`followups/README.md`** rows name the gates.
-- **Migration plan Phase 4** setup step 2 (old CLI versions) now points here.
+- **Migration plan** Phase 4 setup step 2 (old CLI versions) leaves the pre-tag list and points here; the Phase 5 draft rows name the gates.
 - **Work breakdown** acceptance said "owner and date per item; Azure costs at zero": §5 is that checklist, with E3 as the zero-cost check.
 
 ## 14. Open points
