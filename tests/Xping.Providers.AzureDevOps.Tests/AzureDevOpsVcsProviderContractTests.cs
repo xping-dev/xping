@@ -15,6 +15,7 @@ using WireMock.ResponseBuilders;
 using WireMock.Server;
 using Xping.Providers.AzureDevOps;
 using Xping.Providers.Comments;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.AzureDevOps.Tests;
 

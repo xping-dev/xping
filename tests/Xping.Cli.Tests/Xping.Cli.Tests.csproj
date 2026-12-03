@@ -4,4 +4,9 @@
     <ProjectReference Include="..\..\src\Xping.Cli\Xping.Cli.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Providers\*.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Cli\*.cs" Link="Shared\Cli\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

@@ -5,6 +5,7 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Hosting;
 using Xping.Core;
+using Xping.Testing.Cli;
 
 namespace Xping.Cli.Tests;
 
@@ -15,7 +16,7 @@ public sealed class ProgramTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int code = XpingApp.Run(args, output, error);
+        int code = TestCli.Run(args, output, error);
         return (code, output.ToString(), error.ToString());
     }
 
@@ -93,7 +94,7 @@ public sealed class ProgramTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        int code = XpingApp.Run(
+        int code = TestCli.Run(
             ["check"],
             output,
             error,
@@ -110,7 +111,7 @@ public sealed class ProgramTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        XpingApp.Run(
+        TestCli.Run(
             ["check"],
             output,
             error,
@@ -130,7 +131,7 @@ public sealed class ProgramTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        int code = XpingApp.Run(
+        int code = TestCli.Run(
             ["check"],
             output,
             error,

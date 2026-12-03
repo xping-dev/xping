@@ -4,6 +4,8 @@
 // Copied from xping-dev/dashboard@f250a6e src/Core/Xping.Application/Core/Services/VcsIntegration/VcsRepositoryRef.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using Xping.Session.Models.Runs;
+
 namespace Xping.Providers.Comments;
 
 /// <summary>

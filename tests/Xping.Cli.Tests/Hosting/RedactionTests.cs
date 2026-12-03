@@ -64,6 +64,22 @@ public sealed class RedactionTests
             Redaction.Scrub(record));
     }
 
+    // Spec 008 §7: the CI tokens with a prefix are scrubbed by shape even when never registered.
+    // Azure DevOps tokens have none and are scrubbed by value only.
+    [Theory]
+    [InlineData("ghp_0123456789abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("gho_0123456789abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("ghs_0123456789abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("ghu_0123456789abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("ghr_0123456789abcdefghijklmnopqrstuvwxyz")]
+    [InlineData("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTU")]
+    [InlineData("glpat-abcdefghij0123456789")]
+    [InlineData("glcbt-64_abcdefghij0123456789xyz")]
+    public void RedactionKnowsCiTokenShapes(string token)
+    {
+        Assert.Equal("push failed with <secret>.", Redaction.Scrub($"push failed with {token}."));
+    }
+
     [Fact]
     public void AJwtShapedStringIsRemoved()
     {

@@ -6,6 +6,7 @@ using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
+using Xping.Providers;
 using Xping.Reporters;
 
 namespace Xping.Cli.Commands;
@@ -38,9 +39,11 @@ internal static class CheckCommand
             Description = "Write the report to this file instead of standard output.",
         };
 
+        var provider = CommonOptions.Provider();
+
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
         {
-            results, baseRef, local, format, output,
+            results, baseRef, local, format, output, provider,
         };
 
         // No --history-ref: a PR controls its own workflow and must not point its check at a branch it
@@ -48,14 +51,26 @@ internal static class CheckCommand
         command.SetAction((parseResult, cancellationToken) => RunAsync(
             context,
             new Reporting(parseResult.GetValue(format), parseResult.GetValue(output), parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci),
+            parseResult.GetValue(provider),
             cancellationToken));
         return command;
     }
 
-    private static async Task<int> RunAsync(CliContext context, Reporting reporting, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(
+        CliContext context, Reporting reporting, ProviderChoice providerChoice, CancellationToken cancellationToken)
     {
         DateTimeOffset startedAt = context.Time.GetUtcNow();
         long started = context.Time.GetTimestamp();
+
+        // First, so the job's tokens are known to redaction before anything is written.
+        // TODO(spec): the context feeds inputs, the diff base, capabilities and XPD053 (Spec 038).
+        if (ProviderStep.TryResolve(context, providerChoice, out ProviderResolution providers) is { } providerExit)
+        {
+            return await ReportErrorAsync(
+                    context, reporting, providerExit, providers.Diagnostics, null, Timing(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         string? root = null;
         RepoConfigLoad load;
         try
@@ -89,7 +104,9 @@ internal static class CheckCommand
         RepoConfig.WriteDiagnostics(context, load.Diagnostics);
         if (load.Config is null)
         {
-            return await ReportErrorAsync(context, reporting, ExitCodes.InputError, load.Diagnostics, root, Timing(), cancellationToken)
+            // The provider's XPD020 belongs in the result too: an agent reads only the JSON.
+            return await ReportErrorAsync(
+                    context, reporting, ExitCodes.InputError, [.. providers.Diagnostics, .. load.Diagnostics], root, Timing(), cancellationToken)
                 .ConfigureAwait(false);
         }
 

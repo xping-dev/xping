@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using Xping.Providers.Comments;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitHub;
 

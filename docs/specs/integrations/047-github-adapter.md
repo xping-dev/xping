@@ -253,7 +253,7 @@ No test touches the network; recorded files only (AGENTS.md).
 | Where | Change |
 |---|---|
 | `Xping.Providers.GitHub` | `GitHubProviderApi`; `GitHubAdapter.CreateApi` returns it; `GitHubApi.Request` adds `User-Agent`. |
-| `Xping.Providers.Abstractions` | `ApiLookup<T>`, `LookupGap`, `RunTimes` shapes (§10); `ProviderContextLookups.CompleteAsync`: PR text filled by a title (§5.3), XPD021 per gap (§4.2), `PullRequestOfRun` skipped unless `TriggeringRun.IsPullRequest` (§6). |
+| `Xping.Providers.Abstractions` | Nothing left: Spec 008 phase 1 built the §10 shapes and `CompleteAsync` with these rules (PR text filled by a title, §5.3; XPD021 per gap, §4.2; `PullRequestOfRun` skipped unless `TriggeringRun.IsPullRequest`, §6), with their `Xping.Providers.Abstractions.Tests`. |
 | `Xping.Cli/Hosting` | The API `HttpClient` (Spec 008 §6, Spec 035 §9.3) gets a `SocketsHttpHandler` with `AllowAutoRedirect = false` (§7). |
 | `samples/providers/github/` | §3's fixtures and recorder, §8's responses; a row in `samples/README.md`. |
 | `tests/Xping.Providers.GitHub.Tests` | §11; the fake handler. |

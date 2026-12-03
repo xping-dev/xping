@@ -4,6 +4,8 @@
 // Copied from xping-dev/dashboard@f250a6e src/Core/Xping.Application/Core/Services/PullRequestReports/Rendering/Dialects/GfmMarkdownDialect.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using Xping.Session.Models.Runs;
+
 namespace Xping.Providers.Comments;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace Xping.Providers.Comments;
 /// </summary>
 internal abstract class GfmMarkdownDialect : IMarkdownDialect
 {
-    public abstract CiProvider Provider { get; }
+    public abstract CiProvider? Provider { get; }
 
     public int BodyBudget => 60_000;
 

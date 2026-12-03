@@ -4,6 +4,7 @@
 using System.CommandLine;
 using System.Globalization;
 using Xping.Core.Config;
+using Xping.Providers;
 
 namespace Xping.Cli.Commands;
 
@@ -62,5 +63,35 @@ internal static class CommonOptions
     public static Option<bool> DryRun() => new("--dry-run")
     {
         Description = "Show what would change without writing anything.",
+    };
+
+    /// <summary>
+    /// <c>--provider</c> (Spec 008 §8): <c>auto</c> detects the CI provider, a name forces one, <c>none</c>
+    /// forces the local path. <c>init</c> has its own, without <c>auto</c> and <c>none</c>.
+    /// </summary>
+    public static Option<ProviderChoice> Provider()
+    {
+        var option = new Option<ProviderChoice>("--provider")
+        {
+            Description = "CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto.",
+            DefaultValueFactory = _ => ProviderChoice.Auto,
+            CustomParser = result => result.Tokens.Count == 0 ? ProviderChoice.Auto : ParseProvider(result.Tokens[^1].Value),
+        };
+
+        // Lower case only, and the hyphenated name: the enum binder would take "AzureDevOps".
+        option.AcceptOnlyFromAmong(ProviderValues);
+        return option;
+    }
+
+    private static readonly string[] ProviderValues = ["auto", "github", "gitlab", "azure-devops", "none"];
+
+    // The validator rejects anything else; Auto keeps the parser total so it never throws first.
+    private static ProviderChoice ParseProvider(string value) => value switch
+    {
+        "github" => ProviderChoice.GitHub,
+        "gitlab" => ProviderChoice.GitLab,
+        "azure-devops" => ProviderChoice.AzureDevOps,
+        "none" => ProviderChoice.None,
+        _ => ProviderChoice.Auto,
     };
 }
