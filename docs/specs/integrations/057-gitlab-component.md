@@ -147,7 +147,7 @@ In order. Each failure stops the job with §7's message, and nothing later runs.
 
 1. **Inputs and tools.** `version` matches §3.2's pattern and `platform` is in §3.3 (checked again, §3.2). `uname -m` is `x86_64` or `aarch64`. `curl`, `tar`, `gzip` and `sha256sum` are on `PATH`.
 2. **Fresh folders.** `folder=$(mktemp -d)`, with `bin` and `tools` inside it. `HOME`, `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` point to subfolders of it, so `gh`'s config and its Sigstore trust-root cache start empty. `GH_HOST=github.com`. `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GH_REPO` are unset, so a variable the team defines can't change what `gh` does. Then `rm -rf "$CI_PROJECT_DIR/.xping/bin"`: with `GIT_STRATEGY: none`, a shell or persistent runner may keep an earlier job's files there.
-3. **Verifier.** Download the `gh` tarball for `uname -m` (§3.3), check it against the pinned SHA-256, and extract only `gh_<gh>_linux_<arch>/bin/gh` into `<folder>/tools`.
+3. **Verifier.** Download the `gh` tarball for `uname -m` (§3.3), check it against the pinned SHA-256, and extract only the entry `gh_<gh>_linux_<arch>/bin/gh` with `--strip-components=2`, so it lands at `<folder>/tools/gh`.
 4. **Download.** `curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output <file>` for `<archive>`, `SHA256SUMS` and `xping-<version>.intoto.jsonl`, each from `https://github.com/xping-dev/xping/releases/download/v<version>/<file>`. These are plain release downloads, not API calls, so no token is needed and the API rate limit doesn't apply. `curl` follows GitHub's redirect to its asset storage, over HTTPS only. A missing file is a download failure that names the file.
 5. **Checksum.** Spec 056 §4 step 4, unchanged: exactly one `SHA256SUMS` line has `<archive>` as its name field, and it must equal `sha256sum <archive>`.
 6. **Provenance.** §4.2's command. This is the proof of origin, the same check GitHub installs make.
@@ -172,9 +172,11 @@ xping-test:
   needs: [xping-install]
   script:
     - |
+      : "${XPING_SHA256:?xping-install did not succeed in this pipeline}"
+      test -z "$(git ls-files -- .xping/bin)" || { echo "xping: the repository tracks files in .xping/bin/; remove them" >&2; exit 1; }
       XPING_DIR="$(mktemp -d)"
       cp .xping/bin/xping "$XPING_DIR/xping"
-      echo "${XPING_SHA256:?xping-install did not succeed in this pipeline}  $XPING_DIR/xping" | sha256sum -c --quiet -
+      echo "$XPING_SHA256  $XPING_DIR/xping" | sha256sum -c --quiet -
       chmod 0755 "$XPING_DIR/xping"
       export PATH="$XPING_DIR:$PATH"
     - |
@@ -185,9 +187,10 @@ Rules the README states and `init` follows:
 
 - **Pin by commit SHA**, with the version in a comment. GitLab resolves a SHA before a tag or a branch, and its docs recommend SHA pins. Partial versions (`@1`) and `~latest` exist in GitLab but aren't used, as with Spec 056 §8.1's "no moving major tag".
 - **`needs: [xping-install]` in every consuming job**, together with the job's other `needs` (for example `[xping-install, xping-test]` for `check` and `record`). `needs` downloads only the artifacts of the jobs it lists.
-- **The install block comes first** in `script`. It copies the binary out of the checkout into a fresh folder, checks it against the install job's `XPING_SHA256`, and puts only that folder on `PATH`. Three reasons:
-  - `.xping/bin/` is inside the checkout, so an MR can commit files there (`git add -f`). Putting it on `PATH` would let a committed `.xping/bin/git` shadow the image's `git` in a job that holds a token. The fresh folder holds only `xping`.
-  - `xping-check` and `xping-record` run `when: always`, also when `xping-install` failed. Then no dotenv variable arrives, and the block stops with `xping-install did not succeed in this pipeline` instead of `xping: not found`, or instead of running an `xping` the checkout brought.
+- **The install block comes first** in `script`. It refuses a checkout that tracks files in `.xping/bin/`, copies the binary into a fresh folder, checks it against the install job's `XPING_SHA256`, and puts only that folder on `PATH`. The reasons:
+  - `.xping/bin/` is inside the checkout, so an MR can commit files there (`git add -f`). Putting it on `PATH` would let a committed `.xping/bin/git` shadow the image's `git` in a job that holds a token, and a committed `xping` would run when the install failed and no artifact overwrote it. The `git ls-files` check refuses both; GitLab's default clean (`git clean -ffdx`) removes untracked leftovers before artifacts are restored. The fresh folder holds only `xping`.
+  - `xping-check` and `xping-record` run `when: always`, also when `xping-install` failed. Then no dotenv variable arrives, and the block's first line stops with `xping-install did not succeed in this pipeline` instead of a `cp` or `xping: not found` error.
+  - The digest check catches a stale `.xping/bin/xping` on a runner configured not to clean (`GIT_CLEAN_FLAGS: none`). It is not the defence against the checkout: GitLab ranks project, group, instance and pipeline variables above dotenv variables, so whoever can set an `XPING_SHA256` variable can pass it. Such a person can already change the pipeline; the `git ls-files` check doesn't depend on any variable.
   - `chmod` makes the block independent of whether GitLab's artifacts keep the executable bit.
 - GitLab restores artifacts after its own checkout and clean, and before `before_script`. A team's `default: before_script` still runs before the block. Spec 043 §7.3 keeps that `default:` out of the jobs that hold credentials.
 - **Credentials only on the consuming job.** The install job holds none (§3.4).
@@ -207,7 +210,7 @@ Spec 056 §5 holds, with these changes:
 | A tampered `gh` | The SHA-256 pinned in the template (§4.2). |
 | A compromised component (`xping-dev/xping-ci`) | Users pin it by commit SHA (§5). The project is protected (§9.1). |
 | An earlier job plants a binary | The job doesn't fetch the repository, uses a fresh `mktemp` folder and no cache (§4.3 step 2), and removes `.xping/bin/` before writing it. Consuming jobs read only this pipeline's artifact, through `needs`. |
-| The checkout plants files in `.xping/bin/` | Consuming jobs never put `.xping/bin/` on `PATH`. They copy `xping` into a fresh folder and check it against `XPING_SHA256`, which comes only from a successful install job (§5). A committed `xping` or `git` there is never run. |
+| The checkout plants files in `.xping/bin/` | Consuming jobs refuse a checkout that tracks files there, never put `.xping/bin/` on `PATH`, and copy `xping` into a fresh folder (§5). A committed `xping` or `git` there is never run. `XPING_SHA256` adds a check against stale files but can be overridden by a higher-precedence variable, so it isn't relied on for this. |
 | A later script replaces the binary | As Spec 056 §5. In `init`'s layout, only `xping-test` runs repository code, and it holds no credential. The jobs that hold credentials take only `tags` from `default:` (Spec 043 §7.3). |
 | A variable redirects the install | Inputs are interpolated, not read from variables (§3.2). `gh`'s environment is reset (§4.3 step 2). URLs are fixed. Proxy variables (`HTTPS_PROXY`) are honoured on purpose: TLS still authenticates github.com, and the provenance check doesn't depend on the network. |
 | The install image is changed | It is pinned by digest (§3.4). Its tools are trusted, like a runner's. A shell executor ignores `image:` and uses the host's tools. That works when the host has them, but it isn't tested. |
@@ -242,7 +245,7 @@ GitLab runs a fork MR's pipeline in the fork by default, with the fork's configu
 - Public, MIT. Files: `templates/install.yml`, `README.md` (with `## Components` and a `### install` subsection, as GitLab's Catalog expects), `LICENSE.md`, `SECURITY.md` pointing at `xping-dev/xping`'s security reporting, `.gitlab-ci.yml`, and `tests/` (§10; not released with the component).
 - Tests live in the project itself. GitLab's documented pattern includes the component at `$CI_COMMIT_SHA` in the project's own pipeline, and the Catalog doesn't forbid it, unlike Spec 056 §8.1's Marketplace rule. So there is no second project.
 - Settings: "CI/CD Catalog project" on, and a project description (the Catalog requires both). `main` is protected: MRs only, and pushes allowed for no one. Protected tags `*`: only Maintainers can create them. Merge requests need one approval and a green pipeline. Code-owner approval needs Premium. GitLab for Open Source gives that tier to public projects, and if the project gets it, `CODEOWNERS` covers `templates/`. Maintainers use 2FA.
-- Every image in the project's pipeline is pinned by digest. `.gitlab-ci.yml` uses no `include:` beyond its own component at `$CI_COMMIT_SHA`.
+- Every image in the project's pipeline is pinned by digest. The pipeline includes nothing remote and no other project: only local child-pipeline files under `tests/` and, in them, its own component at `$CI_COMMIT_SHA`.
 
 ### 9.2 Versions
 
@@ -253,9 +256,10 @@ GitLab runs a fork MR's pipeline in the fork by default, with the fork's configu
 
 ## 10. Tests (the project's `.gitlab-ci.yml`)
 
-These run on MRs, on `main`, on tags, and weekly from a schedule (so a change on gitlab.com's runners shows up between MRs). They test against the release named in one variable (first: `2.0.0-alpha.1`). Each platform runs in its own child pipeline (`trigger: include:` of a local file, `strategy: depend`). Each child includes the component at `$CI_SERVER_FQDN/$CI_PROJECT_PATH/install@$CI_COMMIT_SHA` once, with its own `platform`, because one pipeline can't hold two `xping-install` jobs. A child pipeline's source is `parent_pipeline`, which §3.4's rules don't match (nor do tag and plain schedule pipelines), so each child redefines `xping-install: rules: [{ when: on_success }]`, the override §3.4 documents for other layouts.
+These run on MRs, on `main`, on tags, and weekly from a schedule (so a change on gitlab.com's runners shows up between MRs). They test against the release named in one variable (first: `2.0.0-alpha.1`). Each case that needs an install job runs in its own child pipeline (`trigger: include:` of a local file under `tests/`, `strategy: depend`): `linux-x64`, `linux-arm64`, cross-architecture and failed install, four children. Each child includes the component at `$CI_SERVER_FQDN/$CI_PROJECT_PATH/install@$CI_COMMIT_SHA` once, with its own inputs, because one pipeline can't hold two `xping-install` jobs. A child pipeline's source is `parent_pipeline`, which §3.4's rules don't match (nor do tag and plain schedule pipelines), so each child redefines `xping-install: rules: [{ when: on_success }]`, the override §3.4 documents for other layouts.
 
-- **Install and use, both platforms.** `linux-x64` on `saas-linux-small-amd64`, and `linux-arm64` on `saas-linux-small-arm64`, each with a consuming job on `mcr.microsoft.com/dotnet/sdk:10.0@sha256:…` that runs §5's install block and checks that `xping --version` equals the version. A second consuming job, `when: always`, after an install job forced to fail, must stop with §5's `xping-install did not succeed` message, even with a committed `.xping/bin/xping` in the checkout.
+- **Install and use, both platforms.** `linux-x64` on `saas-linux-small-amd64`, and `linux-arm64` on `saas-linux-small-arm64`, each with a consuming job on `mcr.microsoft.com/dotnet/sdk:10.0@sha256:…` that runs §5's install block and checks that `xping --version` equals the version.
+- **Failed install.** A child whose `xping-install` is forced to fail (its `version` names no release) and a consuming job with `when: always`: it must stop with §5's `xping-install did not succeed` message. A second variant commits a fixture `.xping/bin/xping` in a test branch and sets `XPING_SHA256` to its digest as a pipeline variable: the block must refuse at the `git ls-files` check.
 - **Cross-architecture.** An amd64 install job with `platform: linux-arm64`, and an arm64 consuming job: the self-check is skipped, and the consuming job runs the binary.
 - **Script harness**, on the install image. A job extracts the template's `script` block (`yq` from an image pinned by digest), replaces the two `$[[ inputs.* ]]` placeholders, and runs it with `sh` under test conditions:
   - bad inputs (`latest`, `v2.0.0`, `2.0`, `2.0.0; id`, `2.0.0'; id; '`, platform `win-x64`): each fails with step 1's message, and none runs `id`;
@@ -273,7 +277,8 @@ No test in `xping-dev/xping` runs the component. Spec 043's template tests check
 |---|---|
 | `docs/specs/followups/gitlab-component/templates/install.yml` | New: §3, §4, §7. |
 | `docs/specs/followups/gitlab-component/templates/check.yml`, `record.yml`, `compact.yml` | Deleted (§3.1). Their contents are `init`'s jobs (Spec 043 §7.3). |
-| `docs/specs/followups/gitlab-component/.gitlab-ci.yml`, `tests/` | Rewritten for §10 and §9.2. The `xping-check` smoke job (Spec 039 §13's `--no-such-option` change) goes, because the component runs no command. |
+| `docs/specs/followups/gitlab-component/.gitlab-ci.yml` | Rewritten for §10 and §9.2. The `xping-check` smoke job (Spec 039 §13's `--no-such-option` change) goes, because the component runs no command. |
+| `docs/specs/followups/gitlab-component/tests/` | New: the four child-pipeline files (§10), the script harness with its fake `curl`, and the fixture archive and `SHA256SUMS` for the local tamper cases. |
 | `docs/specs/followups/gitlab-component/README.md` | Rewritten for §5: the include, the rules, platforms, overriding `rules` and `tags`, self-managed (§5), what is verified (link to `verifying-releases.md`), and the link to `docs/reference/ci.md`. The `XPING_GITLAB_TOKEN`/`GITLAB_TOKEN` sections go: tokens are `init`'s and `docs/reference/ci.md`'s. The `TODO(spec)` list is settled (image: §3.1; forks: §8). Plus `LICENSE.md` and `SECURITY.md`. |
 | `.github/workflows/release.yml` | The "Attest provenance" step gets an `id`. A step after it copies `steps.<id>.outputs.bundle-path` to `dist/xping-$VERSION.intoto.jsonl` (§4.1). The release notes' sentence "Every file has a cosign bundle" is reworded: every file but `xping-<version>.intoto.jsonl`, which is itself a Sigstore bundle. |
 | `docs/reference/verifying-releases.md` | Verifying offline with the bundle (`gh attestation verify <file> --bundle xping-<version>.intoto.jsonl --repo xping-dev/xping`, no token needed), and a short section on what the GitLab component checks and that it can't be turned off. |
@@ -283,7 +288,7 @@ Then, outside this repository: create the gitlab.com project, copy the folder's 
 
 ## 12. Changes to other specs
 
-- **Spec 043 §7.3:** `xping-check`, `xping-record` and `xping-compact` run on the toolchain image with the installed binary. The `ghcr.io/xping-dev/xping` image is no longer used (§3.1). Every Xping job has `needs: [xping-install]` and starts its `script` with §5's install block (fresh folder, `XPING_SHA256` check, `PATH`). The jobs that hold credentials (`check`, `record`, `compact`) set `inherit: default: [tags]`, so a team's `default: before_script` (which may run repository code) never runs next to the writer or comment token. §7.6's `pins.json` holds the component's SHA and version, with no image. §14 gains a test for the include, `needs` and `inherit`. §15, §17 and §18 are reworded.
+- **Spec 043 §7.3:** `xping-check`, `xping-record` and `xping-compact` run on an explicit .NET SDK image (§5.3's) with the installed binary. The `ghcr.io/xping-dev/xping` image is no longer used (§3.1). Every Xping job has `needs: [xping-install]` and starts its `script` with §5's install block (fresh folder, `XPING_SHA256` check, `PATH`). The jobs that hold credentials (`check`, `record`, `compact`) set `inherit: default: [tags]`, so a team's `default: before_script` (which may run repository code) never runs next to the writer or comment token. §7.6's `pins.json` holds the component's SHA and version, with no image. §14 gains a test for the include, `needs` and `inherit`. §15, §17 and §18 are reworded.
 - **Spec 036 §4, §6.4, its decisions table and its conflicts:** the Code Quality artifact is declared by `init`'s `xping-check` and `xping-record` jobs (Spec 043 §7.3), not by a component. The breakdown's Spec 036 entry is updated too.
 - **Spec 039 §13 and its conflicts:** the GitLab skeleton's smoke step goes too (§11). Its row is reworded.
 - **Spec 041 §7:** the `compact.yml` fixes it listed live in `init`'s `xping-compact` job (Spec 043 §7.3), which already has them. The component has no `compact.yml`.
@@ -296,7 +301,7 @@ Then, outside this repository: create the gitlab.com project, copy the folder's 
 |---|---|
 | Components | One, `install`. No run modes (§3.1). |
 | How the binary reaches the jobs | An artifact of the install job, read through `needs` (§3.4, §5). |
-| Image for `check`, `record`, `compact` | The team's toolchain image (Spec 043), not `ghcr.io/xping-dev/xping`: that image can't be verified before it is pulled, and a digest pin is version-coupled or circular (§3.1). |
+| Image for `check`, `record`, `compact` | A .NET SDK image that `init` writes on each job (Spec 043 §7.3), not `ghcr.io/xping-dev/xping`: that image can't be verified before it is pulled, and a digest pin is version-coupled or circular (§3.1). |
 | Verifier | A pinned, checksummed `gh` with `--bundle`, making Spec 056's exact checks (§4.2). Not cosign. |
 | Provenance without a GitHub token | `release.yml` publishes the attestation bundle as `xping-<version>.intoto.jsonl` (§4.1). |
 | Verification off switch | None (§3.2). |
@@ -336,7 +341,7 @@ Filled in by phase 2 against the first release: the hosts that §10's trace saw,
 ## 15. Conflicts found while writing this spec
 
 - **The breakdown's scope** listed three components, a pinned image digest, a `compact.yml` rule, Code Quality artifacts and an MR comment token input. The component installs only (§3.1). The rest are `init`'s jobs (Spec 043 §7.3), which already have them. The entry is updated.
-- **Spec 043 §7.3** ran `check`, `record` and `compact` on "Spec 057's pinned `ghcr.io/xping-dev/xping` image". A digest pin of that image can't follow the `version` input (§3.1). Updated: they use the toolchain image and the installed binary.
+- **Spec 043 §7.3** ran `check`, `record` and `compact` on "Spec 057's pinned `ghcr.io/xping-dev/xping` image". A digest pin of that image can't follow the `version` input (§3.1). Updated: they use an explicit .NET SDK image and the installed binary.
 - **Spec 056 §11** offered cosign with a runner check made "itself", or `cosign verify-blob-attestation`. The first is parsing logic in the wrapper. The second needs the attestation as a file, and that file is what §4.1 adds, after which `gh --bundle` reads it with Spec 056's exact flags. `gh` was chosen.
 - **The skeleton** mapped the token to `GITLAB_TOKEN`, split `args` on spaces, ran an unverified image by tag, ran `compact` on `schedule` only, and tagged the component with the CLI's version. §3, §5 and §9.2 replace each of these.
 - **Specs 036, 039 and 041** named the component as the owner of Code Quality artifacts, a smoke step and `compact.yml`. Updated (§12).
