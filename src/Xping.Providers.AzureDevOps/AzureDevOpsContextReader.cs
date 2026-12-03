@@ -85,7 +85,8 @@ internal static class AzureDevOpsContextReader
         if (isPullRequest)
             return RunEvent.PullRequest;
 
-        string? sourceBranch = env.Text("BUILD_SOURCEBRANCH");
+        // Set on every non-PR build; the branch read below relies on this report.
+        string? sourceBranch = env.Required("BUILD_SOURCEBRANCH");
         if (sourceBranch is not null && sourceBranch.StartsWith("refs/tags/", StringComparison.Ordinal))
             return RunEvent.Other;
 

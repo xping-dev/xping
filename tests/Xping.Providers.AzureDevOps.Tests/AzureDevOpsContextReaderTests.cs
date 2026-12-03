@@ -202,6 +202,15 @@ public sealed class AzureDevOpsContextReaderTests
     }
 
     [Fact]
+    public void AMissingSourceBranchOnACiBuildIsXPD020()
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("BUILD_SOURCEBRANCH", null)));
+
+        Assert.Null(read.Context.Branch);
+        AssertIncomplete(read, "BUILD_SOURCEBRANCH");
+    }
+
+    [Fact]
     public void AMalformedJobIdIsXPD020()
     {
         ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("SYSTEM_JOBID", "job-1")));

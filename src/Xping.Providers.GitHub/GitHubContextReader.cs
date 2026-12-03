@@ -25,7 +25,7 @@ internal static partial class GitHubContextReader
         var env = new ProviderEnvironment(variables);
         string? eventName = env.Required("GITHUB_EVENT_NAME");
         bool isPullRequestEvent = eventName is "pull_request" or "pull_request_target";
-        bool isBranchRef = string.Equals(env.Text("GITHUB_REF_TYPE"), "branch", StringComparison.Ordinal);
+        bool isBranchRef = string.Equals(env.Required("GITHUB_REF_TYPE"), "branch", StringComparison.Ordinal);
         RunEvent runEvent = EventOf(eventName, isBranchRef);
 
         GitHubEventPayload? payload = ReadPayload(env);

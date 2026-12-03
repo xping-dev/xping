@@ -344,6 +344,15 @@ public sealed class GitHubContextReaderTests : IDisposable
     }
 
     [Fact]
+    public void AMissingRefTypeIsXPD020()
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("push-default").With(("GITHUB_REF_TYPE", null)));
+
+        Assert.Null(read.Context.Branch);
+        AssertIncomplete(read, "GITHUB_REF_TYPE");
+    }
+
+    [Fact]
     public void AnEmptyEnvironmentIsStillAGitHubContext()
     {
         ProviderContextRead read = _adapter.ReadContext(new FakeEnvironment());
