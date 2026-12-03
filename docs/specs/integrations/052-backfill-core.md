@@ -285,7 +285,7 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 ### 7.3 `BackfillArchive`
 
 ```csharp
-// Xping.Providers.Abstractions/Backfill; shared with Spec 082's attempt store.
+// Xping.Providers.Abstractions/Backfill.
 public static class BackfillArchive
 {
     // false with a reason when a limit or rule is broken; the directory is then emptied.
@@ -452,7 +452,7 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 
 ## 15. Risks and open points
 
-- **O1. Downloads served by redirect** (Spec 051 O1, Specs 055, 082). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the provider documents, without the `Authorization` header, counts as the provider's API. Spec 055 §7.2 specifies it for GitHub and carries the decision as its O1; if refused, GitHub backfill imports nothing (Spec 055 §15). Not decided here; AGENTS.md is unchanged.
+- **O1. Downloads served by redirect** (Spec 051 O1, Spec 055; Spec 082 avoids it with GitHub's action). GitHub artifact zips are served from blob storage by redirect, and so are GitLab artifacts in object storage. AGENTS.md allows only the CI provider's own API and git. Recommended: the user decides whether a redirect from `ApiUrl` to the provider's own storage, followed once to an `https` host the provider documents, without the `Authorization` header, counts as the provider's API. Spec 055 §7.2 specifies it for GitHub and carries the decision as its O1; if refused, GitHub backfill imports nothing (Spec 055 §15). Not decided here; AGENTS.md is unchanged.
 - **O2. Approximate keys** (§6). Recommended: write them (they feed cross-environment baselines and `stats`, and nothing better exists for those jobs). Alternative: skip such jobs, so history holds only exact keys but less of it.
 - **O3. Results kept per run, not per job** (GitHub artifacts). Settled by Spec 055 §5.1: an artifact name convention with the job and leg in it (`xping-results.<job>[.<leg>]`) for JUnit and TRX, plus `--artifact` rules for artifacts that predate it; `init`'s `xping-results` and `xping-results-*` artifacts give session files only, which carry their own job; every other artifact is ignored.
 - **Short provider retention.** GitHub keeps artifacts 90 days by default, GitLab job artifacts 30 days by default, Azure DevOps runs per its retention policy. Backfill gives at most that.

@@ -65,7 +65,7 @@ tokens:          api, historyWriter          (each: present | absent)
 | `DefaultBranch` | `string?` | From env or the event file; else §6; else `null`. `record` and history writes need it (§5). |
 | `PullRequest` | `PullRequestRef?` | Set when `Event` is `PullRequest` or `WorkflowRun` with a PR, and on a GitLab merge train (`MergeQueue` with `CI_MERGE_REQUEST_IID`), which belongs to one MR. A GitHub `merge_group` batches PRs, so it has none. |
 | `PullRequest.Number` | `int` | GitHub PR number, GitLab MR iid, Azure DevOps PR id. |
-| `PullRequest.HeadSha` | `string?` | The PR's own head commit (not the merge commit). Used by `comment` and the attempt store. |
+| `PullRequest.HeadSha` | `string?` | The PR's own head commit (not the merge commit). Used by `comment`. |
 | `PullRequest.IsFork` | `bool?` | `null`: unknown. Spec 038 treats unknown like a fork for commenting: summary only. |
 | `TriggeringRun` | `TriggeringRunRef?` | Set only when `Event` is `WorkflowRun`: the triggering run's `HeadSha`, `HeadRepository`, `IsFork` and `IsPullRequest` (its `workflow_run.event` is `pull_request`; not `pull_request_target`, whose head is the base branch's) from the payload (§4). Kept even when `PullRequest` is `null`, so the lookup has something to match on (§6). |
 | `PullRequest.Title`, `.Description` | `string?` | Untrusted (Q28, §4.4). Cut to 1 024 and 65 536 UTF-16 code units, never inside a surrogate pair. |
@@ -236,7 +236,7 @@ public static class ProviderDetection
 - `none` forces no context: the command's local path.
 - An active adapter whose values are missing still gives a context with those fields `null` and XPD020. It doesn't fall back to local: a CI run must never look like a laptop run. A context without `ServerUrl` has no API and no comment capability (§5).
 
-Members owned by later specs are added by them: comment client (035), `ReadSummaryTarget` (036), history remote and credentials (026: `HistoryRemote`), attempt store (082), `CreateBackfillSource` (052). This spec doesn't declare them, so no member exists that throws.
+Members owned by later specs are added by them: comment client (035), `ReadSummaryTarget` (036), history remote and credentials (026: `HistoryRemote`), `CreateBackfillSource` (052). The attempt store (082) needs none: GitHub's action downloads its artifacts. This spec doesn't declare them, so no member exists that throws.
 
 ## 9. Stamping sessions
 
@@ -252,7 +252,7 @@ public static class ProviderStamping
 - `Run` maps §3 onto Spec 001 §3.2: `provider`, `repository`, `runId`, `runAttempt`, `commitSha`, `branch`, `pullRequest { number, baseBranch, headBranch }`. Nothing else goes into the session.
 - `Environment` is Spec 024's `EnvironmentCapture.Build(context.Job, context.Runner, host)` (job, runner, host facts and the key) plus `EnvironmentKey.WithOverride` for `--env` (`keySource: override`). With no context (local) only `HostFacts` and the override are used.
 - The CLI passes both into Spec 001's `ImportContext`. Stamping (Spec 001 §7, changed by this spec):
-  - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat.
+  - `run`: the context wins, field by field, as today. Except: a session file's own `runAttempt` is kept when its `provider` and `runId` equal the context's (Spec 022 §5), since Spec 022 §7.1 may select an earlier attempt's sessions for legs a re-run didn't repeat, and Spec 082 reads earlier attempts as evidence. Before stamping, Spec 082 §5 admits such a session only as an earlier attempt of this commit; a later attempt or another commit is dropped (XPD084).
   - `environment`: **the file's wins whole when the file has one.** A session written by `capture` or the SDK was written in the job that ran the tests, and its runner and job are the truth. `record` or `check` may run in another job (matrix legs uploading to one job), and stamping its runner and job would put every leg under one wrong key. The context's environment is used only for formats that carry none (JUnit, TRX), for sessions without one, and in CI for sessions whose environment has no job (Spec 024 §7.1). `--env` sets only the matrix leg, and so the key (`keySource: override`, Spec 024 §7), on the context's environment and on files written by the context's job (same `job.name`): it is explicit, and the runner class and job name stay those of the job that ran the tests.
   - So JUnit and TRX must be imported in the job that ran the tests to get the right key. `init` (Spec 043) writes the steps that way; Spec 040 documents it.
 - `RunJob` for Spec 006 §5.1 is built by Spec 040 from `JobAttempt`, `JobStartedAt`, `RunStartedAt`. `Xping.Providers.Abstractions` can't reference `Xping.History`, so there is no helper here.

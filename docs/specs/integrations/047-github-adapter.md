@@ -262,7 +262,7 @@ No new package: `jq` and `sed` run only on a maintainer's machine, not in tests 
 
 - The comment client (Spec 035), step summary (Spec 036), history remote and credentials (Spec 026), the writer credential's form (Spec 010).
 - `xping comment` and its workflows (Specs 051, 043); this spec only makes its PR lookup.
-- The attempt store's artifacts API (Spec 082) and backfill from artifacts (Spec 055).
+- Backfill from artifacts (Spec 055). The attempt store (Spec 082) calls no API: GitHub's action downloads its artifacts.
 - GitHub Enterprise Server fixtures: the URL join is unit-tested, nothing is recorded.
 - Check runs, annotations, SARIF upload (Spec 037).
 
@@ -301,7 +301,7 @@ Filled in by phase 3 (§9). Until then every check is open.
 - **The breakdown** listed "comment client (exists), history push credentials" and "check Spec 036's step summary". Spec 035 owns the client and Spec 026 `HistoryRemote`; the summary is a real-run check (§9). Scope line updated.
 - **Spec 008 §6** called a lookup for any field "still `null`", which makes a PR-text call for every GitHub PR with an empty description, and had no way for one lookup to fill part of a record. PR text now counts as filled when the title is set (§5.3), and a partial lookup warns per missing field (§4.2). Spec 008 §6 updated.
 - **Spec 008 §6** said `IProviderApi` calls only `ApiUrl` but not that redirects are refused; .NET's default handler follows them to any host. Added (§7); Spec 008 §6 updated.
-- **One shared `HttpClient` without redirects** would break artifact downloads: GitHub's `actions/artifacts/{id}/zip` and GitLab's job artifacts answer with a redirect to blob storage (Specs 055, 082). The no-redirect rule covers only the API and comment clients; those specs choose their download client, and whether a blob-storage host counts as "the CI provider's own API" under AGENTS.md is theirs to settle.
+- **One shared `HttpClient` without redirects** would break artifact downloads: GitHub's `actions/artifacts/{id}/zip` and GitLab's job artifacts answer with a redirect to blob storage (Spec 055; Spec 082 downloads nothing). The no-redirect rule covers only the API and comment clients; those specs choose their download client, and whether a blob-storage host counts as "the CI provider's own API" under AGENTS.md is theirs to settle.
 - **Spec 008 §6** ran `PullRequestOfRun` on any `workflow_run` with a triggering head, which makes calls and an XPD021 after every push-triggered run. `TriggeringRun.IsPullRequest` added (§3, §4) and the lookup gated on it. Its retry rule also lacked GitHub's rate-limit 403, and its list of GitHub lookups lacked PR text. Spec 008 updated.
 - **Spec 035's `GitHubApi.Request`** had no `User-Agent`; the dashboard's named client set it. Added here, since both clients share the helper (§7), and to Spec 035 §9.3 with the no-redirect rule, since its phase 2 may be built first.
 

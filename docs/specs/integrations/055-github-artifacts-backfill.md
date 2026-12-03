@@ -133,7 +133,7 @@ An artifact is **read** when its name matches one of these rules, first match wi
 |---|---|---|
 | a `--artifact` name with a job, and the run's workflow file (§4.3) is its workflow | that workflow, job and leg | every file |
 | a `--artifact` name without a job | none | session files only |
-| `xping-results`, or `xping-results-<anything>` (matrix legs and shards of `init`'s layout, Spec 043 §7.7) | none | session files only |
+| `xping-results`, or `xping-results-<anything>` (`init`'s per-job, leg and attempt names, Spec 043 §7.2, §7.7, Spec 082 §4.1) | none | session files only |
 | `xping-results.<job id>` | the run's workflow, `<job id>` | every file |
 | `xping-results.<job id>.<leg>` | the run's workflow, `<job id>`, `<leg>` (everything after the second `.`) | every file |
 
@@ -166,7 +166,7 @@ paged as above (`filter=all` lists the jobs of every attempt, each with its `run
 
 ### 5.3 Grouping
 
-A job that runs `capture` uploads its sessions only (`xping-results`), never also its JUnit or TRX under `xping-results.<job>`: the sessions already hold those results, and the second artifact would import them again under a coarse key. `docs/reference/history.md` says so; the source can't tell, since it doesn't read file contents (§15).
+A job that runs `capture` uploads its sessions only (`xping-results-*`), never also its JUnit or TRX under `xping-results.<job>`: the sessions already hold those results, and the second artifact would import them again under a coarse key. `docs/reference/history.md` says so; the source can't tell, since it doesn't read file contents (§15).
 
 Read and bound artifacts are grouped by `(attempt, job identity)`, the identity of §5.1's rule (`null` for session-only artifacts). One group is one `BackfillJob`, and its files share one directory (§6): a job that uploads both `xping-results.test` and a mapped `test-results` imports once under one key, where two jobs of one key and attempt would lose one to Spec 052 §4.7's same-path rule.
 
@@ -234,7 +234,7 @@ Through Spec 052 §7.4's client (no automatic redirects, 30 s per request, 5 min
 
 ### 7.2 Artifact download (`GitHubArtifactDownload`, O1)
 
-GitHub documents `GET /repos/{repo}/actions/artifacts/{id}/zip` as a `302` whose `Location` is the download, valid for one minute. This class is the only place Xping follows a redirect. It lives in `Xping.Providers.GitHub/Backfill`, is internal, and is used by this source only; the CLI's clients keep `AllowAutoRedirect = false` (Spec 047 §7, Spec 052 §7.4). Spec 082 decides separately, under the same O1, whether to use it.
+GitHub documents `GET /repos/{repo}/actions/artifacts/{id}/zip` as a `302` whose `Location` is the download, valid for one minute. This class is the only place Xping follows a redirect. It lives in `Xping.Providers.GitHub/Backfill`, is internal, and is used by this source only; the CLI's clients keep `AllowAutoRedirect = false` (Spec 047 §7, Spec 052 §7.4). Spec 082 doesn't use it: GitHub's own action downloads its artifacts (Spec 082 §3).
 
 1. `GET …/artifacts/{id}/zip` on `ApiUrl` with §7.1's headers, through core's client (which doesn't follow the redirect itself).
 2. The answer must be a `302` with one absolute `Location`. Anything else: `200` (a server that serves the zip itself, as GitHub Enterprise Server may) is read as the body from `ApiUrl`; `410`, `404` and the rest are §6's table; another `3xx` code is `Unreachable`.
@@ -267,11 +267,11 @@ Same caps, timeouts and retry as every other call. Under O1's exception nothing 
 
 | Run | Shape | Tests |
 |---|---|---|
-| `init-layout` | `init`'s test job: `capture`, upload `.xping/capture/` as `xping-results` (Spec 043 §7.2) | session-only, exact keys |
+| `init-layout` | `init`'s test job: `capture`, upload `.xping/capture/` as `xping-results-test-0-1` (Spec 043 §7.2) | session-only, exact keys |
 | `junit-named` | a job uploading JUnit as `xping-results.test` | job from the name |
 | `matrix` | two legs uploading JUnit as `xping-results.test.ubuntu-net8.0`, `…windows-net8.0`; two capture legs as `xping-results-test-0`, `…-1` | legs, a `.` in a leg; session-only names |
 | `mapped` | a job uploading TRX as `test-results` | read only with `--artifact test-results=tests.yml:test` |
-| `rerun` | `init-layout` with a test failing on attempt 1, "Re-run failed jobs" | two attempts; `overwrite: true` replaces attempt 1's artifact |
+| `rerun` | `init-layout` with a test failing on attempt 1, "Re-run failed jobs" | two attempts, each with its own artifact (`…-1`, `…-2`, Spec 082 §4.1), each bound to its attempt |
 | `parallel` | two jobs uploading at overlapping times | uploader unknown, `JobStartedAt` `null` |
 | `expired` | an artifact with `retention-days: 1`, recorded after it expired | `Expired` without a download |
 | `schedule`, `dispatch` | a schedule and a manual run | `Scheduled`, `Manual` |
@@ -288,7 +288,7 @@ Done once while recording (phase 1). Each result is written into §16 and, where
 | # | Check | If it fails |
 |---|---|---|
 | 1 | The download's `302`: its host (expected `<account>.blob.core.windows.net`), `https`, that it works without `Authorization`, that it expires after a minute (`403`) | A host outside §7.2's set: the set is changed to the documented host that serves, never widened to a wildcard beyond one label; no download without a token: the spec stops (O1 can't be met) |
-| 2 | An artifact uploaded with `overwrite: true` on a re-run is a new artifact (new id, new `created_at`) and the old one is no longer listed; artifacts of a job not re-run keep their `created_at` | If `created_at` is kept on overwrite, `updated_at` is used instead, and §5.2 says so |
+| 2 | Attempt 1's artifacts stay listed after a re-run with their own `created_at`, and attempt 2's per-attempt artifact has a `created_at` inside attempt 2 (Spec 082 §4.1) | §5.2's binding is revisited in the same PR |
 | 3 | `jobs?filter=all` lists each attempt's jobs with `run_attempt`; how a job that wasn't re-run appears in the later attempt (copied, with which times) | §5.2 compares only jobs that ran in the attempt; a copied job with the old times is skipped by its `run_attempt` |
 | 4 | `digest` is present for `upload-artifact` v4 uploads and equals the SHA-256 of the downloaded zip; `size_in_bytes` equals its length | Without a digest the size is checked; a size that differs is dropped from §6 step 2 |
 | 5 | The downloaded zip of `init-layout` extracts to the folder `actions/download-artifact` gives `record`, and importing it gives the same sessions, keys and signatures as `record` | A difference is a bug here, never accepted |
@@ -360,10 +360,10 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 | `Xping.Providers.GitHub/GitHubAdapter.cs` | `CreateBackfillSource` returns the source (§3.2). |
 | `Xping.Providers.Abstractions/Backfill` | `BackfillSourceOptions`, `BackfillArtifactRule`, `BackfillJob.AttemptStartedAt`, `BackfillUnavailableReason.OptionNotSupported`, the `options` parameter (Spec 052 §7.1, updated). |
 | `Xping.Cli/Backfill`, `Xping.Cli/Commands/BackfillCommand.cs` | `--artifact`, `--workflow` (§3.1); `AttemptStartedAt` in the run start and the settle check; the expired count (Spec 052 §4.7, §4.9, §5.1, updated). |
-| `Xping.Cli/Init` templates | The test job's upload is named `xping-results` with `overwrite: true`; `check` and `record` download that name (Spec 043 §7.2, updated). |
+| `Xping.Cli/Init` templates | The test job's upload is named per job, leg and attempt, and `check` and `record` download every attempt (Spec 043 §7.2, Spec 082 §4; built by Spec 082 phase 2). |
 | `samples/providers/github/backfill/` | §9's recordings, the recorder workflow, expected sessions; `scrub.sh`'s `Location` rule; a row in `samples/README.md`. |
 | `tests/…` | §12. |
-| `docs/reference/history.md` | The GitHub backfill job (Spec 052 §9): `workflow_dispatch`, `permissions: { actions: read, contents: read }`, `environment: xping-history` for the writer token, `GITHUB_TOKEN` and `XPING_HISTORY_TOKEN` on the `backfill` step, then `compact`; the artifact convention (`xping-results-<suffix>` for session files, as Spec 043 §7.7's matrix legs; `xping-results.<job>[.<leg>]` for JUnit and TRX uploaded by hand; `overwrite: true`); `--artifact` for artifacts that predate it; that keys of JUnit and TRX are coarser (§8); that the artifact retention bounds the backfill. |
+| `docs/reference/history.md` | The GitHub backfill job (Spec 052 §9): `workflow_dispatch`, `permissions: { actions: read, contents: read }`, `environment: xping-history` for the writer token, `GITHUB_TOKEN` and `XPING_HISTORY_TOKEN` on the `backfill` step, then `compact`; the artifact convention (`xping-results-<suffix>` for session files, as Spec 043 §7.7's matrix legs; `xping-results.<job>[.<leg>]` for JUnit and TRX uploaded by hand; session artifacts named per attempt, Spec 082 §4.1); `--artifact` for artifacts that predate it; that keys of JUnit and TRX are coarser (§8); that the artifact retention bounds the backfill. |
 | `docs/reference/commands.md` | Regenerated (Spec 046). |
 
 No new package: `System.IO.Compression`, `System.Security.Cryptography` and `System.Text.Json` are in the BCL.
@@ -390,14 +390,14 @@ No new package: `System.IO.Compression`, `System.Security.Cryptography` and `Sys
 | The 1 000-run cap | Time windows halved on `total_count` (§4.2); deterministic. |
 | Integrity | `digest` when listed, else the size (§6). |
 | Expired artifacts | `Expired` from the listing, no download; counted by core (§6). |
-| `init`'s artifact | `xping-results`, `overwrite: true` (Spec 043 §7.2): a fixed name `check` and `record` can download in any attempt, and a re-run of the test job no longer fails with 409. Attempt 1's artifact is replaced on a re-run (§15). |
-| Spec 082 | Not shared: it decides its own artifact and, under O1, whether to use §7.2's class. |
+| `init`'s artifact | `xping-results-<job>-<leg index>-<attempt>` (Spec 043 §7.2, Spec 082 §4.1): every attempt keeps its own, so backfill reads each attempt, and a re-run of the test job doesn't fail with 409. |
+| Spec 082 | Uses `init`'s session artifacts, downloaded by GitHub's action; not §7.2's class. |
 | New diagnostics | None. Spec 052's cover every outcome; `--artifact` on another provider is XPD079's new reason. |
 
 ## 15. Risks and open points
 
 - **O1. Following GitHub's artifact redirect (blocks this spec).** AGENTS.md allows outbound calls only to "the CI provider's own API" and git. Every GitHub artifact download is a `302` from `api.github.com` to Azure Blob Storage (`<account>.blob.core.windows.net`), the host GitHub documents for artifact traffic. Recommended: accept a narrowly scoped exception, as §7.2 builds it: only a redirect issued by the API's own artifact download response, followed once, only to the documented host (or `ApiUrl`'s own), `https` only, without the `Authorization` header or any GitHub header, under the same caps, in one internal class of this source, with no other client changed. The bytes are GitHub's own storage of the customer's own artifacts; nothing about the customer leaves except the request for its own file. If accepted, AGENTS.md's hard rule gains that sentence in the PR that builds phase 2, and Specs 054 (GitLab's CDN) and 082 may ask for the same, each in its own spec. **If refused, this source imports nothing**: no GitHub API returns test results, and artifacts and job logs are both served by redirect. What then remains possible is a different design, not specified here: the backfill job's own steps download artifacts with GitHub's CLI (`gh run download`, preinstalled on hosted runners, the same kind of step as Spec 051's `actions/download-artifact`) into a folder, and a new `xping backfill --from <folder>` mode reads them, with §4–§5's listing and binding unchanged. Its cost: Xping can't drive the download per run, so the job's script needs the list of runs from Xping first (`--plan`), or downloads every run's Xping artifacts blindly, and the 256 MiB caps move to the folder read. Until O1 is decided, `GitHubAdapter.CreateBackfillSource` keeps returning `NotBuilt`, and phase 2 doesn't start (§18).
-- **O2. The `init` template's artifact.** This spec names it `xping-results` with `overwrite: true` (Spec 043 §7.2). The cost: "Re-run all jobs" or a re-run of a failed test job replaces attempt 1's artifact, so a run whose `record` never landed is backfilled from its last attempt only, and attempt 1's failure is lost (a run with a `record` is skipped anyway, Spec 052 §5.2). Recommended: accept; such runs are rare, and per-attempt names (`xping-results-${{ github.run_attempt }}`) break `check` and `record` in a re-run that doesn't re-run the test job. Alternative: name per attempt and let the fan-in download every attempt (`pattern`, `merge-multiple`), which changes what `record --fan-in` reads; that belongs with Spec 082's attempt store, which faces the same choice.
+- ~~**O2. The `init` template's artifact.**~~ **Settled by Spec 082 §4:** per-attempt names, and the fan-in downloads every attempt with `pattern` and `merge-multiple`; `record` still writes only its own attempt (Spec 023 §6.2), and `check` reads earlier attempts as XP005 evidence. Original text: this spec named it `xping-results` with `overwrite: true` (Spec 043 §7.2). The cost: "Re-run all jobs" or a re-run of a failed test job replaces attempt 1's artifact, so a run whose `record` never landed is backfilled from its last attempt only, and attempt 1's failure is lost (a run with a `record` is skipped anyway, Spec 052 §5.2). Recommended: accept; such runs are rare, and per-attempt names (`xping-results-${{ github.run_attempt }}`) break `check` and `record` in a re-run that doesn't re-run the test job. Alternative: name per attempt and let the fan-in download every attempt (`pattern`, `merge-multiple`), which changes what `record --fan-in` reads; that belongs with Spec 082's attempt store, which faces the same choice.
 - **A tag named like the default branch.** A tag push's run has that name as `head_branch`, and the run object has no ref (§4.3). Its run would be imported as a default-branch run. Rare (git warns on the ambiguity); a fix needs one commit lookup per run. Accepted.
 - **Short retention.** 90 days by default, 1 to 400 by repository setting, `retention-days` per upload; `init`'s template keeps the default. Backfill gives at most that. Expired artifacts are counted (§6).
 - **Coarse keys for JUnit and TRX** (§8). Teams that use `capture` (every `init` setup) get exact keys.
