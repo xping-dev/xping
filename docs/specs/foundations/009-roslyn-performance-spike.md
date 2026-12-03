@@ -1,12 +1,10 @@
 ---
 spec: "009"
-status: on-hold
+status: in-progress
 depends_on: []
 ---
 
 # Spec 009: Spike — Roslyn Analysis Performance
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 1's harness sits outside `Xping.slnx`, so the gates never build it, and every number in §11 comes from CI workflow runs that spec-runner neither waits for nor downloads. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-009-spike--roslyn-analysis-performance) (pre-spec §11.5, Q12 amendment, Q24). This file says exactly what to measure and what the result must say.
 > Output: §11 of this file (the decision record) plus a throwaway harness in `spikes/009-roslyn-perf/`. No production code. The harness is not in `Xping.slnx`, ships nowhere and nothing references it.
