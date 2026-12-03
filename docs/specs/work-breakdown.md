@@ -33,7 +33,7 @@ What already exists (migration Phases 2–5): session model + reader, local sess
 | **Reporters** | `Xping.Reporters` | JSON, text, PR comment, job summary, SARIF | Check result contract |
 | **CLI** | `Xping.Cli` | Command wiring, exit codes, `init`, `fingerprint`, `skills` | everything |
 | **Distribution** | other repos (`integrations/` until Spec 058 phase 1 moves the task out) | Action, GitLab component, ADO task | CLI only |
-| **Validation** | outside this repo | Dataset study, demo repo, agent experiment | Batch mode |
+| **Validation** | outside this repo (except Spec 066's `samples/demo/` fixture and its tests) | Dataset study, demo repo, agent experiment | Batch mode |
 
 Contracts between domains (each is a foundation spec):
 
@@ -2441,8 +2441,9 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 ## Spec 066: Public Demo Repository
 - **Purpose:** reproduce the three worked examples for docs, tests, sales and the experiment (pre-spec §11.13).
-- **Deps:** 028–032 (to show findings); repo itself can exist earlier, and may start from Spec 064's fixture repository. **Size:** S/M.
-- **Done when:** a public repo with three PR branches and a working Xping setup.
+- **Detailed spec:** [`validation/066-public-demo-repository.md`](validation/066-public-demo-repository.md). `xping-dev/xping-demo` (O1), GitHub only (O3), public from M2 (O2). Code and F1–F3 copied from Spec 064's fixture repository, which stays frozen. Pipeline files, AGENTS.md block and skills are `init`'s and `skills install`'s output byte for byte; `.xping.yml` adds XP001/XP004 `block` and an agent overlay for weakening. Three open, never-merged PRs: P1 XP002 with verdict `rerun` (warn), P2 XP001 ×2, XP003 (claim refuted), XP004 (block, exit 1), P3 XP005 `rerun` and `investigate` (info; test job red). History: about 400 real `record` runs seeded by empty commits on `main`; retries are new runs on empty commits, never CI re-run attempts (Spec 082 would fold them into XP005). Disclosed simulations: P1's slow runner (keyed on its branch name, O4) and a ~6 % flaky test. Maintainer scripts for seeding, upgrades per release, live verification and export. This repo replays an exported snapshot in `samples/demo/` (git bundle, PR sessions, goldens) with no network; story assertions plus goldens. Four phases: batch fixture (M1 exit), GitHub setup (M2), history (M3), triage and skills (M4).
+- **Deps:** 027, 028–031 (phase 1); 035, 043, 056, 080 (phase 2: `init`'s workflow wraps tests in `capture`); 040, 041, 083 (phase 3); 032, 039, 044 (phase 4). Copies Spec 064's fixture code. **Size:** S/M.
+- **Done when:** a public repo with three PR branches and a working Xping setup, and `samples/demo/` with its end-to-end tests passing offline.
 - **Why separate:** separate repo; doubles as an end-to-end fixture.
 
 ## Spec 067: 4-Condition Agent Experiment
