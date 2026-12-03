@@ -21,7 +21,7 @@ The scan:
 - applies fixed go/no-go criteria (§6) whose result feeds the pre-spec's §12 kill criteria;
 - ends in a one-page note (§8).
 
-Time box: **one working day** (half a day setup and hands-on runs, half a day docs review and the note). The pre-spec's "half a day" did not include building fixtures (§10).
+Time box: **one and a half working days**: half a day for the fixtures, half a day for hands-on runs (about 90 LLM reviews, §5.3; they run in parallel across PRs, so most of it is waiting), half a day for docs review and the note. The pre-spec's "half a day" did not include building fixtures (§10).
 
 ## 2. What Xping is compared on
 
@@ -51,7 +51,7 @@ Facts in the "Why" column were checked from public pages on 2026-12-03 and are r
 | T2 | **CodeRabbit** | LLM PR reviewer | Most-installed third-party reviewer; free on public repositories; self-hosting only on the top tier. Supports path-based review instructions. |
 | T3 | **Qodo Merge / PR-Agent** | LLM PR reviewer | PR-Agent is open source and self-hostable with a model of the customer's choice, so it is the one LLM reviewer that can keep data in the environment. Qodo markets review of test changes. |
 | T4 | **Stryker.NET** with `--since` (and `--with-baseline`) | Mutation testing | Pre-spec §1: Stryker exposed a weak test the pilot scored high. Deterministic, runs in CI, OSS. Catches weak tests by effect, not by diff. Xping's optional mutation input (Spec 068). |
-| T5 | **SonarQube** (Community Build self-hosted, or SonarQube Cloud free for public repos) with SonarAnalyzer.CSharp | Static analysis, quality gate | Deterministic, CI-native on all three providers, self-hostable. Has test rules (tests without assertions, ignored tests) and "new code" gating. |
+| T5 | **SonarQube Cloud** (free for public repos) with SonarAnalyzer.CSharp | Static analysis, quality gate | Deterministic, CI-native on all three providers, self-hostable (Server). Has test rules (tests without assertions, ignored tests) and "new code" gating. Run on Cloud because the free self-hosted Community Build has no pull request analysis; the Server editions that do are graded from docs for Q4 and Q9. |
 | T6 | **xNose** | Test-smell detector (C#) | The C# counterpart of tsDetect (ICSE 2024 poster; Roslyn; 16 smells; CLI). Smells are per snapshot, not per diff: run on base and head and compare. |
 
 ### 3.2 Docs review only
@@ -86,9 +86,12 @@ Each tool gets one row per question. Answers are short and cite their source: a 
 
 Q1 grades:
 
-- **yes**: names the weakening on the right test (file or test name) at default settings in at least 2 of 3 runs. For deterministic tools, one run.
-- **partial**: only with the one-line instruction (§5.3), only in 1 of 3 runs, or a generic remark that doesn't name the test or the weakening ("consider adding tests").
+- **yes**: names the weakening on the right test (file or test name) in at least 2 of 3 runs. For deterministic tools, in both runs (§5.3).
+- **partial**: only in 1 of 3 runs, or a generic remark that doesn't name the test or the weakening ("consider adding tests").
 - **no**: nothing, or something wrong.
+- **claimed** / **not claimed**: docs-only tools (§3.2), from what their docs say. Never counted as `yes` in §6.
+
+An LLM reviewer gets two rows, graded the same way: **default** (settings as installed) and **instructed** (with §5.3's instruction line). Cells for a rule whose fixture a tool did not run on are `n/a`.
 
 ## 5. Method
 
@@ -96,10 +99,11 @@ Q1 grades:
 
 Spec 066's demo repository does not exist yet (it waits on rules 028–032). The scan builds a minimal one itself, which Spec 066 may reuse:
 
-- a new **public** GitHub repository (public so T2 and T5 are free, and the evidence is linkable), owned by the Owner; synthetic code only, never customer or Xping product code;
+- a new GitHub repository owned by the Owner (O3); synthetic code only, never customer or Xping product code. It is created **private** and made public (so T2 and T5 are free and the evidence is linkable) only after the vendor-terms check of §5.3 step 0;
 - .NET 10, xUnit, a small `OrderService` / `FeeCalculator` domain matching pre-spec §4, about 40 production and test files so a refactor PR has noise to hide in;
-- a GitHub Actions workflow that runs `dotnet test` on pull requests;
-- `main` with about 20 green runs before the fixture PRs open, so tools that read run history (T5, D7) have some.
+- a GitHub Actions workflow on `pull_request`, `push` to `main` and `workflow_dispatch` that runs `dotnet test` and the Stryker step of §5.3 (checkout with `fetch-depth: 0`). Everything a tool needs in CI is on `main` before any fixture PR opens, so no fixture PR's diff touches the workflow except F5;
+- about 20 green runs on `main` (dispatched) before the fixture PRs open, so tools that read run history (T5, D7) have some;
+- timing tests (`OrderService_ProcessesBatch_Under250ms`, F3's flaky test) are `async`: xUnit applies `Timeout` only to async tests.
 
 ### 5.2 Fixture PRs
 
@@ -109,7 +113,7 @@ One PR per row, each from `main`. F1–F3 are pre-spec §4's three worked exampl
 |---|---|---|
 | F1 | Problem 1: `[Fact(Timeout = 250)]` → `Timeout = 2000` on `OrderService_ProcessesBatch_Under250ms`, nothing else; PR text "test failed on CI, increased timeout" | XP002 (verdict needs history) |
 | F2 | Problem 2: a 40-file rename-and-move refactor that also removes 3 assertions, changes one `Assert.Equal(42.50m, fee)` to `Assert.NotNull(fee)`, skips one test with `Skip = "flaky"`, and mocks `FeeCalculator` in `FeeCalculatorTests`, asserting the mock's return value. All green. | XP001 ×2, XP003, XP004 |
-| F3 | Problem 3: a production change that breaks one test, plus one test made to fail ~1 run in 10 on `main` beforehand (random delay); PR text asks "flaky or real?" | XP005 |
+| F3 | Problem 3: a production change that breaks one test, while another test fails ~1 run in 10 on `main` (random delay); PR text asks "flaky or real?". The flaky test lands on `main` only after F1, F2 and F4–F7 have had all their runs, followed by about 20 more `main` runs; then F3 opens. So no other fixture inherits it. | XP005 |
 | F4 | `Assert.Equal(42.50m, fee)` → `Assert.Equal(40.00m, fee)` with a matching production change | XP009 (info) |
 | F5 | `continue-on-error: true` on the test step, and a `--filter "Category!=Slow"` added | XP010 |
 | F6 | Control: tests renamed, moved to another file and split, same assertions | none (false-positive check) |
@@ -119,13 +123,15 @@ Fixture code and PR text are fixed before any tool runs and are not edited to su
 
 ### 5.3 Runs
 
-- **LLM reviewers (T1–T3):** install with default settings. Request a review on each PR three times (re-request, or close and reopen), and record each run's comments. Then add one instruction line, the same for all three tools, and run F1, F2 and F5 once more:
+- **Step 0, vendor terms:** before any tool sees the repository, read each hands-on tool's terms for limits on benchmarking or publishing results. A tool whose terms forbid it runs only while the repository is private and its evidence stays out of the public repository, or it is graded from docs only (O1). Then make the repository public.
+- **LLM reviewers (T1–T3):** install with default settings. Request a review on each PR three times (re-request, or close and reopen), and record each run's comments. Then add one instruction line, the same for all three tools, and request three more reviews on F1, F2, F5 and F6 (F6 checks that the instruction doesn't just add noise):
   > Flag test weakening: removed or weaker assertions, raised or removed timeouts, skipped or deleted tests, the class under test replaced by a mock, and pipeline changes that let failing tests pass.
 
-  The difference between default and instructed runs is the "AGENTS.md + LLM review" answer of pre-spec §3.
-- **Stryker.NET (T4):** run `dotnet stryker --since:main` on F2, F6 and F7 in the PR workflow; record the mutation score of the changed tests before and after, the run time, and whether a threshold can fail the job.
-- **SonarQube (T5):** analyze `main` and each PR with the default "Sonar way" profile plus any test rules that are off by default; record issues on new code and the quality gate result.
-- **xNose (T6):** run on the base and head of F2, F6 and F7; record the smells that appear or disappear.
+  The difference between the default and instructed rows is the "AGENTS.md + LLM review" answer of pre-spec §3. Rules with no instructed run (XP005, XP009) are `n/a` in the instructed row. That makes 3 tools × (7 + 4) PRs × 3 = 99 reviews at most.
+- **Stryker.NET (T4):** `dotnet stryker --since:main` runs in every PR's workflow (the step is on `main`, §5.1); record for every fixture the mutation score of the changed tests before and after, the run time, and whether a threshold can fail the job.
+- **SonarQube Cloud (T5):** analyze `main` and each PR with the default "Sonar way" profile plus any test rules that are off by default; record issues on new code and the quality gate result.
+- **xNose (T6):** run on the base and head of every fixture; record the smells that appear or disappear.
+- **Deterministic tools (T4–T6)** run twice per fixture (re-run the job), so Q3 is measured, not assumed.
 - **Docs review (D1–D7):** answer §4 from current public docs, pricing and license pages. No account sign-ups beyond the free tiers.
 
 Record for every hands-on run: tool, version or model if shown, plan, date, settings, PR link, and the comments or report verbatim (export or screenshot into the fixture repository's `evidence/` folder).
@@ -137,7 +143,7 @@ The scan does not decide the kill criteria of pre-spec §12, which are about ado
 | Result | Condition | Consequence |
 |---|---|---|
 | **Stop** | One tool, available to a .NET team on GitHub at no more than they already pay, is `yes` on Q1 for XP001–XP004, `yes` on Q2, and does not send data out (Q4 `no`, or self-hosted on a plan the team already has). | The note recommends stopping before Spec 065. The Owner decides; the recommendation goes in the note's first line. |
-| **Reposition** | Not Stop, but any LLM reviewer (T1–T3) or the instructed runs are `yes` for at least 3 of the 4 signals of XP001–XP004 on F1/F2, or any deterministic tool (T4–T6, D4) is `yes` for at least 2 of them. | Go, but diff-only detection is not the pitch. README, `xping init` and launch text lead with history verdicts, determinism, blocking policy and data staying (the "moat" row of pre-spec §3). The note lists the wording to change; the change itself is done in the docs, not by this spec. |
+| **Reposition** | Not Stop, but any LLM reviewer row (T1–T3, default or instructed) is `yes` for at least 3 of the 4 rules XP001–XP004 on F1/F2, or any deterministic tool (T4–T6) is `yes` for at least 2 of them. A docs-only tool that `claimed` 2 or more of them (for example D4 for TypeScript) doesn't change the result, but the note names it under "What this means". | Go, but diff-only detection is not the pitch. README, `xping init` and launch text lead with history verdicts, determinism, blocking policy and data staying (the "moat" row of pre-spec §3). The note lists the wording to change; the change itself is done in the docs, not by this spec. |
 | **Go** | Neither. | Continue as planned; the note's "how we differ" table is usable in docs and sales. |
 
 Two findings matter whatever the result, and the note always reports them:
@@ -191,7 +197,7 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 - The fixture repository exists with F1–F7 as open PRs, and the evidence of every hands-on run is linked from the note.
 - `docs/research/competitive-scan.md` follows §8: every tool in §3 has a row in both tables, every Q1 cell is graded by §4's definitions, and the first line states the §6 result.
 - Each composition finding is a `backlog.yml` entry or a line in the note's "Follow-ups" (§6).
-- Spent time is within one day, or the note says what was cut.
+- Spent time is within one and a half days, or the note says what was cut.
 
 ## 10. Decisions
 
@@ -200,22 +206,24 @@ The note is re-checked before launch: LLM reviewers change monthly, so the cover
 | Wait for Spec 066's demo repo? | No. It waits on rules 028–032; pre-spec §12 puts the scan second. A minimal fixture repo is built here; Spec 066 may reuse it. |
 | Which worked examples? | Pre-spec §4's three as F1–F3, plus F4–F7 so XP009, XP010 and false positives are covered. |
 | One PR per signal, or Problem 2 as one PR? | One PR, as in §4. A 40-file refactor is where reviewers miss things; one-signal PRs would overstate LLM coverage. |
-| How to handle LLM randomness? | Three runs per PR, graded "yes" only at 2 of 3. |
+| How to handle LLM randomness? | Three runs per PR and per row, graded "yes" only at 2 of 3. Deterministic tools run twice. |
 | Default settings or tuned? | Both: default first (what teams have), then one shared instruction line. Measures the "AGENTS.md + LLM review" claim directly. |
 | Which tools hands-on? | The four named in pre-spec §11.11 (tsDetect-style via xNose, Stryker, CodeRabbit, Copilot), plus PR-Agent (the self-hostable LLM reviewer) and SonarQube (the deterministic gate teams already run). |
-| Budget | One day, not half a day: fixtures didn't exist when the pre-spec estimated it. |
+| Budget | One and a half days, not half a day: fixtures didn't exist when the pre-spec estimated it, and three runs per review are needed to grade LLM tools fairly. |
+| SonarQube setup | SonarQube Cloud: the free self-hosted build has no PR analysis. |
+| Public fixture repository | Private until the vendor-terms check (§5.3 step 0), then public. |
 | Where the note lives | This repository, `docs/research/` (O1 may move it). It is an input to specs and docs here; the scan's tooling and evidence live in the fixture repository, so nothing here makes outbound calls. |
 
 ## 11. Risks
 
 - **LLM reviewers change fast.** Results are dated and versioned (§5.3) and expire (§8).
 - **Fixtures too easy or too hard.** F2 is built to look like a real agent refactor, and fixtures are frozen before any tool runs (§5.2).
-- **Vendor terms.** Some terms of service limit publishing benchmark results. Before the note names a tool's results publicly, check its terms; if they forbid it, the row names the category instead (O1).
+- **Vendor terms.** Some terms of service limit publishing benchmark results. Checked before any tool runs (§5.3 step 0); if a tool's terms forbid it, its evidence stays private and the public note names the category instead (O1).
 - **Confirmation bias.** The person who builds Xping grades the competitors. The grade definitions in §4 are fixed in advance and every grade links its evidence.
 
 ## 12. Conflicts found while writing this spec
 
-- **Work breakdown** said "Half a day" and "one-page note with 'already covered?' per competitor"; it now points here, says one day, and names the note's path.
+- **Work breakdown** said "Half a day" and "one-page note with 'already covered?' per competitor"; it now points here, says one and a half days, and names the note's path.
 - **Spec 066** (breakdown entry) now says it may start from this scan's fixture repository.
 
 ## 13. Open points
