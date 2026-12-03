@@ -221,7 +221,7 @@ It does **not** validate against the JSON Schema: the schema's `const` version a
 | A `ceiling` other than `info` or `warn` | `ceiling` absent. |
 | An evidence `data` value that is nested, `null` or a mixed list | That key dropped, `XPD016`. |
 | A string over 1 000 UTF-16 code units | Cut with `…`, never inside a surrogate pair. Room for later growth; still bounds what a hostile file can make a reporter print. |
-| A string with an escaped lone surrogate (`"\ud800"`) | Not a string: read as if absent. |
+| A string with an escaped lone surrogate (`"\ud800"`) | Not a string: read as if absent. An evidence `data` key with one: that key dropped, `XPD016`. Any other key with one: ignored, as an unknown property. |
 | An entry of `suppressed[]` without a usable `suppression` (string `reason` and `file`, integer `line`, an array of strings `rules`) | That finding skipped, `XPD016`. A `suppression` on an entry of `findings[]` is ignored: a hostile file can't hide a `block` finding from the outcome with it. |
 | `producer` without a string `name` and `version` | Reads as `unknown` / `unknown`; `XPD016` when `producer` is there. |
 | Any other part of the wrong shape: an object or array that isn't one, an optional value of the wrong type, an `inputs`, `policy`, `diagnostics` or `timing` part without what the schema requires (a `run` without `id`, a `diagnostic` without `code`, a `timing` without a UTC `startedAt`) | That part absent (an array item: skipped), `XPD016`. |

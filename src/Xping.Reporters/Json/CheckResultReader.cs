@@ -110,7 +110,7 @@ public static partial class CheckResultReader
 
     // A string as read: null when absent or not a string, cut to the length limit otherwise.
     private static string? String(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out JsonElement value) ? String(value) : null;
+        TryGet(obj, name, out JsonElement value) ? String(value) : null;
 
     private static string? String(JsonElement value)
     {
@@ -123,6 +123,47 @@ public static partial class CheckResultReader
         catch (InvalidOperationException)
         {
             // An escaped lone surrogate ("\ud800") is valid JSON but not a valid string.
+            return null;
+        }
+    }
+
+    // JsonElement.TryGetProperty unescapes every escaped key it passes, and throws on one with
+    // a lone surrogate ("\ud800"). Such a key never names a property the reader knows, so the
+    // fallback skips it and reads the object as if it weren't there. The last match wins, as in
+    // TryGetProperty.
+    private static bool TryGet(JsonElement obj, string name, out JsonElement value)
+    {
+        try
+        {
+            return obj.TryGetProperty(name, out value);
+        }
+        catch (InvalidOperationException)
+        {
+            value = default;
+            bool found = false;
+            foreach (JsonProperty property in obj.EnumerateObject())
+            {
+                if (Name(property) == name)
+                {
+                    value = property.Value;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+    }
+
+    // A property name goes through the same unescaping as a string value, so the same lone
+    // surrogate that makes a value not a string makes a key not one.
+    private static string? Name(JsonProperty property)
+    {
+        try
+        {
+            return Cut(property.Name, CheckResultReadOptions.MaxStringLength);
+        }
+        catch (InvalidOperationException)
+        {
             return null;
         }
     }
@@ -195,7 +236,7 @@ public static partial class CheckResultReader
                 return new ProducerInfo(name, version);
             }
 
-            if (root.TryGetProperty("producer", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
+            if (TryGet(root, "producer", out JsonElement value) && value.ValueKind == JsonValueKind.Object)
                 Skip("producer", "no string name and version");
             return new ProducerInfo("unknown", "unknown");
         }
@@ -236,7 +277,7 @@ public static partial class CheckResultReader
             if (String(baseInput, "sha") is not { } sha)
                 return Skipped<BaseInput>("inputs.base", "no string sha");
             DateTimeOffset? fetchedAt = null;
-            if (baseInput.TryGetProperty("fetchedAt", out JsonElement value))
+            if (TryGet(baseInput, "fetchedAt", out JsonElement value))
             {
                 fetchedAt = Timestamp(value, FetchedAtFormats);
                 if (fetchedAt is null)
@@ -397,7 +438,7 @@ public static partial class CheckResultReader
             Span? span = Object(location, "span", where + ".span") is { } spanElement ? ReadSpan(spanElement, where + ".span") : null;
 
             string? headPath = null;
-            if (location.TryGetProperty("headPath", out JsonElement headPathElement))
+            if (TryGet(location, "headPath", out JsonElement headPathElement))
             {
                 headPath = String(headPathElement);
                 if (!RepoPaths.IsRepoRelative(headPath)
@@ -442,8 +483,9 @@ public static partial class CheckResultReader
             var data = new Dictionary<string, EvidenceValue>(StringComparer.Ordinal);
             foreach (JsonProperty property in dataElement.EnumerateObject())
             {
-                string key = Cut(property.Name, CheckResultReadOptions.MaxStringLength);
-                if (ReadValue(property.Value) is { } value)
+                if (Name(property) is not { } key)
+                    Skip($"{where}.data", "a key that isn't a valid string");
+                else if (ReadValue(property.Value) is { } value)
                     data.TryAdd(key, value);
                 else
                     Skip($"{where}.data.{key}", "nested, null, a mixed list or out of range");
@@ -466,7 +508,7 @@ public static partial class CheckResultReader
             if (String(suppression, "reason") is not { } reason
                 || String(suppression, "file") is not { } file
                 || Int(suppression, "line") is not { } line
-                || !suppression.TryGetProperty("rules", out JsonElement rulesElement)
+                || !TryGet(suppression, "rules", out JsonElement rulesElement)
                 || rulesElement.ValueKind != JsonValueKind.Array)
             {
                 return null;
@@ -488,7 +530,7 @@ public static partial class CheckResultReader
                 line,
                 String(suppression, "test"),
                 String(suppression, "path"),
-                suppression.TryGetProperty("addedInChange", out JsonElement added) && added.ValueKind is JsonValueKind.True or JsonValueKind.False
+                TryGet(suppression, "addedInChange", out JsonElement added) && added.ValueKind is JsonValueKind.True or JsonValueKind.False
                     ? added.GetBoolean()
                     : null);
         }
@@ -508,7 +550,7 @@ public static partial class CheckResultReader
 
         private CheckTiming? ReadTiming(JsonElement timing)
         {
-            if (!timing.TryGetProperty("startedAt", out JsonElement startedAtElement)
+            if (!TryGet(timing, "startedAt", out JsonElement startedAtElement)
                 || Timestamp(startedAtElement, StartedAtFormats) is not { } startedAt
                 || Long(timing, "durationMs") is not { } durationMs)
             {
@@ -574,22 +616,22 @@ public static partial class CheckResultReader
                 : null;
 
         private static bool IsArray(JsonElement obj, string name) =>
-            obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Array;
+            TryGet(obj, name, out JsonElement value) && value.ValueKind == JsonValueKind.Array;
 
         private static int? Int(JsonElement obj, string name) =>
-            obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)
+            TryGet(obj, name, out JsonElement value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number)
                 ? number
                 : null;
 
         private static long? Long(JsonElement obj, string name) =>
-            obj.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number)
+            TryGet(obj, name, out JsonElement value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number)
                 ? number
                 : null;
 
         // An object property: null when absent, and when present but not an object (with XPD016).
         private JsonElement? Object(JsonElement obj, string name, string where)
         {
-            if (!obj.TryGetProperty(name, out JsonElement value))
+            if (!TryGet(obj, name, out JsonElement value))
                 return null;
             if (value.ValueKind == JsonValueKind.Object)
                 return value;
@@ -599,7 +641,7 @@ public static partial class CheckResultReader
 
         private string? OptionalString(JsonElement obj, string name, string where)
         {
-            if (!obj.TryGetProperty(name, out JsonElement value))
+            if (!TryGet(obj, name, out JsonElement value))
                 return null;
             string? text = String(value);
             if (text is null)
@@ -609,7 +651,7 @@ public static partial class CheckResultReader
 
         private int? OptionalInt(JsonElement obj, string name, string where)
         {
-            if (!obj.TryGetProperty(name, out _))
+            if (!TryGet(obj, name, out _))
                 return null;
             int? number = Int(obj, name);
             if (number is null)
@@ -619,7 +661,7 @@ public static partial class CheckResultReader
 
         private bool? OptionalBoolean(JsonElement obj, string name, string where)
         {
-            if (!obj.TryGetProperty(name, out JsonElement value))
+            if (!TryGet(obj, name, out JsonElement value))
                 return null;
             if (value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 return value.GetBoolean();
@@ -633,7 +675,7 @@ public static partial class CheckResultReader
         {
             where ??= name;
             var items = new List<T>();
-            if (!obj.TryGetProperty(name, out JsonElement array))
+            if (!TryGet(obj, name, out JsonElement array))
                 return items;
             if (array.ValueKind != JsonValueKind.Array)
             {

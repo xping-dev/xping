@@ -553,6 +553,65 @@ public sealed class CheckResultReaderTests
         AssertSkipped(diagnostics, "findings[0]");
     }
 
+    [Fact]
+    public void AnEvidenceKeyWithAnEscapedLoneSurrogateIsDropped()
+    {
+        JsonNode document = Golden("full");
+        JsonArray findings = document["findings"]!.AsArray();
+        int f = Index(findings, finding => finding["evidence"]!.AsArray().Count > 0);
+        JsonObject evidence = findings[f]!["evidence"]![0]!.AsObject();
+        evidence["data"]!.AsObject()[LoneSurrogateKey] = 1;
+        string json = document.ToJsonString().Replace($"\"{LoneSurrogateKey}\"", "\"\\ud800\"", StringComparison.Ordinal);
+
+        (CheckResult? result, IReadOnlyList<Diagnostic> diagnostics) = Read(Encoding.UTF8.GetBytes(json));
+
+        Assert.Equal(
+            CheckResultSamples.All["full"].Findings[f].Evidence[0].Data.Keys.Order(StringComparer.Ordinal),
+            result!.Findings[f].Evidence[0].Data.Keys.Order(StringComparer.Ordinal));
+        AssertSkipped(diagnostics, $"findings[{f}].evidence[0].data");
+    }
+
+    [Theory]
+    [MemberData(nameof(AllSamples))]
+    public void NoKeyMakesTheReaderThrow(string name)
+    {
+        JsonNode original = JsonNode.Parse(File.ReadAllBytes(CheckResultSamples.PathOf(name)))!;
+        int objects = Objects(original).Count;
+        for (int index = 0; index < objects; index++)
+        {
+            JsonNode document = original.DeepClone();
+            Objects(document)[index][LoneSurrogateKey] = 1;
+            string json = document.ToJsonString().Replace($"\"{LoneSurrogateKey}\"", "\"\\ud800\"", StringComparison.Ordinal);
+            AssertReadsOrRefuses(Encoding.UTF8.GetBytes(json));
+        }
+    }
+
+    // Stands in for "\ud800" until the document is text: a JsonNode can't hold a lone surrogate.
+    private const string LoneSurrogateKey = "__lone_surrogate__";
+
+    private static List<JsonObject> Objects(JsonNode node)
+    {
+        var found = new List<JsonObject>();
+        Collect(node, found);
+        return found;
+
+        static void Collect(JsonNode? node, List<JsonObject> found)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    found.Add(obj);
+                    foreach (KeyValuePair<string, JsonNode?> property in obj)
+                        Collect(property.Value, found);
+                    break;
+                case JsonArray array:
+                    foreach (JsonNode? item in array)
+                        Collect(item, found);
+                    break;
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(AllSamples))]
     public void NoInputMakesTheReaderThrow(string name)
