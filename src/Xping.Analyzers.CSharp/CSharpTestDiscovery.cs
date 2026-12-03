@@ -43,16 +43,17 @@ public static class CSharpTestDiscovery
         // first tree's tests only where the second has none at the same identifier (§3.2).
         Dictionary<int, ClassModel> classes = [];
         Dictionary<int, HashSet<string>> methodNames = [];
+        Dictionary<int, HashSet<string>> attributes = [];
         Dictionary<int, PendingTest> tests = [];
         foreach (SyntaxTree tree in parsed.Trees)
         {
             Walk walk = new(path, tree, nunit, blocker: false, cancellationToken);
             foreach (ClassModel model in walk.Classes)
             {
+                // A method or a class marker active in either tree counts, as tests do (P4).
                 classes.TryAdd(model.Position, model);
-                if (!methodNames.TryGetValue(model.Position, out HashSet<string>? names))
-                    methodNames[model.Position] = names = new HashSet<string>(StringComparer.Ordinal);
-                names.UnionWith(model.MethodNames);
+                Union(methodNames, model.Position, model.MethodNames);
+                Union(attributes, model.Position, model.Attributes);
             }
 
             foreach (PendingTest test in walk.Tests)
@@ -61,7 +62,7 @@ public static class CSharpTestDiscovery
 
         Dictionary<int, ClassModel> merged = classes.ToDictionary(
             c => c.Key,
-            c => WithMethodNames(c.Value, methodNames[c.Key]));
+            c => WithUnions(c.Value, methodNames[c.Key], attributes[c.Key]));
 
         List<DiscoveredTest> found = [.. tests.Values
             .Select(t => t.Build(merged[t.ClassPosition]))
@@ -76,7 +77,14 @@ public static class CSharpTestDiscovery
             [.. merged.Values.OrderBy(c => c.Position)]);
     }
 
-    private static ClassModel WithMethodNames(ClassModel model, HashSet<string> names) => new()
+    private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)
+    {
+        if (!sets.TryGetValue(position, out HashSet<string>? set))
+            sets[position] = set = new HashSet<string>(StringComparer.Ordinal);
+        set.UnionWith(values);
+    }
+
+    private static ClassModel WithUnions(ClassModel model, HashSet<string> names, HashSet<string> attributes) => new()
     {
         Path = model.Path,
         Position = model.Position,
@@ -87,7 +95,7 @@ public static class CSharpTestDiscovery
         FileUsings = model.FileUsings,
         IsAbstract = model.IsAbstract,
         IsPartial = model.IsPartial,
-        Attributes = model.Attributes,
+        Attributes = attributes,
         Base = model.Base,
         MethodNames = names,
         IsBlocker = model.IsBlocker,

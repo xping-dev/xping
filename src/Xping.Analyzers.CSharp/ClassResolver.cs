@@ -100,61 +100,79 @@ internal sealed class ClassResolver
         if (_bases.TryGetValue(node, out ClassNode? cached))
             return cached;
 
-        // A partial class's base list may be on any part; the part that writes it is the scope.
-        ClassModel? part = node.Parts.FirstOrDefault(p => p.Base is not null);
-        ClassNode? resolved = part is null ? null : Resolve(part, part.Base!);
+        // A partial class's base list may be on any part, and a part may list only interfaces, so
+        // each part's first entry is tried in turn, with that part as the scope, until one finds
+        // classes (§7.1, §7.3).
+        ClassNode? resolved = null;
+        foreach (ClassModel part in node.Parts.Where(p => p.Base is not null))
+        {
+            if (Resolve(part, part.Base!, out resolved))
+                break;
+        }
+
         _bases[node] = resolved;
         return resolved;
     }
 
-    // §7.3: the first step with candidates decides; exactly one non-blocker is the base.
-    private ClassNode? Resolve(ClassModel scope, TypeName name)
+    // §7.3: the first step with candidates decides; exactly one non-blocker is the base. False
+    // when no step finds a class, so the name is not a scanned class (an interface, a package).
+    private bool Resolve(ClassModel scope, TypeName name, out ClassNode? resolved)
     {
-        foreach (IReadOnlyList<ClassNode> candidates in Steps(scope, name))
+        resolved = null;
+        foreach ((IReadOnlyList<ClassNode> candidates, bool decisive) in Steps(scope, name))
         {
             if (candidates.Count == 0)
+            {
+                // A matching alias binds the name even when its target isn't scanned; C# looks
+                // no further, so neither does this.
+                if (decisive)
+                    return false;
                 continue;
-            return candidates is [{ IsBlocker: false } only] ? only : null;
+            }
+
+            resolved = candidates is [{ IsBlocker: false } only] ? only : null;
+            return true;
         }
 
-        return null;
+        return false;
     }
 
-    private IEnumerable<IReadOnlyList<ClassNode>> Steps(ClassModel scope, TypeName name)
+    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> Steps(ClassModel scope, TypeName name)
     {
         string key = name.Key;
         if (name.Global)
         {
-            yield return Find(key);
+            yield return (Find(key), false);
             yield break;
         }
 
         // 1. A type nested in the containing types, innermost first.
         for (int i = scope.ContainingTypeKeys.Count - 1; i >= 0; i--)
-            yield return Find(scope.ContainingTypeKeys[i] + "." + key);
+            yield return (Find(scope.ContainingTypeKeys[i] + "." + key), false);
 
         // 2. Each enclosing namespace, innermost first; a dotted declaration is nested ones with
         //    its usings on the innermost.
         for (int i = scope.Namespaces.Count - 1; i >= 0; i--)
         {
             NamespaceScope ns = scope.Namespaces[i];
-            yield return Find(string.Join('.', ns.Segments) + "." + key);
+            yield return (Find(string.Join('.', ns.Segments) + "." + key), false);
             yield return Alias(ns.Usings, name);
-            yield return Using(ns.Usings, key);
+            yield return (Using(ns.Usings, key), false);
             for (int length = ns.Segments.Count - 1; length > ns.ParentLength; length--)
-                yield return Find(string.Join('.', ns.Segments.Take(length)) + "." + key);
+                yield return (Find(string.Join('.', ns.Segments.Take(length)) + "." + key), false);
         }
 
         // 3. The global namespace, then the file's aliases, then its using namespaces.
-        yield return Find(key);
+        yield return (Find(key), false);
         yield return Alias(scope.FileUsings, name);
-        yield return Using(scope.FileUsings, key);
+        yield return (Using(scope.FileUsings, key), false);
     }
 
-    private List<ClassNode> Alias(UsingScope usings, TypeName name) =>
+    // Decisive when an alias matches the first segment, whether or not its target is scanned.
+    private (IReadOnlyList<ClassNode> Candidates, bool Decisive) Alias(UsingScope usings, TypeName name) =>
         usings.Aliases.TryGetValue(name.Segments[0], out TypeName? target)
-            ? Find(string.Join('.', [.. target.Segments, .. name.Segments.Skip(1)]))
-            : [];
+            ? (Find(string.Join('.', [.. target.Segments, .. name.Segments.Skip(1)])), true)
+            : ([], false);
 
     private IReadOnlyList<ClassNode> Using(UsingScope usings, string key) =>
         [.. usings.Namespaces.SelectMany(u => Find(u + "." + key)).Distinct()];

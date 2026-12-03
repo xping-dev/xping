@@ -158,6 +158,57 @@ public sealed class CSharpTestDiscoveryTests
     }
 
     [Fact]
+    public void AMatchingAliasWithAnUnscannedTargetStopsTheLookup()
+    {
+        FileDiscovery file = Discover("""
+            using FileBase = Pkg.FileBase;
+            using Acme;
+            namespace Acme
+            {
+                public abstract class Base { [Fact] public void T() { } }
+                public abstract class FileBase { [Fact] public void U() { } }
+            }
+            namespace Acme.Tests
+            {
+                using Base = Pkg.Base;
+                public class D : Base { }
+            }
+            namespace Other
+            {
+                public class E : FileBase { }
+            }
+            """);
+
+        Assert.Empty(RunNames(file));
+    }
+
+    [Fact]
+    public void APartialPartListingOnlyInterfacesDoesNotHideTheBase()
+    {
+        FileDiscovery file = Discover("""
+            using System;
+            public abstract class TestBase { [Fact] public void T() { } }
+            public partial class D : IDisposable { public void Dispose() { } }
+            public partial class D : TestBase { }
+            """);
+
+        Assert.Equal(["D.T"], RunNames(file));
+    }
+
+    [Fact]
+    public void AClassMarkerActiveOnlyWithoutSymbolsCounts()
+    {
+        FileDiscovery file = Discover("""
+            #if !NETFRAMEWORK
+            [TestClass]
+            #endif
+            public class C { [TestMethod] public void M() { } }
+            """);
+
+        Assert.Equal(["C.M"], RunNames(file));
+    }
+
+    [Fact]
     public void ANonLiteralFingerprintIsXPD026AndUnfingerprinted()
     {
         FileDiscovery file = Discover("""
