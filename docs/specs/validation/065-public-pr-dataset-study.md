@@ -72,7 +72,7 @@ Every catalog cell becomes discovery queries, sliced by creation month (and by w
 |---|---|
 | Bot login, other login | issue search `is:pr author:app/<login without [bot]>` or `author:<login>`, `language:C#`, `created:<slice>` |
 | Email | commit search `author-email:<email>` and `committer-email:<email>` in the window, then the commit's PRs (`/commits/{sha}/pulls`) |
-| Bot login as a commit identity (Spec 050 §4.2 rule 2) | the same commit searches for the bot's GitHub noreply address (`<app id>+<login>@users.noreply.github.com`, the id recorded in `catalog.json`) |
+| Bot login as a commit identity (Spec 050 §4.2 rule 2) | the same commit searches for the bot's GitHub noreply address (`<bot user id>+<login>@users.noreply.github.com`, the id read once from the users API and recorded in `catalog.json`) |
 | Marker line | issue search `is:pr "<marker>" in:body language:C#`, and commit search for the marker text, then the commit's PRs |
 | Branch prefix | not searchable; found through the other cells, and through each frame repository's PR list (§4.4) |
 | Co-author address | commit search for the address, then the commit's PRs |
