@@ -27,6 +27,9 @@ internal sealed class FakeReporter : IReporter, IReporterFactory
     /// <summary>Gets the <c>--output</c> path the CLI passed.</summary>
     public string? OutputPath { get; private set; }
 
+    /// <summary>Gets or sets what <see cref="ReportAsync"/> throws after recording the result; null to succeed.</summary>
+    public Exception? Failure { get; set; }
+
     public IReporter Create(ReportFormat format, string? outputPath)
     {
         Format = format;
@@ -37,6 +40,6 @@ internal sealed class FakeReporter : IReporter, IReporterFactory
     public Task<IReadOnlyList<Diagnostic>> ReportAsync(CheckResult result, CancellationToken cancellationToken)
     {
         _results.Add(result);
-        return Task.FromResult<IReadOnlyList<Diagnostic>>([]);
+        return Failure is null ? Task.FromResult<IReadOnlyList<Diagnostic>>([]) : Task.FromException<IReadOnlyList<Diagnostic>>(Failure);
     }
 }

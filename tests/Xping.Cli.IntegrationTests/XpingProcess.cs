@@ -27,6 +27,9 @@ internal static class XpingProcess
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+
+            // Redirected stdout is UTF-8 whatever the code page (Spec 007 §8); read it as such.
+            StandardOutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
 
         // A git hook or wrapper that runs the tests may point git at its own repo; the temp repo must win.

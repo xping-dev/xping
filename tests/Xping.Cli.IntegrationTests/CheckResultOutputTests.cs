@@ -119,6 +119,55 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
+    public void AReporterFailureDoesNotHideTheInternalError()
+    {
+        var reporter = new FakeReporter { Failure = new IOException("Broken pipe") };
+        var workspace = new StubWorkspace(_repo.Path) { Failure = new InvalidOperationException("the real failure") };
+
+        var (exitCode, _, error) = RunInProcess(workspace, reporter, "check", "--format", "json");
+
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.Single(reporter.Results);
+        Assert.Contains("xping: internal error: the real failure", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Broken pipe", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NonAsciiTextOnStdoutIsUtf8()
+    {
+        // The unknown key is quoted in the diagnostic, so the result holds non-ASCII text.
+        _repo.Write(".xping.yml", "polcé→: {}\n");
+        await XpingProcess.GitAsync(_repo.Path, "init", "-q");
+        await XpingProcess.GitAsync(_repo.Path, "add", "-A");
+
+        var (exitCode, output, _) = await XpingProcess.RunAsync(_repo.Path, "check", "--format", "json");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains(
+            ParseOne(output).GetProperty("diagnostics").EnumerateArray(),
+            d => d.GetProperty("message").GetString() == "unknown key 'polcé→' at the root");
+    }
+
+    [Fact]
+    public async Task RedirectedStdoutGetsTheWritersBytes()
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+        var reporter = new FakeReporter();
+        RunInProcess(new StubWorkspace(_repo.Path), reporter, "check", "--format", "json");
+        CheckResult result = Assert.Single(reporter.Results) with
+        {
+            Diagnostics = [DiagnosticCodes.Create(DiagnosticCodes.ConfigInvalid, "unknown key 'polcé→'")],
+        };
+
+        using var stdout = new MemoryStream();
+        Assert.Empty(await JsonReporter.ToWriter(Program.StandardOutput(stdout)).ReportAsync(result, TestContext.Current.CancellationToken));
+        using var expected = new MemoryStream();
+        CheckResultJson.Write(result, expected);
+
+        Assert.Equal(expected.ToArray(), stdout.ToArray());
+    }
+
+    [Fact]
     public async Task AnErrorResultHoldsNoAbsolutePath()
     {
         await InitRepoWithInvalidConfigAsync();

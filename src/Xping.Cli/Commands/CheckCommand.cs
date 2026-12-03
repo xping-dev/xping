@@ -67,8 +67,17 @@ internal static class CheckCommand
             // The result gets the type and message, scrubbed by the builder; no stack trace (§7).
             Diagnostic internalError = DiagnosticCodes.Create(
                 DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}");
-            await ReportErrorAsync(context, reporting, ExitCodes.InternalError, [internalError], root, Timing(), cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                await ReportErrorAsync(context, reporting, ExitCodes.InternalError, [internalError], root, Timing(), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // Any failure to report (a closed pipe, a refused model) must not replace the bug that got here.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // The original exception is rethrown below; stderr and --verbose describe it, not this.
+            }
 
             // XpingApp writes stderr's line (and the stack trace with --verbose) and exits 70, as for any command.
             throw;

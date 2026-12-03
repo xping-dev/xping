@@ -175,7 +175,7 @@ Suppressed findings never count. `CheckOutcomes.From(findings)` computes the out
 |---|---|---|
 | 0, 1 | yes | Full result. |
 | 2 | yes | `outcome: error`, the diagnostics that caused it (at least one `error`), `inputs` as far as known, no `policy`, no findings. |
-| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD018 InternalError` diagnostic with the exception type and message, scrubbed for secrets and paths by the builder (§12), no stack trace. stderr gets the same line as today. |
+| 70 | yes, when the failure happens inside the `check` action | `outcome: error`, one `XPD018 InternalError` diagnostic with the exception type and message, scrubbed for secrets and paths by the builder (§12), no stack trace. stderr gets the same line as today. If reporting it fails too, that failure is dropped: stderr and `--verbose` describe the original exception. |
 | 64 | no | The command line didn't parse, so `--format` may itself be the error. stderr only. |
 | 69, 130 | no | Not implemented (temporary) or cancelled. |
 
@@ -194,7 +194,7 @@ With `--format json`, stdout carries only the JSON (or nothing, with `--output`)
 - UTF-8 without BOM, indented with two spaces, `\n` line ends, a final `\n`. Same encoder as the session writer (`JavaScriptEncoder.UnsafeRelaxedJsonEscaping`), so names with `<` or `'` stay readable.
 - Absent values are left out, never written as `null`. Empty arrays are written (`"findings": []`), so a reader can tell "none" from an older writer.
 - **Order.** `findings` and `suppressed` by `FindingOrder` (Spec 004 §5.1), done by the builder (§12). `diagnostics` by code, then file (absent first), line, column, message, all ordinal, so config errors stay in line order. `results` by path.
-- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
+- **Deterministic.** The same `CheckResult` gives the same bytes on every OS. The CLI keeps them on stdout too: when stdout is redirected it writes UTF-8 without BOM to the raw stream, whatever the console's code page (`Program.StandardOutput`); a terminal keeps `Console.Out`, whose encoding is the one the console displays. Golden tests build the model in C# with fixed timing, so they need no normalization. End-to-end tests (Spec 038) compare with `CheckResultJson.ForComparison`, which drops `timing` and sets `producer.version` to `"0.0.0"`, so a golden survives a new commit.
 - **Log commands.** Inside a string, every `#` in a run of two or more is written as `\u0023`, so `##vso[` and `##[` never appear in the bytes an Azure DevOps agent scans (Spec 036 §8). The value reads back the same. `Utf8JsonWriter`'s encoder decides per character, so a string holding `##` is escaped by the writer's own helper and written with `WriteRawValue`; every other string goes through the encoder as before, and a lone `#` (`#412`) stays as it is.
 
 ## 9. Reader
