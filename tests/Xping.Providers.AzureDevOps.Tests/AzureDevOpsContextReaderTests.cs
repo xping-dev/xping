@@ -192,6 +192,16 @@ public sealed class AzureDevOpsContextReaderTests
     }
 
     [Fact]
+    public void AMissingPullRequestSourceBranchIsXPD020()
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("pr").With(("SYSTEM_PULLREQUEST_SOURCEBRANCH", null)));
+
+        Assert.Null(read.Context.Branch);
+        Assert.Null(read.Context.PullRequest!.HeadBranch);
+        AssertIncomplete(read, "SYSTEM_PULLREQUEST_SOURCEBRANCH");
+    }
+
+    [Fact]
     public void AMalformedJobIdIsXPD020()
     {
         ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("SYSTEM_JOBID", "job-1")));

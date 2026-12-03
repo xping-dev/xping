@@ -45,7 +45,9 @@ internal static class AzureDevOpsContextReader
             // Undocumented (†): read when set, else the API fills it (Spec 048 §4).
             RunStartedAt = env.Time("SYSTEM_PIPELINESTARTTIME", required: false),
             CommitSha = env.Sha("BUILD_SOURCEVERSION"),
-            Branch = isPullRequest ? env.Branch("SYSTEM_PULLREQUEST_SOURCEBRANCH") : env.Branch("BUILD_SOURCEBRANCH"),
+            Branch = isPullRequest
+                ? env.Branch("SYSTEM_PULLREQUEST_SOURCEBRANCH") ?? env.Incomplete("SYSTEM_PULLREQUEST_SOURCEBRANCH")
+                : env.Branch("BUILD_SOURCEBRANCH"),
             Job = JobOf(env),
             Runner = RunnerOf(env),
             Tokens = AzureDevOpsAdapter.Secrets(variables).Presence,
