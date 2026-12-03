@@ -65,27 +65,33 @@
     "commits": 50,
     "oldest": "8c88e007893b73d7b83593e12ad97b25129ffcf7",
     "changedCsFiles": {
+      "count": 50,
+      "min": 1,
       "p50": 6,
       "p95": 35,
       "max": 43,
-      "count": "50"
+      "spread": 42
     },
     "changedTestFiles": {
+      "count": 50,
+      "min": 1,
       "p50": 2,
       "p95": 16,
       "max": 28,
-      "count": "50"
+      "spread": 27
     }
   },
   "identityScan": {
     "files": 1692,
-    "firstPassMs": 2111.6,
-    "warmMs": 1657.6,
+    "firstPassMs": 2866.4,
+    "warmMs": 1535.2,
     "warmPerFileMs": {
-      "p50": 0.435,
-      "p95": 3.165,
-      "max": 54.949,
-      "count": "1692"
+      "count": 1692,
+      "min": 0.004,
+      "p50": 0.365,
+      "p95": 3.21,
+      "max": 24.607,
+      "spread": 24.603
     }
   },
   "census": {
@@ -141,7 +147,7 @@
       "byKind": {
         "DebugTrace": 1
       },
-      "ms": 726.8
+      "ms": 775.9
     },
     "p4": {
       "lost": 0,
@@ -149,7 +155,7 @@
       "byKind": {},
       "extraParses": 3,
       "allSymbolsTreeFails": 0,
-      "extraMs": 1.1
+      "extraMs": 0.8
     },
     "underOtherSymbol": 4,
     "underOtherSymbolShare": 0.03,

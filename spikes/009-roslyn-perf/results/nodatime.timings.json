@@ -1,0 +1,133 @@
+{
+  "repo": "nodatime",
+  "synthetic": {
+    "fullScan-parallel1": {
+      "runs": 60,
+      "scanSubset": false,
+      "parallel": 1,
+      "scanTests": {
+        "count": 60,
+        "min": 3154,
+        "p50": 3154,
+        "p95": 3154,
+        "max": 3154,
+        "spread": 0
+      },
+      "totalMs": {
+        "count": 60,
+        "min": 534.5,
+        "p50": 591.2,
+        "p95": 631,
+        "max": 638.9,
+        "spread": 104.4
+      },
+      "prMs": {
+        "count": 60,
+        "min": 242,
+        "p50": 308.4,
+        "p95": 344.2,
+        "max": 362,
+        "spread": 120
+      },
+      "scanMs": {
+        "count": 60,
+        "min": 255.7,
+        "p50": 278.5,
+        "p95": 303.9,
+        "max": 313.6,
+        "spread": 57.9
+      },
+      "warmTotalMs": null,
+      "peakWorkingSetMb": {
+        "count": 60,
+        "min": 112.3,
+        "p50": 118.8,
+        "p95": 119,
+        "max": 119.2,
+        "spread": 6.9
+      },
+      "processUptimeMs": {
+        "count": 60,
+        "min": 704.3,
+        "p50": 766.2,
+        "p95": 809.9,
+        "max": 816,
+        "spread": 111.7
+      }
+    }
+  },
+  "replay": {
+    "repo": "nodatime",
+    "commits": 50,
+    "newest": "6e024ddefed3ea21169f0eca5ab5c32312adb9cf",
+    "oldest": "955d19e86451729dbcf79ce6b1c38ceca3f7869d",
+    "fileSides": 1506,
+    "testFileSides": 726,
+    "changedFilesPerPr": {
+      "count": 50,
+      "min": 1,
+      "p50": 2,
+      "p95": 19,
+      "max": 459,
+      "spread": 458
+    },
+    "changedTestFilesPerPr": {
+      "count": 50,
+      "min": 1,
+      "p50": 1,
+      "p95": 15,
+      "max": 214,
+      "spread": 213
+    },
+    "fileSizeKb": {
+      "count": 1506,
+      "min": 0.145,
+      "p50": 5.537,
+      "p95": 44.072,
+      "max": 67.52,
+      "spread": 67.375
+    },
+    "perFileMs": {
+      "l0": {
+        "count": 1506,
+        "min": 0.003,
+        "p50": 0.246,
+        "p95": 1.295,
+        "max": 23.22,
+        "spread": 23.217
+      },
+      "l1": {
+        "count": 726,
+        "min": 0.004,
+        "p50": 0.269,
+        "p95": 1.548,
+        "max": 8.817,
+        "spread": 8.813
+      },
+      "l2": {
+        "count": 726,
+        "min": 0.003,
+        "p50": 0.434,
+        "p95": 2.659,
+        "max": 22.776,
+        "spread": 22.773
+      },
+      "productionTypes": {
+        "count": 780,
+        "min": 0.004,
+        "p50": 0.192,
+        "p95": 0.978,
+        "max": 21.646,
+        "spread": 21.642
+      }
+    },
+    "perPrMs": {
+      "count": 50,
+      "min": 0.035,
+      "p50": 4.074,
+      "p95": 34.273,
+      "max": 431.414,
+      "spread": 431.379
+    }
+  }
+}
