@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "3a52c0e1-fcf8-59c9-83fc-0be8934c402b",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.appliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.appliesADiscount",
+        "displayName": "appliesADiscount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.totalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.totalIncludesTax",
+        "displayName": "totalIncludesTax"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <42> but was: <41>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "9e5ef4c28e678580",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.totalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.totalIncludesTax",
+        "displayName": "totalIncludesTax"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <42> but was: <41>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "9e5ef4c28e678580",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.totalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.totalIncludesTax",
+        "displayName": "totalIncludesTax"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <42> but was: <41>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <42> but was: <41>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)\n\tat org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:145)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CartTest.totalIncludesTax(CartTest.java:24)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "9e5ef4c28e678580",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.failsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.failsOnceThenPasses",
+        "displayName": "failsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "First attempt fails.",
+        "stackTrace": "org.opentest4j.AssertionFailedError: First attempt fails.\n\tat org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)\n\tat org.junit.jupiter.api.Assertions.fail(Assertions.java:138)\n\tat com.acme.shop.CartTest.failsOnceThenPasses(CartTest.java:49)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "e2c36344717f3c1b",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.failsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.failsOnceThenPasses",
+        "displayName": "failsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "passed"
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.pricedItem(int, String)[1]",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.pricedItem(int, String)[1]",
+        "displayName": "pricedItem(int, String)[1]"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 7
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.pricedItem(int, String)[2]",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.pricedItem(int, String)[2]",
+        "displayName": "pricedItem(int, String)[2]"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.throwsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.throwsUnexpectedly",
+        "displayName": "throwsUnexpectedly"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "The cart is closed.",
+        "stackTrace": "java.lang.IllegalStateException: The cart is closed.\n\tat com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "0a0ef5ba1dca84e7",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.IllegalStateException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.throwsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.throwsUnexpectedly",
+        "displayName": "throwsUnexpectedly"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "The cart is closed.",
+        "stackTrace": "java.lang.IllegalStateException: The cart is closed.\n\tat com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "0a0ef5ba1dca84e7",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.IllegalStateException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.throwsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.throwsUnexpectedly",
+        "displayName": "throwsUnexpectedly"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "java.lang.IllegalStateException",
+        "message": "The cart is closed.",
+        "stackTrace": "java.lang.IllegalStateException: The cart is closed.\n\tat com.acme.shop.CartTest.throwsUnexpectedly(CartTest.java:29)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)",
+        "signature": {
+          "version": 1,
+          "hash": "0a0ef5ba1dca84e7",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.lang.IllegalStateException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CartTest.addsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CartTest.addsAnItem",
+        "displayName": "addsAnItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    }
+  ]
+}
