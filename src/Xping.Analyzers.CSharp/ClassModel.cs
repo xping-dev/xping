@@ -8,7 +8,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Xping.Analyzers.CSharp;
 
 /// <summary>
-/// One class or record class declaration, reduced to what inheritance needs (Spec 012 §7.1). Partial
+/// One class or record class declaration, reduced to what inheritance needs (Spec 012 §7.1), or
+/// another type declaration that only stops a base lookup (<see cref="IsNonClass"/>). Partial
 /// parts are separate models here; <see cref="ClassResolver"/> merges them.
 /// </summary>
 internal sealed class ClassModel
@@ -54,6 +55,12 @@ internal sealed class ClassModel
     /// base and never runs a test.
     /// </summary>
     public bool IsBlocker { get; init; }
+
+    /// <summary>
+    /// An interface, struct, enum or delegate (§7.3): C# binds a base name to it where it is found,
+    /// so it stops the lookup there, but it is never a base and never runs a test.
+    /// </summary>
+    public bool IsNonClass { get; init; }
 }
 
 /// <summary>A name as written in a base list or a <c>using</c> directive, split into lookup segments.</summary>

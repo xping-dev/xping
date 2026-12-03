@@ -99,6 +99,7 @@ public static class CSharpTestDiscovery
         Base = model.Base,
         MethodNames = names,
         IsBlocker = model.IsBlocker,
+        IsNonClass = model.IsNonClass,
     };
 
     private static IEnumerable<Diagnostic> Diagnostics(string path, DiscoveredTest test)
@@ -204,11 +205,63 @@ public static class CSharpTestDiscovery
                             break;
                         }
 
-                    case TypeDeclarationSyntax type:
-                        Type(type, namespaces, types, typeKeys, cancellationToken);
+                    default:
+                        TypeMember(member, namespaces, types, typeKeys, cancellationToken);
                         break;
                 }
             }
+        }
+
+        private void TypeMember(
+            MemberDeclarationSyntax member,
+            List<NamespaceScope> namespaces,
+            List<ContainingType> types,
+            List<string> typeKeys,
+            CancellationToken cancellationToken)
+        {
+            switch (member)
+            {
+                case TypeDeclarationSyntax type:
+                    Type(type, namespaces, types, typeKeys, cancellationToken);
+                    break;
+                case EnumDeclarationSyntax e:
+                    NonClass(e.Identifier, 0, namespaces, types, typeKeys);
+                    break;
+                case DelegateDeclarationSyntax d:
+                    NonClass(d.Identifier, d.TypeParameterList?.Parameters.Count ?? 0, namespaces, types, typeKeys);
+                    break;
+            }
+        }
+
+        // §7.3: a same-named interface, struct, enum or delegate in a nearer scope is where C# binds
+        // a base name, so it must stop the lookup before an outer class is taken.
+        private void NonClass(SyntaxToken identifier, int arity, List<NamespaceScope> namespaces, List<ContainingType> types, List<string> typeKeys)
+        {
+            List<ContainingType> innerTypes = [.. types, new ContainingType(identifier.ValueText, arity)];
+            Classes.Add(new ClassModel
+            {
+                Path = _path,
+                Position = identifier.SpanStart,
+                FullName = TestNames.BuildType(namespaces.Count == 0 ? [] : [.. namespaces[^1].Segments], innerTypes),
+                Key = KeyOf(identifier, arity, namespaces, typeKeys),
+                ContainingTypeKeys = typeKeys,
+                Namespaces = namespaces,
+                FileUsings = _fileUsings,
+                IsAbstract = false,
+                IsPartial = false,
+                Attributes = new HashSet<string>(StringComparer.Ordinal),
+                Base = null,
+                MethodNames = new HashSet<string>(StringComparer.Ordinal),
+                IsBlocker = _blocker,
+                IsNonClass = true,
+            });
+        }
+
+        private static string KeyOf(SyntaxToken identifier, int arity, List<NamespaceScope> namespaces, List<string> typeKeys)
+        {
+            string segment = TypeName.Segment(identifier.ValueText, arity);
+            string prefix = namespaces.Count == 0 ? string.Empty : string.Join('.', namespaces[^1].Segments) + ".";
+            return typeKeys.Count == 0 ? prefix + segment : typeKeys[^1] + "." + segment;
         }
 
         private void Type(
@@ -219,15 +272,17 @@ public static class CSharpTestDiscovery
             CancellationToken cancellationToken)
         {
             int arity = type.TypeParameterList?.Parameters.Count ?? 0;
-            string segment = TypeName.Segment(type.Identifier.ValueText, arity);
             List<ContainingType> innerTypes = [.. types, new ContainingType(type.Identifier.ValueText, arity)];
-            string prefix = namespaces.Count == 0 ? string.Empty : string.Join('.', namespaces[^1].Segments) + ".";
-            string key = typeKeys.Count == 0 ? prefix + segment : typeKeys[^1] + "." + segment;
+            string key = KeyOf(type.Identifier, arity, namespaces, typeKeys);
             List<string> innerKeys = [.. typeKeys, key];
 
             bool isClass = type is ClassDeclarationSyntax
                 || (type is RecordDeclarationSyntax record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword));
-            if (isClass)
+            if (!isClass)
+            {
+                NonClass(type.Identifier, arity, namespaces, types, typeKeys);
+            }
+            else
             {
                 List<string> namespaceNames = namespaces.Count == 0 ? [] : [.. namespaces[^1].Segments];
                 Classes.Add(new ClassModel
@@ -261,8 +316,8 @@ public static class CSharpTestDiscovery
                 }
             }
 
-            foreach (TypeDeclarationSyntax nested in type.Members.OfType<TypeDeclarationSyntax>())
-                Type(nested, namespaces, innerTypes, innerKeys, cancellationToken);
+            foreach (MemberDeclarationSyntax nested in type.Members)
+                TypeMember(nested, namespaces, innerTypes, innerKeys, cancellationToken);
         }
 
         private PendingTest? Test(MethodDeclarationSyntax method, List<string> namespaces, List<ContainingType> types, int classPosition)

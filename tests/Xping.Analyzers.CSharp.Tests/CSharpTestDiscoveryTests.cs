@@ -183,6 +183,59 @@ public sealed class CSharpTestDiscoveryTests
     }
 
     [Fact]
+    public void AnAliasTargetIsResolvedFromItsEnclosingNamespace()
+    {
+        FileDiscovery file = Discover("""
+            namespace Acme.Shared { public abstract class Base { [Fact] public void T() { } } }
+            namespace Shared { public abstract class Base { [Fact] public void U() { } } }
+            namespace Acme.Tests
+            {
+                using B = Shared.Base;
+                public class D : B { }
+            }
+            namespace Other
+            {
+                using G = global::Shared.Base;
+                public class E : G { }
+            }
+            """);
+
+        Assert.Equal(["Acme.Tests.D.T", "Other.E.U"], RunNames(file));
+    }
+
+    [Theory]
+    [InlineData("public interface Fixture { }")]
+    [InlineData("public struct Fixture { }")]
+    [InlineData("public enum Fixture { }")]
+    [InlineData("public delegate void Fixture();")]
+    public void ANearerNonClassTypeStopsTheLookup(string nonClass)
+    {
+        FileDiscovery file = Discover($$"""
+            namespace Acme { public abstract class Fixture { [Fact] public void T() { } } }
+            namespace Acme.Tests
+            {
+                {{nonClass}}
+                public class D : Fixture { }
+            }
+            """);
+
+        Assert.Empty(RunNames(file));
+    }
+
+    [Fact]
+    public void AnInterfaceFirstOnOnePartialPartDoesNotHideTheBase()
+    {
+        FileDiscovery file = Discover("""
+            public interface IFixture { }
+            public abstract class TestBase { [Fact] public void T() { } }
+            public partial class D : IFixture { }
+            public partial class D : TestBase { }
+            """);
+
+        Assert.Equal(["D.T"], RunNames(file));
+    }
+
+    [Fact]
     public void APartialPartListingOnlyInterfacesDoesNotHideTheBase()
     {
         FileDiscovery file = Discover("""

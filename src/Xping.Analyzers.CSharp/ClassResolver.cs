@@ -31,18 +31,19 @@ internal sealed class ClassResolver
         foreach (ClassModel model in classes)
         {
             ClassNode node;
-            if (model.IsPartial && !model.IsBlocker && partials.TryGetValue(model.Key, out ClassNode? existing))
+            bool mergeable = model.IsPartial && !model.IsBlocker && !model.IsNonClass;
+            if (mergeable && partials.TryGetValue(model.Key, out ClassNode? existing))
             {
                 node = existing;
             }
             else
             {
-                node = new ClassNode(model.Key, model.FullName, model.IsBlocker);
+                node = new ClassNode(model.Key, model.FullName, model.IsBlocker, model.IsNonClass);
                 _nodes.Add(node);
                 if (!_byKey.TryGetValue(model.Key, out List<ClassNode>? list))
                     _byKey[model.Key] = list = [];
                 list.Add(node);
-                if (model.IsPartial && !model.IsBlocker)
+                if (mergeable)
                     partials[model.Key] = node;
             }
 
@@ -76,6 +77,7 @@ internal sealed class ClassResolver
 
     private static bool IsConcrete(ClassNode node, Framework framework) =>
         !node.IsBlocker
+        && !node.IsNonClass
         && !node.Parts.Any(p => p.IsAbstract)
         && (!framework.ClassMarkerRequired || node.Parts.Any(p => p.Attributes.Overlaps(framework.ClassMarkers)));
 
@@ -114,8 +116,9 @@ internal sealed class ClassResolver
         return resolved;
     }
 
-    // §7.3: the first step with candidates decides; exactly one non-blocker is the base. False
-    // when no step finds a class, so the name is not a scanned class (an interface, a package).
+    // §7.3: the first step with candidates decides; exactly one class that is no blocker is the
+    // base. False when the name is not a scanned class (an interface, a package), so another
+    // partial part may still name one.
     private bool Resolve(ClassModel scope, TypeName name, out ClassNode? resolved)
     {
         resolved = null;
@@ -130,7 +133,12 @@ internal sealed class ClassResolver
                 continue;
             }
 
-            resolved = candidates is [{ IsBlocker: false } only] ? only : null;
+            // An interface, struct, enum or delegate found here is what C# binds the name to: the
+            // entry is no base class, and an outer class with the same name must not be taken.
+            if (candidates.All(c => c.IsNonClass && !c.IsBlocker))
+                return false;
+
+            resolved = candidates is [{ IsBlocker: false, IsNonClass: false } only] ? only : null;
             return true;
         }
 
@@ -139,40 +147,75 @@ internal sealed class ClassResolver
 
     private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> Steps(ClassModel scope, TypeName name)
     {
-        string key = name.Key;
         if (name.Global)
         {
-            yield return (Find(key), false);
+            yield return (Find(name.Key), false);
             yield break;
         }
 
         // 1. A type nested in the containing types, innermost first.
         for (int i = scope.ContainingTypeKeys.Count - 1; i >= 0; i--)
-            yield return (Find(scope.ContainingTypeKeys[i] + "." + key), false);
+            yield return (Find(scope.ContainingTypeKeys[i] + "." + name.Key), false);
 
-        // 2. Each enclosing namespace, innermost first; a dotted declaration is nested ones with
-        //    its usings on the innermost.
-        for (int i = scope.Namespaces.Count - 1; i >= 0; i--)
+        foreach ((IReadOnlyList<ClassNode> Candidates, bool Decisive) step in NamespaceSteps(scope, scope.Namespaces.Count - 1, ownUsings: true, name))
+            yield return step;
+    }
+
+    // 2. Each enclosing namespace from `level` outwards, innermost first; a dotted declaration is
+    //    nested ones with its usings on the innermost. 3. The global namespace, then the file's
+    //    aliases, then its using namespaces. Level -1 is the file itself. Without `ownUsings` the
+    //    directives written at `level` are skipped: C# resolves an alias's target without the
+    //    directives beside it.
+    private IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> NamespaceSteps(
+        ClassModel scope,
+        int level,
+        bool ownUsings,
+        TypeName name)
+    {
+        string key = name.Key;
+        for (int i = level; i >= 0; i--)
         {
             NamespaceScope ns = scope.Namespaces[i];
             yield return (Find(string.Join('.', ns.Segments) + "." + key), false);
-            yield return Alias(ns.Usings, name);
-            yield return (Using(ns.Usings, key), false);
+            if (ownUsings || i < level)
+            {
+                yield return Alias(scope, i, name);
+                yield return (Using(ns.Usings, key), false);
+            }
+
             for (int length = ns.Segments.Count - 1; length > ns.ParentLength; length--)
                 yield return (Find(string.Join('.', ns.Segments.Take(length)) + "." + key), false);
         }
 
-        // 3. The global namespace, then the file's aliases, then its using namespaces.
         yield return (Find(key), false);
-        yield return Alias(scope.FileUsings, name);
-        yield return (Using(scope.FileUsings, key), false);
+        if (ownUsings || level >= 0)
+        {
+            yield return Alias(scope, -1, name);
+            yield return (Using(scope.FileUsings, key), false);
+        }
     }
 
-    // Decisive when an alias matches the first segment, whether or not its target is scanned.
-    private (IReadOnlyList<ClassNode> Candidates, bool Decisive) Alias(UsingScope usings, TypeName name) =>
-        usings.Aliases.TryGetValue(name.Segments[0], out TypeName? target)
-            ? (Find(string.Join('.', [.. target.Segments, .. name.Segments.Skip(1)])), true)
-            : ([], false);
+    // Decisive when an alias matches the first segment, whether or not its target is scanned. The
+    // target is looked up from the alias's own namespace outwards, as C# does: `using B =
+    // Shared.Base;` inside `namespace Acme.Tests` means `Acme.Shared.Base` when that exists.
+    private (IReadOnlyList<ClassNode> Candidates, bool Decisive) Alias(ClassModel scope, int level, TypeName name)
+    {
+        UsingScope usings = level < 0 ? scope.FileUsings : scope.Namespaces[level].Usings;
+        if (!usings.Aliases.TryGetValue(name.Segments[0], out TypeName? target))
+            return ([], false);
+
+        TypeName full = new(target.Global, [.. target.Segments, .. name.Segments.Skip(1)]);
+        IEnumerable<(IReadOnlyList<ClassNode> Candidates, bool Decisive)> steps = full.Global
+            ? [(Find(full.Key), false)]
+            : NamespaceSteps(scope, level, ownUsings: false, full);
+        foreach ((IReadOnlyList<ClassNode> candidates, bool decisive) in steps)
+        {
+            if (candidates.Count > 0 || decisive)
+                return (candidates, true);
+        }
+
+        return ([], true);
+    }
 
     private IReadOnlyList<ClassNode> Using(UsingScope usings, string key) =>
         [.. usings.Namespaces.SelectMany(u => Find(u + "." + key)).Distinct()];
@@ -180,13 +223,15 @@ internal sealed class ClassResolver
     private List<ClassNode> Find(string key) =>
         _byKey.TryGetValue(key, out List<ClassNode>? nodes) ? nodes : [];
 
-    private sealed class ClassNode(string key, string fullName, bool isBlocker)
+    private sealed class ClassNode(string key, string fullName, bool isBlocker, bool isNonClass)
     {
         public string Key { get; } = key;
 
         public string FullName { get; } = fullName;
 
         public bool IsBlocker { get; } = isBlocker;
+
+        public bool IsNonClass { get; } = isNonClass;
 
         public List<ClassModel> Parts { get; } = [];
     }
