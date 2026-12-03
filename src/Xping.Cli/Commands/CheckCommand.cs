@@ -104,7 +104,9 @@ internal static class CheckCommand
         RepoConfig.WriteDiagnostics(context, load.Diagnostics);
         if (load.Config is null)
         {
-            return await ReportErrorAsync(context, reporting, ExitCodes.InputError, load.Diagnostics, root, Timing(), cancellationToken)
+            // The provider's XPD020 belongs in the result too: an agent reads only the JSON.
+            return await ReportErrorAsync(
+                    context, reporting, ExitCodes.InputError, [.. providers.Diagnostics, .. load.Diagnostics], root, Timing(), cancellationToken)
                 .ConfigureAwait(false);
         }
 

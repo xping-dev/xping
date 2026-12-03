@@ -23,7 +23,8 @@ internal sealed partial class ProviderContextSource(
     ILogger<ProviderContextSource> logger) : IDisposable
 {
     // The provider API's only client (§6): 10 s per call, and a redirect is a failed lookup, so no
-    // host other than ApiUrl is ever called. Created only once a context needs an API.
+    // host other than ApiUrl is ever called. Created only when a provider is detected (the API is
+    // built then); a local or ambiguous run creates none. Creating it makes no call.
     private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Lazy<HttpClient> _http = new(CreateHttpClient);

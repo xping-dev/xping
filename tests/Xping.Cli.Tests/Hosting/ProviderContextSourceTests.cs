@@ -26,13 +26,17 @@ public sealed class ProviderContextSourceTests
     private static readonly string NoRepo = Path.Combine(Path.GetTempPath(), "xping-no-such-dir-" + Guid.NewGuid().ToString("N"));
 
     private static (int ExitCode, string Output, string Error) Run(
-        IEnvironmentVariableProvider? environment, ICiProviderAdapter? adapter, params string[] args)
+        IEnvironmentVariableProvider? environment, ICiProviderAdapter? adapter, params string[] args) =>
+        RunIn(new FakeWorkspace(NoRepo), environment, adapter, args);
+
+    private static (int ExitCode, string Output, string Error) RunIn(
+        IWorkspace workspace, IEnvironmentVariableProvider? environment, ICiProviderAdapter? adapter, params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exitCode = TestCli.Run(args, output, error, configureServices: services =>
         {
-            services.AddSingleton<IWorkspace>(new FakeWorkspace(NoRepo));
+            services.AddSingleton(workspace);
             if (environment is not null)
                 services.AddSingleton(environment);
             if (adapter is not null)
@@ -92,6 +96,38 @@ public sealed class ProviderContextSourceTests
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("several CI providers detected (GitHub, Azure DevOps); pass --provider", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TwoActiveProvidersOnCheckAreAnErrorResultWithXPD019()
+    {
+        var environment = new FakeEnvironment(("GITHUB_ACTIONS", "true"), ("TF_BUILD", "True"));
+
+        var (exitCode, output, _) = Run(environment, null, "check", "--format", "json");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains($"\"{DiagnosticCodes.ProviderAmbiguous}\"", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACheckConfigErrorResultKeepsTheProvidersXPD020()
+    {
+        string root = Directory.CreateTempSubdirectory("xping-cli-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
+            var workspace = new FakeWorkspace(root, root, ".xping.yml");
+
+            var (exitCode, output, _) = RunIn(workspace, null, null, "check", "--provider", "github", "--format", "json");
+
+            Assert.Equal(ExitCodes.InputError, exitCode);
+            Assert.Contains($"\"{DiagnosticCodes.ProviderContextIncomplete}\"", output, StringComparison.Ordinal);
+            Assert.Contains("polcy", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
