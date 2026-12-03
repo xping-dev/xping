@@ -17,6 +17,9 @@ internal sealed class AssertionTable
     /// <summary>The type names of its static entry points (<c>Assert</c>), §4.3.</summary>
     public required IReadOnlySet<string> StaticEntryPoints { get; init; }
 
+    /// <summary>The attribute names of its attribute entry points (<c>ExpectedException</c>), §4.3.</summary>
+    public IReadOnlySet<string> AttributeEntryPoints { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Its own assertion exception types, by type name (§11.3).</summary>
     public required IReadOnlySet<string> Exceptions { get; init; }
 
@@ -25,6 +28,12 @@ internal sealed class AssertionTable
 
     /// <summary>The rows by <see cref="AssertionRow.Member"/>.</summary>
     public required IReadOnlyDictionary<string, IReadOnlyList<AssertionRow>> ByMember { get; init; }
+
+    /// <summary>The <c>constraints</c> sub-table (NUnit, §6.3), each row keyed by its path (<c>Is.EqualTo</c>).</summary>
+    public IReadOnlyDictionary<string, AssertionRow> Constraints { get; init; } = new Dictionary<string, AssertionRow>(StringComparer.Ordinal);
+
+    /// <summary>Every row, sub-table rows included.</summary>
+    public IEnumerable<AssertionRow> AllRows => Rows.Concat(Constraints.Values);
 }
 
 /// <summary>A table's <c>when</c> (§4.2): exactly one of its conditions is set.</summary>
@@ -41,6 +50,12 @@ internal sealed class AssertionRow
 
     /// <summary>What the call looks like (<c>Assert.Equal</c>).</summary>
     public required string Member { get; init; }
+
+    /// <summary>
+    /// For a sub-table row, the member of the row that reads it (<c>Assert.That</c>): the matcher ID
+    /// is then <c>library:Owner(Member)</c> (§5.4).
+    /// </summary>
+    public string? Owner { get; init; }
 
     /// <summary>Tells rows that share a member apart.</summary>
     public string? Qualifier { get; init; }
@@ -60,6 +75,9 @@ internal sealed class AssertionRow
     /// <summary>A constant expected value the call implies, as source text.</summary>
     public string? Expected { get; init; }
 
+    /// <summary>Numeric parameters the call implies without an argument (<c>Positive</c>: a lower bound of 0).</summary>
+    public IReadOnlyList<ImpliedParameter> Implied { get; init; } = [];
+
     /// <summary>The members a lambda argument's body must call for this row; null when the row doesn't look.</summary>
     public IReadOnlyList<string>? LambdaCalls { get; init; }
 
@@ -70,7 +88,9 @@ internal sealed class AssertionRow
     public bool PerElement { get; init; }
 
     /// <summary>The matcher ID (§5.4).</summary>
-    public string MatcherId => Qualifier is null ? $"{Library}:{Member}" : $"{Library}:{Member}({Qualifier})";
+    public string MatcherId => Owner is not null
+        ? $"{Library}:{Owner}({Member})"
+        : Qualifier is null ? $"{Library}:{Member}" : $"{Library}:{Member}({Qualifier})";
 
     /// <summary>The first parameter with the role, or null.</summary>
     /// <param name="role">The role.</param>
@@ -102,6 +122,12 @@ internal sealed class RowParameter
     /// <summary>On a bound: <c>&gt;</c> or <c>&lt;</c> rather than <c>&gt;=</c> or <c>&lt;=</c>.</summary>
     public bool Strict { get; init; }
 }
+
+/// <summary>A numeric parameter a row implies (§10.1): <c>Positive</c> is a strict lower bound of 0.</summary>
+/// <param name="Role">A numeric role.</param>
+/// <param name="Value">The value.</param>
+/// <param name="Strict">On a bound: <c>&gt;</c> or <c>&lt;</c>.</param>
+internal sealed record ImpliedParameter(ParameterRoleKind Role, double Value, bool Strict);
 
 /// <summary>A row's <c>typeArgs</c> (§5.2).</summary>
 internal enum RowTypeArgs

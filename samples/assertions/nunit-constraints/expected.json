@@ -1,0 +1,2464 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.TotalExact",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice.Total, Is.EqualTo(30.00m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 72
+          },
+          "text": "Assert.That(invoice.Total, Is.EqualTo(30.00m), \u0022three widgets\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.RateWithin",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.Within)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.0001
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 67
+          },
+          "text": "Assert.That(rate.Value, Is.EqualTo(1.0825).Within(0.0001))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.CustomerExact",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022ACME Corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice.Customer, Is.EqualTo(\u0022ACME Corp\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Paid in full\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice.Notes, Is.EqualTo(\u0022Paid in full\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Skus"
+          },
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 74
+          },
+          "text": "Assert.That(invoice.Skus, Is.EqualTo(Expected.Skus).AsCollection)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Expected . Lines"
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 89
+          },
+          "text": "Assert.That(invoice.Lines, Is.EqualTo(Expected.Lines).Using(new LineComparer()))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.SameAndEquivalent",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.SameAs)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "repository . Find ( 42 )"
+          },
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 42,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice, Is.SameAs(repository.Find(42)))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EquivalentTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Gadget\u0022 , \u0022Widget\u0022 }"
+          },
+          "span": {
+            "line": 43,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 81
+          },
+          "text": "Assert.That(invoice.Skus, Is.EquivalentTo(new[] { \u0022Gadget\u0022, \u0022Widget\u0022 }))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.NullZeroNaNEmpty",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Null)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Discount",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "null",
+            "literal": true
+          },
+          "span": {
+            "line": 50,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 47
+          },
+          "text": "Assert.That(invoice.Discount, Is.Null)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Zero)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Balance",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 51,
+            "column": 9,
+            "endLine": 51,
+            "endColumn": 46
+          },
+          "text": "Assert.That(invoice.Balance, Is.Zero)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.NaN)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Spread",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "NaN"
+          },
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 44
+          },
+          "text": "Assert.That(invoice.Spread, Is.NaN)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Empty)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 47
+          },
+          "text": "Assert.That(invoice.Credits, Is.Empty)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Counts",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Has.Count.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 60,
+            "column": 9,
+            "endLine": 60,
+            "endColumn": 57
+          },
+          "text": "Assert.That(invoice.Lines, Has.Count.EqualTo(2))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Length.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 61,
+            "column": 9,
+            "endLine": 61,
+            "endColumn": 57
+          },
+          "text": "Assert.That(invoice.Skus, Has.Length.EqualTo(2))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Exactly.Items)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 57
+          },
+          "text": "Assert.That(invoice.Lines, Has.Exactly(2).Items)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "2",
+            "literal": true
+          },
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 56
+          },
+          "text": "Assert.That(invoice.Lines.Count, Is.EqualTo(2))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Count.Zero)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "expected": {
+            "fingerprint": "0",
+            "literal": true
+          },
+          "span": {
+            "line": 64,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 53
+          },
+          "text": "Assert.That(invoice.Credits, Has.Count.Zero)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Conditions",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.True)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsPaid",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 45
+          },
+          "text": "Assert.That(invoice.IsPaid, Is.True)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.False)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsOverdue",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "false",
+            "literal": true
+          },
+          "span": {
+            "line": 72,
+            "column": 9,
+            "endLine": 72,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.IsOverdue, Is.False)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.True)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 10
+            }
+          ],
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 50
+          },
+          "text": "Assert.That(invoice.Total \u003E 10m, Is.True)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.True)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsSent",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 51
+          },
+          "text": "Assert.That(() =\u003E invoice.IsSent, Is.True)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Bounds",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 29.99
+            }
+          ],
+          "span": {
+            "line": 81,
+            "column": 9,
+            "endLine": 81,
+            "endColumn": 59
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThan(29.99m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.AtLeast)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 30
+            }
+          ],
+          "span": {
+            "line": 82,
+            "column": 9,
+            "endLine": 82,
+            "endColumn": 52
+          },
+          "text": "Assert.That(invoice.Total, Is.AtLeast(30m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThanOrEqualTo.And.LessThanOrEqualTo)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 30
+            },
+            {
+              "role": "upperBound",
+              "value": 30
+            }
+          ],
+          "span": {
+            "line": 83,
+            "column": 9,
+            "endLine": 83,
+            "endColumn": 92
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThanOrEqualTo(30m).And.LessThanOrEqualTo(30m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.LessThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 30.01
+            }
+          ],
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 56
+          },
+          "text": "Assert.That(invoice.Total, Is.LessThan(30.01m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.AtMost)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 30
+            }
+          ],
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 51
+          },
+          "text": "Assert.That(invoice.Total, Is.AtMost(30m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.InRange)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 29.99
+            },
+            {
+              "role": "upperBound",
+              "value": 30.01
+            }
+          ],
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice.Total, Is.InRange(29.99m, 30.01m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Positive)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Total, Is.Positive)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Negative)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Refund",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 88,
+            "column": 9,
+            "endLine": 88,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.Refund, Is.Negative)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Partial",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Does.Contain)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 95,
+            "column": 9,
+            "endLine": 95,
+            "endColumn": 58
+          },
+          "text": "Assert.That(invoice.Skus, Does.Contain(\u0022Widget\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Contains.Item)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 96,
+            "column": 9,
+            "endLine": 96,
+            "endColumn": 59
+          },
+          "text": "Assert.That(invoice.Skus, Contains.Item(\u0022Widget\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Contains.Substring)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u00220042\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 97,
+            "column": 9,
+            "endLine": 97,
+            "endColumn": 67
+          },
+          "text": "Assert.That(invoice.Reference, Contains.Substring(\u00220042\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Member)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Widget\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 98,
+            "column": 9,
+            "endLine": 98,
+            "endColumn": 56
+          },
+          "text": "Assert.That(invoice.Skus, Has.Member(\u0022Widget\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Does.StartWith.And.EndWith)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 99,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 81
+          },
+          "text": "Assert.That(invoice.Reference, Does.StartWith(\u0022INV-\u0022).And.EndWith(\u002242\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Does.Match)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022^INV-[0-9]{4}$\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 69
+          },
+          "text": "Assert.That(invoice.Reference, Does.Match(\u0022^INV-[0-9]{4}$\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.IgnoreCase)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022acme corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 101,
+            "column": 9,
+            "endLine": 101,
+            "endColumn": 74
+          },
+          "text": "Assert.That(invoice.Customer, Is.EqualTo(\u0022acme corp\u0022).IgnoreCase)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.IgnoreWhiteSpace)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022Paidinfull\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 102,
+            "column": 9,
+            "endLine": 102,
+            "endColumn": 78
+          },
+          "text": "Assert.That(invoice.Notes, Is.EqualTo(\u0022Paidinfull\u0022).IgnoreWhiteSpace)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Collections",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.SubsetOf)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Catalog . Skus"
+          },
+          "span": {
+            "line": 109,
+            "column": 9,
+            "endLine": 109,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Skus, Is.SubsetOf(Catalog.Skus))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.SupersetOf)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Widget\u0022 }"
+          },
+          "span": {
+            "line": 110,
+            "column": 9,
+            "endLine": 110,
+            "endColumn": 69
+          },
+          "text": "Assert.That(invoice.Skus, Is.SupersetOf(new[] { \u0022Widget\u0022 }))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Ordered)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 111,
+            "endColumn": 47
+          },
+          "text": "Assert.That(invoice.Lines, Is.Ordered)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Unique)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 112,
+            "column": 9,
+            "endLine": 112,
+            "endColumn": 45
+          },
+          "text": "Assert.That(invoice.Skus, Is.Unique)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.All.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Prices",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 113,
+            "column": 9,
+            "endLine": 113,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Prices, Has.All.GreaterThan(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.All.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 114,
+            "column": 9,
+            "endLine": 114,
+            "endColumn": 53
+          },
+          "text": "Assert.That(invoice.Lines, Has.All.Not.Null)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Some.EqualTo)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Prices",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 115,
+            "column": 9,
+            "endLine": 115,
+            "endColumn": 62
+          },
+          "text": "Assert.That(invoice.Prices, Has.Some.EqualTo(10.00m))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Types",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.TypeOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 122,
+            "column": 9,
+            "endLine": 122,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice, Is.TypeOf\u003CPaidInvoice\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.TypeOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 123,
+            "column": 9,
+            "endLine": 123,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice, Is.TypeOf(typeof(PaidInvoice)))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.InstanceOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 124,
+            "column": 9,
+            "endLine": 124,
+            "endColumn": 59
+          },
+          "text": "Assert.That(invoice, Is.InstanceOf\u003CPaidInvoice\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.AssignableFrom)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "PaidInvoice"
+          },
+          "span": {
+            "line": 125,
+            "column": 9,
+            "endLine": 125,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice, Is.AssignableFrom\u003CPaidInvoice\u003E())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Throwing",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Throws.TypeOf)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 132,
+            "column": 9,
+            "endLine": 132,
+            "endColumn": 87
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.TypeOf\u003CInvalidOperationException\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.TypeOf)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 133,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 126
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.TypeOf\u003CInvalidOperationException\u003E().With.Message.EqualTo(\u0022Nothing to pay\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(With.Message.EqualTo)",
+          "level": "exact",
+          "expected": {
+            "fingerprint": "\u0022Nothing to pay\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 133,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 126
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.TypeOf\u003CInvalidOperationException\u003E().With.Message.EqualTo(\u0022Nothing to pay\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.InstanceOf)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "ArgumentException"
+          },
+          "span": {
+            "line": 134,
+            "column": 9,
+            "endLine": 134,
+            "endColumn": 129
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(-1m), Throws.InstanceOf\u003CArgumentException\u003E().With.Property(\u0022ParamName\u0022).EqualTo(\u0022amount\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(With.Property.EqualTo)",
+          "level": "exact",
+          "expected": {
+            "fingerprint": "\u0022amount\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 134,
+            "column": 9,
+            "endLine": 134,
+            "endColumn": 129
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(-1m), Throws.InstanceOf\u003CArgumentException\u003E().With.Property(\u0022ParamName\u0022).EqualTo(\u0022amount\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.ArgumentException)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "ArgumentException"
+          },
+          "span": {
+            "line": 135,
+            "column": 9,
+            "endLine": 135,
+            "endColumn": 70
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(-1m), Throws.ArgumentException)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.ArgumentNullException)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Assign(null)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "ArgumentNullException"
+          },
+          "span": {
+            "line": 136,
+            "column": 9,
+            "endLine": 136,
+            "endColumn": 78
+          },
+          "text": "Assert.That(() =\u003E invoice.Assign(null), Throws.ArgumentNullException)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.InvalidOperationException)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 137,
+            "column": 9,
+            "endLine": 137,
+            "endColumn": 77
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.InvalidOperationException)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.TargetInvocationException)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Reflect()",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "TargetInvocationException"
+          },
+          "span": {
+            "line": 138,
+            "column": 9,
+            "endLine": 138,
+            "endColumn": 79
+          },
+          "text": "Assert.That(() =\u003E invoice.Reflect(), Throws.TargetInvocationException)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.TypeOf)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "InvalidOperationException"
+          },
+          "span": {
+            "line": 140,
+            "column": 9,
+            "endLine": 140,
+            "endColumn": 75
+          },
+          "text": "Assert.That(act, Throws.TypeOf(typeof(InvalidOperationException)))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Combined",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThan\u0026Is.LessThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            },
+            {
+              "role": "upperBound",
+              "value": 100
+            }
+          ],
+          "span": {
+            "line": 147,
+            "column": 9,
+            "endLine": 147,
+            "endColumn": 75
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThan(0m) \u0026 Is.LessThan(100m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Count.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 1
+            }
+          ],
+          "span": {
+            "line": 148,
+            "column": 9,
+            "endLine": 148,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Lines, Has.Count.GreaterThan(1))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Status",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Status . Open"
+          },
+          "span": {
+            "line": 149,
+            "column": 9,
+            "endLine": 149,
+            "endColumn": 72
+          },
+          "text": "Assert.That(invoice.Status, Is.EqualTo(Status.Open).After(500))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.PropertyOfActual",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Has.Property.EqualTo)",
+          "level": "exact",
+          "expected": {
+            "fingerprint": "30",
+            "literal": true
+          },
+          "span": {
+            "line": 156,
+            "column": 9,
+            "endLine": 156,
+            "endColumn": 68
+          },
+          "text": "Assert.That(invoice, Has.Property(\u0022Total\u0022).EqualTo(30.00m))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Unrecognized",
+      "assertions": [
+        {
+          "span": {
+            "line": 163,
+            "column": 9,
+            "endLine": 163,
+            "endColumn": 64
+          },
+          "text": "Assert.That(invoice.Total, new EqualConstraint(30.00m))"
+        },
+        {
+          "span": {
+            "line": 164,
+            "column": 9,
+            "endLine": 164,
+            "endColumn": 58
+          },
+          "text": "Assert.That(invoice.Lines, Is.Ordered.Descending)"
+        },
+        {
+          "span": {
+            "line": 165,
+            "column": 9,
+            "endLine": 165,
+            "endColumn": 56
+          },
+          "text": "Assert.That(invoice.Lines, Has.No.Member(null))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.TotalExact",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Not.EqualTo)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice.Total, Is.Not.EqualTo(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 72
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThan(0m), \u0022three widgets\u0022)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.RateWithin",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.Within)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "tolerance",
+              "value": 0.01
+            }
+          ],
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 65
+          },
+          "text": "Assert.That(rate.Value, Is.EqualTo(1.0825).Within(0.01))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.Within)",
+          "level": "bounded",
+          "subject": {
+            "root": "rate.Value",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "1.0825",
+            "literal": true
+          },
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 70
+          },
+          "text": "Assert.That(rate.Value, Is.EqualTo(1.0825).Within(1).Percent)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.CustomerExact",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.EqualTo.IgnoreCase)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022acme corp\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 33,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 74
+          },
+          "text": "Assert.That(invoice.Customer, Is.EqualTo(\u0022acme corp\u0022).IgnoreCase)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Null.And.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 62
+          },
+          "text": "Assert.That(invoice.Notes, Is.Not.Null.And.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Skus, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Lines, Is.Not.Null)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.SameAndEquivalent",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Not.SameAs)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 43,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 59
+          },
+          "text": "Assert.That(invoice, Is.Not.SameAs(Invoice.Empty))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.SupersetOf)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "new [ ] { \u0022Widget\u0022 }"
+          },
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 69
+          },
+          "text": "Assert.That(invoice.Skus, Is.SupersetOf(new[] { \u0022Widget\u0022 }))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.NullZeroNaNEmpty",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Null.Or.EqualTo)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Discount",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 51,
+            "column": 9,
+            "endLine": 51,
+            "endColumn": 73
+          },
+          "text": "Assert.That(invoice.Discount, Is.Null.Or.EqualTo(Discount.None))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.AtMost)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Balance",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 52
+          },
+          "text": "Assert.That(invoice.Balance, Is.AtMost(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.NaN)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.Spread",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "NaN"
+          },
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 44
+          },
+          "text": "Assert.That(invoice.Spread, Is.NaN)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Count.LessThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 2
+            }
+          ],
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 60
+          },
+          "text": "Assert.That(invoice.Credits, Has.Count.LessThan(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Counts",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Has.Count.GreaterThan)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 61,
+            "column": 9,
+            "endLine": 61,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Lines, Has.Count.GreaterThan(0))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Length.AtLeast)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 57
+          },
+          "text": "Assert.That(invoice.Skus, Has.Length.AtLeast(1))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.Lines, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Positive)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 64,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 54
+          },
+          "text": "Assert.That(invoice.Lines.Count, Is.Positive)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Count.AtLeast)",
+          "level": "trivial",
+          "subject": {
+            "root": "invoice.Credits",
+            "aspect": "count"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 65,
+            "column": 9,
+            "endLine": 65,
+            "endColumn": 59
+          },
+          "text": "Assert.That(invoice.Credits, Has.Count.AtLeast(0))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Conditions",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.True)",
+          "level": "bounded",
+          "span": {
+            "line": 72,
+            "column": 9,
+            "endLine": 72,
+            "endColumn": 65
+          },
+          "text": "Assert.That(invoice.IsPaid || invoice.IsWaived, Is.True)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.True)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsOverdue",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "false",
+            "literal": true
+          },
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 52
+          },
+          "text": "Assert.That(invoice.IsOverdue, Is.Not.True)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.True)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.Total \u003E 0m, Is.True)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.False)",
+          "level": "exact",
+          "subject": {
+            "root": "invoice.IsSent",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "true",
+            "literal": true
+          },
+          "span": {
+            "line": 75,
+            "column": 9,
+            "endLine": 75,
+            "endColumn": 56
+          },
+          "text": "Assert.That(() =\u003E invoice.IsSent, Is.Not.False)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Bounds",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 82,
+            "column": 9,
+            "endLine": 82,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThan(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.AtLeast)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 83,
+            "column": 9,
+            "endLine": 83,
+            "endColumn": 51
+          },
+          "text": "Assert.That(invoice.Total, Is.AtLeast(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThanOrEqualTo.And.LessThanOrEqualTo)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            },
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 93
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThanOrEqualTo(0m).And.LessThanOrEqualTo(1000m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.LessThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice.Total, Is.LessThan(1000m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.GreaterThan)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 62
+          },
+          "text": "Assert.That(invoice.Total, Is.Not.GreaterThan(1000m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.InRange)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            },
+            {
+              "role": "upperBound",
+              "value": 1000
+            }
+          ],
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 58
+          },
+          "text": "Assert.That(invoice.Total, Is.InRange(0m, 1000m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Positive)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 88,
+            "column": 9,
+            "endLine": 88,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Total, Is.Positive)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Positive)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Refund",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 89,
+            "column": 9,
+            "endLine": 89,
+            "endColumn": 53
+          },
+          "text": "Assert.That(invoice.Refund, Is.Not.Positive)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Partial",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Does.Not.Contain)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 96,
+            "column": 9,
+            "endLine": 96,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Skus, Does.Not.Contain(\u0022Gizmo\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 97,
+            "column": 9,
+            "endLine": 97,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Skus, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 98,
+            "column": 9,
+            "endLine": 98,
+            "endColumn": 53
+          },
+          "text": "Assert.That(invoice.Reference, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Member|Has.Member)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 99,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 79
+          },
+          "text": "Assert.That(invoice.Skus, Has.Member(\u0022Widget\u0022) | Has.Member(\u0022Gadget\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Does.StartWith)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022INV-\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice.Reference, Does.StartWith(\u0022INV-\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Does.Not.Match)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reference",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 101,
+            "column": 9,
+            "endLine": 101,
+            "endColumn": 63
+          },
+          "text": "Assert.That(invoice.Reference, Does.Not.Match(\u0022^TMP\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Does.Contain.IgnoreCase)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Customer",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "\u0022acme\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 102,
+            "column": 9,
+            "endLine": 102,
+            "endColumn": 71
+          },
+          "text": "Assert.That(invoice.Customer, Does.Contain(\u0022acme\u0022).IgnoreCase)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Notes",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 103,
+            "column": 9,
+            "endLine": 103,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.Notes, Is.Not.Empty)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Collections",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 110,
+            "column": 9,
+            "endLine": 110,
+            "endColumn": 48
+          },
+          "text": "Assert.That(invoice.Skus, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 111,
+            "endColumn": 47
+          },
+          "text": "Assert.That(invoice.Skus, Is.Not.Null)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Empty)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 112,
+            "column": 9,
+            "endLine": 112,
+            "endColumn": 49
+          },
+          "text": "Assert.That(invoice.Lines, Is.Not.Empty)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Skus",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 113,
+            "column": 9,
+            "endLine": 113,
+            "endColumn": 47
+          },
+          "text": "Assert.That(invoice.Skus, Is.Not.Null)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Some.GreaterThan)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Prices",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 114,
+            "column": 9,
+            "endLine": 114,
+            "endColumn": 62
+          },
+          "text": "Assert.That(invoice.Prices, Has.Some.GreaterThan(0m))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.All.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 115,
+            "column": 9,
+            "endLine": 115,
+            "endColumn": 53
+          },
+          "text": "Assert.That(invoice.Lines, Has.All.Not.Null)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Some.Not.Zero)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Prices",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 116,
+            "column": 9,
+            "endLine": 116,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice.Prices, Has.Some.Not.Zero)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Types",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.Not.TypeOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 123,
+            "column": 9,
+            "endLine": 123,
+            "endColumn": 60
+          },
+          "text": "Assert.That(invoice, Is.Not.TypeOf\u003CDraftInvoice\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.InstanceOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Invoice"
+          },
+          "span": {
+            "line": 124,
+            "column": 9,
+            "endLine": 124,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice, Is.InstanceOf(typeof(Invoice)))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.InstanceOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "expected": {
+            "fingerprint": "Invoice"
+          },
+          "span": {
+            "line": 125,
+            "column": 9,
+            "endLine": 125,
+            "endColumn": 55
+          },
+          "text": "Assert.That(invoice, Is.InstanceOf\u003CInvoice\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.Null)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 126,
+            "column": 9,
+            "endLine": 126,
+            "endColumn": 42
+          },
+          "text": "Assert.That(invoice, Is.Not.Null)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Throwing",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Throws.Exception)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 133,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 61
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.Exception)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.Exception)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 134,
+            "column": 9,
+            "endLine": 134,
+            "endColumn": 89
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.Exception.With.Message.Contain(\u0022pay\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(With.Message.Contain)",
+          "level": "bounded",
+          "expected": {
+            "fingerprint": "\u0022pay\u0022",
+            "literal": true
+          },
+          "span": {
+            "line": 134,
+            "column": 9,
+            "endLine": 134,
+            "endColumn": 89
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(0m), Throws.Exception.With.Message.Contain(\u0022pay\u0022))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.InstanceOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 135,
+            "column": 9,
+            "endLine": 135,
+            "endColumn": 76
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(-1m), Throws.InstanceOf\u003CException\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.Exception)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(-1m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 136,
+            "column": 9,
+            "endLine": 136,
+            "endColumn": 62
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(-1m), Throws.Exception)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.TypeOf)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Assign(null)",
+            "aspect": "throws"
+          },
+          "expected": {
+            "fingerprint": "Exception"
+          },
+          "span": {
+            "line": 137,
+            "column": 9,
+            "endLine": 137,
+            "endColumn": 76
+          },
+          "text": "Assert.That(() =\u003E invoice.Assign(null), Throws.TypeOf\u003CException\u003E())"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.Nothing)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(30m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 138,
+            "column": 9,
+            "endLine": 138,
+            "endColumn": 60
+          },
+          "text": "Assert.That(() =\u003E invoice.Pay(30m), Throws.Nothing)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.Exception)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Reflect()",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 139,
+            "column": 9,
+            "endLine": 139,
+            "endColumn": 63
+          },
+          "text": "Assert.That(() =\u003E invoice.Reflect(), Throws.Exception)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Throws.Exception)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Pay(0m)",
+            "aspect": "throws"
+          },
+          "span": {
+            "line": 141,
+            "column": 9,
+            "endLine": 141,
+            "endColumn": 43
+          },
+          "text": "Assert.That(act, Throws.Exception)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Combined",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Is.GreaterThan|Is.Zero)",
+          "level": "bounded",
+          "subject": {
+            "root": "invoice.Total",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 148,
+            "column": 9,
+            "endLine": 148,
+            "endColumn": 65
+          },
+          "text": "Assert.That(invoice.Total, Is.GreaterThan(0m) | Is.Zero)"
+        },
+        {
+          "matcher": "nunit:Assert.That(Has.Count.GreaterThan)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Lines",
+            "aspect": "count"
+          },
+          "span": {
+            "line": 149,
+            "column": 9,
+            "endLine": 149,
+            "endColumn": 61
+          },
+          "text": "Assert.That(invoice.Lines, Has.Count.GreaterThan(0))"
+        },
+        {
+          "matcher": "nunit:Assert.That(Is.Not.EqualTo)",
+          "level": "shape",
+          "subject": {
+            "root": "invoice.Status",
+            "aspect": "value"
+          },
+          "span": {
+            "line": 150,
+            "column": 9,
+            "endLine": 150,
+            "endColumn": 76
+          },
+          "text": "Assert.That(invoice.Status, Is.Not.EqualTo(Status.Void).After(500))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.PropertyOfActual",
+      "assertions": [
+        {
+          "matcher": "nunit:Assert.That(Has.Property.GreaterThan)",
+          "level": "bounded",
+          "parameters": [
+            {
+              "role": "lowerBound",
+              "value": 0
+            }
+          ],
+          "span": {
+            "line": 157,
+            "column": 9,
+            "endLine": 157,
+            "endColumn": 68
+          },
+          "text": "Assert.That(invoice, Has.Property(\u0022Total\u0022).GreaterThan(0m))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.InvoiceConstraintTests.Unrecognized",
+      "assertions": [
+        {
+          "span": {
+            "line": 165,
+            "column": 9,
+            "endLine": 165,
+            "endColumn": 45
+          },
+          "text": "Assert.That(invoice.Total, positive)"
+        },
+        {
+          "span": {
+            "line": 166,
+            "column": 9,
+            "endLine": 166,
+            "endColumn": 58
+          },
+          "text": "Assert.That(invoice.Lines, Is.Ordered.Descending)"
+        },
+        {
+          "span": {
+            "line": 167,
+            "column": 9,
+            "endLine": 167,
+            "endColumn": 56
+          },
+          "text": "Assert.That(invoice.Lines, Has.No.Member(null))"
+        }
+      ]
+    }
+  ]
+}

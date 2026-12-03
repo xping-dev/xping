@@ -22,8 +22,10 @@ internal static class AssertionTables
 
     private static readonly HashSet<string> RowFields = new(StringComparer.Ordinal)
     {
-        "member", "qualifier", "typeArgs", "params", "aspect", "level", "expected", "lambdaCalls", "kind", "perElement",
+        "member", "qualifier", "typeArgs", "params", "aspect", "level", "expected", "implied", "lambdaCalls", "kind", "perElement",
     };
+
+    private static readonly HashSet<string> ImpliedFields = new(StringComparer.Ordinal) { "role", "value", "strict" };
 
     private static readonly HashSet<string> ParameterFields = new(StringComparer.Ordinal)
     {
@@ -32,7 +34,7 @@ internal static class AssertionTables
 
     private static readonly HashSet<string> WhenFields = new(StringComparer.Ordinal) { "framework", "always", "using" };
 
-    private static readonly HashSet<string> EntryPointKinds = new(StringComparer.Ordinal) { "static", "chain", "prefix", "verification" };
+    private static readonly HashSet<string> EntryPointKinds = new(StringComparer.Ordinal) { "static", "chain", "prefix", "verification", "attribute" };
 
     private static readonly Lazy<IReadOnlyList<AssertionTable>> Embedded = new(LoadEmbedded);
 
@@ -75,6 +77,7 @@ internal static class AssertionTables
 
         TableWhen when = When(root, library);
         HashSet<string> statics = new(StringComparer.Ordinal);
+        HashSet<string> attributes = new(StringComparer.Ordinal);
         foreach (JsonElement entry in Array(root, "entryPoints", library))
         {
             if (entry.ValueKind != JsonValueKind.Object)
@@ -88,6 +91,8 @@ internal static class AssertionTables
                 // TODO(spec): Spec 013 §20 phases 3–4 — chain, prefix and verification entry points.
                 if (string.Equals(property.Name, "static", StringComparison.Ordinal))
                     statics.Add(name);
+                else if (string.Equals(property.Name, "attribute", StringComparison.Ordinal))
+                    attributes.Add(name);
             }
         }
 
@@ -95,20 +100,23 @@ internal static class AssertionTables
             OptionalArray(root, "exceptions", library).Select(e => StringValue(e, library, "exceptions")),
             StringComparer.Ordinal);
 
-        List<AssertionRow> rows = [.. Array(root, "rows", library).Select(r => Row(r, library))];
+        List<AssertionRow> rows = [.. Array(root, "rows", library).Select(r => Row(r, library, owner: null))];
 
-        // TODO(spec): Spec 013 §20 phases 2 and 4 — read the constraints and times sub-tables.
-        foreach (JsonElement row in OptionalArray(root, "constraints", library).Concat(OptionalArray(root, "times", library)))
-            Row(row, library);
+        // TODO(spec): Spec 013 §20 phase 4 — read the times sub-table.
+        foreach (JsonElement row in OptionalArray(root, "times", library))
+            Row(row, library, owner: null);
 
         Validate(library, rows);
+        Dictionary<string, AssertionRow> constraints = Constraints(root, library, rows);
 
         return new AssertionTable
         {
             Library = library,
             When = when,
             StaticEntryPoints = statics,
+            AttributeEntryPoints = attributes,
             Exceptions = exceptions,
+            Constraints = constraints,
             Rows = rows,
             ByMember = rows
                 .GroupBy(r => r.Member, StringComparer.Ordinal)
@@ -129,7 +137,7 @@ internal static class AssertionTables
         {
             if (!libraries.Add(table.Library))
                 throw Invalid(table.Library, "two tables have this library");
-            foreach (AssertionRow row in table.Rows)
+            foreach (AssertionRow row in table.AllRows)
             {
                 if (!ids.Add(row.MatcherId))
                     throw Invalid(table.Library, $"matcher ID '{row.MatcherId}' is used twice");
@@ -180,7 +188,58 @@ internal static class AssertionTables
         return new TableWhen(framework, always, @using);
     }
 
-    private static AssertionRow Row(JsonElement row, string library)
+    // §6.3: the constraints sub-table. Its rows are read by the one member whose rows take a
+    // constraint (Assert.That), which makes their matcher IDs (nunit:Assert.That(Is.EqualTo)).
+    private static Dictionary<string, AssertionRow> Constraints(JsonElement root, string library, List<AssertionRow> rows)
+    {
+        List<JsonElement> elements = OptionalArray(root, "constraints", library);
+        Dictionary<string, AssertionRow> constraints = new(StringComparer.Ordinal);
+        if (elements.Count == 0)
+            return constraints;
+
+        List<string> owners = [.. rows
+            .Where(r => r.Parameters.Any(p => p.Role == ParameterRoleKind.Constraint))
+            .Select(r => r.Member)
+            .Distinct(StringComparer.Ordinal)];
+        if (owners.Count != 1)
+            throw Invalid(library, "a constraints sub-table needs exactly one member whose rows take a constraint");
+
+        foreach (JsonElement element in elements)
+        {
+            AssertionRow row = Row(element, library, owners[0]);
+            string id = row.MatcherId;
+            if (row.Qualifier is not null)
+                throw Invalid(library, $"constraint {id} has a qualifier: its path is its ID");
+            if (!constraints.TryAdd(row.Member, row))
+                throw Invalid(library, $"two constraints have path '{row.Member}'");
+            if (row.Kind != RowKind.Assertion)
+                throw Invalid(library, $"constraint {id} is not an assertion");
+            if (row.Level == AssertionLevel.Trivial)
+                throw Invalid(library, $"{id} is trivial: that comes from the subject (§7.3)");
+            if (row.Parameters.Any(p => p.Role is ParameterRoleKind.Subject or ParameterRoleKind.Condition or ParameterRoleKind.Throws
+                or ParameterRoleKind.Calls or ParameterRoleKind.Body or ParameterRoleKind.Constraint or ParameterRoleKind.Times))
+            {
+                throw Invalid(library, $"constraint {id} has a subject, condition, throws, calls, body, constraint or times parameter: actual is its subject");
+            }
+
+            // A constraint without a level reads actual as a condition (§9), so it takes nothing else.
+            if (row.Level is null && (row.Parameters.Count > 0 || row.Expected is not null || row.Implied.Count > 0 || row.TypeArgs != RowTypeArgs.None))
+                throw Invalid(library, $"condition constraint {id} takes arguments or implies values");
+            if (row.TypeArgs == RowTypeArgs.Expected && (row.Parameters.Count > 0 || row.Expected is not null))
+                throw Invalid(library, $"{id} takes its expected value from a type argument and from a parameter");
+            foreach (RowParameter parameter in row.Parameters)
+            {
+                if (parameter.Optional || parameter.IsParams)
+                    throw Invalid(library, $"{id}.{parameter.Name} is optional or params: constraint arguments are bound by position");
+                if (parameter.Strict && parameter.Role is not (ParameterRoleKind.LowerBound or ParameterRoleKind.UpperBound))
+                    throw Invalid(library, $"{id}.{parameter.Name} is strict but not a bound");
+            }
+        }
+
+        return constraints;
+    }
+
+    private static AssertionRow Row(JsonElement row, string library, string? owner)
     {
         if (row.ValueKind != JsonValueKind.Object)
             throw Invalid(library, "a row is not an object");
@@ -191,12 +250,15 @@ internal static class AssertionTables
         string where = qualifier is null ? member : $"{member}({qualifier})";
 
         List<RowParameter> parameters = [.. Array(row, "params", library).Select(p => Parameter(p, library, where))];
+        List<ImpliedParameter> implied = [.. OptionalArray(row, "implied", library).Select(i => Implied(i, library, where))];
 
         return new AssertionRow
         {
             Library = library,
+            Owner = owner,
             Member = member,
             Qualifier = qualifier,
+            Implied = implied,
             TypeArgs = Enum<RowTypeArgs>(row, "typeArgs", library, where) ?? RowTypeArgs.None,
             Parameters = parameters,
             Aspect = Enum<SubjectAspect>(row, "aspect", library, where) ?? SubjectAspect.Value,
@@ -231,6 +293,26 @@ internal static class AssertionTables
             IsParams = parameter.TryGetProperty("params", out JsonElement p) && Bool(p, library, at + ".params"),
             Strict = parameter.TryGetProperty("strict", out JsonElement s) && Bool(s, library, at + ".strict"),
         };
+    }
+
+    // §5.2 implied: a numeric role with a value the call implies (Positive: lowerBound 0, strict).
+    private static ImpliedParameter Implied(JsonElement implied, string library, string where)
+    {
+        if (implied.ValueKind != JsonValueKind.Object)
+            throw Invalid(library, $"an implied parameter of {where} is not an object");
+        CheckFields(implied, ImpliedFields, library, $"an implied parameter of {where}");
+
+        ParameterRoleKind role = Enum<ParameterRoleKind>(implied, "role", library, where + ".implied")
+            ?? throw Invalid(library, $"an implied parameter of {where} has no role");
+        if (LevelRules.NumericRole(role) is null)
+            throw Invalid(library, $"an implied parameter of {where} has role {role}, not a numeric one");
+        if (!implied.TryGetProperty("value", out JsonElement value) || value.ValueKind != JsonValueKind.Number)
+            throw Invalid(library, $"an implied parameter of {where} has no numeric value");
+        bool strict = implied.TryGetProperty("strict", out JsonElement s) && Bool(s, library, where + ".implied.strict");
+        if (strict && role is not (ParameterRoleKind.LowerBound or ParameterRoleKind.UpperBound))
+            throw Invalid(library, $"an implied parameter of {where} is strict but not a bound");
+
+        return new ImpliedParameter(role, value.GetDouble(), strict);
     }
 
     // §5.5, one table at a time.

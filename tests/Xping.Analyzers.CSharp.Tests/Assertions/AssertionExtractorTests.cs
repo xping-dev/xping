@@ -24,6 +24,39 @@ public sealed class AssertionExtractorTests
         Assert.Equal(call.TrimEnd(';'), fact.Text);
     }
 
+    [Theory]
+    [InlineData("Assert.Frobnicate(1, cart.Total);")]
+    [InlineData("ClassicAssert.Frobnicate(1, cart.Total);")]
+    [InlineData("CollectionAssert.Frobnicate(cart.Items);")]
+    [InlineData("StringAssert.Frobnicate(\"a\", cart.Name);")]
+    [InlineData("FileAssert.Frobnicate(cart.File);")]
+    [InlineData("DirectoryAssert.Frobnicate(cart.Folder);")]
+    [InlineData("Assume.Frobnicate(cart.Total);")]
+    [InlineData("Assert.IsInstanceOfType(cart, typeof(Cart));")]
+    public void AnUnknownNUnitMemberIsUnrecognizedNeverGuessed(string call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        AssertionFact fact = Assert.Single(Single(NUnit(call)).Assertions);
+
+        Assert.Null(fact.Matcher);
+        Assert.Null(fact.Level);
+        Assert.Equal(call.TrimEnd(';'), fact.Text);
+    }
+
+    [Theory]
+    [InlineData("Assert.Frobnicate(1, cart.Total);")]
+    [InlineData("CollectionAssert.Frobnicate(cart.Items);")]
+    [InlineData("StringAssert.Frobnicate(cart.Name, \"a\");")]
+    [InlineData("Assert.Zero(cart.Total);")]
+    public void AnUnknownMSTestMemberIsUnrecognizedNeverGuessed(string call)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        AssertionFact fact = Assert.Single(Single(MSTest(call)).Assertions);
+
+        Assert.Null(fact.Matcher);
+        Assert.Null(fact.Level);
+    }
+
     [Fact]
     public void TwoMatchingRowsMakeACallUnrecognized()
     {
@@ -31,6 +64,136 @@ public sealed class AssertionExtractorTests
 
         Assert.Null(fact.Matcher);
         Assert.Null(fact.Level);
+
+        // MSTest: a delta and a comparer both take a name of unknown type.
+        AssertionFact mstest = Assert.Single(Single(MSTest("Assert.AreEqual(1.0825, rate, digits);")).Assertions);
+        Assert.Null(mstest.Matcher);
+    }
+
+    [Theory]
+    [InlineData("Assert.AreEqual(1.08, rate, 0.01);", "mstest:Assert.AreEqual(tolerance)", "bounded")]
+    [InlineData("Assert.AreEqual(100L, count, 5L);", "mstest:Assert.AreEqual(tolerance)", "bounded")]
+    [InlineData("Assert.AreEqual(expected, cart, new CartComparer());", "mstest:Assert.AreEqual(comparer)", "exact")]
+    [InlineData("Assert.AreEqual(\"a\", name, \"names differ\");", "mstest:Assert.AreEqual", "exact")]
+    [InlineData("Assert.AreEqual(\"a\", name, true);", "mstest:Assert.AreEqual(ignoreCase)", "bounded")]
+    [InlineData("Assert.AreEqual(\"a\", name, false);", "mstest:Assert.AreEqual(caseSensitive)", "exact")]
+    [InlineData("Assert.AreEqual(\"a\", name, true, CultureInfo.InvariantCulture);", "mstest:Assert.AreEqual(ignoreCaseCulture)", "bounded")]
+    public void MSTestOverloadsAreToldApartByArgumentClass(string call, string matcher, string level)
+    {
+        AssertionFact fact = Assert.Single(Single(MSTest(call)).Assertions);
+
+        Assert.Equal(matcher, fact.Matcher);
+        Assert.Equal(Level(level), fact.Level);
+    }
+
+    [Theory]
+    [InlineData("[ExpectedException(typeof(InvalidOperationException))]", "exact", "InvalidOperationException")]
+    [InlineData("[ExpectedException(typeof(InvalidOperationException), \"no throw\")]", "exact", "InvalidOperationException")]
+    [InlineData("[ExpectedException(typeof(ArgumentException), AllowDerivedTypes = true)]", "exact", "ArgumentException")]
+    [InlineData("[ExpectedExceptionAttribute(typeof(Exception))]", "shape", "Exception")]
+    [InlineData("[ExpectedException(typeof(System.Exception))]", "shape", "System . Exception")]
+    public void ExpectedExceptionIsAThrowsAssertionWithoutASubject(string attribute, string level, string type)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        AssertionFact fact = Assert.Single(Single(MSTest("sut.Pay(cart);", attribute)).Assertions);
+
+        Assert.Equal("mstest:ExpectedException", fact.Matcher);
+        Assert.Equal(Level(level), fact.Level);
+        Assert.Null(fact.Subject);
+        Assert.Equal(type, fact.Expected?.Fingerprint);
+        Assert.Equal(attribute.Trim('[', ']'), fact.Text);
+        Assert.Null(fact.Site);
+    }
+
+    [Fact]
+    public void ExpectedExceptionIsReadOnlyInAnMSTestTest()
+    {
+        string nunit = """
+            using NUnit.Framework;
+
+            public class CartTests
+            {
+                [Test]
+                [ExpectedException(typeof(InvalidOperationException))]
+                public void Pays() => sut.Pay(cart);
+            }
+            """;
+
+        Assert.Empty(Single(nunit).Assertions);
+        Assert.Null(Assert.Single(Single(MSTest("sut.Pay(cart);", "[ExpectedException(\"InvalidOperationException\")]")).Assertions).Matcher);
+    }
+
+    [Theory]
+    [InlineData("Assert.Pass();")]
+    [InlineData("Assert.Ignore(\"later\");")]
+    [InlineData("Assert.Inconclusive(\"later\");")]
+    [InlineData("Assert.Warn(\"soft\");")]
+    [InlineData("Assume.That(cart.IsOpen, Is.True);")]
+    [InlineData("Assume.That(cart.IsOpen);")]
+    [InlineData("using (Assert.EnterMultipleScope()) { }")]
+    public void NUnitSkipsAndWarningsAreNotAssertions(string body) =>
+        Assert.Empty(Single(NUnit(body)).Assertions);
+
+    [Fact]
+    public void NUnitMultipleIsAContainer()
+    {
+        ExtractedAssertions extracted = Single(NUnit(
+            "Assert.Multiple(() => { Assert.AreEqual(3, cart.Count); ClassicAssert.IsNotNull(cart.Owner); });"));
+
+        Assert.Equal(["nunit:Assert.AreEqual", "nunit:ClassicAssert.IsNotNull"], extracted.Assertions.Select(a => a.Matcher));
+        Assert.Contains("nunit:Assert.Multiple", extracted.UsedMatchers);
+    }
+
+    [Theory]
+    [InlineData("catch (AssertionException) { }", true)]
+    [InlineData("catch (ResultStateException) { }", true)]
+    [InlineData("catch (AssertFailedException) { }", false)]
+    public void NUnitAssertionExceptionsSwallow(string clause, bool swallowed)
+    {
+        AssertionFact fact = Assert.Single(Single(NUnit($"try {{ Assert.That(cart.Total, Is.EqualTo(3)); }} {clause}")).Assertions);
+
+        Assert.Equal(swallowed, fact.Site?.Swallowed ?? false);
+    }
+
+    [Theory]
+    [InlineData("catch (AssertFailedException) { }", true)]
+    [InlineData("catch (UnitTestAssertException) { }", true)]
+    [InlineData("catch (AssertionException) { }", false)]
+    public void MSTestAssertionExceptionsSwallow(string clause, bool swallowed)
+    {
+        AssertionFact fact = Assert.Single(Single(MSTest($"try {{ Assert.AreEqual(3, cart.Total); }} {clause}")).Assertions);
+
+        Assert.Equal(swallowed, fact.Site?.Swallowed ?? false);
+    }
+
+    [Theory]
+    [InlineData("Assert.Positive(cart.Total);", "nunit")]
+    [InlineData("Assert.That(cart.Total, Is.Positive);", "nunit")]
+    [InlineData("Assert.IsPositive(cart.Total);", "mstest")]
+    public void PositiveImpliesAStrictLowerBoundOfZero(string call, string framework)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        string source = framework == "nunit" ? NUnit(call) : MSTest(call);
+        AssertionFact fact = Assert.Single(Single(source).Assertions);
+
+        Assert.Equal(AssertionLevel.Bounded, fact.Level);
+        Assert.Equal([new NumericParameter { Role = ParameterRole.LowerBound, Value = 0 }], fact.Parameters);
+
+        // On a count, "more than zero" is not empty (§7.2 rule 3).
+        string count = call.Replace("cart.Total", "cart.Items.Count", StringComparison.Ordinal);
+        AssertionFact notEmpty = Assert.Single(Single(framework == "nunit" ? NUnit(count) : MSTest(count)).Assertions);
+        Assert.Equal(AssertionLevel.Shape, notEmpty.Level);
+        Assert.Empty(notEmpty.Parameters);
+    }
+
+    [Fact]
+    public void MSTestThatReadsTheLambdaAsACondition()
+    {
+        AssertionFact fact = Assert.Single(Single(MSTest("Assert.That(() => cart.Total > 5);")).Assertions);
+
+        Assert.Equal("mstest:Assert.That", fact.Matcher);
+        Assert.Equal(AssertionLevel.Bounded, fact.Level);
+        Assert.Equal("cart.Total", fact.Subject?.Root);
     }
 
     [Fact]

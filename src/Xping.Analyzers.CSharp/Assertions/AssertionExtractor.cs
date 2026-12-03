@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -54,8 +53,10 @@ internal sealed class AssertionExtractor
 
         Run run = new(this, framework);
         LocalScope scope = Scope(test);
+        Frame frame = new(test, scope, new AssertionScopes(scope), Depth: 0, CallSite: null, Caller: null, ViaHelper: null);
+        run.Attributes(test, frame);
         if (scope.Body is not null)
-            run.Walk(new Frame(test, scope, new AssertionScopes(scope), Depth: 0, CallSite: null, Caller: null, ViaHelper: null));
+            run.Walk(frame);
         return new ExtractedAssertions(run.Assertions, run.HelperCalls, run.Used);
     }
 
@@ -439,12 +440,7 @@ internal sealed class AssertionExtractor
                         break;
                     case RecognitionKind.Unrecognized:
                         owned.UnionWith(recognition.Owned);
-                        Assertions.Add(new AssertionFact
-                        {
-                            Site = Site(call, frame, NoCatchers),
-                            Span = SyntaxText.SpanOf(call.SyntaxTree, call.Span),
-                            Text = SyntaxText.FactText(call.SyntaxTree, call.Span),
-                        });
+                        Assertions.Add(Unrecognized(call, frame));
                         break;
                 }
             }
@@ -489,89 +485,80 @@ internal sealed class AssertionExtractor
                 ViaHelper: helper.Identifier.ValueText));
         }
 
-        private List<AssertionFact> Facts(InvocationExpressionSyntax call, AssertionTable table, RowMatch match, Frame frame)
+        // §4.1 for the test's attributes: MSTest's [ExpectedException(typeof(T))] (§6.4).
+        public void Attributes(MethodDeclarationSyntax test, Frame frame)
+        {
+            foreach (AttributeSyntax attribute in test.AttributeLists.SelectMany(l => l.Attributes))
+            {
+                string name = TestAttributes.NameOf(attribute.Name);
+                foreach (AssertionTable table in extractor._tables.Where(t => t.AttributeEntryPoints.Contains(name) && extractor.InPlay(t, framework)))
+                {
+                    // A property (AllowDerivedTypes = true) doesn't change what is expected.
+                    List<ArgumentSyntax> arguments = [.. (attribute.ArgumentList?.Arguments ?? default)
+                        .Where(a => a.NameEquals is null)
+                        .Select(a => SyntaxFactory.Argument(a.NameColon, default, a.Expression))];
+                    IReadOnlyList<RowMatch> matches = table.ByMember.TryGetValue(name, out IReadOnlyList<AssertionRow>? rows)
+                        ? RowMatcher.Match(rows, arguments, [])
+                        : [];
+
+                    if (matches is [{ } match])
+                    {
+                        Used.Add(match.Row.MatcherId);
+                        Assertions.AddRange(Facts(attribute, table, match, frame));
+                    }
+                    else
+                    {
+                        Assertions.Add(Unrecognized(attribute, frame));
+                    }
+                }
+            }
+        }
+
+        private List<AssertionFact> Facts(SyntaxNode node, AssertionTable table, RowMatch match, Frame frame)
         {
             AssertionRow row = match.Row;
             if (row.Kind == RowKind.NotAnAssertion || (row.Kind == RowKind.Container && row.Level is null))
                 return [];
 
             AssertionScopes scopes = frame.Scopes;
-            List<DraftFact> drafts;
+            List<(DraftFact Draft, string Matcher)> drafts;
             if (match.Argument(ParameterRoleKind.Condition) is { } condition)
             {
                 // A false-form row (Assert.False, IsFalse, BeFalse) reads its condition negated (§9).
+                // A lambda condition (MSTest's Assert.That(() => c)) is its body (§8.1).
                 bool negated = row.Member.EndsWith("False", StringComparison.Ordinal);
-                drafts = new ConditionReader(scopes).Read(scopes.Substitute(condition), negated);
+                if (SyntaxText.Strip(condition) is LambdaExpressionSyntax { ExpressionBody: { } body })
+                    condition = body;
+                drafts = [.. new ConditionReader(scopes).Read(scopes.Substitute(condition), negated).Select(d => (d, row.MatcherId))];
+            }
+            else if (match.Argument(ParameterRoleKind.Constraint) is { } constraint)
+            {
+                // §6.3: the facts come from the constraint, each with its own path in the matcher.
+                ConstraintReading? reading = match.Argument(ParameterRoleKind.Subject) is { } actual
+                    ? new ConstraintReader(table, scopes).Read(actual, constraint)
+                    : null;
+                if (reading is null)
+                    return [Unrecognized(node, frame)];
+                Used.UnionWith(reading.UsedRows);
+                drafts = [.. reading.Facts.Select(f => (f.Draft, $"{table.Library}:{row.Member}({f.Id})"))];
             }
             else
             {
-                drafts = [RowDraft(match, scopes)];
+                drafts = [(RowDrafts.Of(match, scopes), row.MatcherId)];
             }
 
-            AssertionSite? site = Site(call, frame, Catchers(table));
-            Span span = SyntaxText.SpanOf(call.SyntaxTree, call.Span);
-            string text = SyntaxText.FactText(call.SyntaxTree, call.Span);
-            return [.. drafts.Select(d => LevelRules.Apply(d, row.MatcherId, scopes, site, span, text))];
+            AssertionSite? site = Site(node, frame, Catchers(table));
+            Span span = SyntaxText.SpanOf(node.SyntaxTree, node.Span);
+            string text = SyntaxText.FactText(node.SyntaxTree, node.Span);
+            return [.. drafts.Select(d => LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text))];
         }
 
-        private static DraftFact RowDraft(RowMatch match, AssertionScopes scopes)
+        private AssertionFact Unrecognized(SyntaxNode node, Frame frame) => new()
         {
-            AssertionRow row = match.Row;
-            DraftFact draft = new() { Level = row.Level!.Value, Aspect = row.Aspect };
-
-            ExpressionSyntax? subject = match.Argument(ParameterRoleKind.Subject) is { } s ? scopes.Substitute(s) : null;
-            ExpressionSyntax? expected = match.Argument(ParameterRoleKind.Expected) is { } x ? scopes.Substitute(x) : null;
-
-            // §7.3: a constant subject with a non-constant expected value is the usual swap.
-            if (subject is not null && expected is not null
-                && ConstantValues.IsConstant(subject, scopes.ScopeOf)
-                && !ConstantValues.IsConstant(expected, scopes.ScopeOf))
-            {
-                (subject, expected) = (expected, subject);
-            }
-
-            if (match.Argument(ParameterRoleKind.Throws) is { } throws)
-            {
-                ExpressionSyntax code = scopes.Substitute(throws);
-                draft.SetRoot(AssertionScopes.IsUnmapped(code) ? null : SubjectNormalizer.ThrowingCode(code, scopes));
-            }
-            else
-            {
-                draft.SetSubject(subject, fold: row.Aspect == SubjectAspect.Value);
-            }
-
-            if (expected is not null)
-                draft.SetExpected(expected);
-            else if (match.TypeArgument is { } type)
-                draft.Expected = ExpectedValueReader.OfType(type);
-            else if (row.Expected is { } implied)
-                draft.Expected = ExpectedValueReader.OfSource(implied);
-            else if (row.Kind == RowKind.Container && row.Aspect == SubjectAspect.Count && row.WithRole(ParameterRoleKind.Body) is { } body)
-            {
-                // Assert.Collection: the count is the number of inspectors (§6.1).
-                int inspectors = match.Arguments.TryGetValue(body, out IReadOnlyList<ExpressionSyntax>? lambdas) ? lambdas.Count : 0;
-                draft.Expected = new ExpectedValue { Fingerprint = inspectors.ToString(CultureInfo.InvariantCulture), Literal = true };
-            }
-
-            draft.ExpectsExceptionType = row.Aspect == SubjectAspect.Throws
-                && (row.TypeArgs == RowTypeArgs.Expected || row.WithRole(ParameterRoleKind.Expected) is not null);
-
-            foreach (RowParameter parameter in row.Parameters)
-            {
-                if (LevelRules.NumericRole(parameter.Role) is not { } role
-                    || !match.Arguments.TryGetValue(parameter, out IReadOnlyList<ExpressionSyntax>? values)
-                    || values is not [{ } value])
-                {
-                    continue;
-                }
-
-                ExpressionSyntax substituted = scopes.Substitute(value);
-                if (!AssertionScopes.IsUnmapped(substituted) && ConstantValues.Number(substituted, scopes.ScopeOf) is { } number)
-                    draft.Parameters.Add(new DraftParameter(role, number, parameter.Strict));
-            }
-
-            return draft;
-        }
+            Site = Site(node, frame, NoCatchers),
+            Span = SyntaxText.SpanOf(node.SyntaxTree, node.Span),
+            Text = SyntaxText.FactText(node.SyntaxTree, node.Span),
+        };
 
         // §11.3: the exceptions a catch must name to catch the table's assertions. FluentAssertions
         // throws through the test framework, so the framework's count for it too.
@@ -587,11 +574,11 @@ internal sealed class AssertionExtractor
         }
 
         // §11: in a loop or swallowed where it is written, or where a helper holding it is called.
-        private AssertionSite? Site(InvocationExpressionSyntax call, Frame frame, IReadOnlySet<string> catchers)
+        private AssertionSite? Site(SyntaxNode assertion, Frame frame, IReadOnlySet<string> catchers)
         {
             bool inLoop = false;
             bool swallowed = false;
-            SyntaxNode node = call;
+            SyntaxNode node = assertion;
             for (Frame? f = frame; f is not null; node = f.CallSite!, f = f.Caller)
             {
                 inLoop |= InLoop(node, f);
