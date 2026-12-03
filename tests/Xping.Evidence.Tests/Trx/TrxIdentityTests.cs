@@ -70,10 +70,13 @@ public sealed class TrxIdentityTests
         Assert.Equal(("Acme.Shop.Tests.CartTests.PricedItem", "1,\"a\""), (xunitPriced.FullyQualifiedName, xunitPriced.CaseId));
     }
 
-    [Fact]
-    public async Task NUnitsCaseInTheMethodNameIsDropped()
+    [Theory]
+    [InlineData("vstest-nunit4/cart.trx")]
+    [InlineData("mtp-nunit4/retry-1.trx")]
+    public async Task NUnitsCaseInTheMethodNameIsDropped(string report)
     {
-        TestSession session = await TrxSamples.SessionAsync("vstest-nunit4/cart.trx");
+        // VSTest writes the case in TestMethod name, MTP the bare method: both read alike.
+        TestSession session = await TrxSamples.SessionAsync(report);
 
         TestIdentity priced = Assert.Single(TrxSamples.Named(session, "PricedItem(1,\"a\")")).Identity;
         Assert.Equal(("Acme.Shop.Tests.CartTests.PricedItem", "1,\"a\""), (priced.FullyQualifiedName, priced.CaseId));

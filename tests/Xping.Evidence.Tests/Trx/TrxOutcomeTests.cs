@@ -64,10 +64,12 @@ public sealed class TrxOutcomeTests
         Assert.Null(timeout.TimeoutBudget);
     }
 
-    [Fact]
-    public async Task AnMSTestTimeoutUnderVSTestIsFailed()
+    [Theory]
+    [InlineData("vstest-mstest4/cart.trx")]
+    [InlineData("mtp-mstest4/retry-1.trx")]
+    public async Task AnMSTestTimeoutIsFailedUnderBothHosts(string report)
     {
-        TestSession session = await TrxSamples.SessionAsync("vstest-mstest4/cart.trx");
+        TestSession session = await TrxSamples.SessionAsync(report);
 
         TestExecution takesTooLong = Assert.Single(TrxSamples.Named(session, "TakesTooLong"));
         Assert.Equal(TestOutcome.Failed, takesTooLong.Outcome);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 021 §9): RunInfo errors that only say tests failed: xUnit's per-test line and Microsoft.Testing.Platform's exit code 2. Complete. -->
+<TestRun id="2f1e0000-0000-4000-8000-000000000000" name="run-infos" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Results>
+    <UnitTestResult testId="2f1e0000-0000-4000-8000-000000000001" testName="TotalIsWrong" outcome="Failed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="TotalIsWrong" id="2f1e0000-0000-4000-8000-000000000001">
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.Tests/bin/Release/net8.0/Acme.Shop.Tests.dll" className="Acme.Shop.Tests.CartTests" name="TotalIsWrong" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Failed">
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Warning" timestamp="2026-11-30T09:15:00.0000000+00:00">
+        <Text>[xUnit.net 00:00:00.25]     Acme.Shop.Tests.CartTests.AppliesADiscount [SKIP]</Text>
+      </RunInfo>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-11-30T09:15:00.0000000+00:00">
+        <Text>[xUnit.net 00:00:00.27]     Acme.Shop.Tests.CartTests.TotalIsWrong [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-11-30T09:15:00.0000000+00:00">
+        <Text>Exit code indicates failure: '2'. Please refer to https://aka.ms/testingplatform/exitcodes</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

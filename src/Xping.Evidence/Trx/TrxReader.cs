@@ -151,7 +151,7 @@ internal static class TrxReader
                     if (string.Equals(reader.GetAttribute("outcome"), "Error", StringComparison.OrdinalIgnoreCase))
                     {
                         // The text is matched, never kept: it can name the machine (§9).
-                        document.HostCrashed |= !IsXunitFailureLine(ChildTexts(reader).GetValueOrDefault("Text"));
+                        document.HostCrashed |= !IsFailedTestsLine(ChildTexts(reader).GetValueOrDefault("Text"));
                         more = reader.Read();
                         continue;
                     }
@@ -336,13 +336,14 @@ internal static class TrxReader
     private static bool IsStopped(string? outcome) => outcome?.Trim().ToUpperInvariant()
         is "ABORTED" or "DISCONNECTED" or "PASSEDBUTRUNABORTED" or "INPROGRESS" or "PENDING";
 
-    // xUnit's VSTest adapter echoes each failed test as a RunInfo error
-    // ("[xUnit.net 00:00:00.27]     Acme.Shop.Tests.CartTests.TotalIsWrong [FAIL]"), which is no crash
-    // (§9). Anything else, its fatal errors included, is.
-    private static bool IsXunitFailureLine(string? text) =>
+    // Two RunInfo errors only say tests failed, which is no crash (§9): xUnit's VSTest adapter echoes
+    // each failed test ("[xUnit.net 00:00:00.27]     Acme.Shop.Tests.CartTests.TotalIsWrong [FAIL]"),
+    // and Microsoft.Testing.Platform gives its exit code 2, at least one test failed. Anything else,
+    // other exit codes and xUnit's fatal errors included, is.
+    private static bool IsFailedTestsLine(string? text) =>
         text is not null
-        && text.StartsWith("[xUnit.net ", StringComparison.Ordinal)
-        && text.TrimEnd().EndsWith(" [FAIL]", StringComparison.Ordinal);
+        && ((text.StartsWith("[xUnit.net ", StringComparison.Ordinal) && text.TrimEnd().EndsWith(" [FAIL]", StringComparison.Ordinal))
+            || text.StartsWith("Exit code indicates failure: '2'.", StringComparison.Ordinal));
 
     // The text of each direct child, by name. Read from a subtree reader, which leaves the outer
     // reader on the element's end tag, or on the element when it is empty.

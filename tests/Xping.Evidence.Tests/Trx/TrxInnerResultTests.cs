@@ -57,10 +57,12 @@ public sealed class TrxInnerResultTests
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.CaseIdUnsafe && d.Message.StartsWith("Acme.Shop.Tests.InnerTests.Twice:", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task VSTestWritesMSTestsFoldedRowsAsTopLevelResults()
+    [Theory]
+    [InlineData("vstest-mstest4/cart.trx")]
+    [InlineData("mtp-mstest4/retry-1.trx")]
+    public async Task MSTestsFoldedRowsAreTopLevelResults(string report)
     {
-        TestSession session = await TrxSamples.SessionAsync("vstest-mstest4/cart.trx");
+        TestSession session = await TrxSamples.SessionAsync(report);
 
         // One testId, three results, each its own case.
         Assert.Equal(
@@ -71,11 +73,26 @@ public sealed class TrxInnerResultTests
     [Theory]
     [InlineData("vstest-nunit4/cart.trx")]
     [InlineData("vstest-mstest4/cart.trx")]
-    public async Task VSTestKeepsOnlyARetriedTestsLastAttempt(string report)
+    [InlineData("mtp-nunit4/retry-1.trx")]
+    [InlineData("mtp-mstest4/retry-1.trx")]
+    public async Task AFrameworkRetryKeepsOnlyTheLastAttempt(string report)
     {
         TestSession session = await TrxSamples.SessionAsync(report);
 
         TestExecution retried = Assert.Single(TrxSamples.Named(session, "FailsOnceThenPasses"));
         Assert.Equal((TestOutcome.Passed, 1), (retried.Outcome, retried.Attempt.Number));
+    }
+
+    [Fact]
+    public async Task EachMTPRetryFileIsItsOwnSessionOfInitialAttempts()
+    {
+        // The retry extension reran FailsOnceThenPasses in a new process: one file per attempt,
+        // joined by nothing here (§10).
+        TestExecution first = Assert.Single(TrxSamples.Named(await TrxSamples.SessionAsync("mtp-xunit-v3/retry-1.trx"), "Acme.Shop.Tests.CartTests.FailsOnceThenPasses"));
+        TestExecution second = Assert.Single(TrxSamples.Named(await TrxSamples.SessionAsync("mtp-xunit-v3/retry-2.trx"), "Acme.Shop.Tests.CartTests.FailsOnceThenPasses"));
+
+        Assert.Equal((TestOutcome.Failed, 1, AttemptOrigin.Initial), (first.Outcome, first.Attempt.Number, first.Attempt.Origin));
+        Assert.Equal((TestOutcome.Passed, 1, AttemptOrigin.Initial), (second.Outcome, second.Attempt.Number, second.Attempt.Origin));
+        Assert.Equal(first.Identity.Key, second.Identity.Key);
     }
 }

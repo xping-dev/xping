@@ -93,13 +93,26 @@ public sealed class TrxTimeTests
     [InlineData("vstest-xunit-v3/crash.trx")]
     [InlineData("vstest-nunit4/crash.trx")]
     [InlineData("vstest-mstest4/crash.trx")]
-    public async Task ACrashedTestHostMakesItPartial(string report)
-    {
-        TestSession session = await TrxSamples.SessionAsync(report);
+    [InlineData("mtp-xunit-v3/crash.trx")]
+    [InlineData("mtp-nunit4/crash.trx")]
+    [InlineData("mtp-mstest4/crash.trx")]
+    public async Task ACrashedTestHostMakesItPartial(string report) =>
+        Assert.Equal(TestSessionState.Partial, (await TrxSamples.SessionAsync(report)).State);
 
-        Assert.Equal(TestSessionState.Partial, session.State);
-        Assert.Empty(session.Executions);
-    }
+    [Theory]
+    [InlineData("vstest-xunit-v2/crash.trx")]
+    [InlineData("vstest-xunit-v3/crash.trx")]
+    [InlineData("vstest-nunit4/crash.trx")]
+    [InlineData("vstest-mstest4/crash.trx")]
+    [InlineData("mtp-xunit-v3/crash.trx")]
+    public async Task ACrashCanLeaveNoResults(string report) =>
+        Assert.Empty((await TrxSamples.SessionAsync(report)).Executions);
+
+    [Theory]
+    [InlineData("mtp-nunit4/crash.trx", 7)]
+    [InlineData("mtp-mstest4/crash.trx", 12)]
+    public async Task MTPKeepsTheResultsWrittenBeforeACrash(string report, int executions) =>
+        Assert.Equal(executions, (await TrxSamples.SessionAsync(report)).Executions.Count);
 
     [Fact]
     public async Task AnAbortedResultMakesItPartial() =>
@@ -108,8 +121,16 @@ public sealed class TrxTimeTests
     [Theory]
     [InlineData("vstest-xunit-v2/cart.trx")]
     [InlineData("vstest-xunit-v3/cart.trx")]
-    public async Task XunitsFailedTestLinesAreNoCrash(string report) =>
+    [InlineData("mtp-xunit-v3/retry-1.trx")]
+    [InlineData("mtp-nunit4/retry-1.trx")]
+    [InlineData("mtp-mstest4/retry-1.trx")]
+    [InlineData("generic/run-infos-failed.trx")]
+    public async Task LinesThatOnlySayTestsFailedAreNoCrash(string report) =>
         Assert.Equal(TestSessionState.Complete, (await TrxSamples.SessionAsync(report)).State);
+
+    [Fact]
+    public async Task AnyOtherRunInfoErrorIsACrash() =>
+        Assert.Equal(TestSessionState.Partial, (await TrxSamples.SessionAsync("generic/run-infos-aborted.trx")).State);
 
     [Theory]
     [InlineData("generic/no-summary.trx")]

@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "6c2d84b6-af8a-53a1-8659-084af2ef31ce",
+  "startedAt": "2026-12-03T19:26:51.3731767Z",
+  "endedAt": "2026-12-03T19:26:51.6461202Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TotalIsWrong",
+        "displayName": "TotalIsWrong",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 7.2194,
+      "startedAt": "2026-12-03T19:26:51.4082235Z",
+      "failure": {
+        "message": "Assertion failed. Expected values to be equal.\n\nexpected: 42\nactual:   41\n\nAssert.AreEqual(42, 41)",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 14\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "5cc75ea954bd979e",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.ThrowsUnexpectedly",
+        "displayName": "ThrowsUnexpectedly",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.63,
+      "startedAt": "2026-12-03T19:26:51.4229703Z",
+      "failure": {
+        "message": "Test method Acme.Shop.Tests.CartTests.ThrowsUnexpectedly threw exception:\nSystem.InvalidOperationException: The cart is closed.",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 17\n   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)\n   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)",
+        "signature": {
+          "version": 1,
+          "hash": "3f4c5f25d5d0b3c6",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.TakesTooLong",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.TakesTooLong",
+        "displayName": "TakesTooLong",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 202.7728,
+      "startedAt": "2026-12-03T19:26:51.4236867Z",
+      "failure": {
+        "message": "Test 'TakesTooLong' timed out after 200ms",
+        "signature": {
+          "version": 1,
+          "hash": "1a0d421d17a445bc",
+          "dialect": "none",
+          "quality": "degraded"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#1",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "1",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (1)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.2762,
+      "startedAt": "2026-12-03T19:26:51.6268003Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#2",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "2",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (2)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0.5596,
+      "startedAt": "2026-12-03T19:26:51.6268003Z",
+      "failure": {
+        "message": "Assertion failed. Expected values to differ.\n\nnotExpected: 2\nactual:      2\n\nAssert.AreNotEqual(2, n)",
+        "stackTrace": "at Acme.Shop.Tests.CartTests.FoldedRows(Int32 n) in /home/runner/work/acme/acme/tests/Acme.Shop.MSTest.Mtp.Tests/CartTests.cs:line 47\n   at InvokeStub_CartTests.FoldedRows(Object, Span`1)\n   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)",
+        "signature": {
+          "version": 1,
+          "hash": "631b0986713c469e",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Acme.Shop.Tests.CartTests.FoldedRows#3",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Shop.Tests.CartTests.FoldedRows",
+        "caseId": "3",
+        "caseIdSource": "displayName",
+        "displayName": "FoldedRows (3)",
+        "assembly": "Acme.Shop.MSTest.Mtp.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.0047,
+      "startedAt": "2026-12-03T19:26:51.6268003Z"
+    }
+  ]
+}

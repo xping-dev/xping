@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Captured (Spec 021 §13): Microsoft.Testing.Platform 2.5.3 with Microsoft.Testing.Extensions.TrxReport and Microsoft.Testing.Extensions.Retry 2.5.3, NUnit 4.6.1 with NUnit3TestAdapter 6.3.1 (EnableNUnitRunner), net10.0. Image mcr.microsoft.com/dotnet/sdk:10.0.404-noble, host name runner, checkout /home/runner/work/acme/acme.
+     Command: tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests ‐‐results-directory /home/runner/work/acme/acme/TestResults/mtp/NUnit ‐‐report-trx ‐‐report-trx-filename NUnit.trx ‐‐retry-failed-tests 2
+     Attempt 3 of 3, the report the retry extension published to TestResults/mtp/NUnit: it holds only the tests attempt 3 ran. FailsOnceThenPasses has [Retry(3)] and fails on its first run: NUnit retries it in process and only the last run is written. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. Normalized per Spec 021 §13: output cut to one line. -->
+<TestRun id="79d23574-a9b4-40a7-ada3-3ea5b89cbfc1" name="@runner 2026-12-03 19:26:48.5117725" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-03T19:26:48.3986217Z" queuing="2026-12-03T19:26:48.3986217Z" start="2026-12-03T19:26:48.3986217Z" finish="2026-12-03T19:26:48.5119696Z" />
+  <TestSettings name="default" id="e15ae4a4-e5a6-45c3-9738-e3b8c220d06e">
+    <Deployment runDeploymentRoot="_runner_2026-12-03_19_26_48.5117725" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="fe8ef421-717b-464e-88b2-cf6532052694" testId="034edc47-7c5a-7aae-2434-b01c7d7d7d03" testName="ThrowsUnexpectedly" computerName="runner" duration="00:00:00.0053760" startTime="2026-12-03T19:26:48.4860355+00:00" endTime="2026-12-03T19:26:48.4913945+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="fe8ef421-717b-464e-88b2-cf6532052694">
+      <Output>
+        <ErrorInfo>
+          <Message>System.InvalidOperationException : The cart is closed.</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 14
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+1)    at Acme.Shop.Tests.CartTests.ThrowsUnexpectedly() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 14
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="06507813-9e29-4dc7-8f27-721d842799e5" testId="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45" testName="TotalIsWrong" computerName="runner" duration="00:00:00.0087340" startTime="2026-12-03T19:26:48.4918321+00:00" endTime="2026-12-03T19:26:48.5005636+00:00" testType="13CDC9D9-DDB5-4fa4-A97D-D965CCFC6D4B" outcome="Failed" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" relativeResultsDirectory="06507813-9e29-4dc7-8f27-721d842799e5">
+      <Output>
+        <ErrorInfo>
+          <Message>  Assert.That(41, Is.EqualTo(42))
+  Expected: 42
+  But was:  41
+</Message>
+          <StackTrace>   at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 11
+
+1)    at Acme.Shop.Tests.CartTests.TotalIsWrong() in /home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/CartTests.cs:line 11
+
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ThrowsUnexpectedly" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="034edc47-7c5a-7aae-2434-b01c7d7d7d03">
+      <Execution id="fe8ef421-717b-464e-88b2-cf6532052694" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="ThrowsUnexpectedly" />
+    </UnitTest>
+    <UnitTest name="TotalIsWrong" storage="/home/runner/work/acme/acme/tests/acme.shop.nunit.mtp.tests/bin/debug/net10.0/acme.shop.nunit.mtp.tests.dll" id="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45">
+      <Execution id="06507813-9e29-4dc7-8f27-721d842799e5" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Acme.Shop.NUnit.Mtp.Tests/bin/Debug/net10.0/Acme.Shop.NUnit.Mtp.Tests.dll" adapterTypeName="executor://NUnitExtension/6.3.1+3fcfb233a6b4ceee0f7f28dab41994d118e701d8" className="Acme.Shop.Tests.CartTests" name="TotalIsWrong" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="034edc47-7c5a-7aae-2434-b01c7d7d7d03" executionId="fe8ef421-717b-464e-88b2-cf6532052694" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestEntry testId="1f7e0cc6-5aec-11fc-1a47-d2a2f68a2b45" executionId="06507813-9e29-4dc7-8f27-721d842799e5" testListId="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8C84FA94-04C1-424b-9868-57A2D4851A1D" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="2" executed="2" passed="0" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <RunInfos>
+      <RunInfo computerName="runner" outcome="Error" timestamp="2026-12-03T19:26:48.514925">
+        <Text>Exit code indicates failure: '2'. Please refer to https://aka.ms/testingplatform/exitcodes for more information.</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>
