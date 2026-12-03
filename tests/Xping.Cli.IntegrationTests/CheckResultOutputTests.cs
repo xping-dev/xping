@@ -256,6 +256,19 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
+    public void AnUnwritableOutputDoesNotAddToAnInternalError()
+    {
+        string path = Path.Combine(_repo.Path, "no-such-dir", "result.json");
+        var workspace = new StubWorkspace(_repo.Path) { Failure = new InvalidOperationException("the real failure") };
+
+        var (exitCode, _, error) = RunInProcess(workspace, null, "check", "--format", "json", "--output", path);
+
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.Contains("xping: internal error: the real failure", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("cannot write", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnUnwritableOutputIsReported()
     {
         _repo.Write(".xping.yml", InvalidConfig);

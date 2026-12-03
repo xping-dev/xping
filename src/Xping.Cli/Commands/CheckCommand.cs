@@ -69,7 +69,8 @@ internal static class CheckCommand
                 DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}");
             try
             {
-                await ReportErrorAsync(context, reporting, ExitCodes.InternalError, [internalError], root, Timing(), cancellationToken)
+                await ReportErrorAsync(
+                        context, reporting, ExitCodes.InternalError, [internalError], root, Timing(), cancellationToken, writeProblems: false)
                     .ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // Any failure to report (a closed pipe, a refused model) must not replace the bug that got here.
@@ -77,6 +78,7 @@ internal static class CheckCommand
 #pragma warning restore CA1031
             {
                 // The original exception is rethrown below; stderr and --verbose describe it, not this.
+                // A failure the reporter returns rather than throws is dropped the same way (writeProblems).
             }
 
             // XpingApp writes stderr's line (and the stack trace with --verbose) and exits 70, as for any command.
@@ -110,7 +112,8 @@ internal static class CheckCommand
         IReadOnlyList<Diagnostic> diagnostics,
         string? root,
         CheckTiming timing,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool writeProblems = true)
     {
         var scrubber = new MessageScrubber(
             root ?? context.Workspace.CurrentDirectory,
@@ -118,17 +121,18 @@ internal static class CheckCommand
             Redaction.Snapshot());
         CheckResult result = CheckResults.Error(
             exitCode, reporting.Mode, CheckInputs.Empty, diagnostics, timing, ProducerInfo.Xping(XpingApp.InformationalVersion), scrubber);
-        return await ReportAsync(context, reporting, result, cancellationToken).ConfigureAwait(false);
+        return await ReportAsync(context, reporting, result, writeProblems, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<int> ReportAsync(
-        CliContext context, Reporting reporting, CheckResult result, CancellationToken cancellationToken)
+        CliContext context, Reporting reporting, CheckResult result, bool writeProblems, CancellationToken cancellationToken)
     {
         // TODO(spec): side reporters (comment, summary) run first, so the result holds their
         // diagnostics and the posting stage (Spec 038, Spec 007 §11).
         IReporter reporter = context.Reporters.Create(reporting.Format, reporting.OutputPath);
         IReadOnlyList<Diagnostic> problems = await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
-        RepoConfig.WriteDiagnostics(context, problems.Select(problem => problem with { Message = Redaction.Scrub(problem.Message) }));
+        if (writeProblems)
+            RepoConfig.WriteDiagnostics(context, problems.Select(problem => problem with { Message = Redaction.Scrub(problem.Message) }));
 
         // Failing to write the --format output is exit 2; an error result keeps its own code.
         bool unwritten = problems.Any(problem => problem.Severity == DiagnosticSeverity.Error);
