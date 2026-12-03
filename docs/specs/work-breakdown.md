@@ -2495,12 +2495,11 @@ These are not product code but sit on the pre-spec's critical path (§12, kill c
 
 # 7. Optional Future Enhancements
 
-Not needed for the kill-criteria milestone. Specs with a detailed spec (068–076) have an entry below the table; the rest stay in compact form.
+Not needed for the kill-criteria milestone. Specs with a detailed spec (068–076, 078) have an entry below the table; the rest stay in compact form.
 
 | Spec | Name | Purpose | Deps | Size | Notes / risks |
 |---|---|---|---|---|---|
 | ~~077~~ | ~~Opt-in AI Assist~~ | **Dropped (Q6).** AI happens in the customer's agents, fed by `--format json` | — | — | Number retired |
-| 078 | MCP Server | Expose `check --local` to agents over MCP | 039 | S | Pre-spec: "MCP later if at all" |
 | ~~079~~ | ~~Opt-in Anonymous Findings Counts~~ | **Dropped (Q6).** Replaced by `xping stats` (Spec 083), shared by hand | — | — | Number retired |
 
 ## Spec 068: Stryker Mutation Evidence
@@ -2601,6 +2600,17 @@ Not needed for the kill-criteria milestone. Specs with a detailed spec (068–07
 ### Dependencies
 
 005, 006, 007, 019, 026, 027, 038, 040, 069, 075, 083.
+
+## Spec 078: MCP Server
+
+- **Purpose:** Expose `check --local` to agents over MCP.
+- **Detailed spec:** [`optional/078-mcp-server.md`](optional/078-mcp-server.md).
+- **Size:** S.
+- **Notes / risks:** Recommended not to build until at least two teams ask, each naming a client the skill doesn't serve (pre-spec: "MCP later if at all"). For agents with a shell, the skill plus `--format json` (Specs 044, 034) already does everything; MCP helps only agents without a shell (which then can't run `capture`, so no fresh results) or that don't load the skill. If built: `xping mcp`, stdio only (Streamable HTTP rejected: a listener), one read-only tool `check` = `check --local --agent --format json` in process, always agent policy, result byte for byte the CLI's JSON as `structuredContent` and text; `block`/`error` outcomes are tool successes; `results` paths confined to the repository; the skill text sent as `instructions`; no `capture` tool, no sampling, no resources or prompts. Hand-written JSON-RPC loop on `System.Text.Json`, no MCP SDK package. No new diagnostic, exit code, config key or schema. Open: build at all (B1), SDK vs hand-written (O1), client config (O2), `roots` (O3), `fingerprint add` tool (O4), Spec 067 condition (O5)
+
+### Dependencies
+
+007, 034, 038, 039, 044, 046.
 
 ---
 
