@@ -91,6 +91,8 @@ internal static class SourceParser
     public static ParsedSource Parse(Grammar grammar, string text, CancellationToken ct);
 }
 
+// Root: the recovered tree for no error and for Syntax (readers that only need names use it, §6.3, §11.5);
+// null for TooDeep and Native.
 internal sealed record ParsedSource(SyntaxNode? Root, ParseError? Error);
 internal enum ParseError { Syntax, TooDeep, Native }
 
@@ -110,7 +112,7 @@ internal sealed class SyntaxNode
 
 - **Copy, then free.** `Parse` walks the native tree once, iteratively (no recursion, so depth never overflows the managed stack), copies it into `SyntaxNode`s and deletes the native tree and parser before returning. One `TSParser` per call: parsers are not thread-safe, and the callers run files in parallel (Spec 003 §4, Spec 012 §9.5).
 - **UTF-16 positions.** The text is passed to tree-sitter as UTF-16 when the binding allows (byte offsets ÷ 2 are UTF-16 code units), else as UTF-8 with a byte-to-UTF-16 offset map built once per text. Columns count UTF-16 code units from the line start (Spec 003 §2); phase 1 picks the path and `PositionsAreUtf16CodeUnits` pins it (a line with `é`, `𝄞` and a tab).
-- **Errors.** A tree with any `ERROR` or `MISSING` node is `Syntax`: the side is `notAnalyzed`/`parseError` with XPD008, in facts and scan alike, as Spec 012 §3.1 decides for C# (a recovered tree can put a method in the wrong class). Nesting deeper than **1 000** levels is `TooDeep` (also `parseError`). A native failure that returns no tree is `Native` (`analyzerFailed`). No parse timeout: limits are counts, never time (Spec 018), and the file is already capped at 1 MiB (Spec 011 §7.3).
+- **Errors.** A tree with any `ERROR` or `MISSING` node is `Syntax`: the side is `notAnalyzed`/`parseError` with XPD008, in facts and scan alike, as Spec 012 §3.1 decides for C# (a recovered tree can put a method in the wrong class). Nesting deeper than **1 000** levels is `TooDeep` (also `parseError`). A native failure that returns no tree is `Native` (`analyzerFailed`). A `Syntax` result keeps its recovered `Root` for the two readers that only need class names (the scan's blockers, §6.3; declared types, §11.5); with no `Root` the scan lists the file in `Unparsed` with no blockers, and the declared-type reader throws, so Spec 018 §5.2 marks the side unread (XPD031, `Complete: false`, flags `null`). No parse timeout: limits are counts, never time (Spec 018), and the file is already capped at 1 MiB (Spec 011 §7.3).
 - **Comments.** Every comment node is kept in the tree with its span, so marker, suppression and commented-out-test readers (§5.3) need no second pass.
 
 ### 4.4 Determinism
@@ -228,12 +230,12 @@ The run name is the class's binary name (§2), `.`, the method name: `com.acme.C
 | `name` | Writer | Method | Case ID |
 |---|---|---|---|
 | `addsItem` | Surefire, JUnit 4 and 5 | `addsItem` | — |
-| `addsItem()`, `addsItem(TestInfo)` | Gradle, JUnit 5 legacy names *(expected)*; a method with injected parameters | `addsItem` | — |
-| `add(int, int)[1]`, `repeated()[3]`, `factory()[2][1]` | JUnit 5 invocations (parameterized, repeated, dynamic), both writers | `add` | `[1]`, `[3]`, `[2][1]` |
+| `addsItem()` | Gradle, JUnit 5 legacy names *(expected)* | `addsItem` | — |
+| `add(int, int)[1]`, `sums(int[])[2]`, `repeated()[3]`, `factory()[2][1]` | JUnit 5 invocations (parameterized, repeated, dynamic), both writers | `add` | `[1]`, `[3]`, `[2][1]` |
 | `add[0]`, `add[0: 1+2]` | JUnit 4 `Parameterized` | `add` | `[0]`, `[0: 1+2]` |
-| anything else (`adds an item`, `[1] 1, 2`) | a display name (`@DisplayName`, a phrased reporter, Kotlin backticks) | not recovered: the whole name, whitespace collapsed | — |
+| anything else (`adds an item`, `[1] 1, 2`, `t(TestInfo)` without an invocation, `Add(1,2)`) | a display name (`@DisplayName`, a phrased reporter, Kotlin backticks), Gradle's name of a test with injected parameters, a converted NUnit case | not recovered: the whole name, whitespace collapsed | — |
 
-Grammar: a Java identifier (letters, digits, `_`, `$`, not starting with a digit), then optionally `(` … `)` with no `(`, `)`, `[` inside, then optionally one or more `[` … `]` groups running to the end. The case ID is the bracket text verbatim, `caseIdSource: displayName`. The run name is `classname + "." + method`, or `classname + "." + name` when not recovered.
+Grammar, whole name: a Java identifier (letters, digits, `_`, `$`, not starting with a digit), then one of: nothing; `()`; a **type list** in parentheses followed by an invocation; an invocation alone. A type list is empty or comma-and-space-separated types, each a dotted identifier with optional `<…>` (balanced), any number of `[]` and an optional `...`: types only, so values (`Add(1,2)`, `"a"`) never parse as one. An invocation starts at the first `[` after the identifier or the `)` and runs to the end of the name, which must be `]`; inner brackets are not balanced or split (`add[0: [1, 2]]` is case `[0: [1, 2]]`). A type list without an invocation (`t(TestInfo)`) is not recovered: no other JVM writer prints one, and a .NET converter's `Add(Red)` would otherwise lose its case. The case ID is the invocation text verbatim, `caseIdSource: displayName`. The run name is `classname + "." + method`, or `classname + "." + name` when not recovered.
 
 **Index case IDs.** A JUnit 5 invocation is reported by position, not value, so reordering a `@ValueSource` moves history between cases of one method. Accepted (§18): the method's key is stable, cases are per run only as far as the writer allows, and Spec 002 §7's run-level pass still guards collisions.
 
@@ -251,7 +253,7 @@ The importer applies .NET rules first, then JVM. Specs 073–074 add their detec
 
 ### 7.4 Member name (Spec 017 §4.2 step 4)
 
-The part of `name` after its last `.`: the method. Java run names have no other `.` after the class. Spec 030's short name follows it.
+The method: the part of `name` after its last `.`. Facts names come from source (§7.1), so they always end in an identifier after the class's binary name. A run name read from a result splits at §7.2's own boundary (the `classname`, then the rest), never at the last `.`, since a display name may hold dots. Spec 030's short name follows it.
 
 ## 8. Fingerprints (Spec 002 §6)
 
@@ -283,7 +285,7 @@ Spec 013 §4.1, with Java's steps: (1) a call to a lambda held in a local: nothi
 
 ### 9.3 Libraries in play
 
-A library is in play in a file when an import resolves one of its classes or members (§2), it is called fully qualified, or (AssertJ) the test's class implements `WithAssertions`. **No framework gate**: every library here fails a test by throwing an `AssertionError` (or an `Error` subclass) that both JUnit versions report, so a JUnit 4 `Assert` call in a JUnit 5 test counts. An unqualified `assertThat` with one argument is AssertJ's; with two, the second a matcher, Hamcrest's (`MatcherAssert` or JUnit 4's `Assert.assertThat`).
+A library is in play in a file when an import resolves one of its classes or members (§2), it is called fully qualified, or (AssertJ) the test's class implements `WithAssertions`. **No framework gate**: every library here fails a test by throwing an `AssertionError` (or an `Error` subclass) that both JUnit versions report, so a JUnit 4 `Assert` call in a JUnit 5 test counts. An unqualified `assertThat` (or `then`, `assertEquals`, …) is first resolved through the file's static imports (§2): it belongs to the library its import names (Truth's `assertThat` is Truth's, so unrecognized), and an ambiguous resolution is no library (a helper name at most). Arity only tells apart overloads within one class: JUnit 4's `Assert.assertThat` and Hamcrest's `MatcherAssert.assertThat` take `(actual, matcher)` or `(reason, actual, matcher)` (Hamcrest's rows) and `MatcherAssert.assertThat(String, boolean)` (a condition); AssertJ's take one argument.
 
 ### 9.4 Tables
 
@@ -291,7 +293,7 @@ One file per library; content to cover, as Spec 013 §6 lists for C#. Levels fol
 
 | Library (`matcher` prefix) | Entry points | Rows (level) |
 |---|---|---|
-| JUnit 5 (`junit5`) | `org.junit.jupiter.api.Assertions` | `assertEquals`/`assertArrayEquals`/`assertIterableEquals`/`assertLinesMatch` (exact; `(tolerance)` with a third `real`/`other` delta: bounded, `tolerance`), `assertNotEquals` (shape), `assertTrue`/`assertFalse` (condition, Spec 013 §9), `assertNull` (exact), `assertNotNull` (shape), `assertSame` (exact), `assertNotSame` (shape), `assertInstanceOf` (shape, expected the class), `assertThrows`/`assertThrowsExactly` (throws, exact unless `Exception.class`/`Throwable.class`), `assertDoesNotThrow` (shape, throws), `fail` (exact, no subject), `assertAll` (container), `assertTimeout`/`assertTimeoutPreemptively` (container; a timeout, §10.1). Message: a trailing `string` or `lambda` (`Supplier<String>`). |
+| JUnit 5 (`junit5`) | `org.junit.jupiter.api.Assertions` | `assertEquals`/`assertArrayEquals`/`assertIterableEquals`/`assertLinesMatch` (exact; `(tolerance)` with a third `int`, `real` or `other` delta: bounded, `tolerance`; a third `string` or `lambda` is the message), `assertNotEquals` (shape), `assertTrue`/`assertFalse` (condition, Spec 013 §9), `assertNull` (exact), `assertNotNull` (shape), `assertSame` (exact), `assertNotSame` (shape), `assertInstanceOf` (shape, expected the class), `assertThrows`/`assertThrowsExactly` (throws, exact unless `Exception.class`/`Throwable.class`), `assertDoesNotThrow` (shape, throws), `fail` (exact, no subject), `assertAll` (container), `assertTimeout`/`assertTimeoutPreemptively` (container; a timeout, §10.1). Message: a trailing `string` or `lambda` (`Supplier<String>`). |
 | JUnit 4 (`junit4`) | `org.junit.Assert` | As JUnit 5 where the member exists; message first (`assertEquals(String, Object, Object)` told apart from the `double` delta row by class); `assertThat(actual, matcher)` → Hamcrest's rows; `@Test(expected = X.class)` (throws, exact, span the annotation's element); `ExpectedException` rule `thrown.expect(X.class)` (throws, exact; `expectMessage` ignored). |
 | Hamcrest (`hamcrest`) | `org.hamcrest.MatcherAssert.assertThat`, JUnit 4's | Matcher sub-table (Spec 013 §6.3's constraint shape): `equalTo`, `is(x)` (exact), `nullValue` (exact), `notNullValue`, `not(…)` (shape), `hasSize(n)`, `empty`, `emptyIterable` (count, exact), `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo` (bounded, bound), `closeTo(x, t)` (bounded, `tolerance`), `containsString`, `startsWith`, `endsWith`, `hasItem`, `hasItems`, `hasEntry`, `hasKey`, `matchesPattern`, `equalToIgnoringCase` (bounded), `contains`, `containsInAnyOrder`, `arrayContaining` (exact), `instanceOf`, `any` (shape), `allOf`, `anyOf` (unrecognized), `assertThat(String, boolean)` (condition). |
 | AssertJ (`assertj`) | `org.assertj.core.api.Assertions`, `BDDAssertions` (`then`), `SoftAssertions` (`softly.assertThat`, `assertSoftly(softly -> …)`: container), `WithAssertions` | A chain `assertThat(x).a(…).b(…)`: each link one assertion on `x` (Spec 013 §13's fluent span). `isEqualTo`, `isSameAs`, `isNull`, `isEmpty`, `hasSize`, `containsExactly`, `containsExactlyInAnyOrder`, `containsOnly`, `isBlank`, `usingRecursiveComparison().isEqualTo` (exact); `…ignoringFields(…)`/`ignoringExpectedNullFields` before `isEqualTo` (bounded, `(partial)` qualifier, as Spec 013's `lambdaCalls`); `isNotEqualTo`, `isNotNull`, `isNotEmpty`, `isNotBlank`, `isInstanceOf`, `doesNotContain`, every `isNot…` (shape); `isTrue`/`isFalse` (condition); `isGreaterThan`, `isGreaterThanOrEqualTo`, `isLessThan`, `isLessThanOrEqualTo`, `isBetween`, `isPositive` (lower bound 0, strict), `isNotNegative`, `isNegative`, `hasSizeGreaterThan`, `hasSizeLessThan` (bounded, bounds); `isCloseTo(x, within(t))`/`offset(t)` (bounded, `tolerance`), `isCloseTo(x, withPercentage(p))` (bounded, `(percentage)`, no parameter); `contains`, `containsAnyOf`, `startsWith`, `endsWith`, `matches`, `containsIgnoringCase`, `isEqualToIgnoringCase`, `hasFieldOrPropertyWithValue` (bounded); `satisfies(…)`/`allSatisfy(…)` (container, `allSatisfy` per element). `as(…)`, `describedAs(…)`, `withFailMessage(…)`, `overridingErrorMessage(…)` are ignored links. `extracting(…)`, `element(n)`, `first()`, `last()` change the subject: the links after them are recognized with no `subject`. `assertThatThrownBy(c)` (throws; `.isInstanceOf(T.class)`/`isExactlyInstanceOf` exact, else shape), `assertThatExceptionOfType(T.class).isThrownBy(c)` and `assertThatIllegalArgumentException()…` (throws, exact), `assertThatCode(c).doesNotThrowAnyException()` and `assertThatNoException()` (shape), `fail` (exact). |
@@ -305,7 +307,7 @@ Conditions (Spec 013 §9) for Java: `==`, `!=`, `<`, `<=`, `>`, `>=`, `instanceo
 
 ### 9.5 Try–fail–catch
 
-The JUnit 4 idiom `try { act(); fail(…); } catch (T e) { … }`, where `fail` is the last statement of the `try` block and the `catch` doesn't rethrow, is one assertion: aspect `throws`, root the last expression statement before `fail`, level exact (`shape` for `Exception`, `Throwable`, `Error` or a multi-catch that holds one), matcher `<library>:fail(tryCatch)`, span the `try` statement. The `fail` call is not counted again.
+The JUnit 4 idiom `try { act(); fail(…); } catch (T e) { … }`, where `fail` is the last statement of the `try` block and the `catch` doesn't rethrow, is one assertion: aspect `throws`, root the last expression statement before `fail`, level exact (`shape` when a caught type is `Exception` or `Throwable`, Spec 013 §7.2 rule 2), matcher `<library>:fail(tryCatch)`, span the `try` statement. The `fail` call is not counted again. When a caught type is `AssertionError`, `Error`, `Throwable` or a library failure type (§9.8), the `catch` also catches `fail`'s own error and the test can't fail: the assertion is `swallowed` (§9.8), a weakening for XP001 like any other swallowed one.
 
 ### 9.6 Subjects, constants and expected values
 
@@ -330,14 +332,14 @@ Helper names (Spec 013 §12.3 for Java's camelCase): a call to a method not decl
 | `source` | Pattern | Value |
 |---|---|---|
 | `frameworkAttribute` | JUnit 4 `@Test(timeout = n)` | `n` ms; `0`: `infinite` (JUnit 4's "no timeout") |
-| `frameworkAttribute` | JUnit 5 `@Timeout(n)`, `@Timeout(value = n, unit = U)` on the method, else on the declaring class (Spec 014 §6.2's rule) | `n` in `U` (default seconds); `n ≤ 0`: `unresolved` (JUnit 5 rejects it) |
+| `frameworkAttribute` | JUnit 5 `@Timeout(n)`, `@Timeout(value = n, unit = U)` on the method, else the nearest of the declaring class and, for a `@Nested` class, its enclosing classes outward (JUnit inherits class-level `@Timeout` into nested classes) | `n` in `U` (default seconds); `n ≤ 0`: `unresolved` (JUnit 5 rejects it) |
 | `frameworkAttribute` | JUnit 4 `@Rule`/`@ClassRule` field of type `Timeout` in the declaring class: `new Timeout(n)` (ms), `new Timeout(n, U)`, `Timeout.millis(n)`, `Timeout.seconds(n)`; `Timeout.builder()…` | as written; the builder: `unresolved` |
 | `elapsedAssertion` | `assertTimeout(d, …)`, `assertTimeoutPreemptively(d, …)` | `d` |
 | `wait` | `f.get(n, U)` (a `Future`), `latch.await(n, U)`, `executor.awaitTermination(n, U)`, `t.join(ms)`, `cf.orTimeout(n, U)` | `n` in `U` |
 | `polling` | Awaitility `await().atMost(n, U)`, `atMost(d)`, `.timeout(d)`; `forever()` | `infinite` for `forever()` |
 | `polling` | Mockito `timeout(ms)`, `after(ms)` in `verify` | ms |
 
-Units: `TimeUnit.NANOSECONDS` … `DAYS`, `ChronoUnit` equivalents, and `Duration.ofNanos/ofMillis/ofSeconds/ofMinutes/ofHours/ofDays(n)` and `Duration.of(n, ChronoUnit.X)`, folded exactly (Spec 014 §5.1's arithmetic; nanoseconds round up to whole ms, as Spec 014 rounds). A receiver's type is never known: a `get(n, U)` or `await(n, U)` with a `TimeUnit` second argument counts by shape alone, a `join` only with one `int`/`long` argument.
+Units: `TimeUnit.NANOSECONDS` … `DAYS`, `ChronoUnit` equivalents, and `Duration.ofNanos/ofMillis/ofSeconds/ofMinutes/ofHours/ofDays(n)` and `Duration.of(n, ChronoUnit.X)`, folded by Spec 014 §5.1's arithmetic (integer `/` truncates, as Java does) and written by its §5.4 (sub-millisecond values stay fractional: `Duration.ofNanos(500)` → `0.0005`). A receiver's type is never known: a `get(n, U)` or `await(n, U)` with a `TimeUnit` second argument counts by shape alone, a `join` only with one `int`/`long` argument.
 
 ### 10.2 Values and names
 
@@ -347,8 +349,8 @@ Spec 014 §5's fold with Java's names (§9.6's constants): a local, then a field
 
 | `how` | Pattern | `conditional` | `reason` |
 |---|---|---|---|
-| `attribute` | `@Disabled` (JUnit 5) or `@Ignore` (JUnit 4), on the method or the declaring class | — | the value |
-| `attribute` | `@DisabledIf…`, `@EnabledIf…`, `@DisabledOn…`, `@EnabledOn…`, `@DisabledFor…`, `@EnabledFor…`, `@DisabledIfEnvironmentVariable`, `@EnabledIfSystemProperty` and their siblings in `org.junit.jupiter.api.condition` | yes | `disabledReason` |
+| `attribute` | `@Disabled` (JUnit 5) or `@Ignore` (JUnit 4), on the method, the declaring class, or (JUnit 5) an enclosing class of a `@Nested` declaring class | — | the value |
+| `attribute` | On the method or a class as the row above: `@DisabledIf…`, `@EnabledIf…`, `@DisabledOn…`, `@EnabledOn…`, `@DisabledFor…`, `@EnabledFor…`, `@DisabledIfEnvironmentVariable`, `@EnabledIfSystemProperty` and their siblings in `org.junit.jupiter.api.condition` | yes | `disabledReason` |
 | `runtime` | `Assumptions.assumeTrue/assumeFalse` (JUnit 5), `Assume.assumeTrue/assumeFalse/assumeNotNull/assumeThat/assumeNoException` (JUnit 4), AssertJ `Assumptions.assumeThat(…)…` | yes | the message argument when a string literal |
 | `runtime` | `Assumptions.abort(…)`, `throw new TestAbortedException(…)`, `throw new AssumptionViolatedException(…)` | when under an `if` | the message |
 
@@ -399,7 +401,7 @@ Spec 016 §8's trace with Java's rows: a Mockito mock **is** its handle (no `.Ob
 | `samples/java/discovery/` | Cases with `old.java`/`new.java` and expected `facts.json`, as Spec 012 §11.2: JUnit 4 and 5 tests, `@Nested`, a lost `@Nested`, `private`/`static`/non-`void` tests, abstract bases and interfaces with same-file subclasses, overloads, an ambiguous `@Test` import, fingerprints (annotation, comment, both, conflict, non-literal), suppressions, commented-out tests (line, block, a whole class, prose), parse errors. |
 | `samples/java/assertions/`, `timeouts/`, `skips/`, `mocks/` | One case per row family of §9–§11, as Specs 013–016's case folders, with the C# fixture's twin where one exists (the Q9 and Q17 fixtures in Java: `assertEquals(42.50, fee, 0)` → `assertTrue(fee > 0)`, `hasSize(3)` → `isNotEmpty()`, `assertThrows(IllegalStateException.class, …)` → `assertThrows(Exception.class, …)`, `isCloseTo(x, within(0.001))` → `within(0.5)`, a moved helper, a swallowed `catch (AssertionError e)` and a harmless `catch (Exception e)`). |
 | `samples/facts/java-weakened/` | Spec 003 §9's non-C# review for Java: AssertJ chain hollowed, `@Disabled("flaky")`, `@Timeout(1)` → `@Timeout(10)`, a `FeeCalculator` replaced by `mock(FeeCalculator.class)` with the asserted value traced to its `thenReturn`. Read by Specs 028–031. |
-| `samples/identity/java/` | Spec 002 §10's form: a small Maven and Gradle project's sources (JUnit 4 and 5: plain, nested, inherited, parameterized, repeated, dynamic, `@DisplayName`, injected parameter, `Parameterized` with and without `name`) and **captured** reports: Surefire 3.x (JUnit 4, JUnit 5) and Gradle 8.x (JUnit 5, JUnit 4) excerpts, with `cases.json` stating the run name and case per record. |
+| `samples/identity/java/` | Spec 002 §10's form: a small Maven and Gradle project's sources (JUnit 4 and 5: plain, nested, inherited, parameterized (an array parameter too), repeated, dynamic, `@DisplayName`, injected parameter, `Parameterized` with and without `name`) and **captured** reports: Surefire 3.x (JUnit 4, JUnit 5) and Gradle 8.x (JUnit 5, JUnit 4) excerpts, with `cases.json` stating the run name and case per record. |
 | `samples/results/junit/surefire/`, `gradle/` | Spec 020 §13's real reports, re-expected with JVM names (their `session.json` change). |
 | `samples/java/corpus/` | The grammar corpus (§4.1): one file per Java release's new syntax, 8 to 25. |
 | `samples/java/fuzz/` | Hostile inputs (§4.5). |
@@ -412,12 +414,18 @@ Both select by method (scope `Method`), build run names as Spec 081 §5.1 steps 
 
 | | Maven Surefire/Failsafe (`mvn`, `mvnw`) | Gradle (`gradle`, `gradlew`) |
 |---|---|---|
-| Removed from argv | `-Dtest=…`, `-Dit.test=…` (all spellings: `-Dx=v`, `-D x=v`), the goals `clean` and `clean:clean` (they would cost a rebuild, and the first run's reports are already aside) | `--tests <v>`, `--tests=<v>`, the task `clean` |
-| Added | `-Dtest=<v>` and `-Dit.test=<v>`, `<v>` = `Class#m1+m2,Class2#m` (methods of one class joined by `+`, classes by `,`, in ordinal order); `-Dsurefire.failIfNoSpecifiedTests=false`, `-Dit.failIfNoSpecifiedTests=false` (modules and plugins without a selected test) *(expected)*; `--fail-at-end` | `--tests <Class>.<m>` per run name; `--continue` (a subproject without a selected test fails its task, `failOnNoMatchingTests`, and would stop the others) *(expected)* |
+| Removed from argv | `-Dtest=…`, `-Dit.test=…` (all spellings: `-Dx=v`, `-D x=v`), the goals `clean` and `clean:clean` (they would cost a rebuild, and the first run's reports are already aside) | `--tests <v>`, `--tests=<v>`, and every task name (§13.1) |
+| Added | `-Dtest=<u>` for the unit tests and `-Dit.test=<i>` for the integration tests (§13.1), each `Class#m1+m2,Class2#m` (methods of one class joined by `+`, classes by `,`, ordinal order), a property only when its list isn't empty; `-Dsurefire.failIfNoSpecifiedTests=false`, `-Dit.failIfNoSpecifiedTests=false` (modules and plugins without a selected test) *(expected)*; `--fail-at-end` | The test tasks (§13.1), each followed by `--tests <Class>.<m>` per run name; then `--continue` (a task with no matching test fails, `failOnNoMatchingTests`, and would stop the others) *(expected)* |
 | Nested classes | `Outer$Inner#m` *(expected)* | `Outer$Inner.m` *(expected)* |
 | Skip the build | no: other modules (Spec 081 §9) | Gradle's up-to-date checks decide |
 
-Parameterized cases re-run their whole method (Spec 081 §10). `RerunRunner.Maven` and `Gradle` become built; the §4 table's `NotBuilt (Spec 072)` cells become `Built (§9)`. Cases: one test, two cases of one method, two methods of one class, a nested class, `clean verify`, a team `-Dtest`, `./mvnw` and `gradlew.bat` (`CmdSafe` holds: `#`, `+`, `,`, `$` are not `cmd.exe` syntax), 400 tests in batches, a custom display name skipped. Phase 5 runs each builder once against `samples/identity/java/`'s projects by hand, records the outcome here and clears the *(expected)* marks.
+### 13.1 Which plugin, which task
+
+**Maven.** A result doesn't say whether Surefire or Failsafe ran it, and each plugin's `test` property overrides its includes, so a selection given to the wrong plugin runs an integration test without its environment (or a unit test twice). Run names are split by the outer class's simple name, by the plugins' default includes: `IT*`, `*IT`, `*ITCase` go to `-Dit.test`, everything else to `-Dtest`. A team whose includes differ from the defaults gets wrong splits; `capture.rerunCommand` (Spec 081 §7) is the way out. When only integration tests are selected, Surefire gets no `-Dtest` and re-runs every unit test: over-selection, time only (Spec 081 §1).
+
+**Gradle.** `--tests` is an option of the task just before it, and a task that isn't a `Test` task rejects it, so the team's task list isn't kept. Tokens that start with `-` are options and kept, with the next token for the options that take a separate value (`-p`, `--project-dir`, `-c`, `--settings-file`, `-b`, `--build-file`, `-I`, `--init-script`, `-g`, `--gradle-user-home`, `--console`, `--warning-mode`, `--max-workers`, `--priority`, `-x`, `--exclude-task`); every other token is a task. The **test tasks** are the team's tasks whose last `:`-segment is `test` or ends in `Test` (`:app:test`, `integrationTest`), in their order; none (`build`, `check`) means `test`. Each gets every `--tests` value: a task holding none of them fails alone (`--continue`).
+
+Parameterized cases re-run their whole method (Spec 081 §10). `RerunRunner.Maven` and `Gradle` become built; the §4 table's `NotBuilt (Spec 072)` cells become `Built (§9)`. Cases: one test, two cases of one method, two methods of one class, a nested class, `clean verify`, a unit and an `*IT` test in one plan, only an `*IT` test, a team `-Dtest`, `gradle build`, `gradle :app:test integrationTest jacocoTestReport`, `-p sub`, `./mvnw` and `gradlew.bat` (`CmdSafe` holds: `#`, `+`, `,`, `$` are not `cmd.exe` syntax), 400 tests in batches, a custom display name skipped. Phase 5 runs each builder once against `samples/identity/java/`'s projects by hand, records the outcome here and clears the *(expected)* marks.
 
 ## 14. XP010 rows (Spec 086)
 
@@ -471,7 +479,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 **`Xping.Session.Tests`**: `JvmNamesParseEveryRowOfTheTable` / `AnUnrecoveredNameIsWholeWithNoCase` / `EveryJavaFixtureRecordGivesItsRunNameAndCase` (`samples/identity/java/cases.json`).
 
-**`Xping.Evidence.Tests`**: `SurefireAndGradleTestcasesAreJvm` / `PytestJestAndVitestTestcasesAreNotJvm` / `TheDetectorsAreDisjoint` / `AJvmResultJoinsItsSourceFingerprint`.
+**`Xping.Evidence.Tests`**: `SurefireAndGradleTestcasesAreJvm` / `PytestJestAndVitestTestcasesAreNotJvm` / `ConvertedNUnitCasesKeepTheirWholeNames` (trx2junit, NUnit's transform) / `TheDetectorsAreDisjoint` / `AJvmResultJoinsItsSourceFingerprint`.
 
 **`Xping.Core.Tests`**: rerun goldens (§13), `MavenAndGradlePlansDontDependOnTestOrder`; XP010 `PomSignalsFire` / `JUnitPlatformTimeoutModeDisabledFires` / `GradleIgnoreFailuresFires` / `AProfileCountsWhetherOrNotActive`.
 
@@ -486,7 +494,9 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Grammar lag.** New Java syntax the grammar doesn't parse makes the file `parseError`: silent, never wrong. The corpus shows which releases are covered.
 - **Writer names are partly expected** (§7.2, §7.3, §13): Gradle's `()`, nested classes' suites, display names. Phase 2's captures confirm; a difference changes this spec and the fixtures.
 - **Index case IDs** (§7.2) move per-case history when cases are reordered.
-- **JVM detection false positives** (§7.3): a vitest report at the repository root whose file name looks like a class (`cart.test.ts` as both suite and classname, no `file`) is read as JVM; its names aren't identifiers, so they stay whole. Spec 074's detector settles vitest before §7.3 could.
+- **JVM detection false positives** (§7.3): .NET reports outside a .NET suite (trx2junit, NUnit's JUnit transform: dotted classnames, suite named after the class, no `file`) and a vitest report at the repository root (`cart.test.ts` as both suite and classname) pass §7.3. Their names rarely fit §7.2's grammar: NUnit cases print values, never a type list with an invocation, so `Add(1,2)` stays whole as today; a plain `Add` was already `classname.name`. A .NET converter's `M()`-shaped name would lose its `()`: one key either way. `TheDetectorsAreDisjoint` covers trx2junit and NUnit-transform fixtures; Spec 074's detector settles vitest first.
+- **Gradle tests with injected parameters** (`t(TestInfo)`) stay whole names (§7.2): no fingerprint join, no re-run, one key per method all the same.
+- **Maven's Surefire/Failsafe split** follows the default includes (§13.1); custom includes need a template.
 - **`FooImpl` vs `Foo`.** `TypeNames.Matches` is exact plus `I` prefix; Java's `Impl` convention is missed by XP004 (recall only). Revisit with Spec 065-style data.
 - **Imports decide `@Test`.** A team that aliases JUnit through a wildcard of its own package misses tests: silent.
 - **Size.** Two natives per RID; §4.2's budget.
