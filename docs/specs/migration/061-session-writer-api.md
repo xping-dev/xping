@@ -172,7 +172,7 @@ One PR there (or a short series), built against a local pack of this spec's feat
 1. **Reference** `Xping.Session` from `Xping.Sdk.Core` and set a minimum version.
 2. **Delete the copies:** `Models/**`, `Services/LocalStore/**`, `Services/Serialization/**`, `Services/Identity/**`, `Services/Environment/**` (replaced by `EnvironmentCapture` and `RunCapture`), `Services/PullRequest/**` (the CLI stamps the PR), `Services/Statistics/**` (no statistics in v1), and from `Services/Diagnostics/` `RepositoryRoot`, `SourceLocationLookup`, `MessageNormaliser`, `StackFrameExtractor`, `FrameworkNamespaces`. Keep only the members of `StackFrameLookup` the adapters' failure-site classification calls (§3), renamed into the SDK's own namespace.
 3. **Map namespaces** `Xping.Sdk.Core.Models.*` → `Xping.Session.Models.*` in the core and the adapters; build sessions as §4.
-4. **Drop Cloud.** The uploader, `ApiKey`, `ProjectId`, `ApiEndpoint`, `XpingMode.Cloud` and strict mode's Cloud requirement, the HTTP and resilience packages, and the Cloud properties of the old session model. Local data never leaves the machine (pre-spec §6), and v1 has nowhere to put them. `XpingMode` keeps `Auto`, `LocalOnly` and `Disabled` only if a mode is still needed; otherwise it goes with `Enabled` as the switch.
+4. **Drop Cloud.** The uploader, `ApiKey`, `ProjectId`, `ApiEndpoint`, `XpingMode.Cloud` and strict mode's Cloud requirement, the HTTP and resilience packages, the Cloud properties of the old session model, and the Cloud sections of the README and the package READMEs. Local data never leaves the machine (pre-spec §6), and v1 has nowhere to put them. `XpingMode` keeps `Auto`, `LocalOnly` and `Disabled` only if a mode is still needed; otherwise it goes with `Enabled` as the switch.
 5. **Keep** `[TestFingerprint]` (`XpingFingerprintAttribute`), retry detection, the collector and the adapters' hooks.
 6. **Tests:** a session the SDK writes reads back through `SessionDocument.Read` as `1.0` with every execution; with GitHub fixture variables its `run` is `RunCapture`'s and its `environment.key` is `EnvironmentCapture`'s; a parameterized test gets `caseIdSource: producer`; `target` and `assembly` come from the binary's path; the store lands where `RepositoryRoot.Find` says under a nested solution file. Keep a write benchmark (per-test recording and the final write) and compare it with the current SDK before switching.
 
@@ -195,7 +195,7 @@ Produced by the SDK build of §9 and checked in here, so this repository's tests
 2. `sdk-dotnet` builds §9 against `dotnet pack` of the feature branch (a local folder feed), and writes the §10 fixtures.
 3. Phase 2 here adds the fixtures and their tests; the feature branch merges into `main`.
 4. A release of this repository publishes `Xping.Session` `2.0.0-alpha.N` (one version for the repository; O1).
-5. The `sdk-dotnet` PR switches to that version and merges.
+5. The `sdk-dotnet` PR switches to that version and merges. Before it does, the old CLI is gone from `sdk-dotnet` (Spec 063 F1): it references `Xping.Sdk.Core` and doesn't build once step 2 of §9 deletes the copies.
 
 ## 12. Tests
 

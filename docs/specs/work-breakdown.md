@@ -2394,20 +2394,23 @@ Low-risk chores that shouldn't ride along with feature specs.
 ## Spec 063: Old Product Wind-Down
 
 ### Purpose
-Stop running two products (pre-spec §11.12).
+Stop running two products (pre-spec §11.12) ([`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md)).
 
 ### Scope
 - In: decisions and steps for app.xping.io, pricing page ($99 pilot), GitHub App, Azure resources, xping.io messaging, NuGet deprecation (`followups/nuget-deprecation.md`).
 - In: the old CLI's code, package and README sections in `xping-dev/sdk-dotnet` (`followups/sdk-dotnet-cleanup.md`, moved from Spec 062), after the first release. Each applied draft is then deleted from `followups/` (Spec 062 §4.3).
+- In: existing Cloud users' data (notice, export on request, deletion including backups), the service hosts' DNS, deprecation of the `Xping.Sdk.*` rc versions.
+- Detailed spec: [`migration/063-old-product-wind-down.md`](migration/063-old-product-wind-down.md). Checklist of 42 steps in six stages, each with a role and a "Done" date: A inventory and freeze (sign-ups closed, pricing page and $99 pilot gone, no renewals), B notice (≥ 30 days), C shut down at TS (upload/API hosts removed from DNS before any Azure resource goes, `app.xping.io` a notice page for 12 months, GitHub App deleted), D delete data (customer tokens first, backups included, a deletion record kept outside the repo), E Azure to zero (one zero invoice, dashboard repo archived), F after the new product ships (sdk-dotnet cleanup at the first 2.x and before Spec 061's sdk-dotnet PR; `Xping.Cli` rc deprecated at the first release whose `check` works; `Xping.Sdk.*` rc deprecated after Spec 061's SDK release and TS). `xping.io` stays registered. No code in this repository; no diagnostic, exit code or schema change. Open: shut down vs. frozen, notice period, refunds, export.
 
 ### Dependencies
-None (business). NuGet deprecation and the sdk-dotnet cleanup after first release.
+None (business) for stages A–E. Stage F: the first 2.x release (sdk-dotnet cleanup, before Spec 061's sdk-dotnet PR), M2's release (CLI deprecation), Spec 061's SDK release (SDK deprecation).
 
 ### Complexity
 S
 
 ### Acceptance Criteria
 - Checklist with owner and date per item; Azure costs at zero.
+- Every Cloud data store deleted, backups included, or its expiry date recorded; no service host left pointing at a deleted Azure name.
 
 ### Risks
 - Existing pilot users (if any) need notice.

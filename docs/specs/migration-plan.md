@@ -303,7 +303,7 @@ Follow-ups:
 
 One-time setup before the first tag `v2.0.0-alpha.1`:
 1. **nuget.org trusted publishing:** add a policy for owner `Xping`, repository `xping-dev/xping`, workflow `release.yml`, environment `release`. Set the repository variable `NUGET_USER` to the nuget.org profile name that owns the packages. **Done 2026-11-27:** policy "Xping Release", scoped to `Xping.Cli` and `Xping.Session`; `NUGET_USER` = `xping-admin`.
-2. **Old CLI versions:** mark `Xping.Cli` 1.0.0-rc.1…rc.8 as deprecated, with 2.0.0-alpha.1 as the alternative (Q4). Text: `docs/specs/followups/` (Phase 5).
+2. **Old CLI versions:** mark `Xping.Cli` 1.0.0-rc.1…rc.8 as deprecated, with 2.0.0-alpha.1 as the alternative (Q4). Text: `docs/specs/followups/` (Phase 5). Now step F2 of [Spec 063](migration/063-old-product-wind-down.md), at the first release whose `check` works.
 3. **ghcr.io:** after the first push, make the `xping` package public and link it to the repository.
 4. **Repository settings:** enable private vulnerability reporting (SECURITY.md; **done 2026-11-27**). Optionally add required reviewers to the `release` environment.
 5. **nuget.org:** request the `Xping.*` ID prefix reservation (§5). Requested 2026-11-27, awaiting nuget.org's reply.
