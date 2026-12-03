@@ -89,10 +89,10 @@ Of a project's test assemblies, the one with the highest .NET target framework (
 | Input | From |
 |---|---|
 | Assembly name, public key | The test assembly's own metadata (`System.Reflection.Metadata`), so `InternalsVisibleTo` with a public key binds: the compilation is public-signed with that key |
-| References | Every other file in `F` (not below it) named `*.dll` that has metadata and isn't a reference assembly, as Spec 070 §4.4 tests it; the test assembly itself is never one (it would declare the changed types twice, CS0436; Spec 009 §9) |
+| References | Every other file in `F` (not below it) named `*.dll` that has metadata and isn't a reference assembly, as Spec 070 §4.4 tests it; the test assembly itself is never one (it would declare the changed types twice, CS0436; Spec 009 §9). Together with the framework references below, **one per assembly simple name**: the higher assembly version, and on a tie the one in `F`, as the SDK's conflict resolution keeps (`System.Text.Json` from a package beside the pack's) |
 | Framework references | `F/<assembly>.runtimeconfig.json`'s `runtimeOptions.framework` and `frameworks[]` names. For each name `N` and the build's TFM `netX.Y`: the `.dll` files in `ref/netX.Y/` of the targeting pack `N.Ref` at the highest version `<v>` whose major and minor are `X.Y`, looked for in `<dotnet root>/packs/N.Ref/<v>/` and then in the NuGet packages folder, `<packages>/<n>.ref/<v>/` with `<n>` lowercased (an SDK newer than the target restores the older pack there, not under `packs/`). `<packages>` is `NUGET_PACKAGES` when set, else `$HOME/.nuget/packages` (`%USERPROFILE%` on Windows). `N` must be a dotted name of letters, digits and `.` only; any other value (a path) skips the project (`frameworkReferencesMissing`). A self-contained build has no framework entry and its folder holds the framework |
 | Generated sources | From the matching `obj/` folder (`P/obj/<config>/<tfm>/` or `<A>/artifacts/obj/<project>/<pivot>/`, the `bin` path with `bin` replaced by `obj`): every `*.GlobalUsings.g.cs` directly in it (the SDK names it after the project file, not the assembly) and every `*.cs` under `generated/` (written only when the project sets `EmitCompilerGeneratedFiles`) |
-| Preprocessor symbols | The SDK's for the TFM (`NET`, `NETCOREAPP`, `NETX_Y`, `NETX_Y_OR_GREATER` for every version from `NET5_0` up, `NETCOREAPP1_0_OR_GREATER` to `NETCOREAPP3_1_OR_GREATER`), `DEBUG` when the configuration is `debug` (any case) else `RELEASE`, `TRACE`, plus the literal `;`-separated parts of `<DefineConstants>` in unconditioned top-level groups of the project file, `$(…)` parts dropped |
+| Preprocessor symbols | The SDK's for the TFM (`NET`, `NETCOREAPP`, `NETX_Y`, `NETX_Y_OR_GREATER` for every version from `NET5_0` up, `NETCOREAPP1_0_OR_GREATER` to `NETCOREAPP3_1_OR_GREATER`), `DEBUG` when the configuration is `debug` and `RELEASE` when it is `release` (any case), neither for a custom one, `TRACE`, plus the literal `;`-separated parts of `<DefineConstants>` in unconditioned top-level groups of the project file, `$(…)` parts dropped |
 
 The **dotnet root** is `DOTNET_ROOT` when set, else the folder of the first `dotnet` (or `dotnet.exe`) on `PATH` with symlinks resolved, else the platform's default install folder (`/usr/share/dotnet`, `/usr/lib/dotnet`, `/usr/local/share/dotnet`, `%ProgramFiles%\dotnet`, `$HOME/.dotnet`, in that order). `ProjectBuilds` takes a variable getter; the CLI passes `IEnvironmentVariableProvider`'s (Spec 008), so tests inject the variables and the project needs no reference to `Xping.Providers.Abstractions`. A framework with no pack found skips the project (`frameworkReferencesMissing`). Nothing is started: no `dotnet` process, no MSBuild.
 
@@ -107,13 +107,15 @@ A project in folder `P` compiles, without MSBuild evaluation:
 
 Texts come from Spec 011's change set for changed files (head side), and from the working tree for the rest, as Spec 012 §9.2 reads them. Each is parsed with Spec 012 §3.1's options and §5.2's symbols. Compilation options: `OutputKind.DynamicallyLinkedLibrary`, `AllowUnsafe`, nullable off, the assembly name and public key of §5.2, `PublicSign` when there is a key. No analyzer, generator, `AnalyzerReference` or `.editorconfig` is passed, and nothing is emitted.
 
+The **own sources** are the files of the first bullet minus the second: the project's hand-written files. Linked files outside `P` (often production code) and generated sources are compiled so names bind, but helpers and constants are read only from own sources (§7.3, §7.6): those are the files whose base text the change set gives.
+
 A mismatch between these rules and the real build (a `Compile` glob from `Directory.Build.props`, a source generator whose output isn't on disk) shows up as binding errors in the code that needs the missing piece. Those test versions aren't bound (§7.1) and keep syntax facts.
 
 ## 6. The base compilation
 
 The base side's build output almost never exists, and building it would double the customer's CI. So the base compilation is the head compilation with the changed files swapped: each changed `.cs` file of the project takes its base text (deleted files come back, added files go, renames move), through `Compilation.ReplaceSyntaxTree`. It uses the head's references and generated sources.
 
-That is sound only when the references are the base's too. So the base compilation is built only when **no build input of the project changed** between base and head in the change set: the project file; any `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `NuGet.config` (any case), `global.json` or `packages.lock.json` in `P` or a folder above it up to the repository root. Otherwise the project's base side is skipped (`buildInputsChanged`) and every group with a base version in it reads syntax facts.
+That is sound only when the references are the base's too. So the base compilation is built only when **no build input changed** between base and head in the change set. Build inputs are, anywhere in the repository: every `*.csproj`, `*.props` and `*.targets` (so explicit imports such as `build/Versions.props` and referenced projects count, without evaluating which one the project really imports), `NuGet.config` (any case), `global.json` and `packages.lock.json`. Coarse on purpose: a PR that touches any of them reads syntax facts for its base versions, which is today's behaviour. Otherwise the project's base side is skipped (`buildInputsChanged`) and every group with a base version in it reads syntax facts.
 
 What stays different, and why it is safe:
 
@@ -149,9 +151,9 @@ Pairs are never changed. One kind is: an `unchanged` change in a group that now 
 
 The extractors call `HelperResolver` (Spec 013 §16). The semantic resolver answers from the call's symbol instead of names:
 
-- **A method declared in the compilation's sources** (any file, `partial` parts included), non-abstract, with a body: a helper. "Holds something" and following are Spec 013 §12.1's, one level, once per call site, arguments substituted into the helper's syntax as §12.2 says. Its assertions get `viaHelper` and keep their spans in the helper's file (`span` has no file, Spec 003 §2; messages show the helper's name).
-- **A virtual, abstract or interface member** whose source overrides or implementations hold something: a `helperCalls` entry (the target runs at run time).
-- **A method in a referenced DLL** (a package, a production project, a shared test-utility project): Spec 013 §12.3's name rule, as today.
+- **A non-virtual method with a body, declared in the own sources** (§5.3; any file, `partial` parts included; `sealed override` counts as non-virtual): a helper. "Holds something" and following are Spec 013 §12.1's, one level, once per call site, arguments substituted into the helper's syntax as §12.2 says. A helper in the test's own file keeps Spec 013's spans. A helper in **another file** gives facts whose `span` is the **call site** in the test's file (a span has no file, Spec 003 §2, and Spec 028 §9.1 places locations in the version's own file), with `text` and `viaHelper` from the helper; so a PR comment lands on the call.
+- **A virtual, abstract or interface member**: a `helperCalls` entry when any override or implementation in the own sources holds something, or when one may live outside them (the member's type is not sealed, or an implementing type is in a referenced DLL); otherwise Spec 013 §12.3's name rule. The target is chosen at run time.
+- **Any other method** (a referenced DLL, a linked or generated file): Spec 013 §12.3's name rule, as today.
 - **A call that doesn't bind** can't occur in a bound version.
 
 Recognition inside a followed helper uses the helper's semantic model; names that came in with the caller's arguments are looked up in the caller's (Spec 014 §5.2's rule, by symbol instead of scope). A helper's own calls are recognized and not followed (one level), so a call in it to another source method that holds something is a `helperCalls` entry.
@@ -173,14 +175,14 @@ An argument whose syntax class is `other` takes the class of its converted type:
 A name's symbol replaces the syntax lookup, nearest-first rules and all:
 
 - a local or parameter: Spec 014 §5.2 step 1 and step 3, as today (theory parameters stay `unresolved`);
-- a field or property **declared in the compilation's sources**: step 2's rules, applied to its declaration wherever it is (`const`; `readonly` with an initializer and no assignment anywhere in the compilation's sources outside its declaration; get-only properties as step 2 says; not `virtual`, `abstract` or `override`), folded in its declaring type's scope;
-- a member of a **referenced DLL**: `unresolved`, even a `const`. The base compiles against the head's DLLs (§6), so the base would read the head's value; and a production constant changing is a production change the test follows (Spec 085 §8).
+- a field or property **declared in the own sources** (§5.3): step 2's rules, applied to its declaration wherever it is (`const`; `readonly` with an initializer and no assignment anywhere in the compilation's sources outside its declaration; get-only properties as step 2 says; not `virtual`, `abstract` or `override`), folded in its declaring type's scope;
+- a member of a **referenced DLL**, a linked file or a generated source: `unresolved`, even a `const`. The base compiles against the head's DLLs and generated sources (§6), so the base would read the head's value; and a production constant changing is a production change the test follows (Spec 085 §8).
 
 The 8-name and cycle limits stay. `expected.resolved` and timeout values use this lookup.
 
 ### 7.7 Types (Specs 016 §9.5, 031)
 
-`mock`, `construction` and `classUnderTest` gain `typeNamespace?`: the namespace of the type's symbol (containing types joined with `.` after it), absent in the syntax facts and when the type doesn't bind. `TypeNames.Matches` takes it: when both sides have one and they differ, no match; otherwise as today. So `Mock<Legacy.FeeCalculator>` no longer matches a construction of `Billing.FeeCalculator` in XP004, while `IFeeCalculator` and `FeeCalculator` in one namespace still do. Spec 018's class-under-test flag compares with production files' declared types, which have no namespace from Spec 018's reader: it stays as today (§15).
+`mock`, `construction` and `classUnderTest` gain `typeNamespace?`: the namespace of the type's symbol (containing types joined with `.` after it), absent in the syntax facts and when the type doesn't bind. `TypeNames.Matches` takes it: when the two type texts are **equal** and both sides have a namespace and they differ, no match; otherwise as today, so the `I`-prefix match ignores namespaces (interfaces often live in another one, `Billing.Abstractions.IFeeCalculator` for `Billing.FeeCalculator`). So `Mock<Legacy.FeeCalculator>` no longer matches a construction of `Billing.FeeCalculator` in XP004, while `IFeeCalculator` still matches `FeeCalculator` in any namespace. Spec 018's class-under-test flag compares with production files' declared types, which have no namespace from Spec 018's reader: it stays as today (§15).
 
 ## 8. Configuration (Spec 005 §6.5)
 
@@ -242,13 +244,13 @@ public static class SemanticAnalysis
 }
 ```
 
-`ProjectSources` (Core) holds a project's file list and the change set's base and head texts for its changed files (§5.3, §6); `Xping.Cli` builds it through `GitRunner`. `Xping.Analyzers.CSharp` and `Xping.Analyzers.DotNet` don't reference each other (AGENTS.md): the CLI calls `TestAssemblies.FindAsync`, then `ProjectBuilds.Read`, then `SemanticAnalysis.Run`, then Spec 017, then `SemanticFacts.Apply`.
+`ProjectSources` (Core) holds a project's file list and the change set's base and head texts for its changed files (§5.3, §6); `Xping.Cli` builds it through `GitRunner`. `Xping.Analyzers.CSharp` and `Xping.Analyzers.DotNet` don't reference each other (AGENTS.md); the CLI composes them inside Spec 027's `DiffPipeline`, which `check` and batch share. `DiffRequest` gains `Semantic` (`true` from `check` when `analysis.semantic` is; always `false` from `AnalyzeCommand`). When set, `DiffPipeline.Analyze` runs, between static analysis and Spec 017's matching: `TestAssemblies.FindAsync`, `ProjectBuilds.Read`, `SemanticAnalysis.Run`; and between matching and Spec 018's `ClassUnderTestFlags`: `SemanticFacts.Apply`. When not set, nothing changes, so `ThePipelineIsCheckOwn` still holds.
 
 `SemanticAnalysis` doesn't implement `IStaticAnalyzer` (Spec 003 §4: one file pair, no IO). It reads the reference files it is given, read-only; everything else is the same: pure given its inputs.
 
 ## 12. Fixtures (`samples/semantic/`)
 
-Each case is a small xUnit v3 project (NUnit or MSTest where the case needs it) with `base/` and `head/` overlays, compiled by `dotnet build` with `IsTestProject=false`, never run, analyzers and warnings-as-errors off with a comment, as Spec 070 §11. The solution builds the **head** variant; tests find its output through an `AssemblyMetadata` item, assemble a temp git repository (base commit, head commit, the build output copied into `bin/Debug/net10.0/`) and run the analysis step on it.
+Each case is a small xUnit v3 project (NUnit or MSTest where the case needs it) with `base/` and `head/` overlays, compiled by `dotnet build` with `IsTestProject=false` and `GenerateRuntimeConfigurationFiles=true` (so every case has a `runtimeconfig.json`), never run, analyzers and warnings-as-errors off with a comment, as Spec 070 §11. The solution builds the **head** variant; tests find its output through an `AssemblyMetadata` item, assemble a temp git repository (base commit, head commit, the `bin/<config>/<tfm>/` and matching `obj/<config>/<tfm>/` folders copied in, so `*.GlobalUsings.g.cs` is there) and run the analysis step on it.
 
 | Case | Shows |
 |---|---|
@@ -260,21 +262,23 @@ Each case is a small xUnit v3 project (NUnit or MSTest where the case needs it) 
 | `own-assert` | A project `Assert.Equal` wrapper: followed as a helper, not read as xUnit. |
 | `overload-by-type` | `Assert.Equal(a, b, digits)` with `int digits` 3 → 1: XP001 precision loosened (syntax: unrecognized). |
 | `constants-other-file` | `TestLimits.Short` (another test file) raised: XP002; `Expected.Fee` changed: XP009 with `resolved`. A production `const` changed: nothing. |
-| `same-named-types` | `Mock<Legacy.FeeCalculator>` added next to a real `Billing.FeeCalculator`: no XP004 `high` (syntax: fires). |
+| `same-named-types` | `Mock<Legacy.FeeCalculator>` added next to a real `Billing.FeeCalculator`: no XP004 `high` (syntax: fires). `new Billing.FeeCalculator()` replaced by `Mock<Billing.Abstractions.IFeeCalculator>`: XP004 still fires. |
+| `package-and-pack` | An ASP.NET Core test project with a newer `Microsoft.Extensions.Logging.Abstractions` package than the `Microsoft.AspNetCore.App.Ref` pack: one reference kept, tests bind. |
+| `interface-outside` | A test calls `IVerifier.VerifyAll()` declared in the project and implemented in a referenced DLL: a helper call, as syntax gives. |
 | `build-input-changed` | A package version changed in `Directory.Packages.props`: syntax facts, XPD091 `buildInputsChanged`. |
 | `split-half-bound` | A split where one piece calls a member only a source generator provides: the group reads syntax facts. |
-| `no-code-runs` | A static constructor, a module initializer and an analyzer/generator project reference that would write a marker file: never written. |
+| `no-code-runs` | A static constructor, a module initializer and an analyzer/generator project reference that would write a marker file to the path in `XPING_FIXTURE_MARKER` when that variable is set (the solution build never sets it; the test does): never written. |
 | `strong-named` | A signed test project using a production `internal` through `InternalsVisibleTo` with a public key: bound. |
 
 ## 13. Tests and performance
 
 **`Xping.Analyzers.CSharp.Tests`**
 - `EveryFixtureGivesItsFindings` (each case above: the findings with semantic facts, and the syntax findings unchanged when the build output is removed)
-- `SemanticFactsNeverChangeTestsNamesSpansOrBodies` (over every Spec 013–016 fixture compiled as one project: top-level fields equal with and without this spec)
-- `ABoundTestWithoutHelpersGetsTheSameFactsAsSyntax` (the same fixtures: where syntax had no gap, the block equals the top-level fields)
+- `SemanticFactsNeverChangeTestsNamesSpansOrBodies` (every Spec 013–016 fixture, each side compiled on its own with a stub file declaring the production types it calls: top-level fields equal with and without this spec)
+- `ABoundTestWithoutHelpersGetsTheSameFactsAsSyntax` (the same compilations: where syntax had no gap, the block equals the top-level fields; and at least 90 % of the fixture tests bind, so the test can't pass by binding nothing)
 - `AnUnboundTestGetsNoBlock` / `AnInactiveRegionGetsNoBlock` / `ADisabledTestGetsNoBlock`
 - `ABaseWithChangedBuildInputsIsNotCompiled` / `AMissingBaseTextSkipsTheBase` (a `NotNeeded` helper file too) / `ALinkedFileOutsideTheRepositoryIsLeftOut`
-- `ProductionConstantsAreNeverFolded` / `TheoryParametersStayUnresolved` / `AVirtualHelperIsAHelperCall` / `HelpersAreFollowedOneLevel`
+- `ProductionConstantsAreNeverFolded` / `TheoryParametersStayUnresolved` / `AVirtualHelperIsAHelperCall` / `AnInterfaceImplementedOutsideTheSourcesIsAHelperCall` / `HelpersAreFollowedOneLevel` / `ACrossFileHelpersFactsPointAtTheCallSite` / `LinkedAndGeneratedFilesAreNeverFollowedOrFolded`
 - `NoTestCodeRuns` / `NoAnalyzerOrGeneratorIsLoaded`
 - `TheResultDoesNotDependOnParallelism`
 
@@ -345,11 +349,13 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 None now: Specs 003, 009, 016, 031 and 038 already point here, and nothing above contradicts a built spec. When built, in the PR that changes the behaviour (AGENTS.md):
 
-- **Spec 003** §3.2: the `semantic` block; §3.4, §3.5: `typeNamespace`; §12: same-named types resolved when semantic facts are read.
+- **Spec 003** §3.2: the `semantic` block; §3.3: `viaHelper` may name a helper in another file of the project, whose facts take the call site's span; §3.4, §3.5: `typeNamespace`; §12: same-named types resolved when semantic facts are read.
 - **Spec 017** §6.1: equality leaves out the `semantic` block (§7.1); `SemanticFacts.Apply` may turn `unchanged` into `modified` (§7.2).
 - **Spec 005** §6.5: `analysis.semantic`; `schema/config.schema.json`.
 - **Specs 013** §4.2–§4.4, §5.3, §12; **014** §5.2, §10, §16; **015** §9; **016** §9.5, §15: what the semantic resolvers answer (§7).
 - **Spec 028** §15 and **029** §16: helpers in the project's own sources are followed when semantic facts are read.
+- **Spec 027** §5.4, §9: `DiffRequest.Semantic` and the two steps in `DiffPipeline.Analyze` (§11).
+- **Spec 028** §9.1: a location from a cross-file helper's assertion is its call site.
 - **Specs 038** §4.3, §7.1, §6.2 and **039**: the analysis step and its exception (§9).
 - **Spec 012** §9 and **070**: nothing; the identity paths stay as they are.
 
