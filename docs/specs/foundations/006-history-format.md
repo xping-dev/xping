@@ -400,10 +400,10 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 - **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
 - **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
 - **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` and `changes/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
-- **No method edits a run file.** Spec 084 relies on it. Its rollback, which restores earlier bytes, goes through the git store only (Spec 026 §6.6).
+- **No method edits a run file.** Spec 084 relies on it. Its rollback, which restores earlier bytes, goes through the stores' full-history push only (Spec 026 §6.6; Spec 069 §7.3 for the bundle store).
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
-Writing only from the default branch, the writer credential and the ref checks are Spec 026's.
+Writing only from the default branch, the writer credential and the ref checks are Spec 026's; Spec 069's file stores keep the branch rule and need no credential.
 
 ## 12. Size estimate
 
