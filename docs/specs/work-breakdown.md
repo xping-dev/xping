@@ -2344,16 +2344,17 @@ Let `sdk-dotnet` write sessions through the `Xping.Session` package (follow-up `
 - In: the SDK writes the exact case ID for parameterized tests (it sees the real arguments), so SDK sessions never need the display-name fallback (Q13).
 - In: in CI the SDK writes `run` (`provider`, `runId`, `runAttempt`, with the values Spec 008 reads from the same environment) and its `environment` (job, runner, key) through `EnvironmentCapture` (Spec 024 §3), so its key equals the CLI's; it writes `target` when it knows the test binary's target framework. Spec 022 §7 selects sessions by them.
 - In: the SDK finds its store through `LocalStorePathResolver`, with the nearest `.git` beating a nested solution file (Spec 022 §6).
+- Detailed spec: [`migration/061-session-writer-api.md`](migration/061-session-writer-api.md). Public `LocalSessionStore` class (`Open`, `Write`, `StoreVariable`; no interface, no reads, retention internal), `RunCapture` (provider, run id, attempt; Spec 008's readers use it too), `DotNetOutputs` moved from `Xping.Evidence` so SDK and TRX agree on assembly and target, public `RepositoryRoot.Find` and `SourceLocationLookup`; `IXpingSerializer` internal. `PublicApiAnalyzers` baseline on `Xping.Session` only; package validation from the first release. The SDK always writes `environment`, `run` only in CI, producer case IDs only; drops its model, store, environment, PR and statistics copies and Cloud. Order: feature branch → SDK against a local pack → real SDK fixtures replace Spec 022's → merge → alpha → SDK switch. No schema change, no new diagnostic. Two phases here: surface, SDK fixtures.
 
 ### Dependencies
-001, 002, 024 (`EnvironmentCapture`).
+001, 002, 008 (run reading), 020 (`DotNetOutputs`), 022 phase 2 (store root), 024 (`EnvironmentCapture`), 060 phase 2 (store reads gone).
 
 ### Complexity
 M
 
 ### Acceptance Criteria
 - SDK writes v1 files that this repo's tests read; package API baseline file checked in.
-- On the same CI environment variables, the SDK's `run` equals Spec 008's `ProviderStamping.Run`. Real SDK files replace the hand-written `samples/sessions/sdk/` fixtures of Spec 022.
+- On the same CI environment variables, the SDK's `run` has the `provider`, `runId` and `runAttempt` of Spec 008's `ProviderStamping.Run` (the SDK writes nothing else in `run`). Real SDK files replace the hand-written `samples/sessions/sdk/` fixtures of Spec 022.
 
 ### Risks
 - Cross-repo coordination; netstandard2.0 limits.
@@ -2367,7 +2368,7 @@ Spans two repos; not on the CLI critical path.
 Remove leftovers from the old product.
 
 ### Scope
-- In: reword Cloud-era comments; delete unused `Session/Diagnostics` stack-frame code; System.CommandLine 2.0 → current major; sdk-dotnet cleanup (`followups/sdk-dotnet-cleanup.md`) after the first release.
+- In: reword Cloud-era comments; delete unused `Session/Diagnostics` stack-frame code (`RepositoryRoot` and `SourceLocationLookup` are public SDK API, Spec 061, not unused); System.CommandLine 2.0 → current major; sdk-dotnet cleanup (`followups/sdk-dotnet-cleanup.md`) after the first release.
 
 ### Dependencies
 First release for the sdk-dotnet part.

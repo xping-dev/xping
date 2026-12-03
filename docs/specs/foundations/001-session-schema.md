@@ -47,7 +47,7 @@ Three values are **stored, never recomputed when read**: the identity key, the e
 | `endedAt` | timestamp | | |
 | `state` | enum | yes | `complete` or `partial` (the run stopped early: crash, cancel, killed shard). |
 | `run` | object | | §3.2. Absent for local runs. |
-| `environment` | object | | §3.3. Absent only in files the SDK wrote outside CI; every importer sets it (§7). |
+| `environment` | object | | §3.3. Every importer sets it (§7); the SDK always writes it, host-only outside CI (Spec 061 §4). Optional for other producers. |
 | `executions` | array | yes | §3.4. May be empty. |
 
 ### 3.2 `run`

@@ -12,7 +12,7 @@ Drafts prepared in Phase 5 of [the migration plan](../migration-plan.md). Nothin
 |---|---|---|
 | [`sdk-dotnet-cleanup.md`](sdk-dotnet-cleanup.md) | xping-dev/sdk-dotnet (old CLI code, package, README sections) | PR in sdk-dotnet, after 2.0.0-alpha.1 |
 | [`nuget-deprecation.md`](nuget-deprecation.md) | nuget.org, `Xping.Cli` 1.0.0-rc.1 … rc.8 | package owner, nuget.org UI |
-| [`sdk-on-xping-session.md`](sdk-on-xping-session.md) | plan for `xping-dev/sdk-dotnet` | PRs in both repos |
+| [`sdk-on-xping-session.md`](sdk-on-xping-session.md) | superseded by [Spec 061](../migration/061-session-writer-api.md) | PRs in both repos |
 | ~~`docs-repo/`~~ | **moved** to [xping-dev/docs](https://github.com/xping-dev/docs) (`8bec4bc`) | done 2026-11-26 |
 | [`action/`](action/) | new public repo `xping-dev/action` | copy to the new repo's root |
 | [`gitlab-component/`](gitlab-component/) | new public project on gitlab.com | copy to the new project's root |

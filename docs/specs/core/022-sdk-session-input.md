@@ -194,7 +194,7 @@ The same session read twice (a store and a glob over the same file) has one `ses
 | `Xping.Session/Diagnostics/RepositoryRoot` | `Find`: the nearest `.git` wins; `*.sln`/`*.slnx` only when no `.git` is found (§6). |
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead(startDirectory, explicitStore)` (§6, no create, no probe); `ProfileFallback(root)` split out of `Resolve` so both use one key. |
 | `Xping.Session/Store/Internals/SessionFileName` | Reused as is: `SearchPattern`, `TryParseStartedAt`. |
-| `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal until Spec 061 decides the public surface. |
+| `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal (Spec 061 §3); the SDK writes only through `LocalSessionStore`. |
 | `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
 
 The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows. Spec 060 deletes them.
@@ -217,7 +217,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests c
 
 | Path | Content |
 |---|---|
-| `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 replaces them with files the SDK writes (§13). |
+| `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 §10 replaces them with files the SDK writes (§13); its local file has a host-only `environment` and no `run`. |
 | `sdk/<case>.session.json` | The expected stamped session per fixture, under the fixed context of Spec 020 §13. |
 | `stores/<case>/files.json` | One store per case: a list of `{ fileName, session }` entries, `session` naming a JSON file in the case folder. The test gzips each into a temp `sessions/` directory under its `fileName`, so cases stay readable in review. |
 | `stores/<case>/expected.json` | The context (`run`, `environment` or none) and the expected selection: session ids in order, `latestEnd`, diagnostics. |

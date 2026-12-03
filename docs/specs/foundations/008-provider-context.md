@@ -140,6 +140,8 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
 | `ProviderSecrets.HistoryReader` (Spec 026 §4.1; not in the context) | `GITHUB_TOKEN` | `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; then the token stays in `RedactOnly`; a fork MR pipeline run in the parent has the parent's token, Spec 049 §6) | `SYSTEM_ACCESSTOKEN` |
 
+`RunId` and `RunAttempt` are read by `RunCapture.Capture` in `Xping.Session` (Spec 061 §5), which the SDK calls too, so an SDK session's `run` selects in Spec 022 §7.1 by construction. Like `Job`, the rule lives where the SDK can reach it.
+
 Notes:
 
 - **GitHub `DiffBase` is the base branch tip when the event fired**, not the merge base. Spec 011 diffs from the merge base, so a later tip doesn't widen the diff; on a PR's merge checkout it uses the merge commit's first parent (Spec 011 §4.2).

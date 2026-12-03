@@ -248,7 +248,7 @@ Spec 021 mirrors this spec. These helpers are written here, used by both, and te
 |---|---|
 | `ResultXml` | `RootElement(head)` (§4.1), `CreateReader(stream)` (§4.2). |
 | `ResultImport` | The frame every XML importer shares: read the bytes once, derive the session id, build and stamp the session, add XPD005 and XPD006, and map exceptions through `ImportDiagnostics.FromException`. The format-specific part is a callback that adds executions to a `TestSessionBuilder` and reports XPD004s. |
-| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). |
+| `DotNetOutputs.Parse(path)` | Assembly and target from a test binary path (§5.3): JUnit's .NET suite name, TRX's `codeBase` (Spec 021 §5.3). Lives in `Xping.Session/Models/Executions`, public: the SDK names its assembly and target with it (Spec 061 §6). |
 | `ResultSources.RepoRelative(file, root)` | §5.4, with the rooted test of §2. |
 | `ResultTimestamps.Parse(text)` | Offset-required ISO 8601 → UTC (§8). |
 | `Attempts.Number(groups)` | Numbering and origins within attempt groups (§7.3). TRX inner results use it too. |
@@ -343,7 +343,7 @@ Update `samples/README.md`.
 | Where | Change |
 |---|---|
 | `Xping.Evidence/JUnit` (new) | `JUnitImporter` (§3); internal reader, testcase expansion (§7.1), writer rules (§5.2, §6.3). |
-| `Xping.Evidence/Results` (new) | §11 helpers. |
+| `Xping.Evidence/Results` (new) | §11 helpers, except `DotNetOutputs` (`Xping.Session`, Spec 061 §6). |
 | `Xping.Evidence/ResultIdentities` | `Builder` gains `parseCase` (default `true`); `false` sets no case and skips the lookup (§5.1 step 4). Spec 002 §6.3 updated. |
 | `Xping.Evidence/IEvidenceImporter` | `ImportContext.RepositoryRoot` doc: also makes `source.file` repo-relative (§5.4). Spec 001 §7 updated. |
 | `Xping.Evidence/ImportDiagnostics` | `TestcaseSkipped(path, index, reason, line)` (XPD004, §5.1); `WrongRoot(path, expected, found)` (XPD001, §12; Spec 021 reuses it), with the XPD001 docs (`FormatUnknown`'s XML doc, `docs/reference/diagnostics.md`) widened as Spec 001 §8 now reads; `Unreadable(path, reason, line, column)`; `FromException` passes the column for `XmlException`. |

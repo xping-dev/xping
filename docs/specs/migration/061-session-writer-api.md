@@ -1,0 +1,275 @@
+---
+spec: "061"
+status: ready
+depends_on: ["001", "002", "008", "020", "022", "024", "060"]
+---
+
+# Spec 061: Session Writer API for the SDK
+
+> Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-061-session-writer-api-for-the-sdk). This file says exactly what to build, in this repository and in `xping-dev/sdk-dotnet`.
+> Contract: the public API of the `Xping.Session` package (netstandard2.0), checked by a baseline file. No schema change: the SDK writes session v1 as Spec 001 defines it.
+> No new diagnostic, exit code, config key, option or CLI behaviour.
+
+## 1. Summary
+
+`Xping.Session` holds the session model, the identity and signature rules, the environment key and the local store. The Xping SDK (`xping-dev/sdk-dotnet`) still carries its own older copy of most of it, and writes pilot-format files that this repository no longer reads (Spec 001 §6). The CLI's SDK input (Spec 022) assumes an SDK that writes v1 through this package.
+
+This spec:
+
+- makes public what the SDK needs to write a session and nothing else (§3), and checks the public API with a baseline file (§8);
+- says what the SDK writes in every field, so its files select, stamp and key like the CLI expects (§4);
+- moves the two remaining "read from the same variables" rules into `Xping.Session`, so the SDK and the CLI can't read them differently: the CI run (§5) and a test binary's assembly and target (§6);
+- lists the changes in `sdk-dotnet` (§9) and replaces Spec 022's hand-written SDK fixtures with files the SDK wrote (§10).
+
+Rule of thumb: **`Xping.Session` owns every rule that decides a stored value both sides must agree on** (identity, signature, environment, run, target, store location and file layout, repository-relative paths, serialization). **The SDK owns how it observes tests** (framework hooks, timing, retry detection, failure-site classification, configuration). Nothing in this repository references `Xping.Sdk.*` (AGENTS.md); the SDK references `Xping.Session`, never the reverse.
+
+## 2. Conventions
+
+As Spec 001 §2. Also:
+
+| Term | Meaning |
+|---|---|
+| SDK | `xping-dev/sdk-dotnet`: `Xping.Sdk.Core` and its adapters (`Xping.Sdk.NUnit`, `.XUnit`, `.XUnit.V3`, `.MSTest`), netstandard2.0. |
+| Public surface | Every public type and member of `Xping.Session`, as listed in its `PublicAPI.*.txt` files (§8). |
+| Variables | Process environment variables through a lookup (`Func<string, string?>`), as Spec 024 §2. The SDK passes `Environment.GetEnvironmentVariable`; tests pass fixtures. |
+| Test binary | The test assembly's file (`Assembly.Location`), in its build output folder. |
+
+## 3. Public API (`Xping.Session`)
+
+Already public and unchanged: the model (`TestSession`, `TestExecution`, `TestIdentity`, `SessionEnvironment`, `RunContext` and their parts), the builders, `SessionSchema`, `SessionProducer`, `SessionDocument`, `XpingSerializerOptions`, the identity helpers (Spec 002), `FailureSignatureBuilder`, `EnvironmentKey`. Spec 024 adds `EnvironmentCapture`, `HostFacts` and `RunnerFacts` as public.
+
+This spec changes:
+
+```csharp
+// Xping.Session/Store — replaces the internal static factory, ILocalSessionStore and their remarks.
+public sealed class LocalSessionStore
+{
+    // The variable that names an explicit store. Read by the caller, never by the store (§7).
+    public const string StoreVariable = "XPING_LOCAL_STORE";
+
+    // Never throws for storage problems: an unusable location gives IsAvailable == false.
+    // startDirectory: where the root walk starts (the SDK passes the test binary's folder, §7).
+    // storePath: an explicit store (StoreVariable or the SDK's own setting), relative or absolute.
+    public static LocalSessionStore Open(ILogger? logger = null, string? startDirectory = null, string? storePath = null);
+
+    public bool IsAvailable { get; }
+    public string? StorePath { get; }
+    public string? SessionsPath { get; }
+
+    // Writes one gzipped session file and applies retention. False when nothing was written.
+    // Safe from several test host processes at once (temp file, then move).
+    public bool Write(TestSession session);
+}
+
+// Xping.Session/Models/Runs (§5)
+public static class RunCapture
+{
+    // provider, runId and runAttempt as Spec 008 §4 reads them; nothing else.
+    public static RunContext Capture(CiProvider provider, Func<string, string?> variables);
+}
+
+// Xping.Session/Models/Executions (§6), moved from Xping.Evidence/Results (Spec 020 §11)
+public static class DotNetOutputs
+{
+    public static DotNetOutput Parse(string? path);
+}
+public sealed record DotNetOutput(string? Assembly, string? Target);
+
+// Xping.Session/Diagnostics: internal today, public now. Members not listed stay internal.
+public static class RepositoryRoot
+{
+    public static string? Find(string? startDirectory);              // Spec 022 §6: nearest .git wins
+}
+public static class SourceLocationLookup
+{
+    public static (string? File, int? Line) Of(MethodInfo? method);  // from the Portable PDB
+    public static string Relativize(string path, string? repositoryRoot);
+}
+```
+
+- **`LocalSessionStore` is a class, not an interface.** It has one implementation and no reads (Spec 060 deleted them). The internal `ILocalSessionStore` goes; `JsonSessionStore` stays internal and implements the class's members. The SDK fakes the store behind its own seam in its tests. `Create` is renamed `Open`; nothing in this repository keeps the old name.
+- **Retention stays internal.** `LocalStoreOptions` stays `internal`, with the defaults Spec 022 §7 relies on (50 runs per assembly, 100 MB, 30 days, the newest 20 runs per assembly spared by the size pass, Spec 060 §6). The SDK has never exposed retention settings, and a store one test project trims differently from another would make `check --local` depend on which project wrote last.
+- **`IXpingSerializer` becomes internal.** Session files are written through `SessionDocument.Write` and the store; the only other users are the pilot detectors in `Xping.Providers.Abstractions` (which has `InternalsVisibleTo`), and Spec 008 rewrites them. The SDK used its own copy for uploads, which go (§9).
+- **The store layout stays internal:** `SessionFileName`, `LocalStorePathResolver` (`Resolve`, `ResolveExplicit`, `ResolveForRead`, `ProfileFallback`), `StoreRetention`. Only the CLI reads stores (Spec 022), through `InternalsVisibleTo`. The SDK reaches the layout only through `Open` and `Write`.
+- **`RepositoryRoot.Find` and `SourceLocationLookup`** are public because they decide stored values: `identity.source.file` must be relative to the same root the importers use (Spec 022 §6), and `TestExecutionBuilder.WithRepositoryRoot` takes the root for signature path normalization (Spec 001 §4 step 3.3). `RepositoryRoot.FindNearest` stays internal.
+- **Not made public:** `StackFrameLookup`, `StackFrameExtractor`, `MessageNormaliser`, `FrameworkNamespaces`. The SDK's failure-site classification (`StackFrameLookup.Frames`, `DeclaringType`, `Shorten`) is how it observes a failure, not a stored rule: it keeps its own copy of those members (§9). Spec 062 may then delete the members nothing in this repository calls.
+- `ILogger` in `Open` comes from `Microsoft.Extensions.Logging.Abstractions`, already a dependency.
+
+## 4. What the SDK writes
+
+One session per test host, written once when the framework reports the end of the run, through `TestSessionBuilder` and `LocalSessionStore.Write`.
+
+| Field | Value |
+|---|---|
+| `producer` | `new SessionProducer(SessionProducer.SdkDotnet, <SDK package version>)`. |
+| `sessionId` | A new GUID per write (the builder's default). Spec 022 §5 keeps it. |
+| `startedAt`, `endedAt` | Always, in UTC: when the SDK started recording in this host and when it wrote. Spec 022 §7.2 chains runs by them. |
+| `state` | `complete` when the framework reported the run's end; `partial` when the SDK writes from a cancel or process-exit hook before that. |
+| `run` | In CI only: `RunCapture.Capture(provider, variables)` where `provider` is `EnvironmentCapture.DetectProvider(variables)`. No provider detected: absent. Never `repository`, `commitSha`, `branch` or `pullRequest`: the CLI stamps them (Spec 008 §9), and Spec 082 §5.1 admits a session that names no commit or repository. |
+| `environment` | Always: `EnvironmentCapture.Capture(provider, variables, HostFacts.Current)`, with `provider` as above (`null` outside CI gives a host-only key, Spec 024 §4.3). The SDK never sees `--env`; Spec 024 §7 applies it at import. |
+| `executions[].identity` | `TestIdentityBuilder` with: the run class as the framework reports it (Spec 002 §4.2, never `Type.FullName`); the declaring FQN from `TestNames.Build`; the fingerprint from an attribute matched by `FingerprintAttributes.IsMatch`; `concreteClass` for inherited tests; the case from **`WithCaseArguments`** with the real arguments (Q13, Spec 002 §5.2: `caseIdSource: producer`). The SDK never calls `WithDisplayNameCase`. `displayName` as the framework gives it. `assembly` from §6. `source` from `SourceLocationLookup` (`Of` for a `MethodInfo`; `Relativize` for a path the framework gives). |
+| `executions[].target` | From §6, whenever the test binary's path names a target. |
+| `executions[].attempt` | `1, initial` for the first run of a test in this host; each framework retry the SDK sees is the next number with `frameworkRetry` and the retry attribute's name. |
+| `outcome`, `durationMs`, `startedAt`, `timeoutBudget` | As the framework reports them. |
+| `failure` | `WithException(type, message, stackTrace)`, `WithFailureSite` from the SDK's classification, `WithRepositoryRoot(RepositoryRoot.Find(<test binary folder>))`; the builder computes the signature (Spec 001 §4). |
+
+`TestSessionBuilder.Build` runs case resolution (Spec 002 §7); the SDK logs its `IdentityNotes` at debug level. The CLI never resolves stored cases again (Spec 022 §5).
+
+Sensitive fields (`failure.message`, `failure.stackTrace`, `environment.runner.name`) are written: the store is local. Writers whose output leaves the machine drop them (Spec 001 §3.9).
+
+## 5. The CI run (`RunCapture`)
+
+The SDK's `run` exists for one purpose: Spec 022 §7.1 selects CI sessions by `provider`, `runId` and `runAttempt`, and a mismatch selects nothing. So both sides read those three values with one function:
+
+| Field | GitHub Actions | GitLab CI | Azure Pipelines |
+|---|---|---|---|
+| `runId` | `GITHUB_RUN_ID` | `CI_PIPELINE_ID` | `BUILD_BUILDID` |
+| `runAttempt` | `GITHUB_RUN_ATTEMPT`, an integer ≥ 1 | — | — |
+
+- Values are trimmed; blank is absent. A `runAttempt` that isn't an integer ≥ 1 is absent.
+- `Capture` sets only `Provider`, `RunId` and `RunAttempt`. It is pure and never throws.
+- **Spec 008's readers call it** for `ProviderContext.RunId` and `RunAttempt` (Spec 008 §4 updated), as they call `EnvironmentCapture.ReadJob` for the job. Whichever of Spec 008 phase 1 and this spec's phase 1 lands first adds `RunCapture`; the other uses it.
+- Provider detection is Spec 024's `EnvironmentCapture.DetectProvider` (one marker set, else none). When the CLI's provider differs (several markers, `--provider`), Spec 024 §3 already says what happens.
+
+## 6. Assembly and target (`DotNetOutputs`)
+
+Baselines are kept per `(key, environment, target)` (Spec 024 §8) and Spec 023 §5.2 tells tests apart by `target` and `assembly`. A team that moves from TRX to the SDK must keep its history, so the SDK names both exactly as the TRX and JUnit importers do. `DotNetOutputs.Parse` (Spec 020 §5.3) moves to `Xping.Session` unchanged; Specs 020 and 021 call it there.
+
+The SDK calls `DotNetOutputs.Parse(testAssembly.Location)` once per test assembly. When `Location` is empty (single-file or in-memory hosts) `assembly` is the assembly's simple name and `target` is absent. It never builds a target from `TargetFrameworkAttribute`: that attribute has no platform suffix (`net8.0-windows`) and its own spelling (`.NETCoreApp,Version=v8.0`), so it would split histories from TRX's.
+
+## 7. The store
+
+- The SDK opens the store once per test host: `LocalSessionStore.Open(logger, startDirectory: <test binary folder>, storePath: <SDK setting or the StoreVariable value>)`. Passing the test binary's folder, not relying on `Xping.Session.dll`'s location, keeps shadow-copying runners (Visual Studio on .NET Framework, NCrunch) from walking from a temp folder.
+- The SDK reads `LocalSessionStore.StoreVariable` (through its configuration binding or directly) and drops its own string. The store never reads variables (unchanged).
+- The root is `RepositoryRoot.Find`, where the nearest `.git` beats a nested solution file (Spec 022 §6), so the SDK and `SessionStores.Find` agree. The profile fallback (read-only checkout) is keyed as Spec 022 §6 says.
+- `Write` never throws for storage problems and returns `false`; the SDK logs it and never fails a test run because of it.
+
+## 8. API baseline
+
+`Xping.Session` gets `Microsoft.CodeAnalysis.PublicApiAnalyzers` (latest stable, `PrivateAssets="all"`; an analyzer, so nothing ships with the package; the PR states the reason as AGENTS.md asks), and only `Xping.Session`:
+
+- `PublicAPI.Shipped.txt` (empty, with `#nullable enable`) and `PublicAPI.Unshipped.txt` (every public symbol) next to the project.
+- RS0016/RS0017 (a public symbol added or removed without the files) are build errors under `AnalysisMode=All`. Any rule of the package that conflicts with today's API is turned off in `.editorconfig` for `src/Xping.Session/**`, each with a comment saying why.
+- Until the first release there is no compatibility contract (AGENTS.md): a change edits `PublicAPI.Unshipped.txt` in the same PR, and the reviewer sees the API diff there. At the first release the release work moves the entries to `PublicAPI.Shipped.txt` and turns on NuGet package validation against that version (O3).
+
+A test, `AStoredSessionMatchesTheSchema`, writes a full session (every property of `samples/sessions/v1/full.json`) through `LocalSessionStore.Write`, gunzips the file and validates it against `schema/session.schema.json`.
+
+## 9. Changes in `xping-dev/sdk-dotnet`
+
+One PR there (or a short series), built against a local pack of this spec's feature branch, merged against the published package (§11):
+
+1. **Reference** `Xping.Session` from `Xping.Sdk.Core` and set a minimum version.
+2. **Delete the copies:** `Models/**`, `Services/LocalStore/**`, `Services/Serialization/**`, `Services/Identity/**`, `Services/Environment/**` (replaced by `EnvironmentCapture` and `RunCapture`), `Services/PullRequest/**` (the CLI stamps the PR), `Services/Statistics/**` (no statistics in v1), and from `Services/Diagnostics/` `RepositoryRoot`, `SourceLocationLookup`, `MessageNormaliser`, `StackFrameExtractor`, `FrameworkNamespaces`. Keep only the members of `StackFrameLookup` the adapters' failure-site classification calls (§3), renamed into the SDK's own namespace.
+3. **Map namespaces** `Xping.Sdk.Core.Models.*` → `Xping.Session.Models.*` in the core and the adapters; build sessions as §4.
+4. **Drop Cloud.** The uploader, `ApiKey`, `ProjectId`, `ApiEndpoint`, `XpingMode.Cloud` and strict mode's Cloud requirement, the HTTP and resilience packages, and the Cloud properties of the old session model. Local data never leaves the machine (pre-spec §6), and v1 has nowhere to put them. `XpingMode` keeps `Auto`, `LocalOnly` and `Disabled` only if a mode is still needed; otherwise it goes with `Enabled` as the switch.
+5. **Keep** `[TestFingerprint]` (`XpingFingerprintAttribute`), retry detection, the collector and the adapters' hooks.
+6. **Tests:** a session the SDK writes reads back through `SessionDocument.Read` as `1.0` with every execution; with GitHub fixture variables its `run` is `RunCapture`'s and its `environment.key` is `EnvironmentCapture`'s; a parameterized test gets `caseIdSource: producer`; `target` and `assembly` come from the binary's path; the store lands where `RepositoryRoot.Find` says under a nested solution file. Keep a write benchmark (per-test recording and the final write) and compare it with the current SDK before switching.
+
+Nothing reads pilot (rc.x) files, and no test keeps one (Spec 001 §6).
+
+## 10. Fixtures
+
+Produced by the SDK build of §9 and checked in here, so this repository's tests read what the SDK really writes.
+
+| Path | Content |
+|---|---|
+| `samples/sessions/sdk/<case>.input.json` | Replaces Spec 022 §11's hand-written files with SDK output for the same cases: a parameterized test whose `displayName` would parse to another case ID, a fingerprinted and an FQN-keyed test, a framework retry, an `indistinct` pair, a CI session (run with fixture GitHub variables), a local one (no `run`, a host-only `environment`). Gunzipped and indented with `XpingSerializerOptions.IndentedOptions`; `runner.name`, `failure.message` and `failure.stackTrace` replaced by fixed text; times kept. `<case>.session.json` (the expected stamped session) is regenerated. |
+| `samples/identity/<framework>/sdk.json` | The SDK's session for the identity sample sources (`xunit` as v2 and v3, `nunit4`, `mstest4`), treated the same way. `cases.json` gets one `reports` entry per file (writer `Xping SDK <version>`) and, in every case that has a TRX report, one SDK report `{ files, fullyQualifiedName, concreteClass?, caseId? }` naming the execution (Spec 002 §4.2). |
+
+`samples/README.md` names the SDK version and frameworks the files were written with.
+
+## 11. Order across the repositories
+
+1. Phase 1 here (§15) on the feature branch.
+2. `sdk-dotnet` builds §9 against `dotnet pack` of the feature branch (a local folder feed), and writes the §10 fixtures.
+3. Phase 2 here adds the fixtures and their tests; the feature branch merges into `main`.
+4. A release of this repository publishes `Xping.Session` `2.0.0-alpha.N` (one version for the repository; O1).
+5. The `sdk-dotnet` PR switches to that version and merges.
+
+## 12. Tests
+
+**`Xping.Session.Tests`**
+- `AStoredSessionMatchesTheSchema` (§8)
+- `OpeningAStoreNeverThrowsAndAnUnusableOneIsUnavailable` / `WriteReturnsFalseWhenTheStoreIsUnavailable` (the existing store tests, moved onto `LocalSessionStore`)
+- `RunCaptureReadsEachProvidersRunIdAndAttempt` / `ABlankValueIsAbsent` / `AnAttemptThatIsNotAPositiveIntegerIsAbsent` / `OnlyGitHubHasARunAttempt` / `RunCaptureSetsNothingElse`
+- `TheAssemblyAndTargetComeFromADllPath` (Spec 020 §14), moved with `DotNetOutputs`
+- `EverySdkSessionMatchesTheSchema` (phase 2: every `samples/sessions/sdk/*.input.json` and `samples/identity/*/sdk.json`)
+- `SdkSessionsUseProducerCaseIdsOnly` (phase 2: no execution has `caseIdSource: displayName`)
+- `EverySdkReportGivesItsCasesRunNameAndCaseId` (phase 2, from `cases.json`)
+
+**`Xping.Providers.*.Tests`**
+- `TheRunIdAndAttemptAreRunCaptures`: over every recorded provider fixture of Specs 047–049, `ProviderStamping.Run(context)` has the `provider`, `runId` and `runAttempt` of `RunCapture.Capture(EnvironmentCapture.DetectProvider(vars), vars)`.
+
+**`Xping.Evidence.Tests`**
+- Spec 022's `EverySdkSampleImportsToItsExpectedSession` and the store selection tests, now over the SDK's files (phase 2).
+
+The `LocalStorePerformanceTests` write budgets stay (Spec 060 §3.5).
+
+## 13. Code changes
+
+| Where | Change |
+|---|---|
+| `Xping.Session/Store` | `LocalSessionStore` becomes the public class of §3 with `StoreVariable` and `Open`; `ILocalSessionStore` deleted; `JsonSessionStore` behind the class; remarks say it is the SDK's write path. |
+| `Xping.Session/Models/Runs/RunCapture` (new) | §5. |
+| `Xping.Session/Models/Executions/DotNetOutputs` | Moved from `Xping.Evidence/Results` (or created here if Spec 020 hasn't landed; Spec 020 then uses it). |
+| `Xping.Session/Diagnostics` | `RepositoryRoot` (`Find`) and `SourceLocationLookup` (`Of`, `Relativize`) public. |
+| `Xping.Session/Serialization/IXpingSerializer` | Internal. |
+| `Xping.Session/PublicAPI.*.txt`, `Xping.Session.csproj`, `Directory.Packages.props`, `.editorconfig` | §8. |
+| `Xping.Providers.*` | Run id and attempt through `RunCapture` (§5), if Spec 008 has landed; otherwise Spec 008 does it. |
+| Callers in `src/` and `tests/` | `LocalSessionStore.Create` → `Open`; `ILocalSessionStore` → `LocalSessionStore`. |
+| `samples/sessions/sdk/`, `samples/identity/`, `samples/README.md` | §10 (phase 2). |
+
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and `grep -rn "Xping\.Sdk" src tests` finds nothing new.
+
+## 14. Decisions
+
+| Question | Decision |
+|---|---|
+| Store facade | A public sealed `LocalSessionStore` with `Open` and `Write`; no interface, no reads, retention internal (§3). |
+| Serializer | Not public. Sessions are written through `SessionDocument` and the store. |
+| Run fields the SDK writes | `provider`, `runId`, `runAttempt` only, read by `RunCapture`, which the CLI's readers use too (§5). Equal by construction, not by a test that compares two copies. |
+| Environment outside CI | Always written, host-only key (§4). One call, the same in CI and locally; the CLI already builds the same key for `--local`. |
+| Assembly and target | `DotNetOutputs.Parse` on the test binary path, moved into `Xping.Session` (§6), so SDK and TRX histories join. |
+| Source paths and root | Public `RepositoryRoot.Find` and `SourceLocationLookup` (§3); they decide stored values. |
+| Failure-site helpers | Stay in the SDK: observation, not a stored rule (§3). |
+| `XPING_LOCAL_STORE` | `LocalSessionStore.StoreVariable`, public (Spec 060 left it to this spec). |
+| Retention | Unchanged, including Spec 060's per-assembly spare rule (Spec 060 §6 left it to this spec). |
+| Invocation id for local selection (Spec 022 §12) | Not added. No value is shared by every test host of one `dotnet test` (VSTest and MTP start hosts independently); Spec 022 §7.2's time chain stays. A later spec can add an optional field when one exists. |
+| API checks | `PublicApiAnalyzers` baseline now; package validation from the first release (§8). |
+| Cloud in the SDK | Removed in the same change (§9). |
+| Cross-repo order | Feature branch → local pack → SDK fixtures → merge → alpha → SDK switch (§11). |
+
+## 15. Implementation phases
+
+Feature branch `feat/spec-061-session-writer-api` off `main` (AGENTS.md, Workflow).
+
+| Phase | Branch | Content | Depends on | Done when |
+|---|---|---|---|---|
+| 1. Surface | `phase/spec-061-session-writer-api/1-surface` | §3, §5, §6, §7, §8, §13 except fixtures; the non-fixture tests of §12. | Spec 060 phase 2 (store reads gone), Spec 024 (`EnvironmentCapture`), Spec 022 phase 2 (`RepositoryRoot`, `ResolveForRead`) | Build, format and tests green; `PublicAPI.Unshipped.txt` lists exactly §3's surface plus what was already public. |
+| — | `sdk-dotnet` branch | §9 against a local pack of phase 1; writes §10's files. | Phase 1 | SDK tests green. |
+| 2. SDK fixtures | `phase/spec-061-session-writer-api/2-sdk-fixtures` | §10 and its tests; Spec 022's fixture tests over them. | The SDK branch; Spec 022 phase 1 (importer) | §12 in full. Then the feature branch merges, and §11 steps 4–5 follow. |
+
+## 16. Risks
+
+- **Two repositories, two cadences.** The SDK pins a minimum `Xping.Session`; `Xping.Session` changes its public API only with the baseline file in the diff. Schema changes stay additive within a major (`schema/README.md`), and the SDK writes only the current version.
+- **The SDK's hot path.** Per-test recording must not slow tests. The SDK benchmarks before switching (§9); `LocalStorePerformanceTests` keep the write budgets here.
+- **netstandard2.0.** `Xping.Session` stays netstandard2.0 only; new code uses no newer BCL API without a polyfill in `src/Shared/Polyfills`.
+- **A shared dependency version.** `Xping.Session` brings `System.Text.Json`, `System.Reflection.Metadata` and `Microsoft.Extensions.Logging.Abstractions` into every test project that uses the SDK. A test project pinned to an older major gets a NuGet downgrade error. The versions stay at the oldest major that has what `Xping.Session` uses; raising one is a reviewed change.
+- **Source paths move under a nested solution.** Spec 022 §6 changes the root, so the SDK's `identity.source.file` changes from `Shop/CartTests.cs` to `src/Shop/CartTests.cs` in such repositories. Nothing is stored yet (no release), so no history breaks.
+- **Hand-written fixtures disagree with the SDK.** When the real files of §10 differ from Spec 022's expectations, the SDK or Spec 022 is wrong, never the fixture: fix the code or the spec in the same PR.
+
+## 17. Conflicts found while writing this spec
+
+- **Breakdown acceptance** said the SDK's `run` equals `ProviderStamping.Run`. That has the repository, commit, branch and PR, which the SDK doesn't write (Spec 082 §5.1). Now: equal on `provider`, `runId` and `runAttempt`, read by one function (§5). Breakdown updated; dependencies gain 008, 020, 022 and 060.
+- **Spec 008 §4** read the run id and attempt in each provider reader. Now through `RunCapture` (§5); Spec 008 updated.
+- **Spec 020 §11** put `DotNetOutputs` in `Xping.Evidence/Results`, where the SDK can't reach it. Moved to `Xping.Session` (§6); Spec 020 updated.
+- **Spec 022 §9, §14** left the store layout internal "until Spec 061 decides": it stays internal (§3); Spec 022 updated. Its §11 local fixture had neither `run` nor `environment`; the SDK writes a host-only environment (§4), so the replaced fixture has one.
+- **Spec 001 §3.3** said `environment` is absent in files the SDK wrote outside CI. The SDK now always writes it; the property stays optional. Spec 001 updated.
+- **Spec 062** deletes unused `Session/Diagnostics` code. `RepositoryRoot` and `SourceLocationLookup` are public SDK API now, not unused; the breakdown's Spec 062 scope says so.
+- **Follow-up `sdk-on-xping-session.md`** listed a public serializer factory, model types that no longer exist (`EnvironmentInfo`, statistics) and kept Cloud as a separate decision. This spec replaces it; the file now points here.
+
+## 18. Open points
+
+- **O1. Publish an alpha before the first release?** The SDK must reference a published `Xping.Session`, and the repository has one version and one release workflow, so publishing it also publishes the CLI tool and container at `2.0.0-alpha.N`. Recommended: yes; an alpha carries no contract (AGENTS.md). The alternative, a private feed for the SDK, adds infrastructure for one package.
+- **O2. Remove Cloud from the SDK in this change?** Decided yes (§9): v1 has no place for Cloud data, and the pre-spec keeps local data on the machine. Confirm, since it ends the SDK's upload path for good; app.xping.io itself is Spec 063's.
+- **O3. `Xping.Session`'s API as a contract at the first release.** AGENTS.md names only `schema/*.json` as a contract from the first release. Recommended: the release work adds `Xping.Session`'s public API to that exception and turns on package validation (§8). This spec doesn't edit AGENTS.md.
