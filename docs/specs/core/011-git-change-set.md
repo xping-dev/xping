@@ -238,7 +238,8 @@ Each commit gives author email, committer email, co-author addresses and message
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
-- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md. Spec 026 adds per-call `GitRunOptions` (stdin, config entries through `GIT_CONFIG_*` so a credential never reaches the command line, an option to drop inherited environment config for its own temp repo, extra environment, timeout).
+- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md. Per-call `GitRunOptions` come with the runner, because `cat-file --batch`, fetch timeouts, `GIT_NO_LAZY_FETCH` and `TempGitRepo` need them: stdin bytes, a timeout, `NoLazyFetch`, extra `-c` entries (after the fixed ones) and extra environment (the variables that override `-C` are still removed). Spec 026 adds what it needs on top: config entries through `GIT_CONFIG_*` so a credential never reaches the command line, and an option to drop inherited environment config for its own temp repo.
+- git that can't be started, or a call that times out, throws `GitException`; `GitChangeSource` reports it as XPD024 and `GitWorkspace` as its `WorkspaceException`.
 
 ## 10. C# API (`Xping.Core/Changes`)
 
@@ -312,8 +313,10 @@ public sealed class GitChangeSource
     public ChangeRange? Resolve(ChangeRequest request, CancellationToken cancellationToken);
 
     // A file's text at a commit; null when the commit has no such file. Throws ChangeSetException when the
-    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file).
-    public string? ReadFile(string repoRoot, string commitSha, string path, CancellationToken cancellationToken);
+    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file). allowFetch is
+    // ChangeRequest.AllowFetch in CI Commits mode: a partial clone may then fetch the blob lazily (§9); otherwise
+    // GIT_NO_LAZY_FETCH is set and a blob that can't be read gets §9's refetch hint.
+    public string? ReadFile(string repoRoot, string commitSha, string path, bool allowFetch, CancellationToken cancellationToken);
 
     public ChangeSet Load(ChangeRequest request, ChangeRange range, ClassificationOptions options, CancellationToken cancellationToken);
 }
@@ -374,7 +377,7 @@ Pure:
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commits: `MessagesAreCutAtACodePointBoundary` / `AnEmptyMessageKeepsItsCommit` (Spec 050 §9 adds the email and trailer cases)
 
-Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
+Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/Git/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 
 - `RenamesAndDeletesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLargeOnItsSideOnly` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText` / `GlobTestsInOtherLanguagesHaveNoText`
 - `AShallowCloneIsDeepenedUntilTheMergeBase` / `DeepeningStopsAfterThreeRounds` (XPD024) / `AMissingBaseIsFetchedOnce` / `UnrelatedHistoriesAreXPD024WithoutFetching` / `LocalModeNeverFetches` / `ADepthOneMergeCheckoutUsesItsFirstParent` (a `refs/pull/1/merge`-shaped commit cloned at depth 1)
@@ -392,13 +395,13 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Git` | New: `GitRunner`, `GitResult` (§9). |
+| `Xping.Core/Git` | New: `GitRunner`, `GitResult`, `GitRunOptions`, `GitException` (§9). |
 | `Xping.Core/Changes` | New: everything in §10 except the types below. |
 | `Xping.Core/Facts` | `SourceFilePair.Omitted`, `OmittedSides`, `ContentOmitted`, `SameContent` (§5); `StaticAnalysis.ForOmitted`, called by `Run` (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
 | `samples/facts/catalog`, `samples/README.md` | The copied file goes, and its `fileCap` sides move to a modified catalog file, so every `notAnalyzedReason` still has a fixture. The `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |
-| `tests/Shared/TempGitRepo.cs` | New helper. |
+| `tests/Shared/Git/TempGitRepo.cs` | New helper. |
 
 No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires the change set into it.
 

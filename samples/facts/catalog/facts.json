@@ -18,9 +18,8 @@
       ]
     },
     {
-      "path": "tests/Acme.Catalog.Tests/CopiedTests.cs",
-      "oldPath": "tests/Acme.Catalog.Tests/Templates/PriceTemplateTests.cs",
-      "status": "copied",
+      "path": "tests/Acme.Catalog.Tests/CappedTests.cs",
+      "status": "modified",
       "language": "csharp",
       "old": {
         "analysis": "notAnalyzed",
@@ -34,12 +33,12 @@
         {
           "code": "XPD008",
           "severity": "warning",
-          "message": "The new version of tests/Acme.Catalog.Tests/CopiedTests.cs was not analyzed (fileCap); its tests get no findings."
+          "message": "The new version of tests/Acme.Catalog.Tests/CappedTests.cs was not analyzed (fileCap); its tests get no findings."
         },
         {
           "code": "XPD008",
           "severity": "warning",
-          "message": "The old version of tests/Acme.Catalog.Tests/CopiedTests.cs was not analyzed (fileCap); its tests get no findings."
+          "message": "The old version of tests/Acme.Catalog.Tests/CappedTests.cs was not analyzed (fileCap); its tests get no findings."
         }
       ]
     },
@@ -1759,7 +1758,7 @@
     {
       "path": "tests/catalog/prices_test.go",
       "status": "added",
-      "language": "go",
+      "language": "other",
       "new": {
         "analysis": "notAnalyzed",
         "notAnalyzedReason": "unsupportedLanguage"
