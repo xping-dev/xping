@@ -109,6 +109,22 @@ public static class DiagnosticCodes
     public const string ProviderLookupFailed = "XPD021";
 
     /// <summary>
+    /// Changed files listed without what a stage needs (Spec 011 §11): paths that can't be a repo
+    /// path, production files past the file cap. One per command, with counts and up to five paths
+    /// per reason.
+    /// </summary>
+    public const string ChangedFilesSkipped = "XPD022";
+
+    /// <summary><c>HEAD</c> isn't the commit the provider says it checked out (Spec 011 §4.4).</summary>
+    public const string HeadMismatch = "XPD023";
+
+    /// <summary>The base of the change can't be found, or git failed (Spec 011 §3, §4). Exit 2.</summary>
+    public const string DiffBaseNotFound = "XPD024";
+
+    /// <summary>Git skipped rename detection; renamed files read as deleted and added (Spec 011 §5).</summary>
+    public const string RenameDetectionSkipped = "XPD025";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -122,11 +138,12 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
-            or ProviderAmbiguous => DiagnosticSeverity.Error,
+            or ProviderAmbiguous or DiffBaseNotFound => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
-            or ProviderContextIncomplete or ProviderLookupFailed => DiagnosticSeverity.Warning,
+            or ProviderContextIncomplete or ProviderLookupFailed
+            or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

@@ -1,6 +1,6 @@
 ---
 spec: "011"
-status: ready
+status: done
 depends_on: ["003", "004", "005", "008"]
 ---
 
@@ -114,9 +114,9 @@ git diff --raw -z --no-abbrev --no-ext-diff --no-textconv --no-color --ignore-su
 **`WorkingTree` extras** (Q21, Spec 039):
 
 - Every tracked change counts: committed since M, staged, unstaged. Q21's "uncommitted changes in test globs" is the part that matters; uncommitted pipeline or production edits come along so an agent sees XP010 and the class-under-test flag before it commits.
-- Untracked files: `git ls-files --others --exclude-standard -z`, kept only when their role is `Test` (§6). Gitignored files never count. Other untracked files (scratch files, build output that isn't ignored) are not part of the change. An untracked file is `Added`; it is never paired with a deleted file as a rename.
+- Untracked files: `git ls-files --others --exclude-standard -z`, kept only when their role is `Test` (§6). Gitignored files never count. Other untracked files (scratch files, build output that isn't ignored) are not part of the change. An untracked file is `Added`; it is never paired with a deleted file as a rename. An untracked test at a path the diff lists as deleted (`git rm --cached`) is still on disk: that file becomes `Modified`, head from disk, rather than listed twice. An untracked path that can't be a repo path is skipped without XPD022: its role can't be known, and only tests would count.
 - The diff runs with `-c diff.autoRefreshIndex=false`, so it never writes the index (porcelain `git diff` ignores `GIT_OPTIONAL_LOCKS`). A stat-dirty file then comes out as modified; when its decoded text equals the base side's, it is dropped (Spec 039 §5). A file whose head text isn't loaded, for any reason (§7.1 `NotNeeded`, binary, `TooLarge`, `FileCap`), is compared by blob id instead: one `git hash-object --stdin-paths` call gives the id each such disk file would get if added (no `-w`, nothing written). It applies the path's filters as `git add` and `git status` do (`autocrlf`, `eol`, LFS), so the id is the one `Commits` mode would see. Equal to the base blob id → dropped as stat-dirty. Clean filters are the developer's own config, and `WorkingTree` mode runs only on the developer's machine (Q21); external diff and textconv still never run.
-- A new-side blob id of all zeros means "differs from the index": the head text is read from disk. A symlink on disk (`lstat`) is read as absent, so a link to a file outside the repo is never read.
+- A new-side blob id of all zeros means "differs from the index": the head text is read from disk. So is a new-side id the repo has no blob for (`git cat-file --batch-check`): rename detection against the working tree prints the id it hashed for a disk file, which was never written. A symlink on disk (`lstat`), the file or any folder on its path, is read as absent, so a link to a file outside the repo is never read: a modified file becomes `Deleted`, a renamed one `Deleted` at its old path, an added one is dropped. The `hash-object` call covers every disk head with a base side (`Modified`, `Renamed`), loaded or not, since `SameContent` needs its id too; a path with a line break can't be named on `--stdin-paths`, so its id stays unknown and the file is kept.
 
 **`SourceFilePair.SameContent`**: `true` when both sides exist and their blob ids are equal (an exact rename, `R100`); `false` otherwise. For a head blob id of all zeros (read from disk), the head id is the one `git hash-object` gives as in the `WorkingTree` extras above, whatever text was loaded. XP009 reads it to skip exact renames of snapshot files, whose text isn't loaded (§7.1, Spec 085 §6).
 
@@ -194,7 +194,7 @@ Text is loaded only where a later stage reads it:
 
 ### 7.2 `SourceFilePair.Omitted`
 
-Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`NotNeeded | Binary | TooLarge | FileCap`) and `OmittedSides? OmittedSides` (`Old | New | Both`). The omitted side's text is `null` whatever the status; `Status` says which sides exist. `NotNeeded` and `FileCap` are always `Both`. `StaticAnalysis.ForOmitted(file)` builds the `notAnalyzed` side(s) with XPD008 for such a pair, and the analyzer sees only the side that has text. `StaticAnalysis.Run` calls it first; Spec 038 calls it directly for a test with no analyzer. Reasons: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
+Spec 003 §4's `SourceFilePair` gets two fields: `ContentOmitted? Omitted` (`NotNeeded | Binary | TooLarge | FileCap`) and `OmittedSides? OmittedSides` (`Old | New | Both`). The omitted side's text is `null` whatever the status; `Status` says which sides exist. `NotNeeded` and `FileCap` are always `Both`. `StaticAnalysis.ForOmitted(file)` builds the `notAnalyzed` side(s) with XPD008 for such a pair, and the analyzer sees only the side that has text: `Run` hands it the pair as an added file (old side omitted) or a deleted one at the old path (new side omitted), so it never reads a `null` text as an absent side, then puts the real path, old path and status back. `StaticAnalysis.Run` calls it first; Spec 038 calls it directly for a test with no analyzer. Reasons: `TooLarge` → `tooLarge`, `FileCap` → `fileCap`, `Binary` → `parseError` (a source file with a NUL byte doesn't parse), `NotNeeded` → `unsupportedLanguage` (the only `NotNeeded` file Spec 038 sends is a test in a language no analyzer reads; it sends only `Test` files to analyzers). So every omitted test file side gets XPD008, as Spec 003 §3.1 already says, and nothing new is needed for the file cap (Q24).
 
 ### 7.3 Limits
 
@@ -238,7 +238,8 @@ Each commit gives author email, committer email, co-author addresses and message
 - Timeouts: 120 s per fetch, 30 s for any other call. A timeout kills the process and is reported like a failure (XPD024 when it stops base resolution). Cancellation kills the process and propagates.
 - Both streams are drained concurrently. Output is bytes; paths are split on NUL and decoded as UTF-8.
 - Git ≥ 2.30 is required (`--no-write-fetch-head` is 2.29; Spec 010 records runner versions). There is no version probe: an older git fails with its own message, shown in XPD024.
-- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md. Spec 026 adds per-call `GitRunOptions` (stdin, config entries through `GIT_CONFIG_*` so a credential never reaches the command line, an option to drop inherited environment config for its own temp repo, extra environment, timeout).
+- The change set's only network is `fetch` from `origin`, only in CI `Commits` mode, only in §4 and §8. Spec 026's history fetch and push go through the same runner to the repository Spec 008 names (Spec 010 §11); that is its own spec's call, also allowed by AGENTS.md. Per-call `GitRunOptions` come with the runner, because `cat-file --batch`, fetch timeouts, `GIT_NO_LAZY_FETCH` and `TempGitRepo` need them: stdin bytes, a timeout, `NoLazyFetch`, extra `-c` entries (after the fixed ones) and extra environment (the variables that override `-C` are still removed). Spec 026 adds what it needs on top: config entries through `GIT_CONFIG_*` so a credential never reaches the command line, and an option to drop inherited environment config for its own temp repo.
+- git that can't be started, or a call that times out, throws `GitException`; `GitChangeSource` reports it as XPD024 and `GitWorkspace` as its `WorkspaceException`.
 
 ## 10. C# API (`Xping.Core/Changes`)
 
@@ -291,6 +292,7 @@ public static class FileClassifier
 {
     public static string LanguageOf(string path);                            // §6.1
     public static FileRole Classify(string path, ClassificationOptions options); // §6.2, §6.3
+    public static FileRole Classify(string path, string? oldPath, ClassificationOptions options); // §6.4: the stricter side
     public static FileRole? BuiltInRole(string path);  // §6.2's Pipeline, TestConfig or Build list alone; null otherwise.
                                                        // XP010 checks each side's own path with it (Spec 086 §4.1).
 }
@@ -311,8 +313,10 @@ public sealed class GitChangeSource
     public ChangeRange? Resolve(ChangeRequest request, CancellationToken cancellationToken);
 
     // A file's text at a commit; null when the commit has no such file. Throws ChangeSetException when the
-    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file).
-    public string? ReadFile(string repoRoot, string commitSha, string path, CancellationToken cancellationToken);
+    // commit itself is missing (Spec 005 §10: a missing base commit is not a missing file). allowFetch is
+    // ChangeRequest.AllowFetch in CI Commits mode: a partial clone may then fetch the blob lazily (§9); otherwise
+    // GIT_NO_LAZY_FETCH is set and a blob that can't be read gets §9's refetch hint.
+    public string? ReadFile(string repoRoot, string commitSha, string path, bool allowFetch, CancellationToken cancellationToken);
 
     public ChangeSet Load(ChangeRequest request, ChangeRange range, ClassificationOptions options, CancellationToken cancellationToken);
 }
@@ -321,6 +325,7 @@ public sealed class ChangeSetException : Exception { public Diagnostic Diagnosti
 ```
 
 - `ChangedFile` and `FileRole` stay in `Xping.Core/Rules/Inputs` (Spec 004 §7.3); `SourceFilePair` and `ContentOmitted` in `Xping.Core/Facts` (§7.2).
+- The pure steps `GitChangeSource` runs are public in `Xping.Core/Changes`, so they are tested without git: `RawDiffParser.Parse` (§5's raw output into `RawDiffEntry`s, paths as `RawPath`: text, or null when not UTF-8, plus an escaped form for messages); `ChangePlanner.Plan` (entries into `PlannedFile`s by path, with the unusable paths for XPD022), `ChangePlanner.Complete` (a planned file and its two `LoadedSide`s, plus the `hash-object` id of a working-tree head, into a `ChangedFile`: one omission reason per file, `SameContent`, and `null` for a stat-dirty file), `ChangePlanner.AddUntracked` and `ChangePlanner.WithoutHead` (§5's `WorkingTree` extras) and `ChangePlanner.SkippedDiagnostic` (XPD022); `SourceDecoder.Decode` (§7.4); `CommitLog.Parse` and `CommitLog.CutMessage` (§8, Spec 050 §3.1).
 - Two calls, because the base config is read at M after `Resolve` and before `Load` classifies.
 - `Xping.Core` can't see `ProviderContext` (module boundaries), so the CLI maps it onto `ChangeRequest`. `DiffExpected` is `Event is PullRequest or MergeQueue`; `ProviderMergeCommitPossible` is `Event == PullRequest || (Event == MergeQueue && PullRequest != null)`.
 
@@ -372,12 +377,12 @@ Pure:
 - `StaticAnalysis`: `AnOmittedPairIsNotAnalyzedWithItsReason` (Spec 003's tests extended)
 - Commits: `MessagesAreCutAtACodePointBoundary` / `AnEmptyMessageKeepsItsCommit` (Spec 050 §9 adds the email and trailer cases)
 
-Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
+Against throwaway repos made in the test with `git init` in a temp folder (helper `tests/Shared/Git/TempGitRepo`; no network: remotes are `file://` paths with `uploadpack.allowReachableSHA1InWant` set):
 
 - `RenamesAndDeletesAreListed` / `ABinaryFileHasNoText` / `ALargeFileIsTooLargeOnItsSideOnly` / `TheFileCapKeepsChangedTestsFirst` (500 added test files don't push out a modified one) / `ACrlfCheckoutMatchesItsLfBlob` / `ProductionInOtherLanguagesHasNoText` / `GlobTestsInOtherLanguagesHaveNoText`
 - `AShallowCloneIsDeepenedUntilTheMergeBase` / `DeepeningStopsAfterThreeRounds` (XPD024) / `AMissingBaseIsFetchedOnce` / `UnrelatedHistoriesAreXPD024WithoutFetching` / `LocalModeNeverFetches` / `ADepthOneMergeCheckoutUsesItsFirstParent` (a `refs/pull/1/merge`-shaped commit cloned at depth 1)
 - `AHeadMismatchIsXPD023AndHeadWins` / `ABadBaseIsXPD024` / `ABaseStartingWithADashIsNotAnOption` / `AnExplicitShaBaseIsFetchedInCi` / `AnExplicitRefBaseIsNeverFetched` / `APrHeadCheckoutGivesNoXPD023` / `APullRequestTargetBaseCheckoutIsXPD023` / `AFullCloneNeverTurnsShallow` / `FetchesNeverRecurseIntoSubmodules` / `EnvironmentConfigIsKept` (`safe.directory` through `GIT_CONFIG_COUNT`) / `LocalModeNeverFetchesBlobsLazily` / `AnAuthFailureHintsAtCredentials` / `APrRunWithoutABaseIsXPD024` / `APushRunWithoutABaseHasNoChangeSet` / `ACopyIsAnAdd`
-- `LocalModeSeesStagedUnstagedAndCommittedChanges` / `UntrackedTestFilesCountAndOthersDont` / `IgnoredFilesNeverCount` / `NoOriginHeadIsXPD024WithAHint` / `ASymlinkInTheWorkingTreeIsNotRead`
+- `LocalModeSeesStagedUnstagedAndCommittedChanges` / `UntrackedTestFilesCountAndOthersDont` / `IgnoredFilesNeverCount` / `NoOriginHeadIsXPD024WithAHint` / `ASymlinkInTheWorkingTreeIsNotRead` / `AnUntrackedTestIsNeverARename` / `AnUntrackedTestAtAnUnstagedPathIsModified` / `AStatDirtyFileIsDroppedAndTheIndexIsNotWritten` / `AConflictIsModifiedWithItsMarkers` / `OnlyCommittedChangesAreNotUncommitted` (`HasUncommitted`, Spec 039 §4.3)
 - `CommitMessagesComeOldestFirstWithoutMerges` / `LocalModeHasOnlyCommittedMessages` / `ADepthOneMergeCheckoutListsOnlyThePrCommits` (target moved 300 commits since the fork) / `SignaturesNeverEnterMessages` (`log.showSignature=true` in repo config)
 - `GitDirInTheEnvironmentIsIgnored` (`GIT_DIR` set to another repo)
 - `ReadFileTellsAMissingFileFromAMissingCommit`
@@ -390,13 +395,13 @@ Against throwaway repos made in the test with `git init` in a temp folder (helpe
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Git` | New: `GitRunner`, `GitResult` (§9). |
+| `Xping.Core/Git` | New: `GitRunner`, `GitResult`, `GitRunOptions`, `GitException` (§9). |
 | `Xping.Core/Changes` | New: everything in §10 except the types below. |
 | `Xping.Core/Facts` | `SourceFilePair.Omitted`, `OmittedSides`, `ContentOmitted`, `SameContent` (§5); `StaticAnalysis.ForOmitted`, called by `Run` (§7.2). `FileChangeStatus.Copied` removed, with its `FactsJson` value and the catalog fixture's copied file (§5). |
 | `samples/facts/catalog`, `samples/README.md` | The copied file goes, and its `fileCap` sides move to a modified catalog file, so every `notAnalyzedReason` still has a fixture. The `go` file becomes `language: other`, a value Spec 011 can produce (§6.1). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD022–XPD025. |
 | `Xping.Cli/Hosting/Workspace.cs` | `GitWorkspace` runs git through `GitRunner`; the `TODO(spec)` goes. |
-| `tests/Shared/TempGitRepo.cs` | New helper. |
+| `tests/Shared/Git/TempGitRepo.cs` | New helper. |
 
 No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires the change set into it.
 
@@ -430,8 +435,8 @@ Built on `feat/spec-011-git-change-set` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §14 | Depends on |
 |---|---|---|---|---|
-| 1. Classification | `1-classify` | §6, §7.2 (`Omitted`, `StaticAnalysis`), §7.4 decoding, `BaseSelection`, the raw-diff parser, the §10 types. Pure. | All pure tests. | — |
-| 2. Git | `2-git` | §4, §5 (`Commits`), §7, §8, §9, §11; `GitRunner`, `GitChangeSource`, `GitWorkspace` moved; `TempGitRepo`. | Repo tests except local mode; `GitWorkspace` tests. | 1 |
+| 1. Classification | `1-classify` | §6, §7.2 (`Omitted`, `StaticAnalysis`), §7.4 decoding, `BaseSelection`, the raw-diff parser, the commit-log parser, the §10 types, the §11 codes. Pure. | All pure tests. | — |
+| 2. Git | `2-git` | §4, §5 (`Commits`), §7, §8, §9, §11's messages; `GitRunner`, `GitChangeSource`, `GitWorkspace` moved; `TempGitRepo`; §15's `FileChangeStatus.Copied` removal and catalog fixture. | Repo tests except local mode; `GitWorkspace` tests. | 1 |
 | 3. Local mode | `3-local` | §5 `WorkingTree` extras, §4.1 rule 5. | Local-mode repo tests. | 2 |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

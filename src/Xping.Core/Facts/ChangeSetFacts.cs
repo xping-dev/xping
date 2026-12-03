@@ -77,9 +77,6 @@ public enum FileChangeStatus
 
     /// <summary>Moved, perhaps changed.</summary>
     Renamed,
-
-    /// <summary>Copied from another file, perhaps changed.</summary>
-    Copied,
 }
 
 /// <summary>Whether a side of a file was analyzed.</summary>

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.ComponentModel;
-using System.Diagnostics;
+using Xping.Core.Git;
 
 namespace Xping.Cli.Hosting;
 
@@ -41,11 +40,26 @@ internal sealed class WorkspaceException : Exception
     }
 }
 
-/// <summary>Runs git in the process's current directory.</summary>
-/// <remarks>TODO(spec): Spec 011 may absorb this into a shared git helper.</remarks>
+/// <summary>Runs git in the process's current directory, through <see cref="GitRunner"/> (Spec 011 §9).</summary>
 internal sealed class GitWorkspace : IWorkspace
 {
-    public string CurrentDirectory => Environment.CurrentDirectory;
+    private readonly GitRunner _git;
+    private readonly string? _currentDirectory;
+
+    public GitWorkspace()
+        : this(new GitRunner(), null)
+    {
+    }
+
+    /// <param name="git">The runner.</param>
+    /// <param name="currentDirectory">Where git runs; null: the process's current directory.</param>
+    internal GitWorkspace(GitRunner git, string? currentDirectory)
+    {
+        _git = git;
+        _currentDirectory = currentDirectory;
+    }
+
+    public string CurrentDirectory => _currentDirectory ?? Environment.CurrentDirectory;
 
     public string? FindRepoRoot()
     {
@@ -61,7 +75,7 @@ internal sealed class GitWorkspace : IWorkspace
                 : throw new WorkspaceException(Describe("git rev-parse --show-toplevel", result));
         }
 
-        string root = result.Output.TrimEnd('\r', '\n');
+        string root = result.FirstLine;
         return root.Length == 0
             ? throw new WorkspaceException("git rev-parse --show-toplevel printed no repo root")
             : Path.GetFullPath(root);
@@ -73,7 +87,7 @@ internal sealed class GitWorkspace : IWorkspace
         // quote unusual names.
         GitResult result = RunGit(repoRoot, ["ls-files", "-z", "--", ":(glob)**/.xping.yml", ":(glob)**/.xping.yaml"]);
         return result.ExitCode == 0
-            ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            ? result.OutputText.Split('\0', StringSplitOptions.RemoveEmptyEntries)
             : throw new WorkspaceException(Describe("git ls-files", result));
     }
 
@@ -89,39 +103,17 @@ internal sealed class GitWorkspace : IWorkspace
             : $"{command} failed with exit code {result.ExitCode}: {message}";
     }
 
-    private static GitResult RunGit(string workingDirectory, IReadOnlyList<string> args)
+    private GitResult RunGit(string directory, IReadOnlyList<string> args)
     {
-        var start = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-
-        // English messages, so "not a git repository" can be told apart from other failures.
-        start.Environment["LC_ALL"] = "C";
-        start.Environment["LANGUAGE"] = "C";
-        foreach (string arg in args)
-            start.ArgumentList.Add(arg);
-
         try
         {
-            using Process process = Process.Start(start)!;
-
-            // Both streams are drained so neither pipe fills and stalls git.
-            Task<string> error = process.StandardError.ReadToEndAsync();
-            string output = process.StandardOutput.ReadToEnd();
-            string errorText = error.GetAwaiter().GetResult();
-            process.WaitForExit();
-            return new GitResult(process.ExitCode, output, errorText);
+            // GitRunner runs under LC_ALL=C, so "not a git repository" can be told apart from other failures.
+            return _git.Run(directory, args, CancellationToken.None);
         }
-        catch (Win32Exception ex)
+        catch (GitException ex)
         {
             // Without git there is no telling whether this is a repo, so the root config can't be found.
-            throw new WorkspaceException($"git could not be run: {ex.Message}", ex);
+            throw new WorkspaceException(ex.Message, ex);
         }
     }
-
-    private readonly record struct GitResult(int ExitCode, string Output, string Error);
 }
