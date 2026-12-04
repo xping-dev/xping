@@ -1,6 +1,6 @@
 ---
 spec: "032"
-status: ready
+status: done
 depends_on: ["001", "002", "004", "017", "018", "019", "020", "021", "023", "024", "025"]
 ---
 
@@ -182,7 +182,7 @@ The first row that holds:
 | 9 | Flaky on main | `rerun` | `flakyOnMain` | `history` |
 | 10 | Never fails on main | `investigate` | `neverFailsOnMain` | `history` |
 | 11 | Fails on main | `investigate` | `failsOnMain` | `history` |
-| 12 | Otherwise | `insufficientEvidence` | `noEvidence` | ``Not enough evidence: <rerun part>, and <history part>[; run the tests through `xping capture`].`` `<rerun part>`: "no re-run on this commit", or "`xping capture` didn't re-run it" when not captured. `<history part>`, first that holds: "no history" when `Baselines` is null; "no history for this name" for a shared group (§4.2); "history on `main` disagrees across environments" in §6.1's Unclear case with a clean candidate that has a confidence; "too little history on `main`" when some candidate existed; else "no history on `main`". The advice is added only when not captured is false. Example: ``Not enough evidence: no re-run on this commit, and no history on `main`; run the tests through `xping capture`.`` |
+| 12 | Otherwise | `insufficientEvidence` | `noEvidence` | `none` |
 
 `verdict` values are Spec 004 §9's. `source` is `capture`, `ciRerun`, `jobRerun`, `frameworkRetry`, `sdkRetry`, `history` or `none`. A shared group (§4.2) has no history, so rows 2, 4, 6 and 8–11 never hold for it.
 
@@ -223,7 +223,7 @@ Numbers as Spec 025 §8.4. Type names through `FindingText.Name`, paths through 
 | `triageVerdict` | `verdict` | always | `verdict`, `reason`, `source`, `linked`? |
 
 - `testFailed` reads `failure.signature.exceptionType` and `site`, falling back to `failure.exceptionType` and `failure.site`; `signature` is the hash, `signatureQuality` its `quality`. Never `message` or `stackTrace` (Spec 007 §2). `attempt` is the assembled `Number`; `runAttempt` is R; `assembly` only for a group of more than one test.
-- `rerunAttempts.runAttempts`: for `ciRerun` only, the distinct run attempts it read, ascending. `alone` is `true` for `capture` only.
+- `rerunAttempts.runAttempts`: for `ciRerun` only, the distinct run attempts it read, ascending. An absent run attempt (a session without `run`, Spec 023 §5.6) has no number and is left out; the key is absent when none is left. `alone` is `true` for `capture` only.
 - `changeLink`: `change` is the change's `Kind` for `testChanged`; `type` is `ClassUnderTest.Type` for `classUnderTestChanged`; `paths` are `ClassUnderTest.Paths`, the test's file path, or the matching production paths (ordinal), by link.
 - `linked` is absent when unknown (§7).
 - `?` keys are left out when there is no value.
@@ -233,7 +233,7 @@ Numbers as Spec 025 §8.4. Type names through `FindingText.Name`, paths through 
 | Item | Text |
 |---|---|
 | `testFailed` | "Failed with `System.InvalidOperationException` in setup." / without type: "Failed in setup." / "Failed." / "Timed out." / "Timed out in setup." (a timeout names its site, never a type). Sites: `testBody` adds nothing; `testSetup` "in setup"; `testTeardown` "in teardown"; `fixtureSetup` "in fixture setup"; `fixtureTeardown` "in fixture teardown"; `assemblySetup` "in assembly setup"; `assemblyTeardown` "in assembly teardown". |
-| `rerunAttempts` | Lead by source: `capture` "Re-run alone by `xping capture` 2 times"; `ciRerun` "Run 2 times in 1 other CI run attempt of this commit" (times count attempts, the second number `runAttempts`); `jobRerun` "Run 2 more times in this job"; `frameworkRetry` "Retried 2 times by the test framework"; `sdkRetry` "Run 2 more times in this job (SDK)". An attempt count of one reads "once" ("Run once in 1 other CI run attempt of this commit"). Then ": 2 passed.", ": 2 failed, the same way.", ": 1 passed, 1 failed." "the same way" only when every failed re-run is the same failure. |
+| `rerunAttempts` | Lead by source: `capture` "Re-run alone by `xping capture` 2 times"; `ciRerun` "Run 2 times in 1 other CI run attempt of this commit" (times count attempts, the second number the length of `runAttempts`; without `runAttempts`, "Run 2 times in another CI run attempt of this commit"); `jobRerun` "Run 2 more times in this job"; `frameworkRetry` "Retried 2 times by the test framework"; `sdkRetry` "Run 2 more times in this job (SDK)". An attempt count of one reads "once" ("Run once in 1 other CI run attempt of this commit"). Then ": 2 passed.", ": 2 failed, the same way.", ": 1 passed, 1 failed." "the same way" only when every failed re-run is the same failure. |
 | `changeLink` | `testChanged`: "This change adds the test." (`modifies`, `renames`, `moves`, `splits`, `merges`). `classUnderTestChanged`: "`FeeCalculator` changed in this diff." `testFileChanged`: "The test's file changed in this diff." `namesChangedFile`: "`src/Billing/FeeCalculator.cs` changed in this diff; it matches the test class's name." (` and 2 more` when more) |
 | `failureHistory`, `recentFailures` | Spec 025 §8.1, §8.2. |
 | `signatureHistory` | Seen: "4 of the 6 failures in the last 100 runs on `main` failed the same way." New: "None of the 6 failures in the last 100 runs on `main` failed this way." The count is `failuresWithSignature`. |
@@ -256,7 +256,7 @@ One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history
 | `flakyOnMain` | ``Flaky on `main` (<rate>)[, same failure as there][, not linked to this change]: re-run.`` (`linked` `false`) |
 | `neverFailsOnMain` | ``Never failed in <runs> runs on `main`[, and this change touches it]: investigate.`` |
 | `failsOnMain` | ``<history>, none passed on retry: investigate.`` when lifetime `FlakyRuns` is 0; else ``<history>, too rare or too long ago to call flaky: investigate.`` |
-| `noEvidence` | ``Not enough evidence: no re-run on this commit and no history on `main`; run the tests through `xping capture`.`` Not captured: ``Not enough evidence: `xping capture` didn't re-run it, and there is no history on `main`.`` "too little history on `main`" when candidates existed but none had a confidence; "history on `main` that disagrees across environments" in §6.1's Unclear case when a clean candidate had a confidence; "no history for this name" for a shared group (§4.2); "no history" without `on `main`` when `Baselines` is null. |
+| `noEvidence` | ``Not enough evidence: <rerun part>, and <history part>[; run the tests through `xping capture`].`` `<rerun part>`: "no re-run on this commit", or "`xping capture` didn't re-run it" when not captured (§5). `<history part>`, first that holds: "no history" when `Baselines` is null; "no history for this name" for a shared group (§4.2); "history on `main` disagrees across environments" in §6.1's Unclear case with a clean candidate that has a confidence; "too little history on `main`" when some candidate existed; else "no history on `main`". The advice is added only when not captured is false. Examples: ``Not enough evidence: no re-run on this commit, and no history on `main`; run the tests through `xping capture`.`` / ``Not enough evidence: `xping capture` didn't re-run it, and no history on `main`.`` |
 
 When a history item is cited and the message uses it (rows 2, 4, 6, 8–11), a suffix goes before the final period: ` (low confidence)` when `historyConfidence.level` is `low`, ` (history from another environment)` when `ownEnvironment` is `false`, both as ` (low confidence; history from another environment)`. "This change touches it" means `linked` is `true`.
 
@@ -289,7 +289,7 @@ If XP005 throws with history, Spec 018 §3.4 runs it again without.
 
 ### 13.1 Result fixtures (`samples/triage/`)
 
-One folder per case: session JSON (Spec 001 v1) for `capture` attempts, TRX and JUnit reports where the case is about an importer. Read through `ResultReader` and `RunAssembler` (Spec 023), so the fixtures pass the real import and assembly:
+One folder per case: session JSON (Spec 001 v1) for `capture` attempts, TRX and JUnit reports where the case is about an importer. They pass the real import and assembly (Spec 023) in two steps, since `Xping.Core.Tests` can't reference the importers: `Xping.Evidence.Tests` (`TriageSamplesTests`) reads each report through `ResultReader` and checks it gives the `<report>.session.json` stored beside it (`RegenerateTriageSessions` rewrites them); `Xping.Core.Tests` reads every `*.session.json` of a case, assembles them with `RunAssembler` and triages. `two-assemblies` has one subfolder per case (`one-fails`, `both-fail`).
 
 | Fixture | Content | Expected without history |
 |---|---|---|

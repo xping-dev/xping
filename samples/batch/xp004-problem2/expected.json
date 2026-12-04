@@ -357,5 +357,11 @@
     }
   ],
   "suppressed": [],
-  "diagnostics": []
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
 }

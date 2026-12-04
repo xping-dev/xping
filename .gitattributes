@@ -37,6 +37,7 @@ samples/fake-importer/crlf.lines -text
 # expected sessions may change line endings on checkout.
 samples/results/junit/** -text
 samples/results/trx/** -text
+samples/triage/** -text
 
 # Generated reference pages and their inputs are compared byte for byte with the generator's LF
 # output (Spec 046 §7.2), and SARIF ships the guides as help.markdown.
