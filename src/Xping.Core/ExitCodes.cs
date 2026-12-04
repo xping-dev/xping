@@ -15,7 +15,7 @@ public static class ExitCodes
     /// <summary>At least one finding reached a <c>block</c> policy in <c>.xping.yml</c>.</summary>
     public const int Blocked = 1;
 
-    /// <summary>An input (test results, history, configuration) is missing or unreadable.</summary>
+    /// <summary>An input (test results, history, configuration) is missing or unreadable, or an output can't be written.</summary>
     public const int InputError = 2;
 
     /// <summary>The user cancelled the run (Ctrl+C). 128 + SIGINT, the usual shell convention.</summary>

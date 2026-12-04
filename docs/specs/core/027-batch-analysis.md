@@ -336,7 +336,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
 - `ThePipelineIsCheckOwn`: a guard that Spec 038's `CheckPipeline` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
-**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
+**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`, with M and H written as `<merge-base>` and `<head>`: the SHAs are git's, not the case's). The test builds a repo with two commits per case, runs one manifest over all of them and compares; until the manifest form (phase 2) it runs the single form once per case. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 
 Diagnostics sync: `DiagnosticCodesMatchTheReferencePage` covers XPD045–XPD047.
 
@@ -344,7 +344,7 @@ Diagnostics sync: `DiagnosticCodesMatchTheReferencePage` covers XPD045–XPD047.
 
 | Where | Change |
 |---|---|
-| `Xping.Cli/Analysis` | New: `DiffRequest`, `DiffAnalysis`, `DiffPipeline`, `CheckEvaluation`, `BatchManifest`, `BatchTuple`. |
+| `Xping.Cli/Analysis` | New: `DiffRequest`, `DiffAnalysis`, `DiffPipeline`, `CheckEvaluation`, `BatchManifest`, `BatchTuple`; `CheckAnalyzers`, the one list of test analyzers and declared-type readers the pipeline is built with, so `check` and `analyze` read the same languages. |
 | `Xping.Cli/Commands/AnalyzeCommand.cs` | New, hidden (§3); registered in `XpingApp.BuildRootCommand`. |
 | `Xping.Core/Matching` | New: `MatchJson` (§7.2). |
 | `Xping.Core/Results` | `CheckMode.Batch`; `CheckInputs.Changes` (`ChangeCounts(int Files, int TestFiles)`). |
@@ -392,7 +392,7 @@ Built on `feat/spec-027-batch-analysis` off `main`, one branch per phase (`phase
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
 | 1. Pipeline | `1-pipeline` | §5, §6.1, §9 (`DiffPipeline`, `CheckEvaluation`), `CheckMode.Batch`, `inputs.changes`, the single form of §3, §8's single column. | Single-form integration tests; `samples/batch/` with the two starting cases. | — (Specs 011 phase 2, 012 phase 1, 017, 018 phases 1–2, 019, 007 phase 1) |
-| 2. Manifest | `2-manifest` | §4, §6.2, §6.3, §7, §8's manifest column, XPD045–XPD047, `MatchJson`. | Manifest tests; the rest of the integration tests. | 1 |
+| 2. Manifest | `2-manifest` | §4, §6.2, §6.3, §7, §8's manifest column, XPD045–XPD047 (with §5.1's partial-clone refusal, for both forms), `MatchJson`. | Manifest tests; the rest of the integration tests. | 1 |
 
 Spec 018 phase 2 (`IDeclaredTypeReader`, `DeclaredTypes`, `ClassUnderTestFlags`, the reshaped `TestChange`) is needed to build phase 1. Phase 3 (the C# reader) and the rules (028–031) are not: without the reader the pipeline passes no readers, the flags are absent, and the results have no findings. They are needed for the study to be useful (M1 exit: batch runs on the demo repo and three OSS repos).
 
