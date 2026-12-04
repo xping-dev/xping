@@ -350,12 +350,15 @@ public static class TestChangeMatcher
                     continue;
                 }
 
-                // Step 3: equal bodies, in path then span order on each side (the lists are in that order).
+                // Step 3: equal bodies, in path then span order on each side. Sorted here because the
+                // node lists follow the head path, and a base test's path is the old path of a renamed file.
                 Dictionary<string, List<Node>> newByHash = Group(newLeft.Where(n => n.Test.Body is not null), n => n.Test.Body!.Hash);
                 foreach ((string hash, List<Node> oldSame) in Group(oldLeft.Where(o => o.Test.Body is not null), o => o.Test.Body!.Hash))
                 {
                     if (!newByHash.TryGetValue(hash, out List<Node>? newSame))
                         continue;
+                    oldSame.Sort((left, right) => CompareVersions(left.Version, right.Version));
+                    newSame.Sort((left, right) => CompareVersions(left.Version, right.Version));
                     for (int i = 0; i < Math.Min(oldSame.Count, newSame.Count); i++)
                         Link(oldSame[i], newSame[i], TestPairing.Name);
                 }

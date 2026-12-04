@@ -79,6 +79,19 @@ public sealed class TestChangeMatcherTests
     }
 
     [Fact]
+    public void EqualBodiesPairInBasePathOrderOnTheBaseSide()
+    {
+        // The renamed file sorts first by its head path, but its base path z/Old.cs sorts last.
+        TestMatch match = Run(
+            F("a/New.cs", [T("A", X)], [], oldPath: "z/Old.cs"),
+            F("b.cs", null, [T("A", X)]),
+            F("c.cs", null, [T("A", X)]),
+            F("m/Other.cs", [T("A", X)], []));
+
+        Assert.Equal(["moved m/Other.cs:A -> b.cs:A name -", "moved z/Old.cs:A -> c.cs:A name -"], Lines(match));
+    }
+
+    [Fact]
     public void SameNameWithANewFingerprintPairsByName()
     {
         TestMatch match = Run(F("a.cs", [T("A", X, "f1")], [T("A", Unrelated, "f2")]));
