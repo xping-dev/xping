@@ -1,6 +1,6 @@
 ---
 spec: "034"
-status: ready
+status: in-progress
 depends_on: ["004", "007"]
 ---
 
