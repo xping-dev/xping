@@ -64,7 +64,11 @@ internal sealed class AssertionExtractor
         run.Attributes(test, frame);
         if (scope.Body is not null)
             run.Walk(frame);
-        return new ExtractedAssertions(run.Assertions, run.HelperCalls, run.Used);
+        return new ExtractedAssertions(run.Assertions, run.HelperCalls, run.Used)
+        {
+            FollowedHelpers = run.FollowedHelpers,
+            Hooks = run.Hooks,
+        };
     }
 
     private LocalScope Scope(BaseMethodDeclarationSyntax method)
@@ -700,7 +704,11 @@ internal sealed class AssertionExtractor
         int Depth,
         InvocationExpressionSyntax? CallSite,
         Frame? Caller,
-        string? ViaHelper);
+        string? ViaHelper)
+    {
+        // Spec 014 §10: the helper this frame reads, as handed to the timeout extractor.
+        public FollowedHelper? Followed { get; init; }
+    }
 
     private sealed class Run(AssertionExtractor extractor, string framework)
     {
@@ -712,6 +720,10 @@ internal sealed class AssertionExtractor
         public List<HelperCall> HelperCalls { get; } = [];
 
         public SortedSet<string> Used { get; } = new(StringComparer.Ordinal);
+
+        public List<FollowedHelper> FollowedHelpers { get; } = [];
+
+        public List<AssertionHook> Hooks { get; } = [];
 
         public void Walk(Frame frame)
         {
@@ -787,6 +799,8 @@ internal sealed class AssertionExtractor
                 arguments[parameters[i].Identifier.ValueText] = value;
             }
 
+            FollowedHelper followed = new(helper, call, scope, arguments);
+            FollowedHelpers.Add(followed);
             Walk(new Frame(
                 helper,
                 scope,
@@ -794,7 +808,10 @@ internal sealed class AssertionExtractor
                 Depth: caller.Depth + 1,
                 CallSite: call,
                 Caller: caller,
-                ViaHelper: helper.Identifier.ValueText));
+                ViaHelper: helper.Identifier.ValueText)
+            {
+                Followed = followed,
+            });
         }
 
         // §4.1 for the test's attributes: MSTest's [ExpectedException(typeof(T))] (§6.4).
@@ -842,6 +859,7 @@ internal sealed class AssertionExtractor
                 if (SyntaxText.Strip(condition) is LambdaExpressionSyntax { ExpressionBody: { } body })
                     condition = body;
                 drafts = [.. new ConditionReader(scopes).Read(scopes.Substitute(condition), negated).Select(d => (d, row.MatcherId))];
+                Hook(node, new ElapsedLimits([], ConditionReader.Comparisons(condition, negated)), null, frame);
             }
             else if (match.Argument(ParameterRoleKind.Constraint) is { } constraint)
             {
@@ -849,6 +867,9 @@ internal sealed class AssertionExtractor
                 ConstraintReading? reading = match.Argument(ParameterRoleKind.Subject) is { } actual
                     ? new ConstraintReader(table, scopes).Read(actual, constraint)
                     : null;
+
+                // Spec 014 §9 reads a polling link even where the rest of the constraint isn't read.
+                Hook(node, reading?.Limits ?? ElapsedLimits.None, constraint, frame);
                 if (reading is null)
                     return [Unrecognized(node, frame)];
                 Used.UnionWith(reading.UsedRows);
@@ -866,12 +887,21 @@ internal sealed class AssertionExtractor
             else
             {
                 drafts = [(RowDrafts.Of(match, scopes), row.MatcherId)];
+                if (match.Argument(ParameterRoleKind.Subject) is { } subject && match.Argument(ParameterRoleKind.UpperBound) is { } bound)
+                    Hook(node, new ElapsedLimits([new ElapsedBound(subject, bound)], []), null, frame);
             }
 
             AssertionSite? site = Site(node, frame, Catchers(table));
             Span span = SyntaxText.SpanOf(node.SyntaxTree, node.Span);
             string text = SyntaxText.FactText(node.SyntaxTree, node.Span);
             return [.. drafts.Select(d => LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text))];
+        }
+
+        // Spec 013 §16: what Spec 014 §8.2 and §9 read from a recognized assertion.
+        private void Hook(SyntaxNode node, ElapsedLimits limits, ExpressionSyntax? constraint, Frame frame)
+        {
+            if (!limits.IsEmpty || constraint is not null)
+                Hooks.Add(new AssertionHook(node, limits, constraint, frame.Followed, frame.Scopes));
         }
 
         private AssertionFact Unrecognized(SyntaxNode node, Frame frame) => new()
@@ -1011,4 +1041,11 @@ internal sealed class AssertionExtractor
 internal sealed record ExtractedAssertions(
     IReadOnlyList<AssertionFact> Assertions,
     IReadOnlyList<HelperCall> HelperCalls,
-    IReadOnlySet<string> UsedMatchers);
+    IReadOnlySet<string> UsedMatchers)
+{
+    /// <summary>The same-file helpers followed, one per call site, in call order (Spec 014 §10).</summary>
+    public IReadOnlyList<FollowedHelper> FollowedHelpers { get; init; } = [];
+
+    /// <summary>The recognized assertions Spec 014 §8.2 and §9 read, in walk order.</summary>
+    public IReadOnlyList<AssertionHook> Hooks { get; init; } = [];
+}

@@ -1,0 +1,791 @@
+{
+  "old": [
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ConditionOnElapsedMilliseconds",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 50
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003C 250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.MirroredDurationCondition",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 65
+          },
+          "text": "Assert.True(TimeSpan.FromMilliseconds(250) \u003E sw.Elapsed)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.MirroredConstantCondition",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 52
+          },
+          "text": "Assert.True(MaxMs \u003E sw.ElapsedMilliseconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.FalseLowerBoundIsAnUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 51
+          },
+          "text": "Assert.False(sw.ElapsedMilliseconds \u003E 250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ScaledUnits",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed.TotalSeconds",
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 52
+          },
+          "text": "Assert.True(sw.Elapsed.TotalSeconds \u003C 0.25)"
+        },
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed.TotalMilliseconds",
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 57
+          },
+          "text": "Assert.True(sw.Elapsed.TotalMilliseconds \u003C= 250)"
+        },
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed.Ticks",
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 50
+          },
+          "text": "Assert.True(sw.Elapsed.Ticks \u003C 2_500_000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ElapsedLocal",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 30000
+          },
+          "subject": "minutes",
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 35
+          },
+          "text": "Assert.True(minutes \u003C 0.5)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ElapsedSinceATimestamp",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "Stopwatch.GetElapsedTime(start)",
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 86
+          },
+          "text": "Assert.True(Stopwatch.GetElapsedTime(start) \u003C TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.InRange",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 79,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 55
+          },
+          "text": "Assert.InRange(sw.ElapsedMilliseconds, 0, 250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.BoundOnAnotherRoot",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 73
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003C 250 \u0026\u0026 results.Count \u003C= 10)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.LowerAndUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 95,
+            "column": 9,
+            "endLine": 95,
+            "endColumn": 83
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003E= 100 \u0026\u0026 sw.ElapsedMilliseconds \u003C 250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.EitherBoundIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.LowerBoundAloneIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.StopwatchTicksAreUnresolved",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "unresolved"
+          },
+          "subject": "sw.ElapsedTicks",
+          "span": {
+            "line": 119,
+            "column": 9,
+            "endLine": 119,
+            "endColumn": 49
+          },
+          "text": "Assert.True(sw.ElapsedTicks \u003C 2_500_000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsLessThan",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 130,
+            "column": 9,
+            "endLine": 130,
+            "endColumn": 62
+          },
+          "text": "Assert.That(sw.ElapsedMilliseconds, Is.LessThan(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsAtMostADuration",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 138,
+            "column": 9,
+            "endLine": 138,
+            "endColumn": 75
+          },
+          "text": "Assert.That(sw.Elapsed, Is.AtMost(TimeSpan.FromMilliseconds(250)))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsNotGreaterThanIsAnUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 146,
+            "column": 9,
+            "endLine": 146,
+            "endColumn": 69
+          },
+          "text": "Assert.That(sw.ElapsedMilliseconds, Is.Not.GreaterThan(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsNotLessThanIsALowerBound"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.OrIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.BeLessThanOnElapsed",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 173,
+            "column": 9,
+            "endLine": 173,
+            "endColumn": 59
+          },
+          "text": "sw.Elapsed.Should().BeLessThan(250.Milliseconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ExecutionTimeOfAnAction",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "act.ExecutionTime()",
+          "span": {
+            "line": 180,
+            "column": 9,
+            "endLine": 180,
+            "endColumn": 89
+          },
+          "text": "act.ExecutionTime().Should().BeLessThanOrEqualTo(TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ExecutionTimeOfAMember",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sut.ExecutionTimeOf(s=\u003Es.Rebuild())",
+          "span": {
+            "line": 187,
+            "column": 9,
+            "endLine": 187,
+            "endColumn": 86
+          },
+          "text": "sut.ExecutionTimeOf(s =\u003E s.Rebuild()).Should().BeLessThan(250.Milliseconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ShouldBeLessThan",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 195,
+            "column": 9,
+            "endLine": 195,
+            "endColumn": 53
+          },
+          "text": "sw.ElapsedMilliseconds.ShouldBeLessThan(250)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ConditionOnElapsedMilliseconds",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 51
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003C 2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.MirroredDurationCondition",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 58
+          },
+          "text": "Assert.True(TimeSpan.FromSeconds(2) \u003E sw.Elapsed)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.MirroredConstantCondition",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 36,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 52
+          },
+          "text": "Assert.True(MaxMs \u003E sw.ElapsedMilliseconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.FalseLowerBoundIsAnUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 52
+          },
+          "text": "Assert.False(sw.ElapsedMilliseconds \u003E 2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ScaledUnits",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed.TotalSeconds",
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 49
+          },
+          "text": "Assert.True(sw.Elapsed.TotalSeconds \u003C 2)"
+        },
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed.TotalMilliseconds",
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 58
+          },
+          "text": "Assert.True(sw.Elapsed.TotalMilliseconds \u003C= 2000)"
+        },
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed.Ticks",
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 54,
+            "endColumn": 51
+          },
+          "text": "Assert.True(sw.Elapsed.Ticks \u003C 20_000_000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ElapsedLocal",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "subject": "minutes",
+          "span": {
+            "line": 63,
+            "column": 9,
+            "endLine": 63,
+            "endColumn": 33
+          },
+          "text": "Assert.True(minutes \u003C 1)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.ElapsedSinceATimestamp",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "Stopwatch.GetElapsedTime(start)",
+          "span": {
+            "line": 71,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 79
+          },
+          "text": "Assert.True(Stopwatch.GetElapsedTime(start) \u003C TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.InRange",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 79,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 56
+          },
+          "text": "Assert.InRange(sw.ElapsedMilliseconds, 0, 2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.BoundOnAnotherRoot",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 87,
+            "column": 9,
+            "endLine": 87,
+            "endColumn": 74
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003C 2000 \u0026\u0026 results.Count \u003C= 10)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.LowerAndUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 95,
+            "column": 9,
+            "endLine": 95,
+            "endColumn": 84
+          },
+          "text": "Assert.True(sw.ElapsedMilliseconds \u003E= 100 \u0026\u0026 sw.ElapsedMilliseconds \u003C 2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.EitherBoundIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.LowerBoundAloneIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConditionTests.StopwatchTicksAreUnresolved",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "unresolved"
+          },
+          "subject": "sw.ElapsedTicks",
+          "span": {
+            "line": 119,
+            "column": 9,
+            "endLine": 119,
+            "endColumn": 50
+          },
+          "text": "Assert.True(sw.ElapsedTicks \u003C 20_000_000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsLessThan",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 130,
+            "column": 9,
+            "endLine": 130,
+            "endColumn": 63
+          },
+          "text": "Assert.That(sw.ElapsedMilliseconds, Is.LessThan(2000))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsAtMostADuration",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 138,
+            "column": 9,
+            "endLine": 138,
+            "endColumn": 68
+          },
+          "text": "Assert.That(sw.Elapsed, Is.AtMost(TimeSpan.FromSeconds(2)))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsNotGreaterThanIsAnUpperBound",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 146,
+            "column": 9,
+            "endLine": 146,
+            "endColumn": 70
+          },
+          "text": "Assert.That(sw.ElapsedMilliseconds, Is.Not.GreaterThan(2000))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.IsNotLessThanIsALowerBound"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedConstraintTests.OrIsNotALimit"
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.BeLessThanOnElapsed",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.Elapsed",
+          "span": {
+            "line": 173,
+            "column": 9,
+            "endLine": 173,
+            "endColumn": 52
+          },
+          "text": "sw.Elapsed.Should().BeLessThan(2.Seconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ExecutionTimeOfAnAction",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "act.ExecutionTime()",
+          "span": {
+            "line": 180,
+            "column": 9,
+            "endLine": 180,
+            "endColumn": 82
+          },
+          "text": "act.ExecutionTime().Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ExecutionTimeOfAMember",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sut.ExecutionTimeOf(s=\u003Es.Rebuild())",
+          "span": {
+            "line": 187,
+            "column": 9,
+            "endLine": 187,
+            "endColumn": 79
+          },
+          "text": "sut.ExecutionTimeOf(s =\u003E s.Rebuild()).Should().BeLessThan(2.Seconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Search.Tests.ElapsedFluentTests.ShouldBeLessThan"
+    }
+  ]
+}

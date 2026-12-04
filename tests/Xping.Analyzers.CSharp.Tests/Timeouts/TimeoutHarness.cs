@@ -21,14 +21,19 @@ internal static class TimeoutHarness
         Assert.True(discovery.Parsed, "The source doesn't parse.");
 
         ClassResolver resolver = new(discovery.Classes, nearOnly: true);
-        Dictionary<Microsoft.CodeAnalysis.SyntaxTree, TimeoutExtractor> extractors = [];
+        Dictionary<Microsoft.CodeAnalysis.SyntaxTree, (AssertionExtractor Assertions, TimeoutExtractor Timeouts)> extractors = [];
         List<(string, ExtractedTimeouts)> tests = [];
         foreach (DiscoveredTest test in discovery.Tests)
         {
             Microsoft.CodeAnalysis.SyntaxTree tree = test.Declaration.SyntaxTree;
-            if (!extractors.TryGetValue(tree, out TimeoutExtractor? extractor))
-                extractors[tree] = extractor = new TimeoutExtractor(new AssertionFile(tree, discovery.Classes, resolver), patterns ?? TimeoutPatterns.Default);
-            tests.Add((test.DeclaringName, extractor.Extract(test.Declaration, test.Framework)));
+            if (!extractors.TryGetValue(tree, out (AssertionExtractor Assertions, TimeoutExtractor Timeouts) pair))
+            {
+                AssertionFile file = new(tree, discovery.Classes, resolver);
+                extractors[tree] = pair = (new AssertionExtractor(file, AssertionTables.All), new TimeoutExtractor(file, patterns ?? TimeoutPatterns.Default));
+            }
+
+            ExtractedAssertions assertions = pair.Assertions.Extract(test.Declaration, test.Framework);
+            tests.Add((test.DeclaringName, pair.Timeouts.Extract(test.Declaration, test.Framework, assertions)));
         }
 
         return tests;

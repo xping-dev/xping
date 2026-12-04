@@ -16,9 +16,8 @@ namespace Xping.Analyzers.CSharp;
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
 /// TODO(spec): Specs 015–016 — mocks, constructions, the class under test, skips and disabled
-/// tests; Spec 014 phase 2 — elapsed, completion and polling timeouts and helpers' timeouts. This
-/// fills identity, span, body, suppressions, assertions and helper calls (Spec 013), and timeouts
-/// (Spec 014).
+/// tests; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it. This fills identity,
+/// span, body, suppressions, assertions and helper calls (Spec 013), and timeouts (Spec 014).
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -103,7 +102,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
     private static TestFacts Test(DiscoveredTest test, ClassResolver resolver, (AssertionExtractor Assertions, TimeoutExtractor Timeouts) extractors)
     {
         ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
-        ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework);
+        ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework, extracted);
 
         MethodDeclarationSyntax method = test.Declaration;
         SyntaxTree tree = method.SyntaxTree;

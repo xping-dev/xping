@@ -15,6 +15,13 @@ public sealed record TimeoutFact
     /// <summary>The limit.</summary>
     public required TimeoutValue Value { get; init; }
 
+    /// <summary>
+    /// For an <c>elapsedAssertion</c> read from an assertion's upper bound: the elapsed operand's
+    /// root, normalized as an assertion's <c>subject.root</c>, so XP001 can leave that bound to
+    /// XP002 (Spec 014 §8.4). Null otherwise.
+    /// </summary>
+    public string? Subject { get; init; }
+
     /// <summary>Where it is set.</summary>
     public required Span Span { get; init; }
 

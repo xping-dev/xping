@@ -16,12 +16,16 @@ namespace Xping.Analyzers.CSharp.Timeouts;
 /// (§5.4), with its span (§11).
 /// </summary>
 /// <remarks>
-/// TODO(spec): Spec 014 phase 2 — elapsed-time upper bounds and completion checks (§8), polling
-/// (§9) and same-file helpers (§10).
+/// Elapsed-time upper bounds (§8.2) and NUnit polling (§9) come through Spec 013's hook, and
+/// same-file helpers (§10) are the ones Spec 013 followed.
+/// TODO(spec): Spec 014 §8.5 — fill <c>expected.resolved</c> once Spec 085 phase 1 adds
+/// <c>ExpectedValue.Resolved</c>; the hook would also hand over each expected argument and its scope.
 /// </remarks>
 internal sealed class TimeoutExtractor
 {
     private const string DelayRace = "delayRace";
+    private const string ElapsedAssertion = "elapsedAssertion";
+    private const string PollingSource = "polling";
 
     // §7.4: `Task.Delay(limit)` and `Task.Delay(limit, cancellationToken|timeProvider)`.
     private static readonly PatternParameter[] DelayParameters =
@@ -50,23 +54,56 @@ internal sealed class TimeoutExtractor
     /// <summary>Extracts one test's timeouts.</summary>
     /// <param name="test">The test method, from the extractor's tree.</param>
     /// <param name="framework">The test's framework (Spec 012 §4.3).</param>
+    /// <param name="assertions">
+    /// The test's assertions as Spec 013 read them from the same tree: the helpers it followed (§10)
+    /// and the recognized assertions §8.2 and §9 read.
+    /// </param>
     /// <returns>The facts, ordered by span, and the IDs of the rows matched.</returns>
-    public ExtractedTimeouts Extract(MethodDeclarationSyntax test, string framework)
+    public ExtractedTimeouts Extract(MethodDeclarationSyntax test, string framework, ExtractedAssertions assertions)
     {
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(framework);
+        ArgumentNullException.ThrowIfNull(assertions);
 
-        LocalScope scope = new(test);
+        FoldScope scope = new(new LocalScope(test));
         List<TimeoutFact> facts = [];
         SortedSet<string> used = new(StringComparer.Ordinal);
 
+        TestAttributeArguments(test, framework, facts, used);
+        Attributes(test, framework, facts, used);
+        Body(scope, framework, facts, used);
+
+        // §10: a followed helper's limits once per call site, its arguments folded in the test.
+        Dictionary<FollowedHelper, FoldScope> helpers = [];
+        foreach (FollowedHelper helper in assertions.FollowedHelpers)
+        {
+            helpers[helper] = new FoldScope(helper, scope);
+            Body(helpers[helper], framework, facts, used);
+        }
+
+        foreach (AssertionHook hook in assertions.Hooks)
+        {
+            FoldScope hookScope = hook.Helper is { } helper && helpers.TryGetValue(helper, out FoldScope? helperScope) ? helperScope : scope;
+            Elapsed(hook, hookScope, facts);
+            if (string.Equals(framework, "nunit", StringComparison.Ordinal) && hook.Constraint is { } constraint)
+                Polling(hook, constraint, hookScope, facts);
+        }
+
+        List<TimeoutFact> ordered = [.. facts
+            .OrderBy(f => f.Span.Line)
+            .ThenBy(f => f.Span.Column)
+            .ThenBy(f => f.Span.EndLine)
+            .ThenBy(f => f.Span.EndColumn)];
+        return new ExtractedTimeouts(ordered, used);
+    }
+
+    // §4.3, §7: the pattern rows and delay races in one method body.
+    private void Body(FoldScope scope, string framework, List<TimeoutFact> facts, SortedSet<string> used)
+    {
         // §7.4: one fact per `Task.Delay`, however many `WhenAny` arguments name it.
         HashSet<InvocationExpressionSyntax> delays = [];
 
-        TestAttributeArguments(test, framework, facts, used);
-        Attributes(test, framework, facts, used);
-
-        foreach (SyntaxNode node in scope.Body?.DescendantNodes() ?? [])
+        foreach (SyntaxNode node in scope.Locals.Body?.DescendantNodes() ?? [])
         {
             switch (node)
             {
@@ -82,13 +119,52 @@ internal sealed class TimeoutExtractor
                     break;
             }
         }
+    }
 
-        List<TimeoutFact> ordered = [.. facts
-            .OrderBy(f => f.Span.Line)
-            .ThenBy(f => f.Span.Column)
-            .ThenBy(f => f.Span.EndLine)
-            .ThenBy(f => f.Span.EndColumn)];
-        return new ExtractedTimeouts(ordered, used);
+    // §8.2: each upper bound on elapsed time, read in the subject's unit, with the assertion's span
+    // and the elapsed operand's root as its subject.
+    private void Elapsed(AssertionHook hook, FoldScope scope, List<TimeoutFact> facts)
+    {
+        List<(ExpressionSyntax Subject, ExpressionSyntax Bound)> bounds = [.. hook.Limits.Bounds.Select(b => (b.Subject, b.Bound))];
+
+        // `b > a` reads as `a < b`, whichever side is constant.
+        foreach (ConditionComparison comparison in hook.Limits.Comparisons)
+        {
+            bounds.Add(comparison.Kind is SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression
+                ? (comparison.Left, comparison.Right)
+                : (comparison.Right, comparison.Left));
+        }
+
+        foreach ((ExpressionSyntax subject, ExpressionSyntax bound) in bounds)
+        {
+            ExpressionSyntax substituted = hook.Scopes.Substitute(subject);
+            if (AssertionScopes.IsUnmapped(substituted))
+                continue;
+            ExpressionSyntax root = SubjectNormalizer.Root(substituted);
+            if (ElapsedReader.UnitOf(root, hook.Scopes.ScopeOf) is not { } unit)
+                continue;
+
+            TimeValue value = _values.Fold(bound, scope);
+            TimeValue read = (unit.Kind, value.Kind) switch
+            {
+                (ElapsedUnitKind.Duration, TimeValueKind.Duration) => value,
+                (ElapsedUnitKind.Number, TimeValueKind.Number) => TimeValue.Duration(value.Value * unit.MsPerUnit),
+                _ => TimeValue.Unresolved,
+            };
+
+            Add(facts, ElapsedAssertion, Judge(read, LimitValues.None, LimitValues.None), hook.Node.SyntaxTree, hook.Node.Span, SyntaxText.Normalized(root));
+        }
+    }
+
+    // §9: NUnit's `.After(n)` in an `Assert.That` constraint, n in its unit link's unit.
+    private void Polling(AssertionHook hook, ExpressionSyntax constraint, FoldScope scope, List<TimeoutFact> facts)
+    {
+        foreach ((ExpressionSyntax delay, double msPerUnit) in ElapsedReader.AfterLinks(constraint))
+        {
+            TimeValue value = _values.Fold(delay, scope);
+            TimeValue read = value.Kind == TimeValueKind.Number ? TimeValue.Duration(value.Value * msPerUnit) : TimeValue.Unresolved;
+            Add(facts, PollingSource, Judge(read, LimitValues.None, LimitValues.None), hook.Node.SyntaxTree, hook.Node.Span);
+        }
     }
 
     // §6.1: `Timeout = n` on the attribute that made the method a test.
@@ -150,7 +226,7 @@ internal sealed class TimeoutExtractor
         ExpressionSyntax creation,
         string type,
         SeparatedSyntaxList<ArgumentSyntax> arguments,
-        LocalScope scope,
+        FoldScope scope,
         string framework,
         List<TimeoutFact> facts,
         SortedSet<string> used)
@@ -161,7 +237,7 @@ internal sealed class TimeoutExtractor
 
     // `<x>.M(…)` (instanceCall) and `T.M(…)` (staticCall). An `await` around it and a
     // `.ConfigureAwait(…)` after it are other nodes, so they don't get in the way.
-    private void Call(InvocationExpressionSyntax call, LocalScope scope, string framework, List<TimeoutFact> facts, SortedSet<string> used)
+    private void Call(InvocationExpressionSyntax call, FoldScope scope, string framework, List<TimeoutFact> facts, SortedSet<string> used)
     {
         (ExpressionSyntax? receiver, SimpleNameSyntax? name) = call.Expression switch
         {
@@ -179,17 +255,22 @@ internal sealed class TimeoutExtractor
         // §11: from the member name, since the receiver is code under test.
         IEnumerable<TimeoutRow> instance = _patterns.Of(PatternKind.InstanceCall, method)
             .Where(r => Applies(r, framework) && !(receiverName is not null && r.ExcludeReceivers.Contains(receiverName)));
-        Match(instance, arguments, scope, call.SyntaxTree, TextSpan.FromBounds(name.SpanStart, call.Span.End), facts, used);
+        Match(instance, arguments, scope, call.SyntaxTree, AssertionSpan(instance, call) ?? TextSpan.FromBounds(name.SpanStart, call.Span.End), facts, used);
 
         if (receiver is not null && receiverName is not null && TypeNameStart(receiver) is { } start)
         {
             IEnumerable<TimeoutRow> statics = _patterns.Of(PatternKind.StaticCall, receiverName + "." + method).Where(r => Applies(r, framework));
-            Match(statics, arguments, scope, call.SyntaxTree, TextSpan.FromBounds(start, call.Span.End), facts, used);
+            Match(statics, arguments, scope, call.SyntaxTree, AssertionSpan(statics, call) ?? TextSpan.FromBounds(start, call.Span.End), facts, used);
         }
     }
 
+    // §11: a row that is also an assertion (§8.3's completion checks, §9's FluentAssertions polling)
+    // takes the assertion's span, the whole call, as Spec 013 §13 gives it, so §8.4 can match them.
+    private static TextSpan? AssertionSpan(IEnumerable<TimeoutRow> rows, InvocationExpressionSyntax call) =>
+        rows.Any(r => r.Source is ElapsedAssertion or PollingSource) ? call.Span : null;
+
     // §7.4: each `Task.Delay(…)` among `Task.WhenAny(…)`'s tasks.
-    private void WhenAny(InvocationExpressionSyntax call, LocalScope scope, HashSet<InvocationExpressionSyntax> delays, List<TimeoutFact> facts)
+    private void WhenAny(InvocationExpressionSyntax call, FoldScope scope, HashSet<InvocationExpressionSyntax> delays, List<TimeoutFact> facts)
     {
         if (!IsTaskCall(call, "WhenAny"))
             return;
@@ -219,10 +300,10 @@ internal sealed class TimeoutExtractor
     }
 
     // A `Task.Delay(…)` call, or a local whose initializer is one and that is never written again.
-    private static InvocationExpressionSyntax? Delay(ExpressionSyntax task, LocalScope scope)
+    private static InvocationExpressionSyntax? Delay(ExpressionSyntax task, FoldScope scope)
     {
         ExpressionSyntax expression = SyntaxText.Strip(task);
-        if (expression is IdentifierNameSyntax name && scope.Unchanged(name.Identifier.ValueText) is { Initializer.Value: { } initializer })
+        if (expression is IdentifierNameSyntax name && scope.Locals.Unchanged(name.Identifier.ValueText) is { Initializer.Value: { } initializer })
             expression = SyntaxText.Strip(initializer);
         return expression is InvocationExpressionSyntax call && IsTaskCall(call, "Delay") ? call : null;
     }
@@ -236,7 +317,7 @@ internal sealed class TimeoutExtractor
     private void Match(
         IEnumerable<TimeoutRow> rows,
         List<(string? Name, ExpressionSyntax Expression)> arguments,
-        LocalScope? scope,
+        FoldScope? scope,
         SyntaxTree tree,
         TextSpan span,
         List<TimeoutFact> facts,
@@ -255,11 +336,11 @@ internal sealed class TimeoutExtractor
         }
     }
 
-    private TimeoutValue? Judge(ExpressionSyntax limit, LocalScope? scope, TimeoutRow row, IfUnknown ifUnknown) =>
+    private TimeoutValue? Judge(ExpressionSyntax limit, FoldScope? scope, TimeoutRow row, IfUnknown ifUnknown) =>
         Judge(limit, scope, row.Infinite, row.UnresolvedAt, ifUnknown);
 
     // §5.4, and §7.3 for an argument that doesn't fold. Null: no fact.
-    private TimeoutValue? Judge(ExpressionSyntax limit, LocalScope? scope, LimitValues infinite, LimitValues unresolvedAt, IfUnknown ifUnknown)
+    private TimeoutValue? Judge(ExpressionSyntax limit, FoldScope? scope, LimitValues infinite, LimitValues unresolvedAt, IfUnknown ifUnknown)
     {
         TimeValue value = _values.Fold(limit, scope);
         if (value.Kind == TimeValueKind.Unresolved)
@@ -272,6 +353,15 @@ internal sealed class TimeoutExtractor
                 _ => new TimeoutValue { Kind = TimeoutValueKind.Unresolved },
             };
         }
+
+        return Judge(value, infinite, unresolvedAt);
+    }
+
+    // §5.4 for a folded value.
+    private static TimeoutValue Judge(TimeValue value, LimitValues infinite, LimitValues unresolvedAt)
+    {
+        if (value.Kind == TimeValueKind.Unresolved)
+            return new TimeoutValue { Kind = TimeoutValueKind.Unresolved };
 
         double ms = value.Value;
         if (Names(infinite, ms))
@@ -290,7 +380,7 @@ internal sealed class TimeoutExtractor
 
     // §7.3's `token`: `CancellationToken.None`, `default`, a name declared as a CancellationToken,
     // or one whose last identifier ends with `Token` or is `ct`. A declared limit type wins.
-    private bool IsToken(ExpressionSyntax argument, LocalScope? scope)
+    private bool IsToken(ExpressionSyntax argument, FoldScope? scope)
     {
         ExpressionSyntax expression = SyntaxText.Strip(argument);
         switch (expression)
@@ -317,10 +407,10 @@ internal sealed class TimeoutExtractor
         return last is not null && (last.EndsWith("Token", StringComparison.OrdinalIgnoreCase) || last == "ct");
     }
 
-    private bool HasLimitType(ExpressionSyntax argument, LocalScope? scope) =>
+    private bool HasLimitType(ExpressionSyntax argument, FoldScope? scope) =>
         TimeValues.TypeNameOf(_values.DeclaredType(SyntaxText.Strip(argument), scope)) is { } declared && LimitTypes.Contains(declared);
 
-    private static void Add(List<TimeoutFact> facts, string source, TimeoutValue? value, SyntaxTree tree, TextSpan span)
+    private static void Add(List<TimeoutFact> facts, string source, TimeoutValue? value, SyntaxTree tree, TextSpan span, string? subject = null)
     {
         if (value is null)
             return;
@@ -328,6 +418,7 @@ internal sealed class TimeoutExtractor
         {
             Source = source,
             Value = value,
+            Subject = subject,
             Span = SyntaxText.SpanOf(tree, span),
             Text = SyntaxText.FactText(tree, span),
         });

@@ -81,7 +81,7 @@ internal sealed class TimeValues
     /// <param name="expression">The expression.</param>
     /// <param name="scope">The method whose locals its names may be; null outside a method body.</param>
     /// <returns>The value.</returns>
-    public TimeValue Fold(ExpressionSyntax expression, LocalScope? scope)
+    public TimeValue Fold(ExpressionSyntax expression, FoldScope? scope)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return Fold(expression, scope, new State());
@@ -95,12 +95,12 @@ internal sealed class TimeValues
     /// <param name="expression">The expression.</param>
     /// <param name="scope">The method whose locals its names may be.</param>
     /// <returns>The type syntax, or null.</returns>
-    public TypeSyntax? DeclaredType(ExpressionSyntax expression, LocalScope? scope)
+    public TypeSyntax? DeclaredType(ExpressionSyntax expression, FoldScope? scope)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return SyntaxText.Strip(expression) switch
         {
-            IdentifierNameSyntax name when scope?.Declares(name.Identifier.ValueText) == true => scope.DeclaredType(name.Identifier.ValueText),
+            IdentifierNameSyntax name when scope?.Locals.Declares(name.Identifier.ValueText) == true => scope.Locals.DeclaredType(name.Identifier.ValueText),
             IdentifierNameSyntax name => TypeOf(_file.MembersInScope(name, name.Identifier.ValueText)),
             MemberAccessExpressionSyntax access when Members(access, scope) is { } members => TypeOf(members),
             _ => null,
@@ -118,7 +118,7 @@ internal sealed class TimeValues
         _ => null,
     };
 
-    private TimeValue Fold(ExpressionSyntax expression, LocalScope? scope, State state)
+    private TimeValue Fold(ExpressionSyntax expression, FoldScope? scope, State state)
     {
         switch (expression)
         {
@@ -206,7 +206,7 @@ internal sealed class TimeValues
         }
     }
 
-    private TimeValue Call(InvocationExpressionSyntax call, LocalScope? scope, State state)
+    private TimeValue Call(InvocationExpressionSyntax call, FoldScope? scope, State state)
     {
         if (call.Expression is not MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access)
             return TimeValue.Unresolved;
@@ -239,7 +239,7 @@ internal sealed class TimeValues
 
     // `TimeSpan.FromSeconds(2)`, `FromSeconds(1, 500)`, `FromMinutes(minutes: 1, seconds: 30)`: each
     // extra argument is the next smaller unit, named ones by their unit (§5.1).
-    private TimeValue FromUnits(int start, SeparatedSyntaxList<ArgumentSyntax> arguments, LocalScope? scope, State state)
+    private TimeValue FromUnits(int start, SeparatedSyntaxList<ArgumentSyntax> arguments, FoldScope? scope, State state)
     {
         if (arguments.Count == 0)
             return TimeValue.Unresolved;
@@ -275,7 +275,7 @@ internal sealed class TimeValues
     }
 
     // `new TimeSpan(ticks)`, `(h, m, s)`, `(d, h, m, s)`, `(d, h, m, s, ms)`, `(d, h, m, s, ms, µs)`.
-    private TimeValue NewTimeSpan(SeparatedSyntaxList<ArgumentSyntax> arguments, LocalScope? scope, State state)
+    private TimeValue NewTimeSpan(SeparatedSyntaxList<ArgumentSyntax> arguments, FoldScope? scope, State state)
     {
         if (arguments.Any(a => a.NameColon is not null))
             return TimeValue.Unresolved;
@@ -302,7 +302,7 @@ internal sealed class TimeValues
         return TimeValue.Duration(total);
     }
 
-    private TimeValue Member(MemberAccessExpressionSyntax access, LocalScope? scope, State state)
+    private TimeValue Member(MemberAccessExpressionSyntax access, FoldScope? scope, State state)
     {
         if (!access.IsKind(SyntaxKind.SimpleMemberAccessExpression))
             return TimeValue.Unresolved;
@@ -339,7 +339,7 @@ internal sealed class TimeValues
 
     // `T.N` and `this.N`: the members they may bind to, or null when it isn't such a name or `T` is
     // a local (C# binds it there, and its members aren't read).
-    private IReadOnlyList<SyntaxNode>? Members(MemberAccessExpressionSyntax access, LocalScope? scope)
+    private IReadOnlyList<SyntaxNode>? Members(MemberAccessExpressionSyntax access, FoldScope? scope)
     {
         if (!access.IsKind(SyntaxKind.SimpleMemberAccessExpression))
             return null;
@@ -349,7 +349,7 @@ internal sealed class TimeValues
         {
             case ThisExpressionSyntax:
                 return _file.MembersInScope(access, name);
-            case IdentifierNameSyntax receiver when scope?.Declares(receiver.Identifier.ValueText) == true:
+            case IdentifierNameSyntax receiver when scope?.Locals.Declares(receiver.Identifier.ValueText) == true:
                 return null;
             case IdentifierNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax:
                 return SyntaxText.TypeNameOf(access.Expression) is { } typeName ? _file.MembersOfType(typeName, name) : null;
@@ -358,15 +358,21 @@ internal sealed class TimeValues
         }
     }
 
-    private TimeValue Name(IdentifierNameSyntax name, LocalScope? scope, State state)
+    private TimeValue Name(IdentifierNameSyntax name, FoldScope? scope, State state)
     {
         string identifier = name.Identifier.ValueText;
-        if (scope is not null && scope.Declares(identifier))
+
+        // §10: a helper parameter is its call's argument, folded where it was written; one that
+        // can't be mapped leaves the value unknown.
+        if (scope is not null && scope.IsParameter(identifier, out ExpressionSyntax? argument, out FoldScope? argumentScope))
+            return argument is null ? TimeValue.Unresolved : Typed(scope.Locals.DeclaredType(identifier), Fold(argument, argumentScope, state));
+
+        if (scope is not null && scope.Locals.Declares(identifier))
         {
             // §5.2 step 1: the nearest declaration decides, whatever its kind.
-            if (scope.Unchanged(identifier) is not { Initializer.Value: { } initializer } declarator || !state.Enter(declarator))
+            if (scope.Locals.Unchanged(identifier) is not { Initializer.Value: { } initializer } declarator || !state.Enter(declarator))
                 return TimeValue.Unresolved;
-            TimeValue value = Typed(scope.DeclaredType(identifier), Fold(initializer, scope, state));
+            TimeValue value = Typed(scope.Locals.DeclaredType(identifier), Fold(initializer, scope, state));
             state.Leave(declarator);
             return value;
         }
