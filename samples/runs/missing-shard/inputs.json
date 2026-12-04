@@ -1,0 +1,4 @@
+[
+  { "file": "shard-1.trx", "session": "shard-1.session.json" },
+  { "file": "shard-3.trx", "session": "shard-3.session.json" }
+]

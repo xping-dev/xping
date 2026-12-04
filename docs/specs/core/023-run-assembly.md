@@ -1,6 +1,6 @@
 ---
 spec: "023"
-status: ready
+status: done
 depends_on: ["001", "002", "005", "020", "021", "022"]
 ---
 
@@ -30,7 +30,7 @@ As Spec 001 §2. Also:
 | Test | Within one environment, all executions with the same `identity.key` (ordinal), `target` (ordinal) and `assembly` (ordinal ignoring case, Spec 021 §17). An absent `target` or `assembly` is one more value, as in Spec 002 §7. |
 | Slot | An execution's `(run.runAttempt, attempt.origin, attempt.number)` within its test. An absent `runAttempt` is one more value. |
 | Outcome class | `pass` (`passed`); `fail` (`failed`, `timeout`); `none` (`skipped`, `notExecuted`, `inconclusive`). Producers differ inside a class (MTP's TRX says `timeout` where JUnit says `failed`, Spec 021 §17), never across. |
-| Time range | A session's `startedAt` to its `endedAt`. Known only when both are present. |
+| Time range | A session's `startedAt` to its `endedAt`. Known only when both are present. Two ranges are disjoint when one ends strictly before the other starts: ranges that touch overlap, so "one after the other" is never assumed at the boundary. |
 
 ## 3. API
 
@@ -90,7 +90,7 @@ public sealed class ResultReader
 public sealed record ResultListing(
     IReadOnlyList<ListedFile> Files,              // file order (§4.2)
     IReadOnlyList<string> Stores,                 // sessions directories for store selection (§4.1, §4.2)
-    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD036, XPD037, XPD041 from listing
+    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD009, XPD036, XPD037, XPD041 from listing
 {
     public bool HasJUnitOrTrx { get; }            // any listed file whose importer is JUnit or TRX
 }
@@ -117,6 +117,7 @@ public static class ResultPatternSyntax
 - **Assembly is pure.** `RunAssembler` reads only the sessions: no IO, no clock, no environment variables. The same set of sessions in any input order gives the same `TestRun` (§5.1). It lives in `Xping.Core` beside `TestRun`, so `Xping.History` (Spec 006's projection) and the rule tests (Spec 004 §8) use it without referencing `Xping.Evidence`.
 - **Sessions are never changed.** Assembly groups and orders them. Executions keep their own `attempt`; the assembled `Number` is beside it (§5.6).
 - Wiring the reader and the assembler into `check`, `check --local`, `record` and `capture` is the commands' job (Specs 038–040, 080).
+- `Xping.Core.Results.RunInput` (Spec 007's `inputs.run`) shares the name of `Xping.Core.Runs.RunInput`; a file that imports both namespaces aliases the one it means.
 
 ## 4. Reading results (`ResultReader`)
 
@@ -124,7 +125,7 @@ public static class ResultPatternSyntax
 
 - **Patterns given** (`--results`, else config `results`; Spec 005 §9): each pattern is expanded (§4.2). The files of all patterns are one set.
 - **No patterns** (no `--results` and config `results: []`): the store `SessionStores.Find(startDirectory, explicitStore)` gives, through `SessionStoreReader.SelectAsync` (Spec 022 §8). No store: no results and no diagnostic; what a command does without results is its own (Specs 038, 039). JUnit and TRX files are never discovered.
-- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
+- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other. Not built yet: Spec 080 is on hold, so the reader marks capture groups `TODO(spec 080)` (default discovery, `.xping/capture/` in a walk, a folder with a capture `summary.json`) and `ListAsync` has no `RunContext?` parameter until then.
 
 ### 4.2 Patterns
 
@@ -135,7 +136,8 @@ public static class ResultPatternSyntax
 - The **prefix** (the segments before it) is a plain path: absolute, a drive letter, `.` and `..` are allowed. It is resolved against `BaseDirectory`.
 - The **glob** (that segment and the rest) follows Spec 005 §7: `*` within a segment, `**` across segments; no `.` or `..` segment; `?`, `{`, `}`, `!` refused; `[` and `]` literal; case-sensitive on every OS.
 - `\` is a separator on Windows and becomes `/`. Elsewhere it is refused, with the hint to write `/`.
-- An empty pattern is refused.
+- An empty pattern is refused, and so is a glob that ends with `/` or holds an empty segment (`//`), as Spec 005 §7 refuses them.
+- `ListAsync` checks each pattern again and reports a bad one as the same XPD009, skipping it, so a caller that didn't validate still gets the error.
 
 A command-line pattern without `*` is a **literal path**:
 
@@ -154,7 +156,7 @@ A literal directory is walked with these rules. A walk reads every report in the
 
 - A directory named `.git` is not entered.
 - A directory named `.xping` is not entered as files. Its `sessions/`, when present, goes through store selection (Spec 022 §7) as if passed by itself; its `capture/` goes through Spec 080 §6.2's group selection. A directory holding a capture `summary.json` (Spec 080 §6.1), anywhere else, is read as one group and not entered as files. Without this, a walk would read every old run in a local store. A `sessions/` folder under any other name is read as files, as Spec 022 §8 says.
-- Only regular files are read: no device, pipe or socket, so a head read can't block.
+- Only regular files are read: no device, pipe or socket, so a head read can't block. .NET can't tell those from an empty file (it reports them with length 0), so a file of length 0 is never opened and is handled as empty (§4.3): a pipe that a glob names is an error like an empty file, one in a walk a warning.
 - A symbolic link to a directory is not followed, so a link loop can't hang the import.
 
 Globs follow the same rules for `.git`, non-regular files and directory links: FileSystemGlobbing's default `DirectoryInfoWrapper` recurses into linked directories, so the reader matches through its own `DirectoryInfoBase` that lists links to directories as nothing. A glob that names files inside `.xping/` reads them as files (Spec 022 §8).
@@ -170,7 +172,7 @@ Each file's first 4 KiB go to each importer's `CanRead`, in the order the CLI pa
 - The head of a **literal file** can't be read (IO or access error) → XPD002 (error).
 - The head of a file found by a glob or a walk can't be read → skipped, with one XPD041 (warning) per file naming it and the reason. A locked file somewhere in a tree must not fail the check; a warning, because it may hold this run's results.
 - A file found by a **walk** that an importer accepts but can't import (XPD002, XPD003) → the import's diagnostic becomes one XPD041 (warning) carrying its message; the file is `Failed` in `ResultFile`. A walk is "whatever is in this folder", which may hold test fixtures or old files.
-- An **empty** (0-byte) file found by a glob → XPD002 (error), as an import failure: a crashed writer often leaves one. In a walk, XPD041.
+- An **empty** (0-byte) file, literal or found by a glob → XPD002 (error): a crashed writer often leaves one. In a walk, XPD041. It is reported by the listing, before any importer is picked, so it has no `ResultFile`.
 - A file found by a **glob** that fails to import keeps its error: the pattern asked for that kind of file, and a truncated report (a crashed shard) must not pass quietly.
 
 ### 4.4 Import
@@ -183,8 +185,8 @@ Every file is imported with the one `ImportContext` the command built (Specs 008
 
 ### 5.1 Sessions
 
-1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last; with no file on either, the smaller session JSON as `SessionDocument` writes it, ordinal) is kept, the rest dropped silently, so input order changes nothing. **Except** when their `environment.runner.name` are both present and different: then they are two legs or shards with one key and byte-identical reports (Spec 001 §7), both are kept, and their executions collide (§5.5, XPD038) rather than one leg vanishing. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
-2. **Run order** of sessions: `run.runAttempt` ascending (absent first); then start (`startedAt`, else `endedAt`) ascending, sessions with neither last; then `sessionId` ordinal. Only content decides it, so the order doesn't depend on file names or input order.
+1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last; with no file on either, the smaller session JSON as `SessionDocument` writes it, ordinal) is kept, the rest dropped silently, so input order changes nothing. **Except** when their `environment.runner.name` are both present and different: then they are two legs or shards with one key and byte-identical reports (Spec 001 §7), both are kept, and their executions collide (§5.5, XPD038) rather than one leg vanishing: one session per runner name, chosen as above, and the copies without a runner name dropped. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
+2. **Run order** of sessions: `run.runAttempt` ascending (absent first); then start (`startedAt`, else `endedAt`) ascending, sessions with neither last; then `sessionId` ordinal (lowercase, hyphenated); for one id kept on two runners, the runner name ordinal, then the session JSON. Only content decides it, so the order doesn't depend on file names or input order.
 3. Sessions with no executions stay: they count in `Sessions` and can make an environment partial (§5.7).
 
 ### 5.2 Environments
@@ -219,7 +221,7 @@ Two same-slot executions from different sessions are a duplicate when their **ou
 
 **Last attempt only.** Some writers keep only a test's final attempt (JunitXml.TestLogger, Spec 020 §10), where the SDK and TRX keep every one. So when a test has exactly one execution in one session and several attempts in the same run attempt of another session from a different writer, the single execution is also compared with that session's last attempt, whatever their slots, under the two-writers rule above. The check is symmetric: it applies whichever session comes first.
 
-The execution a group keeps is the one with a `target` when some have one and some don't (§5.2); then the one from the most specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; then the earliest session in run order. All others are dropped. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
+The execution a group keeps is the one with a `target` when some have one and some don't (§5.2); then the one from the most specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; then the earliest session in run order. All others are dropped, except executions from the kept execution's own session: one session's executions were resolved by its producer and are never each other's duplicates, even when a group links them through another session. A target-less execution that is a duplicate of a target-bearing one (§5.2) is dropped and never joins the group, so two targets never meet in one group through it. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
 
 A duplicate check never looks at failure messages or signatures: two writers sign one failure differently (Spec 021 §17).
 
@@ -337,31 +339,31 @@ Update `samples/README.md`.
 **`Xping.Core.Tests/Runs`**
 - `EveryRunCaseAssemblesAsExpected` (from `samples/runs/`)
 - `TheSameSessionsInAnyOrderAssembleTheSame` (shuffled with seeds 1, 2, 3)
-- `ASessionGivenTwiceIsReadOnce`
-- `ATrxAndAJUnitReportOfOneRunAreOneAttempt` / `TheMoreSpecificProducerIsKept` / `ATimeoutAndAFailureAreTheSameOutcomeClass` / `ATargetlessReportJoinsTheTestWithATarget` / `TwoWritersWithDisjointTimesAreNotDuplicates`
+- `ASessionGivenTwiceIsReadOnce` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates` (pure assembly, so here rather than in the reader tests)
+- `ATrxAndAJUnitReportOfOneRunAreOneAttempt` / `TheMoreSpecificProducerIsKept` / `ATimeoutAndAFailureAreTheSameOutcomeClass` / `ADifferentOutcomeClassIsNotADuplicate` / `ATargetlessReportJoinsTheTestWithATarget` / `ATargetlessReportThatIsNoDuplicateStaysItsOwnTest` / `TwoWritersWithDisjointTimesAreNotDuplicates`
 - `OneWritersReportGivenTwiceIsOneAttempt` / `OneWritersTwoRunsWithDifferentTimesAreTwoAttempts`
 - `SameNamedTestsWithoutAnAssemblyAreIndistinct` / `TwoRunnersWithOneKeyAreIndistinct` / `OverlappingSessionsAreIndistinct` / `UndatedSessionsAreIndistinct` / `AnAssemblyWithoutATargetProvesNothing` / `ZeroMsTestsWithoutAnAssemblyAreNotMerged` / `AFingerprintProvesOneTest`
 - `AnIndistinctExecutionMakesItsRunAttemptIndistinct` / `ACollisionInAnEarlierRunAttemptLeavesTheLaterOneClean` / `ADuplicateCheckComesBeforeACollisionCheck` / `ALastAttemptOnlyReportJoinsTheOtherWritersLastAttempt` / `TheTargetBearingDuplicateIsKept` / `ARepeatedSessionIdKeepsTheSmallestPath`
 - `AttemptsFollowRunAttemptThenSessionThenOrigin` / `ALaterStepsFailureIsTheLastAttempt` / `NumbersRestartForEachRunAttempt` / `ASingleSessionKeepsItsProducersOrder`
 - `TwoTargetsAreTwoTests` / `TwoAssembliesAreTwoTests` / `AssembliesCompareWithoutCase`
-- `MatrixLegsAreTwoEnvironments` / `ShardsOfOneKeyAreOneEnvironment` / `ASessionWithoutEnvironmentIsInTheEmptyEnvironment`
-- `APartialSessionMakesItsEnvironmentPartial` / `AMissingShardFileIsNotDetected`
+- `MatrixLegsAreTwoEnvironments` / `ShardsOfOneKeyAreOneEnvironment` / `ASessionWithoutEnvironmentIsInTheEmptyEnvironment` / `ASessionWithNoExecutionsIsKept`
+- `APartialSessionMakesItsEnvironmentPartial` / `AMissingShardFileIsNotDetected` / `TheIndistinctDiagnosticNamesTheTestsAndTheirFiles`
 - `SessionsAreNeverChanged` (every input session equals its copy after assembly)
 - `DiagnosticCodesMatchTheReferencePage` (existing, covers XPD036–XPD041)
 
 **`Xping.Evidence.Tests/Results`**
-- `AnEmptyGlobbedFileIsXPD002` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates`
+- `AnEmptyGlobbedFileIsXPD002`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
-- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
+- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` (with Spec 080) / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041` / `AnUnreadableGlobbedFileIsXPD041`
 - `AGlobMatchingNothingIsXPD036` / `UnrecognizedGlobMatchesAreSkippedWithXPD037`
 - `ConfigPatternsAreAnchoredAtTheRepoRoot` / `CommandLinePatternsAreRelativeToTheCurrentDirectory` / `AnAbsolutePatternIsAllowedOnTheCommandLine`
-- `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, empty, `\` off Windows)
+- `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, a trailing `/`, empty, `\` off Windows) / `AGoodCommandLinePatternIsValid`
 - `AFileMatchedTwiceIsReadOnce` / `FilesAreReadInPathOrder` / `OneFilesErrorDoesNotStopTheOthers`
 - `TheMostSpecificImporterWins` (a session file is not read as JUnit)
 - `DirectoryLinksAreNotFollowed` (a walk and a `**` glob over a link loop) / `ABrokenWalkedFileIsXPD041` / `ABrokenGlobbedFileIsAnError`
 - `WithoutPatternsTheStoreIsRead` / `WithoutPatternsOrAStoreThereAreNoResults`
-- `ResultFilesListImportedAndFailedFilesOnly`
+- `ResultFilesListImportedAndFailedFilesOnly` / `AFileOutsideTheRepositoryKeepsItsFullPath`
 - `EachRealImporterReadsItsSamplesThroughTheReader`
 
 ## 11. Code changes
@@ -418,5 +420,5 @@ Built on `feat/spec-023-run-assembly` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Assembly | `1-assembly` | §3 (Core types), §5, §6.1; XPD038–XPD040; `samples/runs/`; Spec 004 test kit moved to the new `TestRun`. | `Xping.Core.Tests/Runs` | — |
+| 1. Assembly | `1-assembly` | §3 (Core types), §5, §6.1, §6.2 (Spec 006's `RunProjection` switched to `EnvironmentRun`, `RunProjectionOptions.RunAttempt` added; closes FU-006-0002); XPD038–XPD040; `samples/runs/`; Spec 004 test kit moved to the new `TestRun`. | `Xping.Core.Tests/Runs`, `Xping.History.Tests/Projection` | — |
 | 2. Reader | `2-reader` | §3 (Evidence types), §4, §6.3; XPD036, XPD037, XPD041. Fake importers first; the end-to-end case per real importer as each of Specs 020–022 lands. | `Xping.Evidence.Tests/Results` | 1 (Spec 022 phase 2 for stores) |

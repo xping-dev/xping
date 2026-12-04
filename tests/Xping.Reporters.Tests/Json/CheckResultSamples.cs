@@ -11,6 +11,7 @@ using Xping.Core.Runs;
 using Xping.Session.Identity;
 using Xping.Session.Models.Runs;
 using Xping.Testing;
+using RunInput = Xping.Core.Results.RunInput;
 
 namespace Xping.Reporters.Tests.Json;
 

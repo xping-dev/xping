@@ -12,6 +12,7 @@ using Xping.Core.Results;
 using Xping.Core.Rules;
 using Xping.Core.Runs;
 using Xping.Session.Models.Runs;
+using RunInput = Xping.Core.Results.RunInput;
 
 namespace Xping.Reporters.Json;
 

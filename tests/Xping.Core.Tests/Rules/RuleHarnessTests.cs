@@ -119,7 +119,7 @@ public sealed class RuleHarnessTests
     [Fact]
     public void AdversarialSourcesAnswerTheEmptyEnvironmentOfASessionWithoutOne()
     {
-        RuleInputs inputs = new(Results: new TestRun(
+        RuleInputs inputs = new(Results: TestRules.Run(
         [
             NewSession(null, FindingSamples.Execution(IdentityKeys.ForRunName("Shop.Tests.CartTests.Adds", null), "Shop.Tests.CartTests.Adds")),
             NewSession("linux-x64"),
@@ -210,7 +210,7 @@ public sealed class RuleHarnessTests
                 },
             };
 
-        return new RuleInputs(Results: new TestRun(
+        return new RuleInputs(Results: TestRules.Run(
         [
             NewSession("linux-x64", Failing("Shop.Tests.CartTests.Adds", "1"), Failing("Shop.Tests.CartTests.Adds", "2", "net8.0")),
             NewSession("windows-x64", Failing("Shop.Tests.CartTests.Adds", "1")),

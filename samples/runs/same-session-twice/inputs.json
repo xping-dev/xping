@@ -1,0 +1,4 @@
+[
+  { "file": "results/run.json", "session": "run.session.json" },
+  { "file": ".xping/sessions/run.json", "session": "run.session.json" }
+]

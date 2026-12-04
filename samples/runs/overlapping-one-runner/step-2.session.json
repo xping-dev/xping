@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "xping-import-trx", "version": "0.1.0" },
+  "sessionId": "00000000-0000-4000-8000-000000000002",
+  "startedAt": "2026-11-30T10:01:00Z",
+  "endedAt": "2026-11-30T10:03:00Z",
+  "state": "complete",
+  "run": { "provider": "gitHub", "runId": "100", "runAttempt": 1 },
+  "environment": { "key": "linux-x64/test", "keySource": "auto", "runner": { "name": "runner-1" } },
+  "executions": [
+    {
+      "identity": { "key": "fqn:Shop.Tests.CartTests.Adds", "keyKind": "fqn", "fullyQualifiedName": "Shop.Tests.CartTests.Adds", "assembly": "Shop.Tests" },
+      "target": "net8.0", "attempt": { "number": 1, "origin": "initial" }, "outcome": "passed"
+    }
+  ]
+}
