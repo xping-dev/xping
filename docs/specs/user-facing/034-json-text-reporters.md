@@ -44,10 +44,10 @@ public sealed record FileDestination(string Path) : ReportDestination;
 
 Sibling records with a `private protected` base constructor, as `FindingSubject` and `TestSubject`: public nested types fail CA1034.
 
-- **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)`, Unicode in tests unless set). `XpingApp.Run` gains an optional `Stream? outputStream`: `Program` passes `Console.OpenStandardOutput()`; when it is null (every test), `OutputStream` is a write-only adapter that decodes UTF-8 into the `output` writer. So the CLI tests keep reading stdout from one `StringWriter`, and Spec 007's `ACheckWithAnInvalidConfigWritesAnErrorResult` and `AnErrorResultGoesToTheOutputFile` (stdout empty) still see everything.
+- **Standard output.** JSON goes to `Stream` as UTF-8 bytes, never through `Writer`: on Windows the console writer may not use UTF-8, and an agent reading stdout must get valid UTF-8 JSON. Before writing, the reporter flushes `Writer`, so nothing written earlier lands after the JSON. Text goes through `Writer`, with `Glyphs` (§8). `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (`ReportGlyphs.For(Console.OutputEncoding)` on a terminal; Unicode when stdout is redirected, since `Program` then writes through a UTF-8 writer whatever the console's code page; Unicode in tests unless set). `XpingApp.Run` takes the glyphs as an optional `ReportGlyphs? outputGlyphs` beside the stream. `XpingApp.Run` gains an optional `Stream? outputStream`: `Program` passes `Console.OpenStandardOutput()`; when it is null (every test), `OutputStream` is a write-only adapter that decodes UTF-8 into the `output` writer. So the CLI tests keep reading stdout from one `StringWriter`, and Spec 007's `ACheckWithAnInvalidConfigWritesAnErrorResult` and `AnErrorResultGoesToTheOutputFile` (stdout empty) still see everything.
 - **`--output <file>`.** Both formats write UTF-8 to the file, text with Unicode glyphs. Missing parent directories are created (an agent writes `--output .xping/check.json` before `.xping/` exists). The reporter writes `<file>.<pid>.tmp` in the same directory, then moves it over `<file>`, so a reader never sees half a report. Nothing goes to stdout.
 - **Write failure.** A directory that can't be created, a file that can't be written or moved: the reporter deletes its temp file if it exists and returns one `XPD046 OutputUnwritable` (error, Spec 027 §11) naming the path, scrubbed, and the OS error. The CLI exits 2 (Spec 007 §11). Stdout that is closed (a broken pipe) is not an error: the reader went away, and the exit code still says what happened.
-- **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). This spec's CLI wiring makes that hold: `CliContext` keeps the diagnostics already printed (`RepoConfig` prints config errors as it finds them and records them), and before the `--format` reporter runs, the CLI prints every diagnostic of the result that isn't recorded. Spec 038 keeps this mechanism. Every stderr line goes through Spec 036 §8's `DiagnosticPrinter`, which makes values printable. The text report on stdout doesn't repeat them (§6.5).
+- **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). This spec's CLI wiring makes that hold: `CliContext` keeps the diagnostics already printed (`RepoConfig` prints config errors as it finds them and records them), and before the `--format` reporter runs, the CLI prints every diagnostic of the result that isn't recorded. Spec 038 keeps this mechanism. A result's diagnostics are scrubbed, so a recorded one matches as printed or scrubbed with the result's `MessageScrubber`. The CLI side is `PrintedDiagnostics` (on `CliContext`) and `ResultReporting.ReportAsync`, shared by `check` and `analyze`; the reporter is built through the `IReporterFactory` seam (`Create(format, outputPath, scrubber)`), whose default calls `ReporterFactory` with the destination. Every stderr line goes through Spec 036 §8's `DiagnosticPrinter`, which makes values printable; until Spec 036 lands, `RepoConfig.WriteDiagnostics` prints them as they are (`TODO(spec 036)`). The text report on stdout doesn't repeat them (§6.5).
 
 `ReporterFactory.Create(ReportFormat, ReportDestination, MessageScrubber)` in `Xping.Reporters` returns the reporter for a format. `Sarif` returns the text reporter until Spec 037 replaces it.
 
@@ -96,7 +96,7 @@ Pure functions over a `CheckResult`. Specs 035 (PR comment) and 036 (CI summary)
 
 ## 5. Text report
 
-Problem 2 (Spec 007's `problem2-hollowed.json`), Unicode glyphs. Evidence texts are illustrative; the goldens fix them (§9).
+Problem 2 (Spec 007's `problem2-hollowed.json`), Unicode glyphs. Evidence texts are illustrative; the goldens fix them (§9). The hint lines show the layout only: Problem 2 is an agent PR, so `problem2-hollowed.txt` has none (§6.2).
 
 ```
 Pull request #128 in acme/shop: base main 1a2b3c4, head agent/refactor-fees 5d6e7f8.
@@ -151,9 +151,9 @@ Up to three lines, each left out when it has nothing to say.
 | Case | Text |
 |---|---|
 | CI with a PR | ``Pull request #128 in acme/shop: base main 1a2b3c4, head agent/refactor-fees 5d6e7f8.`` Branches from `pullRequest`, else `base.ref`/`head.ref`; a side without a name shows its short SHA only. |
-| CI without a `pullRequest` | ``Push to acme/shop: base 1a2b3c4, head main 5d6e7f8.`` The event word: `Push`, `Merge queue run`, `Scheduled run`, `Manual run`, `Workflow run`, `Pull request run` (`pullRequest` without a `pullRequest` object), `Run` (for `other`, or no event). |
-| `mode: local` | ``Local check: base origin/main 1a2b3c4 (fetched 3 days ago), head 5d6e7f8 plus uncommitted changes.`` (`plus uncommitted changes` when `head.workingTree`; the age from `base.fetchedAt` and `timing.startedAt`, worded as Spec 039 §7.2, left out when either is absent) |
-| `mode: batch` | ``Batch analysis: base v1.4.0 1a2b3c4, head v1.5.0 5d6e7f8.`` |
+| CI without a `pullRequest` | ``Push to acme/shop: base 1a2b3c4, head main 5d6e7f8.`` The event word: `Push`, `Merge queue run`, `Scheduled run`, `Manual run`, `Workflow run`, `Pull request run` (`pullRequest` without a `pullRequest` object), `Run` (for `other`, or no event). Every event word takes `` to <repository>``. |
+| `mode: local` | ``Local check: base origin/main 1a2b3c4 (fetched 3 days ago), head 5d6e7f8 plus uncommitted changes.`` (`plus uncommitted changes` when `head.workingTree`; the age from `base.fetchedAt` and `timing.startedAt`, worded as Spec 039 §7.2, left out when either is absent; `head.ref` before the SHA when there is one; `` in <repository>`` after `Local check` when there is one) |
+| `mode: batch` | ``Batch analysis: base v1.4.0 1a2b3c4, head v1.5.0 5d6e7f8.`` (`` of <repository>`` after `Batch analysis` when there is one) |
 | No `base` (no diff made) | Ends after the subject: ``Pull request #128 in acme/shop.`` / ``Local check.`` |
 | No `repository` | `` in acme/shop`` / `` to acme/shop`` left out: ``Pull request #128: base …`` |
 
@@ -235,24 +235,28 @@ The last block, two lines:
 | `error` | ``Check failed: invalid input. Exit 2.`` / ``Check failed: internal error. Exit 70.`` |
 
 - The count list names, in §4.1's order then suppressed: `N blocking`, `N warning(s)`, `N failing test(s)`, `N expectation(s) changed`, `N info`, `N suppressed`. Zero counts are left out. The exit code is `exitCode` from the result.
-- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over `CheckBudget.Total` (30 s, Q24; Spec 038 §7.2), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038).
+- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over `CheckBudget.Total` (30 s, Q24; Spec 038 §7.2), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038). Until Spec 038 adds `CheckBudget`, `TextReport` holds the 30 s itself (`TODO(spec 038)`). Seconds are rounded half away from zero.
+- The summary block's lines, in order: the summary line, the diagnostics count line (§6.5), the timing line.
 
 ### 6.5 Diagnostics
 
 On stdout the text report doesn't list them: they are on stderr already (§3), and a CI log shows both streams. When there are any, the summary block gets one more line: ``Diagnostics: 1 error, 2 warnings, 1 info (on stderr).`` (zero counts left out).
 
-In an `--output` file there is no stderr beside it, so the file lists them instead: a `Diagnostics (<count>)` block after the suppressed block, one line each in Spec 005 §8's format with the code in front (``XPD030 XP001 failed (InvalidOperationException); its findings are left out.``, ``XPD009 .xping.yml:3:3: unknown key …``), in the result's order. The goldens are the stdout form; `DiagnosticsAreListedInAFile` covers the file form.
+In an `--output` file there is no stderr beside it, so the file lists them instead: a `Diagnostics (<count>)` block after the suppressed block, one line each, indented two spaces, in Spec 005 §8's format with the code in front (``XPD030 XP001 failed (InvalidOperationException); its findings are left out.``, ``XPD009 .xping.yml:3:3: unknown key …``), in the result's order. The goldens are the stdout form; `DiagnosticsAreListedInAFile` covers the file form.
 
 ### 6.6 Error results
 
-`outcome: error` (Spec 007 §7): the header (as far as `inputs` reaches), no findings, then the summary block. `error-config.txt`, whose `inputs` hold the repository and the PR but no `base` and `results: []`:
+`outcome: error` (Spec 007 §7): the header (as far as `inputs` reaches), no findings, then the summary block. `error-config.txt`, whose `inputs` hold the repository, the PR, `base` and `head` but `results: []` and no `changes` or `history`:
 
 ```
-Pull request #128 in acme/shop.
+Pull request #1406 in Acme/Payments: base main 4f1c2a9, head feature/retry-policy c3d4e5f.
 
 Check failed: invalid input. Exit 2.
 Diagnostics: 2 errors (on stderr).
+Took 0.4 s.
 ```
+
+An error result `check` writes today has `CheckInputs.Empty`: line 1 is then ``Run.`` (no `pullRequest`, no event). Other exit codes than 2 and 70 read ``Check failed. Exit <code>.``
 
 ## 7. Terminal safety
 
@@ -260,7 +264,7 @@ Every string from the result is untrusted. A fork can't reach the text reporter 
 
 - **Every value** from the result goes through `TerminalText.Printable(value, glyphs.Charset)`: names, paths, refs, messages, evidence texts, signals, reasons, the repository. Hint values use `TerminalCharset.Command` instead (§6.2). Each unsafe rune becomes `?` (Cc, Cf, Zl, Zp; non-ASCII too in the ASCII charset). Only the reporter's own wording and the glyphs skip it.
 - `FindingText` and Spec 019 already turn control characters into spaces, so this changes nothing for a result `check` built. It is the backstop for every other source and for later rules.
-- **Log commands.** `Printable` also turns a `[` directly after `##` or `##vso` into `?`, and the first `:` of a value that starts with `::` (after leading white space, `char.IsWhiteSpace`), in every charset, so a value can't hold an Azure DevOps logging command (`##vso[` is matched anywhere in a line), a `##[` command or a GitHub workflow command. Rule and reasons: Spec 036 §8, which adds it.
+- **Log commands** (Spec 036 §8 adds this to `Printable`; not built here). `Printable` also turns a `[` directly after `##` or `##vso` into `?`, and the first `:` of a value that starts with `::` (after leading white space, `char.IsWhiteSpace`), in every charset, so a value can't hold an Azure DevOps logging command (`##vso[` is matched anywhere in a line), a `##[` command or a GitHub workflow command. Rule and reasons: Spec 036 §8, which adds it.
 - **The `hostile-claim` finding** (Spec 030 §12.3) prints as plain text: its message keeps the code span with `<script>`, `[x](http://…)`, `@team` and `**bold**` inside, exactly as in the JSON, and holds no control character, no ESC and no line break.
 
 ## 8. Glyphs
@@ -303,7 +307,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 - `TextReport.Write` is the whole layout; `TextReporter` adds the destination and picks `Count` for stdout, `List` for a file. Spec 036's collapsible log section calls `TextReport.Write` with `Count` inside its group markers rather than building its own layout.
 - **The log section is written only with `--output`.** Without it, stdout belongs to the `--format` reporter: the text report is already in the log (`text`, and `sarif` while it falls back to text), or stdout must carry only the JSON (Spec 007 §7), and group markers in front would break an agent's parse. With `--output`, stdout is empty and the log section gives the log its report. The CLI writes it after the `--format` reporter, from the same final result (Spec 036 §7). So the log never holds the report twice, and JSON on stdout is never mixed.
 - `MessageScrubber` (Spec 007 §12) scrubs the XPD046 path and OS message, as every diagnostic.
-- Layout (§4): `ReportSections`, `ReportSection`, `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2).
+- Layout (§4): `ReportSections` (`Of`, `KindOf`, `Count`), `ReportSection` (a `ReportSectionKind` and its `RuleGroup`s), `ReportSectionKind` (the five sections of §4.1), `RuleGroup`, `ReportCounts`, `SuppressionHints`, and the hint records `SuppressionHint` (abstract, `private protected` constructor), `InlineHint`, `ConfigTestHint`, `ConfigPathHint`. `CodeSpan.Of(string)`: Spec 004 §4.3's fence rule without `FindingText.Name`'s 80-unit cut, for names the reporter wraps itself (§6.2); it calls `FindingText.CodeSpan`, made public for it. `ConfigTestHint` carries `AppliesOnceMerged` (the primary location is on `base`), so each medium words "(applies once merged)" the same way.
 
 `Xping.Cli`: `ConsoleIO` gains `OutputStream` and `OutputGlyphs` (§3). `check` and `analyze` build the destination from `--output` and call `ReporterFactory`; Spec 038 and Spec 027 run it last, as Spec 007 §11 says.
 

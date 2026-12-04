@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xping.Cli.Analysis;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 
 namespace Xping.Cli;
 
@@ -26,4 +25,7 @@ internal sealed record CliContext(
 
     /// <summary>The verbose log: stderr with <c>--verbose</c>, silent otherwise.</summary>
     public ILogger Log { get; init; } = NullLogger.Instance;
+
+    /// <summary>The diagnostics already on stderr, so each is printed once (Spec 034 §3).</summary>
+    public PrintedDiagnostics Printed { get; } = new();
 }

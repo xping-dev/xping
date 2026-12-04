@@ -74,13 +74,20 @@ internal sealed record RepoConfig(XpingConfig Config, string RepoRoot)
             : new RepoConfigLoad(new RepoConfig(result.Config, root), diagnostics);
     }
 
-    /// <summary>Writes each diagnostic to standard error, one line each (<see cref="Format"/>).</summary>
+    /// <summary>
+    /// Writes each diagnostic to standard error, one line each (<see cref="Format"/>), and records
+    /// it as printed, so the stderr pass before the reporter doesn't repeat it (Spec 034 §3).
+    /// </summary>
     /// <param name="context">Where to write.</param>
     /// <param name="diagnostics">The diagnostics.</param>
+    /// <remarks>TODO(spec 036): print through Spec 036 §8's <c>DiagnosticPrinter</c>, which makes values printable.</remarks>
     public static void WriteDiagnostics(CliContext context, IEnumerable<Diagnostic> diagnostics)
     {
         foreach (Diagnostic diagnostic in diagnostics)
+        {
             context.Error.WriteLine(Format(diagnostic));
+            context.Printed.Add(diagnostic);
+        }
     }
 
     /// <summary><c>file:line:column: message</c>, leaving out the parts a diagnostic doesn't have (Spec 005 §8).</summary>

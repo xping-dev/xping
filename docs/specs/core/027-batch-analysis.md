@@ -54,7 +54,7 @@ xping analyze --manifest <file> --output <dir> [--facts <dir>] [--skip-existing]
 | `--repo <path>` | single | The repository. Default: the current directory. A worktree or a bare repo (§5.1). |
 | `--base <rev>`, `--head <rev>` | single, required | Any revision git resolves locally (`<sha>`, `main`, `refs/pull/12/head`). |
 | `--agent` | single | Authorship `agent` (§5.4), as `check --local --agent` (Spec 039). |
-| `--format` | single | `text \| json`, default `text`. `text` is Spec 034's reporter; until it ships, `text` prints the diagnostics to stderr, as Spec 007 §7 says for `check`. No `sarif`: nobody needs it here. |
+| `--format` | single | `text \| json`, default `text`. `text` is Spec 034's reporter. Both go through Spec 034's `ReporterFactory` and destination (stdout or `--output`), and the result's diagnostics go to stderr once whatever the format, as for `check` (Spec 034 §3). No `sarif`: nobody needs it here. |
 | `--output` | both | Single: write the report to this file instead of stdout. Manifest, required: the directory for the results (§6.2), created if missing. |
 | `--manifest <file>` | manifest | The manifest (§4). Excludes `--repo`, `--base`, `--head`, `--agent` and `--format`: a usage error (exit 64) names the clash. |
 | `--facts <dir>` | both | Also write the facts and pairs dump (§7) into this directory, created if missing. Manifest form: not the `--output` directory. |

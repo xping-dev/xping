@@ -332,7 +332,10 @@ public sealed class AnalyzeSingleFormTests : IDisposable
     {
         (TempGitRepo repo, _, _) = Branched();
         using TempDirectory directory = new();
-        string path = Path.Combine(directory.Path, "missing", "result.json");
+
+        // A file where the output's directory should be (a missing directory is created).
+        directory.Write("blocker", "a file");
+        string path = Path.Combine(directory.Path, "blocker", "result.json");
 
         var (exitCode, output, error) = Analyzer.Run(Args(repo.Root, "--output", path));
 
@@ -343,15 +346,52 @@ public sealed class AnalyzeSingleFormTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
-    [Fact]
-    public void TextPrintsTheDiagnosticsToStandardError()
+    [Theory]
+    [InlineData("text")]
+    [InlineData("json")]
+    public void TheDiagnosticsGoToStandardErrorOnce(string format)
     {
         (TempGitRepo repo, _, _) = Branched((".xping.yml", InvalidConfig));
 
-        var (exitCode, output, error) = Analyzer.Run(["--repo", repo.Root, "--base", "main", "--head", "feature"]);
+        var (exitCode, output, error) = Analyzer.Run(["--repo", repo.Root, "--base", "main", "--head", "feature", "--format", format]);
 
         Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Empty(output);
-        Assert.Contains(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);
+        const string line = ".xping.yml:3:1: unknown key 'polcy'";
+        Assert.Equal(error.IndexOf(line, StringComparison.Ordinal), error.LastIndexOf(line, StringComparison.Ordinal));
+        Assert.Contains(line, error, StringComparison.Ordinal);
+        if (format == "text")
+            Assert.Contains("Check failed: invalid input. Exit 2.\nDiagnostics: 1 error (on stderr).\n", output, StringComparison.Ordinal);
+        else
+            Assert.Equal(DiagnosticCodes.ConfigInvalid, Assert.Single(Analyzer.Read(output).Diagnostics).Code);
+    }
+
+    [Fact]
+    public void AnalyzeWritesTextAndJsonThroughTheReporters()
+    {
+        (TempGitRepo repo, string baseSha, _) = Branched();
+        using TempDirectory directory = new();
+        string json = Path.Combine(directory.Path, "out", "result.json");
+        string text = Path.Combine(directory.Path, "out", "result.txt");
+
+        var (jsonExit, jsonOutput, _) = Analyzer.Run(Args(repo.Root, "--output", json));
+        var (textExit, textOutput, _) = Analyzer.Run(["--repo", repo.Root, "--base", "main", "--head", "feature", "--output", text]);
+        var (_, stdout, _) = Analyzer.Run(["--repo", repo.Root, "--base", "main", "--head", "feature"]);
+
+        Assert.Equal(ExitCodes.Success, jsonExit);
+        Assert.Equal(ExitCodes.Success, textExit);
+        Assert.Empty(jsonOutput);
+        Assert.Empty(textOutput);
+        Assert.Equal(CheckMode.Batch, Analyzer.Read(File.ReadAllText(json)).Mode);
+        string report = File.ReadAllText(text);
+        Assert.StartsWith("Batch analysis: base ", report, StringComparison.Ordinal);
+        Assert.Contains(baseSha[..7], report.Split('\n')[0], StringComparison.Ordinal);
+        Assert.Contains("\nPassed", report, StringComparison.Ordinal);
+
+        // Without --output, the same report on stdout up to the diagnostics, which the file lists
+        // and stdout only counts (Spec 034 §6.5).
+        Assert.Contains("\nDiagnostics (", report, StringComparison.Ordinal);
+        Assert.Contains("\nDiagnostics: ", stdout, StringComparison.Ordinal);
+        string head = report[..report.IndexOf("\nDiagnostics (", StringComparison.Ordinal)];
+        Assert.StartsWith(head, stdout, StringComparison.Ordinal);
     }
 }

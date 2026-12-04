@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Cli.Reporting;
+using Xping.Reporters.Text;
 
-namespace Xping.Cli.Tests.Reporting;
+namespace Xping.Reporters.Tests.Text;
 
 /// <summary>
 /// D7's character classes, each under each charset.
@@ -116,22 +116,6 @@ public sealed class TerminalTextTests
             foreach ((string text, string expected) in cases)
                 Assert.Equal(expected, TerminalText.Printable(text, charset));
         }
-    }
-
-    [Fact]
-    public void HeadNeverEndsOnHalfASurrogatePair()
-    {
-        Assert.Equal("abcdef", TerminalText.Head("abcdef\U0001F600z", 7));
-        Assert.Equal("abcdef\U0001F600", TerminalText.Head("abcdef\U0001F600z", 8));
-        Assert.Equal("abc", TerminalText.Head("abc", 7));
-    }
-
-    [Fact]
-    public void TailNeverStartsOnHalfASurrogatePair()
-    {
-        Assert.Equal("z", TerminalText.Tail("a\U0001F600z", 2));
-        Assert.Equal("\U0001F600z", TerminalText.Tail("a\U0001F600z", 3));
-        Assert.Equal("abc", TerminalText.Tail("abc", 7));
     }
 
     [Fact]

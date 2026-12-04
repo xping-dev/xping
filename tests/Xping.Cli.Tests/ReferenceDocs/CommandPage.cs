@@ -8,7 +8,6 @@ using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 using Xping.Providers.Environment;
 using Xping.Testing.Providers;
 

@@ -135,28 +135,19 @@ internal static class CheckCommand
         CancellationToken cancellationToken,
         bool writeProblems = true)
     {
+        // writeProblems false: on the way to an internal error, which XpingApp alone reports on stderr.
         var scrubber = new MessageScrubber(
             root ?? context.Workspace.CurrentDirectory,
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Redaction.Snapshot());
         CheckResult result = CheckResults.Error(
             exitCode, reporting.Mode, CheckInputs.Empty, diagnostics, timing, ProducerInfo.Xping(XpingApp.InformationalVersion), scrubber);
-        return await ReportAsync(context, reporting, result, writeProblems, cancellationToken).ConfigureAwait(false);
-    }
 
-    private static async Task<int> ReportAsync(
-        CliContext context, Reporting reporting, CheckResult result, bool writeProblems, CancellationToken cancellationToken)
-    {
-        // TODO(spec): side reporters (comment, summary) run first, so the result holds their
-        // diagnostics and the posting stage (Spec 038, Spec 007 §11).
-        IReporter reporter = context.Reporters.Create(reporting.Format, reporting.OutputPath);
-        IReadOnlyList<Diagnostic> problems = await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
-        if (writeProblems)
-            RepoConfig.WriteDiagnostics(context, problems.Select(problem => problem with { Message = Redaction.Scrub(problem.Message) }));
-
-        // Failing to write the --format output is exit 2; an error result keeps its own code.
-        bool unwritten = problems.Any(problem => problem.Severity == DiagnosticSeverity.Error);
-        return unwritten && result.ExitCode is ExitCodes.Success or ExitCodes.Blocked ? ExitCodes.InputError : result.ExitCode;
+        // TODO(spec 038): side reporters (comment, summary) run first, so the result holds their
+        // diagnostics and the posting stage (Spec 007 §11).
+        return await ResultReporting.ReportAsync(
+                context, reporting.Format, reporting.OutputPath, result, scrubber, writeProblems, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>How the result is reported: <c>--format</c>, <c>--output</c>, and the mode it records.</summary>
