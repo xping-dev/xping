@@ -45,10 +45,13 @@ runs/<name>.json                            one immutable file per job (§5)
 stats/state.json                            compaction state (§6.1)
 stats/tests/<xx>.json                       stats shards, xx = 00…ff (§6.2)
 changes/<xx>/<commitSha>.json               findings counts of one default-branch commit, xx = the SHA's first two characters, written by `record` (Spec 083 §5)
+badge/xping.svg                             the README badge, written by `record` and `compact` (Spec 087 §5)
+badge/xping.json                            the same badge in shields.io's endpoint format (Spec 087 §5.3)
 ```
 
 - `meta.json`: `{ schemaVersion, kind: "meta", createdAt, producer: { name, version } }`. Marks the branch as Xping history. No settings: retention and window come from `.xping.yml` (Spec 005 §6.4) and the values used are recorded in `stats/state.json`.
-- Nothing else is read. `changes/` is read by `stats`, `record` (existence only), `compact` (to fold it) and `history verify`, never by `check` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
+- Nothing else is read for content. `changes/` is read by `stats`, `record` (existence only), `compact` (to fold it) and `history verify`, never by `check` (Spec 083 §5.4). Other files on the branch (a README a team adds) are ignored, never deleted.
+- `badge/` holds **output, not history** (Spec 087 §5.1): no command reads it for content (`record` and `compact` read it only to compare bytes before writing, Spec 087 §6), `history verify` ignores it (Spec 084 §2), and it is the only place the stores overwrite (§11, Spec 087 §6.3).
 - No `stats/` yet (nothing compacted) is valid: readers fold every run (§9).
 
 One history branch per repo, monorepos included (Q25). Test keys are unique across projects and environment keys include the job identity (Q4), so projects don't mix.
@@ -372,10 +375,19 @@ public interface IHistoryStore
     Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     // Adds several run files as one change (Spec 026 §6.2); one result per path, in input order.
+    // Passes no outputs.
     Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
         IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
 
-    // Writes stats/ files (null content = delete) and deletes runs/ and changes/ files, as one change.
+    // The same, plus outputs: output paths (HistoryPaths.IsOutput, Spec 087 §6.3), written whatever
+    // the tip holds, in the same change. They never commit alone and get no AppendResult.
+    Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
+        IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files,
+        IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> outputs,
+        CancellationToken cancellationToken);
+
+    // Writes stats/ files (null content = delete), writes output paths (never deletes them),
+    // and deletes runs/ and changes/ files, as one change.
     Task<CompactResult> CommitCompactionAsync(
         IHistorySnapshot basedOn, IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes,
         CancellationToken cancellationToken);
@@ -400,10 +412,10 @@ Guarantees each implementation must meet, checked by a shared contract test suit
 
 - **Snapshot**: every read sees one state; changes after `OpenAsync` aren't visible.
 - **Batch read**: `ReadManyAsync` returns the same bytes as `ReadAsync` for each path. A store that fetches lazily (Spec 026's blobless fetch) fetches all missing paths in one request.
-- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). For Spec 069's `ciArtifact` store this holds only inside one lock domain; across CI jobs the CI must serialize writers (Spec 069 §6.2). A path outside `runs/` and `changes/` is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
+- **Append**: atomic (a reader sees the whole file or nothing). Never overwrites: an existing path returns `AlreadyExists` without comparing content. Concurrent appends of different paths all land (the store retries internally). For Spec 069's `ciArtifact` store this holds only inside one lock domain; across CI jobs the CI must serialize writers (Spec 069 §6.2). A path outside `runs/` and `changes/` is an `ArgumentException`. **Outputs** (Spec 087 §6.3) are the exception to "never overwrites": each is created or replaced, whatever the tip holds, and gets no `AppendResult`. They are not written when every path in `files` is `AlreadyExists` (no commit): outputs never commit alone. A path in `outputs` other than `HistoryPaths.BadgeSvg` and `HistoryPaths.BadgeJson`, or an output path in `files`, is an `ArgumentException`. The store writes `meta.json` itself on the first append, so it is constructed with the producer (and, for tests, a clock).
 - **Paths**: relative, `/`-separated, with no empty, `.` or `..` segment and no backslash; anything else is an `ArgumentException`, so no change escapes its folder.
-- **Compaction commit**: atomic. Only `stats/` writes and deletions and `runs/` and `changes/` deletions are allowed; anything else, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error.
-- **No method edits a run file.** Spec 084 relies on it. Its rollback, which restores earlier bytes, goes through the stores' full-history push only (Spec 026 §6.6; Spec 069 §7.3 for the bundle store).
+- **Compaction commit**: atomic. Only `stats/` writes and deletions, `runs/` and `changes/` deletions, and output-path writes (Spec 087 §6.3) are allowed; anything else, including deleting an output path,, or a `basedOn` not opened from this store, is an `ArgumentException`. Returns `Conflict`, changing nothing, when any `stats/` file differs from `basedOn` (another compaction won; a file added or deleted counts). Runs appended after `basedOn` are kept. Deleting a missing path is not an error. A commit whose only changes are outputs is allowed; the `Conflict` rule is unchanged (it looks at `stats/` only).
+- **No method edits a run file.** Spec 084 relies on it. Output paths are not history files, and they are the only paths that are overwritten (Spec 087 §5.1). Its rollback, which restores earlier bytes, goes through the stores' full-history push only (Spec 026 §6.6; Spec 069 §7.3 for the bundle store).
 - Errors other than the two results (network, permissions) are exceptions with a message that never contains a credential.
 
 Writing only from the default branch, the writer credential and the ref checks are Spec 026's; Spec 069's file stores keep the branch rule and need no credential.
@@ -527,7 +539,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
   - `TheViewUsesTheConfiguredWindow` / `TheViewFoldsPendingRuns` / `TheViewLoadsOnlyRequestedShardsAndAliasSources` / `ReadingEqualsCompactingThenReading` (view over pending = view after compaction, same baselines)
   - `HistoryBaselinesAnswersFindAndForDeclaration` / `HistoryBaselinesReportsTheBranch` / `AnUnloadedKeyHasNoHistory`
 - Store (phase 4):
-  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `AnEmptyStoreHasNoHistory`, `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsAndChangesIsRefused` (Spec 083), `TheFirstAppendCreatesMeta`, `TheSecondAppendKeepsMeta`, `ACompactionWritesAndDeletesStatsAndDeletesRuns`, `ACompactionAfterAnotherConflicts`, `ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `ASnapshotFromAnotherStoreIsRefused`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`
+  - `HistoryStoreContract` (abstract, run against `InMemoryHistoryStore`): `AnEmptyStoreHasNoHistory`, `ASnapshotDoesNotSeeLaterChanges`, `AppendNeverOverwrites`, `ConcurrentAppendsAllLand`, `AppendOutsideRunsAndChangesIsRefused` (Spec 083), `TheFirstAppendCreatesMeta`, `TheSecondAppendKeepsMeta`, `ACompactionWritesAndDeletesStatsAndDeletesRuns`, `ACompactionAfterAnotherConflicts`, `ACompactionConflictsWhenAStatsFileIsDeletedMeanwhile`, `ACompactionKeepsRunsAppendedMeanwhile`, `ACompactionCannotWriteRuns`, `ASnapshotFromAnotherStoreIsRefused`, `DeletingAMissingRunIsFine`, `ReadManyMatchesReadAsync`; output paths (Spec 087 §13.1): `OutputsAreCreatedAndReplaced`, `OutputsNeverCommitAlone`, `AnOutputPathInFilesIsRefused`, `AnUnknownPathInOutputsIsRefused`, `ACompactionMayWriteOutputs`, `AnOutputOnlyCompactionCommits`, `ACompactionMayNotDeleteAnOutput`, `ARetryRewritesTheOutputs`
   - `TheSizeEstimateRuns` (the generator at a small scale, through a local bare repo and the real `git`); `TheFullSizeEstimate` (explicit: `-- --filter-method "*TheFullSizeEstimate" --explicit only`) is the manual full-scale run whose result goes in §12.1
 
 ## 15. Code changes
@@ -536,12 +548,12 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 |---|---|
 | `schema/history.schema.json`, `schema/README.md` | Rewritten for §3–§6 (`meta`, `run`, `state`, `shard`), `schemaVersion` `"1.0"`; README status "v1.0 (Spec 006), unreleased". |
 | `Xping.History/Model` | `RunFile`, `RunInfo`, `RunTest`, `RunAttempt`, `RunAlias`, `HistoryMeta`, `HistoryProducer`, `StatsState`, `FoldedRun`, `AliasRecord`, `AliasStatus`, `StatsShard`, `StatsEntry`, `WindowSample`, `AttemptOutcome` (`pass`, `fail`, `timeout`). The run outcome is Core's `RunOutcome` (Spec 004 §7.4); no new `TestOutcome`, which would clash with Session's. The environment, timeout budget and signature are Session's `SessionEnvironment`, `TimeoutBudget` and `FailureSignature`; the writer never writes `runner.name`, and the schema refuses a file that has it. |
-| `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). |
+| `Xping.History/HistoryPaths.cs` | The paths of §3 and `Shard(testKey)` (§6.2). Spec 087 §6.3: `BadgeSvg`, `BadgeJson`, `IsOutput`. |
 | `Xping.History/Serialization` | `HistoryJson` (canonical writer, validating reader, size limits), `HistoryRead<T>`, `HistoryReadStatus`, `HistoryWriteException`; the schema as an embedded resource linked from `schema/`. |
 | `Xping.History/Projection` | `RunProjection.Project(EnvironmentRun, RunProjectionOptions)` (switched by Spec 023 phase 1, with `RunAttempt`; §5.1, `FU-006-0002`) → `RunProjectionResult`: the environment's `RunFile` (`File`), or a `RunProjectionRefusal` (`NoRunId`, `InvalidCommitSha`, `InvalidJobAttempt`, `NoStartTime`) that Spec 040 maps to its refusal exit code; never an exception for bad input; `RunProjectionOptions` and `RunJob` (§5.1, job input); `RunFileNames`; `FailureExcerpt`, redacting with `SecretScrubber.PatternsOnly` (`Xping.Core/Diagnostics`; Spec 007 phase 2 moved the patterns there and deleted `SecretRedaction`). |
 | `Xping.History/Fold` | `HistoryFold`, `HistoryCompaction` + `CompactionPlan` + `CompactionRefusal`, `AliasResolution` (internal), `HistoryOptions` (producer, window, retainDays, failureMessages: plain values; the CLI maps Spec 005's config). |
 | `Xping.History/Reading` | `HistoryView`, `HistoryReadOptions`, `HistoryBaselines : IBaselineSource`. |
-| `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. |
+| `Xping.History/Stores` | `IHistoryStore`, `IHistorySnapshot`, `AppendResult`, `CompactResult`, `InMemoryHistoryStore`. Spec 087 §6.3: the `AppendRunsAsync` overload with outputs; output writes in `InMemoryHistoryStore`'s append and compaction. |
 | `Xping.History/HistoryStoreKind.cs` | Deleted. |
 | `Xping.Session/Identity/IdentityAliases.cs` | `Collect` takes runs (lists of sessions) in run order; first pair wins: a pair conflicting with one first seen in an earlier run is superseded, conflicting pairs first seen in the same run are ambiguous (Spec 002 §8). |
 | `Xping.Core/Rules/Inputs` | `BaselineSample.DurationMs` → `double?`; `TestBaseline.FirstAttemptFailures` removed (Spec 004 §7.4). |
@@ -565,6 +577,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Settle time** of 24 h, measured from the job start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job running longer than 24 h folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 §9 backfills before the first `compact` where it can, and says so (XPD082) when it can't.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
+- **Spec 087 (README badge)**: `badge/xping.svg` and `badge/xping.json` are listed in §3 as output, not history; §11 gains output paths (the `AppendRunsAsync` overload, output writes in a compaction, the exception to "never overwrites") and their contract tests (§14). This spec has no conflicts section; the line is here.
 - **Case IDs in keys** can contain test argument values. They are in the customer's own source, in the customer's own repo; accepted.
 
 ## 17. Implementation phases

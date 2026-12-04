@@ -157,8 +157,8 @@ Built with plumbing on the fetched tip, never in a working tree:
 
 1. Fetch the tip as §5.2 (writer credential). Ref missing → first run (§6.3).
 2. Tip without `meta.json` → refuse (§3.2).
-3. For each new file: `git hash-object -w --stdin`.
-4. New trees: list the folders that change (`git ls-tree -z <tip>:<folder>`), apply the change, `git mktree -z --missing` bottom-up. `--missing` because the tip's blobs aren't local; without it git would check each one, and could fetch it.
+3. For each new file and each output (Spec 087 §6.3): `git hash-object -w --stdin`.
+4. New trees: list the folders that change (`git ls-tree -z <tip>:<folder>`), apply the change, `git mktree -z --missing` bottom-up. An output **replaces** the tip's entry instead of being refused: `badge/` may be absent in the tip (create the folder) or present (replace its blobs) (Spec 087 §6.3). `--missing` because the tip's blobs aren't local; without it git would check each one, and could fetch it.
 5. `git commit-tree --no-gpg-sign -p <tip> -m <message> <tree>`, with author and committer `xping <history@xping.invalid>` and dates from the clock (environment `GIT_AUTHOR_*`, `GIT_COMMITTER_*`).
 6. Push (§6.4).
 
@@ -172,6 +172,8 @@ Messages, each with `[skip ci]` (*provisional*, Spec 010 R2):
 | Append, several | `xping record: <n> run files [skip ci]`. With a change file (Spec 083 §5.2) the run part keeps the one-file or `<n> run files` form and `, changes/<xx>/<sha>.json` is added before `[skip ci]` |
 | Compaction | `xping compact [skip ci]` |
 
+Outputs don't change the message (Spec 087 §6.3). A compaction commit with only outputs is `xping compact [skip ci]`.
+
 Spec 084 must not trust messages: anyone with the writer credential can write any message. It tells operations apart by what a commit changes.
 
 On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.PushOptions`; `git push -o ci.skip`). GitHub and Azure DevOps get none, since a server that doesn't support push options rejects the push.
@@ -182,8 +184,9 @@ On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.Pus
 
 - The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
-- Every path exists → no commit.
-- Limits: at most 500 files and 256 MiB per call (`ArgumentException`), so one push stays far below provider limits (GitHub: 2 GB). Backfill (Spec 052) splits into batches; each batch is one commit and one push, not one per file.
+- Every path exists → no commit, and no outputs are written.
+- `AppendRunsAsync(files, outputs, ct)` (Spec 087 §6.3) writes the outputs in the same commit, always: never `AlreadyExists`, no `AppendResult`. Outputs never commit alone (above).
+- Limits: at most 500 files and 256 MiB per call, outputs included (`ArgumentException`), so one push stays far below provider limits (GitHub: 2 GB). Backfill (Spec 052) splits into batches; each batch is one commit and one push, not one per file.
 
 ### 6.3 First run
 
@@ -205,24 +208,26 @@ The porcelain status of the ref decides:
 
 At most 10 tries. Back-off before try *n* (n ≥ 2): min(4 s, 250 ms × 2^(n−2)) × a jitter factor in [0.5, 1] from the options' `Jitter` function (random by default; fixed in tests). Auth-failure patterns in stderr (`LC_ALL=C`, Spec 011 §9): `HTTP 401`, `HTTP 403`, `Authentication failed`, `could not read Username` and `could not read Password` (git asks for a credential and prompts are off), `terminal prompts disabled`, `HTTP Basic: Access denied` (GitLab), `Repository not found` and `HTTP 404` (GitHub hides a private repo from a token that can't read it). The same patterns classify a failed tip fetch and pick XPD042's auth hint.
 
-A push whose status never came back (timeout, dropped connection) may have landed. So before rebuilding, the store checks the fetched tip: if it is our commit, or (for an append) every path we added holds our blob ID, or (for a compaction) its `stats` tree is the one we built, the operation is done and returns `Added` or `Committed`. Otherwise it rebuilds.
+A push whose status never came back (timeout, dropped connection) may have landed. So before rebuilding, the store checks the fetched tip: if it is our commit, or (for an append) every path we added **and every output** holds our blob ID, or (for a compaction) its `stats` tree is the one we built **and** every output holds our blob ID (Spec 087 §6.3), the operation is done and returns `Added` or `Committed`. Otherwise it rebuilds.
 
 Each rejection means another push landed, so a writer fails only when ten others won during its tries. A failed tip fetch (§6.1 step 1) is retried the same way, except on 401/403. After the tenth → `PushRetriesExhausted`. The jitter changes timing only, never content.
 
-A rejection means the tip moved, so the retry rebuilds on it: a run file another job added meanwhile is kept, and one that now has our path gives `AlreadyExists`.
+A rejection means the tip moved, so the retry rebuilds on it: a run file another job added meanwhile is kept, and one that now has our path gives `AlreadyExists`. The outputs are written again, overwriting another writer's (Spec 087 §6.3).
 
 ### 6.5 Compaction commit
 
 `CommitCompactionAsync(basedOn, changes)` (Spec 006 §11):
 
-1. `basedOn` not opened from this store → `ArgumentException`. Changes are checked as Spec 006 §11 (only `stats/` writes and deletes, `runs/` and `changes/` deletes).
+1. `basedOn` not opened from this store → `ArgumentException`. Changes are checked as Spec 006 §11 (only `stats/` writes and deletes, `runs/` and `changes/` deletes, and output-path writes, never deletes, Spec 087 §6.3). A compaction whose only changes are outputs still goes through step 2's `Conflict` check.
 2. Fetch the tip. Compare the tree IDs of `stats` in the tip and in `basedOn` (absent in both counts as equal). Different → `Conflict`, nothing written: another compaction won. The comparison is exact: a changed, added or deleted file under `stats/` changes the tree ID.
-3. Build the commit on the tip: write and delete under `stats/`, delete under `runs/` and `changes/` (missing is fine), drop folders that become empty.
-4. Push as §6.4. A rejection repeats from step 2. A `record` that landed meanwhile only adds under `runs/` and `changes/`, so the rebuild keeps its files; another compaction makes step 2 return `Conflict`.
+3. Build the commit on the tip: write and delete under `stats/`, delete under `runs/` and `changes/` (missing is fine), write the outputs (replacing the tip's), drop folders that become empty.
+4. Push as §6.4. A rejection repeats from step 2. A `record` that landed meanwhile only adds under `runs/` and `changes/`, so the rebuild keeps its files; it may also have written outputs, which the rebuild overwrites with ours (Spec 087 §6.3); another compaction makes step 2 return `Conflict`.
 
 ### 6.6 Append-only
 
 No method edits a run file: appends add new paths only, and only `CommitCompactionAsync` deletes them. One exception: `PushFromCloneAsync` pushes Spec 084's rollback commit, which restores earlier bytes of `meta.json`, `stats/`, run and change files, deletes invalid run and change files, and is verified before every push (Spec 084 §4.5, §6). Its `NotHistory` check (§3.2) looks at the pushed commit, not the tip, so a rollback can restore a deleted `meta.json`. `history verify` (Spec 084) relies on this, and so does the branch protection that blocks force pushes (Spec 010 T2).
+
+Second exception: output paths (`badge/`, Spec 087 §5.1) are overwritten by appends and compactions. They aren't history, and Spec 084 ignores them (Spec 084 §2).
 
 ## 7. Who may write
 
@@ -286,7 +291,7 @@ public static class HistoryRefGuard
 }
 ```
 
-`Writable: false` makes writes throw `InvalidOperationException`; with `true` the store fetches and pushes with `Remote.Write`. `IHistoryStore` gains `AppendRunsAsync(IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>, CancellationToken) → IReadOnlyList<AppendResult>` (§6.2), in the interface, the in-memory store and the contract suite (Spec 006 §11).
+`Writable: false` makes writes throw `InvalidOperationException`; with `true` the store fetches and pushes with `Remote.Write`. `IHistoryStore` gains `AppendRunsAsync(IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>, CancellationToken) → IReadOnlyList<AppendResult>` (§6.2), in the interface, the in-memory store and the contract suite (Spec 006 §11). Spec 087 §6.3 adds the overload `AppendRunsAsync(files, outputs, cancellationToken)`, whose `outputs` are output paths written in the same commit (§6.2).
 
 ```csharp
 namespace Xping.Providers;   // Xping.Providers.Abstractions
@@ -363,6 +368,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (the remote's deny settings never fire) / `AppendNeverChangesAnExistingFile`
   - `ABranchWithoutMetaIsNeverWritten` (`NotHistory`)
   - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDeletingAMissingRunCommits`
+  - Outputs (Spec 087 §6.3): `OutputsReplaceTheTipsBlobs` / `ALandedPushIsDetectedWithOutputs` (dropped status; outputs on the tip with our blob IDs) / `ARebuiltAppendRewritesOutputs` / `ABadgeOnlyCompactionPushes`
   - `NoHookFromGlobalConfigRuns` (`GIT_CONFIG_GLOBAL` with a `core.hooksPath` hook that writes a marker)
 - Credentials (against a loopback smart-HTTP server: `git http-backend` behind an in-process listener on `127.0.0.1` that records request headers and answers 401 on demand; `file://` sends no headers, so it can't test these):
   - `TheTokenNeverAppearsInArgumentsUrlsOrMessages` (arguments captured through `GitRunner`; a failing push's message scrubbed of both secret forms)
@@ -379,7 +385,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 | Where | Change |
 |---|---|
 | `Xping.Core/Git` | `GitHistoryRemote`, `GitCredential`; `GitRunner` takes `GitRunOptions` (stdin, config entries through the environment, dropping inherited environment config, extra environment, timeout). |
-| `Xping.History/Git` | New: `GitHistoryStore`, `GitHistoryStoreOptions`, `GitHistoryClone`, `HistoryStoreException`, `HistoryStoreFailure`, `HistoryRefGuard`; internal temp repo, tree builder, push loop. |
+| `Xping.History/Git` | New: `GitHistoryStore`, `GitHistoryStoreOptions`, `GitHistoryClone`, `HistoryStoreException`, `HistoryStoreFailure`, `HistoryRefGuard`; internal temp repo, tree builder, push loop. Spec 087 §6.3: `GitHistoryStore` writes outputs in append and compaction, in the rebuild and in the landed check. |
 | `Xping.History/Stores` | `IHistoryStore.AppendRunsAsync`; `InMemoryHistoryStore` implements it; contract suite tests it. |
 | `Xping.Providers.Abstractions` | `ICiProviderAdapter.HistoryRemote`, `HistoryRemoteResult`; `ProviderSecrets.HistoryReader`. |
 | `Xping.Providers.GitHub` / `GitLab` / `AzureDevOps` | `HistoryRemote` per §3.1 and §4; GitLab reads `CI_JOB_TOKEN` as `HistoryReader` and sets `ci.skip`. |
@@ -416,6 +422,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **`history verify` needs the full ref** (Spec 084) and no spec fetched it. `FetchFullAsync` (§5.6).
 - **Spec 006's size record** said this spec lowers retention for a provider without partial clone. Done through `init` and XPD044 (§11), not a hidden default.
 - **`GitRunner` had no way to pass stdin or secret config** (Spec 011 §9). `GitRunOptions` added.
+- Spec 087 (README badge): output paths (`badge/`) are written by appends and compactions and replace the tip's blobs (§6.1, §6.2, §6.5), the landed check covers them (§6.4), and they are the second exception to append-only (§6.6).
 
 Done with this spec (doc only): work-breakdown Spec 026 scope and decisions, Specs 039, 052, 084 lines; Spec 006 §11 `AppendRunsAsync`; Spec 008 §7, §8 (`HistoryReader`, `HistoryRemote`); Spec 011 §9 (`GitRunOptions`).
 

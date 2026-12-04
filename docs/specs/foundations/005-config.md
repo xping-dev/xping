@@ -58,7 +58,7 @@ Parsed from YamlDotNet's event stream (`Parser`: flat events with positions), no
 - **Duplicate keys** in one mapping are an error at the second key.
 - **Keys** are plain or quoted scalars, compared ordinally (case-sensitive). A complex key (`? [a, b]`, a mapping or sequence as key) is an error at its position.
 - **Scalar typing** (G8 in the review: YAML 1.1 reads `off` as `false`):
-  - A **plain** scalar matching `^-?[0-9]+$` is an integer **only where the schema expects an integer** (in v1, `history.retainDays` and `history.window`). One outside the 32-bit signed range is a range error at its position, never an exception. Anywhere else it is a string with the text as written: `reason: 412` is the string `412`, and `ref: 0100` keeps its leading zero. The converter looks up the expected type at each path in the schema.
+  - A **plain** scalar matching `^-?[0-9]+$` is an integer **only where the schema expects an integer** (in v1, `history.retainDays`, `history.window`, `badge.window` and `badge.failAt`, Spec 087 §7). One outside the 32-bit signed range is a range error at its position, never an exception. Anywhere else it is a string with the text as written: `reason: 412` is the string `412`, and `ref: 0100` keeps its leading zero. The converter looks up the expected type at each path in the schema.
   - Every other scalar, plain or quoted, is a **string**. `off`, `no`, `yes`, `on`, `true`, `false` stay strings.
   - A plain empty scalar, `~` or `null` is null, which is never valid (§2).
   - A quoted number (`window: "100"`) is a string, so an integer key rejects it.
@@ -124,9 +124,14 @@ analysis:
 
 capture:
   rerunCommand: "npm test -- -t {name}"
+
+badge:
+  mode: on
+  window: 30
+  failAt: 3
 ```
 
-Every mapping is closed: an unknown key is an error (§5). The root keys are `schemaVersion`, `policy`, `overrides`, `suppressions`, `results`, `history`, `analysis`, `capture`.
+Every mapping is closed: an unknown key is an error (§5). The root keys are `schemaVersion`, `policy`, `overrides`, `suppressions`, `results`, `history`, `analysis`, `capture`, `badge` (§6.8, Spec 087 §7).
 
 ### 6.1 `policy`, `overrides`
 
@@ -243,6 +248,21 @@ Each can be added later as an optional key (minor bump, §5).
 | Gating `medium` findings (XP004, XP001, XP002, XP003; Spec 004 §4.5) | The ceiling stays hard. |
 | Similarity thresholds (Spec 017) | Constants in code. |
 
+### 6.8 `badge`
+
+The README badge (Spec 087 §7). Added to 1.0 without a bump: nothing is released (Spec 087 §7).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mode` | `on \| off` | `on` | `off` skips the badge stage of `record` and `compact` (Spec 087 §6). Existing badge files stay until removed by hand. |
+| `window` | integer 1–3650 | 30 | Days of changes the unreviewed count covers (Spec 087 §3.2). |
+| `failAt` | integer 1–1000 | 3 | Unreviewed weakenings from which the badge is red. `warn` is 1 to `failAt` − 1, so `failAt: 1` has no yellow (Spec 087 §4). |
+
+- `mode` is an enum, not a boolean: the subset has no booleans (§4), so `true` is a string and an error here (Spec 087 §7).
+- A `window` longer than `history.retainDays` is not a config error. It is shortened to `retainDays` at run time, with XPD104 (Spec 087 §3.3).
+- No command-line flag (§9).
+- Only `record` and `compact` read it (Spec 087 §7). `check` ignores it.
+
 ## 7. Globs
 
 One dialect for every path list in the file: `overrides[].paths`, `suppressions[].path`, `results`, `analysis.*`. Matching via Microsoft.Extensions.FileSystemGlobbing (G6), with `StringComparison.Ordinal`. Patterns given on the command line (`--results`) aren't config: they may be absolute or relative to the current directory, and Spec 023 owns them.
@@ -297,6 +317,7 @@ Command-line option > file > default, per setting:
 | History branch | `--history-ref` (`record`, `compact`, `backfill`, `history verify`, `history repair`, `stats` only) | `history.ref` |
 | Retention | `--retain-days` (`compact`) | `history.retainDays` |
 | Result files | `--results` (`check`, `record`, `capture`; non-empty, replaces the list) | `results` |
+| Badge (`badge.*`) | none: config file only (Spec 087 §7) | `badge` |
 
 `check` has no `--history-ref`: a PR controls its own workflow, so the option would let it point the check at a branch it controls, the hole §10 closes by taking `history` from base. The commands that keep it run on the default branch or on a schedule. `--history-ref` loses its hard-coded default in `CommonOptions`; the default lives in `XpingConfig.Default` only. Everything else has no command-line option.
 
@@ -333,6 +354,7 @@ Every `check` with a diff base reads two files: a PR or merge request, a merge-q
 | `results` | head | The paths of this pipeline's own artifacts. `--local` doesn't read it: locally the globs would match every earlier run's reports (Spec 039 §4.4). |
 | `history` | base | A PR must not point the check at a branch it controls. For the same reason `check` has no `--history-ref` (§9). |
 | `analysis` | base | A PR must not reclassify files to escape rules. Since `tests` only adds (§6.5), a test moved anywhere is still a test. |
+| `badge` | not read | `check` ignores it. Only `record` and `compact` read it, on the default branch, where both sides are the same file (Spec 087 §7). |
 | `capture` | head | `xping capture` wraps the PR's own test step (Spec 080) and has no base to read. Head can't weaken anything: a pass on re-run never changes the exit code (Q30), XP005 is locked at `info`, and the PR already controls the test code and the wrapped command. |
 
 - A **missing** base file means the defaults for the base side. The first PR that adds Xping is checked at least at the default policy. "Missing" means the base commit is present and has no `.xping.yml` (`git cat-file -e <base>:.xping.yml` fails on a commit that exists). A base commit that isn't there (a shallow checkout) is not a missing file: the caller fails with exit 2 (Spec 038), because reading it as missing would drop the base policy to the defaults.
@@ -340,7 +362,7 @@ Every `check` with a diff base reads two files: a PR or merge request, a merge-q
 - An **invalid** head file is exit 2: the PR broke it. Except in `capture`: its exit code is the test command's (Q29), so a config or git error there is an XPD068 warning and the command still runs (Spec 080 §4.1).
 - On default-branch and scheduled runs (`record`, `compact`, `backfill`, `history verify`, `history repair`, `stats`) and runs without a diff base, both sides are the same file. Exception: `record`'s change stage reads the base side at P and the head side at H, as a PR check (Spec 083 §5.2).
 - **Batch mode** (Spec 027) reads both sides from commits, never the working tree: base from the merge base, head from the head commit, through `ForPullRequest`.
-- **The commands that read config**: `check` (all of it), `record` (`results`, `history`, `analysis`; its change stage also reads both sides at P and H as `check` does, Spec 083 §5.2), `compact` and `backfill` (`history`), `history verify` and `history repair` (`history.ref`), `stats` (`history`, from the working tree, Spec 083 §4.1), `capture` (`capture` and `results`, both from head: it imports the first run's results to pick the tests to re-run, Spec 080), `fingerprint add` (`analysis`, from the working tree, Spec 042 §4.2). Each loads the root file before it runs (§15), except `check` in CI mode, `record`, `compact`, `backfill` and `history repair`, which read it from commits (Specs 038 §4.3, 040 §4.3, 041 §4.3, 052 §4.3, 084 §6); `check --local` reads the head side from the working tree (Spec 039 §4).
+- **The commands that read config**: `check` (all of it), `record` (`results`, `history`, `analysis`, `badge`; its change stage also reads both sides at P and H as `check` does, Spec 083 §5.2), `compact` (`history`, `badge`, Spec 087 §7), `backfill` (`history`), `history verify` and `history repair` (`history.ref`), `stats` (`history`, from the working tree, Spec 083 §4.1), `capture` (`capture` and `results`, both from head: it imports the first run's results to pick the tests to re-run, Spec 080), `fingerprint add` (`analysis`, from the working tree, Spec 042 §4.2). Each loads the root file before it runs (§15), except `check` in CI mode, `record`, `compact`, `backfill` and `history repair`, which read it from commits (Specs 038 §4.3, 040 §4.3, 041 §4.3, 052 §4.3, 084 §6); `check --local` reads the head side from the working tree (Spec 039 §4).
 - `max` over sides commutes with the ceiling, so Spec 019 may apply them in either order.
 
 ## 11. C# API (`Xping.Core/Config`)
@@ -354,7 +376,8 @@ public sealed record XpingConfig(
     IReadOnlyList<GlobPattern> Results,
     HistoryConfig History,
     AnalysisConfig Analysis,
-    CaptureConfig Capture)
+    CaptureConfig Capture,
+    BadgeConfig Badge)                          // §6.8; defaults when the section is absent
 {
     public static XpingConfig Default { get; }
 }
@@ -380,6 +403,8 @@ public sealed record AnalysisConfig(
     IReadOnlyList<GlobPattern>? Production,     // among non-tests; null: not test, pipeline, test-config, build or snapshot
     IReadOnlyList<GlobPattern> Snapshots);
 public sealed record CaptureConfig(string? RerunCommand);
+public sealed record BadgeConfig(BadgeMode Mode, int Window, int FailAt);   // §6.8; default (On, 30, 3)
+public enum BadgeMode { On, Off }
 
 public sealed record ConfigLoadResult(XpingConfig? Config, IReadOnlyList<Diagnostic> Diagnostics);  // Config null iff an error
 
@@ -475,6 +500,7 @@ public sealed class GlobPattern
 - `ASuppressionWithoutAReasonIsAnError` / `ASuppressionNeedsExactlyOneOfTestOrPath`
 - `AnEmptyAnalysisListIsAnError` / `APresentSnapshotsListReplacesTheDefault`
   (The role order itself, `TestGlobsAddToTheBuiltInClassification`, `ProductionGlobsNeverReclassifyATest`, `SnapshotsWinOverTestGlobs`, `GlobsNeverTakePipelineTestConfigOrBuildFiles` (including a `snapshots` glob over `tests/**`), `ABuiltInTestIsNeverASnapshotFile`, is tested in Spec 011, which applies it.)
+- `TheBadgeSectionDefaults` (absent: `on`, 30, 3) / `BadgeModeAcceptsOnAndOffOnly` (`true` is an error: it's a string) / `BadgeWindowAndFailAtAreIntegers` (a quoted `"30"` is an error) / `BadgeRangesAreChecked` (`window` 0 and 3651, `failAt` 0 and 1001) (§6.8, Spec 087 §7)
 - `AnUnknownRuleIdIsAnError` (`policy.rules`, `agents.rules`, an override's `rules`, `suppressions[].rules`)
 - `AHistoryRefMustBeAShortBranchName` (theory, each refused: `HEAD`, `FETCH_HEAD`, `refs/xping/history`, `a..b`, `x.lock`, `a/.b`, `a//b`, `a@{b`, `@`, `-x`, `a.`, `/a`, `a b`, a tab)
 - `UnsupportedGlobSyntaxIsAnError` (theory: `/abs`, `C:/x`, `a\b`, `../x`, `./x`, `dir/`, `a?`, `{a,b}`, `!x`) / `GlobsAreAnchoredAtTheRoot` / `DoubleStarMatchesAnyDepthIncludingNone` / `ATrailingDoubleStarMatchesEveryFileBelow` / `StarsMatchDotNames` / `BracketsAreLiteral` (`app/[id]/page.test.tsx`) / `GlobsAreCaseSensitive`
@@ -509,6 +535,8 @@ public sealed class GlobPattern
 | `Xping.Core/Config` | New: the §11 types, YAML-to-JSON conversion with positions, message builder. |
 | `Xping.Core/Xping.Core.csproj` | YamlDotNet, JsonSchema.Net, Microsoft.Extensions.FileSystemGlobbing; the schema as an embedded resource linked from `schema/`. |
 | `Directory.Packages.props` | YamlDotNet, Microsoft.Extensions.FileSystemGlobbing (JsonSchema.Net is already there). A transitive pin of Humanizer 3.0.1: JsonSchema.Net needs Humanizer.Core 3, while WireMock.Net (provider tests) pulls Humanizer 2.14.1, whose language packs require Humanizer.Core 2.14.1 exactly. |
+| `schema/config.schema.json`, `samples/config/full.xping.yml` | The `badge` section (§6.8, Spec 087 §7). |
+| `Xping.Core/Config` (Spec 087) | `BadgeConfig`, `BadgeMode`, `XpingConfig.Badge`; `badge.window` and `badge.failAt` in the integer-key list (§4). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD009–XPD012 (XPD008 is Spec 003's); XPD003's text covers older majors. |
 | `Xping.Core/Diagnostics/Diagnostic.cs`, `docs/specs/foundations/001-session-schema.md` | `Diagnostic` gains `int? Column = null` after `Line` (§8); `Create` takes it too. Spec 001's `Diagnostic` shape and Spec 007's serialization follow. |
 | `Xping.Core/Findings/FindingSubject.cs`, `docs/specs/foundations/004-findings-and-rule-contract.md` §4.1 | `TestSubject.DeclaringName`: the facts `name` for a facts finding, `identity.fullyQualifiedName` for a results finding (§6.2). `TestSubject.OnHead`: false only for a deleted test's subject (`TestChange.New` is null). Neither is part of the key or ID. |
@@ -535,6 +563,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **First PR with a custom `history.ref`** reads the default ref until merged (§10). Harmless: there is no history yet.
 - **Overlay check by scope** (§6.1) is a judgement call between Q18's "lower is an error" and usable broad entries. Revisit if teams find it confusing.
 - **Changing `history.window`** (say 100 → 50) between compactions: defined in Spec 006 §7.5 (a smaller window cuts, a larger one grows from new runs).
+- **Spec 087 (README badge)**: added the `badge` root key (§6.8), `badge.window` and `badge.failAt` to the integer keys (§4), a no-flag row (§9), `XpingConfig.Badge`, `BadgeConfig` and `BadgeMode` (§11), and their tests (§14). This spec has no conflicts section; the line is here.
 - **JsonSchema.Net error shapes** change between majors; the message builder depends on keyword names only, and the invalid-sample theory pins every message.
 
 ## 17. Implementation phases
