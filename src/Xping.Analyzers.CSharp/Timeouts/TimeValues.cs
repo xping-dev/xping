@@ -65,16 +65,14 @@ internal sealed class TimeValues
 
     private static readonly HashSet<string> RealTypes = new(StringComparer.Ordinal) { "double", "float", "decimal", "Double", "Single", "Decimal" };
 
-    private readonly AssertionFile _file;
-    private readonly Lazy<HashSet<string>> _written;
+    private readonly NameLookup _lookup;
 
     /// <summary>Prepares folding for one tree.</summary>
     /// <param name="file">The tree's declarations.</param>
     public TimeValues(AssertionFile file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        _file = file;
-        _written = new Lazy<HashSet<string>>(() => WrittenNames(file.Tree.GetRoot()));
+        _lookup = new NameLookup(file);
     }
 
     /// <summary>Folds an expression (§5.1).</summary>
@@ -101,8 +99,8 @@ internal sealed class TimeValues
         return SyntaxText.Strip(expression) switch
         {
             IdentifierNameSyntax name when scope?.Locals.Declares(name.Identifier.ValueText) == true => scope.Locals.DeclaredType(name.Identifier.ValueText),
-            IdentifierNameSyntax name => TypeOf(_file.MembersInScope(name, name.Identifier.ValueText)),
-            MemberAccessExpressionSyntax access when Members(access, scope) is { } members => TypeOf(members),
+            IdentifierNameSyntax name => TypeOf(_lookup.MembersInScope(name)),
+            MemberAccessExpressionSyntax access when _lookup.Members(access, scope) is { } members => TypeOf(members),
             _ => null,
         };
     }
@@ -145,7 +143,7 @@ internal sealed class TimeValues
             case MemberAccessExpressionSyntax access:
                 return Member(access, scope, state);
             case IdentifierNameSyntax name:
-                return Name(name, scope, state);
+                return Named(name, scope, state);
             default:
                 return TimeValue.Unresolved;
         }
@@ -334,103 +332,21 @@ internal sealed class TimeValues
                 return name == "Ticks" ? TimeValue.Number(Math.Truncate(of.Value * TicksPerMs), integer: true) : TimeValue.Number(of.Value / unit, integer: false);
         }
 
-        return Members(access, scope) is { } members ? Declared(members, state) : TimeValue.Unresolved;
+        return Named(access, scope, state);
     }
 
-    // `T.N` and `this.N`: the members they may bind to, or null when it isn't such a name or `T` is
-    // a local (C# binds it there, and its members aren't read).
-    private IReadOnlyList<SyntaxNode>? Members(MemberAccessExpressionSyntax access, FoldScope? scope)
+    // §5.2: a name's value, folded where it was written.
+    private TimeValue Named(ExpressionSyntax name, FoldScope? scope, State state)
     {
-        if (!access.IsKind(SyntaxKind.SimpleMemberAccessExpression))
-            return null;
-
-        string name = access.Name.Identifier.ValueText;
-        switch (access.Expression)
-        {
-            case ThisExpressionSyntax:
-                return _file.MembersInScope(access, name);
-            case IdentifierNameSyntax receiver when scope?.Locals.Declares(receiver.Identifier.ValueText) == true:
-                return null;
-            case IdentifierNameSyntax or MemberAccessExpressionSyntax or AliasQualifiedNameSyntax:
-                return SyntaxText.TypeNameOf(access.Expression) is { } typeName ? _file.MembersOfType(typeName, name) : null;
-            default:
-                return null;
-        }
-    }
-
-    private TimeValue Name(IdentifierNameSyntax name, FoldScope? scope, State state)
-    {
-        string identifier = name.Identifier.ValueText;
-
-        // §10: a helper parameter is its call's argument, folded where it was written; one that
-        // can't be mapped leaves the value unknown.
-        if (scope is not null && scope.IsParameter(identifier, out ExpressionSyntax? argument, out FoldScope? argumentScope))
-            return argument is null ? TimeValue.Unresolved : Typed(scope.Locals.DeclaredType(identifier), Fold(argument, argumentScope, state));
-
-        if (scope is not null && scope.Locals.Declares(identifier))
-        {
-            // §5.2 step 1: the nearest declaration decides, whatever its kind.
-            if (scope.Locals.Unchanged(identifier) is not { Initializer.Value: { } initializer } declarator || !state.Enter(declarator))
-                return TimeValue.Unresolved;
-            TimeValue value = Typed(scope.Locals.DeclaredType(identifier), Fold(initializer, scope, state));
-            state.Leave(declarator);
-            return value;
-        }
-
-        return Declared(_file.MembersInScope(name, identifier), state);
-    }
-
-    // §5.2 step 2: a const or readonly field, or a get-only property, folded in its own class.
-    private TimeValue Declared(IReadOnlyList<SyntaxNode> members, State state)
-    {
-        if (members is not [{ } member] || !state.Enter(member))
+        if (_lookup.Find(name, scope) is not { } found)
+            return TimeValue.Unresolved;
+        if (found.Declaration is { } declaration && !state.Enter(declaration))
             return TimeValue.Unresolved;
 
-        TimeValue value = member switch
-        {
-            VariableDeclaratorSyntax field => Field(field, state),
-            PropertyDeclarationSyntax property => Property(property, state),
-            _ => TimeValue.Unresolved,
-        };
-        state.Leave(member);
+        TimeValue value = Typed(found.Type, Fold(found.Value, found.Scope, state));
+        if (found.Declaration is { } entered)
+            state.Leave(entered);
         return value;
-    }
-
-    private TimeValue Field(VariableDeclaratorSyntax declarator, State state)
-    {
-        if (declarator is not { Initializer.Value: { } initializer, Parent: VariableDeclarationSyntax { Parent: FieldDeclarationSyntax field } declaration })
-            return TimeValue.Unresolved;
-
-        bool isConst = field.Modifiers.Any(SyntaxKind.ConstKeyword);
-        bool isReadonly = field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword);
-        if (!isConst && !(isReadonly && !_written.Value.Contains(declarator.Identifier.ValueText)))
-            return TimeValue.Unresolved;
-
-        return Typed(declaration.Type, Fold(initializer, null, state));
-    }
-
-    private TimeValue Property(PropertyDeclarationSyntax property, State state)
-    {
-        // The value that runs may be a derived class's.
-        if (property.Modifiers.Any(m => m.Kind() is SyntaxKind.VirtualKeyword or SyntaxKind.AbstractKeyword or SyntaxKind.OverrideKeyword))
-            return TimeValue.Unresolved;
-
-        ExpressionSyntax? expression = null;
-        if (property.ExpressionBody is { } arrow)
-        {
-            expression = arrow.Expression;
-        }
-        else if (property.AccessorList is { Accessors: [{ } get] } && get.IsKind(SyntaxKind.GetAccessorDeclaration))
-        {
-            if (get.ExpressionBody is { } getArrow)
-                expression = getArrow.Expression;
-            else if (get.Body is { Statements: [ReturnStatementSyntax { Expression: { } returned }] })
-                expression = returned;
-            else if (get.Body is null && property.Initializer is { } initializer && !_written.Value.Contains(property.Identifier.ValueText))
-                expression = initializer.Value;
-        }
-
-        return expression is null ? TimeValue.Unresolved : Typed(property.Type, Fold(expression, null, state));
     }
 
     // §5.1: a written type sets whether a number is an integer or a real; a number where a
@@ -450,53 +366,6 @@ internal sealed class TimeValues
         if (name == "TimeSpan")
             return value.Kind == TimeValueKind.Duration ? value : TimeValue.Unresolved;
         return value;
-    }
-
-    // §5.2: names assigned, incremented or passed by ref or out anywhere in the tree, by their last
-    // identifier: `Timeout = …`, `this.Timeout = …` and `Settings.Timeout = …` all write `Timeout`.
-    private static HashSet<string> WrittenNames(SyntaxNode root)
-    {
-        HashSet<string> written = new(StringComparer.Ordinal);
-        foreach (SyntaxNode node in root.DescendantNodes())
-        {
-            switch (node)
-            {
-                case AssignmentExpressionSyntax a:
-                    Add(a.Left);
-                    break;
-                case PrefixUnaryExpressionSyntax u when u.Kind() is SyntaxKind.PreIncrementExpression or SyntaxKind.PreDecrementExpression:
-                    Add(u.Operand);
-                    break;
-                case PostfixUnaryExpressionSyntax u when u.Kind() is SyntaxKind.PostIncrementExpression or SyntaxKind.PostDecrementExpression:
-                    Add(u.Operand);
-                    break;
-                case ArgumentSyntax a when a.RefKindKeyword.Kind() is SyntaxKind.RefKeyword or SyntaxKind.OutKeyword:
-                    Add(a.Expression);
-                    break;
-            }
-        }
-
-        return written;
-
-        void Add(ExpressionSyntax target)
-        {
-            switch (target)
-            {
-                case IdentifierNameSyntax name:
-                    written.Add(name.Identifier.ValueText);
-                    break;
-                case MemberAccessExpressionSyntax access:
-                    written.Add(access.Name.Identifier.ValueText);
-                    break;
-                case TupleExpressionSyntax tuple:
-                    foreach (ArgumentSyntax element in tuple.Arguments)
-                        Add(element.Expression);
-                    break;
-                case ParenthesizedExpressionSyntax parenthesized:
-                    Add(parenthesized.Expression);
-                    break;
-            }
-        }
     }
 
     private static TypeSyntax? TypeOf(IReadOnlyList<SyntaxNode>? members) => members switch

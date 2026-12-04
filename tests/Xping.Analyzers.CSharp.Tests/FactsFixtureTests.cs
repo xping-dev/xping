@@ -10,7 +10,7 @@ namespace Xping.Analyzers.CSharp.Tests;
 
 /// <summary>
 /// The C# sides of <c>samples/facts/</c>, for the fields Spec 012 owns (§11.3) and the fields
-/// Spec 013 owns (§14.2) and the timeouts Spec 014 owns (§12.2).
+/// Spec 013 owns (§14.2), the timeouts Spec 014 owns (§12.2) and the skips Spec 015 owns (§12).
 /// </summary>
 public sealed class FactsFixtureTests
 {
@@ -58,6 +58,13 @@ public sealed class FactsFixtureTests
         TimeoutFields,
         (want, actual) => want with { Timeouts = actual.Timeouts });
 
+    // Spec 015 §12, for live tests. TODO(spec): Spec 015 phase 2 — every field of every disabled test.
+    private static readonly Part SkipPart = new(
+        "skips",
+        SkipOf,
+        (want, actual) => Json(want.Skip) == Json(actual.Skip) ? [] : ["skip"],
+        (want, actual) => want with { Skip = actual.Skip });
+
     public static TheoryData<string> Fixtures { get; } =
     [
         .. Directory.GetDirectories(Root)
@@ -77,6 +84,10 @@ public sealed class FactsFixtureTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     public void TheAnalyzerReproducesTheTimeoutPartOfEveryFactsFixture(string fixture) => Check(fixture, TimeoutPart);
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheSkipAndDisabledPartOfEveryFactsFixture(string fixture) => Check(fixture, SkipPart);
 
     private static void Check(string fixture, Part part)
     {
@@ -213,6 +224,14 @@ public sealed class FactsFixtureTests
         Name = test.Name,
         Span = NoSpan,
         Timeouts = test.Timeouts,
+    });
+
+    // The field Spec 015 owns on a live test.
+    private static string SkipOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Skip = test.Skip,
     });
 
     private static string AsJson(TestFacts test)

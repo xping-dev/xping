@@ -1,0 +1,360 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.FactSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.TheorySkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.EmptySkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.NullSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ConstantReason"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ConcatenatedReason"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.InterpolatedReason"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.NameofReason"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ReasonFromAnotherFile"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipWhenWithSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipUnlessWithSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipWhenAlone"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipUnlessAlone"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipExceptions"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ExplicitTrue"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ExplicitFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenTrue"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenCondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipUnless"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipIfNot"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ThrowSkipException"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ThrowForSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ForSkipStoredInALocal"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipAndSkipExceptions"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.FactSkip",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky",
+        "span": {
+          "line": 14,
+          "column": 6,
+          "endLine": 14,
+          "endColumn": 26
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.TheorySkip",
+      "skip": {
+        "how": "attribute",
+        "reason": "the rates are stale",
+        "span": {
+          "line": 17,
+          "column": 6,
+          "endLine": 17,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.EmptySkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.NullSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ConstantReason",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky on CI",
+        "span": {
+          "line": 28,
+          "column": 6,
+          "endLine": 28,
+          "endColumn": 24
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ConcatenatedReason",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky on Windows",
+        "span": {
+          "line": 31,
+          "column": 6,
+          "endLine": 31,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.InterpolatedReason",
+      "skip": {
+        "how": "attribute",
+        "span": {
+          "line": 34,
+          "column": 6,
+          "endLine": 34,
+          "endColumn": 55
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.NameofReason",
+      "skip": {
+        "how": "attribute",
+        "span": {
+          "line": 37,
+          "column": 6,
+          "endLine": 37,
+          "endColumn": 39
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ReasonFromAnotherFile"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipWhenWithSkip",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "needs the sandbox",
+        "span": {
+          "line": 44,
+          "column": 6,
+          "endLine": 44,
+          "endColumn": 70
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipUnlessWithSkip",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "needs the sandbox",
+        "span": {
+          "line": 47,
+          "column": 6,
+          "endLine": 47,
+          "endColumn": 70
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipWhenAlone"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipUnlessAlone"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipExceptions",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 56,
+          "column": 6,
+          "endLine": 56,
+          "endColumn": 63
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ExplicitTrue",
+      "skip": {
+        "how": "explicit",
+        "span": {
+          "line": 59,
+          "column": 6,
+          "endLine": 59,
+          "endColumn": 27
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ExplicitFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkip",
+      "skip": {
+        "how": "runtime",
+        "reason": "the archive is being rewritten",
+        "span": {
+          "line": 68,
+          "column": 9,
+          "endLine": 68,
+          "endColumn": 54
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenTrue",
+      "skip": {
+        "how": "runtime",
+        "reason": "always",
+        "span": {
+          "line": 74,
+          "column": 9,
+          "endLine": 74,
+          "endColumn": 40
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipWhenCondition",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 86,
+          "column": 9,
+          "endLine": 86,
+          "endColumn": 53
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.AssertSkipUnless",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 92,
+          "column": 9,
+          "endLine": 92,
+          "endColumn": 53
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "span": {
+          "line": 98,
+          "column": 9,
+          "endLine": 98,
+          "endColumn": 29
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipIfNot",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 104,
+          "column": 9,
+          "endLine": 104,
+          "endColumn": 46
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ThrowSkipException",
+      "skip": {
+        "how": "runtime",
+        "reason": "not on CI",
+        "span": {
+          "line": 110,
+          "column": 9,
+          "endLine": 110,
+          "endColumn": 45
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ThrowForSkip",
+      "skip": {
+        "how": "runtime",
+        "reason": "not on CI",
+        "span": {
+          "line": 116,
+          "column": 9,
+          "endLine": 116,
+          "endColumn": 49
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.ForSkipStoredInALocal"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitSkipTests.SkipAndSkipExceptions",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky",
+        "span": {
+          "line": 127,
+          "column": 6,
+          "endLine": 127,
+          "endColumn": 79
+        }
+      }
+    }
+  ]
+}

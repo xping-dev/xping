@@ -87,6 +87,12 @@ public sealed record SkipFact
     /// <summary>Whether the skip depends on a condition.</summary>
     public bool Conditional { get; init; }
 
+    /// <summary>
+    /// Whether only some of the test's cases are skipped (a data row's skip, <c>[InlineData(…, Skip = "…")]</c>);
+    /// false when the whole test is.
+    /// </summary>
+    public bool Cases { get; init; }
+
     /// <summary>The reason, verbatim apart from the language's quoting.</summary>
     public string? Reason { get; init; }
 
@@ -100,7 +106,7 @@ public enum SkipHow
     /// <summary>An attribute, annotation, decorator or <c>it.skip</c>.</summary>
     Attribute,
 
-    /// <summary>NUnit's <c>[Explicit]</c>.</summary>
+    /// <summary>NUnit's <c>[Explicit]</c>, xUnit v3's <c>Explicit = true</c>.</summary>
     Explicit,
 
     /// <summary>A skip call at run time (<c>Assert.Skip</c>, <c>pytest.skip()</c>).</summary>
