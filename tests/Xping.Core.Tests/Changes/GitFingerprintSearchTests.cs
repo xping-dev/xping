@@ -134,6 +134,67 @@ public sealed class GitFingerprintSearchTests
     }
 
     [Fact]
+    public void AWorkingTreeFileDeletedAfterGrepIsSkipped()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        repo.Commit(
+            "first",
+            ("tests/GoneTests.cs", "test Gone fp-1\n"),
+            ("tests/Gone/FolderTests.cs", "test InFolder fp-1\n"),
+            ("tests/KeptTests.cs", "test Kept fp-1\n"));
+        GitFingerprintSearch search = WorkingTree(repo, new LineReader());
+        search.BeforeFileRead = full =>
+        {
+            if (full.EndsWith("GoneTests.cs", StringComparison.Ordinal))
+                File.Delete(full);
+            else if (full.EndsWith("FolderTests.cs", StringComparison.Ordinal))
+                Directory.Delete(Path.GetDirectoryName(full)!, recursive: true);
+        };
+
+        Assert.Equal(["Kept"], search.Find("fp-1", Token).Select(u => u.TestName));
+        Assert.Equal(1, search.FilesParsed);
+    }
+
+    [Fact]
+    public void AWorkingTreeFileThatCantBeReadFailsOnlyFind()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        repo.Commit(
+            "first",
+            ("tests/UnreadableTests.cs", "test Unreadable fp-1\n"),
+            ("tests/GoodTests.cs", "test Works fp-2\n"));
+        GitFingerprintSearch search = WorkingTree(repo, new LineReader());
+
+        // A folder where the file was: reading it fails, and not because it is missing.
+        search.BeforeFileRead = full =>
+        {
+            File.Delete(full);
+            Directory.CreateDirectory(full);
+        };
+        search.Prefetch(["fp-1"], Token);
+        search.BeforeFileRead = null;
+
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => search.Find("fp-1", Token));
+        Assert.Single(search.Find("fp-2", Token));
+    }
+
+    [Fact]
+    public void ACommitBlobOverTheLimitIsSkipped()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        string big = "test Big fp-1\n" + new string('x', (int)GitChangeSource.MaxBlobSize) + "\n";
+        string head = repo.Commit(
+            "first",
+            ("tests/BigTests.cs", big),
+            ("tests/SmallTests.cs", "test Small fp-1\n"),
+            ("tests/SameTests.cs", "test Small fp-1\n"));
+
+        IReadOnlyList<FingerprintUse> uses = Commit(repo, head, new LineReader()).Find("fp-1", Token);
+
+        Assert.Equal(["tests/SameTests.cs", "tests/SmallTests.cs"], uses.Select(u => u.Path));
+    }
+
+    [Fact]
     public void AGitFailureFailsOnlyFind()
     {
         using TempGitRepo repo = TempGitRepo.Init();
@@ -225,6 +286,9 @@ public sealed class GitFingerprintSearchTests
 
     private static GitFingerprintSearch Commit(TempGitRepo repo, string sha, IFingerprintMarkerReader reader) =>
         GitFingerprintSearch.ForCommit(new GitRunner(), repo.Root, sha, FileClassifierTests.Options(), [reader]);
+
+    private static GitFingerprintSearch WorkingTree(TempGitRepo repo, IFingerprintMarkerReader reader) =>
+        GitFingerprintSearch.ForWorkingTree(new GitRunner(), repo.Root, FileClassifierTests.Options(), [reader]);
 
     private static Span LineSpan(int line, string text) => new() { Line = line, Column = 1, EndLine = line, EndColumn = text.Length + 1 };
 

@@ -125,6 +125,9 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
     // How many times git grep ran, for tests.
     internal int GrepCalls { get; private set; }
 
+    // Runs between a working-tree file's stat and its read, so tests can change the file in that gap.
+    internal Action<string>? BeforeFileRead { get; set; }
+
     /// <summary>
     /// Looks up many values at once (§4.5). Values already looked up are skipped. A failure other
     /// than cancellation is kept, not thrown: every later <see cref="Find"/> for those values throws it.
@@ -348,7 +351,9 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         }
     }
 
-    // One cat-file --batch for all paths. A path holding a newline can't be a batch line: skipped.
+    // Sizes first (cat-file --batch-check), then one cat-file --batch for the blobs within the limit,
+    // so a huge matched file is never loaded (as the identity scan, Spec 012 §9.2). A path holding a
+    // newline can't be a batch line: skipped.
     private Dictionary<string, byte[]> ReadCommit(string commitSha, List<string> paths, CancellationToken cancellationToken)
     {
         Dictionary<string, byte[]> contents = new(StringComparer.Ordinal);
@@ -356,31 +361,61 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         if (asked.Count == 0)
             return contents;
 
-        byte[] input = Encoding.UTF8.GetBytes(string.Concat(asked.Select(p => commitSha + ":" + p + "\n")));
-        GitResult result = _git.Run(_repoRoot, ["cat-file", "--batch"], new GitRunOptions { Input = input }, cancellationToken);
-        if (!result.Succeeded)
-            throw new GitException($"git cat-file --batch failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {result.Error.Trim()}");
+        // One line per input line, in order: `<oid> <type> <size>`, or `<name> missing`.
+        byte[] names = Encoding.UTF8.GetBytes(string.Concat(asked.Select(p => commitSha + ":" + p + "\n")));
+        string[] checks = CatFile("--batch-check", names, cancellationToken).OutputText.Split('\n');
+        Dictionary<string, List<string>> pathsOf = new(StringComparer.Ordinal);
+        for (int i = 0; i < asked.Count && i < checks.Length; i++)
+        {
+            string[] fields = checks[i].Split(' ');
+            if (fields.Length == 3
+                && string.Equals(fields[1], "blob", StringComparison.Ordinal)
+                && long.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out long size)
+                && size <= GitChangeSource.MaxBlobSize)
+            {
+                if (!pathsOf.TryGetValue(fields[0], out List<string>? same))
+                    pathsOf[fields[0]] = same = [];
+                same.Add(asked[i]);
+            }
+        }
 
-        // One record per input line, in order: `<oid> <type> <size>\n<content>\n`, or `<name> missing\n`.
-        ReadOnlySpan<byte> output = result.Output.Span;
-        foreach (string path in asked)
+        if (pathsOf.Count == 0)
+            return contents;
+
+        // Asked by id: one record per id, in order: `<oid> blob <size>\n<content>\n`.
+        List<string> ids = [.. pathsOf.Keys];
+        byte[] input = Encoding.UTF8.GetBytes(string.Concat(ids.Select(id => id + "\n")));
+        ReadOnlySpan<byte> output = CatFile("--batch", input, cancellationToken).Output.Span;
+        foreach (string id in ids)
         {
             int end = output.IndexOf((byte)'\n');
-            if (end < 0)
-                break;
-            string header = Encoding.UTF8.GetString(output[..end]);
+            string[] fields = end < 0 ? [] : Encoding.UTF8.GetString(output[..end]).Split(' ');
+
+            // Anything else leaves the content's end unknown, so no later record can be trusted.
+            if (fields.Length != 3
+                || !string.Equals(fields[0], id, StringComparison.Ordinal)
+                || !long.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out long size)
+                || size > output.Length - end - 1)
+            {
+                throw new GitException($"git cat-file --batch printed an unexpected record for {id}.");
+            }
+
             output = output[(end + 1)..];
-
-            string[] fields = header.Split(' ');
-            if (fields.Length != 3 || !int.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out int size) || size > output.Length)
-                continue;
-
-            if (string.Equals(fields[1], "blob", StringComparison.Ordinal))
-                contents[path] = output[..size].ToArray();
-            output = output[Math.Min(size + 1, output.Length)..];
+            byte[] bytes = output[..(int)size].ToArray();
+            foreach (string path in pathsOf[id])
+                contents[path] = bytes;
+            output = output[Math.Min((int)size + 1, output.Length)..];
         }
 
         return contents;
+    }
+
+    private GitResult CatFile(string mode, byte[] input, CancellationToken cancellationToken)
+    {
+        GitResult result = _git.Run(_repoRoot, ["cat-file", mode], new GitRunOptions { Input = input }, cancellationToken);
+        if (!result.Succeeded)
+            throw new GitException($"git cat-file {mode} failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {result.Error.Trim()}");
+        return result;
     }
 
     // A file gone since grep saw it is missing, and skipped; any other IO error is the search's failure.
@@ -394,6 +429,7 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
             if (info.LinkTarget is not null || !info.Exists || info.Length > GitChangeSource.MaxBlobSize)
                 continue;
 
+            BeforeFileRead?.Invoke(full);
             try
             {
                 contents[path] = File.ReadAllBytes(full);
