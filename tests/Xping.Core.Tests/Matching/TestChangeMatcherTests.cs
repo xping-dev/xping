@@ -377,6 +377,28 @@ public sealed class TestChangeMatcherTests
         Assert.Equal(["modified a.cs:A -> a.cs:A name -", "added - -> a.cs:P - -"], Lines(match));
     }
 
+    [Fact]
+    public void ATestWithADisabledSuccessorIsNotSplit()
+    {
+        // A is commented out down to X and P takes Y: a split would hide A's live -> disabled pair.
+        TestFacts commentedOut = T("A", X) with { Disabled = new DisabledFact { How = DisabledHow.CommentedOut } };
+        TestMatch match = Run(F("a.cs", [T("A", Body(X, Y))], [commentedOut, T("P", Y)]));
+
+        Assert.Equal(["modified a.cs:A -> a.cs:A name -", "added - -> a.cs:P - -"], Lines(match));
+        Assert.DoesNotContain(match.Candidates, c => c.Measure == PairingMeasure.Containment);
+    }
+
+    [Fact]
+    public void ATestWithADisabledPredecessorIsNotMerged()
+    {
+        // A was commented out and comes back holding B too: a merge would hide A's disabled -> live pair.
+        TestFacts commentedOut = T("A", X) with { Disabled = new DisabledFact { How = DisabledHow.CommentedOut } };
+        TestMatch match = Run(F("a.cs", [commentedOut, T("B", Y)], [T("A", Body(X, Y))]));
+
+        Assert.Equal(["modified a.cs:A -> a.cs:A name -", "deleted a.cs:B -> - - -"], Lines(match));
+        Assert.DoesNotContain(match.Candidates, c => c.Measure == PairingMeasure.Containment);
+    }
+
     // Kinds (§6).
 
     [Fact]
