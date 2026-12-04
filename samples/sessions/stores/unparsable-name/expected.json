@@ -1,0 +1,10 @@
+{
+  "context": { "run": null },
+  "sessions": [
+    { "id": "00221101-0000-4000-8000-000000000000", "executions": 1 }
+  ],
+  "latestEnd": "2026-11-30T10:00:30Z",
+  "diagnostics": [
+    { "code": "XPD033", "file": "session-backup.json.gz" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "context": { "run": { "provider": "gitHub", "runId": "1001", "runAttempt": 2 } },
+  "sessions": [
+    { "id": "00221504-0000-4000-8000-000000000000", "executions": 1 },
+    { "id": "00221503-0000-4000-8000-000000000000", "executions": 1 },
+    { "id": "00221502-0000-4000-8000-000000000000", "executions": 1 }
+  ],
+  "latestEnd": "2026-11-30T10:20:30Z",
+  "diagnostics": [
+    { "code": "XPD034", "file": "." }
+  ]
+}

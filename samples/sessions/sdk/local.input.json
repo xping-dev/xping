@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-sdk-dotnet",
+    "version": "2.0.0-alpha.1"
+  },
+  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d06",
+  "startedAt": "2026-11-30T10:25:00Z",
+  "endedAt": "2026-11-30T10:25:02Z",
+  "state": "complete",
+  "executions": [
+    {
+      "identity": {
+        "key": "fp:cart-adds-item",
+        "keyKind": "fingerprint",
+        "fingerprint": "cart-adds-item",
+        "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
+        "displayName": "AddsItem",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 4
+    }
+  ]
+}

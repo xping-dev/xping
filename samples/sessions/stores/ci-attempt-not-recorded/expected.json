@@ -1,0 +1,8 @@
+{
+  "context": { "run": { "provider": "gitHub", "runId": "1001", "runAttempt": 1 } },
+  "sessions": [],
+  "latestEnd": null,
+  "diagnostics": [
+    { "code": "XPD034", "file": "." }
+  ]
+}
