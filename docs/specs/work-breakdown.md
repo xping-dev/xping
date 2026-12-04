@@ -8,7 +8,7 @@
 
 The redesign is one pipeline (`diff + results + history → facts → rules → findings → policy → reporters`) plus a write path (`record`/`compact`) that keeps history in the customer's repo. Most of the risk sits in three places: **C# static analysis** (precision and speed), **test identity** (joining source, results and history), and **history on a git ref** (concurrency, provider quirks, security).
 
-The breakdown has **82 active specs** (Specs 045, 077 and 079 dropped; 059 folded into 008; 080–086 added later and numbered at the end): 10 foundations, 18 core platform, 23 user-facing, 13 integrations, 4 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
+The breakdown has **83 active specs** (Specs 045, 077 and 079 dropped; 059 folded into 008; 080–087 added later and numbered at the end): 10 foundations, 18 core platform, 24 user-facing, 13 integrations, 4 migration, 4 validation (research, not product code) and 10 optional. Each is sized so one agent can build it against fixtures without the others existing.
 
 Three choices drive the split:
 
@@ -1968,6 +1968,46 @@ M
 
 ### Why separate
 Different inputs (YAML, XML) and a different pattern list from the C# rules; its own precision study.
+
+## Spec 087: README badge
+
+### Purpose
+A README badge, like a CI or coverage badge, that shows a repository's visitors that Xping analyzes its merged changes and whether any weakened the tests without a reviewed suppression. Adoption signal and growth channel: every badge links to Xping's docs.
+
+### Scope
+- In: counts from history only, never from a PR: changes analyzed (lifetime: `state.changeTotals` plus change files, Spec 083) and unreviewed weakenings (unsuppressed findings of `weakening` and `pipeline` rules in change files recorded in the last `badge.window` days, default 30, shortened to `history.retainDays` with XPD104). A suppression with a reason (Spec 019) is the acknowledgement; no PR label, no provider API call.
+- In: four states (`pending`, `intact`, `warn`, `fail` from `badge.failAt`, default 3) with fixed text (`intact · 412 changes`, `2 unreviewed weakenings · 30d`).
+- In: two files on the history branch, `badge/xping.svg` (shields "flat" style, Xping logo, label color `2b2a2a`, Verdana width table) and `badge/xping.json` (shields.io endpoint format). Output, not history: never read for content, ignored by `history verify`, the only paths the stores overwrite.
+- In: written by `record` (with the run files, every run that appends) and `compact` (daily, so the window moves without merges; an empty plan with a changed badge commits the badge alone). Deterministic bytes: an unchanged badge is never rewritten.
+- In: `badge` config section (`mode: on | off`, `window`, `failAt`); `docs/reference/badge.md` with GitHub, GitLab and shields snippets; one `init` setup step.
+- Out: PR badges, other badges, a report page behind the badge, Azure DevOps and private-repository embedding, Spec 069's file stores, an `xping badge` command.
+- Detailed spec: [`user-facing/087-readme-badge.md`](user-facing/087-readme-badge.md). Totals in `Xping.History/Reading` (`BadgeTotals`), model and text in `Xping.Core/Badge`, writers in `Xping.Reporters/Badge`, `BadgeStage` in `Xping.Cli/Pipeline` shared by `record` and `compact`. `IHistoryStore.AppendRunsAsync` gains outputs (written whatever the tip holds, never a commit alone); `CommitCompactionAsync` may write outputs. A badge-stage failure is new XPD105 `BadgeNotWritten` (warning): the run or compaction is still written, exit code unchanged. New XPD104 `BadgeWindowShortened` (warning). No new exit code or command. Updates Specs 005 §4, §6, §11; 006 §3, §11; 026 §6; 040 §4.7.1, §4.9; 041 §4.6–§4.8; 043 §10.4.
+
+### Dependencies
+004, 005, 006, 026, 040, 041, 043, 046, 083, 084.
+
+### Architectural decisions
+- Reuses Spec 083's change files, so the badge needs no new history data and nothing about PRs or people reaches the branch.
+- The history branch gains Xping-owned output paths that are overwritten, an exception to append-only that covers only `badge/` and is outside what `history verify` checks.
+
+### Complexity
+M
+
+### Acceptance Criteria
+- A fixture history gives the expected state and text for every row of the state table; suppressed findings, findings of other categories and changes outside the window don't count.
+- `record` writes both badge files in the same commit as its run files, and doesn't rewrite them when the bytes are unchanged; a scheduled run that moves the window past the last weakening turns the badge green.
+- `compact` with an empty plan commits a changed badge alone, and `history verify` passes on that commit.
+- A failure in the badge stage is XPD105, and the run or compaction is still written with an unchanged exit code.
+- The SVG is well-formed, embeds the logo inline with no external reference, and has a width for every character the messages can contain; both files contain no repository, ref, commit, rule, test, file or user name.
+
+### Risks
+- Multi-commit pushes count only their tip (Spec 083), so `intact` can hide a weakening in an unanalyzed commit.
+- Racing writers leave the badge a step behind until the next `record` or `compact`.
+- Anyone with the writer credential can forge the badge; nothing verifies it.
+- An agent can keep the badge green with a suppression; the PR comment and the agent overlay (Spec 019) are what catch it.
+
+### Why separate
+A public output with its own privacy rule and a store-contract exception, built on top of `record`, `compact` and Spec 083's data.
 
 ---
 
