@@ -1,0 +1,2 @@
+moved CartTests.cs:Acme.Cart.Tests.CartTests.RemovesItem -> CartTests.Removal.cs:Acme.Cart.Tests.CartTests.RemovesItem name -
+unchanged CartTests.cs:Acme.Cart.Tests.CartTests.AddsItem -> CartTests.cs:Acme.Cart.Tests.CartTests.AddsItem name -

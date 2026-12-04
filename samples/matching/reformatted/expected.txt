@@ -1,0 +1,2 @@
+renamed CartTests.cs:Acme.Cart.Tests.CartTests.Total -> CartTests.cs:Acme.Cart.Tests.CartTests.TotalSumsEveryLine body 1.000
+unchanged CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty -> CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty name -

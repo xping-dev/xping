@@ -266,7 +266,7 @@ Also read from `samples/facts/` (Spec 003 §9):
 
 ### 11.2 Source fixtures (phase 2, `samples/matching/`)
 
-Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one line per change, `<kind> <old path>:<old name> -> <new path>:<new name> <pairedBy> <score>`, `-` for an absent side or value, scores to three decimals. Run through `CSharpTestAnalyzer` (Spec 012) and the matcher, so the tokens are real.
+Each folder has `old/` and `new/` trees of C# test files and `expected.txt`: one line per change in `Changes` order, `<kind> <old path>:<old name> -> <new path>:<new name> <pairedBy> <score>`, `-` for an absent side or value, scores to three decimals, enum values in their camelCase JSON form. Then ` old-disabled` or ` new-disabled` when that side's test is disabled, and ` ambiguousWith <path>:<name>,…` when `AmbiguousWith` isn't empty. Each path under `old/` or `new/` is one file of the change set (added, deleted or modified); a file equal on both sides is left out, as an unchanged file is (§3). Run through `CSharpTestAnalyzer` (Spec 012) and the matcher, so the tokens are real. A failing case writes its changes and its `Candidates` (with scores and runner-ups) under `artifacts/matching/` to review.
 
 | Folder | Shows |
 |---|---|
@@ -338,6 +338,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **Wrong pairs on large refactors give false XP001** (breakdown). The lead and the two-piece rule are the guard; Spec 065 measures and tunes `PairScore` and `Lead` from `Candidates`.
 - **Split and merge thresholds are borrowed** from one-to-one pairing. Containment and coverage may want their own numbers. Spec 065 reports them separately (`Measure: containment`); splitting the constants is a one-line change.
 - **Facts into a parameterized test** read as deletions (§5.3). XP003 then fires on a legitimate refactor. A future rule could compare the old literals with the new data rows; not in v1.
+- **Short near-copies share syntax, not just content.** On real tokens, a deleted near-copy `B` can pass §5.2 when the assertion `A` gained is written like one of `B`'s: with `Assert.Equal("SKU-1", cart.Lines[0].Sku)` added to `A` and `B` asserting `cart.Lines[0].Quantity`, `cont(B in A')` was 0.841 and the shared `cart.Lines[0].` shingles carried coverage over 0.8, so `B` read as merged into `A`. The `deleted-near-copy` fixture adds an assertion `B` doesn't share. Spec 065 measures how often this happens.
 - **Tiny bodies.** A body of a few tokens scores 1.0 against any other with the same tokens. The lead rule usually makes those ambiguous. No minimum size, so Q11's rule stays as decided; Spec 065 shows whether one is needed.
 - **Tests outside the change set don't compete** (§4.3). A deleted test can pair with a new copy of a sibling in an unchanged file. Reading unchanged files would make the cost grow with the repo; Spec 065 shows whether it matters.
 - **Splits missed next to an unanalyzed file** (§3 rule 4). A PR with an unparsable test file in the same language gets no body pairs, splits or merges. A split whose successor kept its name reads as `modified` with assertions removed. XPD008 already says the PR has a file Xping couldn't read.

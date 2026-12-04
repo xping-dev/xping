@@ -1,0 +1,2 @@
+unchanged CartTests.cs:Acme.Cart.Tests.CartTests.AddsItem -> CartTests.cs:Acme.Cart.Tests.CartTests.AddsItem name -
+moved CartTests.cs:Acme.Cart.Tests.CartTests.AppliesDiscount -> DiscountTests.cs:Acme.Cart.Tests.DiscountTests.TenPercentCodeTakesATenthOff fingerprint -
