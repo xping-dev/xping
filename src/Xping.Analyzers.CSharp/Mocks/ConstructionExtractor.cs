@@ -27,13 +27,13 @@ internal static class ConstructionExtractor
     /// <summary>Reads the constructions of one test.</summary>
     /// <param name="scope">The test's names, its mocks already read.</param>
     /// <returns>The constructions, in span order.</returns>
-    public static IReadOnlyList<ConstructionFact> Read(MockScope scope)
+    public static IReadOnlyList<ConstructionDraft> Read(MockScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        List<Draft> drafts = [];
+        List<ConstructionDraft> drafts = [];
 
         if (scope.Body is { } body)
-            drafts.AddRange(body.DescendantNodes().Select(n => Of(scope, n)).OfType<Draft>());
+            drafts.AddRange(body.DescendantNodes().Select(n => Of(scope, n)).OfType<ConstructionDraft>());
 
         // §5.3, §7.4: a used member's initializer, when the member isn't assigned anywhere else.
         // A member holding a mock is read too: the mock's own creation is no construction (Of
@@ -46,26 +46,16 @@ internal static class ConstructionExtractor
                 continue;
             }
 
-            drafts.AddRange(initializer.DescendantNodesAndSelf().Select(n => Of(scope, n)).OfType<Draft>());
+            drafts.AddRange(initializer.DescendantNodesAndSelf().Select(n => Of(scope, n)).OfType<ConstructionDraft>());
         }
 
         drafts.AddRange(Declared(scope, drafts));
 
-        SyntaxTree tree = scope.Test.SyntaxTree;
-        return [.. drafts
-            .OrderBy(d => d.Span.Start)
-            .ThenBy(d => d.Span.End)
-            .Select(d => new ConstructionFact
-            {
-                Type = d.Type,
-                Variable = d.Variable,
-                Via = d.Via,
-                Span = SyntaxText.SpanOf(tree, d.Span),
-            })];
+        return [.. drafts.OrderBy(d => d.Span.Start).ThenBy(d => d.Span.End)];
     }
 
     // §7.1, §7.2.
-    private static Draft? Of(MockScope scope, SyntaxNode node)
+    private static ConstructionDraft? Of(MockScope scope, SyntaxNode node)
     {
         switch (node)
         {
@@ -86,14 +76,14 @@ internal static class ConstructionExtractor
                         return null;
 
                     (string Name, HolderKey? Key)? variable = scope.VariableOf(creation);
-                    return new Draft(TypeText.Of(type), variable?.Name, variable?.Key, ConstructionVia.New, creation.Span);
+                    return new ConstructionDraft(TypeText.Of(type), variable?.Name, variable?.Key, ConstructionVia.New, creation.Span);
                 }
 
             case InvocationExpressionSyntax call when scope.File.FactoryOf(call) is { } factory:
                 {
                     scope.UsedRows.Add(factory.Row.Id);
                     (string Name, HolderKey? Key)? variable = scope.VariableOf(factory.Last);
-                    return new Draft(TypeText.Of(factory.Type), variable?.Name, variable?.Key, ConstructionVia.Factory, factory.Last.Span);
+                    return new ConstructionDraft(TypeText.Of(factory.Type), variable?.Name, variable?.Key, ConstructionVia.Factory, factory.Last.Span);
                 }
 
             default:
@@ -103,7 +93,7 @@ internal static class ConstructionExtractor
 
     // §7.3: a sut-named local, test parameter or used member with a declared type, unless a mock
     // or construction already holds it or its initializer traces to a mock.
-    private static IEnumerable<Draft> Declared(MockScope scope, List<Draft> constructions)
+    private static IEnumerable<ConstructionDraft> Declared(MockScope scope, List<ConstructionDraft> constructions)
     {
         HashSet<HolderKey> held = [.. constructions.Select(c => c.Key).OfType<HolderKey>()];
         List<(string Name, TypeSyntax? Type, ExpressionSyntax? Initializer, HolderKey Key, TextSpan Span)> candidates = [];
@@ -144,12 +134,34 @@ internal static class ConstructionExtractor
                 continue;
             }
 
-            yield return new Draft(TypeText.Of(type), name, key, ConstructionVia.Declared, span);
+            yield return new ConstructionDraft(TypeText.Of(type), name, key, ConstructionVia.Declared, span);
         }
     }
 
     private static bool IsDelegate(TypeSyntax type) =>
         TypeText.LastName(type)?.Identifier.ValueText is { } name && DelegateTypes.Contains(name);
+}
 
-    private sealed record Draft(string Type, string? Variable, HolderKey? Key, ConstructionVia Via, TextSpan Span);
+/// <summary>A construction as it is read, before it becomes a <see cref="ConstructionFact"/>.</summary>
+/// <param name="Type">The type text.</param>
+/// <param name="Variable">The variable that holds it, or null.</param>
+/// <param name="Key">Its holder; null when it has none, or the name isn't declared in this file.</param>
+/// <param name="Via">How it is constructed.</param>
+/// <param name="Span">The creation, factory call, declarator or parameter (§10).</param>
+internal sealed record ConstructionDraft(string Type, string? Variable, HolderKey? Key, ConstructionVia Via, TextSpan Span)
+{
+    /// <summary>Whether an acting call runs on it (§9.3).</summary>
+    public bool ActedOn { get; set; }
+
+    /// <summary>The fact.</summary>
+    /// <param name="tree">The test's tree.</param>
+    /// <returns>The fact.</returns>
+    public ConstructionFact ToFact(SyntaxTree tree) => new()
+    {
+        Type = Type,
+        Variable = Variable,
+        Via = Via,
+        ActedOn = ActedOn,
+        Span = SyntaxText.SpanOf(tree, Span),
+    };
 }

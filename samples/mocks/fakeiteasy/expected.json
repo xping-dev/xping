@@ -2,11 +2,25 @@
   "old": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 12,
             "column": 26,
@@ -24,15 +38,38 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 22,
+            "column": 9,
+            "endLine": 22,
+            "endColumn": 41
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FakeGateway",
           "variable": "gateway",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 20,
             "column": 23,
@@ -40,12 +77,42 @@
             "endColumn": 48
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FakeGateway",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ],
   "new": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        },
+        {
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 82
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -95,10 +162,30 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_OverTheRealCalculator",
+      "assertions": [
+        {
+          "span": {
+            "line": 26,
+            "column": 9,
+            "endLine": 26,
+            "endColumn": 96
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -162,6 +249,20 @@
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 50
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "fake"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "fake",
@@ -221,6 +322,19 @@
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+      "assertions": [
+        {
+          "span": {
+            "line": 47,
+            "column": 9,
+            "endLine": 47,
+            "endColumn": 65
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -247,7 +361,15 @@
             "endColumn": 63
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
     }
   ]
 }

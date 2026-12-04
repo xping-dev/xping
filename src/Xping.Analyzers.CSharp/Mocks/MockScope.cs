@@ -117,8 +117,26 @@ internal sealed class MockScope
     /// or null. Parentheses, casts, <c>!</c>, <c>await</c> and <c>.ConfigureAwait(…)</c> are looked through.
     /// </summary>
     /// <param name="expression">The expression.</param>
+    /// <param name="helper">
+    /// The followed helper the expression is written in (§3): its parameters are the call's
+    /// arguments, in the test; null for the test's own syntax.
+    /// </param>
     /// <returns>The mock and whether it is its wrapper, or null.</returns>
-    public MockRef? Resolve(ExpressionSyntax expression) => Resolve(expression, 0);
+    public MockRef? Resolve(ExpressionSyntax expression, FollowedHelper? helper = null) => Resolve(expression, 0, helper);
+
+    /// <summary>The setup chains read so far (§9.3 step 2 skips them), from their receiver to their last link.</summary>
+    public HashSet<TextSpan> SetupSpans { get; } = [];
+
+    /// <summary>The mock a holder holds, when it holds exactly one and is written only once (§8.2).</summary>
+    /// <param name="key">The holder.</param>
+    /// <returns>The mock and whether the holder is its wrapper, or null.</returns>
+    public MockRef? HeldMock(HolderKey key) => Held(key);
+
+    /// <summary>The same-file field declarator or property a simple name written at <paramref name="at"/> binds to (Spec 014 §5.2), or null.</summary>
+    /// <param name="at">Where the name is written, or the nearest node of the tree for a name that isn't in it.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The member.</returns>
+    public SyntaxNode? MemberAt(SyntaxNode at, string name) => Single(_file.Assertions.MembersInScope(at, name));
 
     /// <summary>
     /// The holder an expression's value goes into (§5.1, §7.4): the local it initializes, the
@@ -269,7 +287,7 @@ internal sealed class MockScope
         }
     }
 
-    private MockRef? Resolve(ExpressionSyntax expression, int depth)
+    private MockRef? Resolve(ExpressionSyntax expression, int depth, FollowedHelper? helper)
     {
         if (depth > MaxNames)
             return null;
@@ -277,7 +295,7 @@ internal sealed class MockScope
         switch (Unwrap(expression))
         {
             case IdentifierNameSyntax name:
-                return ResolveName(name, depth + 1);
+                return ResolveName(name, depth + 1, helper);
             case MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } access:
                 {
                     string identifier = access.Name.Identifier.ValueText;
@@ -288,32 +306,63 @@ internal sealed class MockScope
 
             // §8.2: `w.Object` / `w.FakedObject` of a wrapper is its handle.
             case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression, Name.Identifier.ValueText: "Object" or "FakedObject" } access:
-                return Resolve(access.Expression, depth) is { Wrapper: true } wrapper ? wrapper with { Wrapper = false } : null;
+                return Resolve(access.Expression, depth, helper) is { Wrapper: true } wrapper ? wrapper with { Wrapper = false } : null;
 
             // §8.2: `Mock.Get(h)` of a Moq handle is its wrapper.
             case InvocationExpressionSyntax { ArgumentList.Arguments: [{ } argument], Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Get" } access }
                 when _file.InPlay("moq") && _file.TypeName(access.Expression) == "Mock":
-                return Resolve(argument.Expression, depth) is { Wrapper: false, Mock.Library: "moq" } handle ? handle with { Wrapper = true } : null;
+                return Resolve(argument.Expression, depth, helper) is { Wrapper: false, Mock.Library: "moq" } handle ? handle with { Wrapper = true } : null;
             default:
                 return null;
         }
     }
 
-    // §2's lookup: a name the test declares is its local, whatever its kind; then the members.
-    private MockRef? ResolveName(IdentifierNameSyntax name, int depth)
+    // §2's lookup: a name the test declares is its local, whatever its kind; then the members. In a
+    // followed helper, its own names first: a parameter is the call's argument (Spec 013 §12.2), in
+    // the test, unless the helper writes it again.
+    private MockRef? ResolveName(IdentifierNameSyntax name, int depth, FollowedHelper? helper)
     {
         string identifier = name.Identifier.ValueText;
+        if (helper is not null)
+        {
+            if (!helper.Scope.Declares(identifier))
+                return Member(name) is { } helperMember ? Held(new HolderKey(null, helperMember)) : null;
+
+            if (IsParameter(helper.Method, identifier))
+            {
+                return !helper.Scope.IsWritten(identifier) && helper.Arguments.GetValueOrDefault(identifier) is { } argument
+                    ? Resolve(argument, depth, InHelper(helper, argument) ? helper : null)
+                    : null;
+            }
+
+            return helper.Scope.Unchanged(identifier) is { Initializer.Value: { } local } ? Resolve(local, depth, helper) : null;
+        }
+
         if (Locals.Declares(identifier))
         {
             HolderKey key = new(identifier, null);
             if (_holders.ContainsKey(key))
                 return Held(key);
 
-            return Locals.Unchanged(identifier) is { Initializer.Value: { } initializer } ? Resolve(initializer, depth) : null;
+            return Locals.Unchanged(identifier) is { Initializer.Value: { } initializer } ? Resolve(initializer, depth, null) : null;
         }
 
         return Member(name) is { } member ? Held(new HolderKey(null, member)) : null;
     }
+
+    /// <summary>Whether a method declares a parameter of this name.</summary>
+    /// <param name="method">The method.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>True when it does.</returns>
+    public static bool IsParameter(BaseMethodDeclarationSyntax method, string name) =>
+        method.ParameterList.Parameters.Any(p => p.Identifier.ValueText == name);
+
+    /// <summary>Whether a helper's argument is its parameter's default value, written in the helper, rather than the caller's syntax.</summary>
+    /// <param name="helper">The helper.</param>
+    /// <param name="argument">The argument.</param>
+    /// <returns>True when it is written in the helper.</returns>
+    public static bool InHelper(FollowedHelper helper, SyntaxNode argument) =>
+        argument.Ancestors().Contains(helper.Method);
 
     // A holder written more than once holds more than one value: §8.2 reads it as unknown.
     private MockRef? Held(HolderKey key) =>
@@ -459,8 +508,62 @@ internal sealed class MockDraft
     /// <summary>Whether §8.2 may trace a name to it: its holder is written only once.</summary>
     public required bool Traceable { get; init; }
 
-    /// <summary>Its setups, each with whether it configures a return (§8.2).</summary>
-    public List<(MockSetup Setup, bool ConfiguresReturn)> Setups { get; } = [];
+    /// <summary>Its setups (§6), with what §8.2 reads of each.</summary>
+    public List<SetupDraft> Setups { get; } = [];
+
+    /// <summary>
+    /// Whether §8.2 reads its setups as a partial mock's: it is partial, or it is a member or
+    /// parameter whose creation isn't seen, so its <c>CallBase</c> may be set where the analyzer doesn't look.
+    /// </summary>
+    public bool PartialForSetups => Partial || Creation is null;
+}
+
+/// <summary>A setup as §8.2 reads it.</summary>
+/// <param name="Setup">The fact.</param>
+/// <param name="ConfiguresReturn">Whether its row or a link has a <c>returns</c> index, <c>many</c> or <c>null</c>.</param>
+/// <param name="Order">Where it starts in the test's order (a followed helper's setup is at its call site).</param>
+/// <param name="Arguments">How many arguments the configured member is given; 0 for a property.</param>
+/// <param name="AnyArguments">Whether every argument is an "any" matcher, or the setup is a <c>…ForAnyArgs</c> or <c>WithAnyArguments</c> one.</param>
+internal sealed record SetupDraft(MockSetup Setup, bool ConfiguresReturn, SourceOrder Order, int Arguments, bool AnyArguments);
+
+/// <summary>
+/// A place in the test's source order (§8.2): its position in the test, and for syntax in a
+/// followed helper, the helper's call site and its position in the helper.
+/// </summary>
+/// <param name="Test">The position in the test (a helper's call site for syntax in the helper).</param>
+/// <param name="Helper">The position in the helper; 0 in the test.</param>
+internal readonly record struct SourceOrder(int Test, int Helper) : IComparable<SourceOrder>
+{
+    /// <summary>Before everything in the test: a member's initializer runs before the test does.</summary>
+    public static SourceOrder First { get; } = new(int.MinValue, 0);
+
+    /// <inheritdoc/>
+    public int CompareTo(SourceOrder other) =>
+        Test != other.Test ? Test.CompareTo(other.Test) : Helper.CompareTo(other.Helper);
+
+    /// <summary>Whether <paramref name="left"/> comes before <paramref name="right"/>.</summary>
+    /// <param name="left">A place.</param>
+    /// <param name="right">Another place.</param>
+    /// <returns>True when it does.</returns>
+    public static bool operator <(SourceOrder left, SourceOrder right) => left.CompareTo(right) < 0;
+
+    /// <summary>Whether <paramref name="left"/> comes after <paramref name="right"/>.</summary>
+    /// <param name="left">A place.</param>
+    /// <param name="right">Another place.</param>
+    /// <returns>True when it does.</returns>
+    public static bool operator >(SourceOrder left, SourceOrder right) => left.CompareTo(right) > 0;
+
+    /// <summary>Whether <paramref name="left"/> comes before or at <paramref name="right"/>.</summary>
+    /// <param name="left">A place.</param>
+    /// <param name="right">Another place.</param>
+    /// <returns>True when it does.</returns>
+    public static bool operator <=(SourceOrder left, SourceOrder right) => left.CompareTo(right) <= 0;
+
+    /// <summary>Whether <paramref name="left"/> comes after or at <paramref name="right"/>.</summary>
+    /// <param name="left">A place.</param>
+    /// <param name="right">Another place.</param>
+    /// <returns>True when it does.</returns>
+    public static bool operator >=(SourceOrder left, SourceOrder right) => left.CompareTo(right) >= 0;
 }
 
 /// <summary>A mock reached by the trace (§8.2): its wrapper or its handle.</summary>

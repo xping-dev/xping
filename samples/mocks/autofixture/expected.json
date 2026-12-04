@@ -2,11 +2,25 @@
   "old": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "Fixture",
           "variable": "fixture",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 12,
             "column": 23,
@@ -14,10 +28,31 @@
             "endColumn": 48
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "Fixture",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks",
+      "assertions": [
+        {
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "Fixture",
@@ -34,6 +69,7 @@
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 28,
             "column": 26,
@@ -51,12 +87,34 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ],
   "new": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "Fixture",
@@ -73,6 +131,7 @@
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "factory",
+          "actedOn": true,
           "span": {
             "line": 13,
             "column": 26,
@@ -102,10 +161,32 @@
             "endColumn": 78
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks",
+      "assertions": [
+        {
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "repository",
@@ -163,6 +244,7 @@
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 30,
             "column": 26,
@@ -180,7 +262,103 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnInlineFactoryCall_PassedToAHelper_IsActedOn",
+      "assertions": [
+        {
+          "span": {
+            "line": 48,
+            "column": 58,
+            "endLine": 48,
+            "endColumn": 110
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 38,
+            "column": 23,
+            "endLine": 38,
+            "endColumn": 36
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "via": "factory",
+          "actedOn": true,
+          "span": {
+            "line": 39,
+            "column": 19,
+            "endLine": 39,
+            "endColumn": 50
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnInlineCreation_PassedToAHelper_IsActedOn",
+      "assertions": [
+        {
+          "span": {
+            "line": 48,
+            "column": 58,
+            "endLine": 48,
+            "endColumn": 110
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 45,
+            "column": 19,
+            "endLine": 45,
+            "endColumn": 54
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ]
 }

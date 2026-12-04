@@ -53,6 +53,12 @@ public sealed record ConstructionFact
     /// <summary>How it is constructed.</summary>
     public required ConstructionVia Via { get; init; }
 
+    /// <summary>
+    /// Whether an acting call of the test runs on it (Spec 016 §9.3). Only analyzers that compute
+    /// acting calls write it; one only passed into another construction is a dependency.
+    /// </summary>
+    public bool ActedOn { get; init; }
+
     /// <summary>The construction.</summary>
     public required Span Span { get; init; }
 }

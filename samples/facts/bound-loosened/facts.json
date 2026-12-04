@@ -48,6 +48,7 @@
                 "type": "FeeCalculator",
                 "variable": "calculator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 26,
@@ -148,6 +149,7 @@
                 "type": "RiskRater",
                 "variable": "rater",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 21,
                   "column": 21,
@@ -248,6 +250,7 @@
                 "type": "FeeCalculator",
                 "variable": "calculator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 26,
@@ -348,6 +351,7 @@
                 "type": "RiskRater",
                 "variable": "rater",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 21,
                   "column": 21,

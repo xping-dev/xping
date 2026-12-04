@@ -41,6 +41,13 @@
                 "text": "Assert.Equal(0.19m, rate)"
               }
             ],
+            "classUnderTest": {
+              "type": "TaxTable",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
             "body": {
               "hash": "e6445c74bd98652d",
               "tokens": [

@@ -42,10 +42,6 @@ public sealed partial class FactsFixtureTests
     // (Spec 005 §8); analyzers report a line only.
     private static readonly string[] NotInFixtures = ["ChangeSetFacts.Diagnostics", "Diagnostic.Column"];
 
-    // TODO(spec): Spec 016 phase 2 adds catalog's ParameterTests with a `_sut` field (§11.2);
-    // drop this exemption then.
-    private static readonly string[] NoFixtureYet = ["ConstructionVia.Declared"];
-
     [Fact]
     public void TheFixturesUseEveryField()
     {
@@ -71,8 +67,7 @@ public sealed partial class FactsFixtureTests
             .. model.Where(t => t.IsEnum)
                 .SelectMany(t => Enum.GetValues(t).Cast<object>())
                 .Where(v => !values.Contains(v))
-                .Select(v => $"{v.GetType().Name}.{v}")
-                .Except(NoFixtureYet, StringComparer.Ordinal),
+                .Select(v => $"{v.GetType().Name}.{v}"),
         ];
         Assert.Empty(unusedValues);
     }

@@ -46,6 +46,7 @@
                 "type": "Cart",
                 "variable": "cart",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 20,
@@ -160,6 +161,7 @@
                 "type": "Cart",
                 "variable": "cart",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 20,

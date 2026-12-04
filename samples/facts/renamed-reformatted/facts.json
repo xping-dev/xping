@@ -45,6 +45,7 @@
                 "type": "InvoiceNumberGenerator",
                 "variable": "generator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 25,
@@ -149,6 +150,7 @@
                 "type": "InvoiceNumberGenerator",
                 "variable": "generator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 20,
                   "column": 25,
@@ -246,6 +248,7 @@
                 "type": "InvoiceNumberGenerator",
                 "variable": "gen",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 19,
@@ -361,6 +364,7 @@
                 "type": "InvoiceNumberGenerator",
                 "variable": "generator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 26,
                   "column": 25,

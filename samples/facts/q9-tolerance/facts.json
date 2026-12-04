@@ -52,6 +52,7 @@
                 "type": "CurrencyConverter",
                 "variable": "converter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 25,
@@ -161,6 +162,7 @@
                 "type": "CurrencyConverter",
                 "variable": "converter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 25,

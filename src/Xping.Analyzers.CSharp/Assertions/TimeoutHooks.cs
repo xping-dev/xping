@@ -3,6 +3,7 @@
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Xping.Core.Facts;
 
 namespace Xping.Analyzers.CSharp.Assertions;
 
@@ -67,3 +68,23 @@ internal sealed record AssertionHook(
     ExpressionSyntax? Constraint,
     FollowedHelper? Helper,
     AssertionScopes Scopes);
+
+/// <summary>
+/// One assertion as Spec 013 §16's internal hook hands it to Spec 016 (§8.1, §9.3): where it is
+/// written and, with a subject, the traced expression.
+/// </summary>
+/// <param name="Node">The syntax the assertion's span covers (Spec 013 §13).</param>
+/// <param name="Helper">The followed helper it is written in; null when it is in the test.</param>
+/// <param name="Scopes">Where its names are looked up.</param>
+/// <param name="Root">
+/// The subject's root after the swap, count folding, the condition's root and helper substitution;
+/// for a <c>throws</c> subject, the throwing code. Null without a subject. It may be detached from the
+/// tree (a substituted or normalized root): its names are looked up through <paramref name="Scopes"/>.
+/// </param>
+/// <param name="Aspect">The subject's aspect.</param>
+internal sealed record AssertionSource(
+    SyntaxNode Node,
+    FollowedHelper? Helper,
+    AssertionScopes Scopes,
+    ExpressionSyntax? Root,
+    SubjectAspect Aspect);
