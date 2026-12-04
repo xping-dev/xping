@@ -470,7 +470,7 @@ internal sealed class MockExtractor
                 case ReturnsKind.Index when row.ReturnsIndex is { } index && call.ArgumentList.Arguments.Count > index:
                     {
                         Configures = true;
-                        if (call.ArgumentList.Arguments.Count > index + 1)
+                        if (row.RestMany && call.ArgumentList.Arguments.Count > index + 1)
                         {
                             _many = true;
                             break;

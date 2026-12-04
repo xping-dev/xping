@@ -294,4 +294,45 @@ public sealed class MockExtractorTests
         Assert.Equal(["Fee", "Rate", "Tax"], mock.Setups.Select(s => s.Member));
         Assert.Equal([null, "fee", "_tax"], mock.Setups.Select(s => s.Returns?.Fingerprint));
     }
+
+    [Fact]
+    public void AMoqReturnsWithADelayStillReturnsItsValue()
+    {
+        MockFact mock = MockHarness.OneMock(MockHarness.XUnit(
+            """
+            var gateway = new Mock<IPaymentGateway>();
+            gateway.Setup(g => g.ChargeAsync(It.IsAny<decimal>())).ReturnsAsync(42.50m, TimeSpan.FromMilliseconds(10));
+            """));
+
+        Assert.Equal("42.5", Assert.Single(mock.Setups).Returns?.Fingerprint);
+    }
+
+    [Fact]
+    public void NSubstituteReturnsWithSeveralValuesIsMany()
+    {
+        MockFact mock = MockHarness.OneMock(MockHarness.XUnit(
+            """
+            var gateway = Substitute.For<IPaymentGateway>();
+            gateway.Charge(1m).Returns(1m, 2m);
+            """,
+            usings: "using NSubstitute;"));
+
+        MockSetup setup = Assert.Single(mock.Setups);
+        Assert.Null(setup.Returns);
+    }
+
+    [Fact]
+    public void CreateOnAMockRepositoryIsNothing()
+    {
+        ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(
+            """
+            var repo = new MockRepository(MockBehavior.Strict);
+            var calc = repo.Create<FeeCalculator>();
+            var gateway = repo.Create<Mock<IPaymentGateway>>();
+            """,
+            usings: "using AutoFixture;\nusing Moq;"));
+
+        Assert.Equal(["MockRepository"], extracted.Constructions.Select(c => c.Type));
+        Assert.Empty(extracted.Mocks);
+    }
 }

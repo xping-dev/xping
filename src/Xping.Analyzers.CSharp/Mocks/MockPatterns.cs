@@ -20,7 +20,7 @@ internal sealed class MockPatterns
     private static readonly HashSet<string> RowFields = new(StringComparer.Ordinal)
     {
         "id", "library", "kind", "form", "type", "member", "mocked", "handle", "makes", "partial", "partialWhen",
-        "predicate", "target", "returns", "callsBase", "needsLink", "until",
+        "predicate", "target", "returns", "restMany", "callsBase", "needsLink", "until",
     };
 
     private readonly Dictionary<string, MockLibrary> _libraries;
@@ -238,6 +238,7 @@ internal sealed class MockPatterns
             TargetReceiver = targetReceiver,
             Returns = returns,
             ReturnsIndex = returnsIndex,
+            RestMany = row.TryGetProperty("restMany", out JsonElement restMany) && restMany.GetBoolean(),
             CallsBase = row.TryGetProperty("callsBase", out JsonElement callsBase) && callsBase.GetBoolean(),
             NeedsLink = row.TryGetProperty("needsLink", out JsonElement needsLink) && needsLink.GetBoolean(),
             Until = Optional(row, "until"),
@@ -382,6 +383,12 @@ internal sealed record MockRow
 
     /// <summary>For <see cref="ReturnsKind.Index"/>: the argument.</summary>
     public int? ReturnsIndex { get; init; }
+
+    /// <summary>
+    /// For <see cref="ReturnsKind.Index"/>: arguments after the index are further values, so the
+    /// call configures many (NSubstitute's <c>Returns(a, b)</c>), not an option such as a delay.
+    /// </summary>
+    public bool RestMany { get; init; }
 
     /// <summary>The member runs the real code (§6.4).</summary>
     public bool CallsBase { get; init; }
