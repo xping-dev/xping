@@ -99,14 +99,14 @@ One Markdown file per rule, `src/Xping.Core/Rules/Guides/XP001.md`, embedded in 
 |---|---|
 | `## What it finds` | The signals, in the words of the rule's spec §1. |
 | `## Why it matters` | The weakening it catches, and the pre-spec §4 problem it answers when there is one. |
-| `## Examples` | One `###` per signal: the old and new code (a fenced block each, with a language), then the finding message as a quote. |
+| `## Examples` | One `###` per signal: the old and new code (a fenced block each, with a language), then the finding message as a quote. XP005 reads test results, not code: its blocks show the run and its history as `text`. |
 | `## Not flagged` | What looks similar but isn't reported, from the rule spec's rules of thumb (so precision is visible). |
 | `## How to fix` | What to do: restore the check, or keep the change and say why (suppression is generated, §4.2). |
 
 - Headings below level 2 are free inside a section. No level-1 heading: the page renders its own.
 - Links in a guide are absolute `https://docs.xping.io/` URLs: "Why it matters" and "How to fix" ship in SARIF `help.markdown`, where a relative link is dead.
 - XP003's guide lists every `FlakinessClaims.Keywords` entry, and XP005's names each verdict, each reason and `FlakyRateFloor` (Specs 030, 032). Tests check both (§10).
-- XP009's and XP010's guides are written from the breakdown entries of Specs 085 and 086; those specs update them when they are built.
+- XP009's and XP010's guides are written from Specs 085 and 086, which are not built yet; those specs update them when they are built.
 - Shipped on purpose: SARIF puts "Why it matters" and "How to fix" in `help.markdown`, which code scanning shows next to each alert with no network (§9). About 3 KB per rule.
 
 ```csharp
