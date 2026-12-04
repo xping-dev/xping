@@ -1,6 +1,6 @@
 # History
 
-Xping keeps test execution history in your own repository, on the history branch (default `xping-history`). It holds keys, numbers and failure signatures, never text a test or a machine produced. Contract: [`schema/history.schema.json`](../../schema/history.schema.json). Design: [Spec 006](../specs/foundations/006-history-format.md).
+Xping keeps test execution history in your own repository, on the history branch (default `xping-history`). It holds keys, numbers and failure signatures, never text a test or a machine produced. Contract: [`history.schema.json`](https://docs.xping.io/schema/history.schema.json). Design: [Spec 006](https://github.com/xping-dev/xping/blob/main/docs/specs/foundations/006-history-format.md).
 
 ## Layout
 
@@ -62,7 +62,7 @@ The list is fixed in code (`Xping.Core.Diagnostics.SecretScrubber`), the same li
 
 ## Size
 
-Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](../specs/foundations/006-history-format.md#121-measured)):
+Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](https://github.com/xping-dev/xping/blob/main/docs/specs/foundations/006-history-format.md#121-measured)):
 
 | What | Size |
 |---|---|
