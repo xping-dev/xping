@@ -71,7 +71,7 @@ internal sealed class ConstraintReader
             return null;
 
         List<(DraftFact, string)> facts = [.. part.Drafts.Select(d => (d, part.Id)), .. part.Extras];
-        return new ConstraintReading(facts, [.. _used.Distinct(StringComparer.Ordinal)]);
+        return new ConstraintReading(facts, [.. _used.Distinct(StringComparer.Ordinal)], part.Limits);
     }
 
     // `a & b` and `a | b` combine whole constraints; anything else is one chain.
@@ -83,10 +83,13 @@ internal sealed class ConstraintReader
             if (Expression(actual, binary.Left) is not { } left || Expression(actual, binary.Right) is not { } right)
                 return null;
             bool both = binary.IsKind(SyntaxKind.BitwiseAndExpression);
+
+            // Spec 014 §8.2: under `|` either side passing is enough, so neither is a limit.
             return new Part(
                 Combine(both, [.. left.Drafts, .. right.Drafts]),
                 left.Id + (both ? "&" : "|") + right.Id,
-                [.. left.Extras, .. right.Extras]);
+                [.. left.Extras, .. right.Extras],
+                both ? left.Limits.Concat(right.Limits) : ElapsedLimits.None);
         }
 
         if (Flatten(e) is not [{ } start, _, ..] links || !IsStart(start))
@@ -98,7 +101,7 @@ internal sealed class ConstraintReader
     {
         // Has.Property("P").…: the property's assertion has no subject.
         if (start == "Has" && links[0] is { Name: "Property", Arguments.Arguments.Count: 1 })
-            return Extra("Has.Property", links.GetRange(1, links.Count - 1)) is { } only ? new Part([], string.Empty, [only]) : null;
+            return Extra("Has.Property", links.GetRange(1, links.Count - 1)) is { } only ? new Part([], string.Empty, [only], ElapsedLimits.None) : null;
 
         // .With.Message…, .With.Property(…)…: everything after With is about that, not actual.
         int with = links.FindIndex(l => l is { Name: With, Arguments: null });
@@ -132,6 +135,7 @@ internal sealed class ConstraintReader
     private Part? Sequence(ExpressionSyntax? actual, string? start, List<Link> links)
     {
         List<DraftFact> merged = [];
+        ElapsedLimits limits = ElapsedLimits.None;
         List<string> id = [];
         int groups = 0;
         bool first = true;
@@ -147,6 +151,7 @@ internal sealed class ConstraintReader
                     id.Add(firstInGroup ? Or : And);
                 id.AddRange(term.Id);
                 all.AddRange(term.Drafts);
+                limits = limits.Concat(term.Limits);
                 first = false;
                 firstInGroup = false;
             }
@@ -156,7 +161,9 @@ internal sealed class ConstraintReader
         }
 
         List<DraftFact> drafts = groups > 1 ? Combine(both: false, merged) : merged;
-        return new Part(drafts, string.Join('.', id), []);
+
+        // Spec 014 §8.2: under .Or no part is a limit.
+        return new Part(drafts, string.Join('.', id), [], groups > 1 ? ElapsedLimits.None : limits);
     }
 
     // One constraint between .And/.Or links: an optional start, Not anywhere, the Has.Count prefix,
@@ -182,6 +189,7 @@ internal sealed class ConstraintReader
         List<Link> rest = path.GetRange(length, path.Count - length);
 
         List<DraftFact> drafts;
+        ElapsedLimits limits = ElapsedLimits.None;
         if (ElementPrefixes.Contains(row.Member))
         {
             // Has.Some.EqualTo(3): the inner constraint must be read, and its Not counts, but the
@@ -207,12 +215,15 @@ internal sealed class ConstraintReader
             ExpressionSyntax condition = SyntaxText.Strip(actual) is LambdaExpressionSyntax { ExpressionBody: { } body } ? body : actual;
             bool falseForm = row.Member.EndsWith("False", StringComparison.Ordinal);
             drafts = new ConditionReader(_scopes).Read(_scopes.Substitute(condition), falseForm ^ negated);
+            limits = new ElapsedLimits([], ConditionReader.Comparisons(condition, falseForm ^ negated));
             negated = false;
         }
         else
         {
             bool throws = row.Aspect == SubjectAspect.Throws;
             drafts = [RowDrafts.Of(match, _scopes, throws ? null : actual, throws ? actual : null, aspect ?? row.Aspect)];
+            if (actual is not null && aspect is null && UpperBound(row, match, negated) is { } bound)
+                limits = new ElapsedLimits([new ElapsedBound(actual, bound)], []);
         }
 
         if (Modifiers(rest) is not { } modifiers)
@@ -240,7 +251,18 @@ internal sealed class ConstraintReader
         // The ID is the path as written, without the parts that don't change the level.
         List<string> id = start is null ? [] : [start];
         id.AddRange(links.Where(l => !_dropped.Contains(l)).Select(l => l.Name));
-        return new TermReading(drafts, id, negated);
+        return new TermReading(drafts, id, negated, limits);
+    }
+
+    // Spec 014 §8.2: the upper-bound argument, none under Not, except that Is.Not.GreaterThan(n),
+    // Is.Not.GreaterThanOrEqualTo(n) and Is.Not.AtLeast(n) say the value is at most n.
+    private static ExpressionSyntax? UpperBound(AssertionRow row, RowMatch match, bool negated)
+    {
+        if (!negated)
+            return match.Argument(ParameterRoleKind.UpperBound);
+        return row.Member is "Is.GreaterThan" or "Is.GreaterThanOrEqualTo" or "Is.AtLeast"
+            ? match.Argument(ParameterRoleKind.LowerBound)
+            : null;
     }
 
     // The longest path from one of the starts that the sub-table has.
@@ -388,12 +410,13 @@ internal sealed class ConstraintReader
         public string Name => Syntax.Identifier.ValueText;
     }
 
-    private sealed record TermReading(List<DraftFact> Drafts, List<string> Id, bool Negated);
+    private sealed record TermReading(List<DraftFact> Drafts, List<string> Id, bool Negated, ElapsedLimits Limits);
 
-    private sealed record Part(List<DraftFact> Drafts, string Id, List<(DraftFact Draft, string Id)> Extras);
+    private sealed record Part(List<DraftFact> Drafts, string Id, List<(DraftFact Draft, string Id)> Extras, ElapsedLimits Limits);
 }
 
 /// <summary>What an NUnit constraint reads as.</summary>
 /// <param name="Facts">Each fact with its path ID (<c>Is.EqualTo.Within</c>), before the library and owner.</param>
 /// <param name="UsedRows">The matcher IDs of the sub-table rows it used.</param>
-internal sealed record ConstraintReading(IReadOnlyList<(DraftFact Draft, string Id)> Facts, IReadOnlyList<string> UsedRows);
+/// <param name="Limits">The upper bounds on <c>actual</c> that Spec 014 §8.2 reads.</param>
+internal sealed record ConstraintReading(IReadOnlyList<(DraftFact Draft, string Id)> Facts, IReadOnlyList<string> UsedRows, ElapsedLimits Limits);

@@ -1,0 +1,272 @@
+{
+  "old": [
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMilliseconds",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 65
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(500))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterWithAPollingInterval",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 69
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(500, 50))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInSeconds",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 71
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(1).Seconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMinutes",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 69
+          },
+          "text": "Assert.That(() =\u003E queue.IsDrained, Is.True.After(1).Minutes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMilliSecondsPolledEvery",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 105
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(500).MilliSeconds.PollEvery(50).MilliSeconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.FluentPollingTests.NotThrowAfter",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 74
+          },
+          "text": "act.Should().NotThrowAfter(500.Milliseconds(), 50.Milliseconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.FluentPollingTests.NotThrowAfterAsync",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 63,
+            "column": 15,
+            "endLine": 63,
+            "endColumn": 109
+          },
+          "text": "act.Should().NotThrowAfterAsync(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(50))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMilliseconds",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 66
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(5000))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterWithAPollingInterval",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 23,
+            "endColumn": 70
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(5000, 50))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInSeconds",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 72
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(10).Seconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMinutes",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 300000
+          },
+          "span": {
+            "line": 37,
+            "column": 9,
+            "endLine": 37,
+            "endColumn": 69
+          },
+          "text": "Assert.That(() =\u003E queue.IsDrained, Is.True.After(5).Minutes)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.PollingTests.AfterInMilliSecondsPolledEvery",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 106
+          },
+          "text": "Assert.That(() =\u003E queue.Count, Is.EqualTo(0).After(5000).MilliSeconds.PollEvery(50).MilliSeconds)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.FluentPollingTests.NotThrowAfter",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 67
+          },
+          "text": "act.Should().NotThrowAfter(5.Seconds(), 50.Milliseconds())"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.FluentPollingTests.NotThrowAfterAsync",
+      "timeouts": [
+        {
+          "source": "polling",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 63,
+            "column": 15,
+            "endLine": 63,
+            "endColumn": 102
+          },
+          "text": "act.Should().NotThrowAfterAsync(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50))"
+        }
+      ]
+    }
+  ]
+}

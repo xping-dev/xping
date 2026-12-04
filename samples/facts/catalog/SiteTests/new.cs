@@ -75,4 +75,14 @@ public class SiteTests
     {
         Assert.Equal(10.00m, catalog.BasePrice);
     }
+
+    [Fact]
+    public void Search_IsFast()
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        Catalog.Load().Search("apple");
+
+        Assert.True(stopwatch.ElapsedMilliseconds < 250);
+    }
 }

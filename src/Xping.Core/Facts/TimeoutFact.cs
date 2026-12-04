@@ -6,11 +6,21 @@ namespace Xping.Core.Facts;
 /// <summary>A time limit the test sets (Spec 003 §3.6).</summary>
 public sealed record TimeoutFact
 {
-    /// <summary>Where the limit comes from, an open set (<c>frameworkAttribute</c>, <c>cancellationToken</c>, …).</summary>
+    /// <summary>
+    /// Where the limit comes from, an open set: <c>frameworkAttribute</c>, <c>cancellationToken</c>,
+    /// <c>waitAsync</c>, <c>wait</c>, <c>delayRace</c>, <c>elapsedAssertion</c>, <c>polling</c> (Spec 014).
+    /// </summary>
     public required string Source { get; init; }
 
     /// <summary>The limit.</summary>
     public required TimeoutValue Value { get; init; }
+
+    /// <summary>
+    /// For an <c>elapsedAssertion</c> read from an assertion's upper bound: the elapsed operand's
+    /// root, normalized as an assertion's <c>subject.root</c>, so XP001 can leave that bound to
+    /// XP002 (Spec 014 §8.4). Null otherwise.
+    /// </summary>
+    public string? Subject { get; init; }
 
     /// <summary>Where it is set.</summary>
     public required Span Span { get; init; }

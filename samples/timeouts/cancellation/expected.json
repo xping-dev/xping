@@ -1,0 +1,331 @@
+{
+  "old": [
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithANamedDelay",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 14,
+            "column": 25,
+            "endLine": 14,
+            "endColumn": 76
+          },
+          "text": "new CancellationTokenSource(millisecondsDelay: 250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithTheLongestDelay",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 21,
+            "column": 25,
+            "endLine": 21,
+            "endColumn": 74
+          },
+          "text": "new CancellationTokenSource(TestTimeout.Infinite)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinMilliseconds",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 28,
+            "column": 25,
+            "endLine": 28,
+            "endColumn": 57
+          },
+          "text": "new CancellationTokenSource(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinATimeSpan",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 35,
+            "column": 25,
+            "endLine": 35,
+            "endColumn": 101
+          },
+          "text": "new System.Threading.CancellationTokenSource(TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsOnAFakeClock",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 43,
+            "column": 25,
+            "endLine": 43,
+            "endColumn": 91
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250), clock)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithATargetTypedSource",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 50,
+            "column": 45,
+            "endLine": 50,
+            "endColumn": 53
+          },
+          "text": "new(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinALaterLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 58,
+            "column": 13,
+            "endLine": 58,
+            "endColumn": 29
+          },
+          "text": "CancelAfter(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithALimitThatIsRemoved",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 65,
+            "column": 25,
+            "endLine": 65,
+            "endColumn": 57
+          },
+          "text": "new CancellationTokenSource(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithALinkedSource",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 74,
+            "column": 16,
+            "endLine": 74,
+            "endColumn": 52
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithANamedDelay",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 14,
+            "column": 25,
+            "endLine": 14,
+            "endColumn": 84
+          },
+          "text": "new CancellationTokenSource(delay: TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithTheLongestDelay",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 21,
+            "column": 25,
+            "endLine": 21,
+            "endColumn": 74
+          },
+          "text": "new CancellationTokenSource(TestTimeout.Infinite)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinMilliseconds",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 28,
+            "column": 25,
+            "endLine": 28,
+            "endColumn": 58
+          },
+          "text": "new CancellationTokenSource(2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinATimeSpan",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 35,
+            "column": 25,
+            "endLine": 35,
+            "endColumn": 94
+          },
+          "text": "new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsOnAFakeClock",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 43,
+            "column": 25,
+            "endLine": 43,
+            "endColumn": 84
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromSeconds(2), clock)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithATargetTypedSource",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 50,
+            "column": 45,
+            "endLine": 50,
+            "endColumn": 54
+          },
+          "text": "new(2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithinALaterLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 58,
+            "column": 13,
+            "endLine": 58,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(-1)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithALimitThatIsRemoved"
+    },
+    {
+      "name": "Acme.Sync.Tests.SyncTests.SyncsWithALinkedSource",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 74,
+            "column": 16,
+            "endLine": 74,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(10))"
+        }
+      ]
+    }
+  ]
+}

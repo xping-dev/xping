@@ -1,6 +1,6 @@
 ---
 spec: "014"
-status: ready
+status: done
 depends_on: ["003", "009", "012", "013"]
 ---
 
@@ -225,12 +225,12 @@ An expression is **elapsed** when its normalized text (Spec 013 §2) has one of 
 | Form | Unit of a number compared with it |
 |---|---|
 | `<x>.Elapsed`, `Stopwatch.GetElapsedTime(…)`, `<x>.ExecutionTime()`, `<x>.ExecutionTimeOf(…)` (FluentAssertions) | none: compared with a duration |
-| `<x>.ElapsedMilliseconds`, `<x>.Elapsed.TotalMilliseconds` | ms |
-| `<x>.Elapsed.TotalSeconds`, `TotalMinutes`, `TotalHours`, `TotalDays`, `TotalMicroseconds`, `<x>.Elapsed.Ticks` | that unit, converted to ms |
+| `<x>.ElapsedMilliseconds`, `<d>.TotalMilliseconds` | ms |
+| `<d>.TotalSeconds`, `TotalMinutes`, `TotalHours`, `TotalDays`, `TotalMicroseconds`, `<d>.Ticks` | that unit, converted to ms |
 | `<x>.ElapsedTicks` | Stopwatch ticks: no fixed unit, always `unresolved` |
 | a local whose initializer is one of the above and that is never written again | as its initializer |
 
-`<x>.Elapsed` matches any object, not only a `Stopwatch`: matching is by name, and a property named `Elapsed` is a duration in practice.
+`<d>` is any form of the first row (`sw.Elapsed.TotalSeconds`, `Stopwatch.GetElapsedTime(start).TotalMilliseconds`). `<x>.Elapsed` matches any object, not only a `Stopwatch`: matching is by name, and a property named `Elapsed` is a duration in practice.
 
 ### 8.2 Upper bounds
 
@@ -275,7 +275,9 @@ NUnit's row applies to `nunit` tests only. `pollingInterval` and `PollEvery` are
 
 ## 10. Helpers
 
-Same-file helpers are found and followed exactly as Spec 013 §12.1–§12.2 says: one level, once per call site, the call's arguments substituted into the helper's syntax before §5 folds. Two differences: for this spec a helper counts as holding something (Spec 013 §12.1) when it holds a timeout pattern too (a parameter of the shared resolver; Spec 013's own `helperCalls` keep its assertion-only test), and a parameter that can't be mapped (Spec 013 §12.2) makes a limit that mentions it `unresolved`, not absent: the pattern matched, only the value is unknown. So `RunWithin(TimeSpan.FromMilliseconds(250), …)` around `new CancellationTokenSource(limit)` gives a declared 250, and raising the argument at the call site reads as a raised timeout. A helper's facts keep their spans in the helper.
+Same-file helpers are found and followed exactly as Spec 013 §12.1–§12.2 says: one level, once per call site, the call's arguments substituted into the helper's syntax before §5 folds. Two differences: for this spec a helper counts as holding something (Spec 013 §12.1) when it holds a timeout pattern too, and a parameter that can't be mapped (Spec 013 §12.2) makes a limit that mentions it `unresolved`, not absent: the pattern matched, only the value is unknown.
+
+As built: Spec 013's extractor follows every same-file helper a test calls directly with one candidate, whatever it holds; "holds something" only decides its `helperCalls` for deeper and overloaded calls, which this spec doesn't follow. So the shared resolver needs no parameter: this spec reads the helpers Spec 013 followed (the hook hands them over with each parameter's argument), and Spec 013's `helperCalls` keep their assertion-only test. Substitution happens at fold time: a helper parameter folds as its argument, in the caller's scope (a default value in the helper's class), unless the helper writes it again (§5.2: assigned, incremented, passed by `ref` or `out`), which makes it `unresolved`, so names stay attached to the tree and a caller's field is still found. So `RunWithin(TimeSpan.FromMilliseconds(250), …)` around `new CancellationTokenSource(limit)` gives a declared 250, and raising the argument at the call site reads as a raised timeout. A helper's facts keep their spans in the helper.
 
 A helper this spec doesn't follow (deeper, overloaded, in another file) gives nothing; Spec 003 has no "timeout may be elsewhere" signal. §16 lists the risk.
 
@@ -318,7 +320,7 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 
 ### 12.2 Spec 003's facts (`samples/facts/`)
 
-Golden output for the field this spec owns: for every C# fixture side, the analyzer's `timeouts` equal the fixture's. The hand-written timeouts (`problem1-timeout`: a declared 250 → 2000 `cancellationToken`; `catalog`: an xUnit `Timeout = Timeout.Infinite` and an unresolved `WaitAsync(Settings.ImportTimeout)`) already match this spec: no correction.
+Golden output for the field this spec owns: for every C# fixture side, the analyzer's `timeouts` equal the fixture's. The hand-written timeouts (`problem1-timeout`: a declared 250 → 2000 `cancellationToken`; `catalog`: an xUnit `Timeout = Timeout.Infinite` and an unresolved `WaitAsync(Settings.ImportTimeout)`) already match this spec: no correction. Phase 2 adds one test to `catalog`'s `SiteTests` (`Search_IsFast`, `Assert.True(stopwatch.ElapsedMilliseconds < 250)`), so a fixture holds a `timeout.subject`: an `elapsedAssertion` with the same span and root as the assertion's (§8.4).
 
 ## 13. Tests (`Xping.Analyzers.CSharp.Tests`)
 
@@ -353,6 +355,8 @@ Golden output for the field this spec owns: for every C# fixture side, the analy
 | `Xping.Core/Facts/TimeoutFact.cs`, `FactsJson` | Optional `Subject` (§8.2), written after `value`; the `Source` doc lists `wait` and `polling` (§17). |
 | `samples/timeouts/`, `samples/README.md` | §12.1. |
 | `tests/Xping.Analyzers.CSharp.Tests` | §13. |
+
+As built in phase 2: the hook is `Assertions/TimeoutHooks.cs`. Spec 013's `ExtractedAssertions` carries the helpers it followed (`FollowedHelper`: helper, call site, locals, each parameter's argument) and one `AssertionHook` per recognized assertion with an upper bound, a condition comparison or an NUnit constraint (its span node, bounds, comparisons, constraint, helper and scopes). `TimeoutExtractor.Extract` takes them; `FoldScope` maps a helper's parameters to its call's arguments for §5; `ElapsedReader` holds §8.1 and §9's `.After(n)` links. §8.3's rows and FluentAssertions' polling rows are in `timeouts.json` with sources `elapsedAssertion` and `polling`; a row with either source takes the whole call as its span (§11). §8.5 waits for Spec 085 phase 1 (`TODO(spec)` in `TimeoutExtractor`): `ExpectedValue.Resolved` doesn't exist yet, so its tests (§13) aren't built.
 
 No new package. No new diagnostic: an unresolved value is a fact, and a broken table is a bug. No config key (Spec 005 §6.7). Spec 003's model gains one optional field (`timeout.subject`); `source` is an open set. Neither bumps `factsVersion` (Spec 003 §5).
 

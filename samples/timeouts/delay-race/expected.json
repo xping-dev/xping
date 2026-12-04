@@ -1,0 +1,163 @@
+{
+  "old": [
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayArgument",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 14,
+            "column": 47,
+            "endLine": 14,
+            "endColumn": 62
+          },
+          "text": "Task.Delay(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayInAnArray",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 22,
+            "column": 55,
+            "endLine": 22,
+            "endColumn": 97
+          },
+          "text": "Task.Delay(TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayInACollection",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 30,
+            "column": 48,
+            "endLine": 30,
+            "endColumn": 63
+          },
+          "text": "Task.Delay(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayLocal",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 39,
+            "column": 23,
+            "endLine": 39,
+            "endColumn": 49
+          },
+          "text": "Task.Delay(250, cts.Token)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.PausesBeforeRefreshing"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayArgument",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 14,
+            "column": 47,
+            "endLine": 14,
+            "endColumn": 63
+          },
+          "text": "Task.Delay(2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayInAnArray",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 22,
+            "column": 55,
+            "endLine": 22,
+            "endColumn": 90
+          },
+          "text": "Task.Delay(TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayInACollection",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 30,
+            "column": 48,
+            "endLine": 30,
+            "endColumn": 76
+          },
+          "text": "Task.Delay(Timeout.Infinite)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.RacesADelayLocal",
+      "timeouts": [
+        {
+          "source": "delayRace",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 39,
+            "column": 23,
+            "endLine": 39,
+            "endColumn": 50
+          },
+          "text": "Task.Delay(2000, cts.Token)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Feeds.Tests.FeedRaceTests.PausesBeforeRefreshing"
+    }
+  ]
+}

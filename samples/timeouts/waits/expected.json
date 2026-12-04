@@ -1,0 +1,486 @@
+{
+  "old": [
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithTokensOnly"
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsForNoTimeAtAll",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 27,
+            "column": 25,
+            "endLine": 27,
+            "endColumn": 35
+          },
+          "text": "WaitOne(0)"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 28,
+            "column": 20,
+            "endLine": 28,
+            "endColumn": 44
+          },
+          "text": "WaitAsync(TimeSpan.Zero)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithAnUnknownLimit",
+      "timeouts": [
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 35,
+            "column": 23,
+            "endLine": 35,
+            "endColumn": 58
+          },
+          "text": "WaitAsync(AuthToken.RefreshTimeout)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsAsyncWithALimit",
+      "timeouts": [
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 44,
+            "column": 20,
+            "endLine": 44,
+            "endColumn": 61
+          },
+          "text": "WaitAsync(TimeSpan.FromMilliseconds(250))"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 45,
+            "column": 20,
+            "endLine": 45,
+            "endColumn": 45
+          },
+          "text": "WaitAsync(500, cts.Token)"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 46,
+            "column": 20,
+            "endLine": 46,
+            "endColumn": 75
+          },
+          "text": "WaitAsync(TimeSpan.FromSeconds(1), TimeProvider.System)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithDeclaredArguments",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 56,
+            "column": 14,
+            "endLine": 56,
+            "endColumn": 25
+          },
+          "text": "Wait(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsBlocking",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 65,
+            "column": 26,
+            "endLine": 65,
+            "endColumn": 35
+          },
+          "text": "Wait(250)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 66,
+            "column": 26,
+            "endLine": 66,
+            "endColumn": 101
+          },
+          "text": "Wait(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 67,
+            "column": 25,
+            "endLine": 67,
+            "endColumn": 38
+          },
+          "text": "WaitOne(1000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 68,
+            "column": 25,
+            "endLine": 68,
+            "endColumn": 45
+          },
+          "text": "WaitOne(1000, false)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsForMany",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 78,
+            "column": 21,
+            "endLine": 78,
+            "endColumn": 46
+          },
+          "text": "Task.WaitAll(tasks, 1000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 80,
+            "column": 29,
+            "endLine": 80,
+            "endColumn": 73
+          },
+          "text": "Task.WaitAny(tasks, TimeSpan.FromSeconds(1))"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 81,
+            "column": 21,
+            "endLine": 81,
+            "endColumn": 54
+          },
+          "text": "WaitHandle.WaitAll(handles, 1000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 82,
+            "column": 49,
+            "endLine": 82,
+            "endColumn": 88
+          },
+          "text": "WaitHandle.WaitAny(handles, 500, false)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithTokensOnly"
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsForNoTimeAtAll",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 27,
+            "column": 25,
+            "endLine": 27,
+            "endColumn": 38
+          },
+          "text": "WaitOne(1000)"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 28,
+            "column": 20,
+            "endLine": 28,
+            "endColumn": 54
+          },
+          "text": "WaitAsync(TimeSpan.FromSeconds(1))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithAnUnknownLimit",
+      "timeouts": [
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 35,
+            "column": 23,
+            "endLine": 35,
+            "endColumn": 58
+          },
+          "text": "WaitAsync(AuthToken.RefreshTimeout)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsAsyncWithALimit",
+      "timeouts": [
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 44,
+            "column": 20,
+            "endLine": 44,
+            "endColumn": 54
+          },
+          "text": "WaitAsync(TimeSpan.FromSeconds(5))"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 45,
+            "column": 20,
+            "endLine": 45,
+            "endColumn": 58
+          },
+          "text": "WaitAsync(Timeout.Infinite, cts.Token)"
+        },
+        {
+          "source": "waitAsync",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 46,
+            "column": 20,
+            "endLine": 46,
+            "endColumn": 76
+          },
+          "text": "WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsWithDeclaredArguments",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 56,
+            "column": 14,
+            "endLine": 56,
+            "endColumn": 25
+          },
+          "text": "Wait(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsBlocking",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 65,
+            "column": 26,
+            "endLine": 65,
+            "endColumn": 36
+          },
+          "text": "Wait(2000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 66,
+            "column": 26,
+            "endLine": 66,
+            "endColumn": 95
+          },
+          "text": "Wait(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 67,
+            "column": 25,
+            "endLine": 67,
+            "endColumn": 39
+          },
+          "text": "WaitOne(10000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 68,
+            "column": 25,
+            "endLine": 68,
+            "endColumn": 46
+          },
+          "text": "WaitOne(10000, false)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Queue.Tests.QueueWaitTests.WaitsForMany",
+      "timeouts": [
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 78,
+            "column": 21,
+            "endLine": 78,
+            "endColumn": 47
+          },
+          "text": "Task.WaitAll(tasks, 10000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 80,
+            "column": 29,
+            "endLine": 80,
+            "endColumn": 74
+          },
+          "text": "Task.WaitAny(tasks, TimeSpan.FromSeconds(10))"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 81,
+            "column": 21,
+            "endLine": 81,
+            "endColumn": 55
+          },
+          "text": "WaitHandle.WaitAll(handles, 10000)"
+        },
+        {
+          "source": "wait",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 82,
+            "column": 49,
+            "endLine": 82,
+            "endColumn": 89
+          },
+          "text": "WaitHandle.WaitAny(handles, 5000, false)"
+        }
+      ]
+    }
+  ]
+}

@@ -140,6 +140,84 @@ internal sealed class AssertionFile
         }
     }
 
+    /// <summary>
+    /// The same-file members a simple name at <paramref name="at"/> may bind to (Spec 014 §5.2),
+    /// nearest first: those of the first enclosing class, with its partial parts and same-file
+    /// bases, that declares any member of that name. Fields are given as their declarators.
+    /// </summary>
+    /// <param name="at">Where the name is written.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The candidates of the nearest step; empty when none.</returns>
+    public IReadOnlyList<SyntaxNode> MembersInScope(SyntaxNode at, string name)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        ArgumentNullException.ThrowIfNull(name);
+
+        HashSet<TypeDeclarationSyntax> seen = [];
+        foreach (TypeDeclarationSyntax type in at.Ancestors().OfType<TypeDeclarationSyntax>())
+        {
+            List<SyntaxNode> found = [];
+            foreach (TypeDeclarationSyntax part in PartsWithBases(type))
+            {
+                if (seen.Add(part))
+                    found.AddRange(MembersOf(part, name));
+            }
+
+            if (found.Count > 0)
+                return found;
+        }
+
+        return [];
+    }
+
+    /// <summary>The members of that name of every type with type name <paramref name="typeName"/> declared in this tree (Spec 014 §5.2's <c>T.N</c>).</summary>
+    /// <param name="typeName">The type name.</param>
+    /// <param name="name">The member name.</param>
+    /// <returns>The candidates; empty when none.</returns>
+    public IReadOnlyList<SyntaxNode> MembersOfType(string typeName, string name)
+    {
+        ArgumentNullException.ThrowIfNull(typeName);
+        ArgumentNullException.ThrowIfNull(name);
+        return _typesByName.TryGetValue(typeName, out List<TypeDeclarationSyntax>? types)
+            ? [.. types.SelectMany(t => MembersOf(t, name))]
+            : [];
+    }
+
+    /// <summary>Whether a type with this type name is declared in this tree.</summary>
+    /// <param name="typeName">The type name.</param>
+    /// <returns>True when one is.</returns>
+    public bool DeclaresType(string typeName) => _typesByName.ContainsKey(typeName);
+
+    private IEnumerable<TypeDeclarationSyntax> PartsWithBases(TypeDeclarationSyntax type) =>
+        _classAt.TryGetValue(type.Identifier.SpanStart, out ClassModel? model)
+            ? _resolver.PartsWithBases(model).Select(p => _typeAt.GetValueOrDefault(p.Position)).OfType<TypeDeclarationSyntax>()
+            : [type];
+
+    private static IEnumerable<SyntaxNode> MembersOf(TypeDeclarationSyntax type, string name)
+    {
+        foreach (MemberDeclarationSyntax member in type.Members)
+        {
+            switch (member)
+            {
+                case BaseFieldDeclarationSyntax field:
+                    foreach (VariableDeclaratorSyntax declarator in field.Declaration.Variables)
+                    {
+                        if (declarator.Identifier.ValueText == name)
+                            yield return declarator;
+                    }
+
+                    break;
+                case PropertyDeclarationSyntax property when property.Identifier.ValueText == name:
+                case MethodDeclarationSyntax method when method.Identifier.ValueText == name:
+                case EventDeclarationSyntax @event when @event.Identifier.ValueText == name:
+                case BaseTypeDeclarationSyntax nested when nested.Identifier.ValueText == name:
+                case DelegateDeclarationSyntax @delegate when @delegate.Identifier.ValueText == name:
+                    yield return member;
+                    break;
+            }
+        }
+    }
+
     private List<MethodDeclarationSyntax> Own(SyntaxNode call, string name)
     {
         List<MethodDeclarationSyntax> found = [];

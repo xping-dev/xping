@@ -1,0 +1,588 @@
+{
+  "old": [
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 11,
+            "column": 11,
+            "endLine": 11,
+            "endColumn": 24
+          },
+          "text": "Timeout = 250"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.TotalsEachLine",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 14,
+            "column": 13,
+            "endLine": 14,
+            "endColumn": 26
+          },
+          "text": "Timeout = 500"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 18,
+            "column": 11,
+            "endLine": 18,
+            "endColumn": 25
+          },
+          "text": "Timeout = 1000"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 21,
+            "column": 11,
+            "endLine": 21,
+            "endColumn": 25
+          },
+          "text": "Timeout = 1000"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Taxes",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 24,
+            "column": 11,
+            "endLine": 24,
+            "endColumn": 24
+          },
+          "text": "Timeout = 250"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 32,
+            "column": 6,
+            "endLine": 32,
+            "endColumn": 18
+          },
+          "text": "Timeout(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Refunds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 15
+          },
+          "text": "Timeout(5000)"
+        },
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 36,
+            "column": 6,
+            "endLine": 36,
+            "endColumn": 22
+          },
+          "text": "CancelAfter(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 15
+          },
+          "text": "Timeout(5000)"
+        },
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 100
+          },
+          "span": {
+            "line": 40,
+            "column": 6,
+            "endLine": 40,
+            "endColumn": 18
+          },
+          "text": "MaxTime(100)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 15
+          },
+          "text": "Timeout(5000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 51,
+            "column": 6,
+            "endLine": 51,
+            "endColumn": 18
+          },
+          "text": "Timeout(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Refunds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 55,
+            "column": 6,
+            "endLine": 55,
+            "endColumn": 50
+          },
+          "text": "Timeout(250, CooperativeCancellation = true)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 59,
+            "column": 6,
+            "endLine": 59,
+            "endColumn": 18
+          },
+          "text": "Timeout(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 63,
+            "column": 6,
+            "endLine": 63,
+            "endColumn": 18
+          },
+          "text": "Timeout(250)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Taxes",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 67,
+            "column": 6,
+            "endLine": 67,
+            "endColumn": 18
+          },
+          "text": "Timeout(250)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 11,
+            "column": 11,
+            "endLine": 11,
+            "endColumn": 25
+          },
+          "text": "Timeout = 2000"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.TotalsEachLine",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 14,
+            "column": 13,
+            "endLine": 14,
+            "endColumn": 27
+          },
+          "text": "Timeout = 5000"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 18,
+            "column": 11,
+            "endLine": 18,
+            "endColumn": 22
+          },
+          "text": "Timeout = 0"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 21,
+            "column": 11,
+            "endLine": 21,
+            "endColumn": 37
+          },
+          "text": "Timeout = Timeout.Infinite"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.XunitInvoiceTests.Taxes",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 24,
+            "column": 11,
+            "endLine": 24,
+            "endColumn": 25
+          },
+          "text": "Timeout = 2000"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 32,
+            "column": 6,
+            "endLine": 32,
+            "endColumn": 19
+          },
+          "text": "Timeout(2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Refunds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 30000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 16
+          },
+          "text": "Timeout(30000)"
+        },
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 36,
+            "column": 6,
+            "endLine": 36,
+            "endColumn": 20
+          },
+          "text": "CancelAfter(0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 30000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 16
+          },
+          "text": "Timeout(30000)"
+        },
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 40,
+            "column": 6,
+            "endLine": 40,
+            "endColumn": 19
+          },
+          "text": "MaxTime(1000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.NunitInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 30000
+          },
+          "span": {
+            "line": 28,
+            "column": 2,
+            "endLine": 28,
+            "endColumn": 16
+          },
+          "text": "Timeout(30000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Totals",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 51,
+            "column": 6,
+            "endLine": 51,
+            "endColumn": 19
+          },
+          "text": "Timeout(2000)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Refunds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 55,
+            "column": 6,
+            "endLine": 55,
+            "endColumn": 51
+          },
+          "text": "Timeout(2000, CooperativeCancellation = true)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Rounds",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 59,
+            "column": 6,
+            "endLine": 59,
+            "endColumn": 35
+          },
+          "text": "Timeout(TestTimeout.Infinite)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Discounts",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 63,
+            "column": 6,
+            "endLine": 63,
+            "endColumn": 16
+          },
+          "text": "Timeout(0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Billing.Tests.MstestInvoiceTests.Taxes",
+      "timeouts": [
+        {
+          "source": "frameworkAttribute",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 67,
+            "column": 6,
+            "endLine": 67,
+            "endColumn": 31
+          },
+          "text": "Timeout(Timeout.Infinite)"
+        }
+      ]
+    }
+  ]
+}
