@@ -277,4 +277,21 @@ public sealed class MockExtractorTests
         Assert.Equal("c.Setup(x => x.Get()).Callback(() => { }).Returns(1).Verifiable()".Length, setup.Span.EndColumn - setup.Span.Column);
         Assert.Equal("1", setup.Returns!.Fingerprint);
     }
+
+    [Fact]
+    public void AMethodGroupReturnsNoValue()
+    {
+        MockFact mock = MockHarness.OneMock(MockHarness.XUnit(
+            """
+            var calc = new Mock<IFeeCalculator>();
+            var fee = 5m;
+            calc.Setup(c => c.Fee(It.IsAny<decimal>())).Returns(ComputeFee);
+            calc.Setup(c => c.Rate).Returns(fee);
+            calc.Setup(c => c.Tax).Returns(_tax);
+            """,
+            members: "private readonly decimal _tax = 0.2m;\n    private static decimal ComputeFee(decimal amount) => amount;"));
+
+        Assert.Equal(["Fee", "Rate", "Tax"], mock.Setups.Select(s => s.Member));
+        Assert.Equal([null, "fee", "_tax"], mock.Setups.Select(s => s.Returns?.Fingerprint));
+    }
 }

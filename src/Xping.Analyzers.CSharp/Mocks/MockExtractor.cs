@@ -307,7 +307,7 @@ internal sealed class MockExtractor
         if (found2.Mock.Library == "nsubstitute" && path.StartsWith("Configure.", StringComparison.Ordinal))
             path = path["Configure.".Length..];
 
-        Returned returned = new();
+        Returned returned = new(scope);
         returned.Apply(row, call);
         bool linked = false;
         bool callsBase = false;
@@ -450,7 +450,7 @@ internal sealed class MockExtractor
     }
 
     // §4.2's returns of a setup and its links: the last index read, unless any says "many".
-    private sealed class Returned
+    private sealed class Returned(MockScope scope)
     {
         private bool _many;
         private ExpectedValue? _value;
@@ -477,7 +477,7 @@ internal sealed class MockExtractor
                         }
 
                         ExpressionSyntax argument = SyntaxText.Strip(call.ArgumentList.Arguments[index].Expression);
-                        Value = argument is AnonymousFunctionExpressionSyntax ? null : ExpectedValueReader.Of(argument);
+                        Value = argument is AnonymousFunctionExpressionSyntax || IsMethodGroup(argument) ? null : ExpectedValueReader.Of(argument);
                         break;
                     }
 
@@ -490,6 +490,17 @@ internal sealed class MockExtractor
                     Value = ExpectedValueReader.OfSource("null");
                     break;
             }
+        }
+
+        // §6.3: `Returns(ComputeFee)` passes a method, not a value. A name that isn't a local or
+        // parameter, and binds only to methods (or, bound to no member, to a local function) of this file, is one.
+        private bool IsMethodGroup(ExpressionSyntax argument)
+        {
+            if (argument is not IdentifierNameSyntax { Identifier.ValueText: var name } identifier || scope.Locals.Declares(name))
+                return false;
+
+            IReadOnlyList<SyntaxNode> members = scope.File.Assertions.MembersInScope(identifier, name);
+            return members.Count > 0 ? members.All(m => m is MethodDeclarationSyntax) : scope.File.Assertions.Declares(name);
         }
     }
 }
