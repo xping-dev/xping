@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_4343f5bc4ae55a43",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 43
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 46
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 48
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionCount",
+          "source": "diff",
+          "data": {
+            "newCount": 1,
+            "newSwallowed": 0,
+            "newTrivial": 0,
+            "oldCount": 4
+          },
+          "text": "Assertions that can fail: 4 before, 1 now."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 19,
+            "root": "breakdown.Tax",
+            "text": "Assert.Equal(8.93m, breakdown.Tax)"
+          },
+          "text": "Removed: `Assert.Equal(8.93m, breakdown.Tax)` (line 19)."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 20,
+            "root": "breakdown.Total",
+            "text": "Assert.Equal(51.43m, breakdown.Total)"
+          },
+          "text": "Removed: `Assert.Equal(51.43m, breakdown.Total)` (line 20)."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 21,
+            "root": "breakdown.Currency",
+            "text": "Assert.Equal(\"EUR\", breakdown.Currency)"
+          },
+          "text": "Removed: `Assert.Equal(\"EUR\", breakdown.Currency)` (line 21)."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": []
+}
