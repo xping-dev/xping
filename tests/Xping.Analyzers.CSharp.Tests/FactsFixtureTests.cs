@@ -10,7 +10,7 @@ namespace Xping.Analyzers.CSharp.Tests;
 
 /// <summary>
 /// The C# sides of <c>samples/facts/</c>, for the fields Spec 012 owns (§11.3) and the fields
-/// Spec 013 owns (§14.2) and the timeouts Spec 014 owns (§12.2).
+/// Spec 013 owns (§14.2), the timeouts Spec 014 owns (§12.2) and the skips Spec 015 owns (§12).
 /// </summary>
 public sealed class FactsFixtureTests
 {
@@ -58,6 +58,14 @@ public sealed class FactsFixtureTests
         TimeoutFields,
         (want, actual) => want with { Timeouts = actual.Timeouts });
 
+    // Spec 015 §12: the skip of every live test, and every field of every disabled test.
+    private static readonly Part SkipPart = new(
+        "skips",
+        t => t.Disabled is null ? SkipOf(t) : AsJson(t),
+        (want, actual) => want.Disabled is null && actual.Disabled is null ? ["skip"] : ["disabled test"],
+        (want, actual) => want.Disabled is null && actual.Disabled is null ? want with { Skip = actual.Skip } : actual,
+        Disabled: true);
+
     public static TheoryData<string> Fixtures { get; } =
     [
         .. Directory.GetDirectories(Root)
@@ -78,6 +86,10 @@ public sealed class FactsFixtureTests
     [MemberData(nameof(Fixtures))]
     public void TheAnalyzerReproducesTheTimeoutPartOfEveryFactsFixture(string fixture) => Check(fixture, TimeoutPart);
 
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheSkipAndDisabledPartOfEveryFactsFixture(string fixture) => Check(fixture, SkipPart);
+
     private static void Check(string fixture, Part part)
     {
         ChangeSetFacts facts = FactsJson.Read(File.ReadAllText(Path.Combine(Root, fixture, "facts.json")));
@@ -86,10 +98,28 @@ public sealed class FactsFixtureTests
         List<FileFacts> corrected = [];
         foreach (FileFacts file in facts.Files)
         {
-            corrected.Add(file.Language != "csharp" ? file : file with
+            if (file.Language != "csharp")
             {
-                Old = Compare(fixture, facts, file, "old", file.Old, part, differences),
-                New = Compare(fixture, facts, file, "new", file.New, part, differences),
+                corrected.Add(file);
+                continue;
+            }
+
+            // The pair as a change set holds it: attributeRemoved reads the old side (Spec 015 §10.4).
+            string? oldText = file.Old is null ? null : Source(fixture, facts, file, "old");
+            string? newText = file.New is null ? null : Source(fixture, facts, file, "new");
+            if (oldText is null && newText is null)
+            {
+                corrected.Add(file);
+                continue;
+            }
+
+            FileFacts analyzed = new CSharpTestAnalyzer().Analyze(
+                new SourceFilePair(file.Path, file.OldPath, StatusOf(file, oldText, newText), "csharp", oldText, newText),
+                TestContext.Current.CancellationToken);
+            corrected.Add(file with
+            {
+                Old = Compare(file, "old", file.Old, oldText is null ? null : analyzed.Old, part, differences),
+                New = Compare(file, "new", file.New, newText is null ? null : analyzed.New, part, differences),
             });
         }
 
@@ -104,21 +134,10 @@ public sealed class FactsFixtureTests
     }
 
     // The side with the analyzer's fields in place of the fixture's, where its tests line up.
-    private static FactsSide? Compare(string fixture, ChangeSetFacts facts, FileFacts file, string side, FactsSide? expected, Part part, List<string> differences)
+    private static FactsSide? Compare(FileFacts file, string side, FactsSide? expected, FactsSide? actual, Part part, List<string> differences)
     {
-        if (expected is null)
-            return null;
-
-        string source = SourcePath(fixture, facts, file, side);
-        if (!File.Exists(source))
+        if (expected is null || actual is null)
             return expected;
-
-        string text = File.ReadAllText(source);
-        SourceFilePair pair = side == "old"
-            ? new SourceFilePair(file.OldPath ?? file.Path, null, FileChangeStatus.Deleted, "csharp", text, null)
-            : new SourceFilePair(file.Path, null, FileChangeStatus.Added, "csharp", null, text);
-        FileFacts analyzed = new CSharpTestAnalyzer().Analyze(pair, TestContext.Current.CancellationToken);
-        FactsSide actual = (side == "old" ? analyzed.Old : analyzed.New)!;
 
         string where = $"{file.Path} ({side})";
         if (actual.Analysis != expected.Analysis || actual.NotAnalyzedReason != expected.NotAnalyzedReason)
@@ -127,28 +146,31 @@ public sealed class FactsFixtureTests
             return expected;
         }
 
-        // Disabled tests are Spec 015's.
-        List<TestFacts> want = [.. expected.Tests.Where(t => t.Disabled is null)];
-        if (!want.Select(t => t.Name).SequenceEqual(actual.Tests.Select(t => t.Name)))
+        // Disabled tests are Spec 015's: only its part compares them.
+        List<TestFacts> want = [.. expected.Tests.Where(t => part.Disabled || t.Disabled is null)];
+        List<TestFacts> got = [.. actual.Tests.Where(t => part.Disabled || t.Disabled is null)];
+        if (!want.Select(Label).SequenceEqual(got.Select(Label)))
         {
-            differences.Add($"{where}: tests [{string.Join(", ", actual.Tests.Select(t => t.Name))}], expected [{string.Join(", ", want.Select(t => t.Name))}]");
-            return expected;
+            differences.Add($"{where}: tests [{string.Join(", ", got.Select(Label))}], expected [{string.Join(", ", want.Select(Label))}]");
+            return part.Disabled ? expected with { Tests = actual.Tests } : expected;
         }
 
         Dictionary<TestFacts, TestFacts> merged = new(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < want.Count; i++)
         {
             string expectedJson = part.Json(want[i]);
-            string actualJson = part.Json(actual.Tests[i]);
+            string actualJson = part.Json(got[i]);
             if (!string.Equals(expectedJson, actualJson, StringComparison.Ordinal))
             {
-                differences.Add($"{where}: {want[i].Name}: {string.Join(", ", part.Fields(want[i], actual.Tests[i]))}");
-                merged[want[i]] = part.Take(want[i], actual.Tests[i]);
+                differences.Add($"{where}: {want[i].Name}: {string.Join(", ", part.Fields(want[i], got[i]))}");
+                merged[want[i]] = part.Take(want[i], got[i]);
             }
         }
 
         return expected with { Tests = [.. expected.Tests.Select(t => merged.GetValueOrDefault(t, t))] };
     }
+
+    private static string Label(TestFacts test) => test.Disabled is null ? test.Name : $"{test.Name} (disabled)";
 
     private static IEnumerable<string> IdentityFields(TestFacts expected, TestFacts actual)
     {
@@ -215,6 +237,14 @@ public sealed class FactsFixtureTests
         Timeouts = test.Timeouts,
     });
 
+    // The field Spec 015 owns on a live test.
+    private static string SkipOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Skip = test.Skip,
+    });
+
     private static string AsJson(TestFacts test)
     {
         ChangeSetFacts wrapper = new()
@@ -237,21 +267,28 @@ public sealed class FactsFixtureTests
 
     // As Xping.Core.Tests' FactsFixtures: old.<ext>/new.<ext>, in a subfolder per file when the
     // fixture has several.
-    private static string SourcePath(string fixture, ChangeSetFacts facts, FileFacts file, string side)
+    // The text of one side, or null when the fixture has no source for it.
+    private static string? Source(string fixture, ChangeSetFacts facts, FileFacts file, string side)
     {
         string folder = Path.Combine(Root, fixture);
         if (facts.Files.Count > 1)
             folder = Path.Combine(folder, Path.GetFileNameWithoutExtension(file.Path));
 
-        string path = side == "old" ? file.OldPath ?? file.Path : file.Path;
-        return Path.Combine(folder, side + Path.GetExtension(path));
+        string path = Path.Combine(folder, side + Path.GetExtension(side == "old" ? file.OldPath ?? file.Path : file.Path));
+        return File.Exists(path) ? File.ReadAllText(path) : null;
     }
 
+    private static FileChangeStatus StatusOf(FileFacts file, string? oldText, string? newText) =>
+        oldText is null ? FileChangeStatus.Added
+        : newText is null ? FileChangeStatus.Deleted
+        : file.Status;
+
     // The fields one spec owns: their JSON to compare, which of them differ, and the expected
-    // test with the analyzer's values for them.
+    // test with the analyzer's values for them. Disabled: whether the part compares disabled tests.
     private sealed record Part(
         string Name,
         Func<TestFacts, string> Json,
         Func<TestFacts, TestFacts, IEnumerable<string>> Fields,
-        Func<TestFacts, TestFacts, TestFacts> Take);
+        Func<TestFacts, TestFacts, TestFacts> Take,
+        bool Disabled = false);
 }

@@ -36,4 +36,11 @@ public class SkipTests
     {
         Assert.Inconclusive("no rates published yet");
     }
+
+    [TestCase(19)]
+    [TestCase(7, Ignore = "the reduced rate is not live yet")]
+    public void Rates_ApplyToTheBasePrice(int rate)
+    {
+        Assert.That(Prices.Base.WithRate(rate), Is.GreaterThan(Prices.Base));
+    }
 }

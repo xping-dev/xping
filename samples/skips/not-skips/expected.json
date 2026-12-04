@@ -1,0 +1,42 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.TraitCategory"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.NUnitIgnoreOnAnXunitTest"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.CallsASameFileMethodNamedSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.NUnitNotSkipTests.PassesEarly"
+    },
+    {
+      "name": "Acme.Skips.Tests.NUnitNotSkipTests.Category"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestNotSkipTests.TestCategory"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.TraitCategory"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.NUnitIgnoreOnAnXunitTest"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitNotSkipTests.CallsASameFileMethodNamedSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.NUnitNotSkipTests.PassesEarly"
+    },
+    {
+      "name": "Acme.Skips.Tests.NUnitNotSkipTests.Category"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestNotSkipTests.TestCategory"
+    }
+  ]
+}

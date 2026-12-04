@@ -1,0 +1,54 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.IgnoredClassTests.TheClassSkipWins"
+    },
+    {
+      "name": "Acme.Skips.Tests.PrecedenceTests.TheUnconditionalSkipWins"
+    },
+    {
+      "name": "Acme.Skips.Tests.PrecedenceTests.TheFirstRuntimeSkipWins"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.IgnoredClassTests.TheClassSkipWins",
+      "skip": {
+        "how": "attribute",
+        "reason": "the whole class waits for the sandbox",
+        "span": {
+          "line": 6,
+          "column": 2,
+          "endLine": 6,
+          "endColumn": 49
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.PrecedenceTests.TheUnconditionalSkipWins",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 19,
+          "column": 9,
+          "endLine": 19,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.PrecedenceTests.TheFirstRuntimeSkipWins",
+      "skip": {
+        "how": "inconclusive",
+        "reason": "no rates published yet",
+        "span": {
+          "line": 26,
+          "column": 9,
+          "endLine": 26,
+          "endColumn": 54
+        }
+      }
+    }
+  ]
+}

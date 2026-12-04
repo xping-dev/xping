@@ -1,0 +1,396 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.ReachTests.AtTheTop"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InATryBlock"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAFinallyBlock"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAUsing"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnElse"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InASwitch"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALoop"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InACatch"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALambda"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALocalFunction"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAConditionalExpression"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnAnd"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ExpressionBodied"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.SwallowedByAnExceptionCatch"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.CaughtWithAFilter"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithATopLevelSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithASkipUnderAnIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledUnderAnIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledInASwallowingTry"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAwaitedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.ReachTests.AtTheTop",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 13,
+          "column": 9,
+          "endLine": 13,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InATryBlock",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 23,
+          "column": 13,
+          "endLine": 23,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAFinallyBlock",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 44,
+          "column": 13,
+          "endLine": 44,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAUsing",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 53,
+          "column": 13,
+          "endLine": 53,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 61,
+          "column": 13,
+          "endLine": 61,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnElse",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 70,
+          "column": 13,
+          "endLine": 70,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InASwitch",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 79,
+          "column": 17,
+          "endLine": 79,
+          "endColumn": 46
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALoop",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "a region is down",
+        "span": {
+          "line": 88,
+          "column": 13,
+          "endLine": 88,
+          "endColumn": 51
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InACatch",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 100,
+          "column": 13,
+          "endLine": 100,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALambda",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 107,
+          "column": 30,
+          "endLine": 107,
+          "endColumn": 59
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InALocalFunction",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 115,
+          "column": 25,
+          "endLine": 115,
+          "endColumn": 54
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.InAConditionalExpression",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 121,
+          "column": 50,
+          "endLine": 121,
+          "endColumn": 91
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.UnderAnAnd",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "no sandbox url",
+        "span": {
+          "line": 128,
+          "column": 58,
+          "endLine": 128,
+          "endColumn": 101
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ExpressionBodied",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 133,
+          "column": 39,
+          "endLine": 133,
+          "endColumn": 68
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.SwallowedByAnExceptionCatch"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.CaughtWithAFilter",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 154,
+          "column": 13,
+          "endLine": 154,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithATopLevelSkip",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 209,
+          "column": 9,
+          "endLine": 209,
+          "endColumn": 30
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithASkipUnderAnIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 215,
+          "column": 13,
+          "endLine": 215,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledUnderAnIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 209,
+          "column": 9,
+          "endLine": 209,
+          "endColumn": 30
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledInASwallowingTry"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAwaitedHelper",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 221,
+          "column": 9,
+          "endLine": 221,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 221,
+          "column": 9,
+          "endLine": 221,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 273,
+          "column": 9,
+          "endLine": 273,
+          "endColumn": 38
+        }
+      }
+    }
+  ]
+}

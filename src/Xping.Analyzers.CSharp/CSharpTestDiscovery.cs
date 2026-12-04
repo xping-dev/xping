@@ -5,6 +5,8 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+using Xping.Analyzers.CSharp.Skips;
 using Xping.Core.Diagnostics;
 using Xping.Session.Identity;
 using Diagnostic = Xping.Core.Diagnostics.Diagnostic;
@@ -23,7 +25,19 @@ public static class CSharpTestDiscovery
     /// <param name="text">The file's text.</param>
     /// <param name="cancellationToken">Cancels the parse.</param>
     /// <returns>The tests, or a file marked unparsed when either tree has a syntax error (§3.1).</returns>
-    public static FileDiscovery Discover(string path, string text, CancellationToken cancellationToken = default)
+    public static FileDiscovery Discover(string path, string text, CancellationToken cancellationToken = default) =>
+        Discover(path, text, everyCommentRun: false, cancellationToken);
+
+    /// <summary>Discovers the tests of one file.</summary>
+    /// <param name="path">The repo-relative path, used in diagnostics.</param>
+    /// <param name="text">The file's text.</param>
+    /// <param name="everyCommentRun">
+    /// Whether to parse every comment run that names a test attribute (the facts, Spec 015 §10.2), or
+    /// only those that end directly above a test (the scan: only they can cut an attached block, §17).
+    /// </param>
+    /// <param name="cancellationToken">Cancels the parse.</param>
+    /// <returns>The tests, or a file marked unparsed when either tree has a syntax error (§3.1).</returns>
+    internal static FileDiscovery Discover(string path, string text, bool everyCommentRun, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(text);
@@ -36,7 +50,10 @@ public static class CSharpTestDiscovery
             // one before the using namespaces (§7.3).
             Walk blockers = new(path, parsed.First, nunitSignal: false, blocker: true, cancellationToken);
             return new FileDiscovery(
-                path, parsed: false, [], [], blockers.Classes, [], [.. blockers.GlobalAliases.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+                path, parsed: false, [], [], blockers.Classes, [], [.. blockers.GlobalAliases.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)])
+            {
+                Source = parsed,
+            };
         }
 
         bool nunit = parsed.Trees.Any(t => HasNUnitSignal(t, cancellationToken));
@@ -73,8 +90,18 @@ public static class CSharpTestDiscovery
             c => c.Key,
             c => WithUnions(c.Value, methodNames[c.Key], attributes[c.Key]));
 
+        // Spec 015 §10.2: a member parsed out of a comment run owns its lines, so the attached block
+        // of a live test below it stops there.
+        SourceText source = parsed.First.GetText(cancellationToken);
+        // The attached-block walk passes over every `//` and `///` line up to a blank or code line,
+        // so a run ending anywhere in that block counts, not only on the line above the test.
+        HashSet<int> above = [.. tests.Values.SelectMany(t => CommentBlockAbove(source, source.Lines.GetLineFromPosition(t.Declaration.SpanStart).LineNumber - 1))];
+        CommentScan comments = CommentFragments.Read(parsed, everyCommentRun ? _ => true : above.Contains, cancellationToken);
+        bool Owned(SyntaxTrivia trivia) =>
+            comments.OwnedLines.Contains(source.Lines.GetLineFromPosition(trivia.SpanStart).LineNumber);
+
         List<DiscoveredTest> found = [.. tests.Values
-            .Select(t => t.Build(merged[t.ClassPosition]))
+            .Select(t => t.Build(merged[t.ClassPosition], Owned))
             .OrderBy(t => t.Declaration.SpanStart)
             .ThenBy(t => t.Position)];
 
@@ -82,10 +109,22 @@ public static class CSharpTestDiscovery
             path,
             parsed: true,
             found,
-            [.. found.SelectMany(t => Diagnostics(path, t))],
+            [.. found.SelectMany(t => DiagnosticsOf(path, t))],
             [.. merged.Values.OrderBy(c => c.Position)],
             [.. globalUsings.Values],
-            [.. globalAliases]);
+            [.. globalAliases])
+        {
+            Source = parsed,
+            Commented = comments,
+        };
+    }
+
+    // The lines of the comment block that ends at `line`: `//` and `///` lines only, as the
+    // attached-block walk reads them.
+    private static IEnumerable<int> CommentBlockAbove(SourceText source, int line)
+    {
+        for (; line >= 0 && source.Lines[line].ToString().TrimStart().StartsWith("//", StringComparison.Ordinal); line--)
+            yield return line;
     }
 
     private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)
@@ -113,7 +152,8 @@ public static class CSharpTestDiscovery
         IsNonClass = model.IsNonClass,
     };
 
-    private static IEnumerable<Diagnostic> Diagnostics(string path, DiscoveredTest test)
+    // XPD026 and XPD007 for one test (Spec 012 §6.4).
+    internal static IEnumerable<Diagnostic> DiagnosticsOf(string path, DiscoveredTest test)
     {
         if (test.FingerprintNotLiteral)
         {
@@ -350,55 +390,8 @@ public static class CSharpTestDiscovery
 
         private PendingTest? Test(MethodDeclarationSyntax method, List<string> namespaces, List<ContainingType> types, int classPosition)
         {
-            List<AttributeSyntax> attributes = [.. method.AttributeLists
-                .Where(l => l.Target is null || l.Target.Identifier.IsKind(SyntaxKind.MethodKeyword))
-                .SelectMany(l => l.Attributes)];
-
-            string? framework = null;
-            foreach (AttributeSyntax attribute in attributes)
-            {
-                string name = TestAttributes.NameOf(attribute.Name);
-                IReadOnlyList<Framework> frameworks = TestAttributes.FrameworksOf(name);
-                if (frameworks.Count == 0)
-                    continue;
-
-                framework = !TestAttributes.IsShared(name) ? frameworks[0].Name
-                    : _nunit || TestAttributes.QualifierOf(attribute.Name) is ["NUnit", ..] ? TestAttributes.NUnit
-                    : TestAttributes.XUnit;
-                break;
-            }
-
-            if (framework is null)
+            if (FrameworkOf(method, _nunit) is not { } framework)
                 return null;
-
-            List<string> natives = [];
-            bool notLiteral = false;
-            foreach (AttributeSyntax attribute in attributes.Where(a => FingerprintAttributes.IsMatch(TestAttributes.SimpleNameOf(a.Name))))
-            {
-                if (PlainLiteral(attribute) is { } value)
-                {
-                    if (Fingerprints.Normalize(value) is { } normalized)
-                        natives.Add(normalized);
-                }
-                else
-                {
-                    notLiteral = true;
-                }
-            }
-
-            List<SyntaxTrivia> comments = [];
-            foreach (AttributeListSyntax list in method.AttributeLists)
-                AttachedComments(list.OpenBracketToken, comments);
-            AttachedComments(method.Modifiers.Count > 0 ? method.Modifiers[0] : method.ReturnType.GetFirstToken(), comments);
-            List<string> commentValues = [.. comments
-                .Select(c => FingerprintMarkers.ParseComment(c.ToString()))
-                .OfType<string>()];
-
-            // §6.1: a non-literal native marker is read by the SDK at run time, so any value read
-            // here could key the test differently; no fingerprint is safe, a second one is not.
-            FingerprintResolution resolution = notLiteral
-                ? new FingerprintResolution(null, Conflict: false)
-                : FingerprintMarkers.Resolve(natives, commentValues);
 
             return new PendingTest(
                 method.Identifier.SpanStart,
@@ -407,12 +400,8 @@ public static class CSharpTestDiscovery
                 method.Identifier.ValueText,
                 framework,
                 method.ParameterList.Parameters.Count > 0,
-                resolution,
-                notLiteral,
-                [.. natives, .. commentValues],
                 _tree.GetLineSpan(method.Span).StartLinePosition.Line + 1,
-                method,
-                comments);
+                method);
         }
 
         private static UsingScope Usings(SyntaxList<UsingDirectiveSyntax> usings)
@@ -433,6 +422,73 @@ public static class CSharpTestDiscovery
 
             return new UsingScope(aliases, namespaces);
         }
+    }
+
+    // §4.2: the attributes that can make a method a test.
+    private static IEnumerable<AttributeSyntax> MethodAttributes(MethodDeclarationSyntax method) => method.AttributeLists
+        .Where(l => l.Target is null || l.Target.Identifier.IsKind(SyntaxKind.MethodKeyword))
+        .SelectMany(l => l.Attributes);
+
+    /// <summary>The test's framework (§4.3); null when the method has no test attribute (§4.2).</summary>
+    /// <param name="method">The method.</param>
+    /// <param name="nunitSignal">Whether the file has an NUnit signal.</param>
+    /// <returns>The framework, or null.</returns>
+    internal static string? FrameworkOf(MethodDeclarationSyntax method, bool nunitSignal)
+    {
+        foreach (AttributeSyntax attribute in MethodAttributes(method))
+        {
+            string name = TestAttributes.NameOf(attribute.Name);
+            IReadOnlyList<Framework> frameworks = TestAttributes.FrameworksOf(name);
+            if (frameworks.Count == 0)
+                continue;
+
+            return !TestAttributes.IsShared(name) ? frameworks[0].Name
+                : nunitSignal || TestAttributes.QualifierOf(attribute.Name) is ["NUnit", ..] ? TestAttributes.NUnit
+                : TestAttributes.XUnit;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The markers of one declaration (§6): native ones, then the attached comment block (§6.2),
+    /// resolved (§6.3). Live tests and disabled ones (Spec 015 §10.1) share it.
+    /// </summary>
+    /// <param name="method">The declaration.</param>
+    /// <param name="stop">Ends the attached-block walk at a comment (Spec 015 §10.2); null for never.</param>
+    /// <returns>The markers.</returns>
+    internal static DeclarationMarkers MarkersOf(MethodDeclarationSyntax method, Func<SyntaxTrivia, bool>? stop)
+    {
+        List<string> natives = [];
+        bool notLiteral = false;
+        foreach (AttributeSyntax attribute in MethodAttributes(method).Where(a => FingerprintAttributes.IsMatch(TestAttributes.SimpleNameOf(a.Name))))
+        {
+            if (PlainLiteral(attribute) is { } value)
+            {
+                if (Fingerprints.Normalize(value) is { } normalized)
+                    natives.Add(normalized);
+            }
+            else
+            {
+                notLiteral = true;
+            }
+        }
+
+        List<SyntaxTrivia> comments = [];
+        foreach (AttributeListSyntax list in method.AttributeLists)
+            AttachedComments(list.OpenBracketToken, comments, stop);
+        AttachedComments(method.Modifiers.Count > 0 ? method.Modifiers[0] : method.ReturnType.GetFirstToken(), comments, stop);
+        List<string> commentValues = [.. comments
+            .Select(c => FingerprintMarkers.ParseComment(c.ToString()))
+            .OfType<string>()];
+
+        // §6.1: a non-literal native marker is read by the SDK at run time, so any value read
+        // here could key the test differently; no fingerprint is safe, a second one is not.
+        FingerprintResolution resolution = notLiteral
+            ? new FingerprintResolution(null, Conflict: false)
+            : FingerprintMarkers.Resolve(natives, commentValues);
+
+        return new DeclarationMarkers(resolution, notLiteral, [.. natives, .. commentValues], comments);
     }
 
     // §6.1: the first positional argument, a single-line string literal whose value is its text
@@ -461,9 +517,9 @@ public static class CSharpTestDiscovery
     }
 
     // §6.2: walks back from the token over single-line comments and whitespace; stops at a blank
-    // line, a block comment, a directive, disabled text or the start of the trivia.
-    // TODO(spec): Spec 015 §10.2 — also stop at the last line of a member parsed out of a comment run.
-    private static void AttachedComments(SyntaxToken token, List<SyntaxTrivia> into)
+    // line, a block comment, a directive, disabled text, the start of the trivia, or a line of a
+    // member parsed out of a comment run (Spec 015 §10.2).
+    private static void AttachedComments(SyntaxToken token, List<SyntaxTrivia> into, Func<SyntaxTrivia, bool>? stop)
     {
         SyntaxTriviaList trivia = token.LeadingTrivia;
         List<SyntaxTrivia> found = [];
@@ -486,6 +542,8 @@ public static class CSharpTestDiscovery
 
             if (!t.IsKind(SyntaxKind.SingleLineCommentTrivia) && !t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia))
                 break;
+            if (stop is not null && stop(t))
+                break;
 
             found.Add(t);
             lineHasContent = true;
@@ -502,33 +560,44 @@ public static class CSharpTestDiscovery
         string MethodName,
         string Framework,
         bool Parameterized,
-        FingerprintResolution Resolution,
-        bool NotLiteral,
-        IReadOnlyList<string> Markers,
         int Line,
-        MethodDeclarationSyntax Declaration,
-        IReadOnlyList<SyntaxTrivia> AttachedComments)
+        MethodDeclarationSyntax Declaration)
     {
-        public DiscoveredTest Build(ClassModel declaringClass) => new()
+        public DiscoveredTest Build(ClassModel declaringClass, Func<SyntaxTrivia, bool> stop)
         {
-            DeclaringName = DeclaringName,
-            MethodName = MethodName,
-            Framework = Framework,
-            Parameterized = Parameterized,
-            Fingerprint = Resolution.Fingerprint,
-            FingerprintConflict = Resolution.Conflict,
-            FingerprintNotLiteral = NotLiteral,
-            Markers = Markers,
-            Line = Line,
-            Position = Position,
-            Declaration = Declaration,
-            AttachedComments = AttachedComments,
-            DeclaringClass = declaringClass,
-        };
+            DeclarationMarkers markers = MarkersOf(Declaration, stop);
+            return new DiscoveredTest
+            {
+                DeclaringName = DeclaringName,
+                MethodName = MethodName,
+                Framework = Framework,
+                Parameterized = Parameterized,
+                Fingerprint = markers.Resolution.Fingerprint,
+                FingerprintConflict = markers.Resolution.Conflict,
+                FingerprintNotLiteral = markers.NotLiteral,
+                Markers = markers.Values,
+                Line = Line,
+                Position = Position,
+                Declaration = Declaration,
+                AttachedComments = markers.AttachedComments,
+                DeclaringClass = declaringClass,
+            };
+        }
     }
 }
 
-/// <summary>What <see cref="CSharpTestDiscovery.Discover"/> found in one file.</summary>
+/// <summary>The markers of one declaration (Spec 012 §6).</summary>
+/// <param name="Resolution">The resolved fingerprint.</param>
+/// <param name="NotLiteral">Whether a native marker has no plain string literal (XPD026).</param>
+/// <param name="Values">Every marker value, native ones first, then comments top to bottom.</param>
+/// <param name="AttachedComments">The attached comment block (§6.2), top to bottom.</param>
+internal sealed record DeclarationMarkers(
+    FingerprintResolution Resolution,
+    bool NotLiteral,
+    IReadOnlyList<string> Values,
+    IReadOnlyList<SyntaxTrivia> AttachedComments);
+
+/// <summary>What <see cref="CSharpTestDiscovery.Discover(string, string, CancellationToken)"/> found in one file.</summary>
 public sealed class FileDiscovery
 {
     internal FileDiscovery(
@@ -575,6 +644,12 @@ public sealed class FileDiscovery
 
     // The names of the file's `global using` aliases in either tree (§7.3 step 3), ordinal.
     internal IReadOnlyList<string> GlobalAliases { get; }
+
+    // The file's trees (§3.2).
+    internal ParsedSource Source { get; init; } = null!;
+
+    // The members parsed out of comment runs (Spec 015 §10.2) and the lines they own.
+    internal CommentScan Commented { get; init; } = CommentScan.Empty;
 }
 
 /// <summary>One test declaration (Spec 012 §4.1).</summary>
