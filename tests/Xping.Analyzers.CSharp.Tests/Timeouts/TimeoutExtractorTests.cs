@@ -277,6 +277,14 @@ public sealed class TimeoutExtractorTests
     }
 
     [Fact]
+    public void AWaitAllLimitWithALimitTypeIsUnresolvedWhenItDoesNotFold()
+    {
+        Assert.Equal(Unresolved, TimeoutHarness.One(TimeoutHarness.XUnit("TimeSpan limit = Settings.Limit; Task.WaitAll(tasks, limit);")).Value);
+        Assert.Equal(Unresolved, TimeoutHarness.One(TimeoutHarness.XUnit("int limit = Settings.Limit; WaitHandle.WaitAny(handles, limit);")).Value);
+        Assert.Empty(TimeoutHarness.Single(TimeoutHarness.XUnit("Task.WaitAll(tasks, Settings.Limit);")));
+    }
+
+    [Fact]
     public void AClassTimeoutAppliesUnlessTheMethodHasItsOwn()
     {
         const string source = """
@@ -336,6 +344,19 @@ public sealed class TimeoutExtractorTests
         Assert.All(facts, f => Assert.Equal("delayRace", f.Source));
         Assert.Equal(["Task.Delay(250)", "Task.Delay(TimeSpan.FromSeconds(1), cts.Token)", "Task.Delay(Timeout.Infinite)"], facts.Select(f => f.Text));
         Assert.Equal([Declared(250), Declared(1000), Infinite], facts.Select(f => f.Value));
+    }
+
+    [Fact]
+    public void ADelaySharedByRacesIsOneFact()
+    {
+        IReadOnlyList<TimeoutFact> facts = TimeoutHarness.Single(TimeoutHarness.XUnit(
+            """
+            var timeout = Task.Delay(250);
+            await Task.WhenAny(first, timeout);
+            await Task.WhenAny(second, timeout, timeout);
+            """));
+
+        Assert.Equal(["Task.Delay(250)"], facts.Select(f => f.Text));
     }
 
     [Fact]

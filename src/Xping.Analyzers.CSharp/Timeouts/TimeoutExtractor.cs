@@ -60,6 +60,9 @@ internal sealed class TimeoutExtractor
         List<TimeoutFact> facts = [];
         SortedSet<string> used = new(StringComparer.Ordinal);
 
+        // §7.4: one fact per `Task.Delay`, however many `WhenAny` arguments name it.
+        HashSet<InvocationExpressionSyntax> delays = [];
+
         TestAttributeArguments(test, framework, facts, used);
         Attributes(test, framework, facts, used);
 
@@ -75,7 +78,7 @@ internal sealed class TimeoutExtractor
                     break;
                 case InvocationExpressionSyntax call:
                     Call(call, scope, framework, facts, used);
-                    WhenAny(call, scope, facts);
+                    WhenAny(call, scope, delays, facts);
                     break;
             }
         }
@@ -186,7 +189,7 @@ internal sealed class TimeoutExtractor
     }
 
     // §7.4: each `Task.Delay(…)` among `Task.WhenAny(…)`'s tasks.
-    private void WhenAny(InvocationExpressionSyntax call, LocalScope scope, List<TimeoutFact> facts)
+    private void WhenAny(InvocationExpressionSyntax call, LocalScope scope, HashSet<InvocationExpressionSyntax> delays, List<TimeoutFact> facts)
     {
         if (!IsTaskCall(call, "WhenAny"))
             return;
@@ -203,7 +206,7 @@ internal sealed class TimeoutExtractor
 
             foreach (ExpressionSyntax task in tasks)
             {
-                if (Delay(task, scope) is not { } delay)
+                if (Delay(task, scope) is not { } delay || !delays.Add(delay))
                     continue;
                 List<ExpressionSyntax?>? bound = Bind(DelayParameters, Arguments(delay.ArgumentList.Arguments));
                 if (bound?[0] is not { } limit)
@@ -263,7 +266,8 @@ internal sealed class TimeoutExtractor
         {
             return ifUnknown switch
             {
-                IfUnknown.Skip => null,
+                // §7.3: a declared limit type makes the argument a limit even where it could be a task.
+                IfUnknown.Skip when !HasLimitType(limit, scope) => null,
                 IfUnknown.Token when IsToken(limit, scope) => null,
                 _ => new TimeoutValue { Kind = TimeoutValueKind.Unresolved },
             };
@@ -312,6 +316,9 @@ internal sealed class TimeoutExtractor
         };
         return last is not null && (last.EndsWith("Token", StringComparison.OrdinalIgnoreCase) || last == "ct");
     }
+
+    private bool HasLimitType(ExpressionSyntax argument, LocalScope? scope) =>
+        TimeValues.TypeNameOf(_values.DeclaredType(SyntaxText.Strip(argument), scope)) is { } declared && LimitTypes.Contains(declared);
 
     private static void Add(List<TimeoutFact> facts, string source, TimeoutValue? value, SyntaxTree tree, TextSpan span)
     {
