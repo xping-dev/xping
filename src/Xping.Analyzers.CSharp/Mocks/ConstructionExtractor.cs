@@ -16,8 +16,9 @@ namespace Xping.Analyzers.CSharp.Mocks;
 /// </summary>
 internal static class ConstructionExtractor
 {
-    // Delegate types a `new` may create (§7.1); a syntax-only reader can't tell another delegate
-    // from a class, except by a lone lambda argument.
+    // Delegate types a `new` may create (§7.1). A syntax-only reader can't tell another delegate
+    // from a class, and a lone lambda argument doesn't prove one (`new Lazy<T>(() => …)`), so
+    // only these names are excluded.
     private static readonly HashSet<string> DelegateTypes = new(StringComparer.Ordinal)
     {
         "Action", "Func", "Predicate", "EventHandler", "Comparison", "Converter",
@@ -80,7 +81,7 @@ internal static class ConstructionExtractor
                         _ => null,
                     };
 
-                    if (type is null || IsDelegate(type, creation.ArgumentList))
+                    if (type is null || IsDelegate(type))
                         return null;
 
                     (string Name, HolderKey? Key)? variable = scope.VariableOf(creation);
@@ -146,9 +147,8 @@ internal static class ConstructionExtractor
         }
     }
 
-    private static bool IsDelegate(TypeSyntax type, ArgumentListSyntax? arguments) =>
-        TypeText.LastName(type)?.Identifier.ValueText is { } name && DelegateTypes.Contains(name)
-        || arguments is { Arguments: [{ } only] } && SyntaxText.Strip(only.Expression) is AnonymousFunctionExpressionSyntax;
+    private static bool IsDelegate(TypeSyntax type) =>
+        TypeText.LastName(type)?.Identifier.ValueText is { } name && DelegateTypes.Contains(name);
 
     private sealed record Draft(string Type, string? Variable, HolderKey? Key, ConstructionVia Via, TextSpan Span);
 }

@@ -63,7 +63,7 @@
     { "id": "fakeiteasy:CallsTo", "library": "fakeiteasy", "kind": "setup", "form": "wrapperCall", "member": "CallsTo",
       "target": { "lambda": 0 }, "needsLink": true },
     { "id": "fakeiteasy:Returns", "library": "fakeiteasy", "kind": "link", "member": "Returns", "returns": 0 },
-    { "id": "fakeiteasy:ReturnsLazily", "library": "fakeiteasy", "kind": "link", "member": "ReturnsLazily", "returns": "none" },
+    { "id": "fakeiteasy:ReturnsLazily", "library": "fakeiteasy", "kind": "link", "member": "ReturnsLazily", "returns": 0 },
     { "id": "fakeiteasy:ReturnsNextFromSequence", "library": "fakeiteasy", "kind": "link",
       "member": "ReturnsNextFromSequence", "returns": "many" },
     { "id": "fakeiteasy:Throws", "library": "fakeiteasy", "kind": "link", "member": "Throws", "returns": "none" },

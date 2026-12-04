@@ -197,6 +197,22 @@ public sealed class MockExtractorTests
     }
 
     [Fact]
+    public void OnlyAKnownDelegateTypeIsNotAConstruction()
+    {
+        ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(
+            """
+            var handler = new StubHttpMessageHandler(req => new HttpResponseMessage(HttpStatusCode.OK));
+            var lazy = new Lazy<FeeCalculator>(() => new FeeCalculator(table));
+            var action = new Action(() => { });
+            var func = new Func<int>(() => 1);
+            """));
+
+        Assert.Equal(
+            ["StubHttpMessageHandler", "HttpResponseMessage", "Lazy<FeeCalculator>", "FeeCalculator"],
+            extracted.Constructions.Select(c => c.Type));
+    }
+
+    [Fact]
     public void ASutNamedDeclarationIsADeclaredConstruction()
     {
         ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(

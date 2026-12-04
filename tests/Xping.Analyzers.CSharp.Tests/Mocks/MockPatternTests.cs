@@ -48,6 +48,18 @@ public sealed class MockPatternTests
     }
 
     [Theory]
+    [InlineData("moq", "Returns", true)]
+    [InlineData("fakeiteasy", "Returns", true)]
+    [InlineData("fakeiteasy", "ReturnsLazily", true)]
+    [InlineData("fakeiteasy", "ReturnsNextFromSequence", true)]
+    [InlineData("moq", "Callback", false)]
+    [InlineData("fakeiteasy", "Throws", false)]
+    [InlineData("fakeiteasy", "DoesNothing", false)]
+    [InlineData("fakeiteasy", "Invokes", false)]
+    public void ALinkConfiguresAReturnOnlyWhenItSetsOne(string library, string member, bool configuresReturn) =>
+        Assert.Equal(configuresReturn, MockPatterns.Default.Link(library, member)!.ConfiguresReturn);
+
+    [Theory]
     [MemberData(nameof(InvalidTables))]
     public void AnInvalidMockTableIsRefused(string rule, string json)
     {
