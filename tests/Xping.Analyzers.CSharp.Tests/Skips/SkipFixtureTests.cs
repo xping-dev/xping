@@ -13,7 +13,6 @@ namespace Xping.Analyzers.CSharp.Tests.Skips;
 /// The <c>samples/skips/</c> cases (Spec 015 §13): each folder's <c>old.cs</c> and <c>new.cs</c>,
 /// with every live test's skip and every disabled test, against <c>expected.json</c>.
 /// </summary>
-/// <remarks>TODO(spec): Spec 015 phase 3 adds the helper cases to <c>reach</c>.</remarks>
 public sealed class SkipFixtureTests
 {
     // The folders of §13's table.

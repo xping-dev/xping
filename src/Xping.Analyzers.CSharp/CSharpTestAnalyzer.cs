@@ -17,7 +17,7 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Spec 015 phase 3 — skips in same-file helpers; Spec 016 — mocks, constructions, the
+/// TODO(spec): Spec 016 — mocks, constructions, the
 /// class under test; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it. This fills
 /// identity, span, body, suppressions, assertions and helper calls (Spec 013), timeouts (Spec 014),
 /// skips and disabled tests (Spec 015).
@@ -158,7 +158,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
     {
         ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
         ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework, extracted);
-        ExtractedSkip skip = extractors.Skips.Extract(test.Declaration, test.Framework);
+        ExtractedSkip skip = extractors.Skips.Extract(test.Declaration, test.Framework, extracted);
 
         // §8.1: generic classes are printed closed by runners, with type arguments not read here.
         List<string> concrete = [.. resolver.RunsOn(test)

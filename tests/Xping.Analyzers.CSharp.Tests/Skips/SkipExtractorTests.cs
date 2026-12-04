@@ -171,6 +171,69 @@ public sealed class SkipExtractorTests
     }
 
     [Theory]
+    [InlineData("IgnoreDown();", false)]
+    [InlineData("try { IgnoreDown(); } finally { Sandbox.Reset(); }", false)]
+    [InlineData("if (Sandbox.IsDown) IgnoreDown();", true)]
+    [InlineData("Sandbox.OnDown(() => IgnoreDown());", true)]
+    [InlineData("try { IgnoreDown(); } catch (Exception e) when (e.Message == \"\") { }", true)]
+    [InlineData("IgnoreWhenDown();", true)]
+    public void AHelperSkipIsConditionalWhenItsCallIs(string body, bool conditional)
+    {
+        const string members = """
+            private static void IgnoreDown() { Assert.Ignore("sandbox down"); }
+
+            private static void IgnoreWhenDown() { if (Sandbox.IsDown) Assert.Ignore("sandbox down"); }
+            """;
+        SkipFact skip = SkipHarness.One(SkipHarness.NUnit(body, members: members));
+
+        Assert.Equal(SkipHow.Runtime, skip.How);
+        Assert.Equal(conditional, skip.Conditional);
+        Assert.Equal("sandbox down", skip.Reason);
+
+        // §9: the span stays in the helper, below the test (which ends on line 13).
+        Assert.True(skip.Span.Line > 13, $"The span is at line {skip.Span.Line}, not in the helper.");
+    }
+
+    [Theory]
+    [InlineData("try { IgnoreDown(); } catch (Exception) { }")]
+    [InlineData("try { IgnoreDown(); } catch (IgnoreException) { }")]
+    [InlineData("IgnoreButSwallow();")]
+    [InlineData("IgnoreThroughAnotherHelper();")]
+    [InlineData("Sandbox.IgnoreDown();")]
+    public void AHelperSkipThatDoesntReachTheTestIsNothing(string body)
+    {
+        const string members = """
+            private static void IgnoreDown() { Assert.Ignore("sandbox down"); }
+
+            private static void IgnoreButSwallow() { try { Assert.Ignore("sandbox down"); } catch (Exception) { } }
+
+            private static void IgnoreThroughAnotherHelper() { IgnoreDown(); }
+            """;
+
+        Assert.Null(SkipHarness.Single(SkipHarness.NUnit(body, members: members)));
+    }
+
+    [Theory]
+    [InlineData("AssumeUp(false);", true, false)]
+    [InlineData("AssumeUp(true);", false, false)]
+    [InlineData("AssumeUp(Sandbox.IsUp);", true, true)]
+    [InlineData("AssumeUp();", false, false)]
+    public void AHelperConditionIsReadAfterSubstitution(string body, bool skipped, bool conditional)
+    {
+        const string members = """
+            private static void AssumeUp(bool up = true) { Assume.That(up, "sandbox down"); }
+            """;
+        SkipFact? skip = SkipHarness.Single(SkipHarness.NUnit(body, members: members));
+
+        Assert.Equal(skipped, skip is not null);
+        if (skip is not null)
+        {
+            Assert.Equal(conditional, skip.Conditional);
+            Assert.Equal("sandbox down", skip.Reason);
+        }
+    }
+
+    [Theory]
     [InlineData("Assume.That(Sandbox.IsUp);", true, null)]
     [InlineData("Assume.That(Sandbox.IsUp, \"sandbox down\");", true, "sandbox down")]
     [InlineData("Assume.That(Sandbox.Url, Is.Not.Null);", true, null)]

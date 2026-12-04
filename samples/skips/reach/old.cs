@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace Acme.Skips.Tests;
@@ -53,4 +54,28 @@ public class ReachTests
 
     [Test]
     public void CaughtWithAFilter() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAHelperWithATopLevelSkip() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAHelperWithASkipUnderAnIf() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAHelperCalledUnderAnIf() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAHelperCalledInASwallowingTry() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public async Task ViaAnAwaitedHelper() => Assert.That(await Sandbox.IsUpAsync(), Is.True);
+
+    [Test]
+    public void ViaANestedHelper() => Assert.That(Sandbox.IsUp, Is.True);
+}
+
+public class XunitReachTests
+{
+    [SkippableFact]
+    public void ViaAHelperWithALiteralCondition() => Xunit.Assert.True(Sandbox.IsUp);
 }

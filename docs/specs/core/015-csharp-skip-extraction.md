@@ -207,6 +207,8 @@ A case skip sets the new optional flag `cases: true` on the fact (Spec 003 §3.7
 
 Same-file helpers are found and followed as Spec 013 §12.1–§12.2 says: one level, once per call site, the call's arguments substituted into the helper's syntax. A helper "holds something" (the parameter Spec 014 §10 added to the shared resolver) when it has a skip call or `throw` from the table. Its skip is a candidate of the calling test, with its span in the helper (as Specs 013 and 014). A helper this spec doesn't follow (deeper, overloaded, in another file) gives nothing.
 
+As built, as Spec 014 §10 found: Spec 013's extractor follows every same-file helper a test calls directly with one candidate, whatever it holds, so the shared resolver needs no parameter. `SkipExtractor` reads the bodies of the helpers Spec 013 followed (its hook hands them over with each parameter's argument), one per call site. Substitution happens when a value is read: a reason folds a helper parameter as its call's argument in the caller's scope (Spec 014 §10's `FoldScope`), and a `skipWhen…` or `makesConditional` argument that names a parameter is read as the argument's syntax (a parameter the helper writes again, or one that can't be mapped, stays as written). §7 rule 4's reach is read twice: from the skip up to the helper's body, and from the call site up to the test's body.
+
 ## 10. Disabled tests
 
 ### 10.1 Facts
