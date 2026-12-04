@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): go-junit-report 2.1.0 (go install …@v2.1.0, which reports v2.1.0-dev), go 1.25.14 linux/arm64, testify 1.11.1. Image golang:1.25, host name runner, checkout /home/runner/work/acme/acme.
+     Command: go test -v ./... 2>&1 | go-junit-report -set-exit-code > shop.xml
+     One suite per package. A failure's text is the test's log output; a panic goes to the suite's system-out, which is never read (§5.5), so its failure is empty. -->
+<testsuites tests="9" failures="6" skipped="1">
+	<testsuite name="example.com/shop/cart" tests="8" failures="5" errors="0" id="0" hostname="runner" skipped="1" time="0.002" timestamp="2026-12-04T09:18:07Z">
+		<testcase name="TestAddsAnItem" classname="example.com/shop/cart" time="0.000"></testcase>
+		<testcase name="TestTotalIncludesTax" classname="example.com/shop/cart" time="0.000">
+			<failure message="Failed"><![CDATA[    cart_test.go:22: Total() = 41, want 42]]></failure>
+		</testcase>
+		<testcase name="TestTotalWithTestify" classname="example.com/shop/cart" time="0.000">
+			<failure message="Failed"><![CDATA[    cart_test.go:28: 
+        	Error Trace:	/home/runner/work/acme/acme/cart/cart_test.go:28
+        	Error:      	Not equal: 
+        	            	expected: 42
+        	            	actual  : 41
+        	Test:       	TestTotalWithTestify]]></failure>
+		</testcase>
+		<testcase name="TestAppliesADiscount" classname="example.com/shop/cart" time="0.000">
+			<skipped message="Skipped"><![CDATA[    cart_test.go:32: discounts are not built yet]]></skipped>
+		</testcase>
+		<testcase name="TestPricedItem" classname="example.com/shop/cart" time="0.000">
+			<failure message="Failed"></failure>
+		</testcase>
+		<testcase name="TestPricedItem/one" classname="example.com/shop/cart" time="0.000"></testcase>
+		<testcase name="TestPricedItem/two" classname="example.com/shop/cart" time="0.000">
+			<failure message="Failed"><![CDATA[    cart_test.go:43: Total() = 2, want 1]]></failure>
+		</testcase>
+		<testcase name="TestFailsOnceThenPasses" classname="example.com/shop/cart" time="0.000">
+			<failure message="Failed"><![CDATA[    cart_test.go:54: First attempt fails.]]></failure>
+		</testcase>
+	</testsuite>
+	<testsuite name="example.com/shop/checkout" tests="1" failures="1" errors="0" id="1" hostname="runner" time="0.004" timestamp="2026-12-04T09:18:07Z">
+		<testcase name="TestPlaceWithoutACart" classname="example.com/shop/checkout" time="0.000">
+			<failure message="Failed"></failure>
+		</testcase>
+		<system-out><![CDATA[panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x12594c]
+
+goroutine 7 [running]:
+testing.tRunner.func1.2({0x14a260, 0x2a8910})
+	/usr/local/go/src/testing/testing.go:1872 +0x19c
+testing.tRunner.func1()
+	/usr/local/go/src/testing/testing.go:1875 +0x31c
+panic({0x14a260?, 0x2a8910?})
+	/usr/local/go/src/runtime/panic.go:783 +0x120
+example.com/shop/cart.(*Cart).Total(...)
+	/home/runner/work/acme/acme/cart/cart.go:17
+example.com/shop/checkout.(*Order).Place(...)
+	/home/runner/work/acme/acme/checkout/checkout.go:10
+example.com/shop/checkout.TestPlaceWithoutACart(0x4000003880?)
+	/home/runner/work/acme/acme/checkout/checkout_test.go:7 +0x1c
+testing.tRunner(0x4000003880, 0x180df0)
+	/usr/local/go/src/testing/testing.go:1934 +0xc8
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:1997 +0x364]]></system-out>
+	</testsuite>
+</testsuites>

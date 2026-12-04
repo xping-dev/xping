@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): gotestsum 1.13.0, go 1.25.14 linux/arm64, testify 1.11.1. Image golang:1.25, host name runner, checkout /home/runner/work/acme/acme.
+     Command: gotestsum ‐‐junitfile retry.xml ‐‐rerun-fails=2 ‐‐packages=./cart
+     Each round of retries repeats the failed testcases after the first run's (§7.2); TestFailsOnceThenPasses passes on its first retry. Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. -->
+<testsuites tests="17" failures="13" errors="0" time="1.084535">
+	<testsuite tests="17" failures="13" skipped="1" time="0.002000" name="example.com/shop/cart" timestamp="2026-12-04T09:18:02Z">
+		<properties>
+			<property name="go.version" value="go1.25.14 linux/arm64"></property>
+		</properties>
+		<testcase classname="example.com/shop/cart" name="TestTotalIncludesTax" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalIncludesTax&#xA;    cart_test.go:22: Total() = 41, want 42&#xA;--- FAIL: TestTotalIncludesTax (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalWithTestify" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalWithTestify&#xA;    cart_test.go:28: &#xA;        &#x9;Error Trace:&#x9;/home/runner/work/acme/acme/cart/cart_test.go:28&#xA;        &#x9;Error:      &#x9;Not equal: &#xA;        &#x9;            &#x9;expected: 42&#xA;        &#x9;            &#x9;actual  : 41&#xA;        &#x9;Test:       &#x9;TestTotalWithTestify&#xA;--- FAIL: TestTotalWithTestify (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/two" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem/two&#xA;    cart_test.go:43: Total() = 2, want 1&#xA;--- FAIL: TestPricedItem/two (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem&#xA;--- FAIL: TestPricedItem (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestFailsOnceThenPasses" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestFailsOnceThenPasses&#xA;    cart_test.go:54: First attempt fails.&#xA;--- FAIL: TestFailsOnceThenPasses (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalIncludesTax" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalIncludesTax&#xA;    cart_test.go:22: Total() = 41, want 42&#xA;--- FAIL: TestTotalIncludesTax (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalWithTestify" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalWithTestify&#xA;    cart_test.go:28: &#xA;        &#x9;Error Trace:&#x9;/home/runner/work/acme/acme/cart/cart_test.go:28&#xA;        &#x9;Error:      &#x9;Not equal: &#xA;        &#x9;            &#x9;expected: 42&#xA;        &#x9;            &#x9;actual  : 41&#xA;        &#x9;Test:       &#x9;TestTotalWithTestify&#xA;--- FAIL: TestTotalWithTestify (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/two" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem/two&#xA;    cart_test.go:43: Total() = 2, want 1&#xA;--- FAIL: TestPricedItem/two (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem&#xA;--- FAIL: TestPricedItem (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalIncludesTax" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalIncludesTax&#xA;    cart_test.go:22: Total() = 41, want 42&#xA;--- FAIL: TestTotalIncludesTax (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalWithTestify" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalWithTestify&#xA;    cart_test.go:28: &#xA;        &#x9;Error Trace:&#x9;/home/runner/work/acme/acme/cart/cart_test.go:28&#xA;        &#x9;Error:      &#x9;Not equal: &#xA;        &#x9;            &#x9;expected: 42&#xA;        &#x9;            &#x9;actual  : 41&#xA;        &#x9;Test:       &#x9;TestTotalWithTestify&#xA;--- FAIL: TestTotalWithTestify (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/two" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem/two&#xA;    cart_test.go:43: Total() = 2, want 1&#xA;--- FAIL: TestPricedItem/two (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem&#xA;--- FAIL: TestPricedItem (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestAppliesADiscount" time="0.000000">
+			<skipped message="=== RUN   TestAppliesADiscount&#xA;    cart_test.go:32: discounts are not built yet&#xA;--- SKIP: TestAppliesADiscount (0.00s)&#xA;"></skipped>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestAddsAnItem" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/one" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestFailsOnceThenPasses" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

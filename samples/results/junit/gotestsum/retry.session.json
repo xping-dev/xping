@@ -1,0 +1,370 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "4b3beeb3-afdc-56de-83d3-6ec92766b4db",
+  "startedAt": "2026-12-04T09:18:02Z",
+  "endedAt": "2026-12-04T09:18:02.002Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalIncludesTax",
+        "displayName": "TestTotalIncludesTax"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalWithTestify",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalWithTestify",
+        "displayName": "TestTotalWithTestify"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+        "stackTrace": "=== RUN   TestTotalWithTestify\n    cart_test.go:28: \n        \tError Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\n        \tError:      \tNot equal: \n        \t            \texpected: 42\n        \t            \tactual  : 41\n        \tTest:       \tTestTotalWithTestify\n--- FAIL: TestTotalWithTestify (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "8b89ffba17f217e4",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/two",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/two",
+        "displayName": "TestPricedItem/two"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 2, want 1",
+        "stackTrace": "=== RUN   TestPricedItem/two\n    cart_test.go:43: Total() = 2, want 1\n--- FAIL: TestPricedItem/two (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem",
+        "displayName": "TestPricedItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "=== RUN   TestPricedItem\n--- FAIL: TestPricedItem (0.00s)"
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestFailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestFailsOnceThenPasses",
+        "displayName": "TestFailsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "First attempt fails.",
+        "stackTrace": "=== RUN   TestFailsOnceThenPasses\n    cart_test.go:54: First attempt fails.\n--- FAIL: TestFailsOnceThenPasses (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "5b6f975e77b3ca8a",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalIncludesTax",
+        "displayName": "TestTotalIncludesTax"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalWithTestify",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalWithTestify",
+        "displayName": "TestTotalWithTestify"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+        "stackTrace": "=== RUN   TestTotalWithTestify\n    cart_test.go:28: \n        \tError Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\n        \tError:      \tNot equal: \n        \t            \texpected: 42\n        \t            \tactual  : 41\n        \tTest:       \tTestTotalWithTestify\n--- FAIL: TestTotalWithTestify (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "8b89ffba17f217e4",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/two",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/two",
+        "displayName": "TestPricedItem/two"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 2, want 1",
+        "stackTrace": "=== RUN   TestPricedItem/two\n    cart_test.go:43: Total() = 2, want 1\n--- FAIL: TestPricedItem/two (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem",
+        "displayName": "TestPricedItem"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "=== RUN   TestPricedItem\n--- FAIL: TestPricedItem (0.00s)"
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalIncludesTax",
+        "displayName": "TestTotalIncludesTax"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalWithTestify",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalWithTestify",
+        "displayName": "TestTotalWithTestify"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+        "stackTrace": "=== RUN   TestTotalWithTestify\n    cart_test.go:28: \n        \tError Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\n        \tError:      \tNot equal: \n        \t            \texpected: 42\n        \t            \tactual  : 41\n        \tTest:       \tTestTotalWithTestify\n--- FAIL: TestTotalWithTestify (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "8b89ffba17f217e4",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/two",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/two",
+        "displayName": "TestPricedItem/two"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 2, want 1",
+        "stackTrace": "=== RUN   TestPricedItem/two\n    cart_test.go:43: Total() = 2, want 1\n--- FAIL: TestPricedItem/two (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem",
+        "displayName": "TestPricedItem"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "=== RUN   TestPricedItem\n--- FAIL: TestPricedItem (0.00s)"
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestAppliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestAppliesADiscount",
+        "displayName": "TestAppliesADiscount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestAddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestAddsAnItem",
+        "displayName": "TestAddsAnItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/one",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/one",
+        "displayName": "TestPricedItem/one"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestFailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestFailsOnceThenPasses",
+        "displayName": "TestFailsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    }
+  ]
+}

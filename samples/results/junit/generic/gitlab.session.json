@@ -67,9 +67,9 @@
         "stackTrace": "orders_test.go:30: expected 400, got 200",
         "signature": {
           "version": 1,
-          "hash": "9cbc21f3cfe3af8d",
-          "dialect": "none",
-          "quality": "degraded"
+          "hash": "333f9e3116afda49",
+          "dialect": "go",
+          "quality": "full"
         }
       }
     },
@@ -91,9 +91,9 @@
         "stackTrace": "pay_test.go:44: payment timed out",
         "signature": {
           "version": 1,
-          "hash": "1df9a41b23fe6515",
-          "dialect": "none",
-          "quality": "degraded"
+          "hash": "c8b82b0b3373a3a0",
+          "dialect": "go",
+          "quality": "full"
         }
       }
     },

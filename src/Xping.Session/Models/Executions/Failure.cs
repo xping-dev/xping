@@ -64,6 +64,9 @@ public enum SignatureDialect
     [System.Text.Json.Serialization.JsonStringEnumMemberName("javascript")]
     JavaScript,
 
+    /// <summary>Go: <c>go test</c> output as gotestsum and go-junit-report write it.</summary>
+    Go,
+
     /// <summary>No frames read.</summary>
     None,
 }

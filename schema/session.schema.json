@@ -469,6 +469,7 @@
                 "jvm",
                 "python",
                 "javascript",
+                "go",
                 "none"
               ]
             },

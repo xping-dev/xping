@@ -57,6 +57,7 @@ internal static class StackFrameExtractor
         new JvmFrameReader(),
         new PythonFrameReader(),
         new JavaScriptFrameReader(),
+        new GoFrameReader(),
     ];
 
     /// <summary>

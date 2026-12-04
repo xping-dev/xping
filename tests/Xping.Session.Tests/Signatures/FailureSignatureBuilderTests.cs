@@ -74,6 +74,7 @@ public sealed class FailureSignatureBuilderTests
     [InlineData("jvm", SignatureDialect.Jvm)]
     [InlineData("python", SignatureDialect.Python)]
     [InlineData("javascript", SignatureDialect.JavaScript)]
+    [InlineData("go", SignatureDialect.Go)]
     public void EachDialectIsRecognizedFromItsOwnTrace(string folder, SignatureDialect dialect)
     {
         List<SignatureCase> cases = [.. SignatureSamples.In(folder)];
@@ -96,6 +97,15 @@ public sealed class FailureSignatureBuilderTests
     [InlineData("    in_stock = inventory.count(sku)", SignatureDialect.None)]
     [InlineData("E       KeyError: 'SAVE10'", SignatureDialect.None)]
     [InlineData("Expected MyApp.Order.Total(x) to be 42", SignatureDialect.None)]
+    [InlineData("example.com/shop/checkout.TestPlaceWithoutACart(0x400008a8c0?)", SignatureDialect.Go)]
+    [InlineData("example.com/shop/cart.(*Cart).Total(...)", SignatureDialect.Go)]
+    [InlineData("testing.tRunner.func1.2({0x14a260, 0x2a8910})", SignatureDialect.Go)]
+    [InlineData("    cart_test.go:22: Total() = 41, want 42", SignatureDialect.Go)]
+    [InlineData("cart.total()", SignatureDialect.None)]
+    [InlineData("service.cancel({\"id\": 7, \"payment_id\": \"pay_8812\"})", SignatureDialect.None)]
+    [InlineData("main.main()", SignatureDialect.None)]
+    [InlineData("\t/home/runner/work/acme/acme/cart/cart.go:17", SignatureDialect.None)]
+    [InlineData("goroutine 19 [running]:", SignatureDialect.None)]
     public void NoDialectReadsAnotherLanguagesLines(string line, SignatureDialect own)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -128,7 +138,6 @@ public sealed class FailureSignatureBuilderTests
     }
 
     [Theory]
-    [InlineData("none/go-panic")]
     [InlineData("none/ruby-backtrace")]
     public void ATraceInAnUnknownLanguageGivesNoneAndDegraded(string fixture)
     {
@@ -261,6 +270,17 @@ public sealed class FailureSignatureBuilderTests
             TestOutcome.Failed, "java.lang.IllegalStateException", "cart is empty", frame);
 
         Assert.Equal(["com.acme.shop.CartTest.checkout_fails_on_empty_cart"], result.Frames);
+    }
+
+    [Theory]
+    [InlineData("example.com/shop/cart.TestPricedItem.func1(0x4000003880?)", "example.com/shop/cart.TestPricedItem")]
+    [InlineData("example.com/shop/cart.TestPricedItem.func1.2()", "example.com/shop/cart.TestPricedItem")]
+    [InlineData("example.com/shop/cart.(*Cart).Total.gowrap1()", "example.com/shop/cart.(*Cart).Total")]
+    public void AGoClosureIsReadAsTheFunctionItIsDeclaredIn(string line, string read)
+    {
+        SignatureComputation result = FailureSignatureBuilder.Compute(TestOutcome.Failed, null, "boom", line);
+
+        Assert.Equal([read], result.Frames);
     }
 
     [Fact]

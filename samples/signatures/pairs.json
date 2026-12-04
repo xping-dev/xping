@@ -200,6 +200,32 @@
         "message": "cart is empty",
         "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.java:14)\n\tat com.acme.shop.CartTest.lambda$checkoutEach$1(CartTest.java:15)\n\tat java.util.Arrays$ArrayList.forEach(Arrays.java:3880)\n\tat com.acme.shop.CartTest.checkoutEach(CartTest.java:15)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)\n\tat sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.lang.reflect.Method.invoke(Method.java:498)\n\tat org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)\n\tat org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)\n\tat org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)\n\tat org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)\n\tat org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)\n\tat org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)\n\tat org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)\n\tat org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)\n\tat org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)\n\tat org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)\n\tat org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)\n\tat org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)\n\tat org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)\n\tat org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)\n\tat org.junit.runners.ParentRunner.run(ParentRunner.java:413)\n\tat org.apache.maven.surefire.junit4.JUnit4Provider.execute(JUnit4Provider.java:316)\n\tat org.apache.maven.surefire.junit4.JUnit4Provider.executeWithRerun(JUnit4Provider.java:240)\n\tat org.apache.maven.surefire.junit4.JUnit4Provider.executeTestSet(JUnit4Provider.java:214)\n\tat org.apache.maven.surefire.junit4.JUnit4Provider.invoke(JUnit4Provider.java:155)\n\tat org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)\n\tat org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)\n\tat org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)\n\tat org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)"
       }
+    },
+    {
+      "name": "go: gotestsum and go-junit-report",
+      "a": {
+        "outcome": "failed",
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)"
+      },
+      "b": {
+        "outcome": "failed",
+        "message": "Total() = 41, want 42",
+        "stackTrace": "cart_test.go:22: Total() = 41, want 42"
+      }
+    },
+    {
+      "name": "go: another Go version's panic ([recovered] on 1.24, [recovered, repanicked] on 1.25)",
+      "a": {
+        "outcome": "failed",
+        "message": "runtime error: invalid memory address or nil pointer dereference",
+        "stackTrace": "=== RUN   TestPlaceWithoutACart\n--- FAIL: TestPlaceWithoutACart (0.00s)\npanic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x12594c]\n\ngoroutine 19 [running]:\ntesting.tRunner.func1.2({0x14a260, 0x2a8910})\n\t/usr/local/go/src/testing/testing.go:1872 +0x19c\ntesting.tRunner.func1()\n\t/usr/local/go/src/testing/testing.go:1875 +0x31c\npanic({0x14a260?, 0x2a8910?})\n\t/usr/local/go/src/runtime/panic.go:783 +0x120\nexample.com/shop/cart.(*Cart).Total(...)\n\t/home/runner/work/acme/acme/cart/cart.go:17\nexample.com/shop/checkout.(*Order).Place(...)\n\t/home/runner/work/acme/acme/checkout/checkout.go:10\nexample.com/shop/checkout.TestPlaceWithoutACart(0x400008a8c0?)\n\t/home/runner/work/acme/acme/checkout/checkout_test.go:7 +0x1c\ntesting.tRunner(0x400008a8c0, 0x180df0)\n\t/usr/local/go/src/testing/testing.go:1934 +0xc8\ncreated by testing.(*T).Run in goroutine 1\n\t/usr/local/go/src/testing/testing.go:1997 +0x364"
+      },
+      "b": {
+        "outcome": "failed",
+        "message": "runtime error: invalid memory address or nil pointer dereference",
+        "stackTrace": "=== RUN   TestPlaceWithoutACart\n--- FAIL: TestPlaceWithoutACart (0.00s)\npanic: runtime error: invalid memory address or nil pointer dereference [recovered]\n\tpanic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x122680]\n\ngoroutine 18 [running]:\ntesting.tRunner.func1.2({0x148ca0, 0x295910})\n\t/usr/local/go/src/testing/testing.go:1734 +0x1ac\ntesting.tRunner.func1()\n\t/usr/local/go/src/testing/testing.go:1737 +0x334\npanic({0x148ca0?, 0x295910?})\n\t/usr/local/go/src/runtime/panic.go:792 +0x124\nexample.com/shop/cart.(*Cart).Total(...)\n\t/home/runner/work/acme/acme/cart/cart.go:17\nexample.com/shop/checkout.(*Order).Place(...)\n\t/home/runner/work/acme/acme/checkout/checkout.go:10\nexample.com/shop/checkout.TestPlaceWithoutACart(0x400008a700?)\n\t/home/runner/work/acme/acme/checkout/checkout_test.go:7 +0x20\ntesting.tRunner(0x400008a700, 0x17d240)\n\t/usr/local/go/src/testing/testing.go:1792 +0xe4\ncreated by testing.(*T).Run in goroutine 1\n\t/usr/local/go/src/testing/testing.go:1851 +0x374"
+      }
     }
   ],
   "different": [
@@ -286,6 +312,19 @@
         "outcome": "failed",
         "exceptionType": "KeyError",
         "message": "KeyError: 'SAVE10'"
+      }
+    },
+    {
+      "name": "go: another log message in the same file",
+      "a": {
+        "outcome": "failed",
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)"
+      },
+      "b": {
+        "outcome": "failed",
+        "message": "First attempt fails.",
+        "stackTrace": "=== RUN   TestFailsOnceThenPasses\n    cart_test.go:54: First attempt fails.\n--- FAIL: TestFailsOnceThenPasses (0.00s)"
       }
     }
   ]

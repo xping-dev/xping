@@ -1,0 +1,16 @@
+{
+  "source": "The go/errorf failure as go-junit-report 2.1.0 writes it: TestTotalIncludesTax in samples/results/junit/go-junit-report/shop.xml (Image golang:1.25 (go 1.25.14 linux/arm64), checkout /home/runner/work/acme/acme). Only the log line, no RUN or FAIL lines: hashes like go/errorf.",
+  "input": {
+    "outcome": "failed",
+    "message": "Total() = 41, want 42",
+    "stackTrace": "cart_test.go:22: Total() = 41, want 42"
+  },
+  "expected": {
+    "dialect": "go",
+    "hash": "63b19f04d1bb2f40",
+    "quality": "full",
+    "frames": [
+      "cart_test.go"
+    ]
+  }
+}

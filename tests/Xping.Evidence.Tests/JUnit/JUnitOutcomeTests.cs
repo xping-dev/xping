@@ -48,6 +48,64 @@ public sealed class JUnitOutcomeTests
     }
 
     [Fact]
+    public async Task GosFailedMessageIsReplacedByThePanicValue()
+    {
+        TestSession session = await JUnitSamples.SessionAsync("gotestsum/shop.xml");
+
+        Failure failure = Assert.Single(JUnitSamples.Named(session, "TestPlaceWithoutACart")).Failure!;
+        Assert.Null(failure.ExceptionType);
+        Assert.Equal("runtime error: invalid memory address or nil pointer dereference", failure.Message);
+        Assert.StartsWith("=== RUN   TestPlaceWithoutACart", failure.StackTrace, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("gotestsum/shop.xml")]
+    [InlineData("go-junit-report/shop.xml")]
+    public async Task GosFailedMessageIsReplacedByTheTestsLogOutput(string report)
+    {
+        TestSession session = await JUnitSamples.SessionAsync(report);
+
+        Assert.Equal("Total() = 41, want 42", Assert.Single(JUnitSamples.Named(session, "TestTotalIncludesTax")).Failure!.Message);
+        Assert.Equal(
+            "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+            Assert.Single(JUnitSamples.Named(session, "TestTotalWithTestify")).Failure!.Message);
+    }
+
+    [Theory]
+    [InlineData("gotestsum/shop.xml", "TestPricedItem")]
+    [InlineData("go-junit-report/shop.xml", "TestPricedItem")]
+    [InlineData("go-junit-report/shop.xml", "TestPlaceWithoutACart")]
+    public async Task AGoFailureWithNothingButFailedHasNoMessageAndNoSignature(string report, string test)
+    {
+        TestSession session = await JUnitSamples.SessionAsync(report);
+
+        // go-junit-report's text is empty too, so no failure is recorded at all.
+        Failure? failure = Assert.Single(JUnitSamples.Named(session, test)).Failure;
+        Assert.Null(failure?.Message);
+        Assert.Null(failure?.Signature);
+    }
+
+    [Fact]
+    public async Task FailedIsKeptWhenTheWriterGaveAType()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".xml");
+        await File.WriteAllTextAsync(
+            path,
+            """<testsuite name="s"><testcase classname="c" name="t"><failure type="AssertionError" message="Failed">cart_test.go:22: boom</failure></testcase></testsuite>""",
+            TestContext.Current.CancellationToken);
+        try
+        {
+            ImportResult result = await JUnitSamples.Importer.ImportAsync(path, JUnitSamples.Context(), CancellationToken.None);
+
+            Assert.Equal("Failed", Assert.Single(Assert.Single(result.Sessions).Executions).Failure!.Message);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheFirstFailureIsRead()
     {
         TestSession session = await JUnitSamples.SessionAsync("generic/gitlab.xml");
