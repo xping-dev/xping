@@ -137,6 +137,12 @@ public static class DiagnosticCodes
     public const string IdentityScanIncomplete = "XPD027";
 
     /// <summary>
+    /// One language had more candidate test pairs than the matcher's cap (Spec 017 §8). No test of
+    /// that language gets a change, so no diff rule reports on it.
+    /// </summary>
+    public const string TestPairingLimited = "XPD028";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -156,7 +162,7 @@ public static class DiagnosticCodes
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
             or ProviderContextIncomplete or ProviderLookupFailed
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
-            or FingerprintNotLiteral => DiagnosticSeverity.Warning,
+            or FingerprintNotLiteral or TestPairingLimited => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

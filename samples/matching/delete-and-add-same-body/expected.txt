@@ -1,0 +1,2 @@
+unchanged CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty -> CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty name -
+moved CartTests.cs:Acme.Cart.Tests.CartTests.ShippingIsFreeOverFifty -> ShippingTests.cs:Acme.Cart.Tests.ShippingTests.DomesticOrdersOverFiftyShipFree body 1.000
