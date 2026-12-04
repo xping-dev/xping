@@ -75,6 +75,54 @@ public sealed class DisabledTestsTests
     }
 
     [Fact]
+    public void AMarkerStaysAttachedAcrossAProseLine()
+    {
+        string source = Class(Commented("xping:ignore XP003: retired\nTODO: delete after Q3\n" + Test));
+
+        TestFacts disabled = Assert.Single(Analyze(null, source).Tests);
+
+        Assert.Equal(DisabledHow.CommentedOut, disabled.Disabled?.How);
+        Assert.Equal(["XP003"], Assert.Single(disabled.Suppressions).Rules);
+        Assert.Equal(8, disabled.Span.Line);
+    }
+
+    [Fact]
+    public void AStringLineThatStartsWithABlockCommentDoesNotStopTheScan()
+    {
+        // `/* header` is text in a verbatim string, with no `*/` after it in the file.
+        string source = Class("        private const string Sql = @\"\n/* header\n\";\n\n" + Commented(Test));
+
+        TestFacts disabled = Assert.Single(Analyze(null, source).Tests);
+
+        Assert.Equal(DisabledHow.CommentedOut, disabled.Disabled?.How);
+    }
+
+    [Fact]
+    public void ATestWithItsClassMarkerRemovedGetsNoFingerprintDiagnostics()
+    {
+        const string Old = """
+            using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+            namespace Acme.Tests;
+
+            [TestClass]
+            public class SyncTests
+            {
+                [TestMethod]
+                [TestFingerprint(Ids.First)]
+                public void First() { }
+            }
+            """;
+
+        FileFacts facts = new CSharpTestAnalyzer().Analyze(
+            new SourceFilePair("Tests.cs", null, FileChangeStatus.Modified, "csharp", Old, Old.Replace("[TestClass]\n", string.Empty, StringComparison.Ordinal)),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(DisabledHow.AttributeRemoved, Assert.Single(facts.New!.Tests).Disabled?.How);
+        Assert.Empty(facts.Diagnostics);
+    }
+
+    [Fact]
     public void AMarkerOfACommentedTestDoesNotReachTheLiveTestInTheScan()
     {
         string source = Class(Commented("xping:fp 3f2b9c1e\n" + Test) + """

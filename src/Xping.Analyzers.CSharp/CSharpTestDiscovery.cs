@@ -107,7 +107,7 @@ public static class CSharpTestDiscovery
             path,
             parsed: true,
             found,
-            [.. found.SelectMany(t => Diagnostics(path, t))],
+            [.. found.SelectMany(t => DiagnosticsOf(path, t))],
             [.. merged.Values.OrderBy(c => c.Position)],
             [.. globalUsings.Values],
             [.. globalAliases])
@@ -142,7 +142,8 @@ public static class CSharpTestDiscovery
         IsNonClass = model.IsNonClass,
     };
 
-    private static IEnumerable<Diagnostic> Diagnostics(string path, DiscoveredTest test)
+    // XPD026 and XPD007 for one test (Spec 012 §6.4).
+    internal static IEnumerable<Diagnostic> DiagnosticsOf(string path, DiscoveredTest test)
     {
         if (test.FingerprintNotLiteral)
         {

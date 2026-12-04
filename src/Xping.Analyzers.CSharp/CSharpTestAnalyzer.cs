@@ -82,10 +82,11 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
         HashSet<int> notLive = [.. unmarked.Select(t => t.Position)];
         List<DiscoveredTest> live = [.. discovery.Tests.Where(t => !notLive.Contains(t.Position))];
 
-        // §6.4: the old side's problems are not this change's.
+        // §6.4: the old side's problems are not this change's. Spec 015 §10.1: XPD007 and XPD026
+        // are for live tests, so a test written as disabled gets neither.
         if (side == "new")
         {
-            diagnostics.AddRange(discovery.Diagnostics.Select(d => d with { File = file.Path }));
+            diagnostics.AddRange(live.SelectMany(t => CSharpTestDiscovery.DiagnosticsOf(file.Path, t)));
         }
 
         // Spec 013 §3, Spec 014 §3, Spec 015 §3: a test's assertions, helpers, timeouts and skip

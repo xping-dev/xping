@@ -47,12 +47,16 @@ internal static class CommentFragments
             LineKind kind = Classify(text, i, out int column);
             if (kind == LineKind.Block)
             {
+                // A line that starts with `/*` may be text inside a multi-line string: only a real
+                // comment is a run, and it ends where the parser ends it.
                 int start = text.Lines[i].Start + column;
-                int end = all.IndexOf("*/", start + 2, StringComparison.Ordinal);
-                if (end < 0)
-                    break;
+                if (BlockCommentEnd(parsed, start, cancellationToken) is not { } end)
+                {
+                    i++;
+                    continue;
+                }
 
-                int last = text.Lines.GetLineFromPosition(end).LineNumber;
+                int last = text.Lines.GetLineFromPosition(end - 1).LineNumber;
                 if (wanted(last))
                     Block(parsed, text, start, tests, owned, cancellationToken);
                 i = last + 1;
@@ -185,7 +189,7 @@ internal static class CommentFragments
                 continue;
             }
 
-            string fragment = string.Join('\n', lines[s..]);
+            string fragment = string.Join('\n', Attempt(lines, s));
             if (CSharpParser.ParseMember(fragment) is not { } member)
             {
                 s++;
@@ -214,6 +218,38 @@ internal static class CommentFragments
         }
     }
 
+    // The lines of an attempt from line s. When it starts at a marker, the prose lines between the
+    // markers and the member's first line are comments again, so the markers stay attached across
+    // them (Spec 012 §6.2) instead of the prose failing the parse.
+    private static string[] Attempt(string[] lines, int s)
+    {
+        string[] attempt = lines[s..];
+        if (!lines[s].TrimStart().StartsWith("//", StringComparison.Ordinal))
+            return attempt;
+
+        for (int k = 1; k < attempt.Length; k++)
+        {
+            string trimmed = attempt[k].Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith("//", StringComparison.Ordinal))
+                continue;
+            if (IsStart(trimmed))
+                break;
+
+            attempt[k] = AsComment(attempt[k]);
+        }
+
+        return attempt;
+    }
+
+    // `//` in the two columns before the text (where a `//` run had it), so columns stay as they are.
+    private static string AsComment(string line)
+    {
+        int column = line.Length - line.TrimStart().Length;
+        return column >= 2
+            ? string.Concat(line.AsSpan(0, column - 2), "//", line.AsSpan(column))
+            : "//" + line;
+    }
+
     // The first tree in which every start is a comment of the kind outside every non-type member
     // and attribute list (§10.2 Where), or null.
     private static SyntaxTree? FreeIn(ParsedSource parsed, IReadOnlyList<int> starts, SyntaxKind kind, CancellationToken cancellationToken)
@@ -224,6 +260,21 @@ internal static class CommentFragments
             SyntaxNode root = tree.GetRoot(cancellationToken);
             if (starts.All(p => IsFree(root, p, kind)))
                 return tree;
+        }
+
+        return null;
+    }
+
+    // The end of the block comment that starts at the position in either tree, or null when no
+    // tree has one there.
+    private static int? BlockCommentEnd(ParsedSource parsed, int start, CancellationToken cancellationToken)
+    {
+        SyntaxTree[] trees = parsed.Second is null ? [parsed.First] : [parsed.First, parsed.Second];
+        foreach (SyntaxTree tree in trees)
+        {
+            SyntaxTrivia trivia = tree.GetRoot(cancellationToken).FindTrivia(start);
+            if (trivia.IsKind(SyntaxKind.MultiLineCommentTrivia) && trivia.SpanStart == start)
+                return trivia.Span.End;
         }
 
         return null;
