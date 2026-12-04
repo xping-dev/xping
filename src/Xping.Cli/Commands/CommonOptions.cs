@@ -15,6 +15,16 @@ namespace Xping.Cli.Commands;
 /// </remarks>
 internal static class CommonOptions
 {
+    /// <summary>
+    /// <c>--verbose</c>, on every command. Built here so <c>XpingApp.Run</c> and the command reference
+    /// (Spec 046 §6) describe the same option.
+    /// </summary>
+    public static Option<bool> Verbose() => new("--verbose")
+    {
+        Description = "Write diagnostics to standard error.",
+        Recursive = true,
+    };
+
     public static Option<string[]> Results() => new("--results")
     {
         Description = "Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable.",
