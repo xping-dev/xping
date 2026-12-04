@@ -19,6 +19,9 @@ internal static class CheckAnalyzers
     /// <summary>The declared-type readers for production files.</summary>
     public static IReadOnlyList<IDeclaredTypeReader> Readers { get; } = [new CSharpDeclaredTypeReader()];
 
+    /// <summary>The fingerprint search's marker readers (Spec 033 §4.2). Declared before <see cref="Set"/>, which reads it.</summary>
+    public static IReadOnlyList<IFingerprintMarkerReader> MarkerReaders { get; } = [new CSharpFingerprintMarkerReader()];
+
     /// <summary>Both lists, as the CLI registers them.</summary>
     public static AnalyzerSet Set { get; } = new(Analyzers, Readers);
 }
@@ -29,4 +32,8 @@ internal static class CheckAnalyzers
 /// </summary>
 /// <param name="Analyzers">The test analyzers.</param>
 /// <param name="Readers">The declared-type readers.</param>
-internal sealed record AnalyzerSet(IReadOnlyList<IStaticAnalyzer> Analyzers, IReadOnlyList<IDeclaredTypeReader> Readers);
+internal sealed record AnalyzerSet(IReadOnlyList<IStaticAnalyzer> Analyzers, IReadOnlyList<IDeclaredTypeReader> Readers)
+{
+    /// <summary>The fingerprint search's marker readers (Spec 033 §4.2).</summary>
+    public IReadOnlyList<IFingerprintMarkerReader> MarkerReaders { get; init; } = CheckAnalyzers.MarkerReaders;
+}

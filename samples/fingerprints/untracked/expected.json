@@ -1,0 +1,41 @@
+{
+  "values": [
+    "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+  ],
+  "untracked": [
+    "tests/IgnoredTests.cs",
+    "tests/NewTests.cs"
+  ],
+  "commit": {
+    "filesParsed": 1,
+    "uses": {
+      "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f": [
+        {
+          "path": "tests/CommittedTests.cs",
+          "name": "Acme.Untracked.Tests.CommittedTests.IsCommitted",
+          "span": "7:5-9:34",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 2,
+    "uses": {
+      "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f": [
+        {
+          "path": "tests/CommittedTests.cs",
+          "name": "Acme.Untracked.Tests.CommittedTests.IsCommitted",
+          "span": "7:5-9:34",
+          "resolved": true
+        },
+        {
+          "path": "tests/NewTests.cs",
+          "name": "Acme.Untracked.Tests.NewTests.IsUntracked",
+          "span": "7:5-9:34",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

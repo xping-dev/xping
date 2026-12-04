@@ -1,0 +1,41 @@
+{
+  "values": [
+    "Test",
+    "f0e1d2c3-b4a5-4968-8776-655443322110"
+  ],
+  "generated": [
+    {
+      "path": "tests/Common/Common{n}Tests.cs",
+      "count": 1001,
+      "text": "using Xunit;\n\nnamespace Acme.Common.Tests;\n\npublic class Common{n}Tests\n{\n    [Fact]\n    [TestFingerprint(\u0022Test\u0022)]\n    public void Runs() { }\n}\n"
+    }
+  ],
+  "commit": {
+    "filesParsed": 1,
+    "uses": {
+      "Test": "tooCommon",
+      "f0e1d2c3-b4a5-4968-8776-655443322110": [
+        {
+          "path": "tests/GuidTests.cs",
+          "name": "Acme.Common.Tests.GuidTests.HasAGuid",
+          "span": "7:5-9:31",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 1,
+    "uses": {
+      "Test": "tooCommon",
+      "f0e1d2c3-b4a5-4968-8776-655443322110": [
+        {
+          "path": "tests/GuidTests.cs",
+          "name": "Acme.Common.Tests.GuidTests.HasAGuid",
+          "span": "7:5-9:31",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

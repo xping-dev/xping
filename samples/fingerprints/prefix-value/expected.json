@@ -1,0 +1,60 @@
+{
+  "values": [
+    "abc",
+    "abcdef"
+  ],
+  "commit": {
+    "filesParsed": 2,
+    "uses": {
+      "abc": [
+        {
+          "path": "tests/PrefixTests.cs",
+          "name": "Acme.Prefix.Tests.PrefixTests.Short",
+          "span": "7:5-9:28",
+          "resolved": true
+        }
+      ],
+      "abcdef": [
+        {
+          "path": "tests/LongerTests.cs",
+          "name": "Acme.Prefix.Tests.LongerTests.OnlyTheLongValue",
+          "span": "7:5-9:39",
+          "resolved": true
+        },
+        {
+          "path": "tests/PrefixTests.cs",
+          "name": "Acme.Prefix.Tests.PrefixTests.Long",
+          "span": "11:5-13:27",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 2,
+    "uses": {
+      "abc": [
+        {
+          "path": "tests/PrefixTests.cs",
+          "name": "Acme.Prefix.Tests.PrefixTests.Short",
+          "span": "7:5-9:28",
+          "resolved": true
+        }
+      ],
+      "abcdef": [
+        {
+          "path": "tests/LongerTests.cs",
+          "name": "Acme.Prefix.Tests.LongerTests.OnlyTheLongValue",
+          "span": "7:5-9:39",
+          "resolved": true
+        },
+        {
+          "path": "tests/PrefixTests.cs",
+          "name": "Acme.Prefix.Tests.PrefixTests.Long",
+          "span": "11:5-13:27",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

@@ -280,7 +280,7 @@ Built in code with Spec 028's facts builder (`fingerprint` added) and hand-made 
 
 ### 10.3 Search fixtures (`samples/fingerprints/`)
 
-One folder per case with the repo's files and `expected.json` (value → uses; files parsed). The test commits the folder into a `TempGitRepo` (Spec 011) and runs both `ForCommit` and `ForWorkingTree`:
+One folder per case with the repo's files and `expected.json` (value → uses; files parsed). The test commits the folder into a `TempGitRepo` (Spec 011) and runs both `ForCommit` and `ForWorkingTree`. It lives in `Xping.Analyzers.CSharp.Tests` (`FingerprintSearchFixtureTests`), since it needs the real C# reader, which `Xping.Core.Tests` can't reference. `expected.json` holds the inputs too: `values` (prefetched together, then each looked up), `untracked` (paths written after the commit), `generated` (bulk, binary and over-1 MiB files the test writes, so they aren't committed here), then `commit` and `workingTree` (`filesParsed`, uses per value or `tooCommon`). A file named `gitignore` becomes the repo's `.gitignore`: a real one would apply to this repository.
 
 | Folder | Shows |
 |---|---|
@@ -318,7 +318,8 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 - Finding: `MessagesMatchTheExamples` (every §8.3 row) / `TwoCopiesGetTwoIds` / `FingerprintsAreQuoted` (a hand-written value with backticks and control characters) / `TheScoreIsRoundedDown`
 - Prefetch: `FingerprintValuesCoverEveryValueTheRulesAsk` (fake search fails on any other value, over every §10 case)
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic`, `AssertHistoryInvariant` over every §10.1–§10.2 case.
-- Search (`Xping.Core.Tests/Changes`, phase 2): `EveryFingerprintFixtureMatchesItsExpectedFile` (§10.3, both modes) / `EveryFingerprintFolderTheSpecListsExists` / `AnUpperCaseExtensionIsSearched` / `AFileThatIsNotATestIsNoUse` / `ACommonValueFailsOnlyItself` / `AReaderOrIoErrorFailsOnlyFind` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
+- Search fixtures (`Xping.Analyzers.CSharp.Tests`, phase 2, §10.3): `EveryFingerprintFixtureMatchesItsExpectedFile` (both modes) / `EveryFingerprintFolderTheSpecListsExists`
+- Search (`Xping.Core.Tests/Changes`, phase 2, with a line-based fake reader): `AnUpperCaseExtensionIsSearched` / `AFileThatIsNotATestIsNoUse` / `ACommonValueFailsOnlyItself` / `AReaderOrIoErrorFailsOnlyFind` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
 - Reader (`Xping.Analyzers.CSharp.Tests`, phase 2): `TheReaderListsEveryRawMarkerValue` (Spec 012's `marker-conflicts`) / `TheReaderMatchesTheFactsNameAndSpan`
 - `Xping.Cli.Tests`: the existing `TheRuleListMatchesTheCatalog` covers the new entries.
 
@@ -333,9 +334,11 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 | `Xping.Core/Rules/Fingerprints/` | New: `FingerprintDuplicatedRule`, `FingerprintChangedRule`, `FingerprintMissingRule`; internal `FingerprintUses` (§5.1, §6.2: search plus in-diff uses, minus self), `FingerprintText` (§8); public `FingerprintValues` (§4.5). |
 | `Xping.Analyzers.CSharp` | New: `CSharpFingerprintMarkerReader` (§4.2). |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds XP008 (phase 1), XP006 and XP007 (phase 2). |
-| `Xping.Cli/Analysis` | `DiffAnalysis` (Spec 027 §9) gains `Classification` (the `ClassificationOptions` it loaded the change set with). `FingerprintSearches.Create(diff, git, readers, ct)` reads it, the head commit and the `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`. It returns the search and the prefetch time; the caller adds the time to the `analysis` entry of `DiffAnalysis.Stages` before passing them on (Spec 027 §5.4). `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`. |
+| `Xping.Cli/Analysis` | `DiffAnalysis` (Spec 027 §9) gains `Classification` (the `ClassificationOptions` it loaded the change set with). `FingerprintSearches.Create(diff, git, repoRoot, readers, time, ct)` reads it, the head commit and the `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`. It returns the search and the prefetch time (`PreparedSearch`); the caller adds the time to the `analysis` entry of `DiffAnalysis.Stages` (`FingerprintSearches.WithPrefetchTime`) before passing them on (Spec 027 §5.4). The readers are `CheckAnalyzers.MarkerReaders`, carried on `AnalyzerSet.MarkerReaders`. `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`; `analyze` does from phase 2, `check` when Spec 038 runs the diff pipeline. |
+| `Xping.Core/Changes/FileClassifier.cs` | `ExtensionsOf(language)`: the extensions `LanguageOf` maps to a language, for the search's pathspecs (§4.4). |
+| `Xping.Analyzers.CSharp/CSharpTestAnalyzer.cs` | The facts' span computation is shared as `DeclarationSpan`, so the reader's spans are the facts' (§4.2). |
 | `tests/Xping.Core.Tests/Rules/Fingerprints/`, `…/Changes/` | §11, with `InMemoryFingerprintSearch`. |
-| `samples/fingerprints/`, `samples/batch/`, `samples/README.md` | §10.3 (phase 2), §10.4 (phase 3). |
+| `samples/fingerprints/`, `samples/batch/`, `samples/README.md` | §10.3 (phase 2), §10.4 (phase 3). `.gitattributes` keeps `samples/fingerprints/` at LF, so spans don't move. |
 | `docs/reference/` | Nothing here: rule pages are generated by Spec 046 from the catalog and the rule's guide (`Xping.Core/Rules/Guides`), written from this spec. A PR that changes the rule's behaviour updates its guide and regenerates. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
