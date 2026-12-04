@@ -41,7 +41,9 @@ public sealed class ResultReaderTests : IDisposable
 
     private string Write(string relative, string content)
     {
-        string path = Path.Combine(_root, relative);
+        // Native separators throughout, as the reader gives a full path (`out/a.lines` on Windows
+        // is `out\a.lines`).
+        string path = Path.GetFullPath(Path.Combine(_root, relative));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;
@@ -376,7 +378,7 @@ public sealed class ResultReaderTests : IDisposable
         ResultRead read = await ReadAsync("out/b/*.lines", "out/*.lines");
 
         Assert.Equal(["out/B.lines", "out/a.lines", "out/b/z.lines"], read.Files.Select(f => f.Path));
-        Assert.Equal(read.Files.Select(f => Path.Combine(_root, f.Path)), read.Inputs.Select(i => i.File));
+        Assert.Equal(read.Files.Select(f => Path.GetFullPath(Path.Combine(_root, f.Path))), read.Inputs.Select(i => i.File));
     }
 
     [Fact]
