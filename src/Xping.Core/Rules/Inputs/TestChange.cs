@@ -157,9 +157,79 @@ public sealed record TestChange
     public bool IsPrimary { get; }
 
     /// <summary>
+    /// Whether the guessed class under test changed in this diff (Spec 018 §5). Absent when neither
+    /// version has a guess. The matcher leaves it absent; <see cref="ClassUnderTestFlags.Apply"/>
+    /// sets it.
+    /// </summary>
+    public ClassUnderTestChange? ClassUnderTest { get; init; }
+
+    /// <summary>
     /// The version a finding is about (§4.1): the new one, or the old one for a deleted test.
     /// </summary>
     public TestVersion Subject => New ?? Old!;
+}
+
+/// <summary>
+/// The class-under-test flag of one test change (Spec 018 §5.1): which class was guessed and
+/// whether a changed production file declares it.
+/// </summary>
+public sealed record ClassUnderTestChange
+{
+    /// <summary>Creates the flag; refuses a malformed shape.</summary>
+    /// <param name="type">The guessed type, as in the facts.</param>
+    /// <param name="changed">True, false, or null when unknown (§5.4).</param>
+    /// <param name="paths">
+    /// When <paramref name="changed"/> is true, the changed production files declaring it, ordinal
+    /// and distinct; empty otherwise.
+    /// </param>
+    public ClassUnderTestChange(string type, bool? changed, IReadOnlyList<string> paths)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(type);
+        ArgumentNullException.ThrowIfNull(paths);
+        if ((paths.Count > 0) != (changed == true))
+            throw new ArgumentException("Paths are listed exactly when the class changed.", nameof(paths));
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (string.IsNullOrEmpty(paths[i]))
+                throw new ArgumentException("A path is not empty.", nameof(paths));
+            if (i > 0 && string.CompareOrdinal(paths[i - 1], paths[i]) >= 0)
+                throw new ArgumentException("Paths are ordinal and distinct.", nameof(paths));
+        }
+
+        Type = type;
+        Changed = changed;
+        Paths = [.. paths];
+    }
+
+    /// <summary>The guessed type, as in the facts (Spec 003 §3.5).</summary>
+    public string Type { get; }
+
+    /// <summary>True, false, or null when unknown (§5.4): never read null as false.</summary>
+    public bool? Changed { get; }
+
+    /// <summary>
+    /// When <see cref="Changed"/> is true, the changed production files declaring the type
+    /// (<c>ChangedFile.File.Path</c>), ordinal and distinct; empty otherwise.
+    /// </summary>
+    public IReadOnlyList<string> Paths { get; }
+
+    /// <inheritdoc/>
+    public bool Equals(ClassUnderTestChange? other) =>
+        other is not null
+        && string.Equals(Type, other.Type, StringComparison.Ordinal)
+        && Changed == other.Changed
+        && Paths.SequenceEqual(other.Paths, StringComparer.Ordinal);
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        HashCode hash = default;
+        hash.Add(Type, StringComparer.Ordinal);
+        hash.Add(Changed);
+        foreach (string path in Paths)
+            hash.Add(path, StringComparer.Ordinal);
+        return hash.ToHashCode();
+    }
 }
 
 /// <summary>
