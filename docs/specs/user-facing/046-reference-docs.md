@@ -1,12 +1,10 @@
 ---
 spec: "046"
-status: on-hold
+status: in-progress
 depends_on: ["004", "005"]
 ---
 
 # Spec 046: Generated Reference Docs
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 2 ends with a pull request in `xping-dev/docs`, another repository. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-046-generated-reference-docs) (migration plan Q6; Q19). This file says exactly what to build.
 > Contract: which reference pages are generated (§2), the rule metadata in code (§3), the help URL (§3.3), each page's layout (§4–§6), and how CI keeps them current (§7). Code: new fields on `RuleDescriptor`, `RuleGuides` and the guide files in `Xping.Core/Rules`; the generator in `tests/Xping.Cli.Tests/ReferenceDocs`, never shipped.
