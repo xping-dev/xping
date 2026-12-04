@@ -1,0 +1,5 @@
+[
+  { "fileName": "session-0639316296000000000-00221001.json.gz", "session": "long.json" },
+  { "fileName": "session-0639316302000000000-00221002.json.gz", "session": "short.json" },
+  { "fileName": "session-0639316314000000000-00221003.json.gz", "session": "anchor.json" }
+]

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "xping-sdk-dotnet", "version": "2.0.0-alpha.1" },
+  "sessionId": "00220902-0000-4000-8000-000000000000",
+  "state": "complete",
+  "executions": [
+    {
+      "identity": { "key": "fp:api-orders", "keyKind": "fingerprint", "fingerprint": "api-orders", "fullyQualifiedName": "Shop.Api.Tests.OrdersTests.Creates", "assembly": "Shop.Api.Tests" },
+      "target": "net9.0",
+      "attempt": { "number": 1, "origin": "initial" },
+      "outcome": "passed"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+[
+  { "fileName": "session-0639316296000000000-00220401.json.gz", "session": "a.json" },
+  { "fileName": "session-0639316296020000000-00220402.json.gz", "session": "b.json" },
+  { "fileName": "session-0639316296050000000-00220403.json.gz", "session": "c.json" },
+  { "fileName": "session-0639316296800000000-00220404.json.gz", "session": "b-rerun.json" }
+]

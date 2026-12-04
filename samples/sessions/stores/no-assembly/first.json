@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "custom-runner", "version": "1.0.0" },
+  "sessionId": "00220601-0000-4000-8000-000000000000",
+  "startedAt": "2026-11-30T10:00:00Z",
+  "endedAt": "2026-11-30T10:00:20Z",
+  "state": "complete",
+  "executions": [
+    {
+      "identity": { "key": "fp:shop-cart", "keyKind": "fingerprint", "fingerprint": "shop-cart", "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem" },
+      "attempt": { "number": 1, "origin": "initial" },
+      "outcome": "passed"
+    }
+  ]
+}

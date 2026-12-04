@@ -161,6 +161,25 @@ public static class DiagnosticCodes
     public const string DeclaredTypesFailed = "XPD031";
 
     /// <summary>
+    /// A file in a session store can't be read, its name has no readable time, or the sessions
+    /// directory can't be listed (Spec 022 §7). Names the file or directory and the reason. A file is
+    /// skipped and the rest of the store is read; a directory that can't be listed gives no sessions.
+    /// </summary>
+    public const string StoredSessionUnreadable = "XPD033";
+
+    /// <summary>
+    /// CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were
+    /// not read (Spec 022 §7.1). Counts per reason; points to <c>--results</c>.
+    /// </summary>
+    public const string StoredSessionsNotSelected = "XPD034";
+
+    /// <summary>
+    /// CI mode, once per store: no session records this run, so the latest run of sessions without a
+    /// <c>run</c> was read by time (Spec 022 §7.1).
+    /// </summary>
+    public const string StoredSessionsSelectedByTime = "XPD035";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -181,7 +200,8 @@ public static class DiagnosticCodes
             or ProviderContextIncomplete or ProviderLookupFailed
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
-            or DeclaredTypesFailed => DiagnosticSeverity.Warning,
+            or DeclaredTypesFailed or StoredSessionUnreadable or StoredSessionsNotSelected
+            or StoredSessionsSelectedByTime => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };

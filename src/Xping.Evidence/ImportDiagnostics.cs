@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using Xping.Core.Diagnostics;
+using Xping.Evidence.Sessions;
 using Xping.Session;
 using Xping.Session.Identity;
 using Xping.Session.Models;
@@ -192,6 +193,78 @@ public static class ImportDiagnostics
 
         return [.. notes.Select(n => CaseIdUnsafe(path, n))];
     }
+
+    /// <summary>
+    /// XPD033: a file in a session store can't be read (Spec 022 §7). A warning: a damaged file in a
+    /// cache the SDK manages must not block a check.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="reason">Why, as a sentence.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic StoredSessionUnreadable(string path, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionUnreadable,
+            "A stored session was skipped: " + reason + " The rest of the store is read.",
+            path);
+
+    /// <summary>
+    /// XPD033: a store's sessions directory can't be listed (Spec 022 §7), so nothing in it is read.
+    /// </summary>
+    /// <param name="directory">The sessions directory.</param>
+    /// <param name="reason">Why, as the error's message.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic SessionsDirectoryUnlistable(string directory, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionUnreadable,
+            "The session store was skipped: its sessions directory can't be listed: " + reason + " No stored session is read.",
+            directory);
+
+    /// <summary>XPD034: CI selection left sessions of a store out (Spec 022 §7.1).</summary>
+    /// <param name="store">The sessions directory.</param>
+    /// <param name="counts">How many sessions were left out, per reason.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic StoredSessionsNotSelected(string store, IReadOnlyDictionary<SessionSkipReason, int> counts)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+
+        int total = counts.Values.Sum();
+        string reasons = string.Join(
+            ", ",
+            counts.Where(c => c.Value > 0)
+                .OrderBy(c => c.Key)
+                .Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {Wording(c.Key)}")));
+
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionsNotSelected,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{total} stored {(total == 1 ? "session was" : "sessions were")} not read as this run's: {reasons}. To read a session anyway, pass its file with --results; files are read without selection."),
+            store);
+
+        static string Wording(SessionSkipReason reason) => reason switch
+        {
+            SessionSkipReason.NoRunRecorded => "no run recorded",
+            SessionSkipReason.AnotherRun => "another run",
+            SessionSkipReason.LaterAttempt => "a later attempt",
+            SessionSkipReason.AttemptNotRecorded => "attempt not recorded",
+            _ => "superseded by a newer attempt",
+        };
+    }
+
+    /// <summary>
+    /// XPD035: no stored session records this CI run, so the latest run of sessions without one was
+    /// read by time (Spec 022 §7.1).
+    /// </summary>
+    /// <param name="store">The sessions directory.</param>
+    /// <param name="count">How many sessions were read.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic StoredSessionsSelectedByTime(string store, int count) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionsSelectedByTime,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"No stored session records this CI run, so the latest {count} {(count == 1 ? "session" : "sessions")} without a run {(count == 1 ? "was" : "were")} read by time. They may include an older run. A test step that ran without the CI variables (in a container, say) writes such sessions."),
+            store);
 
     /// <summary>
     /// Maps an exception from reading or parsing an input to its diagnostic, so an importer never

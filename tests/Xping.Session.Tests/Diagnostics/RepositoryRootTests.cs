@@ -112,6 +112,42 @@ public sealed class RepositoryRootTests : IDisposable
         Assert.Equal(root, RepositoryRoot.Find(leaf));
     }
 
+    /// <summary>
+    /// A solution below the repository root (<c>src/Shop.sln</c>) made the SDK write its store to
+    /// <c>src/.xping</c>, where the CLI, started at the root, never looked (Spec 022 §6).
+    /// </summary>
+    [Fact]
+    public void AGitRootWinsOverANestedSolution()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(_scratch, "repo")).FullName;
+        Directory.CreateDirectory(Path.Combine(root, ".git"));
+        string src = Directory.CreateDirectory(Path.Combine(root, "src")).FullName;
+        File.WriteAllText(Path.Combine(src, "Shop.sln"), string.Empty);
+        string leaf = Directory.CreateDirectory(Path.Combine(src, "Shop.Tests", "bin")).FullName;
+
+        Assert.Equal(root, RepositoryRoot.Find(leaf));
+        Assert.Equal(root, RepositoryRoot.Find(src));
+    }
+
+    /// <summary>
+    /// A solution counts only when no <c>.git</c> is found on the whole walk: the nearest solution,
+    /// not the outermost.
+    /// </summary>
+    [Fact]
+    public void ASolutionCountsOnlyWithoutGit()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(_scratch, "export")).FullName;
+        File.WriteAllText(Path.Combine(root, "All.sln"), string.Empty);
+        string src = Directory.CreateDirectory(Path.Combine(root, "src")).FullName;
+        File.WriteAllText(Path.Combine(src, "Shop.slnx"), string.Empty);
+        string leaf = Directory.CreateDirectory(Path.Combine(src, "Shop.Tests")).FullName;
+
+        Assert.Equal(src, RepositoryRoot.Find(leaf));
+
+        Directory.CreateDirectory(Path.Combine(root, ".git"));
+        Assert.Equal(root, RepositoryRoot.Find(leaf));
+    }
+
     [Fact]
     public void ADirectoryThatIsItselfTheRootNeedsNoWalk()
     {

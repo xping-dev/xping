@@ -314,6 +314,30 @@ public sealed class SourceLocationLookupTests
         Assert.Equal(path, SourceLocationLookup.Relativize(path, repositoryRoot: null));
     }
 
+    /// <summary>
+    /// A solution below the repository root no longer takes the root (Spec 022 §6): the path is
+    /// repository-relative, as JUnit and TRX imports give it.
+    /// </summary>
+    [Fact]
+    public void SourceFilesAreRelativeToTheGitRootUnderANestedSolution()
+    {
+        string repo = Directory.CreateTempSubdirectory("xping-relativize-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(repo, ".git"));
+            string project = Directory.CreateDirectory(Path.Combine(repo, "src", "Shop")).FullName;
+            File.WriteAllText(Path.Combine(repo, "src", "Shop.sln"), string.Empty);
+            string file = Path.Combine(project, "CartTests.cs");
+            File.WriteAllText(file, string.Empty);
+
+            Assert.Equal("src/Shop/CartTests.cs", SourceLocationLookup.Relativize(file, repositoryRoot: null));
+        }
+        finally
+        {
+            Directory.Delete(repo, recursive: true);
+        }
+    }
+
     [Fact]
     public void APathThatMerelySharesAPrefixWithTheRootIsNotTruncated()
     {

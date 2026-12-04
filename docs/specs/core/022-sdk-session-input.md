@@ -63,6 +63,9 @@ public sealed record StoreSelection(
     IReadOnlyList<TestSession> Sessions,      // stamped, newest first
     IReadOnlyList<string> Files,              // the files they came from, same order
     IReadOnlyList<Diagnostic> Diagnostics);
+
+// XPD034's reasons (§7.1), in the order the message lists them.
+public enum SessionSkipReason { NoRunRecorded, AnotherRun, LaterAttempt, AttemptNotRecorded, Superseded }
 ```
 
 - One session per file (Spec 001 §7). The SDK writes one per test host, so one `dotnet test` over a solution writes several.
@@ -161,7 +164,7 @@ The job is not compared. Sessions of other jobs of the same run are legitimate i
 
 Every selected session is kept. One job may run tests in several steps, or one project for two targets; duplicates and retries across sessions are Spec 023's.
 
-When any session was not selected, one XPD034 (warning) for the store gives the counts per reason (`no run recorded`, `another run`, `a later attempt`, `attempt not recorded`, `superseded by a newer attempt`). A warning, because fresh CI checkouts rarely hold other runs: when it shows, the user should know, above all when nothing was selected (a downloaded `.xping/` from another run, or SDK detection drift). It says that files passed with `--results` are read without selection (only Spec 082 §5's attempt check applies to them). When nothing was selected, the command sees no results, as with an empty store.
+When any session was not selected, one XPD034 (warning) for the store gives the counts per reason (`no run recorded`, `another run`, `a later attempt`, `attempt not recorded`, `superseded by a newer attempt`; `SessionSkipReason`). It counts whole sessions: run-less sessions dropped in a re-run count as `no run recorded`, and a session that a newer attempt covers only in part is selected with its other executions and not counted. Run-less sessions the local rule leaves out (XPD035's case) are not counted, as locally. A warning, because fresh CI checkouts rarely hold other runs: when it shows, the user should know, above all when nothing was selected (a downloaded `.xping/` from another run, or SDK detection drift). It says that files passed with `--results` are read without selection (only Spec 082 §5's attempt check applies to them). When nothing was selected, the command sees no results, as with an empty store.
 
 ### 7.2 Local mode: the latest run
 
@@ -195,7 +198,7 @@ The same session read twice (a store and a glob over the same file) has one `ses
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead(startDirectory, explicitStore)` (§6, no create, no probe); `ProfileFallback(root)` split out of `Resolve` so both use one key. |
 | `Xping.Session/Store/Internals/SessionFileName` | Reused as is: `SearchPattern`, `TryParseStartedAt`. |
 | `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal (Spec 061 §3); the SDK writes only through `LocalSessionStore`. |
-| `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
+| `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` and `SessionsDirectoryUnlistable(directory, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034; `counts` per `SessionSkipReason`, a public enum in `Xping.Evidence.Sessions`), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
 
 The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows. Spec 060 deletes them.
 
@@ -207,7 +210,7 @@ The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used:
 | XPD003 | existing | error | A session file passed as a file has a newer major. No session. |
 | XPD004 | existing | warning | An execution `SessionDocument` skipped (§4.2). |
 | XPD005 | existing | info | Once per imported file: tests keyed by name (§5). |
-| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case), a file's name has no readable time, or the sessions directory can't be listed (§7). Names the file or directory and the reason. It is skipped; the rest of the store is read. |
+| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case), a file's name has no readable time, or the sessions directory can't be listed (§7). Names the file or directory and the reason. A file is skipped and the rest of the store is read; a directory that can't be listed gives no sessions, and the message says so. |
 | **XPD034** | `StoredSessionsNotSelected` | warning | CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were not read (§7.1). Counts per reason; points to `--results`. |
 | **XPD035** | `StoredSessionsSelectedByTime` | warning | CI mode, once per store: no session records this run, so the latest run of sessions without a `run` was read by time (§7.1). Names the count and the likely cause (a test step without the CI variables). |
 
@@ -219,11 +222,11 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync tests c
 |---|---|
 | `sdk/<case>.input.json` | Hand-written SDK-shaped sessions: a parameterized test with `caseIdSource: producer` whose `displayName` would parse to another case ID; a fingerprinted and an FQN-keyed test; a framework retry; an `indistinct` pair; a CI `run` and `environment`; a local one with neither. Spec 061 §10 replaces them with files the SDK writes (§13); its local file has a host-only `environment` and no `run`. |
 | `sdk/<case>.session.json` | The expected stamped session per fixture, under the fixed context of Spec 020 §13. |
-| `stores/<case>/files.json` | One store per case: a list of `{ fileName, session }` entries, `session` naming a JSON file in the case folder. The test gzips each into a temp `sessions/` directory under its `fileName`, so cases stay readable in review. |
-| `stores/<case>/expected.json` | The context (`run`, `environment` or none) and the expected selection: session ids in order, `latestEnd`, diagnostics. |
+| `stores/<case>/files.json` | One store per case: a list of `{ fileName, session }` entries, `session` naming a file in the case folder (a session JSON file, or any other text for an unreadable one). The test gzips each into a temp `sessions/` directory under its `fileName`, so cases stay readable in review. A test checks that each name's time is its session's `startedAt`, else `endedAt`. |
+| `stores/<case>/expected.json` | The context (`run`, or `null` for a local run; the environment is always Spec 020 §13's) and the expected selection: `sessions` (`{ id, executions }` in order), `latestEnd` (the latest `endedAt`, else `startedAt`, of the selected sessions), `diagnostics` (`{ code, file }`, `file` being the file name, or `.` for the sessions directory). |
 | `invalid/` | Existing; plus `corrupt.json.gz` (bad gzip) and `pilot-v0.json` (a pilot SDK file, no `schemaVersion`). |
 
-Store cases: a solution run of three projects overlapping in time; three projects run one after another with 1-minute gaps; a run, a 10-minute gap, an older run; a re-run of one project 30 s after a full run; two targets of one project in one run; a project with no `assembly`; a newest file with no executions; an unreadable file inside the run; an undated session (named by write time); a long project that started before an older short one and ended after the anchor started; CI: this run, another run, another job of the same run (selected), a re-run where only one leg ran again (attempt 1 of the others kept, attempt 1 of the re-run leg superseded), a later attempt, only sessions without a `run` (XPD035), a mix of matching and run-less sessions; an empty store; a missing `sessions/` directory.
+Store cases: a solution run of three projects overlapping in time; three projects run one after another with 1-minute gaps; a run, a 10-minute gap, an older run; a re-run of one project 30 s after a full run; two targets of one project in one run; a project with no `assembly`; a newest file with no executions; an unreadable file inside the run; an undated session (named by write time); a long project that started before an older short one and ended after the anchor started; CI: this run, another run, another job of the same run (selected), a re-run where only one leg ran again (attempt 1 of the others kept, attempt 1 of the re-run leg superseded), a later attempt, only sessions without a `run` (XPD035), a mix of matching and run-less sessions, an attempt recorded on one side only; a file name without a time; an empty store. A missing `sessions/` directory, an unlistable one and files too old to open are built by their tests, not fixtures.
 
 Update `samples/README.md`.
 
@@ -307,7 +310,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 - **The SDK must write `run` in CI** with the same values Spec 008 reads (`provider`, `runId`, `runAttempt`), and its `environment` (Spec 008 §9). The SDK can't reference `Xping.Providers.Abstractions`; it detects the provider with Spec 024's `EnvironmentCapture.DetectProvider`, which a test keeps in step with the adapters' markers, and a file with no job read in CI takes the context's environment (Spec 024 §7.1). A drift selects nothing, visibly (XPD034 names the reason), never another run. Spec 061's acceptance test compares the SDK's `run` with Spec 008's context on the same environment.
 - **The SDK must write `target`** when one project runs for several targets. Without it, §7.2 step 4 reads two targets' sessions as one project re-run and drops the older one. Spec 061 updated.
-- **The 2-minute gap is a guess.** Too short splits a sequential solution run with slow builds between projects (only the newest projects are read; the rest look missing). Too long chains a run from another branch. Step 4 limits the harm to projects the latest run didn't cover. Phase 2 measures the gaps between test hosts in real solution runs (VSTest and MTP, from their TRX start and finish times) and adjusts the constant in this spec.
+- **The 2-minute gap is a guess.** Too short splits a sequential solution run with slow builds between projects (only the newest projects are read; the rest look missing). Too long chains a run from another branch. Step 4 limits the harm to projects the latest run didn't cover. Phase 2 measured this repository's solution (13 test projects, xUnit v3 on MTP, `dotnet test Xping.slnx --report-xunit-trx`, TRX start and finish times): run in parallel (the default), every host started within 0.15 s of the first and they overlapped, so no gap; run one at a time (`--max-parallel-test-modules 1`), the gaps between one host's finish and the next one's start were 0.4–0.6 s. `dotnet test` on MTP builds everything before the first host starts, so builds never fall between hosts. VSTest was not measured (no VSTest solution could be restored offline); under VSTest, `dotnet test` on a solution can build a project between two test hosts, so its gaps can include build time. The constant stays 2 minutes: two orders of magnitude above what was measured, and the margin is for VSTest builds and slow machines.
 - **A run on another branch inside the gap** is read for projects the latest run didn't cover. Rare; Spec 039's staleness warning covers the common case of stale results.
 - **No run attempt on GitLab and Azure DevOps.** A re-run of the same pipeline in a self-hosted workspace that isn't cleaned reads the earlier attempt's sessions too (§7.1). Spec 023 sees the same tests twice in one environment. Hosted runners and the default workspace cleaning avoid it; a provider attempt in the schema (Spec 008 `JobAttempt`) would need a new optional `run` field and is left for later.
 - **Run-less sessions read by time in CI** (XPD035) may include an older run left in a self-hosted workspace, as locally. The warning names it.
