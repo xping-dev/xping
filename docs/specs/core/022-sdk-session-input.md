@@ -198,7 +198,7 @@ The same session read twice (a store and a glob over the same file) has one `ses
 | `Xping.Session/Store/Internals/LocalStorePathResolver` | `ResolveForRead(startDirectory, explicitStore)` (§6, no create, no probe); `ProfileFallback(root)` split out of `Resolve` so both use one key. |
 | `Xping.Session/Store/Internals/SessionFileName` | Reused as is: `SearchPattern`, `TryParseStartedAt`. |
 | `Xping.Session.csproj` | `InternalsVisibleTo` `Xping.Evidence` and `Xping.Evidence.Tests`: the store layout stays internal (Spec 061 §3); the SDK writes only through `LocalSessionStore`. |
-| `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034; `counts` per `SessionSkipReason`, a public enum in `Xping.Evidence.Sessions`), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
+| `Xping.Evidence/ImportDiagnostics` | `StoredSessionUnreadable(path, reason)` and `SessionsDirectoryUnlistable(directory, reason)` (XPD033), `StoredSessionsNotSelected(store, counts)` (XPD034; `counts` per `SessionSkipReason`, a public enum in `Xping.Evidence.Sessions`), `StoredSessionsSelectedByTime(store, count)` (XPD035). |
 
 The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used: they drop the reason a file was unreadable and read sessions for the old triage windows. Spec 060 deletes them.
 
@@ -210,7 +210,7 @@ The existing `ILocalSessionStore` reads (`ReadRecent`, `ReadEach`) are not used:
 | XPD003 | existing | error | A session file passed as a file has a newer major. No session. |
 | XPD004 | existing | warning | An execution `SessionDocument` skipped (§4.2). |
 | XPD005 | existing | info | Once per imported file: tests keyed by name (§5). |
-| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case), a file's name has no readable time, or the sessions directory can't be listed (§7). Names the file or directory and the reason. It is skipped; the rest of the store is read. |
+| **XPD033** | `StoredSessionUnreadable` | warning | A file in a store can't be read (any XPD002 or XPD003 case), a file's name has no readable time, or the sessions directory can't be listed (§7). Names the file or directory and the reason. A file is skipped and the rest of the store is read; a directory that can't be listed gives no sessions, and the message says so. |
 | **XPD034** | `StoredSessionsNotSelected` | warning | CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were not read (§7.1). Counts per reason; points to `--results`. |
 | **XPD035** | `StoredSessionsSelectedByTime` | warning | CI mode, once per store: no session records this run, so the latest run of sessions without a `run` was read by time (§7.1). Names the count and the likely cause (a test step without the CI variables). |
 

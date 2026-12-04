@@ -114,7 +114,7 @@ public sealed class SessionStoreReader
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            diagnostics.Add(ImportDiagnostics.StoredSessionUnreadable(directory, "the sessions directory can't be listed: " + e.Message));
+            diagnostics.Add(ImportDiagnostics.SessionsDirectoryUnlistable(directory, e.Message));
             return null;
         }
 

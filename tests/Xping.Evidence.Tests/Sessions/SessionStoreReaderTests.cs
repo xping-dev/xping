@@ -199,6 +199,8 @@ public sealed class SessionStoreReaderTests : IDisposable
         Diagnostic diagnostic = Assert.Single(selection.Diagnostics);
         Assert.Equal(DiagnosticCodes.StoredSessionUnreadable, diagnostic.Code);
         Assert.Equal(Sessions, diagnostic.File);
+        Assert.Contains("can't be listed", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("The rest of the store is read", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Fact]

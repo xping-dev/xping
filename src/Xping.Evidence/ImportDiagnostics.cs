@@ -195,10 +195,10 @@ public static class ImportDiagnostics
     }
 
     /// <summary>
-    /// XPD033: a file in a session store, or the store's sessions directory, can't be read (Spec 022
-    /// §7). A warning: a damaged file in a cache the SDK manages must not block a check.
+    /// XPD033: a file in a session store can't be read (Spec 022 §7). A warning: a damaged file in a
+    /// cache the SDK manages must not block a check.
     /// </summary>
-    /// <param name="path">The file or directory.</param>
+    /// <param name="path">The file.</param>
     /// <param name="reason">Why, as a sentence.</param>
     /// <returns>The diagnostic.</returns>
     public static Diagnostic StoredSessionUnreadable(string path, string reason) =>
@@ -206,6 +206,18 @@ public static class ImportDiagnostics
             DiagnosticCodes.StoredSessionUnreadable,
             "A stored session was skipped: " + reason + " The rest of the store is read.",
             path);
+
+    /// <summary>
+    /// XPD033: a store's sessions directory can't be listed (Spec 022 §7), so nothing in it is read.
+    /// </summary>
+    /// <param name="directory">The sessions directory.</param>
+    /// <param name="reason">Why, as the error's message.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic SessionsDirectoryUnlistable(string directory, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionUnreadable,
+            "The session store was skipped: its sessions directory can't be listed: " + reason + " No stored session is read.",
+            directory);
 
     /// <summary>XPD034: CI selection left sessions of a store out (Spec 022 §7.1).</summary>
     /// <param name="store">The sessions directory.</param>
