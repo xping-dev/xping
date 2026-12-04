@@ -30,6 +30,28 @@ public sealed class ClassUnderTestTests
     }
 
     [Fact]
+    public void AnInlineFactoryCallIsAConstructionNotAnActingCall()
+    {
+        string source = MockHarness.XUnit(
+            """
+            var fixture = new Fixture();
+            Assert.Equal(42.50m, fixture.Create<FeeCalculator>().Calculate(new Order(10m)));
+            """,
+            usings: "using AutoFixture;");
+
+        Assert.Equal([("Fixture", false), ("FeeCalculator", true), ("Order", false)], Acted(source));
+        Assert.Equal(
+            new ClassUnderTest
+            {
+                Type = "FeeCalculator",
+                Confidence = Confidence.High,
+                From = [ClassUnderTestSignal.Name, ClassUnderTestSignal.Construction, ClassUnderTestSignal.ActingCall],
+            },
+            MockHarness.OneTest(source).ClassUnderTest,
+            Same);
+    }
+
+    [Fact]
     public void AConstructionAloneIsNoGuess()
     {
         // Neither FeeCalculator (the class name) nor Order is acted on: test data.

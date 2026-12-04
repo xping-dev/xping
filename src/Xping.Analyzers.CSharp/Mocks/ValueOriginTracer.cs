@@ -213,9 +213,11 @@ internal sealed class ValueOriginTracer
             case InvocationExpressionSyntax call:
                 {
                     // §9.3: the first invocation reached is the innermost, the call that runs
-                    // first; its receiver is traced before it.
+                    // first; its receiver is traced before it. A factory call (§7) is a construction,
+                    // not an acting call on its receiver: `fixture.Create<T>().M()` acts through `M`.
                     State state = Invoke(call, where);
-                    _run.First ??= (call, where);
+                    if (ConstructionAt(call) is null)
+                        _run.First ??= (call, where);
                     return state;
                 }
 
