@@ -161,6 +161,13 @@ public static class DiagnosticCodes
     public const string DeclaredTypesFailed = "XPD031";
 
     /// <summary>
+    /// An <c>xping:ignore</c> comment without a reason, naming a rule ID the catalog doesn't know, or
+    /// naming a rule inline comments can't reach (Spec 019 §6.5). Names the first problem; located at
+    /// the comment. The check goes on.
+    /// </summary>
+    public const string InlineSuppressionIgnored = "XPD032";
+
+    /// <summary>
     /// A file in a session store can't be read, its name has no readable time, or the sessions
     /// directory can't be listed (Spec 022 §7). Names the file or directory and the reason. A file is
     /// skipped and the rest of the store is read; a directory that can't be listed gives no sessions.
@@ -200,7 +207,7 @@ public static class DiagnosticCodes
             or ProviderContextIncomplete or ProviderLookupFailed
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
-            or DeclaredTypesFailed or StoredSessionUnreadable or StoredSessionsNotSelected
+            or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
