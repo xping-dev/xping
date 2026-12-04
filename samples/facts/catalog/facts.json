@@ -1851,6 +1851,76 @@
                 ";"
               ]
             }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SkipTests.Rates_ApplyToTheBasePrice",
+            "parameterized": true,
+            "framework": "nunit",
+            "span": {
+              "line": 40,
+              "column": 5,
+              "endLine": 45,
+              "endColumn": 6
+            },
+            "skip": {
+              "how": "attribute",
+              "cases": true,
+              "reason": "the reduced rate is not live yet",
+              "span": {
+                "line": 41,
+                "column": 6,
+                "endLine": 41,
+                "endColumn": 62
+              }
+            },
+            "assertions": [
+              {
+                "matcher": "nunit:Assert.That(Is.GreaterThan)",
+                "level": "bounded",
+                "subject": {
+                  "root": "Prices.Base.WithRate(rate)",
+                  "aspect": "value"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 44,
+                  "column": 9,
+                  "endLine": 44,
+                  "endColumn": 77
+                },
+                "text": "Assert.That(Prices.Base.WithRate(rate), Is.GreaterThan(Prices.Base))"
+              }
+            ],
+            "body": {
+              "hash": "fa64dfa9adad5eed",
+              "tokens": [
+                "Assert",
+                ".",
+                "That",
+                "(",
+                "Prices",
+                ".",
+                "Base",
+                ".",
+                "WithRate",
+                "(",
+                "$",
+                ")",
+                ",",
+                "Is",
+                ".",
+                "GreaterThan",
+                "(",
+                "Prices",
+                ".",
+                "Base",
+                ")",
+                ")",
+                ";"
+              ]
+            }
           }
         ]
       }

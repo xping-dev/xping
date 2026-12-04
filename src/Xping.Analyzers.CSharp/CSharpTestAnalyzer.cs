@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xping.Analyzers.CSharp.Assertions;
+using Xping.Analyzers.CSharp.Skips;
 using Xping.Analyzers.CSharp.Timeouts;
 using Xping.Core.Facts;
 using Xping.Session.Identity;
@@ -15,9 +16,10 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Specs 015–016 — mocks, constructions, the class under test, skips and disabled
-/// tests; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it. This fills identity,
-/// span, body, suppressions, assertions and helper calls (Spec 013), and timeouts (Spec 014).
+/// TODO(spec): Spec 015 phases 2–3 — disabled tests and skips in same-file helpers; Spec 016 —
+/// mocks, constructions, the class under test; Spec 014 §8.5 — <c>expected.resolved</c>, once
+/// Spec 085 adds it. This fills identity, span, body, suppressions, assertions and helper calls
+/// (Spec 013), timeouts (Spec 014) and skips (Spec 015).
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -74,19 +76,22 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 
         ClassResolver resolver = new(discovery.Classes, nearOnly: true);
 
-        // Spec 013 §3, Spec 014 §3: a test's assertions, helpers and timeouts come from the tree the
-        // test is read from.
-        Dictionary<SyntaxTree, (AssertionExtractor, TimeoutExtractor)> extractors = [];
-        (AssertionExtractor, TimeoutExtractor) ExtractorsFor(SyntaxTree tree)
+        // Spec 013 §3, Spec 014 §3, Spec 015 §3: a test's assertions, helpers, timeouts and skip
+        // come from the tree the test is read from.
+        Dictionary<SyntaxTree, Extractors> extractors = [];
+        Extractors ExtractorsFor(SyntaxTree tree)
         {
-            if (!extractors.TryGetValue(tree, out (AssertionExtractor, TimeoutExtractor) pair))
+            if (!extractors.TryGetValue(tree, out Extractors? set))
             {
                 AssertionFile assertionFile = new(tree, discovery.Classes, resolver);
-                pair = (new AssertionExtractor(assertionFile, AssertionTables.All), new TimeoutExtractor(assertionFile, TimeoutPatterns.Default));
-                extractors[tree] = pair;
+                set = new Extractors(
+                    new AssertionExtractor(assertionFile, AssertionTables.All),
+                    new TimeoutExtractor(assertionFile, TimeoutPatterns.Default),
+                    new SkipExtractor(assertionFile, SkipPatterns.Default));
+                extractors[tree] = set;
             }
 
-            return pair;
+            return set;
         }
 
         List<TestFacts> tests = [.. discovery.Tests
@@ -99,10 +104,11 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
         return new FactsSide { Analysis = SideAnalysis.Analyzed, Tests = tests };
     }
 
-    private static TestFacts Test(DiscoveredTest test, ClassResolver resolver, (AssertionExtractor Assertions, TimeoutExtractor Timeouts) extractors)
+    private static TestFacts Test(DiscoveredTest test, ClassResolver resolver, Extractors extractors)
     {
         ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
         ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework, extracted);
+        ExtractedSkip skip = extractors.Skips.Extract(test.Declaration, test.Framework);
 
         MethodDeclarationSyntax method = test.Declaration;
         SyntaxTree tree = method.SyntaxTree;
@@ -144,6 +150,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             Parameterized = test.Parameterized,
             Framework = test.Framework,
             Span = SpanOf(tree, TextSpanFrom(start, method.Span.End)),
+            Skip = skip.Skip,
             Assertions = extracted.Assertions,
             HelperCalls = extracted.HelperCalls,
             Timeouts = timeouts.Timeouts,
@@ -151,6 +158,8 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             Body = BodyTokens.Of(method) is { } tokens ? new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } : null,
         };
     }
+
+    private sealed record Extractors(AssertionExtractor Assertions, TimeoutExtractor Timeouts, SkipExtractor Skips);
 
     private static SyntaxNode? BodyNode(MethodDeclarationSyntax method) =>
         (SyntaxNode?)method.Body ?? method.ExpressionBody;

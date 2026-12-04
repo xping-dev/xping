@@ -50,7 +50,7 @@ As Spec 003 §2, Spec 012 §2 (attribute name) and Spec 013 §2 (type name, norm
 
 ### 4.1 File
 
-One JSON file embedded in `Xping.Analyzers.CSharp` (`Skips/skips.json`), loaded once and validated (§4.4). Data, not code, as Spec 013 §5.1 and Spec 014 §4.1: a reviewer checks a row without reading C#. No user configuration (Spec 005 §6.7).
+One JSON file embedded in `Xping.Analyzers.CSharp` (`Skips/skips.json`), loaded once and validated (§4.5). Its top level has `rows` and `versions`, each framework's major versions the rows are read from (§5; JSON has no comments, so this is the file's header). Data, not code, as Spec 013 §5.1 and Spec 014 §4.1: a reviewer checks a row without reading C#. No user configuration (Spec 005 §6.7).
 
 ```json
 {
@@ -117,7 +117,7 @@ A call that matches no row gives nothing. There is no "unrecognized skip": a mis
 
 ### 4.5 Validation
 
-The loader refuses the table (a test failure, never a user error) when: a field, `kind`, `how`, `scope`, `on` or `value` is unknown; two rows share an `id`; a row has no `framework`; a `namedArgument` row has no `attributes` or has `params`; an `attribute` row has no `member`; `none` is set on a value other than `reason`; a `namedArgument` row with `how` has a `reasonOnly` or `ignored` value (it could never give a skip); a modifier row is a `staticCall` or `throw` row, or has no `modifies`, or names a `member` no `namedArgument` row of its framework has; a row with `how` has `modifies`; a `staticCall` or `throw` row has no `throws`; two `staticCall` or `throw` rows with the same `member` and `framework` can bind the same call: their argument-count ranges (required parameters to all parameters, unbounded with `params`) overlap, and at every position both can bind, their `accepts` overlap.
+The loader refuses the table (a test failure, never a user error) when: a field, `kind`, `how`, `scope`, `on` or `value` is unknown; two rows share an `id`; a row has no `framework`; a `namedArgument` row has no `attributes` or has `params`; an `attribute` row has no `member`; `none` is set on a value other than `reason`; a `namedArgument` row with `how` has a `reasonOnly` or `ignored` value (it could never give a skip); a modifier row is not a `namedArgument` row (an `attribute`, `staticCall` or `throw` row has `how`), or has no `modifies`, or names a `member` no `namedArgument` row of its framework has; a row with `how` has `modifies`; a `staticCall` or `throw` row has no `throws`, has `attributes`, `value` or `properties`, or is read `on` a class; an `attribute` row has `attributes`, `value` or `throws`; two `staticCall` or `throw` rows with the same `member` and `framework` can bind the same call: their argument-count ranges (required parameters to all parameters, unbounded with `params`) overlap, and at every position both can bind, their `accepts` overlap.
 
 ## 5. Patterns
 
@@ -148,7 +148,7 @@ The tables below are the content `skips.json` must cover. Each framework's curre
 | `[TestCase(…, Ignore = r)]`, `IgnoreReason = r`, `Explicit = true`, `Reason = r` (`reasonOnly`), `Until = …` (modifier), `IncludePlatform = …`, `ExcludePlatform = …` (`makesConditional` with `how: attribute`) | attribute, explicit | `scope: cases`. |
 | `Assert.Ignore()`, `Assert.Ignore(r)`, `throw new IgnoreException(r)` | runtime | |
 | `Assert.Inconclusive()`, `Assert.Inconclusive(r)`, `throw new InconclusiveException(r)` | inconclusive | |
-| `Assume.That(c)`, `Assume.That(c, message…)` | inconclusive | `skipWhenFalse` on `c`: an assumption that fails makes the test inconclusive. The message accepts `string` only. |
+| `Assume.That(c)`, `Assume.That(c, message…)` | inconclusive | `skipWhenFalse` on `c`: an assumption that fails makes the test inconclusive. The message accepts `string` only, and is the reason. |
 | `Assume.That(actual, constraint, …)` | inconclusive | The constraint accepts `constraint` only (Spec 013 §5.3). Always conditional: the constraint isn't evaluated. No reason (the message is about the constraint). |
 
 ### 5.3 MSTest (`mstest`, v3 and v4)
@@ -321,7 +321,7 @@ One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, 
 | Where | Change |
 |---|---|
 | `Xping.Analyzers.CSharp/Skips/` | New: `skips.json` (§4, §5) as an embedded resource; `SkipPatterns` (load, validate, index); `SkipExtractor` (§3, §4.4, §6–§9, §11); `PreprocessorRegions` (§10.3: branch conditions, constant-false); `DisabledTests` (§10: comment runs, fragments, attribute removed). |
-| `Xping.Analyzers.CSharp/Assertions/`, `Timeouts/` | Reuse: Spec 013's `HelperResolver` (§9) and Spec 014's name lookup (§6). Internal. |
+| `Xping.Analyzers.CSharp/Assertions/`, `Timeouts/` | Reuse: Spec 013's `HelperResolver` (§9) and Spec 014's name lookup (§6), moved out of `TimeValues` into `Timeouts/NameLookup` so Spec 014's time values and this spec's `Skips/ArgumentValues` (strings, `null`, `bool`) share it. Internal. |
 | `Xping.Analyzers.CSharp/CSharpTestDiscovery` | Exposes the per-member discovery (test attribute, name, fingerprint, span, body, suppressions) for a fragment parsed at a given position, so §10 reuses Spec 012's code instead of copying it. Its attached-block walk (Spec 012 §6.2) stops at the last line of a commented-out member (§10.2), in the facts and the scan alike (§17, parse cost). |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `skip`; adds disabled tests; drops a disabled declaration with a live test's name (§10.1); its `TODO(spec)` narrows to the specs still open. |
 | `Xping.Core/Facts/TestFacts.cs`, `FactsJson` | `SkipFact.Cases` (§8.2), written after `conditional`; `SkipHow.Explicit`'s doc names xUnit v3's `Explicit` too. |

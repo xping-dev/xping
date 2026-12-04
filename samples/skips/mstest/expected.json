@@ -1,0 +1,272 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreBare"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreMessageProperty"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.OSCondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.OSConditionWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.CICondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.CIConditionWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ArchitectureCondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ArchitectureConditionWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ExecutableCondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ExecutableConditionWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.MemberCondition"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.MemberConditionWithAMessage"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.InconclusiveWithAFormatString"
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ThrowAssertInconclusiveException"
+    },
+    {
+      "name": "Acme.Skips.Tests.IgnoredClassTests.InheritsTheClassIgnore"
+    },
+    {
+      "name": "Acme.Skips.Tests.SandboxTestsBase.RunsThroughTheDerivedClass"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreBare",
+      "skip": {
+        "how": "attribute",
+        "span": {
+          "line": 11,
+          "column": 18,
+          "endLine": 11,
+          "endColumn": 24
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky on CI",
+        "span": {
+          "line": 14,
+          "column": 18,
+          "endLine": 14,
+          "endColumn": 39
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.IgnoreMessageProperty",
+      "skip": {
+        "how": "attribute",
+        "reason": "flaky on CI",
+        "span": {
+          "line": 17,
+          "column": 18,
+          "endLine": 17,
+          "endColumn": 55
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.OSCondition",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 20,
+          "column": 18,
+          "endLine": 20,
+          "endColumn": 55
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.OSConditionWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "no registry on Linux",
+        "span": {
+          "line": 23,
+          "column": 18,
+          "endLine": 23,
+          "endColumn": 116
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.CICondition",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 26,
+          "column": 18,
+          "endLine": 26,
+          "endColumn": 52
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.CIConditionWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "too slow on CI",
+        "span": {
+          "line": 29,
+          "column": 18,
+          "endLine": 29,
+          "endColumn": 86
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ArchitectureCondition",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 32,
+          "column": 18,
+          "endLine": 32,
+          "endColumn": 57
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ArchitectureConditionWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "x64 only",
+        "span": {
+          "line": 35,
+          "column": 18,
+          "endLine": 35,
+          "endColumn": 85
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ExecutableCondition",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 38,
+          "column": 18,
+          "endLine": 38,
+          "endColumn": 47
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ExecutableConditionWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "needs docker",
+        "span": {
+          "line": 41,
+          "column": 18,
+          "endLine": 41,
+          "endColumn": 79
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.MemberCondition",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "span": {
+          "line": 44,
+          "column": 18,
+          "endLine": 44,
+          "endColumn": 53
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.MemberConditionWithAMessage",
+      "skip": {
+        "how": "attribute",
+        "conditional": true,
+        "reason": "needs the sandbox",
+        "span": {
+          "line": 47,
+          "column": 18,
+          "endLine": 47,
+          "endColumn": 90
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.InconclusiveWithAFormatString",
+      "skip": {
+        "how": "inconclusive",
+        "reason": "down: {0}",
+        "span": {
+          "line": 54,
+          "column": 9,
+          "endLine": 54,
+          "endColumn": 55
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.MSTestSkipTests.ThrowAssertInconclusiveException",
+      "skip": {
+        "how": "inconclusive",
+        "reason": "no data yet",
+        "span": {
+          "line": 60,
+          "column": 9,
+          "endLine": 60,
+          "endColumn": 61
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.IgnoredClassTests.InheritsTheClassIgnore",
+      "skip": {
+        "how": "attribute",
+        "reason": "the whole class waits for the sandbox",
+        "span": {
+          "line": 64,
+          "column": 13,
+          "endLine": 64,
+          "endColumn": 60
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.SandboxTestsBase.RunsThroughTheDerivedClass"
+    }
+  ]
+}
