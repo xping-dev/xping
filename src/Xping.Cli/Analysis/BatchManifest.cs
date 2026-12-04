@@ -102,18 +102,22 @@ internal static partial class BatchManifest
 
             count++;
             int number = i + 1;
-            BatchTuple? tuple = ReadLine(line, number, file, directory, problems);
-            if (tuple is null)
-                continue;
+            BatchTuple? tuple = ReadLine(line, number, file, directory, problems, out string? id);
 
-            if (ids.TryGetValue(tuple.Id, out int first))
+            // Checked even on a line with other problems: a repeat is a problem of its own (§4).
+            if (id is not null)
             {
-                problems.Add(Problem(file, number, $"The id '{tuple.Id}' is already used on line {first} (ids are compared ignoring case)."));
-                continue;
+                if (ids.TryGetValue(id, out int first))
+                {
+                    problems.Add(Problem(file, number, $"The id '{id}' is already used on line {first} (ids are compared ignoring case)."));
+                    continue;
+                }
+
+                ids.Add(id, number);
             }
 
-            ids.Add(tuple.Id, number);
-            tuples.Add(tuple);
+            if (tuple is not null)
+                tuples.Add(tuple);
         }
 
         if (count > MaxTuples)
@@ -122,9 +126,10 @@ internal static partial class BatchManifest
         return problems.Count > 0 ? ([], problems) : (tuples, []);
     }
 
-    private static BatchTuple? ReadLine(string line, int number, string file, string directory, List<Diagnostic> problems)
+    private static BatchTuple? ReadLine(string line, int number, string file, string directory, List<Diagnostic> problems, out string? id)
     {
         int before = problems.Count;
+        id = null;
         JsonDocument document;
         try
         {
@@ -154,7 +159,7 @@ internal static partial class BatchManifest
                     problems.Add(Problem(file, number, $"The property '{property.Name}' is given twice."));
             }
 
-            string? id = RequiredString(root, "id", number, file, problems);
+            id = RequiredString(root, "id", number, file, problems);
             string? repo = RequiredString(root, "repo", number, file, problems);
             string? baseRev = RequiredString(root, "base", number, file, problems);
             string? head = RequiredString(root, "head", number, file, problems);

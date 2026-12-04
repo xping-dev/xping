@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
+using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Core.Diagnostics;
@@ -102,7 +103,10 @@ public sealed class AnalyzeManifestTests : IDisposable
         _study.Write("manifest.jsonl", string.Join('\n', lines) + "\n");
 
     private (int ExitCode, string Output, string Error) RunManifest(string manifest, params string[] more) =>
-        Analyzer.Run(["--manifest", manifest, "--output", Output, .. more]);
+        RunManifestTo(manifest, Output, more);
+
+    private static (int ExitCode, string Output, string Error) RunManifestTo(string manifest, string output, params string[] more) =>
+        Analyzer.Run(["--manifest", manifest, "--output", output, .. more]);
 
     private string ResultText(string id) => File.ReadAllText(Path.Combine(Output, id + ".json"));
 
@@ -414,6 +418,54 @@ public sealed class AnalyzeManifestTests : IDisposable
         Assert.False(File.Exists(Path.Combine(Output, "cancelled.json")));
         Assert.False(File.Exists(Path.Combine(Output, "never.json")));
         Assert.Empty(LeftoverTempFiles());
+    }
+
+    [Fact]
+    public void ACancelAfterTheTempFileIsWrittenDeletesIt()
+    {
+        Directory.CreateDirectory(Output);
+        string target = Path.Combine(Output, "a.json");
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => AnalyzeCommand.WriteAtomically(target, [1, 2, 3], cancellation.Token));
+
+        Assert.False(File.Exists(target));
+        Assert.Empty(LeftoverTempFiles());
+    }
+
+    [Fact]
+    public void AnInvalidOutputPathIsXPD046()
+    {
+        var (exitCode, output, error) = RunManifestTo(Manifest(Tuple("a")), "out\0x");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Empty(output);
+        Assert.StartsWith("XPD046 cannot write ", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnInvalidManifestPathIsXPD045()
+    {
+        var (exitCode, output, error) = Analyzer.Run(["--manifest", "m\0.jsonl", "--output", Output]);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Empty(output);
+        Assert.StartsWith("XPD045 ", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSingleFormDropsAnOlderDumpOnATupleError()
+    {
+        string dump = Path.Combine(_study.Path, "dump");
+        var (_, _, _) = Analyzer.Run(["--repo", Clone, "--base", "origin/main", "--head", "origin/feature", "--facts", dump]);
+        Assert.True(File.Exists(Path.Combine(dump, "facts.json")));
+
+        var (exitCode, _, _) = Analyzer.Run(["--repo", Clone, "--base", "origin/main", "--head", new string('0', 40), "--facts", dump]);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.False(File.Exists(Path.Combine(dump, "facts.json")));
+        Assert.False(File.Exists(Path.Combine(dump, "pairs.json")));
     }
 
     [Fact]

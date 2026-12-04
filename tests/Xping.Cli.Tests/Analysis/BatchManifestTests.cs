@@ -174,6 +174,17 @@ public sealed class BatchManifestTests : IDisposable
     }
 
     [Fact]
+    public void ARepeatedIdIsReportedEvenWhenItsFirstLineHasAnotherProblem()
+    {
+        var (tuples, diagnostics) = Read("""{"id":"a","repo":"r","base":"x"}""", Line("a"));
+
+        Assert.Empty(tuples);
+        Assert.Equal([1, 2], diagnostics.Select(d => d.Line!.Value));
+        Assert.Contains("'head'", diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("line 1", diagnostics[1].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryProblemIsReportedWithItsLine()
     {
         var (tuples, diagnostics) = Read(

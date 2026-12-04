@@ -175,8 +175,23 @@ internal static partial class AnalyzeCommand
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            // Reported as XPD046 when the path is written.
+            // The command reports it when it resolves the path: XPD045 for the manifest, XPD046 for an output.
             return null;
+        }
+    }
+
+    /// <summary>§8: an output path that isn't valid can't be written either, so it is XPD046.</summary>
+    private static Diagnostic? ResolveOutput(string argument, string currentDirectory, out string fullPath)
+    {
+        try
+        {
+            fullPath = Path.GetFullPath(argument, currentDirectory);
+            return null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            fullPath = string.Empty;
+            return Unwritable(argument, ex);
         }
     }
 
@@ -199,6 +214,33 @@ internal static partial class AnalyzeCommand
             Description: null);
         TupleRun run = AnalyzeTuple(context, tuple, startedAt, started, startup, cancellationToken);
 
+        // §7: the dump before the report. An internal error still writes it (§7.1), then exits 70.
+        if (factsPath is not null)
+        {
+            Diagnostic? unwritable = ResolveOutput(factsPath, cwd, out string directory);
+            if (unwritable is null)
+            {
+                string factsFile = Path.Combine(directory, FactsFile), pairsFile = Path.Combine(directory, PairsFile);
+                if (run.Diff is { } diff)
+                {
+                    unwritable = CreateDirectory(directory) ?? WriteDump(diff, factsFile, pairsFile, cancellationToken);
+                }
+                else
+                {
+                    // §7.1: no dump for a tuple that failed before the analysis; an older one would mislead.
+                    TryDelete(factsFile);
+                    TryDelete(pairsFile);
+                }
+            }
+
+            if (unwritable is not null)
+            {
+                WriteBatchDiagnostics(context, [unwritable]);
+                if (run.Failure is null)
+                    return ExitCodes.InputError;
+            }
+        }
+
         if (run.Failure is { } failure)
         {
             try
@@ -216,18 +258,6 @@ internal static partial class AnalyzeCommand
             failure.Throw();
         }
 
-        if (factsPath is not null && run.Diff is { } diff)
-        {
-            string directory = Path.GetFullPath(factsPath, cwd);
-            Diagnostic? unwritable = CreateDirectory(directory)
-                ?? WriteDump(diff, Path.Combine(directory, FactsFile), Path.Combine(directory, PairsFile), cancellationToken);
-            if (unwritable is not null)
-            {
-                WriteBatchDiagnostics(context, [unwritable]);
-                return ExitCodes.InputError;
-            }
-        }
-
         return await ReportAsync(context, format, outputPath, run.Result, cancellationToken).ConfigureAwait(false);
     }
 
@@ -236,17 +266,20 @@ internal static partial class AnalyzeCommand
         CliContext context, string manifestArgument, string outputArgument, string? factsArgument, bool skipExisting, CancellationToken cancellationToken)
     {
         string cwd = context.Workspace.CurrentDirectory;
-        (IReadOnlyList<BatchTuple> tuples, IReadOnlyList<Diagnostic> problems) =
-            BatchManifest.Read(Path.GetFullPath(manifestArgument, cwd), manifestArgument);
+        (IReadOnlyList<BatchTuple> tuples, IReadOnlyList<Diagnostic> problems) = FullPath(manifestArgument, cwd) is { } manifestPath
+            ? BatchManifest.Read(manifestPath, manifestArgument)
+            : ([], [DiagnosticCodes.Create(DiagnosticCodes.BatchManifestInvalid, "The manifest path is not a valid path.", manifestArgument, null)]);
         if (problems.Count > 0)
         {
             WriteBatchDiagnostics(context, problems);
             return ExitCodes.InputError;
         }
 
-        string outputDirectory = Path.GetFullPath(outputArgument, cwd);
-        string? factsDirectory = factsArgument is null ? null : Path.GetFullPath(factsArgument, cwd);
-        Diagnostic? unwritable = CreateDirectory(outputDirectory) ?? (factsDirectory is null ? null : CreateDirectory(factsDirectory));
+        string? factsDirectory = null;
+        Diagnostic? unwritable = ResolveOutput(outputArgument, cwd, out string outputDirectory)
+            ?? (factsArgument is null ? null : ResolveOutput(factsArgument, cwd, out factsDirectory))
+            ?? CreateDirectory(outputDirectory)
+            ?? (factsDirectory is null ? null : CreateDirectory(factsDirectory));
         if (unwritable is not null)
         {
             WriteBatchDiagnostics(context, [unwritable]);
@@ -325,6 +358,7 @@ internal static partial class AnalyzeCommand
     {
         List<StageTiming> stages = startup is null ? [] : [startup];
         string? root = null;
+        DiffAnalysis? analyzed = null;
         try
         {
             GitRunner git = new();
@@ -374,6 +408,7 @@ internal static partial class AnalyzeCommand
             {
                 Stages = [.. diff.Stages.Select(stage => stage.Name == "git" ? stage with { DurationMs = stage.DurationMs + (long)repoTime.TotalMilliseconds } : stage)],
             };
+            analyzed = diff;
 
             AuthorshipVerdict authorship = tuple.Agent
                 ? new AuthorshipVerdict(Authorship.Agent, [AgentFlag])
@@ -405,7 +440,8 @@ internal static partial class AnalyzeCommand
             // §6.3: the type and the scrubbed message; the stack trace goes to the verbose log.
             Diagnostic internalError = DiagnosticCodes.Create(
                 DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}");
-            return Error(ExitCodes.InternalError, [internalError]) with { Failure = ExceptionDispatchInfo.Capture(ex) };
+            // §7.1: a bug after step 1 keeps the facts it built; the dump is what helps debug it.
+            return Error(ExitCodes.InternalError, [internalError]) with { Diff = analyzed, Failure = ExceptionDispatchInfo.Capture(ex) };
         }
 
         TupleRun Error(int exitCode, IReadOnlyList<Diagnostic> diagnostics) => new(
@@ -498,7 +534,7 @@ internal static partial class AnalyzeCommand
     /// §6.2: to <c>&lt;path&gt;.&lt;pid&gt;.tmp</c>, then renamed over the target, so a file that
     /// exists is complete. The temp file never outlives a failure or a cancellation.
     /// </summary>
-    private static Diagnostic? WriteAtomically(string path, byte[] content, CancellationToken cancellationToken)
+    internal static Diagnostic? WriteAtomically(string path, byte[] content, CancellationToken cancellationToken)
     {
         string temp = $"{path}.{Environment.ProcessId}.tmp";
         bool moved = false;
@@ -628,7 +664,7 @@ internal static partial class AnalyzeCommand
 
     /// <summary>A tuple's result, what the pipeline saw, and the bug that ended it if one did.</summary>
     /// <param name="Result">The check result: a normal one, or an error result (§6.3).</param>
-    /// <param name="Diff">The pipeline's analysis; null when the tuple failed before it.</param>
+    /// <param name="Diff">The pipeline's analysis; null when the tuple failed before it, kept when a bug came after it.</param>
     /// <param name="Failure">The internal error, for the single form to rethrow and the manifest form to log.</param>
     private sealed record TupleRun(CheckResult Result, DiffAnalysis? Diff, ExceptionDispatchInfo? Failure);
 }

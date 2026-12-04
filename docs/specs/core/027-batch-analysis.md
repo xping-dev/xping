@@ -181,7 +181,7 @@ Written before the result (§6.2), by the same temp-and-rename rule. Manifest fo
 
 ### 7.1 `facts.json`
 
-The `ChangeSetFacts` of §5.4 step 1, written with `FactsJson` (Spec 003 §5), canonical form. A tuple that fails before step 1 writes neither file.
+The `ChangeSetFacts` of §5.4 step 1, written with `FactsJson` (Spec 003 §5), canonical form. A tuple that fails before step 1 writes neither file, and an older dump under its name is deleted, so a dump on disk is always the last run's (both forms). One that fails after step 1 (an internal error, §6.3) still writes both: they are what helps debug it.
 
 ### 7.2 `pairs.json`
 
