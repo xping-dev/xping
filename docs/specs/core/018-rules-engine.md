@@ -95,7 +95,7 @@ Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 
 ### 3.5 Output check
 
-A rule that returns broken findings is treated like one that throws: `Failed`, findings dropped, one XPD030 naming the first problem ("XP004 returned malformed findings: xf_… is medium confidence without ceiling info").
+A rule that returns broken findings is treated like one that throws: `Failed`, findings dropped, one XPD030 naming the first problem ("XP004 returned malformed findings: xf_… is medium confidence without ceiling info; its findings are left out."). After a §3.4 retry that succeeds: "XP004 returned malformed findings with history: xf_… is medium confidence without ceiling info; its findings are shown without history evidence." A `null` list or element is "the list is null" or "the list holds a null finding".
 
 - Order, so the first problem doesn't depend on input order: a `null` list or `null` element is checked first; then the findings are sorted with `FindingOrder` and checked in that order.
 - A problem string holds the finding ID and a fixed problem name only. It never quotes a message, evidence, subject key or rule ID from the finding: those can carry untrusted text of any length, and XPD030 reaches the PR comment. The harness prints the same strings.
