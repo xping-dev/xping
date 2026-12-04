@@ -3,7 +3,7 @@
   "$id": "urn:xping:schema:config:v1",
   "x-xping-version": "1.0",
   "title": "Xping configuration",
-  "description": "The repository's .xping.yml (Spec 005). Read from the repo root only. Every mapping is closed: an unknown key is an error, unless the file is of a newer minor, where it is a warning and is ignored. An unknown value of a known key is always an error. null is never valid.",
+  "description": "The repository's .xping.yml. Read from the repo root only. Every mapping is closed: an unknown key is an error, unless the file is of a newer minor, where it is a warning and is ignored. An unknown value of a known key is always an error. null is never valid.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion"],
@@ -15,7 +15,7 @@
       "pattern": "^[0-9]+\\.[0-9]+$"
     },
     "policy": {
-      "description": "The level of each rule's findings. Spec 019 applies it; on a pull request it is read from both sides and the stricter level wins.",
+      "description": "The level of each rule's findings. On a pull request it is read from both sides and the stricter level wins.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -167,7 +167,7 @@
       "additionalProperties": false,
       "properties": {
         "rerunCommand": {
-          "description": "Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. Placeholders and validation: Spec 081. 1 to 1000 characters.",
+          "description": "Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. 1 to 1000 characters.",
           "type": "string",
           "minLength": 1,
           "maxLength": 1000
