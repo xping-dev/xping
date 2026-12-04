@@ -266,6 +266,23 @@ public sealed class AnalyzeManifestTests : IDisposable
     }
 
     [Fact]
+    public void AnInternalErrorAfterTheAnalysisKeepsTheDump()
+    {
+        string manifest = Manifest(Tuple("late"));
+
+        var (exitCode, _, _) = Analyzer.Run(
+            ["--manifest", manifest, "--output", Output, "--facts", Facts],
+            configure: services => services.AddSingleton<TimeProvider>(new EvaluationBreakingTime()));
+
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        CheckResult late = Result("late");
+        Assert.Equal(ExitCodes.InternalError, late.ExitCode);
+        Assert.Equal([DiagnosticCodes.InternalError], Codes(late));
+        Assert.True(File.Exists(Path.Combine(Facts, "late.facts.json")));
+        Assert.True(File.Exists(Path.Combine(Facts, "late.pairs.json")));
+    }
+
+    [Fact]
     public void AnInvalidManifestIsExit2AndRunsNothing()
     {
         string manifest = Manifest(Tuple("ok"), """{"id":"ok","repo":"r","base":"a","head":"b"}""");
@@ -554,5 +571,17 @@ public sealed class AnalyzeManifestTests : IDisposable
 
             return Real.Analyze(file, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Throws when the rules stage reads the clock: a bug after §5.4 step 1, once the facts exist,
+    /// which no analyzer can cause (the pipeline isolates them).
+    /// </summary>
+    private sealed class EvaluationBreakingTime : TimeProvider
+    {
+        public override long GetTimestamp() =>
+            new System.Diagnostics.StackTrace().GetFrames().Any(frame => frame.GetMethod()?.DeclaringType == typeof(CheckEvaluation))
+                ? throw new InvalidOperationException("A bug in the evaluation.")
+                : System.GetTimestamp();
     }
 }
