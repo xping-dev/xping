@@ -235,7 +235,7 @@ internal static partial class ConfigChecks
             else if (!test && !path)
                 yield return new(tree.ValueAt(pointer), "suppression has neither 'test' nor 'path'; give exactly one");
 
-            // Spec 019 §6.6: a reason of only control or format characters (`​`) passes the
+            // Spec 019 §6.6: a reason of only control or format characters (`\u200B`) passes the
             // schema's \S but is no reason. A reason the schema already refused isn't reported twice.
             if (AsString(item["reason"]) is { } reason
                 && HasNonSpace().IsMatch(reason)

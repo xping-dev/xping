@@ -425,7 +425,7 @@ public sealed class SuppressionTests
 
     [Theory]
     [InlineData("\u0007")]
-    [InlineData("​")]
+    [InlineData("\u200B")]
     public void AReasonOfOnlyControlOrFormatCharactersIsNoReason(string reason)
     {
         (TestChange change, TestChange[] changes) = AddedTest(
