@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "76a362df-3c49-5880-95bc-c0c9a1f0c97a",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutTest.appliesVoucher",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutTest.appliesVoucher",
+        "displayName": "appliesVoucher"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <90> but was: <100>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <90> but was: <100>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CheckoutTest.appliesVoucher(CheckoutTest.java:31)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+        "signature": {
+          "version": 1,
+          "hash": "e91b96f1ccfab727",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutTest.appliesVoucher",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutTest.appliesVoucher",
+        "displayName": "appliesVoucher"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "org.opentest4j.AssertionFailedError",
+        "message": "expected: <90> but was: <100>",
+        "stackTrace": "org.opentest4j.AssertionFailedError: expected: <90> but was: <100>\n\tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)\n\tat org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)\n\tat org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)\n\tat com.acme.shop.CheckoutTest.appliesVoucher(CheckoutTest.java:31)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+        "signature": {
+          "version": 1,
+          "hash": "e91b96f1ccfab727",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "org.opentest4j.AssertionFailedError"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutTest.totalsOrder",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutTest.totalsOrder",
+        "displayName": "totalsOrder"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "java.net.ConnectException",
+        "message": "Connection refused",
+        "stackTrace": "java.net.ConnectException: Connection refused\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.acme.shop.CheckoutTest.totalsOrder(CheckoutTest.java:44)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+        "signature": {
+          "version": 1,
+          "hash": "6438b55cb7b058c5",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.net.ConnectException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutTest.totalsOrder",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutTest.totalsOrder",
+        "displayName": "totalsOrder"
+      },
+      "attempt": {
+        "number": 2,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "failed",
+      "failure": {
+        "exceptionType": "java.net.ConnectException",
+        "message": "Connection refused",
+        "stackTrace": "java.net.ConnectException: Connection refused\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat com.acme.shop.CheckoutTest.totalsOrder(CheckoutTest.java:44)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)",
+        "signature": {
+          "version": 1,
+          "hash": "6438b55cb7b058c5",
+          "dialect": "jvm",
+          "quality": "full",
+          "exceptionType": "java.net.ConnectException"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:com.acme.shop.CheckoutTest.totalsOrder",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "com.acme.shop.CheckoutTest.totalsOrder",
+        "displayName": "totalsOrder"
+      },
+      "attempt": {
+        "number": 3,
+        "origin": "frameworkRetry"
+      },
+      "outcome": "passed"
+    }
+  ]
+}

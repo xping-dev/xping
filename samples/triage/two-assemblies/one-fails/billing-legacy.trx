@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written (Spec 032 §13.1): Billing.Tests.Legacy, whose FeeCalculatorTests.Adds_Surcharge shares its name with Billing.Tests's. It passes here. -->
+<TestRun id="5b0c1d2e-0000-4000-8000-000000000502" name="runner@runner 2026-11-30 10:00:02" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-30T10:00:02.000Z" start="2026-11-30T10:00:02.000Z" finish="2026-11-30T10:00:03.000Z" />
+  <Results>
+    <UnitTestResult executionId="5b0c1d2e-0000-4000-8000-0000000005a2" testId="5b0c1d2e-0000-4000-8000-0000000005b2" testName="Billing.Tests.FeeCalculatorTests.Adds_Surcharge" computerName="runner" duration="00:00:00.0310000" startTime="2026-11-30T10:00:02.100Z" endTime="2026-11-30T10:00:02.131Z" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Billing.Tests.FeeCalculatorTests.Adds_Surcharge" storage="/home/runner/work/acme/acme/tests/billing.tests.legacy/bin/debug/net8.0/billing.tests.legacy.dll" id="5b0c1d2e-0000-4000-8000-0000000005b2">
+      <Execution id="5b0c1d2e-0000-4000-8000-0000000005a2" />
+      <TestMethod codeBase="/home/runner/work/acme/acme/tests/Billing.Tests.Legacy/bin/Debug/net8.0/Billing.Tests.Legacy.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcoreapp" className="Billing.Tests.FeeCalculatorTests" name="Adds_Surcharge" />
+    </UnitTest>
+  </TestDefinitions>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+  </ResultSummary>
+</TestRun>

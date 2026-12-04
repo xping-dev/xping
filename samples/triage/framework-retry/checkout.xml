@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-written (Spec 032 §13.1) in the shape of maven-surefire-plugin 3.6.1 with rerunFailingTestsCount=1 (samples/results/junit/surefire/cart.xml):
+     appliesVoucher fails and fails its re-run (rerunFailure); totalsOrder fails twice and passes (flakyFailure). -->
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.acme.shop.CheckoutTest" time="0.012" tests="2" errors="0" skipped="0" failures="1" flakes="1">
+  <properties><property name="java.specification.version" value="21"/></properties>
+  <testcase name="appliesVoucher" classname="com.acme.shop.CheckoutTest" time="0.004">
+    <failure message="expected: &lt;90&gt; but was: &lt;100&gt;" type="org.opentest4j.AssertionFailedError"><![CDATA[org.opentest4j.AssertionFailedError: expected: <90> but was: <100>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.acme.shop.CheckoutTest.appliesVoucher(CheckoutTest.java:31)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+]]></failure>
+    <rerunFailure message="expected: &lt;90&gt; but was: &lt;100&gt;" type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: expected: <90> but was: <100>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:150)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:531)
+	at com.acme.shop.CheckoutTest.appliesVoucher(CheckoutTest.java:31)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+]]></stackTrace>
+    </rerunFailure>
+  </testcase>
+  <testcase name="totalsOrder" classname="com.acme.shop.CheckoutTest" time="0.003">
+    <flakyFailure message="Connection refused" type="java.net.ConnectException">
+      <stackTrace><![CDATA[java.net.ConnectException: Connection refused
+	at java.base/sun.nio.ch.Net.connect0(Native Method)
+	at com.acme.shop.CheckoutTest.totalsOrder(CheckoutTest.java:44)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+]]></stackTrace>
+    </flakyFailure>
+    <flakyFailure message="Connection refused" type="java.net.ConnectException">
+      <stackTrace><![CDATA[java.net.ConnectException: Connection refused
+	at java.base/sun.nio.ch.Net.connect0(Native Method)
+	at com.acme.shop.CheckoutTest.totalsOrder(CheckoutTest.java:44)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+]]></stackTrace>
+    </flakyFailure>
+  </testcase>
+</testsuite>
