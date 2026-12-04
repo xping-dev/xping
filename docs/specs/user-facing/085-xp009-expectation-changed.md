@@ -53,12 +53,12 @@ XP009 walks `ChangeGroups.Of(context.TestChanges)` (Spec 028 §4) and skips a gr
 Each side's assertions are built as Spec 028 §5 builds them (versions concatenated in group order; repeated checks across pieces count once, `resolved` part of the key, so a split piece with another local value is kept). They are matched by **`AssertionPairs`**: Spec 028 §6.1's six passes, moved out of `AssertionRemoved` into `Xping.Core/Rules/AssertionPairs.cs` (internal), so both rules read the same pairs.
 
 ```csharp
-internal sealed record AssertionPair(AssertionFact Old, AssertionFact New, int Pass);   // Pass 0–5
+internal sealed record AssertionPair(int OldIndex, int NewIndex, AssertionFact Old, AssertionFact New, int Pass);   // Pass 0–5
 
 internal sealed record AssertionPairing(
     IReadOnlyList<AssertionPair> Pairs,          // every pass, swallows included; in old-side source order
-    IReadOnlyList<AssertionFact> UnmatchedOld,
-    IReadOnlyList<AssertionFact> UnmatchedNew);
+    IReadOnlyList<int> UnmatchedOld,             // indices of unmatched live assertions
+    IReadOnlyList<int> UnmatchedNew);
 
 internal static class AssertionPairs
 {
@@ -278,8 +278,7 @@ Spec 027 §12's `samples/batch/` gets:
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/AssertionPairs.cs` | New: `AssertionPair`, `AssertionPairing`, `AssertionPairs.Match` and `SameExpectation` (§4, §5.1): Spec 028's `AssertionMatcher`, moved here and given the rounds. Phase 1 starts after Spec 028 phase 1 (§15). |
-| `Xping.Core/Rules/AssertionRemoved/` | `AssertionMatcher` removed; XP001 calls `AssertionPairs`. |
+| `Xping.Core/Rules/AssertionPairs.cs` | Built by Spec 028 phase 1 with the rounds (§4). Phase 1 adds `resolved` to `SameExpectation` (§5.1). Phase 1 starts after Spec 028 phase 1 (§15). |
 | `Xping.Core/Rules/AssertionRemoved/` (Spec 028 §5) | The repeated-check key includes `resolved`. |
 | `Xping.Core/Rules/ExpectationChanged/` | New: `ExpectationChangedRule` (`IRule`, descriptor from `RuleCatalog`); internal `ExpectationComparison` (§5), `SnapshotChanges` (§6), `ExpectationChangedText` (§7.3). |
 | `Xping.Core/Facts/AssertionFact.cs`, `FactsJson` | `ExpectedValue.Resolved` (`string?`), written after `literal` (§5.2, Spec 003 §3.3). |
