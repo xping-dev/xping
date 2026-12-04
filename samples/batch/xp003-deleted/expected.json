@@ -1,0 +1,179 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 3,
+      "testFiles": 3
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_572bce8708e2a8b4",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.DiscountTests.TenPercentCode",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.DiscountTests.TenPercentCode"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/DiscountTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 7
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6a83c5d7be9878c2",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "info",
+      "message": "Test deleted (or renamed to `QuotesStandardShippingAbroad`).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToEurope",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToEurope"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "ambiguousWith": [
+              "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad"
+            ],
+            "fileDeleted": false,
+            "oldLine": 7
+          },
+          "text": "Test deleted; it may have been renamed to `QuotesStandardShippingAbroad`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_92de912cedb687fb",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "info",
+      "message": "Test deleted (or renamed to `QuotesStandardShippingAbroad`).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.ShippingTests.QuotesExpressShippingAbroad",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.ShippingTests.QuotesExpressShippingAbroad"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "base",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 33,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "ambiguousWith": [
+              "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad"
+            ],
+            "fileDeleted": false,
+            "oldLine": 21
+          },
+          "text": "Test deleted; it may have been renamed to `QuotesStandardShippingAbroad`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": []
+}

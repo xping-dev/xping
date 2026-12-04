@@ -346,7 +346,7 @@ Built in code with Spec 028's facts builder (tests with skip, disabled, name, sp
 
 ### 12.4 Batch fixtures (phase 3)
 
-Spec 027 §12's `samples/batch/` gets `xp003-problem2`, `xp003-disabled` (from Spec 015's `commented-out`, `preprocessor` and `attribute-removed` sources) and `xp003-deleted` (a deleted test, an ambiguous one among near-copies, and two tests folded into one: a merge, no finding), so a change that moves an XP003 finding shows up as a golden diff through the real analyzer and matcher.
+Spec 027 §12's `samples/batch/` gets `xp003-disabled` (from Spec 015's `commented-out`, `preprocessor` and `attribute-removed` sources) and `xp003-deleted` (Spec 017's `near-copies` and `merge` sources: a deleted test, two ambiguous ones among near-copies, and two tests folded into one: a merge, no finding), so a change that moves an XP003 finding shows up as a golden diff through the real analyzer and matcher. Problem 2 has no case of its own: Spec 028's `xp001-problem2` is the same repo (the `problem2-hollowed` sources) and its golden already holds the XP003 finding next to the XP001 one; a copy would only be a second golden to update.
 
 ## 13. Tests
 
