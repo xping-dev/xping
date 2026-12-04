@@ -119,6 +119,7 @@ public sealed class SkipExtractorTests
     [InlineData("var url = Sandbox.Url ?? throw new IgnoreException(\"down\");")]
     [InlineData("try { Assert.Ignore(\"down\"); } catch (Exception e) when (e.Message == \"\") { }")]
     [InlineData("try { Assert.Ignore(\"down\"); } catch (IgnoreException) { throw; }")]
+    [InlineData("try { Assert.Ignore(\"down\"); } catch (IgnoreException) { throw; } catch (Exception) { }")]
     public void ASkipUnderABranchIsConditional(string body)
     {
         SkipFact skip = SkipHarness.One(SkipHarness.NUnit(body));

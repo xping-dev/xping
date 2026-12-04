@@ -341,6 +341,8 @@ internal sealed class SkipExtractor
                 case ArrowExpressionClauseSyntax when parent == body:
                     break;
                 case TryStatementSyntax @try when @try.Block == child:
+                    // C# hands the exception to the first matching clause only: a filterless clause
+                    // that can catch the skip hides every clause after it.
                     foreach (CatchClauseSyntax clause in @try.Catches)
                     {
                         if (!CanCatch(clause, throws))
@@ -348,6 +350,8 @@ internal sealed class SkipExtractor
                         if (clause.Filter is null && !clause.Block.DescendantNodes().Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax))
                             return Reached.Swallowed;
                         conditional = true;
+                        if (clause.Filter is null)
+                            break;
                     }
 
                     break;
