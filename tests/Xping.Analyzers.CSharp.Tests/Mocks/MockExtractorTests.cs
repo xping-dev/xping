@@ -335,4 +335,36 @@ public sealed class MockExtractorTests
         Assert.Equal(["MockRepository"], extracted.Constructions.Select(c => c.Type));
         Assert.Empty(extracted.Mocks);
     }
+
+    [Fact]
+    public void CreateOnATargetTypedMockRepositoryIsNothing()
+    {
+        ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(
+            """
+            MockRepository repo = new(MockBehavior.Strict);
+            var calc = repo.Create<FeeCalculator>();
+            var other = _repo.Create<FeeCalculator>();
+            """,
+            usings: "using AutoFixture;\nusing Moq;",
+            members: "private readonly MockRepository _repo = new(MockBehavior.Strict);"));
+
+        Assert.Equal(["MockRepository", "MockRepository"], extracted.Constructions.Select(c => c.Type));
+        Assert.Empty(extracted.Mocks);
+    }
+
+    [Fact]
+    public void WhatAMockMemberIsBuiltFromIsAConstruction()
+    {
+        ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(
+            """
+            _calc.Fee(1m);
+            _m.Object.Fee(1m);
+            """,
+            usings: "using FakeItEasy;\nusing Moq;",
+            members: "private readonly IFeeCalculator _calc = A.Fake<IFeeCalculator>(o => o.Wrapping(new FeeCalculator(TaxTable.Default)));\n"
+                + "    private readonly Mock<FeeCalculator> _m = new(new TaxTable());"));
+
+        Assert.Equal(["FeeCalculator", "TaxTable"], extracted.Constructions.Select(c => c.Type));
+        Assert.Equal(["_calc", "_m"], extracted.Mocks.Select(m => m.Variable));
+    }
 }

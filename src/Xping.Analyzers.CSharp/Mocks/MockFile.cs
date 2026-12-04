@@ -197,8 +197,14 @@ internal sealed class MockFile
                         : value;
         }
 
-        return MockScope.Unwrap(value) is ObjectCreationExpressionSyntax creation
-            && TypeText.LastName(creation.Type)?.Identifier.ValueText == "MockRepository";
+        // A target-typed `new(…)` is read by its declared type, as everywhere else.
+        TypeSyntax? type = MockScope.Unwrap(value) switch
+        {
+            ObjectCreationExpressionSyntax creation => creation.Type,
+            ImplicitObjectCreationExpressionSyntax implicitCreation => TargetType(implicitCreation),
+            _ => null,
+        };
+        return type is not null && TypeText.LastName(type)?.Identifier.ValueText == "MockRepository";
     }
 
     // A Build<T>() chain's last call: the first `.Create()` chained on it.

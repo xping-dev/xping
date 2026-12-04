@@ -36,10 +36,11 @@ internal static class ConstructionExtractor
             drafts.AddRange(body.DescendantNodes().Select(n => Of(scope, n)).OfType<Draft>());
 
         // §5.3, §7.4: a used member's initializer, when the member isn't assigned anywhere else.
+        // A member holding a mock is read too: the mock's own creation is no construction (Of
+        // leaves it out), but what it is built from is (§7.1).
         foreach (SyntaxNode member in scope.UsedMembers)
         {
-            if (scope.HoldsMock(new HolderKey(null, member))
-                || MockScope.MemberInitializer(member) is not { } initializer
+            if (MockScope.MemberInitializer(member) is not { } initializer
                 || scope.File.WritesOf(MockScope.MemberName(member)) > 0)
             {
                 continue;
