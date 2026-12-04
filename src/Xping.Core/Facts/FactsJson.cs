@@ -64,6 +64,14 @@ public static class FactsJson
         };
     }
 
+    /// <summary>One test in its canonical JSON form (§5), as a node, for comparing two tests (Spec 017 §6.1).</summary>
+    internal static JsonNode TestNode(TestFacts test)
+    {
+        ArgumentNullException.ThrowIfNull(test);
+        return JsonSerializer.SerializeToNode(FactsCanonicalForm.Test(test), Options)
+            ?? throw new InvalidOperationException("A test always writes as a JSON object.");
+    }
+
     private static void CheckVersion(JsonObject root)
     {
         JsonNode? version = root["factsVersion"];

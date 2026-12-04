@@ -1,0 +1,3 @@
+split CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.Checkout -> CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.Checkout name -
+split CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.Checkout -> CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.CheckoutSendsAReceipt containment 1.000
+unchanged CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.RefusesAnEmptyCart -> CheckoutTests.cs:Acme.Cart.Tests.CheckoutTests.RefusesAnEmptyCart name -

@@ -1,0 +1,3 @@
+merged CartTests.cs:Acme.Cart.Tests.CartTests.AddingAnItemAddsALine -> CartTests.cs:Acme.Cart.Tests.CartTests.AddingAnItem containment 1.000
+merged CartTests.cs:Acme.Cart.Tests.CartTests.AddingAnItemUpdatesTheTotals -> CartTests.cs:Acme.Cart.Tests.CartTests.AddingAnItem containment 1.000
+unchanged CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty -> CartTests.cs:Acme.Cart.Tests.CartTests.StartsEmpty name -
