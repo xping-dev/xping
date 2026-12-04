@@ -225,6 +225,26 @@ public class ReachTests
     {
         IgnoreSandbox("sandbox down");
     }
+
+    // The ignore goes into the Task nobody awaits: the test runs.
+    [Test]
+    public void ViaAnAsyncHelperNotAwaited()
+    {
+        IgnoreSandboxAsync();
+    }
+
+    // An async void helper's exception never reaches its caller: the test runs.
+    [Test]
+    public void ViaAnAsyncVoidHelper()
+    {
+        IgnoreSandboxInBackground();
+    }
+
+    private static async void IgnoreSandboxInBackground()
+    {
+        await Sandbox.ResetAsync();
+        Assert.Ignore("sandbox down");
+    }
 }
 
 public class XunitReachTests

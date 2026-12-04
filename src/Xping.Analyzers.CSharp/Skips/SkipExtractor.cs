@@ -77,7 +77,7 @@ internal sealed class SkipExtractor
             foreach (FollowedHelper helper in assertions.FollowedHelpers)
             {
                 if (helper.Scope.Body is { } helperBody)
-                    Body(new Site(helperBody, new FoldScope(helper, scope), new CallSite(helper.CallSite, body)), framework, candidates, used);
+                    Body(new Site(helperBody, new FoldScope(helper, scope), new CallSite(helper.CallSite, body, Unobserved(helper))), framework, candidates, used);
             }
         }
 
@@ -243,7 +243,7 @@ internal sealed class SkipExtractor
             // §7 rule 4: a helper's skip is read where it is written and where the helper is called.
             Reached reached = Reach(node, site.Body, row.Throws!);
             if (site.Call is { } call)
-                reached = Combine(reached, Reach(call.Node, call.Body, row.Throws!));
+                reached = call.Unobserved ? Reached.Swallowed : Combine(reached, Reach(call.Node, call.Body, row.Throws!));
             switch (reached)
             {
                 case Reached.Swallowed:
@@ -405,6 +405,41 @@ internal sealed class SkipExtractor
         clause.Declaration is null
         || TimeValues.TypeNameOf(clause.Declaration.Type) is { } type && (type == "Exception" || throws.Contains(type));
 
+    // §7 rule 4: an async helper's exception goes into the Task it returns, never to its call
+    // site. So an `async void` helper, or an async call whose Task is dropped, can't skip the test.
+    private static bool Unobserved(FollowedHelper helper)
+    {
+        if (!helper.Method.Modifiers.Any(SyntaxKind.AsyncKeyword))
+            return false;
+        if (helper.Method.ReturnType is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword })
+            return true;
+
+        SyntaxNode call = helper.CallSite;
+        while (true)
+        {
+            if (call.Parent is ParenthesizedExpressionSyntax parenthesized)
+            {
+                call = parenthesized;
+            }
+            else if (call.Parent is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } access
+                && access.Expression == call
+                && access.Parent is InvocationExpressionSyntax configured
+                && configured.Expression == access)
+            {
+                call = configured;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return call.Parent is ExpressionStatementSyntax
+            || (call.Parent is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "_" } } discard
+                && discard.Right == call
+                && discard.Parent is ExpressionStatementSyntax);
+    }
+
     // `throw T.M(…)` is a throw row's syntax, not a call row's.
     private static bool IsThrown(InvocationExpressionSyntax call)
     {
@@ -491,7 +526,7 @@ internal sealed class SkipExtractor
     // followed helper, the call site in the test.
     private sealed record Site(SyntaxNode Body, FoldScope Scope, CallSite? Call);
 
-    private sealed record CallSite(SyntaxNode Node, SyntaxNode Body);
+    private sealed record CallSite(SyntaxNode Node, SyntaxNode Body, bool Unobserved);
 
     private enum Reached
     {

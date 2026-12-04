@@ -67,6 +67,12 @@
       "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
     },
     {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
       "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition"
     }
   ],
@@ -340,14 +346,20 @@
       "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
     },
     {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
       "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition",
       "skip": {
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 241,
+          "line": 261,
           "column": 9,
-          "endLine": 241,
+          "endLine": 261,
           "endColumn": 38
         }
       }

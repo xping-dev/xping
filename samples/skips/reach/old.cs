@@ -72,6 +72,12 @@ public class ReachTests
 
     [Test]
     public void ViaANestedHelper() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAnAsyncHelperNotAwaited() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAnAsyncVoidHelper() => Assert.That(Sandbox.IsUp, Is.True);
 }
 
 public class XunitReachTests
