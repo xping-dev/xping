@@ -58,7 +58,7 @@ public sealed class RuleCatalogTests
     [Theory]
     [InlineData("XP001", "assertion-removed", "Assertion removed or weakened", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "")]
     [InlineData("XP002", "timeout-loosened", "Timeout loosened", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, results, changedFiles")]
-    [InlineData("XP003", "test-skipped", "Test skipped, disabled or deleted", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, pullRequestText")]
+    [InlineData("XP003", "test-skipped", "Test skipped, disabled or deleted", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, pullRequestText, changedFiles")]
     [InlineData("XP004", "sut-mocked", "Class under test mocked", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "")]
     [InlineData("XP005", "failure-triage", "Failing test triage", RuleCategory.Triage, PolicyLevel.Info, true, "results", "baselines, testChanges, changedFiles")]
     [InlineData("XP006", "fingerprint-duplicated", "Fingerprint duplicated", RuleCategory.Fingerprint, PolicyLevel.Warn, false, "testChanges, fingerprintSearch", "")]

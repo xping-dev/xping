@@ -137,6 +137,71 @@
         }
       ],
       "confidence": "high"
+    },
+    {
+      "id": "xf_31f4bae8560c19cc",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test skipped as flaky.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 6,
+            "endLine": 21,
+            "endColumn": 26
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testSkipped",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "conditional": false,
+            "how": "attribute",
+            "newLine": 21,
+            "reason": "flaky",
+            "scope": "test"
+          },
+          "text": "Skip added by an attribute: `flaky`."
+        },
+        {
+          "kind": "flakinessClaim",
+          "source": "diff",
+          "data": {
+            "excerpt": "flaky",
+            "from": "skipReason",
+            "keyword": "flaky",
+            "namesTest": false,
+            "targeted": false
+          },
+          "text": "The skip reason says flaky: `flaky`."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [],
