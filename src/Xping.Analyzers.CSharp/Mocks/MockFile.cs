@@ -188,6 +188,20 @@ internal sealed class MockFile
         if (value is IdentifierNameSyntax name)
         {
             string identifier = name.Identifier.ValueText;
+
+            // A member declared as MockRepository holds one however it is assigned (in a
+            // constructor, say): nothing else fits in it.
+            if (name.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() is not { } scope
+                || !new LocalScope(scope).Declares(identifier))
+            {
+                if (Assertions.MembersInScope(name, identifier) is [{ } declared]
+                    && MockScope.MemberType(declared) is { } memberType
+                    && TypeText.LastName(memberType)?.Identifier.ValueText == "MockRepository")
+                {
+                    return true;
+                }
+            }
+
             value = name.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() is { } method
                 && new LocalScope(method) is { } locals
                 && locals.Declares(identifier)

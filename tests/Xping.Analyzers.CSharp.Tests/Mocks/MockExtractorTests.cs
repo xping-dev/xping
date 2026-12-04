@@ -367,4 +367,34 @@ public sealed class MockExtractorTests
         Assert.Equal(["FeeCalculator", "TaxTable"], extracted.Constructions.Select(c => c.Type));
         Assert.Equal(["_calc", "_m"], extracted.Mocks.Select(m => m.Variable));
     }
+
+    [Fact]
+    public void CreateOnAMockRepositoryMemberAssignedInTheConstructorIsNothing()
+    {
+        string source = """
+            using AutoFixture;
+            using Moq;
+            using Xunit;
+
+            public class CartTests
+            {
+                private readonly MockRepository _repo;
+
+                public CartTests() { _repo = new MockRepository(MockBehavior.Strict); }
+
+                [Fact]
+                public void Adds()
+                {
+                    var calc = _repo.Create<FeeCalculator>();
+                    var gateway = _repo.Create<Mock<IPaymentGateway>>();
+                    Assert.NotNull(calc);
+                }
+            }
+            """;
+
+        ExtractedMocks extracted = MockHarness.Single(source);
+
+        Assert.Empty(extracted.Constructions);
+        Assert.Empty(extracted.Mocks);
+    }
 }
