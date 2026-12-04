@@ -90,7 +90,7 @@ public sealed class ResultReader
 public sealed record ResultListing(
     IReadOnlyList<ListedFile> Files,              // file order (§4.2)
     IReadOnlyList<string> Stores,                 // sessions directories for store selection (§4.1, §4.2)
-    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD036, XPD037, XPD041 from listing
+    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD009, XPD036, XPD037, XPD041 from listing
 {
     public bool HasJUnitOrTrx { get; }            // any listed file whose importer is JUnit or TRX
 }
@@ -125,7 +125,7 @@ public static class ResultPatternSyntax
 
 - **Patterns given** (`--results`, else config `results`; Spec 005 §9): each pattern is expanded (§4.2). The files of all patterns are one set.
 - **No patterns** (no `--results` and config `results: []`): the store `SessionStores.Find(startDirectory, explicitStore)` gives, through `SessionStoreReader.SelectAsync` (Spec 022 §8). No store: no results and no diagnostic; what a command does without results is its own (Specs 038, 039). JUnit and TRX files are never discovered.
-- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
+- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other. Not built yet: Spec 080 is on hold, so the reader marks capture groups `TODO(spec 080)` (default discovery, `.xping/capture/` in a walk, a folder with a capture `summary.json`) and `ListAsync` has no `RunContext?` parameter until then.
 
 ### 4.2 Patterns
 
@@ -136,7 +136,8 @@ public static class ResultPatternSyntax
 - The **prefix** (the segments before it) is a plain path: absolute, a drive letter, `.` and `..` are allowed. It is resolved against `BaseDirectory`.
 - The **glob** (that segment and the rest) follows Spec 005 §7: `*` within a segment, `**` across segments; no `.` or `..` segment; `?`, `{`, `}`, `!` refused; `[` and `]` literal; case-sensitive on every OS.
 - `\` is a separator on Windows and becomes `/`. Elsewhere it is refused, with the hint to write `/`.
-- An empty pattern is refused.
+- An empty pattern is refused, and so is a glob that ends with `/` or holds an empty segment (`//`), as Spec 005 §7 refuses them.
+- `ListAsync` checks each pattern again and reports a bad one as the same XPD009, skipping it, so a caller that didn't validate still gets the error.
 
 A command-line pattern without `*` is a **literal path**:
 
@@ -155,7 +156,7 @@ A literal directory is walked with these rules. A walk reads every report in the
 
 - A directory named `.git` is not entered.
 - A directory named `.xping` is not entered as files. Its `sessions/`, when present, goes through store selection (Spec 022 §7) as if passed by itself; its `capture/` goes through Spec 080 §6.2's group selection. A directory holding a capture `summary.json` (Spec 080 §6.1), anywhere else, is read as one group and not entered as files. Without this, a walk would read every old run in a local store. A `sessions/` folder under any other name is read as files, as Spec 022 §8 says.
-- Only regular files are read: no device, pipe or socket, so a head read can't block.
+- Only regular files are read: no device, pipe or socket, so a head read can't block. .NET can't tell those from an empty file (it reports them with length 0), so a file of length 0 is never opened and is handled as empty (§4.3): a pipe that a glob names is an error like an empty file, one in a walk a warning.
 - A symbolic link to a directory is not followed, so a link loop can't hang the import.
 
 Globs follow the same rules for `.git`, non-regular files and directory links: FileSystemGlobbing's default `DirectoryInfoWrapper` recurses into linked directories, so the reader matches through its own `DirectoryInfoBase` that lists links to directories as nothing. A glob that names files inside `.xping/` reads them as files (Spec 022 §8).
@@ -171,7 +172,7 @@ Each file's first 4 KiB go to each importer's `CanRead`, in the order the CLI pa
 - The head of a **literal file** can't be read (IO or access error) → XPD002 (error).
 - The head of a file found by a glob or a walk can't be read → skipped, with one XPD041 (warning) per file naming it and the reason. A locked file somewhere in a tree must not fail the check; a warning, because it may hold this run's results.
 - A file found by a **walk** that an importer accepts but can't import (XPD002, XPD003) → the import's diagnostic becomes one XPD041 (warning) carrying its message; the file is `Failed` in `ResultFile`. A walk is "whatever is in this folder", which may hold test fixtures or old files.
-- An **empty** (0-byte) file found by a glob → XPD002 (error), as an import failure: a crashed writer often leaves one. In a walk, XPD041.
+- An **empty** (0-byte) file, literal or found by a glob → XPD002 (error): a crashed writer often leaves one. In a walk, XPD041. It is reported by the listing, before any importer is picked, so it has no `ResultFile`.
 - A file found by a **glob** that fails to import keeps its error: the pattern asked for that kind of file, and a truncated report (a crashed shard) must not pass quietly.
 
 ### 4.4 Import
@@ -354,15 +355,15 @@ Update `samples/README.md`.
 - `AnEmptyGlobbedFileIsXPD002`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
-- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
+- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` (with Spec 080) / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041` / `AnUnreadableGlobbedFileIsXPD041`
 - `AGlobMatchingNothingIsXPD036` / `UnrecognizedGlobMatchesAreSkippedWithXPD037`
 - `ConfigPatternsAreAnchoredAtTheRepoRoot` / `CommandLinePatternsAreRelativeToTheCurrentDirectory` / `AnAbsolutePatternIsAllowedOnTheCommandLine`
-- `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, empty, `\` off Windows)
+- `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, a trailing `/`, empty, `\` off Windows) / `AGoodCommandLinePatternIsValid`
 - `AFileMatchedTwiceIsReadOnce` / `FilesAreReadInPathOrder` / `OneFilesErrorDoesNotStopTheOthers`
 - `TheMostSpecificImporterWins` (a session file is not read as JUnit)
 - `DirectoryLinksAreNotFollowed` (a walk and a `**` glob over a link loop) / `ABrokenWalkedFileIsXPD041` / `ABrokenGlobbedFileIsAnError`
 - `WithoutPatternsTheStoreIsRead` / `WithoutPatternsOrAStoreThereAreNoResults`
-- `ResultFilesListImportedAndFailedFilesOnly`
+- `ResultFilesListImportedAndFailedFilesOnly` / `AFileOutsideTheRepositoryKeepsItsFullPath`
 - `EachRealImporterReadsItsSamplesThroughTheReader`
 
 ## 11. Code changes

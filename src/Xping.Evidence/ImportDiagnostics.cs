@@ -267,6 +267,54 @@ public static class ImportDiagnostics
             store);
 
     /// <summary>
+    /// XPD036: a result glob or config pattern matched no file (Spec 023 §4.2). A warning: a test step
+    /// that produced nothing is common in CI, and the command reports that it has no results.
+    /// </summary>
+    /// <param name="pattern">The pattern as given.</param>
+    /// <param name="directory">The directory it was matched in.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultPatternMatchedNothing(string pattern, string directory) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.ResultPatternMatchedNothing,
+            $"The results pattern '{pattern}' matched no file in {directory}.");
+
+    /// <summary>
+    /// XPD037: files a glob or a directory walk found that no importer reads were skipped (Spec 023
+    /// §4.3). One per pattern.
+    /// </summary>
+    /// <param name="pattern">The pattern as given.</param>
+    /// <param name="paths">The skipped files, in file order.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultFilesNotRecognized(string pattern, IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+
+        string named = string.Join(", ", paths.Take(NamedTests));
+        string more = paths.Count > NamedTests
+            ? string.Create(CultureInfo.InvariantCulture, $" and {paths.Count - NamedTests} more")
+            : string.Empty;
+
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.ResultFilesNotRecognized,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The results pattern '{pattern}' found {paths.Count} {(paths.Count == 1 ? "file" : "files")} that no importer reads (not JUnit XML, TRX or an Xping session), skipped: {named}{more}."));
+    }
+
+    /// <summary>
+    /// XPD041: a file a glob or a walk found can't be read, or a walked file can't be imported
+    /// (Spec 023 §4.3). A warning: the rest is read.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="reason">Why, as a sentence or an import diagnostic's message.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultFileSkipped(string path, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.ResultFileSkipped,
+            "A results file was skipped: " + reason + " The other files are read.",
+            path);
+
+    /// <summary>
     /// Maps an exception from reading or parsing an input to its diagnostic, so an importer never
     /// lets a bad file escape as an exception.
     /// </summary>

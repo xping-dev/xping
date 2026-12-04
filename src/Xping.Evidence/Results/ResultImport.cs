@@ -18,7 +18,7 @@ namespace Xping.Evidence.Results;
 /// <see langword="null"/> when the file was read; otherwise the error that makes it give no session
 /// (a root this importer doesn't read).
 /// </returns>
-internal delegate Diagnostic? ResultReader(
+internal delegate Diagnostic? ResultFormatReader(
     Stream stream, TestSessionBuilder session, List<Diagnostic> diagnostics, CancellationToken cancellationToken);
 
 /// <summary>
@@ -39,7 +39,7 @@ internal static class ResultImport
         string path,
         ImportContext context,
         SessionProducer producer,
-        ResultReader read,
+        ResultFormatReader read,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
