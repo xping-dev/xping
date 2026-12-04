@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Xping.Analyzers.CSharp.Assertions;
+using Xping.Analyzers.CSharp.Mocks;
 using Xping.Analyzers.CSharp.Skips;
 using Xping.Analyzers.CSharp.Timeouts;
 using Xping.Core.Facts;
@@ -17,10 +18,10 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Spec 016 — mocks, constructions, the
-/// class under test; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it. This fills
-/// identity, span, body, suppressions, assertions and helper calls (Spec 013), timeouts (Spec 014),
-/// skips and disabled tests (Spec 015).
+/// TODO(spec): Spec 016 phase 2 — value origins, the class under test, <c>actedOn</c>, and mocks
+/// set up in followed helpers; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it.
+/// This fills identity, span, body, suppressions, assertions and helper calls (Spec 013), timeouts
+/// (Spec 014), skips and disabled tests (Spec 015), mocks and constructions (Spec 016).
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -100,7 +101,8 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
                 set = new Extractors(
                     new AssertionExtractor(assertionFile, AssertionTables.All),
                     new TimeoutExtractor(assertionFile, TimeoutPatterns.Default),
-                    new SkipExtractor(assertionFile, SkipPatterns.Default));
+                    new SkipExtractor(assertionFile, SkipPatterns.Default),
+                    new MockExtractor(assertionFile, MockPatterns.Default));
                 extractors[tree] = set;
             }
 
@@ -159,6 +161,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
         ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
         ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework, extracted);
         ExtractedSkip skip = extractors.Skips.Extract(test.Declaration, test.Framework, extracted);
+        ExtractedMocks mocks = extractors.Mocks.Extract(test.Declaration);
 
         // §8.1: generic classes are printed closed by runners, with type arguments not read here.
         List<string> concrete = [.. resolver.RunsOn(test)
@@ -178,6 +181,8 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             Assertions = extracted.Assertions,
             HelperCalls = extracted.HelperCalls,
             Timeouts = timeouts.Timeouts,
+            Mocks = mocks.Mocks,
+            Constructions = mocks.Constructions,
             Suppressions = shape.Suppressions,
             Body = shape.Body,
         };
@@ -238,7 +243,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 
     private sealed record Shape(Span Span, List<SuppressionFact> Suppressions, BodyFacts? Body);
 
-    private sealed record Extractors(AssertionExtractor Assertions, TimeoutExtractor Timeouts, SkipExtractor Skips);
+    private sealed record Extractors(AssertionExtractor Assertions, TimeoutExtractor Timeouts, SkipExtractor Skips, MockExtractor Mocks);
 
     private static SyntaxNode? BodyNode(MethodDeclarationSyntax method) =>
         (SyntaxNode?)method.Body ?? method.ExpressionBody;

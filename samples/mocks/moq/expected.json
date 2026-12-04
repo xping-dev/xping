@@ -1,0 +1,462 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 61
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 15,
+            "column": 40,
+            "endLine": 15,
+            "endColumn": 55
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 23,
+            "column": 26,
+            "endLine": 23,
+            "endColumn": 82
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 25,
+            "column": 48,
+            "endLine": 25,
+            "endColumn": 63
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable"
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "constructions": [
+        {
+          "type": "FakeGateway",
+          "variable": "gateway",
+          "via": "new",
+          "span": {
+            "line": 39,
+            "column": 23,
+            "endLine": 39,
+            "endColumn": 48
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 14,
+                "column": 9,
+                "endLine": 14,
+                "endColumn": 78
+              }
+            },
+            {
+              "member": "Inner.Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 15,
+                "column": 9,
+                "endLine": 15,
+                "endColumn": 58
+              }
+            }
+          ],
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 52
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 17,
+            "column": 47,
+            "endLine": 17,
+            "endColumn": 62
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "DiscountFor",
+              "returns": {
+                "fingerprint": "discount"
+              },
+              "span": {
+                "line": 27,
+                "column": 9,
+                "endLine": 27,
+                "endColumn": 82
+              }
+            }
+          ],
+          "span": {
+            "line": 26,
+            "column": 26,
+            "endLine": 26,
+            "endColumn": 87
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default) { CallBase = true }"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 29,
+            "column": 55,
+            "endLine": 29,
+            "endColumn": 70
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 35,
+            "column": 26,
+            "endLine": 35,
+            "endColumn": 67
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default)"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 38,
+            "column": 55,
+            "endLine": 38,
+            "endColumn": 70
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable",
+      "mocks": [
+        {
+          "variable": "table",
+          "library": "moq",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 44,
+                "column": 45,
+                "endLine": 44,
+                "endColumn": 59
+              }
+            },
+            {
+              "member": "Inner.Limit",
+              "returns": {
+                "fingerprint": "5",
+                "literal": true
+              },
+              "span": {
+                "line": 44,
+                "column": 63,
+                "endLine": 44,
+                "endColumn": 81
+              }
+            }
+          ],
+          "span": {
+            "line": 44,
+            "column": 21,
+            "endLine": 44,
+            "endColumn": 82
+          },
+          "text": "Mock.Of\u003CITaxTable\u003E(t =\u003E t.Rate == 0.2m \u0026\u0026 t.Inner.Limit == 5)"
+        },
+        {
+          "variable": "empty",
+          "library": "moq",
+          "type": "ITaxTable",
+          "span": {
+            "line": 45,
+            "column": 21,
+            "endLine": 45,
+            "endColumn": 41
+          },
+          "text": "Mock.Of\u003CITaxTable\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Rates_DependOnTheCountry",
+      "mocks": [
+        {
+          "variable": "table",
+          "library": "moq",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "RateFor",
+              "returns": {
+                "fingerprint": "0.23",
+                "literal": true
+              },
+              "span": {
+                "line": 55,
+                "column": 9,
+                "endLine": 55,
+                "endColumn": 67
+              }
+            }
+          ],
+          "span": {
+            "line": 54,
+            "column": 21,
+            "endLine": 54,
+            "endColumn": 41
+          },
+          "text": "Mock.Of\u003CITaxTable\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithARepositoryMock",
+      "constructions": [
+        {
+          "type": "MockRepository",
+          "variable": "repository",
+          "via": "new",
+          "span": {
+            "line": 63,
+            "column": 26,
+            "endLine": 63,
+            "endColumn": 65
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "mocks": [
+        {
+          "variable": "gateway",
+          "library": "moq",
+          "type": "IPaymentGateway",
+          "setups": [
+            {
+              "member": "Name",
+              "returns": {
+                "fingerprint": "\u0022stripe\u0022",
+                "literal": true
+              },
+              "span": {
+                "line": 73,
+                "column": 9,
+                "endLine": 73,
+                "endColumn": 56
+              }
+            },
+            {
+              "member": "NextId",
+              "span": {
+                "line": 74,
+                "column": 9,
+                "endLine": 74,
+                "endColumn": 69
+              }
+            },
+            {
+              "member": "Retries",
+              "returns": {
+                "fingerprint": "3",
+                "literal": true
+              },
+              "span": {
+                "line": 75,
+                "column": 9,
+                "endLine": 75,
+                "endColumn": 49
+              }
+            },
+            {
+              "member": "Fee",
+              "span": {
+                "line": 76,
+                "column": 9,
+                "endLine": 76,
+                "endColumn": 99
+              }
+            },
+            {
+              "member": "ChargeAsync",
+              "returns": {
+                "fingerprint": "true",
+                "literal": true
+              },
+              "span": {
+                "line": 77,
+                "column": 9,
+                "endLine": 77,
+                "endColumn": 82
+              }
+            },
+            {
+              "member": "Refund",
+              "span": {
+                "line": 78,
+                "column": 9,
+                "endLine": 78,
+                "endColumn": 94
+              }
+            },
+            {
+              "member": "RefundAsync",
+              "span": {
+                "line": 79,
+                "column": 9,
+                "endLine": 79,
+                "endColumn": 99
+              }
+            },
+            {
+              "member": "Log",
+              "returns": {
+                "fingerprint": "true",
+                "literal": true
+              },
+              "span": {
+                "line": 80,
+                "column": 9,
+                "endLine": 80,
+                "endColumn": 101
+              }
+            }
+          ],
+          "span": {
+            "line": 72,
+            "column": 23,
+            "endLine": 72,
+            "endColumn": 50
+          },
+          "text": "new Mock\u003CIPaymentGateway\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "TimeoutException",
+          "via": "new",
+          "span": {
+            "line": 79,
+            "column": 76,
+            "endLine": 79,
+            "endColumn": 98
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 89,
+            "column": 26,
+            "endLine": 89,
+            "endColumn": 67
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default)"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 92,
+            "column": 55,
+            "endLine": 92,
+            "endColumn": 70
+          }
+        }
+      ]
+    }
+  ]
+}
