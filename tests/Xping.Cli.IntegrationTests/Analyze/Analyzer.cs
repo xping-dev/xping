@@ -14,16 +14,21 @@ namespace Xping.Cli.IntegrationTests.Analyze;
 internal static class Analyzer
 {
     public static (int ExitCode, string Output, string Error) Run(
-        IReadOnlyList<string> args, string? currentDirectory = null, IEnvironmentVariableProvider? environment = null)
+        IReadOnlyList<string> args,
+        string? currentDirectory = null,
+        IEnvironmentVariableProvider? environment = null,
+        Action<IServiceCollection>? configure = null,
+        Hosting.CancelKeyHandler? cancelKeys = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exitCode = TestCli.Run(["analyze", .. args], output, error, configureServices: services =>
+        int exitCode = TestCli.Run(["analyze", .. args], output, error, cancelKeys: cancelKeys, configureServices: services =>
         {
             if (currentDirectory is not null)
                 services.AddSingleton<Hosting.IWorkspace>(new StubWorkspace(currentDirectory));
             if (environment is not null)
                 services.AddSingleton(environment);
+            configure?.Invoke(services);
         });
         return (exitCode, output.ToString(), error.ToString());
     }
