@@ -34,7 +34,7 @@ public static class RuleCatalog
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.TestSkipped, "test-skipped", RuleCategory.Weakening,
             "Test skipped, disabled or deleted", PolicyLevel.Warn, LevelLocked: false,
-            [TestChanges, OptionalBaselines, new(RuleInput.PullRequestText, Required: false)],
+            [TestChanges, OptionalBaselines, new(RuleInput.PullRequestText, Required: false), new(RuleInput.ChangedFiles, Required: false)],
             "A test stopped running: it was skipped, disabled or deleted. A claim that it is flaky is checked against history.",
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.SutMocked, "sut-mocked", RuleCategory.Weakening,
