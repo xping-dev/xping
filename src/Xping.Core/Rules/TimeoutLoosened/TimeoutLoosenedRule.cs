@@ -4,6 +4,7 @@
 using Xping.Core.Facts;
 using Xping.Core.Findings;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Statistics;
 using Xping.Core.Statistics.Baselines;
 
 namespace Xping.Core.Rules.TimeoutLoosened;
@@ -36,7 +37,11 @@ public sealed class TimeoutLoosenedRule : IRule
         if (changes is null)
             return [];
 
-        // TODO(spec): Spec 029 §7 (phase 2): the verdict from baselines, results and changed files.
+        IBaselineSource? baselines = context.Baselines;
+        TimeoutVerdicts? verdicts = baselines is null
+            ? null
+            : new TimeoutVerdicts(baselines, context.Results, context.ChangedFiles, changes);
+
         List<Finding> findings = [];
         foreach (ChangeGroup group in ChangeGroups.Of(changes))
         {
@@ -47,14 +52,14 @@ public sealed class TimeoutLoosenedRule : IRule
                 continue;
             }
 
-            if (Compare(group, changes) is { } finding)
+            if (Compare(group, changes, verdicts, baselines?.Branch) is { } finding)
                 findings.Add(finding);
         }
 
         return findings;
     }
 
-    private Finding? Compare(ChangeGroup group, IReadOnlyList<TestChange> changes)
+    private Finding? Compare(ChangeGroup group, IReadOnlyList<TestChange> changes, TimeoutVerdicts? verdicts, string? branch)
     {
         string[] newHelpers = NewHelpers(group);
         IReadOnlyList<TimeoutSignal> signals = TimeoutPairing.Signals(group, newHelpers.Length > 0);
@@ -83,9 +88,22 @@ public sealed class TimeoutLoosenedRule : IRule
                 $"{FindingText.Name(classUnderTest.Type)} also changed in this diff."));
         }
 
-        string message = TimeoutText.Change(signals[0]);
+        // §7, §10: history adds items, the message's tail and historyConfidence; nothing else.
+        TimeoutHistory? history = verdicts?.For(group, signals);
+        if (history is not null)
+            evidence.AddRange(HistoryItems(history, branch!));
+
+        bool seconds = TimeoutText.MessageInSeconds(signals[0], history?.Cited.P99);
+        string message = TimeoutText.Change(signals[0], seconds);
         if (signals.Count > 1)
             message += $" (and {(signals.Count - 1).ToString(System.Globalization.CultureInfo.InvariantCulture)} more)";
+        if (history is not null)
+        {
+            message += "; " + TimeoutText.Baseline(history.Cited.Durations, seconds) + TimeoutText.VerdictPart(history);
+            if (history.Confidence?.Level == HistoryConfidenceLevel.Low)
+                message += " (low confidence)";
+        }
+
         message += ".";
         if (classChanged)
             message += $" {FindingText.Name(classUnderTest!.Type)} also changed.";
@@ -99,7 +117,53 @@ public sealed class TimeoutLoosenedRule : IRule
             FindingText.Sentence(message),
             evidence,
             high ? DetectionConfidence.High : DetectionConfidence.Medium,
-            high ? null : PolicyLevel.Info);
+            high ? null : PolicyLevel.Info,
+            history?.Confidence);
+    }
+
+    // §7.4: the cited candidate's p99, its runner's speed when it has a factor, the verdict.
+    private static IEnumerable<Evidence> HistoryItems(TimeoutHistory history, string branch)
+    {
+        TimeoutCandidate cited = history.Cited;
+        if (BaselineEvidence.DurationBaseline(cited.Stats, DurationQuantile.P99, branch) is { } baseline)
+            yield return baseline;
+
+        if (cited.Factor is { } factor)
+        {
+            Dictionary<string, EvidenceValue> speed = new()
+            {
+                ["factor"] = EvidenceValue.Of(Decimals.Round(factor.Factor, 2)),
+                ["tests"] = EvidenceValue.Of((long)factor.Tests),
+                ["environmentKey"] = EvidenceValue.Of(cited.Stats.EnvironmentKey),
+            };
+            if (cited.Stats.Target is { } target)
+                speed["target"] = EvidenceValue.Of(target);
+            yield return new Evidence("runnerSpeed", EvidenceSource.History, speed, FindingText.Sentence(TimeoutText.RunnerSpeed(factor)));
+        }
+
+        if (history.Verdict is not { } verdict)
+            yield break;
+
+        Dictionary<string, EvidenceValue> data = new()
+        {
+            ["verdict"] = EvidenceValue.Of(verdict switch
+            {
+                TimeoutVerdictKind.LimitTight => "limitTight",
+                TimeoutVerdictKind.Rerun => "rerun",
+                TimeoutVerdictKind.SuiteSlowdown => "suiteSlowdown",
+                _ => "limitHeld",
+            }),
+            ["oldMs"] = EvidenceValue.Of(BaselineText.DataMilliseconds(history.OldMs!.Value)),
+            ["p99Ms"] = EvidenceValue.Of(BaselineText.DataMilliseconds(cited.P99)),
+            ["environmentKey"] = EvidenceValue.Of(cited.Stats.EnvironmentKey),
+            ["productionChanged"] = EvidenceValue.Of(history.ProductionChanged),
+        };
+        if (cited.Stats.Target is { } verdictTarget)
+            data["target"] = EvidenceValue.Of(verdictTarget);
+        if (verdict is TimeoutVerdictKind.Rerun or TimeoutVerdictKind.SuiteSlowdown)
+            data["factor"] = EvidenceValue.Of(Decimals.Round(cited.Factor!.Factor, 2));
+
+        yield return new Evidence("timeoutVerdict", EvidenceSource.Verdict, data, FindingText.Sentence(TimeoutText.Verdict(history, branch)));
     }
 
     // Spec 028 §6.2: a helper name called more often on the new side, each side counting a name as

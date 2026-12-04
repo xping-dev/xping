@@ -142,11 +142,8 @@ public static class BaselineEvidence
         if (stats.Cases > 1)
             data["cases"] = EvidenceValue.Of((long)stats.Cases);
 
-        string passing = durations.Samples < durations.WindowRuns ? $"{Count(durations.Samples)} passing of " : string.Empty;
-        string of = durations.Runs > durations.WindowRuns ? $" of {Count(durations.Runs)}" : string.Empty;
         string variants = stats.Cases > 1 ? $", slowest of {Count(stats.Cases)} variants" : string.Empty;
-        string text = $"{name} {Milliseconds(value(durations))} over {passing}the last {Count(durations.WindowRuns)}{of} "
-                      + $"runs on {FindingText.Name(branch)}{variants}.";
+        string text = $"{name} {Milliseconds(value(durations))} {DurationWindow(durations)} on {FindingText.Name(branch)}{variants}.";
         return new Evidence(DurationBaselineKind, EvidenceSource.History, data, FindingText.Sentence(text));
     }
 
