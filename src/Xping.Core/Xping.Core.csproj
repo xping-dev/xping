@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- Linked, not copied, so the validator and the published schema can't drift (Spec 005 §8). -->
     <EmbeddedResource Include="..\..\schema\config.schema.json" Link="Config\config.schema.json" LogicalName="Xping.Core.Config.config.schema.json" />
+    <EmbeddedResource Include="Rules\Guides\*.md" LogicalName="Xping.Core.Rules.Guides.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

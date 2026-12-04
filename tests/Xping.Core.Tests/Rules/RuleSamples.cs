@@ -48,7 +48,8 @@ internal static class RuleSamples
         new(kind, Base(file, old), Head(file, @new));
 
     public static RuleDescriptor Descriptor(string id, params RuleInputRequirement[] inputs) =>
-        new(id, "test-rule", RuleCategory.Weakening, "Test rule", PolicyLevel.Warn, LevelLocked: false, inputs);
+        new(id, "test-rule", RuleCategory.Weakening, "Test rule", PolicyLevel.Warn, LevelLocked: false, inputs,
+            "A rule for tests.", InlineSuppressible: true, SuppressionTargetKind.Test);
 
     public static RuleInputRequirement Required(RuleInput input) => new(input, Required: true);
 
