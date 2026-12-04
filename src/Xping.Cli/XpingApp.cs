@@ -30,6 +30,7 @@ internal static class XpingApp
         root.Subcommands.Add(InitCommand.Create(context));
         root.Subcommands.Add(FingerprintCommand.Create(context));
         root.Subcommands.Add(SkillsCommand.Create(context));
+        root.Subcommands.Add(AnalyzeCommand.Create(context));
 
         // The built-in action prints the informational version, build metadata included
         // (2.0.0-alpha.1+<sha>). Scripts compare versions, so print the SemVer alone.

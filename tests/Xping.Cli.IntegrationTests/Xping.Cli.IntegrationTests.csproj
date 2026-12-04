@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Providers\FakeEnvironment.cs" Link="Shared\Providers\FakeEnvironment.cs" />
     <Compile Include="..\Shared\Cli\*.cs" Link="Shared\Cli\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
