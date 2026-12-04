@@ -238,6 +238,29 @@ public sealed class LocalStorePathResolverTests : IDisposable
         Assert.Equal(sdk, cli);
     }
 
+    // The CLI reads the fallback through ProfileFallback (Spec 022 §6); it must be the folder the
+    // SDK's Resolve wrote to, from the SDK's start and from the CLI's.
+    [Fact]
+    public void TheReaderFindsTheFallbackTheWriterUsed()
+    {
+        string project = Path.Combine(_temp, "Shop.Tests");
+        string output = Path.Combine(project, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(output);
+        File.WriteAllText(Path.Combine(project, "Shop.Tests.csproj"), "<Project />");
+        string profile = Path.Combine(_temp, "profile");
+
+        string written = LocalStorePathResolver.ProfileFallback(project, profile)!;
+        Directory.CreateDirectory(LocalStorePathResolver.GetSessionsDirectory(written));
+
+        Assert.Equal(LocalStorePathResolver.Resolve(output), LocalStorePathResolver.ProfileFallback(project));
+        Assert.Equal(
+            LocalStorePathResolver.GetSessionsDirectory(written),
+            LocalStorePathResolver.ResolveForRead(output, explicitStore: null, profile));
+        Assert.Equal(
+            LocalStorePathResolver.GetSessionsDirectory(written),
+            LocalStorePathResolver.ResolveForRead(project, explicitStore: null, profile));
+    }
+
     [Theory]
     [InlineData("Shop.Tests.fsproj")]
     [InlineData("Shop.Tests.vbproj")]

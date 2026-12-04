@@ -19,7 +19,10 @@ namespace Xping.Session.Diagnostics;
 /// so the walk lives in one place.
 /// </para>
 /// <para>
-/// A solution file counts alongside <c>.git</c> so a source tree exported without its history — a
+/// The nearest <c>.git</c> wins over any solution file (Spec 022 §6): a solution below the
+/// repository root (<c>src/Shop.sln</c>) would otherwise make the SDK write its store to
+/// <c>src/.xping</c>, where the CLI, started at the root, never looks. A solution file counts only
+/// when no <c>.git</c> is found on the whole walk, so a source tree exported without its history — a
 /// vendored copy, a release archive — still resolves rather than falling through to a fallback.
 /// </para>
 /// </remarks>
@@ -30,8 +33,8 @@ internal static class RepositoryRoot
     private const int MaxWalkDepth = 32;
 
     /// <summary>
-    /// Returns the nearest ancestor of <paramref name="startDirectory"/> that looks like a repository
-    /// root, or <see langword="null"/> when there is none.
+    /// Returns the nearest ancestor of <paramref name="startDirectory"/> holding <c>.git</c>, else the
+    /// nearest holding a <c>*.sln</c> or <c>*.slnx</c>, or <see langword="null"/> when there is none.
     /// </summary>
     /// <param name="startDirectory">The directory to walk up from.</param>
     /// <returns>The absolute path of the root, or <see langword="null"/>.</returns>
@@ -41,13 +44,16 @@ internal static class RepositoryRoot
     /// <see langword="null"/> and must have somewhere else to go.
     /// </remarks>
     public static string? Find(string? startDirectory) =>
-        FindNearest(startDirectory, directory =>
-            // ".git" is a directory in an ordinary clone and a file in a worktree or submodule,
-            // where it holds "gitdir: <path>". Both mark a root.
-            Directory.Exists(Path.Combine(directory.FullName, ".git")) ||
-            File.Exists(Path.Combine(directory.FullName, ".git")) ||
-            directory.EnumerateFiles("*.sln").Any() ||
-            directory.EnumerateFiles("*.slnx").Any());
+        FindNearest(startDirectory, HasGit) ?? FindNearest(startDirectory, HasSolution);
+
+    // ".git" is a directory in an ordinary clone and a file in a worktree or submodule, where it
+    // holds "gitdir: <path>". Both mark a root.
+    private static bool HasGit(DirectoryInfo directory) =>
+        Directory.Exists(Path.Combine(directory.FullName, ".git")) ||
+        File.Exists(Path.Combine(directory.FullName, ".git"));
+
+    private static bool HasSolution(DirectoryInfo directory) =>
+        directory.EnumerateFiles("*.sln").Any() || directory.EnumerateFiles("*.slnx").Any();
 
     /// <summary>
     /// Returns the nearest existing ancestor of <paramref name="startDirectory"/>, the directory

@@ -14,8 +14,8 @@ namespace Xping.Session.Store.Internals;
 /// <remarks>
 /// Resolution order:
 /// <list type="number">
-/// <item><description>The nearest ancestor of the test assembly containing <c>.git</c>, <c>*.sln</c>
-/// or <c>*.slnx</c>, plus <c>/.xping</c>.</description></item>
+/// <item><description>The repository root of the test assembly (<see cref="RepositoryRoot.Find"/>:
+/// the nearest <c>.git</c>, else the nearest <c>*.sln</c> or <c>*.slnx</c>), plus <c>/.xping</c>.</description></item>
 /// <item><description>A folder under the user's local application data, keyed as below.</description></item>
 /// </list>
 /// <para>
@@ -71,7 +71,50 @@ internal static class LocalStorePathResolver
                 return candidate;
         }
 
-        return GetProfileFallback(repoRoot ?? FindProjectDirectory(origin) ?? origin);
+        return ProfileFallback(FallbackKey(origin, repoRoot));
+    }
+
+    /// <summary>
+    /// Finds the sessions directory the SDK wrote to, for a reader starting at
+    /// <paramref name="startDirectory"/> (Spec 022 §6). Never creates a directory, never probes for
+    /// write access.
+    /// </summary>
+    /// <param name="startDirectory">The command's target directory.</param>
+    /// <param name="explicitStore">The value of <c>XPING_LOCAL_STORE</c>, read by the caller.</param>
+    /// <returns>
+    /// The named store's sessions directory, whether it exists or not; else the repository's or the
+    /// profile fallback's, whichever exists (the one with the newer session file when both do);
+    /// else <see langword="null"/>.
+    /// </returns>
+    public static string? ResolveForRead(string startDirectory, string? explicitStore) =>
+        ResolveForRead(startDirectory, explicitStore, LocalApplicationData());
+
+    /// <summary><see cref="ResolveForRead(string, string?)"/> with the profile's base directory given, for tests.</summary>
+    internal static string? ResolveForRead(string startDirectory, string? explicitStore, string? profileDirectory)
+    {
+        string origin = Path.GetFullPath(startDirectory);
+
+        // A named store that is missing is not replaced by a guess.
+        if (!string.IsNullOrWhiteSpace(explicitStore))
+            return GetSessionsDirectory(AnchorExplicit(explicitStore!.Trim(), origin, origin));
+
+        string? repoRoot = RepositoryRoot.Find(origin);
+        string? repository = repoRoot is null
+            ? null
+            : GetSessionsDirectory(Path.Combine(repoRoot, StoreDirectoryName));
+        string? fallback = ProfileFallback(FallbackKey(origin, repoRoot), profileDirectory) is { } store
+            ? GetSessionsDirectory(store)
+            : null;
+
+        bool hasRepository = repository is not null && Directory.Exists(repository);
+        bool hasFallback = fallback is not null && Directory.Exists(fallback);
+
+        // The SDK falls back whenever the checkout is read-only at write time, so it may have written
+        // to both. The repository's wins a tie: it is where the SDK writes normally.
+        if (hasRepository && hasFallback)
+            return NewestNameTime(fallback!) > NewestNameTime(repository!) ? fallback : repository;
+
+        return hasRepository ? repository : hasFallback ? fallback : null;
     }
 
     /// <summary>
@@ -95,17 +138,52 @@ internal static class LocalStorePathResolver
     /// repository and often read-only.
     /// </para>
     /// </remarks>
-    public static string ResolveExplicit(string storePath, string? startDirectory = null)
+    public static string ResolveExplicit(string storePath, string? startDirectory = null) =>
+        AnchorExplicit(storePath, startDirectory ?? GetAssemblyDirectory(), Directory.GetCurrentDirectory());
+
+    // A reader passes its start directory as the last anchor, so its answer never depends on where
+    // the process started (Spec 022 §6).
+    private static string AnchorExplicit(string storePath, string? origin, string lastAnchor)
     {
         if (IsFullyQualified(storePath))
             return Path.GetFullPath(storePath);
 
-        string? origin = startDirectory ?? GetAssemblyDirectory();
         string anchor = RepositoryRoot.Find(origin)
             ?? FindProjectDirectory(origin)
-            ?? Directory.GetCurrentDirectory();
+            ?? lastAnchor;
 
         return Path.GetFullPath(Path.Combine(anchor, storePath));
+    }
+
+    // One key for the writer and the reader: the root, else the nearest project directory, else the
+    // start itself.
+    private static string? FallbackKey(string? origin, string? repoRoot) =>
+        repoRoot ?? FindProjectDirectory(origin) ?? origin;
+
+    // The latest name time among a directory's session files; MinValue when it has none or can't be
+    // listed, so the other store wins.
+    private static DateTime NewestNameTime(string sessionsDirectory)
+    {
+        DateTime newest = DateTime.MinValue;
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(sessionsDirectory, SessionFileName.SearchPattern))
+            {
+                string name = Path.GetFileName(file);
+                if (name.EndsWith(SessionFileName.Suffix, StringComparison.Ordinal)
+                    && SessionFileName.TryParseStartedAt(name, out DateTime time)
+                    && time > newest)
+                {
+                    newest = time;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return DateTime.MinValue;
+        }
+
+        return newest;
     }
 
     /// <summary>
@@ -243,19 +321,27 @@ internal static class LocalStorePathResolver
         }
     }
 
-    private static string? GetProfileFallback(string? key)
+    /// <summary>
+    /// Gets the profile store the SDK falls back to for a key: the repository root, else the nearest
+    /// project directory, else the start directory.
+    /// </summary>
+    /// <param name="key">The directory the fallback is keyed by.</param>
+    /// <returns>The store root, or <see langword="null"/> when the platform has no profile folder.</returns>
+    public static string? ProfileFallback(string? key) => ProfileFallback(key, LocalApplicationData());
+
+    /// <summary><see cref="ProfileFallback(string?)"/> under a given base directory, for tests.</summary>
+    internal static string? ProfileFallback(string? key, string? profileDirectory) =>
+        string.IsNullOrEmpty(profileDirectory)
+            ? null
+            // Keyed so unrelated projects falling back to the profile do not pool their history into
+            // one meaningless store.
+            : Path.Combine(profileDirectory, "Xping", "stores", ComputeShortHash(NormalizeKey(key)));
+
+    private static string? LocalApplicationData()
     {
         try
         {
-            string baseDirectory = System.Environment.GetFolderPath(
-                System.Environment.SpecialFolder.LocalApplicationData);
-
-            if (string.IsNullOrEmpty(baseDirectory))
-                return null;
-
-            // Keyed so unrelated projects falling back to the profile do not pool their history into
-            // one meaningless store.
-            return Path.Combine(baseDirectory, "Xping", "stores", ComputeShortHash(NormalizeKey(key)));
+            return System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData);
         }
         catch (PlatformNotSupportedException)
         {

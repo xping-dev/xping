@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "xping-sdk-dotnet", "version": "2.0.0-alpha.1" },
+  "sessionId": "00221402-0000-4000-8000-000000000000",
+  "startedAt": "2026-11-30T09:30:00Z",
+  "endedAt": "2026-11-30T09:30:30Z",
+  "state": "complete",
+  "run": { "provider": "gitHub", "runId": "1001", "runAttempt": 1 },
+  "environment": { "key": "linux-x64/integration", "keySource": "auto", "runnerClass": { "os": "linux", "arch": "x64" }, "job": { "name": "integration" } },
+  "executions": [
+    {
+      "identity": { "key": "fp:shop-cart", "keyKind": "fingerprint", "fingerprint": "shop-cart", "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem", "assembly": "Shop.Tests" },
+      "target": "net9.0",
+      "attempt": { "number": 1, "origin": "initial" },
+      "outcome": "passed"
+    }
+  ]
+}
