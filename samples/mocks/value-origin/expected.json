@@ -1,0 +1,1861 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Literal_AndConstantLocal",
+      "assertions": [
+        {
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 31
+          },
+          "valueOrigin": {
+            "kind": "literal"
+          }
+        },
+        {
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 27
+          },
+          "valueOrigin": {
+            "kind": "literal"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.RealCall_ThroughALocal",
+      "assertions": [
+        {
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 21,
+            "column": 20,
+            "endLine": 21,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 23,
+            "column": 34,
+            "endLine": 23,
+            "endColumn": 48
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.StaticCall_AndStaticProperty",
+      "assertions": [
+        {
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 53
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 32,
+            "column": 9,
+            "endLine": 32,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ASameFileTypesStaticCall",
+      "assertions": [
+        {
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 78
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 38,
+            "column": 62,
+            "endLine": 38,
+            "endColumn": 76
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AConstructionAssertedItself",
+      "assertions": [
+        {
+          "span": {
+            "line": 44,
+            "column": 9,
+            "endLine": 44,
+            "endColumn": 60
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "via": "new",
+          "span": {
+            "line": 44,
+            "column": 24,
+            "endLine": 44,
+            "endColumn": 59
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Foreach_Pattern_Deconstruction_OutVar",
+      "assertions": [
+        {
+          "span": {
+            "line": 51,
+            "column": 13,
+            "endLine": 51,
+            "endColumn": 42
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 55,
+            "column": 13,
+            "endLine": 55,
+            "endColumn": 44
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 58,
+            "column": 9,
+            "endLine": 58,
+            "endColumn": 31
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 61,
+            "column": 9,
+            "endLine": 61,
+            "endColumn": 40
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ConstantsThroughDeconstructionForeachAndPattern_AreUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 68,
+            "column": 9,
+            "endLine": 68,
+            "endColumn": 29
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 41
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 75,
+            "column": 13,
+            "endLine": 75,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ALocalWrittenAgain_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 81,
+            "column": 20,
+            "endLine": 81,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 82,
+            "column": 34,
+            "endLine": 82,
+            "endColumn": 48
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Arithmetic_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 93,
+            "endColumn": 62
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "span": {
+            "line": 91,
+            "column": 20,
+            "endLine": 91,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 93,
+            "column": 42,
+            "endLine": 93,
+            "endColumn": 56
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ATestParameter_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 32
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.EightNames_AreFollowed",
+      "assertions": [
+        {
+          "span": {
+            "line": 115,
+            "column": 9,
+            "endLine": 115,
+            "endColumn": 33
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 106,
+            "column": 20,
+            "endLine": 106,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 107,
+            "column": 33,
+            "endLine": 107,
+            "endColumn": 47
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ANinthName_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 131,
+            "column": 9,
+            "endLine": 131,
+            "endColumn": 33
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 121,
+            "column": 20,
+            "endLine": 121,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 122,
+            "column": 33,
+            "endLine": 122,
+            "endColumn": 47
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AHelperWithSubstitution",
+      "assertions": [
+        {
+          "span": {
+            "line": 160,
+            "column": 72,
+            "endLine": 160,
+            "endColumn": 102
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 137,
+            "column": 20,
+            "endLine": 137,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 139,
+            "column": 34,
+            "endLine": 139,
+            "endColumn": 48
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ACountSubject",
+      "assertions": [
+        {
+          "span": {
+            "line": 149,
+            "column": 9,
+            "endLine": 149,
+            "endColumn": 37
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 145,
+            "column": 20,
+            "endLine": 145,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 147,
+            "column": 36,
+            "endLine": 147,
+            "endColumn": 50
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AThrowsAssertion_HasNoValueOrigin",
+      "assertions": [
+        {
+          "span": {
+            "line": 157,
+            "column": 9,
+            "endLine": 157,
+            "endColumn": 74
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 155,
+            "column": 20,
+            "endLine": 155,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.MockReturn_ThroughZeroOneAndTwoLocals",
+      "assertions": [
+        {
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        },
+        {
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        },
+        {
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 35
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 25,
+                "column": 9,
+                "endLine": 25,
+                "endColumn": 72
+              }
+            }
+          ],
+          "span": {
+            "line": 24,
+            "column": 20,
+            "endLine": 24,
+            "endColumn": 46
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 27,
+            "column": 52,
+            "endLine": 27,
+            "endColumn": 66
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 28,
+            "column": 41,
+            "endLine": 28,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.MockReturn_ThroughTheHandle",
+      "assertions": [
+        {
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 63
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 38,
+                "column": 9,
+                "endLine": 38,
+                "endColumn": 72
+              }
+            }
+          ],
+          "span": {
+            "line": 37,
+            "column": 20,
+            "endLine": 37,
+            "endColumn": 46
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 41,
+            "column": 47,
+            "endLine": 41,
+            "endColumn": 61
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.MockReturn_OfAPropertySetupAndMockOf",
+      "assertions": [
+        {
+          "span": {
+            "line": 51,
+            "column": 9,
+            "endLine": 51,
+            "endColumn": 46
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "rates"
+          }
+        },
+        {
+          "span": {
+            "line": 52,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 39
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "table"
+          }
+        },
+        {
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 43
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "table"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "rates",
+          "library": "moq",
+          "type": "IRateTable",
+          "setups": [
+            {
+              "member": "Vat",
+              "returns": {
+                "fingerprint": "0.19",
+                "literal": true
+              },
+              "span": {
+                "line": 48,
+                "column": 9,
+                "endLine": 48,
+                "endColumn": 50
+              }
+            }
+          ],
+          "span": {
+            "line": 47,
+            "column": 21,
+            "endLine": 47,
+            "endColumn": 43
+          },
+          "text": "new Mock\u003CIRateTable\u003E()"
+        },
+        {
+          "variable": "table",
+          "library": "moq",
+          "type": "IRateTable",
+          "setups": [
+            {
+              "member": "Vat",
+              "returns": {
+                "fingerprint": "0.07",
+                "literal": true
+              },
+              "span": {
+                "line": 49,
+                "column": 46,
+                "endLine": 49,
+                "endColumn": 60
+              }
+            },
+            {
+              "member": "Inner.Rate",
+              "returns": {
+                "fingerprint": "2",
+                "literal": true
+              },
+              "span": {
+                "line": 49,
+                "column": 64,
+                "endLine": 49,
+                "endColumn": 82
+              }
+            }
+          ],
+          "span": {
+            "line": 49,
+            "column": 21,
+            "endLine": 49,
+            "endColumn": 83
+          },
+          "text": "Mock.Of\u003CIRateTable\u003E(t =\u003E t.Vat == 0.07m \u0026\u0026 t.Inner.Rate == 2m)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ASubstituteAssertedThroughFluentAssertions",
+      "assertions": [
+        {
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "sub"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "sub",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 60,
+                "column": 9,
+                "endLine": 60,
+                "endColumn": 56
+              }
+            }
+          ],
+          "span": {
+            "line": 59,
+            "column": 19,
+            "endLine": 59,
+            "endColumn": 51
+          },
+          "text": "Substitute.For\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 62,
+            "column": 23,
+            "endLine": 62,
+            "endColumn": 37
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.NoSetupForTheMember_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 73,
+            "column": 9,
+            "endLine": 73,
+            "endColumn": 64
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 74,
+            "endColumn": 71
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "full",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "1",
+                "literal": true
+              },
+              "span": {
+                "line": 69,
+                "column": 9,
+                "endLine": 69,
+                "endColumn": 68
+              }
+            }
+          ],
+          "span": {
+            "line": 68,
+            "column": 20,
+            "endLine": 68,
+            "endColumn": 46
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        },
+        {
+          "variable": "partial",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "DiscountFor",
+              "returns": {
+                "fingerprint": "0.1",
+                "literal": true
+              },
+              "span": {
+                "line": 71,
+                "column": 9,
+                "endLine": 71,
+                "endColumn": 76
+              }
+            }
+          ],
+          "span": {
+            "line": 70,
+            "column": 23,
+            "endLine": 70,
+            "endColumn": 84
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default) { CallBase = true }"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 73,
+            "column": 48,
+            "endLine": 73,
+            "endColumn": 62
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 74,
+            "column": 55,
+            "endLine": 74,
+            "endColumn": 69
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.APropertyAndAMethodOnAMockReturn",
+      "assertions": [
+        {
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 39
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "repo"
+          }
+        },
+        {
+          "span": {
+            "line": 86,
+            "column": 9,
+            "endLine": 86,
+            "endColumn": 51
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "repo",
+          "library": "nsubstitute",
+          "type": "IOrderRepository",
+          "setups": [
+            {
+              "member": "Find",
+              "returns": {
+                "fingerprint": "new Order ( 10m )"
+              },
+              "span": {
+                "line": 81,
+                "column": 9,
+                "endLine": 81,
+                "endColumn": 58
+              }
+            }
+          ],
+          "span": {
+            "line": 80,
+            "column": 20,
+            "endLine": 80,
+            "endColumn": 54
+          },
+          "text": "Substitute.For\u003CIOrderRepository\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 81,
+            "column": 43,
+            "endLine": 81,
+            "endColumn": 57
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AMockLocalReassignedToARealObject_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 96,
+            "column": 9,
+            "endLine": 96,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "span": {
+            "line": 92,
+            "column": 31,
+            "endLine": 92,
+            "endColumn": 63
+          },
+          "text": "Substitute.For\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "span": {
+            "line": 94,
+            "column": 16,
+            "endLine": 94,
+            "endColumn": 51
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 96,
+            "column": 45,
+            "endLine": 96,
+            "endColumn": 59
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.APartialMockSetUpAfterTheCall_IsUnknown_AndBeforeIt_IsAMockReturn",
+      "assertions": [
+        {
+          "span": {
+            "line": 107,
+            "column": 9,
+            "endLine": 107,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 108,
+            "column": 9,
+            "endLine": 108,
+            "endColumn": 36
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 104,
+                "column": 9,
+                "endLine": 104,
+                "endColumn": 72
+              }
+            }
+          ],
+          "span": {
+            "line": 102,
+            "column": 20,
+            "endLine": 102,
+            "endColumn": 81
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default) { CallBase = true }"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 103,
+            "column": 44,
+            "endLine": 103,
+            "endColumn": 58
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 105,
+            "column": 43,
+            "endLine": 105,
+            "endColumn": 57
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.APartialMockWithAnArgumentSpecificSetupOrAnotherOverload_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 119,
+            "column": 9,
+            "endLine": 119,
+            "endColumn": 52
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 120,
+            "column": 9,
+            "endLine": 120,
+            "endColumn": 48
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "nsubstitute",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 116,
+                "column": 9,
+                "endLine": 116,
+                "endColumn": 46
+              }
+            },
+            {
+              "member": "Round",
+              "returns": {
+                "fingerprint": "1",
+                "literal": true
+              },
+              "span": {
+                "line": 117,
+                "column": 9,
+                "endLine": 117,
+                "endColumn": 63
+              }
+            }
+          ],
+          "span": {
+            "line": 114,
+            "column": 20,
+            "endLine": 114,
+            "endColumn": 74
+          },
+          "text": "Substitute.ForPartsOf\u003CFeeCalculator\u003E(TaxTable.Default)"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "variable": "order",
+          "via": "new",
+          "span": {
+            "line": 115,
+            "column": 21,
+            "endLine": 115,
+            "endColumn": 35
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.APartialMockSetUpInAHelperCalledAfterTheCall_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 130,
+            "column": 9,
+            "endLine": 130,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 197,
+                "column": 9,
+                "endLine": 197,
+                "endColumn": 75
+              }
+            }
+          ],
+          "span": {
+            "line": 126,
+            "column": 20,
+            "endLine": 126,
+            "endColumn": 81
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default) { CallBase = true }"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 127,
+            "column": 41,
+            "endLine": 127,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ASetupInASameFileHelper",
+      "assertions": [
+        {
+          "span": {
+            "line": 139,
+            "column": 9,
+            "endLine": 139,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 194,
+                "column": 9,
+                "endLine": 194,
+                "endColumn": 75
+              }
+            }
+          ],
+          "span": {
+            "line": 136,
+            "column": 20,
+            "endLine": 136,
+            "endColumn": 46
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 139,
+            "column": 52,
+            "endLine": 139,
+            "endColumn": 66
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AMockFieldAssignedInTheConstructorAndSetUpAfterTheCall_IsUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 148,
+            "column": 9,
+            "endLine": 148,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "_calculator",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 146,
+                "column": 9,
+                "endLine": 146,
+                "endColumn": 79
+              }
+            }
+          ],
+          "span": {
+            "line": 14,
+            "column": 43,
+            "endLine": 14,
+            "endColumn": 54
+          },
+          "text": "_calculator"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 145,
+            "column": 48,
+            "endLine": 145,
+            "endColumn": 62
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.WhenDoAndThrowsSetups_AreUnknown",
+      "assertions": [
+        {
+          "span": {
+            "line": 158,
+            "column": 9,
+            "endLine": 158,
+            "endColumn": 57
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        },
+        {
+          "span": {
+            "line": 159,
+            "column": 9,
+            "endLine": 159,
+            "endColumn": 41
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "span": {
+                "line": 155,
+                "column": 9,
+                "endLine": 155,
+                "endColumn": 67
+              }
+            },
+            {
+              "member": "Round",
+              "span": {
+                "line": 156,
+                "column": 9,
+                "endLine": 156,
+                "endColumn": 79
+              }
+            }
+          ],
+          "span": {
+            "line": 154,
+            "column": 20,
+            "endLine": 154,
+            "endColumn": 52
+          },
+          "text": "Substitute.For\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "InvalidOperationException",
+          "via": "new",
+          "span": {
+            "line": 156,
+            "column": 47,
+            "endLine": 156,
+            "endColumn": 78
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 158,
+            "column": 41,
+            "endLine": 158,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ADependencyMock_GivesRealCall",
+      "assertions": [
+        {
+          "span": {
+            "line": 171,
+            "column": 9,
+            "endLine": 171,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "repo",
+          "library": "fakeiteasy",
+          "type": "IOrderRepository",
+          "setups": [
+            {
+              "member": "Find",
+              "returns": {
+                "fingerprint": "new Order ( 10m )"
+              },
+              "span": {
+                "line": 166,
+                "column": 9,
+                "endLine": 166,
+                "endColumn": 74
+              }
+            }
+          ],
+          "span": {
+            "line": 165,
+            "column": 20,
+            "endLine": 165,
+            "endColumn": 46
+          },
+          "text": "A.Fake\u003CIOrderRepository\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 166,
+            "column": 59,
+            "endLine": 166,
+            "endColumn": 73
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 167,
+            "column": 20,
+            "endLine": 167,
+            "endColumn": 43
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 169,
+            "column": 34,
+            "endLine": 169,
+            "endColumn": 48
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ACountSubjectOnAMockReturn",
+      "assertions": [
+        {
+          "span": {
+            "line": 180,
+            "column": 9,
+            "endLine": 180,
+            "endColumn": 43
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "repo"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "repo",
+          "library": "nsubstitute",
+          "type": "IOrderRepository",
+          "setups": [
+            {
+              "member": "All",
+              "returns": {
+                "fingerprint": "new [ ] { new Order ( 1m ) , new Order ( 2m ) }"
+              },
+              "span": {
+                "line": 178,
+                "column": 9,
+                "endLine": 178,
+                "endColumn": 67
+              }
+            }
+          ],
+          "span": {
+            "line": 177,
+            "column": 20,
+            "endLine": 177,
+            "endColumn": 54
+          },
+          "text": "Substitute.For\u003CIOrderRepository\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 178,
+            "column": 36,
+            "endLine": 178,
+            "endColumn": 49
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 178,
+            "column": 51,
+            "endLine": 178,
+            "endColumn": 64
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ThrowsAndCallsAssertions_HaveNoValueOrigin",
+      "assertions": [
+        {
+          "span": {
+            "line": 189,
+            "column": 9,
+            "endLine": 189,
+            "endColumn": 77
+          }
+        },
+        {
+          "span": {
+            "line": 190,
+            "column": 9,
+            "endLine": 190,
+            "endColumn": 70
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "gateway",
+          "library": "moq",
+          "type": "IPriceGateway",
+          "span": {
+            "line": 186,
+            "column": 23,
+            "endLine": 186,
+            "endColumn": 48
+          },
+          "text": "new Mock\u003CIPriceGateway\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "PricePublisher",
+          "variable": "publisher",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 187,
+            "column": 25,
+            "endLine": 187,
+            "endColumn": 59
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "PricePublisher",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
+    }
+  ]
+}

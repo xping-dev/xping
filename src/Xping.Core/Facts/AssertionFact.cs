@@ -137,10 +137,10 @@ public sealed record ValueOrigin
 /// <summary>Kinds of <see cref="ValueOrigin"/>.</summary>
 public enum ValueOriginKind
 {
-    /// <summary>A configured return of a mock.</summary>
+    /// <summary>A member of a mock with a setup that configures a return, which the analyzer saw (Spec 016 §8.3).</summary>
     MockReturn,
 
-    /// <summary>A call on a real object.</summary>
+    /// <summary>A call or construction whose value isn't traced to a mock's handle or setup (Spec 016 §8.3).</summary>
     RealCall,
 
     /// <summary>A literal.</summary>

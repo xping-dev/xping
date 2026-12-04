@@ -11,15 +11,11 @@ namespace Xping.Analyzers.CSharp.Tests.Mocks;
 
 /// <summary>
 /// The <c>samples/mocks/</c> cases (Spec 016 §11.1): each folder's <c>old.cs</c> and <c>new.cs</c>,
-/// with every test's mocks and constructions, against <c>expected.json</c>.
+/// with every test's mocks, constructions, guess and assertion origins, against <c>expected.json</c>.
 /// </summary>
-/// <remarks>
-/// TODO(spec): Spec 016 phase 2 — the <c>value-origin</c>, <c>class-under-test</c> and
-/// <c>negative</c> folders, and each test's <c>classUnderTest</c> and assertion origins.
-/// </remarks>
 public sealed class MockFixtureTests
 {
-    // The folders of §11.1's table built so far (§17: phase 1).
+    // Every folder of §11.1's table.
     public static TheoryData<string> Cases { get; } =
     [
         "moq",
@@ -28,7 +24,10 @@ public sealed class MockFixtureTests
         "autofixture",
         "constructions",
         "members",
+        "value-origin",
+        "class-under-test",
         "imports",
+        "negative",
     ];
 
     private static readonly string Root = RepositoryPaths.Combine("samples", "mocks");
@@ -118,14 +117,29 @@ public sealed class MockFixtureTests
         };
     }
 
-    // §11.1: each test's name, mocks and constructions, in Spec 003's JSON form and canonical order.
+    // §11.1: each test's name, mocks, constructions and guess, and each assertion's span and
+    // valueOrigin, in Spec 003's JSON form and canonical order.
     private static JsonArray Side(JsonNode side)
     {
         JsonArray tests = [];
         foreach (JsonNode test in side["tests"]?.AsArray().OfType<JsonNode>() ?? [])
         {
             JsonObject entry = new() { ["name"] = test["name"]!.DeepClone() };
-            foreach (string field in new[] { "mocks", "constructions" })
+            if (test["assertions"] is JsonArray assertions)
+            {
+                JsonArray origins = [];
+                foreach (JsonNode assertion in assertions.OfType<JsonNode>())
+                {
+                    JsonObject item = new() { ["span"] = assertion["span"]!.DeepClone() };
+                    if (assertion["valueOrigin"] is { } origin)
+                        item["valueOrigin"] = origin.DeepClone();
+                    origins.Add(item);
+                }
+
+                entry["assertions"] = origins;
+            }
+
+            foreach (string field in new[] { "mocks", "constructions", "classUnderTest" })
             {
                 if (test[field] is { } value)
                     entry[field] = value.DeepClone();

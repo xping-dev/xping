@@ -11,16 +11,15 @@ using Xping.Core.Facts;
 namespace Xping.Analyzers.CSharp.Mocks;
 
 /// <summary>
-/// Reads a test's mocks and constructions from syntax (Spec 016 §3–§7, §10): the creations in its
-/// body and in the declarations of its parameters and the members it uses, their partial marks and
-/// setups, and every construction.
+/// Reads a test's mocks, constructions, value origins and class-under-test guess from syntax
+/// (Spec 016 §3–§10): the creations in its body and in the declarations of its parameters and the
+/// members it uses, their partial marks and setups (in the test and the same-file helpers it
+/// follows), every construction, each assertion's value origin, and the guess.
 /// </summary>
-/// <remarks>
-/// TODO(spec): Spec 016 phase 2 — setups and partial marks in followed helpers (§3), value
-/// origins (§8), the class-under-test guess and <c>actedOn</c> (§9).
-/// </remarks>
 internal sealed class MockExtractor
 {
+    private static readonly string[] AnyMatchers = ["It.IsAny", "Arg.Any"];
+
     private readonly MockFile _file;
     private readonly ILookup<string, MockRow> _setups;
 
@@ -37,18 +36,77 @@ internal sealed class MockExtractor
 
     /// <summary>Reads one test.</summary>
     /// <param name="test">The test method.</param>
-    /// <returns>Its mocks and constructions, in span order, and the rows matched.</returns>
-    public ExtractedMocks Extract(MethodDeclarationSyntax test)
+    /// <param name="assertions">Spec 013's extraction of the same test: its assertions, their sources and the helpers it followed.</param>
+    /// <returns>Its mocks and constructions in span order, each assertion's value origin, the guess, and the rows matched.</returns>
+    public ExtractedMocks Extract(MethodDeclarationSyntax test, ExtractedAssertions assertions)
     {
         ArgumentNullException.ThrowIfNull(test);
+        ArgumentNullException.ThrowIfNull(assertions);
         MockScope scope = new(_file, test);
 
         BodyCreations(scope);
         MemberMocks(scope);
         ParameterMocks(scope);
-        PartialAssignments(scope);
-        Setups(scope);
-        IReadOnlyList<ConstructionFact> constructions = ConstructionExtractor.Read(scope);
+
+        // §3: a followed helper's partial marks and setups are the test's, on the test's mocks.
+        PartialAssignments(scope, scope.Body, null);
+        foreach (FollowedHelper helper in assertions.FollowedHelpers)
+            PartialAssignments(scope, helper.Scope.Body, helper);
+        Setups(scope, assertions.FollowedHelpers);
+
+        IReadOnlyList<ConstructionDraft> constructions = ConstructionExtractor.Read(scope);
+        ValueOriginTracer tracer = new(scope, constructions);
+
+        // §8: one origin per assertion with a value or count subject; §9.3 step 1's acting calls.
+        List<ValueOrigin?> origins = [];
+        List<(InvocationExpressionSyntax Call, TraceWhere Where)> acting = [];
+        foreach (AssertionSource source in assertions.Sources)
+        {
+            if (source.Root is null)
+            {
+                origins.Add(null);
+                continue;
+            }
+
+            switch (source.Aspect)
+            {
+                case SubjectAspect.Value or SubjectAspect.Count:
+                    {
+                        TraceResult traced = tracer.Trace(source);
+                        origins.Add(traced.Origin);
+                        if (traced.FirstCall is { } first)
+                            acting.Add(first);
+                        break;
+                    }
+
+                case SubjectAspect.Throws:
+                    origins.Add(null);
+                    if (MockScope.Unwrap(source.Root) is InvocationExpressionSyntax throwing)
+                        acting.Add((throwing, ValueOriginTracer.RootWhere(source)));
+                    break;
+                default:
+                    origins.Add(null);
+                    break;
+            }
+        }
+
+        if (acting.Count == 0 && FallbackActingCall(scope, assertions, tracer) is { } fallback)
+            acting.Add((fallback, ValueOriginTracer.TestWhere(fallback)));
+
+        // §9.3: every construction an acting call runs on is acted on; a partial mock is a candidate.
+        List<MockDraft> actedPartials = [];
+        foreach ((InvocationExpressionSyntax call, TraceWhere where) in acting)
+        {
+            switch (tracer.RunsOn(call, where))
+            {
+                case { Construction: { } construction }:
+                    construction.ActedOn = true;
+                    break;
+                case { Mock: { Partial: true } mock } when !actedPartials.Contains(mock):
+                    actedPartials.Add(mock);
+                    break;
+            }
+        }
 
         SyntaxTree tree = test.SyntaxTree;
         List<MockFact> mocks = [.. scope.Mocks
@@ -65,7 +123,57 @@ internal sealed class MockExtractor
                 Text = SyntaxText.FactText(tree, m.Span),
             })];
 
-        return new ExtractedMocks(mocks, constructions, scope.UsedRows);
+        return new ExtractedMocks(mocks, [.. constructions.Select(c => c.ToFact(tree))], scope.UsedRows)
+        {
+            Origins = origins,
+            ClassUnderTest = ClassUnderTestGuesser.Guess(scope, constructions, actedPartials),
+        };
+    }
+
+    // §9.3 step 2: the last top-level statement before the first assertion or helper call that is an
+    // invocation, as an expression statement or a local's initializer, and is no setup, creation,
+    // factory or helper call.
+    private InvocationExpressionSyntax? FallbackActingCall(MockScope scope, ExtractedAssertions assertions, ValueOriginTracer tracer)
+    {
+        if (scope.Test.Body is not { } body)
+            return null;
+
+        IEnumerable<int> stops = assertions.Sources
+            .Select(s => s.Helper?.CallSite ?? s.Node)
+            .Concat(assertions.HelperCallSites)
+            .Concat(assertions.FollowedHelpers.Select(h => h.CallSite))
+            .Where(n => body.Span.Contains(n.Span))
+            .Select(n => n.SpanStart);
+        int stop = stops.DefaultIfEmpty(int.MaxValue).Min();
+        HashSet<SyntaxNode> helperCalls = [.. assertions.HelperCallSites, .. assertions.FollowedHelpers.Select(h => h.CallSite)];
+
+        foreach (StatementSyntax statement in body.Statements.Reverse())
+        {
+            if (statement.Span.End > stop)
+                continue;
+
+            ExpressionSyntax? value = statement switch
+            {
+                ExpressionStatementSyntax expression => expression.Expression,
+                LocalDeclarationStatementSyntax { Declaration.Variables: [{ Initializer.Value: { } initializer }] } => initializer,
+                _ => null,
+            };
+
+            if (value is null || MockScope.Unwrap(value) is not InvocationExpressionSyntax call)
+                continue;
+
+            if (scope.SetupSpans.Contains(call.Span)
+                || helperCalls.Contains(call)
+                || _file.CreationOf(call) is not null
+                || tracer.ConstructionAt(call) is not null)
+            {
+                continue;
+            }
+
+            return call;
+        }
+
+        return null;
     }
 
     // §5.1: a creation in the body is a mock when it has a variable.
@@ -166,11 +274,11 @@ internal sealed class MockExtractor
         }
     }
 
-    // §5.1: `m.CallBase = true;` on a Moq wrapper.
-    private void PartialAssignments(MockScope scope)
+    // §5.1: `m.CallBase = true;` on a Moq wrapper, in the test or a followed helper.
+    private void PartialAssignments(MockScope scope, SyntaxNode? body, FollowedHelper? helper)
     {
         IReadOnlyList<MockRow> rows = [.. _file.Patterns.Rows.Where(r => r.Kind == MockKind.Partial && r.Form == MockForm.Assignment && _file.InPlay(r.Library))];
-        foreach (AssignmentExpressionSyntax assignment in scope.Body?.DescendantNodes().OfType<AssignmentExpressionSyntax>() ?? [])
+        foreach (AssignmentExpressionSyntax assignment in body?.DescendantNodes().OfType<AssignmentExpressionSyntax>() ?? [])
         {
             if (assignment is not { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: MemberAccessExpressionSyntax access }
                 || !SyntaxText.Strip(assignment.Right).IsKind(SyntaxKind.TrueLiteralExpression))
@@ -181,7 +289,7 @@ internal sealed class MockExtractor
             foreach (MockRow row in rows)
             {
                 if (access.Name.Identifier.ValueText == row.Member
-                    && scope.Resolve(access.Expression) is { Wrapper: true } wrapper
+                    && scope.Resolve(access.Expression, helper) is { Wrapper: true } wrapper
                     && wrapper.Mock.Library == row.Library)
                 {
                     wrapper.Mock.Partial = true;
@@ -192,26 +300,33 @@ internal sealed class MockExtractor
         }
     }
 
-    private void Setups(MockScope scope)
+    private void Setups(MockScope scope, IReadOnlyList<FollowedHelper> helpers)
     {
         foreach (MockDraft mock in scope.Mocks.ToList())
-            PredicateSetups(mock);
+            PredicateSetups(scope, mock);
 
-        foreach (InvocationExpressionSyntax call in scope.Body?.DescendantNodes().OfType<InvocationExpressionSyntax>() ?? [])
+        SetupsIn(scope, scope.Body, null);
+        foreach (FollowedHelper helper in helpers)
+            SetupsIn(scope, helper.Scope.Body, helper);
+    }
+
+    private void SetupsIn(MockScope scope, SyntaxNode? body, FollowedHelper? helper)
+    {
+        foreach (InvocationExpressionSyntax call in body?.DescendantNodes().OfType<InvocationExpressionSyntax>() ?? [])
         {
             if (SyntaxText.InvokedName(call)?.Identifier.ValueText is not { } name)
                 continue;
 
             foreach (MockRow row in _setups[name])
             {
-                if (_file.InPlay(row.Library) && Setup(scope, call, row))
+                if (_file.InPlay(row.Library) && Setup(scope, call, row, helper))
                     break;
             }
         }
     }
 
     // §6.1: each `==` part of Mock.Of's predicate whose left side is a member path of its parameter.
-    private static void PredicateSetups(MockDraft mock)
+    private static void PredicateSetups(MockScope scope, MockDraft mock)
     {
         if (mock.Row.Predicate is not { } index
             || mock.Creation is not InvocationExpressionSyntax creation
@@ -223,6 +338,8 @@ internal sealed class MockExtractor
             return;
         }
 
+        // A member's initializer runs before the test does.
+        bool inTest = scope.Body is { } testBody && testBody.Span.Contains(creation.Span);
         foreach (BinaryExpressionSyntax part in Parts(SyntaxText.Strip(body)))
         {
             if (!part.IsKind(SyntaxKind.EqualsExpression)
@@ -231,12 +348,18 @@ internal sealed class MockExtractor
                 continue;
             }
 
-            mock.Setups.Add((new MockSetup
-            {
-                Member = path.Path,
-                Returns = ExpectedValueReader.Of(part.Right),
-                Span = SyntaxText.SpanOf(part.SyntaxTree, part.Span),
-            }, true));
+            (int arguments, bool any) = ArgumentsOf(part.Left);
+            mock.Setups.Add(new SetupDraft(
+                new MockSetup
+                {
+                    Member = path.Path,
+                    Returns = ExpectedValueReader.Of(part.Right),
+                    Span = SyntaxText.SpanOf(part.SyntaxTree, part.Span),
+                },
+                ConfiguresReturn: true,
+                inTest ? new SourceOrder(part.SpanStart, 0) : SourceOrder.First,
+                arguments,
+                any));
         }
 
         static IEnumerable<BinaryExpressionSyntax> Parts(ExpressionSyntax expression) =>
@@ -245,18 +368,20 @@ internal sealed class MockExtractor
                 : expression is BinaryExpressionSyntax binary ? [binary] : [];
     }
 
-    // §6.1–§6.4: one setup row on one call. True when the row matched, whatever it gave.
-    private bool Setup(MockScope scope, InvocationExpressionSyntax call, MockRow row)
+    // §6.1–§6.4: one setup row on one call, in the test or a followed helper. True when the row
+    // matched, whatever it gave.
+    private bool Setup(MockScope scope, InvocationExpressionSyntax call, MockRow row, FollowedHelper? helper)
     {
         MockDraft? receiver = null;
         (MockDraft Mock, string Path)? target = null;
+        ExpressionSyntax? configured = null;
         switch (row.Form)
         {
             case MockForm.WrapperCall or MockForm.HandleCall:
                 {
                     bool wrapper = row.Form == MockForm.WrapperCall;
                     if (call.Expression is not MemberAccessExpressionSyntax access
-                        || scope.Resolve(access.Expression) is not { } found
+                        || scope.Resolve(access.Expression, helper) is not { } found
                         || found.Wrapper != wrapper
                         || found.Mock.Library != row.Library)
                     {
@@ -274,7 +399,8 @@ internal sealed class MockExtractor
             case MockForm.ReceiverCall:
                 if (call.Expression is not MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } receiverAccess)
                     return false;
-                target = PathFrom(receiverAccess.Expression, e => HandleOf(scope, e, row.Library));
+                configured = SyntaxText.Strip(receiverAccess.Expression);
+                target = PathFrom(receiverAccess.Expression, e => HandleOf(scope, e, row.Library, helper));
                 if (target is null)
                     return false;
                 break;
@@ -292,9 +418,10 @@ internal sealed class MockExtractor
             }
 
             string? parameter = Parameter(lambda);
+            configured = SyntaxText.Strip(body);
             target = parameter is not null
                 ? receiver is null ? null : PathFrom(body, e => e is IdentifierNameSyntax id && id.Identifier.ValueText == parameter ? receiver : null)
-                : PathFrom(body, e => HandleOf(scope, e, row.Library));
+                : PathFrom(body, e => HandleOf(scope, e, row.Library, helper));
             if (target is null || (receiver is not null && target.Value.Mock != receiver))
                 return false;
         }
@@ -307,16 +434,18 @@ internal sealed class MockExtractor
         if (found2.Mock.Library == "nsubstitute" && path.StartsWith("Configure.", StringComparison.Ordinal))
             path = path["Configure.".Length..];
 
-        Returned returned = new(scope);
+        Returned returned = new(scope, helper);
         returned.Apply(row, call);
         bool linked = false;
         bool callsBase = false;
+        bool anyArguments = row.Member!.EndsWith("ForAnyArgs", StringComparison.Ordinal);
         InvocationExpressionSyntax last = call;
         SyntaxNode current = call;
         while (current.Parent is MemberAccessExpressionSyntax access && access.Expression == current
             && access.Parent is InvocationExpressionSyntax next && next.Expression == access)
         {
-            if (_file.Patterns.Link(row.Library, access.Name.Identifier.ValueText) is { } link)
+            string linkName = access.Name.Identifier.ValueText;
+            if (_file.Patterns.Link(row.Library, linkName) is { } link)
             {
                 scope.UsedRows.Add(link.Id);
                 linked = true;
@@ -324,9 +453,17 @@ internal sealed class MockExtractor
                 returned.Apply(link, next);
                 last = next;
             }
+            else if (linkName == "WithAnyArguments")
+            {
+                anyArguments = true;
+            }
 
             current = next;
         }
+
+        TextSpan span = TextSpan.FromBounds(call.SpanStart, last.Span.End);
+        if (helper is null)
+            scope.SetupSpans.Add(span);
 
         // §6.4: the member runs the real code; the mock is partial, and this is no setup.
         if (callsBase)
@@ -340,18 +477,43 @@ internal sealed class MockExtractor
         if (row.NeedsLink && !linked)
             return true;
 
+        (int arguments, bool any) = configured is null ? (0, true) : ArgumentsOf(configured);
         scope.UsedRows.Add(row.Id);
-        found2.Mock.Setups.Add((new MockSetup
-        {
-            Member = path,
-            Returns = returned.Value,
-            Span = SyntaxText.SpanOf(call.SyntaxTree, TextSpan.FromBounds(call.SpanStart, last.Span.End)),
-        }, returned.Configures));
+        found2.Mock.Setups.Add(new SetupDraft(
+            new MockSetup
+            {
+                Member = path,
+                Returns = returned.Value,
+                Span = SyntaxText.SpanOf(call.SyntaxTree, span),
+            },
+            returned.Configures,
+            helper is null ? new SourceOrder(call.SpanStart, 0) : new SourceOrder(helper.CallSite.SpanStart, call.SpanStart),
+            arguments,
+            any || anyArguments));
         return true;
     }
 
-    private static MockDraft? HandleOf(MockScope scope, ExpressionSyntax expression, string library) =>
-        scope.Resolve(expression) is { Wrapper: false } handle && handle.Mock.Library == library ? handle.Mock : null;
+    // §8.2: how many arguments the configured member takes, and whether each is an "any" matcher
+    // (`It.IsAny<T>()`, `Arg.Any<T>()`, `A<T>.Ignored`, `A<T>._`). A property takes none.
+    private static (int Arguments, bool Any) ArgumentsOf(ExpressionSyntax configured)
+    {
+        if (SyntaxText.Strip(configured) is not InvocationExpressionSyntax invocation)
+            return (0, true);
+
+        SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
+        return (arguments.Count, arguments.All(a => IsAnyMatcher(a.Expression)));
+    }
+
+    private static bool IsAnyMatcher(ExpressionSyntax argument) => SyntaxText.Strip(argument) switch
+    {
+        InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0, Expression: MemberAccessExpressionSyntax { Name: GenericNameSyntax name } access } =>
+            SyntaxText.TypeNameOf(access.Expression) is { } type && AnyMatchers.Contains(type + "." + name.Identifier.ValueText, StringComparer.Ordinal),
+        MemberAccessExpressionSyntax { Expression: GenericNameSyntax { Identifier.ValueText: "A" }, Name.Identifier.ValueText: "Ignored" or "_" } => true,
+        _ => false,
+    };
+
+    private static MockDraft? HandleOf(MockScope scope, ExpressionSyntax expression, string library, FollowedHelper? helper) =>
+        scope.Resolve(expression, helper) is { Wrapper: false } handle && handle.Mock.Library == library ? handle.Mock : null;
 
     /// <summary>
     /// §6.2's member path: the names after the shortest prefix of a member and call chain that is
@@ -449,9 +611,11 @@ internal sealed class MockExtractor
         return row is null ? null : new Creation(row, mocked);
     }
 
-    // §4.2's returns of a setup and its links: the last index read, unless any says "many".
-    private sealed class Returned(MockScope scope)
+    // §4.2's returns of a setup and its links: the last index read, unless any says "many". In a
+    // followed helper, the value is written in the test's terms (Spec 013 §12.2).
+    private sealed class Returned(MockScope scope, FollowedHelper? helper)
     {
+        private readonly AssertionScopes? _substitution = helper is null ? null : new AssertionScopes(helper.Scope, scope.Locals, helper.Arguments);
         private bool _many;
         private ExpectedValue? _value;
 
@@ -477,7 +641,7 @@ internal sealed class MockExtractor
                         }
 
                         ExpressionSyntax argument = SyntaxText.Strip(call.ArgumentList.Arguments[index].Expression);
-                        Value = argument is AnonymousFunctionExpressionSyntax || IsMethodGroup(argument) ? null : ExpectedValueReader.Of(argument);
+                        Value = argument is AnonymousFunctionExpressionSyntax || IsMethodGroup(argument) ? null : Read(argument);
                         break;
                     }
 
@@ -492,11 +656,21 @@ internal sealed class MockExtractor
             }
         }
 
+        private ExpectedValue? Read(ExpressionSyntax argument)
+        {
+            if (_substitution is null)
+                return ExpectedValueReader.Of(argument);
+
+            ExpressionSyntax substituted = _substitution.Substitute(argument);
+            return AssertionScopes.IsUnmapped(substituted) ? null : ExpectedValueReader.Of(substituted);
+        }
+
         // §6.3: `Returns(ComputeFee)` passes a method, not a value. A name that isn't a local or
         // parameter, and binds only to methods (or, bound to no member, to a local function) of this file, is one.
         private bool IsMethodGroup(ExpressionSyntax argument)
         {
-            if (argument is not IdentifierNameSyntax { Identifier.ValueText: var name } identifier || scope.Locals.Declares(name))
+            LocalScope locals = helper?.Scope ?? scope.Locals;
+            if (argument is not IdentifierNameSyntax { Identifier.ValueText: var name } identifier || locals.Declares(name))
                 return false;
 
             IReadOnlyList<SyntaxNode> members = scope.File.Assertions.MembersInScope(identifier, name);
@@ -509,4 +683,11 @@ internal sealed class MockExtractor
 /// <param name="Mocks">The mocks, in span order.</param>
 /// <param name="Constructions">The constructions, in span order.</param>
 /// <param name="UsedRows">The ids of the table rows matched (§12's coverage hook).</param>
-internal sealed record ExtractedMocks(IReadOnlyList<MockFact> Mocks, IReadOnlyList<ConstructionFact> Constructions, IReadOnlySet<string> UsedRows);
+internal sealed record ExtractedMocks(IReadOnlyList<MockFact> Mocks, IReadOnlyList<ConstructionFact> Constructions, IReadOnlySet<string> UsedRows)
+{
+    /// <summary>Each assertion's value origin (§8), in the order of Spec 013's assertions; null where none is written.</summary>
+    public IReadOnlyList<ValueOrigin?> Origins { get; init; } = [];
+
+    /// <summary>The class-under-test guess (§9); null for none.</summary>
+    public ClassUnderTest? ClassUnderTest { get; init; }
+}

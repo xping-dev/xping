@@ -2,11 +2,25 @@
   "old": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 13,
             "column": 26,
@@ -24,10 +38,32 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund",
+      "assertions": [
+        {
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 41
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FakeGateway",
@@ -43,6 +79,7 @@
         {
           "type": "PaymentService",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 23,
             "column": 15,
@@ -50,12 +87,34 @@
             "endColumn": 42
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "PaymentService",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ],
   "new": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -109,10 +168,31 @@
             "endColumn": 66
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 43
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -154,10 +234,30 @@
           },
           "text": "Substitute.For\u003CIFeeCalculator, IDisposable\u003E()"
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+      "assertions": [
+        {
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 65
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -232,10 +332,28 @@
             "endColumn": 63
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund",
+      "assertions": [
+        {
+          "span": {
+            "line": 55,
+            "column": 15,
+            "endLine": 55,
+            "endColumn": 50
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "gateway",
@@ -321,6 +439,7 @@
         {
           "type": "PaymentService",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 53,
             "column": 15,
@@ -328,7 +447,15 @@
             "endColumn": 42
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "PaymentService",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ]
 }

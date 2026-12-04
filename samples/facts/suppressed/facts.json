@@ -46,6 +46,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 22,
@@ -139,6 +140,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 21,
                   "column": 22,
@@ -231,6 +233,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 31,
                   "column": 22,
@@ -328,6 +331,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 22,
@@ -435,6 +439,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 23,
                   "column": 22,
@@ -542,6 +547,7 @@
                 "type": "Ledger",
                 "variable": "ledger",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 34,
                   "column": 22,

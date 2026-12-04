@@ -42,6 +42,7 @@
                 "type": "PaymentService",
                 "variable": "sut",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 19,
@@ -153,6 +154,7 @@
                 "type": "PaymentService",
                 "variable": "sut",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 19,

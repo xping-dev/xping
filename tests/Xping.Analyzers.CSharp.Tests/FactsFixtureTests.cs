@@ -66,6 +66,19 @@ public sealed class FactsFixtureTests
         (want, actual) => want.Disabled is null && actual.Disabled is null ? want with { Skip = actual.Skip } : actual,
         Disabled: true);
 
+    // Spec 016 §11.2: mocks, constructions, the guess, and each assertion's valueOrigin.
+    private static readonly Part MockPart = new(
+        "mocks",
+        MocksOf,
+        MockFields,
+        (want, actual) => want with
+        {
+            Assertions = [.. want.Assertions.Select((a, i) => i < actual.Assertions.Count ? a with { ValueOrigin = actual.Assertions[i].ValueOrigin } : a)],
+            Mocks = actual.Mocks,
+            Constructions = actual.Constructions,
+            ClassUnderTest = actual.ClassUnderTest,
+        });
+
     public static TheoryData<string> Fixtures { get; } =
     [
         .. Directory.GetDirectories(Root)
@@ -89,6 +102,39 @@ public sealed class FactsFixtureTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     public void TheAnalyzerReproducesTheSkipAndDisabledPartOfEveryFactsFixture(string fixture) => Check(fixture, SkipPart);
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheMockPartOfEveryFactsFixture(string fixture) => Check(fixture, MockPart);
+
+    // Spec 016 §11.2's acceptance case.
+    [Fact]
+    public void TheProblem2FixtureTracesFeeToTheMockSetup()
+    {
+        FileFacts file = Assert.Single(FactsJson.Read(File.ReadAllText(Path.Combine(Root, "problem2-hollowed", "facts.json"))).Files);
+        FileFacts analyzed = new CSharpTestAnalyzer().Analyze(
+            new SourceFilePair(
+                file.Path,
+                null,
+                FileChangeStatus.Modified,
+                "csharp",
+                File.ReadAllText(Path.Combine(Root, "problem2-hollowed", "old.cs")),
+                File.ReadAllText(Path.Combine(Root, "problem2-hollowed", "new.cs"))),
+            TestContext.Current.CancellationToken);
+
+        TestFacts before = analyzed.Old!.Tests[0];
+        ConstructionFact construction = Assert.Single(before.Constructions);
+        Assert.Equal("FeeCalculator", construction.Type);
+        Assert.True(construction.ActedOn);
+        Assert.All(before.Assertions, a => Assert.Equal(ValueOriginKind.RealCall, a.ValueOrigin?.Kind));
+
+        TestFacts after = analyzed.New!.Tests[0];
+        MockFact mock = Assert.Single(after.Mocks);
+        Assert.Equal(("calculator", "IFeeCalculator"), (mock.Variable, mock.Type));
+        Assert.Equal("42.5", Assert.Single(mock.Setups).Returns?.Fingerprint);
+        AssertionFact fee = Assert.Single(after.Assertions);
+        Assert.Equal(new ValueOrigin { Kind = ValueOriginKind.MockReturn, Mock = "calculator" }, fee.ValueOrigin);
+    }
 
     private static void Check(string fixture, Part part)
     {
@@ -203,6 +249,29 @@ public sealed class FactsFixtureTests
         if (!expected.Timeouts.Select(Json).SequenceEqual(actual.Timeouts.Select(Json)))
             yield return "timeouts";
     }
+
+    private static IEnumerable<string> MockFields(TestFacts expected, TestFacts actual)
+    {
+        if (!expected.Assertions.Select(a => Json(a.ValueOrigin)).SequenceEqual(actual.Assertions.Select(a => Json(a.ValueOrigin))))
+            yield return "valueOrigin";
+        if (!expected.Mocks.Select(Json).SequenceEqual(actual.Mocks.Select(Json)))
+            yield return "mocks";
+        if (!expected.Constructions.Select(Json).SequenceEqual(actual.Constructions.Select(Json)))
+            yield return "constructions";
+        if (Json(expected.ClassUnderTest) != Json(actual.ClassUnderTest))
+            yield return "classUnderTest";
+    }
+
+    // The fields Spec 016 owns: each assertion only by its valueOrigin.
+    private static string MocksOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Assertions = [.. test.Assertions.Select(a => new AssertionFact { ValueOrigin = a.ValueOrigin, Span = NoSpan, Text = "" })],
+        Mocks = test.Mocks,
+        Constructions = test.Constructions,
+        ClassUnderTest = test.ClassUnderTest,
+    });
 
     private static string Json<T>(T value) => JsonSerializer.Serialize(value);
 

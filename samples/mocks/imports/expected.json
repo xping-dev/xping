@@ -2,6 +2,19 @@
   "old": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 75
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "table",
@@ -42,12 +55,33 @@
             "endColumn": 73
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     }
   ],
   "new": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 75
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -141,7 +175,14 @@
             "endColumn": 73
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     }
   ]
 }

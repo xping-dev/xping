@@ -1,0 +1,805 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.NameConstructionAndActingCall_IsHigh",
+      "assertions": [
+        {
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 34
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 13,
+            "column": 20,
+            "endLine": 13,
+            "endColumn": 55
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 15,
+            "column": 34,
+            "endLine": 15,
+            "endColumn": 48
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AConstructionAlone_IsNoGuess",
+      "assertions": [
+        {
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 31
+          },
+          "valueOrigin": {
+            "kind": "literal"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "variable": "order",
+          "via": "new",
+          "span": {
+            "line": 23,
+            "column": 21,
+            "endLine": 23,
+            "endColumn": 35
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ATieBrokenByTheName",
+      "assertions": [
+        {
+          "span": {
+            "line": 34,
+            "column": 9,
+            "endLine": 34,
+            "endColumn": 56
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 35,
+            "endColumn": 60
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeFormatter",
+          "variable": "formatter",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 32,
+            "column": 25,
+            "endLine": 32,
+            "endColumn": 43
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "via": "new",
+          "span": {
+            "line": 35,
+            "column": 24,
+            "endLine": 35,
+            "endColumn": 59
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.TheFallbackActingCall",
+      "assertions": [
+        {
+          "span": {
+            "line": 45,
+            "column": 9,
+            "endLine": 45,
+            "endColumn": 26
+          },
+          "valueOrigin": {
+            "kind": "literal"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 41,
+            "column": 20,
+            "endLine": 41,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnAwaitedFallbackThroughWaitAsync",
+      "assertions": [
+        {
+          "span": {
+            "line": 55,
+            "column": 9,
+            "endLine": 55,
+            "endColumn": 26
+          },
+          "valueOrigin": {
+            "kind": "literal"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calc",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 51,
+            "column": 20,
+            "endLine": 51,
+            "endColumn": 55
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests\u002BNested.ANestedClassTakesTheNearestSuffix",
+      "assertions": [
+        {
+          "span": {
+            "line": 63,
+            "column": 13,
+            "endLine": 63,
+            "endColumn": 51
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ParameterTests.ConstructionAndActingCall_IsMedium",
+      "assertions": [
+        {
+          "span": {
+            "line": 75,
+            "column": 9,
+            "endLine": 75,
+            "endColumn": 63
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "CurrencyConverter",
+          "variable": "converter",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 73,
+            "column": 25,
+            "endLine": 73,
+            "endColumn": 72
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "CurrencyConverter",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ParameterTests.ATie_IsNoGuess",
+      "assertions": [
+        {
+          "span": {
+            "line": 84,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 63
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 55
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "CurrencyConverter",
+          "variable": "converter",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 81,
+            "column": 25,
+            "endLine": 81,
+            "endColumn": 72
+          }
+        },
+        {
+          "type": "DiscountRater",
+          "variable": "rater",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 82,
+            "column": 21,
+            "endLine": 82,
+            "endColumn": 40
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.ParameterTests.AStaticActingCall_GivesNoSignal",
+      "assertions": [
+        {
+          "span": {
+            "line": 91,
+            "column": 9,
+            "endLine": 91,
+            "endColumn": 53
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.PriceRuleRegistryTests.NameAlone_IsLow",
+      "assertions": [
+        {
+          "span": {
+            "line": 100,
+            "column": 9,
+            "endLine": 100,
+            "endColumn": 57
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "PriceRuleRegistry",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.SiteTests.ANameNotInTheBody_NamesNothing",
+      "assertions": [
+        {
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 111,
+            "endColumn": 32
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.PriceRuleTests\u00601.AGenericClassAndATypeParameter_NameNothing",
+      "assertions": [
+        {
+          "span": {
+            "line": 122,
+            "column": 9,
+            "endLine": 122,
+            "endColumn": 43
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "TRule",
+          "variable": "rule",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 120,
+            "column": 20,
+            "endLine": 120,
+            "endColumn": 31
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.ReceiptTest.Test",
+      "assertions": [
+        {
+          "span": {
+            "line": 129,
+            "column": 27,
+            "endLine": 129,
+            "endColumn": 56
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Receipt",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ReceiptSpecs.Specs",
+      "assertions": [
+        {
+          "span": {
+            "line": 135,
+            "column": 28,
+            "endLine": 135,
+            "endColumn": 57
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Receipt",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ReceiptSpec.Spec",
+      "assertions": [
+        {
+          "span": {
+            "line": 141,
+            "column": 27,
+            "endLine": 141,
+            "endColumn": 56
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Receipt",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ReceiptShould.Should",
+      "assertions": [
+        {
+          "span": {
+            "line": 147,
+            "column": 29,
+            "endLine": 147,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Receipt",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.ReceiptFixture.Fixture",
+      "assertions": [
+        {
+          "span": {
+            "line": 153,
+            "column": 30,
+            "endLine": 153,
+            "endColumn": 59
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Receipt",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.Tests.AnEmptyName_NamesNothing",
+      "assertions": [
+        {
+          "span": {
+            "line": 159,
+            "column": 47,
+            "endLine": 159,
+            "endColumn": 76
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AFullMock_IsNameAlone",
+      "assertions": [
+        {
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calc"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 15,
+                "column": 9,
+                "endLine": 15,
+                "endColumn": 72
+              }
+            }
+          ],
+          "span": {
+            "line": 14,
+            "column": 20,
+            "endLine": 14,
+            "endColumn": 46
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 17,
+            "column": 52,
+            "endLine": 17,
+            "endColumn": 66
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.APartialMock_IsNameAndActingCall",
+      "assertions": [
+        {
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calc",
+          "library": "moq",
+          "type": "FeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 23,
+            "column": 20,
+            "endLine": 23,
+            "endColumn": 81
+          },
+          "text": "new Mock\u003CFeeCalculator\u003E(TaxTable.Default) { CallBase = true }"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 25,
+            "column": 52,
+            "endLine": 25,
+            "endColumn": 66
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.ADeclaredInterfaceMember_GetsTheName",
+      "assertions": [
+        {
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "_sut",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 9,
+            "column": 44,
+            "endLine": 9,
+            "endColumn": 79
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 31,
+            "column": 45,
+            "endLine": 31,
+            "endColumn": 59
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnInvocationReceiver_RunsOnNoConstruction",
+      "assertions": [
+        {
+          "span": {
+            "line": 39,
+            "column": 9,
+            "endLine": 39,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 39,
+            "column": 45,
+            "endLine": 39,
+            "endColumn": 59
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.GenericRepositoryTests.TypeArgumentsAreOneCandidate",
+      "assertions": [
+        {
+          "span": {
+            "line": 56,
+            "column": 9,
+            "endLine": 56,
+            "endColumn": 36
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        },
+        {
+          "span": {
+            "line": 57,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 37
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Repository\u003COrder\u003E",
+          "variable": "orders",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 53,
+            "column": 22,
+            "endLine": 53,
+            "endColumn": 45
+          }
+        },
+        {
+          "type": "Repository\u003CInvoice\u003E",
+          "variable": "invoices",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 54,
+            "column": 24,
+            "endLine": 54,
+            "endColumn": 49
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "Repository\u003COrder\u003E",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
+    }
+  ]
+}

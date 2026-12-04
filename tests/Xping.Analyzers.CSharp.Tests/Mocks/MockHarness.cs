@@ -15,25 +15,59 @@ internal static class MockHarness
     /// <param name="source">A C# file.</param>
     /// <param name="patterns">The table; the embedded one when null.</param>
     /// <returns>The tests by declaring name.</returns>
-    public static IReadOnlyList<(string Name, ExtractedMocks Extracted)> Extract(string source, MockPatterns? patterns = null)
+    public static IReadOnlyList<(string Name, ExtractedMocks Extracted)> Extract(string source, MockPatterns? patterns = null) =>
+        [.. ExtractWithAssertions(source, patterns).Select(t => (t.Name, t.Mocks))];
+
+    /// <summary>Every test of the source with its assertions and its mocks, in source order.</summary>
+    /// <param name="source">A C# file.</param>
+    /// <param name="patterns">The table; the embedded one when null.</param>
+    /// <returns>The tests by declaring name.</returns>
+    public static IReadOnlyList<(string Name, ExtractedAssertions Assertions, ExtractedMocks Mocks)> ExtractWithAssertions(
+        string source,
+        MockPatterns? patterns = null)
     {
         FileDiscovery discovery = CSharpTestDiscovery.Discover("Tests.cs", source, TestContext.Current.CancellationToken);
         Assert.True(discovery.Parsed, "The source doesn't parse.");
 
         ClassResolver resolver = new(discovery.Classes, nearOnly: true);
-        Dictionary<SyntaxTree, MockExtractor> extractors = [];
-        List<(string, ExtractedMocks)> tests = [];
+        Dictionary<SyntaxTree, (AssertionExtractor Assertions, MockExtractor Mocks)> extractors = [];
+        List<(string, ExtractedAssertions, ExtractedMocks)> tests = [];
         foreach (DiscoveredTest test in discovery.Tests)
         {
             SyntaxTree tree = test.Declaration.SyntaxTree;
-            if (!extractors.TryGetValue(tree, out MockExtractor? extractor))
-                extractors[tree] = extractor = new MockExtractor(new AssertionFile(tree, discovery.Classes, resolver), patterns ?? MockPatterns.Default);
+            if (!extractors.TryGetValue(tree, out (AssertionExtractor Assertions, MockExtractor Mocks) set))
+            {
+                AssertionFile file = new(tree, discovery.Classes, resolver);
+                extractors[tree] = set = (new AssertionExtractor(file, AssertionTables.All), new MockExtractor(file, patterns ?? MockPatterns.Default));
+            }
 
-            tests.Add((test.DeclaringName, extractor.Extract(test.Declaration)));
+            ExtractedAssertions assertions = set.Assertions.Extract(test.Declaration, test.Framework);
+            tests.Add((test.DeclaringName, assertions, set.Mocks.Extract(test.Declaration, assertions)));
         }
 
         return tests;
     }
+
+    /// <summary>The facts of every test of the source, as the analyzer writes them, in source order.</summary>
+    /// <param name="source">A C# file.</param>
+    /// <returns>The tests.</returns>
+    public static IReadOnlyList<TestFacts> Facts(string source)
+    {
+        FileFacts facts = new CSharpTestAnalyzer().Analyze(
+            new SourceFilePair("Tests.cs", null, FileChangeStatus.Added, "csharp", null, source),
+            TestContext.Current.CancellationToken);
+        return facts.New!.Tests;
+    }
+
+    /// <summary>The facts of the one test.</summary>
+    /// <param name="source">A C# file with one test.</param>
+    /// <returns>The test's facts.</returns>
+    public static TestFacts OneTest(string source) => Assert.Single(Facts(source));
+
+    /// <summary>The value origin of the one test's one assertion.</summary>
+    /// <param name="source">A C# file with one test and one assertion.</param>
+    /// <returns>The origin; null when none is written.</returns>
+    public static ValueOrigin? OneOrigin(string source) => Assert.Single(OneTest(source).Assertions).ValueOrigin;
 
     /// <summary>The mocks and constructions of the one test.</summary>
     /// <param name="source">A C# file with one test.</param>

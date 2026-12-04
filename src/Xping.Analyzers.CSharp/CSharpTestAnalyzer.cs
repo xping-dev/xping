@@ -18,10 +18,10 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Spec 016 phase 2 — value origins, the class under test, <c>actedOn</c>, and mocks
-/// set up in followed helpers; Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it.
+/// TODO(spec): Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it.
 /// This fills identity, span, body, suppressions, assertions and helper calls (Spec 013), timeouts
-/// (Spec 014), skips and disabled tests (Spec 015), mocks and constructions (Spec 016).
+/// (Spec 014), skips and disabled tests (Spec 015), mocks, constructions, value origins and the
+/// class-under-test guess (Spec 016).
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -161,7 +161,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
         ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
         ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework, extracted);
         ExtractedSkip skip = extractors.Skips.Extract(test.Declaration, test.Framework, extracted);
-        ExtractedMocks mocks = extractors.Mocks.Extract(test.Declaration);
+        ExtractedMocks mocks = extractors.Mocks.Extract(test.Declaration, extracted);
 
         // §8.1: generic classes are printed closed by runners, with type arguments not read here.
         List<string> concrete = [.. resolver.RunsOn(test)
@@ -178,11 +178,12 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             Framework = test.Framework,
             Span = shape.Span,
             Skip = skip.Skip,
-            Assertions = extracted.Assertions,
+            Assertions = [.. extracted.Assertions.Select((a, i) => a with { ValueOrigin = mocks.Origins[i] })],
             HelperCalls = extracted.HelperCalls,
             Timeouts = timeouts.Timeouts,
             Mocks = mocks.Mocks,
             Constructions = mocks.Constructions,
+            ClassUnderTest = mocks.ClassUnderTest,
             Suppressions = shape.Suppressions,
             Body = shape.Body,
         };

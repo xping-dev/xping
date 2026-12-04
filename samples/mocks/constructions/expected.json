@@ -2,11 +2,25 @@
   "old": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 12,
             "column": 26,
@@ -35,15 +49,38 @@
             "endColumn": 52
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock",
+      "assertions": [
+        {
+          "span": {
+            "line": 24,
+            "column": 9,
+            "endLine": 24,
+            "endColumn": 57
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "sut",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 22,
             "column": 30,
@@ -61,10 +98,32 @@
             "endColumn": 55
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.TaxTableTests.Rate_IsTwentyPercent",
+      "assertions": [
+        {
+          "span": {
+            "line": 33,
+            "column": 43,
+            "endLine": 33,
+            "endColumn": 84
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "TaxTable",
@@ -77,17 +136,39 @@
             "endColumn": 65
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "TaxTable",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
     }
   ],
   "new": [
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 58
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "calculator",
           "via": "new",
+          "actedOn": true,
           "span": {
             "line": 12,
             "column": 26,
@@ -116,10 +197,32 @@
             "endColumn": 52
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_IgnoresWhatIsNotAConstruction",
+      "assertions": [
+        {
+          "span": {
+            "line": 30,
+            "column": 9,
+            "endLine": 30,
+            "endColumn": 32
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -146,15 +249,36 @@
             "endColumn": 34
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithADeclaredSut",
+      "assertions": [
+        {
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "sut",
           "via": "declared",
+          "actedOn": true,
           "span": {
             "line": 36,
             "column": 23,
@@ -172,10 +296,32 @@
             "endColumn": 59
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithAnUntypedSut",
+      "assertions": [
+        {
+          "span": {
+            "line": 46,
+            "column": 9,
+            "endLine": 46,
+            "endColumn": 61
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "Order",
@@ -191,11 +337,25 @@
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithParameters",
+      "assertions": [
+        {
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 53,
+            "endColumn": 97
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "FeeCalculator",
           "variable": "systemUnderTest",
           "via": "declared",
+          "actedOn": true,
           "span": {
             "line": 51,
             "column": 42,
@@ -223,10 +383,32 @@
             "endColumn": 95
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock",
+      "assertions": [
+        {
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 57
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
       "mocks": [
         {
           "variable": "calculator",
@@ -252,10 +434,30 @@
             "endColumn": 55
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.TaxTableTests.Rate_IsTwentyPercent",
+      "assertions": [
+        {
+          "span": {
+            "line": 80,
+            "column": 43,
+            "endLine": 80,
+            "endColumn": 72
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "TaxTable",
@@ -268,10 +470,31 @@
             "endColumn": 35
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "TaxTable",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
     },
     {
       "name": "Acme.Mocks.Tests.InvoiceTests.Lines_AreEmpty",
+      "assertions": [
+        {
+          "span": {
+            "line": 88,
+            "column": 37,
+            "endLine": 88,
+            "endColumn": 64
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
       "constructions": [
         {
           "type": "Invoice",
@@ -284,7 +507,15 @@
             "endColumn": 53
           }
         }
-      ]
+      ],
+      "classUnderTest": {
+        "type": "Invoice",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "construction"
+        ]
+      }
     }
   ]
 }
