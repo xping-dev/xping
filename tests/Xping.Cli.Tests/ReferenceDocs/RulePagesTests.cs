@@ -74,7 +74,7 @@ public sealed class RulePagesTests
         Assert.Contains("(`off`, `info`, `warn`, `block`)", page, StringComparison.Ordinal);
         Assert.Contains("`policy.categories.weakening`", page, StringComparison.Ordinal);
         Assert.Contains("| Reads | test changes |", page, StringComparison.Ordinal);
-        Assert.Contains("| Reads | test changes; optional: history, test results |", RulePages.Page(Rule("XP002")).Content, StringComparison.Ordinal);
+        Assert.Contains("| Reads | test changes; optional: history, test results, changed files |", RulePages.Page(Rule("XP002")).Content, StringComparison.Ordinal);
     }
 
     [Theory]

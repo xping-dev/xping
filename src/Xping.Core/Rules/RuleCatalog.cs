@@ -29,7 +29,7 @@ public static class RuleCatalog
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.TimeoutLoosened, "timeout-loosened", RuleCategory.Weakening,
             "Timeout loosened", PolicyLevel.Warn, LevelLocked: false,
-            [TestChanges, OptionalBaselines, new(RuleInput.Results, Required: false)],
+            [TestChanges, OptionalBaselines, new(RuleInput.Results, Required: false), new(RuleInput.ChangedFiles, Required: false)],
             "A test gave itself more time: a timeout was raised at least twofold, made unlimited or removed.",
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.TestSkipped, "test-skipped", RuleCategory.Weakening,
