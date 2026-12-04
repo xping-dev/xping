@@ -78,13 +78,17 @@ internal sealed class ValueOriginTracer
     /// <returns>The place.</returns>
     public static TraceWhere TestWhere(SyntaxNode node) => new(null, null, node, null);
 
-    /// <summary>The construction (§7.1, §7.2) a creation or factory call of the test's body is, or null.</summary>
+    /// <summary>
+    /// The construction (§7.1, §7.2) a creation or factory call of the test's body is, or null. A
+    /// substituted argument's copy (Spec 013 §12.2) is matched by its span in the caller.
+    /// </summary>
     /// <param name="node">The creation or call.</param>
     /// <returns>The construction.</returns>
     public ConstructionDraft? ConstructionAt(SyntaxNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        return Attached(node) && _bySpan.TryGetValue(node.Span, out ConstructionDraft? construction) ? construction : null;
+        TextSpan? span = Attached(node) ? node.Span : AssertionScopes.OriginalSpan(node);
+        return span is { } at && _bySpan.TryGetValue(at, out ConstructionDraft? construction) ? construction : null;
     }
 
     /// <summary>Traces one assertion's subject (§8.1–§8.3).</summary>

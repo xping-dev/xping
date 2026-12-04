@@ -272,6 +272,93 @@
           "actingCall"
         ]
       }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnInlineFactoryCall_PassedToAHelper_IsActedOn",
+      "assertions": [
+        {
+          "span": {
+            "line": 48,
+            "column": 58,
+            "endLine": 48,
+            "endColumn": 110
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 38,
+            "column": 23,
+            "endLine": 38,
+            "endColumn": 36
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "via": "factory",
+          "actedOn": true,
+          "span": {
+            "line": 39,
+            "column": 19,
+            "endLine": 39,
+            "endColumn": 50
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.AnInlineCreation_PassedToAHelper_IsActedOn",
+      "assertions": [
+        {
+          "span": {
+            "line": 48,
+            "column": 58,
+            "endLine": 48,
+            "endColumn": 110
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 45,
+            "column": 19,
+            "endLine": 45,
+            "endColumn": 54
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
     }
   ]
 }

@@ -31,4 +31,19 @@ public class FeeCalculatorTests
 
         Assert.Equal(42.50m, calculator.Calculate(new Order(100m)));
     }
+
+    [Fact]
+    public void AnInlineFactoryCall_PassedToAHelper_IsActedOn()
+    {
+        var fixture = new Fixture();
+        AssertFee(fixture.Create<FeeCalculator>());
+    }
+
+    [Fact]
+    public void AnInlineCreation_PassedToAHelper_IsActedOn()
+    {
+        AssertFee(new FeeCalculator(TaxTable.Default));
+    }
+
+    private static void AssertFee(FeeCalculator calc) => Assert.Equal(42.50m, calc.Calculate(new Order(10m)));
 }
