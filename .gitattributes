@@ -21,6 +21,9 @@ samples/sessions/**/*.gz binary
 # Static facts fixtures are compared byte for byte too, and their spans point into the sources.
 samples/facts/** text eol=lf
 
+# Fingerprint search fixtures pin spans into their sources.
+samples/fingerprints/** text eol=lf
+
 # History fixtures are compared byte for byte with the canonical writer's LF output.
 samples/history/** text eol=lf
 

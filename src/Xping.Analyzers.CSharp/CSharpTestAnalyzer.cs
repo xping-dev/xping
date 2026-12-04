@@ -208,18 +208,10 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
     private static Shape ShapeOf(MethodDeclarationSyntax method, IReadOnlyList<SyntaxTrivia> attachedComments, DeclarationMap map)
     {
         List<SuppressionFact> suppressions = [];
-        int start = method.SpanStart;
         foreach (SyntaxTrivia comment in attachedComments)
         {
-            bool marker = FingerprintMarkers.ParseComment(comment.ToString()) is not null;
             if (Suppression(comment, map) is { } suppression)
-            {
                 suppressions.Add(suppression);
-                marker = true;
-            }
-
-            if (marker)
-                start = Math.Min(start, comment.SpanStart);
         }
 
         if (BodyNode(method) is { } body)
@@ -231,15 +223,29 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             }
         }
 
+        return new Shape(
+            DeclarationSpan(method, attachedComments, map),
+            suppressions,
+            BodyTokens.Of(method) is { } tokens ? new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } : null);
+    }
+
+    // Spec 012 §8.1: the declaration, from its first attached marker or suppression comment. The
+    // fingerprint marker reader uses it too, so a search use and a facts test compare (Spec 033 §4.2).
+    internal static Span DeclarationSpan(MethodDeclarationSyntax method, IReadOnlyList<SyntaxTrivia> attachedComments, DeclarationMap map)
+    {
+        int start = method.SpanStart;
+        foreach (SyntaxTrivia comment in attachedComments)
+        {
+            if (FingerprintMarkers.ParseComment(comment.ToString()) is not null || Suppression(comment, map) is not null)
+                start = Math.Min(start, comment.SpanStart);
+        }
+
         // §11: a commented-out declaration starts at the `//` of its first line.
         LinePosition from = map.Position(start);
         if (map.CommentColumn(from.Line) is { } column)
             from = new LinePosition(from.Line, column);
 
-        return new Shape(
-            SpanOf(from, map.Position(method.Span.End)),
-            suppressions,
-            BodyTokens.Of(method) is { } tokens ? new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } : null);
+        return SpanOf(from, map.Position(method.Span.End));
     }
 
     private sealed record Shape(Span Span, List<SuppressionFact> Suppressions, BodyFacts? Body);

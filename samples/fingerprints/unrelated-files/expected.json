@@ -1,0 +1,38 @@
+{
+  "values": [
+    "c7d8e9f0-a1b2-4c3d-8e4f-5a6b7c8d9e0f"
+  ],
+  "generated": [
+    {
+      "path": "tests/Unrelated/Unrelated{n}Tests.cs",
+      "count": 50,
+      "text": "using Xunit;\n\nnamespace Acme.Unrelated.Tests;\n\npublic class Unrelated{n}Tests\n{\n    [Fact]\n    [TestFingerprint(\u002200000000-0000-4000-8000-00000000{n}\u0022)]\n    public void Runs() { }\n}\n"
+    }
+  ],
+  "commit": {
+    "filesParsed": 1,
+    "uses": {
+      "c7d8e9f0-a1b2-4c3d-8e4f-5a6b7c8d9e0f": [
+        {
+          "path": "tests/MatchTests.cs",
+          "name": "Acme.Unrelated.Tests.MatchTests.Matches",
+          "span": "7:5-9:30",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 1,
+    "uses": {
+      "c7d8e9f0-a1b2-4c3d-8e4f-5a6b7c8d9e0f": [
+        {
+          "path": "tests/MatchTests.cs",
+          "name": "Acme.Unrelated.Tests.MatchTests.Matches",
+          "span": "7:5-9:30",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

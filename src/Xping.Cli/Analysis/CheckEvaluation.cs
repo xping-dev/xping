@@ -22,7 +22,7 @@ internal static class CheckEvaluation
     /// <param name="sides">Null when <paramref name="diff"/> is set (its sides are used); required otherwise.</param>
     /// <param name="results">The assembled run (Spec 023); null in <c>analyze</c>.</param>
     /// <param name="baselines">History baselines; null in <c>analyze</c>.</param>
-    /// <param name="fingerprints">The fingerprint search (Spec 033); null until it ships.</param>
+    /// <param name="fingerprints">The fingerprint search (Spec 033); null without a diff, so XP006 and XP007 skip (XPD029).</param>
     /// <param name="authorship">Who wrote the change (Spec 050, or the caller's <c>--agent</c>).</param>
     /// <param name="time">Measures the stages and the rules.</param>
     /// <param name="cancellationToken">Stops the run.</param>
