@@ -4,6 +4,8 @@
 using System.Globalization;
 using Xping.Core.Findings;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Statistics;
+using Xping.Core.Statistics.Baselines;
 using Xping.Session.Models.Executions;
 
 namespace Xping.Core.Rules.FailureTriage;
@@ -113,42 +115,107 @@ internal static class FailureTriageText
     /// <summary>The finding's message (§10.3), before <see cref="FindingText.Sentence"/>.</summary>
     /// <param name="triage">The verdict.</param>
     /// <param name="reruns">The re-runs; null for an indistinct group.</param>
-    /// <param name="history">
-    /// For <c>noEvidence</c>, why there is no history: "no history", "no history for this name",
-    /// "no history on `main`".
-    /// </param>
+    /// <param name="history">What history cites.</param>
+    /// <param name="linked">The change link; null when unknown.</param>
+    /// <param name="branch">The default branch; null without history.</param>
+    /// <param name="signature">The failure attempt's signature; null when it has none.</param>
+    /// <param name="confidence">The finding's <c>historyConfidence</c>; null when nothing is cited.</param>
     /// <returns>The message.</returns>
-    public static string Message(Triage triage, Reruns? reruns, string history)
+    public static string Message(
+        Triage triage,
+        Reruns? reruns,
+        TriageHistory history,
+        bool? linked,
+        string? branch,
+        FailureSignature? signature,
+        HistoryConfidence? confidence)
     {
+        string message = Body(triage, reruns, history, linked, branch, signature);
+        if (!TriageVerdicts.UsesHistory(triage.Reason))
+            return message;
+
+        // §10.3: the suffix goes before the final period.
+        List<string> notes = [];
+        if (confidence?.Level == HistoryConfidenceLevel.Low)
+            notes.Add("low confidence");
+        if (!history.OwnEnvironment)
+            notes.Add("history from another environment");
+        return notes.Count == 0 ? message : message[..^1] + " (" + string.Join("; ", notes) + ").";
+    }
+
+    /// <summary>
+    /// The <c>signatureHistory</c> text: "4 of the 6 failures in the last 100 runs on `main` failed
+    /// the same way." or "None of the 6 failures in the last 100 runs on `main` failed this way."
+    /// </summary>
+    /// <param name="matches">The matches.</param>
+    /// <param name="window">The window length.</param>
+    /// <param name="branch">The default branch.</param>
+    /// <returns>The text.</returns>
+    public static string SignatureItem(SignatureMatches matches, long window, string branch)
+    {
+        string over = $"the {Number(matches.FailuresWithSignature)} failures in the last {Number(window)} runs on {Branch(branch)}";
+        return matches.Matches == 0
+            ? $"None of {over} failed this way."
+            : $"{Number(matches.Matches)} of {over} failed the same way.";
+    }
+
+    private static string Body(Triage triage, Reruns? reruns, TriageHistory history, bool? linked, string? branch, FailureSignature? signature)
+    {
+        BaselineStats? stats = history.Stats;
         switch (triage.Reason)
         {
             case TriageReason.Indistinct:
                 return "Not enough evidence: this run has results under this name that can't be told apart.";
+            case TriageReason.NewlyFlaky:
+                return $"Failed, but passed on {Retry(triage.Source)}; it never failed in {Number(stats!.Lifetime.Runs)} runs on {Branch(branch)}: this change may have made it flaky.";
             case TriageReason.PassedOnRerun:
                 return $"Failed, but passed on {Retry(triage.Source)}: flaky, re-run.";
+            case TriageReason.PassedAloneFlakyOnMain:
+                return $"Passed when re-run alone and flaky on {Branch(branch)} ({Rate(stats!)}): re-run.";
             case TriageReason.PassedAlone:
                 return "Passed when re-run alone: flaky, or depends on test order or shared state.";
+            case TriageReason.MainBroken:
+                string brokenSameWay = history.TrailingFailuresMatch(signature) ? ", the same way" : string.Empty;
+                return $"Already failing on {Branch(branch)}: its last {Number(stats!.TrailingFinalFailures)} runs there failed{brokenSameWay}.";
             case TriageReason.FailedEveryRerun:
                 int runs = 1 + reruns!.Attempts;
                 string all = runs == 2 ? "both runs" : "all " + Number(runs) + " runs";
                 string sameWay = reruns.AllSameFailure ? ", the same way" : string.Empty;
                 return $"Failed {all} on this commit{sameWay}: investigate.";
+            case TriageReason.FlakyButLinked:
+                string isNew = history.NewOnMain ? " and the failure is new" : string.Empty;
+                return $"Flaky on {Branch(branch)} ({Rate(stats!)}), but this change touches it{isNew}: investigate.";
+            case TriageReason.FlakyOnMain:
+                string same = history.SeenOnMain ? ", same failure as there" : string.Empty;
+                string notLinked = linked == false ? ", not linked to this change" : string.Empty;
+                return $"Flaky on {Branch(branch)} ({Rate(stats!)}){same}{notLinked}: re-run.";
+            case TriageReason.NeverFailsOnMain:
+                string touches = linked == true ? ", and this change touches it" : string.Empty;
+                return $"Never failed in {Number(stats!.Lifetime.Runs)} runs on {Branch(branch)}{touches}: investigate.";
+            case TriageReason.FailsOnMain:
+                string phrase = BaselineEvidence.FailurePhrase(stats!, branch!);
+                return stats!.Lifetime.FlakyRuns == 0
+                    ? $"{phrase}, none passed on retry: investigate."
+                    : $"{phrase}, too rare or too long ago to call flaky: investigate.";
             default:
                 bool notCaptured = reruns?.NotCaptured == true;
                 string rerun = notCaptured ? Capture + " didn't re-run it" : "no re-run on this commit";
                 string advice = notCaptured ? string.Empty : "; run the tests through " + Capture;
-                return $"Not enough evidence: {rerun}, and {history}{advice}.";
+                return $"Not enough evidence: {rerun}, and {HistoryPart(history.Gap, branch)}{advice}.";
         }
     }
 
-    /// <summary>The history part of a <c>noEvidence</c> message (§8 row 12) without history to read.</summary>
-    /// <param name="branch">The default branch; null when there is no history.</param>
-    /// <param name="shared">Whether the group is shared (§4.2).</param>
-    /// <returns>The part.</returns>
-    public static string NoHistory(string? branch, bool shared) =>
-        branch is null ? "no history"
-        : shared ? "no history for this name"
-        : "no history on " + Branch(branch);
+    // The history part of a noEvidence message (§10.3).
+    private static string HistoryPart(HistoryGap gap, string? branch) => gap switch
+    {
+        HistoryGap.NoBaselines => "no history",
+        HistoryGap.Shared => "no history for this name",
+        HistoryGap.Disagree => $"history on {Branch(branch)} disagrees across environments",
+        HistoryGap.TooLittle => $"too little history on {Branch(branch)}",
+        _ => "no history on " + Branch(branch),
+    };
+
+    private static string Rate(BaselineStats stats) => RateText.Percent(stats.Lifetime.FirstAttemptFailureRate?.Rate ?? 0);
 
     private static string Branch(string? branch) => FindingText.Name(branch ?? string.Empty);
 
@@ -186,5 +253,5 @@ internal static class FailureTriageText
 
     private static string MoreTimes(int n) => n == 1 ? "once more" : Number(n) + " more times";
 
-    private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
+    private static string Number(long n) => n.ToString(CultureInfo.InvariantCulture);
 }

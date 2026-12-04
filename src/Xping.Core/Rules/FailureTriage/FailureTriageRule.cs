@@ -3,6 +3,7 @@
 
 using Xping.Core.Findings;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Statistics.Baselines;
 using Xping.Session.Models.Executions;
 
 namespace Xping.Core.Rules.FailureTriage;
@@ -28,11 +29,11 @@ public sealed class FailureTriageRule : IRule
         // §3: the link needs both; read them once.
         IReadOnlyList<TestChange>? changes = context.TestChanges;
         IReadOnlyList<ChangedFile>? files = context.ChangedFiles;
-        string? branch = context.Baselines?.Branch;
+        IBaselineSource? baselines = context.Baselines;
 
         List<Finding> findings = [];
         foreach (FailingGroup group in FailingGroups.Of(results, cancellationToken))
-            findings.Add(Report(group, changes, files, branch));
+            findings.Add(Report(group, changes, files, baselines));
         return findings;
     }
 
@@ -40,12 +41,20 @@ public sealed class FailureTriageRule : IRule
         FailingGroup group,
         IReadOnlyList<TestChange>? changes,
         IReadOnlyList<ChangedFile>? files,
-        string? branch)
+        IBaselineSource? baselines)
     {
         TestExecution failure = group.First.FailureAttempt.Execution;
+        FailureSignature? signature = failure.Failure?.Signature;
+        string? branch = baselines?.Branch;
         Reruns? reruns = group.Indistinct ? null : RerunEvidence.Of(group);
         LinkResult link = ChangeLinks.Of(group.Key, failure, changes, files);
-        Triage triage = TriageVerdicts.Of(group, reruns);
+
+        // §6: history only for a group that is neither indistinct nor shared.
+        TriageHistory history = baselines is null ? TriageHistory.Without(HistoryGap.NoBaselines)
+            : group.Shared ? TriageHistory.Without(HistoryGap.Shared)
+            : group.Indistinct ? TriageHistory.Without(HistoryGap.None)
+            : TriageHistory.Of(baselines, group);
+        Triage triage = TriageVerdicts.Of(group, reruns, history, link.Linked);
 
         // §9: one testFailed per failing test only for an indistinct group.
         List<Evidence> evidence = [.. (group.Indistinct ? group.Failing : [group.First]).Select(t => TestFailedItem(t, group))];
@@ -54,11 +63,28 @@ public sealed class FailureTriageRule : IRule
         if (link.Link is { } changeLink)
             evidence.Add(LinkItem(changeLink));
 
-        // TODO(spec): Spec 032 phase 2 adds failureHistory, recentFailures and signatureHistory
-        // (§6), the history rows of §8 and historyConfidence.
+        List<HistoryConfidence?> cited = [];
+        if (history.Stats is { } stats)
+        {
+            evidence.Add(HistoryItem(BaselineEvidence.FailureHistory(stats, branch!)!, history));
+            cited.Add(history.LifetimeConfidence);
+            if (triage.Reason == TriageReason.MainBroken)
+            {
+                evidence.Add(HistoryItem(BaselineEvidence.RecentFailures(stats, branch!)!, history));
+                cited.Add(history.WindowConfidence);
+            }
+
+            if (history.Signature is { } matches)
+            {
+                evidence.Add(SignatureItem(matches, history, branch!));
+                cited.Add(history.WindowConfidence);
+            }
+        }
+
         evidence.Add(VerdictItem(triage, link.Linked, branch));
 
-        string message = FailureTriageText.Message(triage, reruns, FailureTriageText.NoHistory(branch, group.Shared));
+        HistoryConfidence? confidence = HistoryConfidences.Weakest(cited);
+        string message = FailureTriageText.Message(triage, reruns, history, link.Linked, branch, signature, confidence);
         string discriminator = group.Target is null
             ? group.Environment.Key
             : group.Environment.Key + "\n" + group.Target;
@@ -70,7 +96,43 @@ public sealed class FailureTriageRule : IRule
             Location(failure, link),
             FindingText.Sentence(message),
             evidence,
-            DetectionConfidence.High);
+            DetectionConfidence.High,
+            historyConfidence: confidence);
+    }
+
+    // §10.1: Spec 025's item, plus where its numbers come from.
+    private static Evidence HistoryItem(Evidence item, TriageHistory history)
+    {
+        Dictionary<string, EvidenceValue> data = new(item.Data, StringComparer.Ordinal);
+        AddWhere(data, history);
+        return new Evidence(item.Kind, item.Source, data, item.Text);
+    }
+
+    private static Evidence SignatureItem(SignatureMatches matches, TriageHistory history, string branch)
+    {
+        long window = history.Stats!.Recent.Runs;
+        Dictionary<string, EvidenceValue> data = new(StringComparer.Ordinal)
+        {
+            ["matches"] = EvidenceValue.Of((long)matches.Matches),
+            ["failuresWithSignature"] = EvidenceValue.Of((long)matches.FailuresWithSignature),
+            ["failures"] = EvidenceValue.Of((long)matches.Failures),
+            ["window"] = EvidenceValue.Of(window),
+        };
+        AddWhere(data, history);
+        return new Evidence(
+            "signatureHistory",
+            EvidenceSource.History,
+            data,
+            FindingText.Sentence(FailureTriageText.SignatureItem(matches, window, branch)));
+    }
+
+    private static void AddWhere(Dictionary<string, EvidenceValue> data, TriageHistory history)
+    {
+        BaselineStats stats = history.Stats!;
+        data["environmentKey"] = EvidenceValue.Of(stats.EnvironmentKey);
+        if (stats.Target is { } target)
+            data["target"] = EvidenceValue.Of(target);
+        data["ownEnvironment"] = EvidenceValue.Of(history.OwnEnvironment);
     }
 
     // §9: the session's source; else the first matching change's head test; else none.
