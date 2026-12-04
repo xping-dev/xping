@@ -216,6 +216,26 @@ public sealed class ElapsedReaderTests
         Assert.Equal(Unresolved, timeout.Value);
     }
 
+    [Theory]
+    [InlineData("limit = limit * 10;")]
+    [InlineData("limit = Timeout.InfiniteTimeSpan;")]
+    [InlineData("Widen(ref limit);")]
+    public void AHelperParameterWrittenAgainMakesTheTimeoutUnresolved(string write)
+    {
+        TimeoutFact timeout = TimeoutHarness.One(TimeoutHarness.XUnit("await RunWithin(TimeSpan.FromMilliseconds(250));", $$"""
+            private static async Task RunWithin(TimeSpan limit)
+            {
+                {{write}}
+                using var cts = new CancellationTokenSource(limit);
+                await Syncer.RunAsync(cts.Token);
+            }
+
+            private static void Widen(ref TimeSpan value) => value *= 10;
+            """));
+
+        Assert.Equal(Unresolved, timeout.Value);
+    }
+
     [Fact]
     public void AHelperTokenParameterIsNotATimeout() =>
         Assert.Empty(TimeoutHarness.Single(TimeoutHarness.XUnit("await Run(CancellationToken.None);", """

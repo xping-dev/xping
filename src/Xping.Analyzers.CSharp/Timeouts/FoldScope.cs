@@ -42,7 +42,8 @@ internal sealed class FoldScope
 
     /// <summary>
     /// Whether the name is a parameter of the followed helper. When it is, <paramref name="argument"/>
-    /// is the call's argument (null when the parameter can't be mapped, Spec 013 §12.2) and
+    /// is the call's argument (null when the parameter can't be mapped, Spec 013 §12.2, or the
+    /// helper writes it again, §5.2) and
     /// <paramref name="scope"/> where its names are looked up: the caller's, or none for the
     /// parameter's own default value, which is the helper class's constant.
     /// </summary>
@@ -56,6 +57,14 @@ internal sealed class FoldScope
         scope = null;
         if (_helper is null || !_helper.Arguments.TryGetValue(name, out argument))
             return false;
+
+        // §5.2: a parameter the helper writes again no longer holds the call's argument.
+        if (_helper.Scope.IsWritten(name))
+        {
+            argument = null;
+            return true;
+        }
+
         if (argument is not null && !_helper.Method.Span.Contains(argument.Span))
             scope = _caller;
         return true;
