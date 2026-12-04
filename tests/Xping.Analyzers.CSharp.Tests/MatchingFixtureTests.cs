@@ -151,7 +151,7 @@ public sealed class MatchingFixtureTests
     }
 
     // §11.2: <kind> <old path>:<old name> -> <new path>:<new name> <pairedBy> <score>, then
-    // `disabled` when a side is a disabled test and `ambiguousWith` with the other side's tests.
+    // `old-disabled` or `new-disabled` when that side is a disabled test, and `ambiguousWith` with the other side's tests.
     private static string Line(TestChange change)
     {
         StringBuilder line = new();
