@@ -1,0 +1,158 @@
+{
+  "old": [
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchUnder250ms",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 19,
+            "column": 25,
+            "endLine": 19,
+            "endColumn": 84
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheConstLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 30,
+            "column": 25,
+            "endLine": 30,
+            "endColumn": 66
+          },
+          "text": "new CancellationTokenSource(BatchLimitMs)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheFieldLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 41,
+            "column": 25,
+            "endLine": 41,
+            "endColumn": 64
+          },
+          "text": "new CancellationTokenSource(BatchLimit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheLocalLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchUnder250ms",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 19,
+            "column": 25,
+            "endLine": 19,
+            "endColumn": 77
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromSeconds(2))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheConstLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 30,
+            "column": 25,
+            "endLine": 30,
+            "endColumn": 66
+          },
+          "text": "new CancellationTokenSource(BatchLimitMs)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheFieldLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 41,
+            "column": 25,
+            "endLine": 41,
+            "endColumn": 64
+          },
+          "text": "new CancellationTokenSource(BatchLimit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Orders.Tests.OrderServiceTests.ProcessesBatchWithinTheLocalLimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    }
+  ]
+}

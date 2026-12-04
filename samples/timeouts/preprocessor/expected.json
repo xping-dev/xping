@@ -1,0 +1,44 @@
+{
+  "old": [
+    {
+      "name": "Acme.Imports.Tests.ImportTests.ImportsOnEveryTarget",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 14,
+            "column": 25,
+            "endLine": 14,
+            "endColumn": 84
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Imports.Tests.ImportTests.ImportsOnEveryTarget",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 14,
+            "column": 25,
+            "endLine": 14,
+            "endColumn": 77
+          },
+          "text": "new CancellationTokenSource(TimeSpan.FromSeconds(2))"
+        }
+      ]
+    }
+  ]
+}
