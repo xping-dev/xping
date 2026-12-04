@@ -227,10 +227,22 @@ public static class DiagnosticCodes
     public const string ResultFileSkipped = "XPD041";
 
     /// <summary>
+    /// <c>analyze</c>'s manifest can't be used (Spec 027 §4): missing, unreadable, too large, not
+    /// UTF-8, or a line that breaks a rule. One per problem, with its line; nothing runs. Exit 2.
+    /// </summary>
+    public const string BatchManifestInvalid = "XPD045";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
     public const string OutputUnwritable = "XPD046";
+
+    /// <summary>
+    /// <c>analyze</c> was pointed at a partial clone (Spec 027 §5.1), which older git would fill by
+    /// fetching from its remote. Names the repo as the tuple wrote it. That tuple's input error.
+    /// </summary>
+    public const string PartialCloneRefused = "XPD047";
 
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
@@ -240,6 +252,7 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
+            or BatchManifestInvalid or PartialCloneRefused
             or ProviderAmbiguous or DiffBaseNotFound => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable

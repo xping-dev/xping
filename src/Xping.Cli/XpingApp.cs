@@ -7,6 +7,7 @@ using System.CommandLine.Parsing;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xping.Cli.Analysis;
 using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
 using Xping.Cli.Reporting;
@@ -30,6 +31,7 @@ internal static class XpingApp
         root.Subcommands.Add(InitCommand.Create(context));
         root.Subcommands.Add(FingerprintCommand.Create(context));
         root.Subcommands.Add(SkillsCommand.Create(context));
+        root.Subcommands.Add(AnalyzeCommand.Create(context));
 
         // The built-in action prints the informational version, build metadata included
         // (2.0.0-alpha.1+<sha>). Scripts compare versions, so print the SemVer alone.
@@ -94,7 +96,11 @@ internal static class XpingApp
                 services.GetRequiredService<IWorkspace>(),
                 services.GetRequiredService<IReporterFactory>(),
                 services.GetRequiredService<TimeProvider>(),
-                services.GetRequiredService<ProviderContextSource>());
+                services.GetRequiredService<ProviderContextSource>())
+            {
+                Analyzers = services.GetRequiredService<AnalyzerSet>(),
+                Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
+            };
             Option<bool> verbose = CommonOptions.Verbose();
 
             // No arguments, or the bare word `help`: show help. No arguments is still a usage error.
