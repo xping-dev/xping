@@ -180,7 +180,7 @@ public sealed class SutMockedRule : IRule
         {
             ["type"] = EvidenceValue.Of(item.Guess.Type),
             ["guessConfidence"] = EvidenceValue.Of(SutMockedText.Confidence(item.Guess.Confidence)),
-            ["guessFrom"] = EvidenceValue.List(item.Guess.From.Order().Select(SutMockedText.Signal)),
+            ["guessFrom"] = EvidenceValue.List(item.Guess.From.Distinct().Order().Select(SutMockedText.Signal)),
             ["guessSide"] = EvidenceValue.Of(item.Head ? "head" : "base"),
             ["mockType"] = EvidenceValue.Of(item.Mock.Type),
             ["mockVariable"] = EvidenceValue.Of(item.Mock.Variable),

@@ -57,7 +57,7 @@ internal static class SutMockedText
     public static string GuessedItem(GuessedMock item)
     {
         string text = $"Mock {FindingText.Name(item.Mock.Variable)} of {FindingText.Name(item.Mock.Type)} matches {FindingText.Name(item.Guess.Type)}, the class under test guessed";
-        string[] from = [.. item.Guess.From.Select(Source)];
+        string[] from = [.. item.Guess.From.Distinct().Order().Select(Source)];
         return from.Length == 0 ? text + "." : $"{text} from {Join(from)}.";
     }
 

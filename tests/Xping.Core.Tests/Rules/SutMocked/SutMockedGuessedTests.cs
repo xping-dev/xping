@@ -44,6 +44,17 @@ public sealed class SutMockedGuessedTests
     }
 
     [Fact]
+    public void UnsortedGuessSignalsAreWrittenInOneOrderInTextAndData()
+    {
+        TestFacts test = Test(mocks: [Mock()], guess: Guess(from: [ClassUnderTestSignal.ActingCall, ClassUnderTestSignal.Name, ClassUnderTestSignal.ActingCall]));
+
+        Evidence item = Item(Assert.Single(Run(Added(test))), "guessedClassMocked");
+
+        Assert.Equal(["name", "actingCall"], item.Data["guessFrom"].Items.Select(i => i.TextValue));
+        Assert.EndsWith("guessed from the test class name and an acting call.", item.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AGuessIsMatchedWithoutTypeArguments()
     {
         Finding finding = Assert.Single(Run(Added(Test(mocks: [Mock("repository", "IRepository<Invoice>")], guess: Guess("Repository<Order>")))));
