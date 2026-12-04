@@ -1485,6 +1485,99 @@
                 ";"
               ]
             }
+          },
+          {
+            "name": "Acme.Catalog.Tests.SiteTests.Search_IsFast",
+            "framework": "xunit",
+            "span": {
+              "line": 79,
+              "column": 5,
+              "endLine": 87,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.True",
+                "level": "bounded",
+                "subject": {
+                  "root": "stopwatch.ElapsedMilliseconds",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "upperBound",
+                    "value": 250
+                  }
+                ],
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 86,
+                  "column": 9,
+                  "endLine": 86,
+                  "endColumn": 57
+                },
+                "text": "Assert.True(stopwatch.ElapsedMilliseconds < 250)"
+              }
+            ],
+            "timeouts": [
+              {
+                "source": "elapsedAssertion",
+                "value": {
+                  "kind": "declared",
+                  "ms": 250
+                },
+                "subject": "stopwatch.ElapsedMilliseconds",
+                "span": {
+                  "line": 86,
+                  "column": 9,
+                  "endLine": 86,
+                  "endColumn": 57
+                },
+                "text": "Assert.True(stopwatch.ElapsedMilliseconds < 250)"
+              }
+            ],
+            "body": {
+              "hash": "47d56e78249a8b4a",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "System",
+                ".",
+                "Diagnostics",
+                ".",
+                "Stopwatch",
+                ".",
+                "StartNew",
+                "(",
+                ")",
+                ";",
+                "Catalog",
+                ".",
+                "Load",
+                "(",
+                ")",
+                ".",
+                "Search",
+                "(",
+                "\"apple\"",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "True",
+                "(",
+                "$",
+                ".",
+                "ElapsedMilliseconds",
+                "<",
+                "250",
+                ")",
+                ";"
+              ]
+            }
           }
         ]
       }

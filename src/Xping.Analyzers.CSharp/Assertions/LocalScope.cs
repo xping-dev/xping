@@ -94,6 +94,11 @@ internal sealed class LocalScope
             ? declarator
             : null;
 
+    /// <summary>Whether the name is assigned, incremented or passed by <c>ref</c> or <c>out</c> anywhere in the body.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>True when it is.</returns>
+    public bool IsWritten(string name) => _written.Contains(name);
+
     /// <summary>
     /// Whether the name is declared in the method at all (Spec 014 §5.2): a parameter, a local, a
     /// lambda or local function parameter, a <c>foreach</c>, <c>catch</c>, <c>using</c>,

@@ -38,6 +38,42 @@ internal sealed class ConditionReader(AssertionScopes scopes)
         return Part(e, not);
     }
 
+    /// <summary>
+    /// The ordering comparisons of a condition as Spec 014 §8.2 reads them: each one in each
+    /// <c>&amp;&amp;</c> part, after <c>!</c> push-through and before any mirroring. Nothing from
+    /// an <c>||</c> or from a negated <c>&amp;&amp;</c>, as <see cref="Read"/> reads neither as bounds.
+    /// </summary>
+    /// <param name="condition">The condition, unsubstituted.</param>
+    /// <param name="negated">A false-form row (<c>Assert.False</c>).</param>
+    /// <returns>The comparisons, in source order.</returns>
+    public static List<ConditionComparison> Comparisons(ExpressionSyntax condition, bool negated)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+
+        List<ConditionComparison> comparisons = [];
+        Collect(condition, negated);
+        return comparisons;
+
+        void Collect(ExpressionSyntax expression, bool not)
+        {
+            ExpressionSyntax e = SyntaxText.Strip(expression);
+            switch (e)
+            {
+                case PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } bang:
+                    Collect(bang.Operand, !not);
+                    break;
+                case BinaryExpressionSyntax both when both.IsKind(SyntaxKind.LogicalAndExpression) && !not:
+                    Collect(both.Left, false);
+                    Collect(both.Right, false);
+                    break;
+                case BinaryExpressionSyntax comparison when comparison.Kind() is SyntaxKind.GreaterThanExpression
+                    or SyntaxKind.GreaterThanOrEqualExpression or SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression:
+                    comparisons.Add(new ConditionComparison(comparison.Left, not ? Flip(comparison.Kind()) : comparison.Kind(), comparison.Right));
+                    break;
+            }
+        }
+    }
+
     private List<DraftFact> Part(ExpressionSyntax expression, bool negated)
     {
         ExpressionSyntax e = SyntaxText.Strip(expression);
@@ -310,3 +346,9 @@ internal sealed class ConditionReader(AssertionScopes scopes)
         _ => SyntaxKind.GreaterThanOrEqualExpression,
     };
 }
+
+/// <summary>One ordering comparison of a condition, as written but with <c>!</c> pushed through (Spec 014 §8.2).</summary>
+/// <param name="Left">The left operand, unsubstituted.</param>
+/// <param name="Kind">The operator: one of <c>&lt;</c>, <c>&lt;=</c>, <c>&gt;</c>, <c>&gt;=</c>.</param>
+/// <param name="Right">The right operand, unsubstituted.</param>
+internal sealed record ConditionComparison(ExpressionSyntax Left, SyntaxKind Kind, ExpressionSyntax Right);

@@ -15,7 +15,7 @@ namespace Xping.Analyzers.CSharp.Tests.Timeouts;
 /// </summary>
 public sealed class TimeoutFixtureTests
 {
-    // The folders of §12.1's table that the phases merged so far build (§18).
+    // The folders of §12.1's table.
     public static TheoryData<string> Cases { get; } =
     [
         "slow-runner",
@@ -23,7 +23,11 @@ public sealed class TimeoutFixtureTests
         "cancellation",
         "waits",
         "delay-race",
+        "elapsed",
+        "completion",
+        "polling",
         "values",
+        "helpers",
         "not-limits",
         "preprocessor",
     ];

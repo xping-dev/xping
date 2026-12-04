@@ -1,0 +1,230 @@
+{
+  "old": [
+    {
+      "name": "Acme.Sync.Tests.HelperTests.RunsWithinALimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.CallsTheHelperTwice",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.PassesALocalNamedLikeTheHelpersLocal",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 60,
+            "column": 25,
+            "endLine": 60,
+            "endColumn": 61
+          },
+          "text": "new CancellationTokenSource(timeout)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.UsesAParamsHelper",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 66,
+            "column": 25,
+            "endLine": 66,
+            "endColumn": 60
+          },
+          "text": "new CancellationTokenSource(limits)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.UsesANestedHelper"
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.AssertsElapsedInAHelper",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 80,
+            "endColumn": 39
+          },
+          "text": "Assert.True(elapsedMs \u003C maxMs)"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Sync.Tests.HelperTests.RunsWithinALimit",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.CallsTheHelperTwice",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 53,
+            "column": 25,
+            "endLine": 53,
+            "endColumn": 59
+          },
+          "text": "new CancellationTokenSource(limit)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.PassesALocalNamedLikeTheHelpersLocal",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 60,
+            "column": 25,
+            "endLine": 60,
+            "endColumn": 61
+          },
+          "text": "new CancellationTokenSource(timeout)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.UsesAParamsHelper",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 66,
+            "column": 25,
+            "endLine": 66,
+            "endColumn": 60
+          },
+          "text": "new CancellationTokenSource(limits)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.UsesANestedHelper"
+    },
+    {
+      "name": "Acme.Sync.Tests.HelperTests.AssertsElapsedInAHelper",
+      "timeouts": [
+        {
+          "source": "elapsedAssertion",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "subject": "sw.ElapsedMilliseconds",
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 80,
+            "endColumn": 39
+          },
+          "text": "Assert.True(elapsedMs \u003C maxMs)"
+        }
+      ]
+    }
+  ]
+}
