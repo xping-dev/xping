@@ -14,9 +14,9 @@ namespace Xping.Analyzers.CSharp.Skips;
 /// <summary>
 /// Reads a test's skip from syntax (Spec 015 §3–§8): the table's attributes and named arguments on
 /// the test and its declaring class, and its skip calls and <c>throw</c>s in the body, each with its
-/// reason (§6), whether it is conditional (§7) and its span (§11); then picks one (§8).
+/// reason (§6), whether it is conditional (§7) and its span (§11), and those of the same-file
+/// helpers Spec 013 followed (§9); then picks one (§8).
 /// </summary>
-/// <remarks>TODO(spec): Spec 015 §9 — skips in same-file helpers the test calls (phase 3).</remarks>
 internal sealed class SkipExtractor
 {
     // §4.2: a namedArgument row's "test" stands for every test attribute of its framework.
@@ -43,11 +43,13 @@ internal sealed class SkipExtractor
     /// <summary>Extracts one test's skip.</summary>
     /// <param name="test">The test method, from the extractor's tree.</param>
     /// <param name="framework">The test's framework (Spec 012 §4.3).</param>
+    /// <param name="assertions">The test's assertions as Spec 013 read them from the same tree: the helpers it followed (§9).</param>
     /// <returns>The skip, if any, and the IDs of the rows matched.</returns>
-    public ExtractedSkip Extract(MethodDeclarationSyntax test, string framework)
+    public ExtractedSkip Extract(MethodDeclarationSyntax test, string framework, ExtractedAssertions assertions)
     {
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(framework);
+        ArgumentNullException.ThrowIfNull(assertions);
 
         List<Candidate> candidates = [];
         SortedSet<string> used = new(StringComparer.Ordinal);
@@ -67,7 +69,17 @@ internal sealed class SkipExtractor
             Attribute(attribute, SkipTarget.Method, framework, false, candidates, used);
 
         if (((SyntaxNode?)test.Body ?? test.ExpressionBody) is { } body)
-            Body(test, body, framework, candidates, used);
+        {
+            FoldScope scope = new(new LocalScope(test));
+            Body(new Site(body, scope, null), framework, candidates, used);
+
+            // §9: a followed helper's skips once per call site, its arguments folded in the test.
+            foreach (FollowedHelper helper in assertions.FollowedHelpers)
+            {
+                if (helper.Scope.Body is { } helperBody)
+                    Body(new Site(helperBody, new FoldScope(helper, scope), new CallSite(helper.CallSite, body, Unobserved(helper))), framework, candidates, used);
+            }
+        }
 
         // §8.1: whole-test before cases, unconditional before conditional, then source order.
         Candidate? picked = candidates
@@ -162,21 +174,20 @@ internal sealed class SkipExtractor
         || (row.Attributes.Contains(TestAttributesName) && TestAttributes.FrameworksOf(attribute).Any(f => f.Name == framework));
 
     // §3: skip calls and throws anywhere in the body, lambdas and local functions included.
-    private void Body(MethodDeclarationSyntax test, SyntaxNode body, string framework, List<Candidate> candidates, SortedSet<string> used)
+    private void Body(Site site, string framework, List<Candidate> candidates, SortedSet<string> used)
     {
-        FoldScope scope = new(new LocalScope(test));
-        foreach (SyntaxNode node in body.DescendantNodesAndSelf())
+        foreach (SyntaxNode node in site.Body.DescendantNodesAndSelf())
         {
             switch (node)
             {
                 case ThrowStatementSyntax { Expression: { } thrown } statement:
-                    Throw(statement, thrown, TextSpan.FromBounds(statement.ThrowKeyword.SpanStart, thrown.Span.End), body, scope, framework, candidates, used);
+                    Throw(statement, thrown, TextSpan.FromBounds(statement.ThrowKeyword.SpanStart, thrown.Span.End), site, framework, candidates, used);
                     break;
                 case ThrowExpressionSyntax expression:
-                    Throw(expression, expression.Expression, expression.Span, body, scope, framework, candidates, used);
+                    Throw(expression, expression.Expression, expression.Span, site, framework, candidates, used);
                     break;
                 case InvocationExpressionSyntax call when !IsThrown(call) && StaticMember(call.Expression) is { } member:
-                    Match(_patterns.Of(SkipKind.StaticCall, member), call, Arguments(call.ArgumentList.Arguments), call.Span, body, scope, framework, candidates, used);
+                    Match(_patterns.Of(SkipKind.StaticCall, member), call, Arguments(call.ArgumentList.Arguments), call.Span, site, framework, candidates, used);
                     break;
             }
         }
@@ -186,8 +197,7 @@ internal sealed class SkipExtractor
         SyntaxNode node,
         ExpressionSyntax thrown,
         TextSpan span,
-        SyntaxNode body,
-        FoldScope scope,
+        Site site,
         string framework,
         List<Candidate> candidates,
         SortedSet<string> used)
@@ -203,7 +213,7 @@ internal sealed class SkipExtractor
         if (member is null)
             return;
 
-        Match(_patterns.Of(SkipKind.Throw, member), node, Arguments(arguments), span, body, scope, framework, candidates, used);
+        Match(_patterns.Of(SkipKind.Throw, member), node, Arguments(arguments), span, site, framework, candidates, used);
     }
 
     // §4.4: a call or throw matches at most one row; §7 decides where it sits.
@@ -212,8 +222,7 @@ internal sealed class SkipExtractor
         SyntaxNode node,
         List<(string? Name, ExpressionSyntax Expression)> arguments,
         TextSpan span,
-        SyntaxNode body,
-        FoldScope scope,
+        Site site,
         string framework,
         List<Candidate> candidates,
         SortedSet<string> used)
@@ -228,10 +237,14 @@ internal sealed class SkipExtractor
             for (int i = 0; i < bound.Count; i++)
             {
                 foreach (ExpressionSyntax value in bound[i])
-                    Apply(draft, row.ParameterList[i].Value, value, row.None, scope);
+                    Apply(draft, row.ParameterList[i].Value, value, row.None, site.Scope);
             }
 
-            switch (Reach(node, body, row.Throws!))
+            // §7 rule 4: a helper's skip is read where it is written and where the helper is called.
+            Reached reached = Reach(node, site.Body, row.Throws!);
+            if (site.Call is { } call)
+                reached = call.Unobserved ? Reached.Swallowed : Combine(reached, Reach(call.Node, call.Body, row.Throws!));
+            switch (reached)
             {
                 case Reached.Swallowed:
                     return;
@@ -240,7 +253,8 @@ internal sealed class SkipExtractor
                     break;
             }
 
-            Add(candidates, draft, row, row.Cases, node.SyntaxTree, span, node.SpanStart, node.SpanStart);
+            // §8.1: a helper's skip sorts at its call site's position.
+            Add(candidates, draft, row, row.Cases, node.SyntaxTree, span, site.Call?.Node.SpanStart ?? node.SpanStart, node.SpanStart);
             return;
         }
     }
@@ -284,7 +298,7 @@ internal sealed class SkipExtractor
             case SkipValue.SkipWhenFalse:
                 {
                     bool skipsOn = value == SkipValue.SkipWhenTrue;
-                    switch (SyntaxText.Strip(argument))
+                    switch (Substituted(argument, scope))
                     {
                         case LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.TrueLiteralExpression) || literal.IsKind(SyntaxKind.FalseLiteralExpression):
                             if (literal.IsKind(SyntaxKind.TrueLiteralExpression) != skipsOn)
@@ -299,11 +313,29 @@ internal sealed class SkipExtractor
                 }
 
             case SkipValue.MakesConditional:
-                if (!SyntaxText.Strip(argument).IsKind(SyntaxKind.NullLiteralExpression))
+                if (!Substituted(argument, scope).IsKind(SyntaxKind.NullLiteralExpression))
                     draft.Conditional = true;
                 break;
         }
     }
+
+    // §7: a literal is read after helper substitution, so `SkipOn(true)` around `Skip.If(flag, …)`
+    // reads as `Skip.If(true, …)`. A parameter that can't be mapped stays as written.
+    private static ExpressionSyntax Substituted(ExpressionSyntax argument, FoldScope? scope)
+    {
+        ExpressionSyntax stripped = SyntaxText.Strip(argument);
+        return stripped is IdentifierNameSyntax name
+            && scope is not null
+            && scope.IsParameter(name.Identifier.ValueText, out ExpressionSyntax? substituted, out _)
+            && substituted is not null
+                ? SyntaxText.Strip(substituted)
+                : stripped;
+    }
+
+    private static Reached Combine(Reached first, Reached second) =>
+        first == Reached.Swallowed || second == Reached.Swallowed ? Reached.Swallowed
+        : first == Reached.Conditionally || second == Reached.Conditionally ? Reached.Conditionally
+        : Reached.Always;
 
     private static void Add(List<Candidate> candidates, Draft draft, SkipRow row, bool cases, SyntaxTree tree, TextSpan span, int position, int order)
     {
@@ -372,6 +404,46 @@ internal sealed class SkipExtractor
     private static bool CanCatch(CatchClauseSyntax clause, IReadOnlySet<string> throws) =>
         clause.Declaration is null
         || TimeValues.TypeNameOf(clause.Declaration.Type) is { } type && (type == "Exception" || throws.Contains(type));
+
+    // §7 rule 4: an async helper's exception goes into the Task it returns, never to its call
+    // site. So an `async void` helper, or an async call whose Task is dropped, can't skip the test.
+    private static bool Unobserved(FollowedHelper helper)
+    {
+        if (!helper.Method.Modifiers.Any(SyntaxKind.AsyncKeyword))
+            return false;
+        if (helper.Method.ReturnType is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword })
+            return true;
+
+        SyntaxNode call = helper.CallSite;
+        while (true)
+        {
+            if (call.Parent is ParenthesizedExpressionSyntax parenthesized)
+            {
+                call = parenthesized;
+            }
+            else if (call.Parent is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ConfigureAwait" } access
+                && access.Expression == call
+                && access.Parent is InvocationExpressionSyntax configured
+                && configured.Expression == access)
+            {
+                call = configured;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        // A `=>` body drops its value when the method returns `void` or is `async` (an `async`
+        // method's `=>` body isn't awaited; only a plain Task-returning one hands the Task back).
+        return call.Parent is ExpressionStatementSyntax
+            || (call.Parent is ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax test }
+                && (test.Modifiers.Any(SyntaxKind.AsyncKeyword)
+                    || test.ReturnType is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword }))
+            || (call.Parent is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "_" } } discard
+                && discard.Right == call
+                && discard.Parent is ExpressionStatementSyntax);
+    }
 
     // `throw T.M(…)` is a throw row's syntax, not a call row's.
     private static bool IsThrown(InvocationExpressionSyntax call)
@@ -454,6 +526,12 @@ internal sealed class SkipExtractor
 
     private static List<(string? Name, ExpressionSyntax Expression)> Arguments(SeparatedSyntaxList<ArgumentSyntax> arguments) =>
         [.. arguments.Select(a => (a.NameColon?.Name.Identifier.ValueText, a.Expression))];
+
+    // Where a skip call or throw is read: a method body, the scope its names fold in, and, for a
+    // followed helper, the call site in the test.
+    private sealed record Site(SyntaxNode Body, FoldScope Scope, CallSite? Call);
+
+    private sealed record CallSite(SyntaxNode Node, SyntaxNode Body, bool Unobserved);
 
     private enum Reached
     {

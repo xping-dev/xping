@@ -22,15 +22,20 @@ internal static class SkipHarness
         Assert.True(discovery.Parsed, "The source doesn't parse.");
 
         ClassResolver resolver = new(discovery.Classes, nearOnly: true);
-        Dictionary<SyntaxTree, SkipExtractor> extractors = [];
+        Dictionary<SyntaxTree, (AssertionExtractor Assertions, SkipExtractor Skips)> extractors = [];
         List<(string, ExtractedSkip)> tests = [];
         foreach (DiscoveredTest test in discovery.Tests)
         {
             SyntaxTree tree = test.Declaration.SyntaxTree;
-            if (!extractors.TryGetValue(tree, out SkipExtractor? extractor))
-                extractors[tree] = extractor = new SkipExtractor(new AssertionFile(tree, discovery.Classes, resolver), patterns ?? SkipPatterns.Default);
+            if (!extractors.TryGetValue(tree, out (AssertionExtractor Assertions, SkipExtractor Skips) pair))
+            {
+                AssertionFile file = new(tree, discovery.Classes, resolver);
+                extractors[tree] = pair = (new AssertionExtractor(file, AssertionTables.All), new SkipExtractor(file, patterns ?? SkipPatterns.Default));
+            }
 
-            tests.Add((test.DeclaringName, extractor.Extract(test.Declaration, test.Framework)));
+            // Spec 015 §9: the helpers Spec 013 followed are the ones whose skips are read.
+            ExtractedAssertions assertions = pair.Assertions.Extract(test.Declaration, test.Framework);
+            tests.Add((test.DeclaringName, pair.Skips.Extract(test.Declaration, test.Framework, assertions)));
         }
 
         return tests;

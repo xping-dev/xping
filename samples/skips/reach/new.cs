@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using NUnit.Framework;
 
 namespace Acme.Skips.Tests;
@@ -155,5 +156,120 @@ public class ReachTests
         catch (Exception e) when (e.Message.Length == 0)
         {
         }
+    }
+
+    // Spec 015 §9: a same-file helper's skip is the test's, with its span in the helper.
+    [Test]
+    public void ViaAHelperWithATopLevelSkip()
+    {
+        IgnoreSandbox("sandbox down");
+    }
+
+    [Test]
+    public void ViaAHelperWithASkipUnderAnIf()
+    {
+        IgnoreWhenDown();
+    }
+
+    [Test]
+    public void ViaAHelperCalledUnderAnIf()
+    {
+        if (!Sandbox.IsUp)
+            IgnoreSandbox("sandbox down");
+    }
+
+    // The catch at the call site swallows the helper's ignore: the test runs.
+    [Test]
+    public void ViaAHelperCalledInASwallowingTry()
+    {
+        try
+        {
+            IgnoreSandbox("never");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    [Test]
+    public async Task ViaAnAwaitedHelper()
+    {
+        await IgnoreSandboxAsync().ConfigureAwait(false);
+    }
+
+    // One level: the helper's own call to another helper is not followed.
+    [Test]
+    public void ViaANestedHelper()
+    {
+        IgnoreThroughAnotherHelper();
+    }
+
+    private static void IgnoreSandbox(string reason)
+    {
+        Assert.Ignore(reason);
+    }
+
+    private static void IgnoreWhenDown()
+    {
+        if (!Sandbox.IsUp)
+            Assert.Ignore("sandbox down");
+    }
+
+    private static async Task IgnoreSandboxAsync()
+    {
+        await Sandbox.ResetAsync();
+        Assert.Ignore("sandbox down");
+    }
+
+    private static void IgnoreThroughAnotherHelper()
+    {
+        IgnoreSandbox("sandbox down");
+    }
+
+    // The ignore goes into the Task nobody awaits: the test runs.
+    [Test]
+    public void ViaAnAsyncHelperNotAwaited()
+    {
+        IgnoreSandboxAsync();
+    }
+
+    // An async void helper's exception never reaches its caller: the test runs.
+    [Test]
+    public void ViaAnAsyncVoidHelper()
+    {
+        IgnoreSandboxInBackground();
+    }
+
+    private static async void IgnoreSandboxInBackground()
+    {
+        await Sandbox.ResetAsync();
+        Assert.Ignore("sandbox down");
+    }
+
+    // A void `=>` body drops the Task: the test runs.
+    [Test]
+    public void ViaAnAsyncHelperDroppedByAnArrow() => IgnoreSandboxAsync();
+
+    // An async `=>` body drops it too.
+    [Test]
+    public async Task ViaAnAsyncHelperDroppedByAnAsyncArrow() => IgnoreSandboxAsync();
+
+    // A Task-returning `=>` body hands the Task back to the runner.
+    [Test]
+    public Task ViaAnAsyncHelperReturnedByAnArrow() => IgnoreSandboxAsync();
+}
+
+public class XunitReachTests
+{
+    // The literal argument is substituted before `Skip.If` reads its condition.
+    [SkippableFact]
+    public void ViaAHelperWithALiteralCondition()
+    {
+        SkipOn(true);
+    }
+
+    private static void SkipOn(bool flag)
+    {
+        Skip.If(flag, "sandbox down");
     }
 }

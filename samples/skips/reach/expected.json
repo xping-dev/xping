@@ -47,6 +47,42 @@
     },
     {
       "name": "Acme.Skips.Tests.ReachTests.CaughtWithAFilter"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithATopLevelSkip"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithASkipUnderAnIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledUnderAnIf"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledInASwallowingTry"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAwaitedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition"
     }
   ],
   "new": [
@@ -56,9 +92,9 @@
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 12,
+          "line": 13,
           "column": 9,
-          "endLine": 12,
+          "endLine": 13,
           "endColumn": 38
         }
       }
@@ -69,9 +105,9 @@
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 22,
+          "line": 23,
           "column": 13,
-          "endLine": 22,
+          "endLine": 23,
           "endColumn": 42
         }
       }
@@ -82,9 +118,9 @@
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 43,
+          "line": 44,
           "column": 13,
-          "endLine": 43,
+          "endLine": 44,
           "endColumn": 42
         }
       }
@@ -95,9 +131,9 @@
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 52,
+          "line": 53,
           "column": 13,
-          "endLine": 52,
+          "endLine": 53,
           "endColumn": 42
         }
       }
@@ -109,9 +145,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 60,
+          "line": 61,
           "column": 13,
-          "endLine": 60,
+          "endLine": 61,
           "endColumn": 42
         }
       }
@@ -123,9 +159,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 69,
+          "line": 70,
           "column": 13,
-          "endLine": 69,
+          "endLine": 70,
           "endColumn": 42
         }
       }
@@ -137,9 +173,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 78,
+          "line": 79,
           "column": 17,
-          "endLine": 78,
+          "endLine": 79,
           "endColumn": 46
         }
       }
@@ -151,9 +187,9 @@
         "conditional": true,
         "reason": "a region is down",
         "span": {
-          "line": 87,
+          "line": 88,
           "column": 13,
-          "endLine": 87,
+          "endLine": 88,
           "endColumn": 51
         }
       }
@@ -165,9 +201,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 99,
+          "line": 100,
           "column": 13,
-          "endLine": 99,
+          "endLine": 100,
           "endColumn": 42
         }
       }
@@ -179,9 +215,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 106,
+          "line": 107,
           "column": 30,
-          "endLine": 106,
+          "endLine": 107,
           "endColumn": 59
         }
       }
@@ -193,9 +229,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 114,
+          "line": 115,
           "column": 25,
-          "endLine": 114,
+          "endLine": 115,
           "endColumn": 54
         }
       }
@@ -207,9 +243,9 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 120,
+          "line": 121,
           "column": 50,
-          "endLine": 120,
+          "endLine": 121,
           "endColumn": 91
         }
       }
@@ -221,9 +257,9 @@
         "conditional": true,
         "reason": "no sandbox url",
         "span": {
-          "line": 127,
+          "line": 128,
           "column": 58,
-          "endLine": 127,
+          "endLine": 128,
           "endColumn": 101
         }
       }
@@ -234,9 +270,9 @@
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 132,
+          "line": 133,
           "column": 39,
-          "endLine": 132,
+          "endLine": 133,
           "endColumn": 68
         }
       }
@@ -251,10 +287,108 @@
         "conditional": true,
         "reason": "sandbox down",
         "span": {
-          "line": 153,
+          "line": 154,
           "column": 13,
-          "endLine": 153,
+          "endLine": 154,
           "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithATopLevelSkip",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 209,
+          "column": 9,
+          "endLine": 209,
+          "endColumn": 30
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperWithASkipUnderAnIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 215,
+          "column": 13,
+          "endLine": 215,
+          "endColumn": 42
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledUnderAnIf",
+      "skip": {
+        "how": "runtime",
+        "conditional": true,
+        "reason": "sandbox down",
+        "span": {
+          "line": 209,
+          "column": 9,
+          "endLine": 209,
+          "endColumn": 30
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAHelperCalledInASwallowingTry"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAwaitedHelper",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 221,
+          "column": 9,
+          "endLine": 221,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaANestedHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperNotAwaited"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 221,
+          "column": 9,
+          "endLine": 221,
+          "endColumn": 38
+        }
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 273,
+          "column": 9,
+          "endLine": 273,
+          "endColumn": 38
         }
       }
     }
