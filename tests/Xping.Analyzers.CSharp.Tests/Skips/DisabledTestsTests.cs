@@ -141,6 +141,25 @@ public sealed class DisabledTestsTests
     }
 
     [Fact]
+    public void AMarkerOfACommentedTestDoesNotReachTheLiveTestAcrossADocComment()
+    {
+        // No blank line: the doc comment sits right under the commented test.
+        string source = Class(Commented("xping:fp 3f2b9c1e\n" + Test) + "\n" + """
+                    /// <summary>The live one.</summary>
+                    [Fact]
+                    public void Live()
+                    {
+                        Assert.True(true);
+                    }
+            """);
+
+        DiscoveredTest live = Assert.Single(CSharpTestDiscovery.Discover("Tests.cs", source, TestContext.Current.CancellationToken).Tests);
+
+        Assert.Null(live.Fingerprint);
+        Assert.Empty(live.Markers);
+    }
+
+    [Fact]
     public void AHalfCommentedTestIsNothing()
     {
         string half = string.Join('\n', Commented(Test).Split('\n')[..^1]);

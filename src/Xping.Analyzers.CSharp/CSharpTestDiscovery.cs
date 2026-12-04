@@ -93,7 +93,8 @@ public static class CSharpTestDiscovery
         // Spec 015 §10.2: a member parsed out of a comment run owns its lines, so the attached block
         // of a live test below it stops there.
         SourceText source = parsed.First.GetText(cancellationToken);
-        HashSet<int> above = [.. tests.Values.Select(t => source.Lines.GetLineFromPosition(t.Declaration.SpanStart).LineNumber - 1)];
+        // The attached-block walk passes over `///` lines too, so a run above a doc block counts.
+        HashSet<int> above = [.. tests.Values.Select(t => LineAboveDocs(source, source.Lines.GetLineFromPosition(t.Declaration.SpanStart).LineNumber - 1))];
         CommentScan comments = CommentFragments.Read(parsed, everyCommentRun ? _ => true : above.Contains, cancellationToken);
         bool Owned(SyntaxTrivia trivia) =>
             comments.OwnedLines.Contains(source.Lines.GetLineFromPosition(trivia.SpanStart).LineNumber);
@@ -115,6 +116,20 @@ public static class CSharpTestDiscovery
             Source = parsed,
             Commented = comments,
         };
+    }
+
+    // The first line at or above `line` that isn't a `///` doc line.
+    private static int LineAboveDocs(SourceText source, int line)
+    {
+        while (line >= 0 && IsDocLine(source.Lines[line].ToString()))
+            line--;
+        return line;
+    }
+
+    private static bool IsDocLine(string text)
+    {
+        string trimmed = text.TrimStart();
+        return trimmed.StartsWith("///", StringComparison.Ordinal) && !trimmed.StartsWith("////", StringComparison.Ordinal);
     }
 
     private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)
