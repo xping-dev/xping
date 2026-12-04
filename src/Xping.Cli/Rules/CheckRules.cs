@@ -3,6 +3,7 @@
 
 using Xping.Core.Rules;
 using Xping.Core.Rules.AssertionRemoved;
+using Xping.Core.Rules.TimeoutLoosened;
 
 namespace Xping.Cli.Rules;
 
@@ -15,10 +16,11 @@ internal static class CheckRules
 {
     /// <summary>
     /// Every rule, in ID order. Rules are stateless singletons.
-    /// TODO(spec): XP002–XP010, one line each as Specs 029–033, 085 and 086 land.
+    /// TODO(spec): XP003–XP010, one line each as Specs 030–033, 085 and 086 land.
     /// </summary>
     public static IReadOnlyList<IRule> All { get; } =
     [
         new AssertionRemovedRule(),
+        new TimeoutLoosenedRule(),
     ];
 }

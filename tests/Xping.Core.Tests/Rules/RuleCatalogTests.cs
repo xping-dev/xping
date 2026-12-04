@@ -57,7 +57,7 @@ public sealed class RuleCatalogTests
     // Spec 004 §3.3, row by row: inputs as "required · optional".
     [Theory]
     [InlineData("XP001", "assertion-removed", "Assertion removed or weakened", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "")]
-    [InlineData("XP002", "timeout-loosened", "Timeout loosened", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, results")]
+    [InlineData("XP002", "timeout-loosened", "Timeout loosened", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, results, changedFiles")]
     [InlineData("XP003", "test-skipped", "Test skipped, disabled or deleted", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "baselines, pullRequestText")]
     [InlineData("XP004", "sut-mocked", "Class under test mocked", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "")]
     [InlineData("XP005", "failure-triage", "Failing test triage", RuleCategory.Triage, PolicyLevel.Info, true, "results", "baselines, testChanges, changedFiles")]
