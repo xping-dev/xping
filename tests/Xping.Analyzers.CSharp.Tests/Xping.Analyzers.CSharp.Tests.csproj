@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <Compile Include="..\Xping.Session.Tests\Identity\IdentitySamples.cs" Link="Shared\IdentitySamples.cs" />
+    <!-- The fingerprint search fixtures are committed into a throwaway repo (Spec 033 §10.3). -->
+    <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

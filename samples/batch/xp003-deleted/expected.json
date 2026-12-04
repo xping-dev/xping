@@ -172,6 +172,124 @@
       ],
       "confidence": "medium",
       "ceiling": "info"
+    },
+    {
+      "id": "xf_18fc9244c0b4c1b1",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.CartTests.AddingAnItem",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.CartTests.AddingAnItem"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "merged",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_ed52c58f8dd9867b",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.DiscountTests.TwentyPercentCodeTakesAFifthOff",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.DiscountTests.TwentyPercentCodeTakesAFifthOff",
+        "previousName": "Acme.Cart.Tests.DiscountTests.TwentyPercentCode"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/DiscountTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "renamed",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d397a40d1cefabd7",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 8
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [],

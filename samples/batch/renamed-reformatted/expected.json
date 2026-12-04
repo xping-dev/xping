@@ -27,7 +27,88 @@
     "applied": "base",
     "signals": []
   },
-  "findings": [],
+  "findings": [
+    {
+      "id": "xf_8a938c9c2517c0e0",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.InvoiceNumberTests.Next_ReturnsTheFollowingNumber",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.InvoiceNumberTests.Next_ReturnsTheFollowingNumber",
+        "previousName": "Acme.Billing.Tests.InvoiceNumberTests.Next_AfterLast_Increments"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/InvoiceNumberTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "renamed",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f027f980051c0db8",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.InvoiceNumberTests.Format_PadsTheSequenceToSixDigits",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.InvoiceNumberTests.Format_PadsTheSequenceToSixDigits",
+        "previousName": "Acme.Billing.Tests.InvoiceNumberTests.Format_PadsToSixDigits"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/InvoiceNumberTests.cs",
+          "side": "head",
+          "span": {
+            "line": 22,
+            "column": 5,
+            "endLine": 31,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "renamed",
+            "line": 22
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
   "suppressed": [],
   "diagnostics": [
     {

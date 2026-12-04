@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_b7417fb13fc3ef6b",
+      "ruleId": "XP007",
+      "slug": "fingerprint-changed",
+      "title": "Fingerprint changed",
+      "category": "fingerprint",
+      "level": "warn",
+      "message": "Fingerprint changed from `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` to `c4a9e271-5f0d-4b83-8e6a-2d17b0f9c5a6`: the test's history stays under the old one.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:c4a9e271-5f0d-4b83-8e6a-2d17b0f9c5a6",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.CartTests.AddsItem",
+        "fingerprint": "c4a9e271-5f0d-4b83-8e6a-2d17b0f9c5a6"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/CartTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 16,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintChanged",
+          "source": "diff",
+          "data": {
+            "change": "changed",
+            "duplicateFix": false,
+            "newFingerprint": "c4a9e271-5f0d-4b83-8e6a-2d17b0f9c5a6",
+            "newLine": 8,
+            "oldFingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+            "oldLine": 7,
+            "others": 0
+          },
+          "text": "Fingerprint changed from `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` to `c4a9e271-5f0d-4b83-8e6a-2d17b0f9c5a6`."
+        },
+        {
+          "kind": "testPaired",
+          "source": "diff",
+          "data": {
+            "pairedBy": "name"
+          },
+          "text": "Same test name as before."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

@@ -354,6 +354,162 @@
       ],
       "confidence": "medium",
       "ceiling": "info"
+    },
+    {
+      "id": "xf_6a09374068a995d3",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f29c013cd2132df5",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 21
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_1ee3f387bad1df5f",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Fees.Tests.FeeCalculatorTests.Calculate_UsesTheStoredRate",
+        "origin": "facts",
+        "name": "Acme.Fees.Tests.FeeCalculatorTests.Calculate_UsesTheStoredRate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Fees.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2a20479d3105bedb",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Fees.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.Fees.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Fees.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 21
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [],

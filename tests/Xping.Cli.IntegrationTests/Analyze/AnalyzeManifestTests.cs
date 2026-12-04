@@ -126,7 +126,7 @@ public sealed class AnalyzeManifestTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Empty(error);
-        Assert.Equal("one pass 0 findings\ntwo pass 0 findings\n2 tuples: 2 pass, 0 warn, 0 block, 0 error, 0 skipped\n", output.ReplaceLineEndings("\n"));
+        Assert.Equal("one pass 1 findings\ntwo pass 1 findings\n2 tuples: 2 pass, 0 warn, 0 block, 0 error, 0 skipped\n", output.ReplaceLineEndings("\n"));
         CheckResult one = Result("one");
         Assert.Equal(CheckMode.Batch, one.Mode);
         Assert.Equal("origin/main", one.Inputs.Base!.Ref);
@@ -340,7 +340,7 @@ public sealed class AnalyzeManifestTests : IDisposable
         var (exitCode, output, _) = RunManifest(manifest, "--skip-existing");
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Equal("a skipped\nb pass 0 findings\n2 tuples: 1 pass, 0 warn, 0 block, 0 error, 1 skipped\n", output.ReplaceLineEndings("\n"));
+        Assert.Equal("a skipped\nb pass 1 findings\n2 tuples: 1 pass, 0 warn, 0 block, 0 error, 1 skipped\n", output.ReplaceLineEndings("\n"));
         Assert.Equal(written, File.GetLastWriteTimeUtc(Path.Combine(Output, "a.json")));
         Assert.True(File.Exists(Path.Combine(Output, "b.json")));
     }
@@ -359,8 +359,8 @@ public sealed class AnalyzeManifestTests : IDisposable
         var (exitCode, output, _) = RunManifest(manifest, "--skip-existing", "--facts", Facts);
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Contains("broken pass 0 findings", output, StringComparison.Ordinal);
-        Assert.Contains("plain pass 0 findings", output, StringComparison.Ordinal);
+        Assert.Contains("broken pass 1 findings", output, StringComparison.Ordinal);
+        Assert.Contains("plain pass 1 findings", output, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(Facts, "plain.facts.json")));
         Assert.True(File.Exists(Path.Combine(Facts, "plain.pairs.json")));
     }
@@ -375,7 +375,7 @@ public sealed class AnalyzeManifestTests : IDisposable
 
         var (_, output, _) = RunManifest(manifest, "--skip-existing");
 
-        Assert.Contains("a pass 0 findings", output, StringComparison.Ordinal);
+        Assert.Contains("a pass 1 findings", output, StringComparison.Ordinal);
         Assert.True(File.Exists(result));
     }
 
@@ -399,7 +399,7 @@ public sealed class AnalyzeManifestTests : IDisposable
         // The resume runs it again.
         Directory.Delete(Path.Combine(Output, "a.json"));
         var (_, resumed, _) = RunManifest(manifest, "--facts", Facts, "--skip-existing");
-        Assert.Contains("a pass 0 findings", resumed, StringComparison.Ordinal);
+        Assert.Contains("a pass 1 findings", resumed, StringComparison.Ordinal);
     }
 
     [Fact]

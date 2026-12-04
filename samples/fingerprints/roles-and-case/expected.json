@@ -1,0 +1,31 @@
+{
+  "values": [
+    "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+  ],
+  "commit": {
+    "filesParsed": 1,
+    "uses": {
+      "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b": [
+        {
+          "path": "tests/FooTests.CS",
+          "name": "Acme.Foo.Tests.FooTests.UpperCaseExtension",
+          "span": "7:5-9:41",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 1,
+    "uses": {
+      "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b": [
+        {
+          "path": "tests/FooTests.CS",
+          "name": "Acme.Foo.Tests.FooTests.UpperCaseExtension",
+          "span": "7:5-9:41",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

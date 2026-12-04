@@ -408,13 +408,16 @@ internal static partial class AnalyzeCommand
             {
                 Stages = [.. diff.Stages.Select(stage => stage.Name == "git" ? stage with { DurationMs = stage.DurationMs + (long)repoTime.TotalMilliseconds } : stage)],
             };
+            // Spec 033 §4.5: after matching, inside the analysis stage.
+            PreparedSearch fingerprints = FingerprintSearches.Create(diff, git, root, context.Analyzers.MarkerReaders, context.Time, cancellationToken);
+            diff = FingerprintSearches.WithPrefetchTime(diff, fingerprints);
             analyzed = diff;
 
             AuthorshipVerdict authorship = tuple.Agent
                 ? new AuthorshipVerdict(Authorship.Agent, [AgentFlag])
                 : AuthorshipVerdict.Unknown; // TODO(spec 050): git-only detection over the range's commits.
             Evaluation evaluation = CheckEvaluation.Evaluate(
-                diff, sides: null, results: null, baselines: null, fingerprints: null, authorship, context.Time, cancellationToken);
+                diff, sides: null, results: null, baselines: null, fingerprints.Search, authorship, context.Time, cancellationToken);
             stages.AddRange(evaluation.Stages);
 
             CheckInputs inputs = new()

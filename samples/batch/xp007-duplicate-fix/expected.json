@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_08a5e13ff9173c3e",
+      "ruleId": "XP007",
+      "slug": "fingerprint-changed",
+      "title": "Fingerprint changed",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "Fingerprint changed from `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` to `3d8f1a6c-7e2b-4c09-9f54-b6a0e3d7c128`, fixing a duplicate: `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` stays on `CartTests.AddsItem`.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:3d8f1a6c-7e2b-4c09-9f54-b6a0e3d7c128",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.CheckoutTests.AddsItem",
+        "fingerprint": "3d8f1a6c-7e2b-4c09-9f54-b6a0e3d7c128"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/CheckoutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/CheckoutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 16,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintChanged",
+          "source": "diff",
+          "data": {
+            "change": "changed",
+            "duplicateFix": true,
+            "newFingerprint": "3d8f1a6c-7e2b-4c09-9f54-b6a0e3d7c128",
+            "newLine": 8,
+            "oldFingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+            "oldLine": 8,
+            "others": 1
+          },
+          "text": "Fingerprint changed from `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` to `3d8f1a6c-7e2b-4c09-9f54-b6a0e3d7c128`."
+        },
+        {
+          "kind": "testPaired",
+          "source": "diff",
+          "data": {
+            "pairedBy": "name"
+          },
+          "text": "Same test name as before."
+        },
+        {
+          "kind": "fingerprintUse",
+          "source": "diff",
+          "data": {
+            "fingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+            "inDiff": false,
+            "line": 7,
+            "name": "Acme.Cart.Tests.CartTests.AddsItem",
+            "path": "tests/Acme.Cart.Tests/CartTests.cs"
+          },
+          "text": "`CartTests.AddsItem` in `tests/Acme.Cart.Tests/CartTests.cs` line 7 has the same fingerprint."
+        }
+      ],
+      "confidence": "high",
+      "ceiling": "info"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

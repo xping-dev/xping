@@ -54,7 +54,7 @@ public static class RuleCatalog
             "A test in the change carries a fingerprint that another test also carries, so their histories would mix.",
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.FingerprintChanged, "fingerprint-changed", RuleCategory.Fingerprint,
-            "Fingerprint changed", PolicyLevel.Warn, LevelLocked: false, [TestChanges, FingerprintSearch],
+            "Fingerprint changed", PolicyLevel.Warn, LevelLocked: false, [TestChanges, FingerprintSearch, ChangedFiles],
             "A test kept its identity, but its fingerprint changed or was removed, so its history would be lost.",
             InlineSuppressible: true, SuppressionTargetKind.Test),
         new(RuleIds.FingerprintMissing, "fingerprint-missing", RuleCategory.Fingerprint,

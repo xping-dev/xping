@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_b7c47d04e80983a3",
+      "ruleId": "XP006",
+      "slug": "fingerprint-duplicated",
+      "title": "Fingerprint duplicated",
+      "category": "fingerprint",
+      "level": "warn",
+      "message": "Fingerprint `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` is also on `CartTests.AddsItem`.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.CheckoutTests.AddsItem",
+        "fingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/CheckoutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 16,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintDuplicated",
+          "source": "diff",
+          "data": {
+            "fingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+            "kept": false,
+            "others": 1
+          },
+          "text": "Fingerprint `6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14` is also on 1 other test."
+        },
+        {
+          "kind": "fingerprintUse",
+          "source": "diff",
+          "data": {
+            "fingerprint": "6b1f0c3e-2a4d-4e8b-9c71-5d3a8f2e0b14",
+            "inDiff": false,
+            "line": 7,
+            "name": "Acme.Cart.Tests.CartTests.AddsItem",
+            "path": "tests/Acme.Cart.Tests/CartTests.cs"
+          },
+          "text": "`CartTests.AddsItem` in `tests/Acme.Cart.Tests/CartTests.cs` line 7 has the same fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

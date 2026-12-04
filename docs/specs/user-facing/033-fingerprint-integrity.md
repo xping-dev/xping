@@ -1,6 +1,6 @@
 ---
 spec: "033"
-status: ready
+status: done
 depends_on: ["002", "003", "004", "011", "012", "017", "018", "027", "028"]
 ---
 
@@ -127,8 +127,8 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
 
 One lookup for a set of values:
 
-1. **Grep.** `git grep -F -l -z -I --no-color --no-recurse-submodules -e <v1> -e <v2> … <sha> -- <pathspecs>` through `GitRunner` (Spec 011 §9). Working tree: no `<sha>`, plus `--untracked`. `<pathspecs>` are `:(glob,icase)**/*.<ext>` for every extension `FileClassifier.LanguageOf` (Spec 011 §6.1) maps to a language with a reader, so git reads only those files. `icase` because `LanguageOf` ignores case (`Foo.CS` is C#). Exit 1 means no match, not an error. Each value goes after its own `-e`, so a value starting with `-` is a pattern. Values are split over several calls so no call's arguments pass 24 000 characters (Windows' limit is 32 767).
-2. **Read.** Matched paths (commit: the `<sha>:` prefix dropped) are read in one `git cat-file --batch` process (`<sha>:<path>` per line; a path holding a newline is skipped), or from disk for the working tree. As Spec 012 §9.2: a file over 1 MiB, binary or missing is skipped. Decoded as Spec 011 §7.4 (BOM, UTF-8, CRLF → LF).
+1. **Grep.** `git grep -F -l -z -I --no-color --no-recurse-submodules -e <v1> -e <v2> … <sha> -- <pathspecs>` through `GitRunner` (Spec 011 §9). Working tree: no `<sha>`, plus `--untracked`. `<pathspecs>` are `:(glob,icase)**/*.<ext>` for every extension `FileClassifier.LanguageOf` (Spec 011 §6.1) maps to a language with a reader, so git reads only those files. `icase` because `LanguageOf` ignores case (`Foo.CS` is C#). Exit 1 means no match, not an error. Each value goes after its own `-e`, so a value starting with `-` is a pattern. Values are split over several calls so no call's arguments pass 24 000 characters (Windows' limit is 32 767). A value is grepped as it is, with no escaped forms: a native marker counts only as a literal without escapes (Spec 012 §6.1), and a comment marker is plain text, so a file holding the value holds it verbatim.
+2. **Read.** Matched paths (commit: the `<sha>:` prefix dropped) are sized in one `git cat-file --batch-check` process (`<sha>:<path>` per line; a path holding a newline is skipped), then the blobs of at most 1 MiB are read in one `git cat-file --batch` process (by object id), so a larger file is never loaded; for the working tree, from disk after a size check. As Spec 012 §9.2: a file over 1 MiB, binary or missing is skipped. Decoded as Spec 011 §7.4 (BOM, UTF-8, CRLF → LF).
 3. **Classify and parse.** Each matched path is classified with the command's `ClassificationOptions` (Spec 011 §6, as the identity scan does, Spec 012 §9.2); only role `Test` is kept, so a source file the classifier doesn't call a test (production code, a `*.verified.cs` snapshot) never counts. A kept file goes to the reader for its language. A file is parsed once per search, whatever value matched it.
 4. **Index.** For every requested value, its uses (§4.3) in all parsed files, sorted as §4.1 says.
 
@@ -136,7 +136,7 @@ One lookup for a set of values:
 - The cost grows with the values and the files that hold them, not the repo (Q12); the 5 000-file bound caps it. Files that hold no value are never read or parsed.
 - **Errors.** Any exception in `Prefetch` but cancellation (a git failure or timeout, Spec 011 §9; an IO error reading a working-tree file; a reader bug) is kept, not thrown: every later `Find` for those values throws it. So it surfaces as an XPD030 failure of XP006 or XP007 (Spec 018 §3), not as a failed check. Cancellation propagates.
 - **Common values.** Spec 002 §6.1 allows any value, so a hand-written `Test` would match nearly every file. When one lookup matches more than 1 000 files, it is split into one grep per value. A value that alone matches more than 1 000 files is **too common**: `Find` for it throws `FingerprintTooCommonException`. One search parses at most 5 000 files in all; a value whose files would pass that is too common too. A GUID never comes near either bound.
-- **Too common in the rules.** The rules catch `FingerprintTooCommonException` per value, so one test can't switch them off. XP006 skips that test (it can't tell). XP007 treats the old value as having no established use: the change gates, and a team that wants a slug fingerprint changed picks a unique one.
+- **Too common in the rules.** The rules catch `FingerprintTooCommonException` per value, so one test can't switch them off. XP006 skips that test (it can't tell). XP007 treats the old value as having no uses at all (`others` 0, none cited, not even the ones in the diff): the change gates, and a team that wants a slug fingerprint changed picks a unique one.
 - Deterministic for one commit or working tree. Rules call it from the engine's one thread (Spec 018 §9), so it needs no locking.
 
 ### 4.5 Prefetch
@@ -280,7 +280,7 @@ Built in code with Spec 028's facts builder (`fingerprint` added) and hand-made 
 
 ### 10.3 Search fixtures (`samples/fingerprints/`)
 
-One folder per case with the repo's files and `expected.json` (value → uses; files parsed). The test commits the folder into a `TempGitRepo` (Spec 011) and runs both `ForCommit` and `ForWorkingTree`:
+One folder per case with the repo's files and `expected.json` (value → uses; files parsed). The test commits the folder into a `TempGitRepo` (Spec 011) and runs both `ForCommit` and `ForWorkingTree`. It lives in `Xping.Analyzers.CSharp.Tests` (`FingerprintSearchFixtureTests`), since it needs the real C# reader, which `Xping.Core.Tests` can't reference. `expected.json` holds the inputs too: `values` (prefetched together, then each looked up), `untracked` (paths written after the commit), `generated` (bulk, binary and over-1 MiB files the test writes, so they aren't committed here), then `commit` and `workingTree` (`filesParsed`, uses per value or `tooCommon`). A file named `gitignore` becomes the repo's `.gitignore`: a real one would apply to this repository.
 
 | Folder | Shows |
 |---|---|
@@ -318,7 +318,8 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 - Finding: `MessagesMatchTheExamples` (every §8.3 row) / `TwoCopiesGetTwoIds` / `FingerprintsAreQuoted` (a hand-written value with backticks and control characters) / `TheScoreIsRoundedDown`
 - Prefetch: `FingerprintValuesCoverEveryValueTheRulesAsk` (fake search fails on any other value, over every §10 case)
 - Harness (Spec 004 §8): `AssertWellFormed`, `AssertDeterministic`, `AssertHistoryInvariant` over every §10.1–§10.2 case.
-- Search (`Xping.Core.Tests/Changes`, phase 2): `EveryFingerprintFixtureMatchesItsExpectedFile` (§10.3, both modes) / `EveryFingerprintFolderTheSpecListsExists` / `AnUpperCaseExtensionIsSearched` / `AFileThatIsNotATestIsNoUse` / `ACommonValueFailsOnlyItself` / `AReaderOrIoErrorFailsOnlyFind` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
+- Search fixtures (`Xping.Analyzers.CSharp.Tests`, phase 2, §10.3): `EveryFingerprintFixtureMatchesItsExpectedFile` (both modes) / `EveryFingerprintFolderTheSpecListsExists`
+- Search (`Xping.Core.Tests/Changes`, phase 2, with a line-based fake reader): `AnUpperCaseExtensionIsSearched` / `AFileThatIsNotATestIsNoUse` / `ACommonValueFailsOnlyItself` / `AReaderOrIoErrorFailsOnlyFind` / `AValueStartingWithADashIsAPattern` / `ManyValuesSplitIntoSeveralCalls` / `AFileIsParsedOnceForManyValues` / `AGitFailureFailsOnlyFind` / `NoMatchIsAnEmptyList`
 - Reader (`Xping.Analyzers.CSharp.Tests`, phase 2): `TheReaderListsEveryRawMarkerValue` (Spec 012's `marker-conflicts`) / `TheReaderMatchesTheFactsNameAndSpan`
 - `Xping.Cli.Tests`: the existing `TheRuleListMatchesTheCatalog` covers the new entries.
 
@@ -333,9 +334,11 @@ Adding XP008 to `CheckRules` adds `info` findings to other batch goldens that to
 | `Xping.Core/Rules/Fingerprints/` | New: `FingerprintDuplicatedRule`, `FingerprintChangedRule`, `FingerprintMissingRule`; internal `FingerprintUses` (§5.1, §6.2: search plus in-diff uses, minus self), `FingerprintText` (§8); public `FingerprintValues` (§4.5). |
 | `Xping.Analyzers.CSharp` | New: `CSharpFingerprintMarkerReader` (§4.2). |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds XP008 (phase 1), XP006 and XP007 (phase 2). |
-| `Xping.Cli/Analysis` | `DiffAnalysis` (Spec 027 §9) gains `Classification` (the `ClassificationOptions` it loaded the change set with). `FingerprintSearches.Create(diff, git, readers, ct)` reads it, the head commit and the `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`. It returns the search and the prefetch time; the caller adds the time to the `analysis` entry of `DiffAnalysis.Stages` before passing them on (Spec 027 §5.4). `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`. |
+| `Xping.Cli/Analysis` | `DiffAnalysis` (Spec 027 §9) gains `Classification` (the `ClassificationOptions` it loaded the change set with). `FingerprintSearches.Create(diff, git, repoRoot, readers, time, ct)` reads it, the head commit and the `TestChanges`: `ForCommit` on the head commit or `ForWorkingTree` for `WorkingTree` mode, then `Prefetch`. It returns the search and the prefetch time (`PreparedSearch`); the caller adds the time to the `analysis` entry of `DiffAnalysis.Stages` (`FingerprintSearches.WithPrefetchTime`) before passing them on (Spec 027 §5.4). The readers are `CheckAnalyzers.MarkerReaders`, carried on `AnalyzerSet.MarkerReaders`. `check` (Spec 038) and `analyze` (Spec 027) pass it to `CheckEvaluation`; `analyze` does from phase 2, `check` when Spec 038 runs the diff pipeline. |
+| `Xping.Core/Changes/FileClassifier.cs` | `ExtensionsOf(language)`: the extensions `LanguageOf` maps to a language, for the search's pathspecs (§4.4). |
+| `Xping.Analyzers.CSharp/CSharpTestAnalyzer.cs` | The facts' span computation is shared as `DeclarationSpan`, so the reader's spans are the facts' (§4.2). |
 | `tests/Xping.Core.Tests/Rules/Fingerprints/`, `…/Changes/` | §11, with `InMemoryFingerprintSearch`. |
-| `samples/fingerprints/`, `samples/batch/`, `samples/README.md` | §10.3 (phase 2), §10.4 (phase 3). |
+| `samples/fingerprints/`, `samples/batch/`, `samples/README.md` | §10.3 (phase 2), §10.4 (phase 3). `.gitattributes` keeps `samples/fingerprints/` at LF, so spans don't move. |
 | `docs/reference/` | Nothing here: rule pages are generated by Spec 046 from the catalog and the rule's guide (`Xping.Core/Rules/Guides`), written from this spec. A PR that changes the rule's behaviour updates its guide and regenerates. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
