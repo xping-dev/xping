@@ -16,6 +16,7 @@
 # every OS), so they must not be converted to CRLF on checkout.
 ###############################################################################
 samples/sessions/**/*.json text eol=lf
+samples/sessions/**/*.gz binary
 
 # Static facts fixtures are compared byte for byte too, and their spans point into the sources.
 samples/facts/** text eol=lf
