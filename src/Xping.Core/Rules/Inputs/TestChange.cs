@@ -6,52 +6,77 @@ using Xping.Core.Findings;
 
 namespace Xping.Core.Rules.Inputs;
 
-/// <summary>How a test changed between base and head (Spec 004 §7.1, owner Spec 017).</summary>
+/// <summary>How a test changed between base and head (Spec 004 §7.1, owner Spec 017 §6).</summary>
 public enum TestChangeKind
 {
-    /// <summary>Same body on both sides.</summary>
+    /// <summary>
+    /// Paired in the same file with the same name, and the facts are equal once every span and text
+    /// is ignored: reformatted or moved down, nothing a rule could see.
+    /// </summary>
     Unchanged,
 
-    /// <summary>Same declaration, body changed.</summary>
+    /// <summary>
+    /// Paired in the same file with the same name, facts not equal: the body changed, or the same
+    /// body gained a skip, a timeout or a new fingerprint.
+    /// </summary>
     Modified,
 
-    /// <summary>Same file, another name.</summary>
+    /// <summary>Paired in the same file with another name.</summary>
     Renamed,
 
-    /// <summary>Another file.</summary>
+    /// <summary>Paired across files, whatever the name.</summary>
     Moved,
 
-    /// <summary>One old test became several; one change per pair.</summary>
+    /// <summary>One old test became several (Spec 017 §5.1); one change per piece, all share the old version.</summary>
     Split,
 
-    /// <summary>Several old tests became one; one change per pair.</summary>
+    /// <summary>Several old tests became one (Spec 017 §5.2); one change per piece, all share the new version.</summary>
     Merged,
 
-    /// <summary>Only on head.</summary>
+    /// <summary>Only on head: no pair and not in a split or merge.</summary>
     Added,
 
-    /// <summary>Only on base.</summary>
+    /// <summary>Only on base: no pair and not in a split or merge.</summary>
     Deleted,
 }
 
-/// <summary>
-/// One paired test of the change set (Spec 004 §7.1). Until Spec 017 ships, tests build these by
-/// hand from Spec 003 facts.
-/// </summary>
+/// <summary>How the matcher found a pair (Spec 017 §9).</summary>
+public enum TestPairing
+{
+    /// <summary>The same fingerprint, one test on each side (§4.1).</summary>
+    Fingerprint,
+
+    /// <summary>The same name, or the same member name in one file with the body score (§4.2).</summary>
+    Name,
+
+    /// <summary>The body's Dice score with a lead over the runner-up (§4.3).</summary>
+    Body,
+
+    /// <summary>A split part or merge source, by containment (§5).</summary>
+    Containment,
+}
+
+/// <summary>One test change of the change set (Spec 004 §7.1, reshaped by Spec 017 §9).</summary>
 public sealed record TestChange
 {
     /// <summary>Creates a test change.</summary>
     /// <param name="kind">How the test changed.</param>
     /// <param name="old">The base version; null for an added test.</param>
     /// <param name="new">The head version; null for a deleted test.</param>
-    /// <param name="similarity">The body similarity, when paired by it.</param>
-    /// <param name="classUnderTestChanged">Spec 018's flag (Q17); null when unknown.</param>
+    /// <param name="pairedBy">How the pair was found; null exactly for added and deleted.</param>
+    /// <param name="score">The Dice or containment score; present exactly for body and containment pairs.</param>
+    /// <param name="ambiguousWith">
+    /// For an added or deleted test, the other side's tests it was ambiguous with; empty otherwise.
+    /// </param>
+    /// <param name="isPrimary">False only for the non-primary pieces of a split.</param>
     public TestChange(
         TestChangeKind kind,
         TestVersion? old,
         TestVersion? @new,
-        double? similarity = null,
-        bool? classUnderTestChanged = null)
+        TestPairing? pairedBy = null,
+        double? score = null,
+        IReadOnlyList<TestVersion>? ambiguousWith = null,
+        bool isPrimary = true)
     {
         if (!Enum.IsDefined(kind))
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown test change kind.");
@@ -64,11 +89,38 @@ public sealed record TestChange
         if (@new is not null && @new.Side != LocationSide.Head)
             throw new ArgumentException("The new version is on head.", nameof(@new));
 
+        bool unpaired = kind is TestChangeKind.Added or TestChangeKind.Deleted;
+        if ((pairedBy is null) != unpaired)
+            throw new ArgumentException("Exactly an added or deleted test has no pairing.", nameof(pairedBy));
+        if (pairedBy is { } how && !Enum.IsDefined(how))
+            throw new ArgumentOutOfRangeException(nameof(pairedBy), pairedBy, "Unknown pairing.");
+
+        bool scored = pairedBy is TestPairing.Body or TestPairing.Containment;
+        if ((score is null) == scored)
+            throw new ArgumentException("A score goes with exactly a body or containment pair.", nameof(score));
+        if (score is { } value && !(value > 0 && value <= 1))
+            throw new ArgumentOutOfRangeException(nameof(score), score, "A score lies in (0, 1].");
+
+        IReadOnlyList<TestVersion> ambiguous = ambiguousWith ?? [];
+        LocationSide? otherSide = kind switch
+        {
+            TestChangeKind.Added => LocationSide.Base,
+            TestChangeKind.Deleted => LocationSide.Head,
+            _ => null,
+        };
+        if (ambiguous.Any(v => v is null || v.Side != otherSide))
+            throw new ArgumentException("Only an added or deleted test is ambiguous, with tests on the other side.", nameof(ambiguousWith));
+
+        if (!isPrimary && kind != TestChangeKind.Split)
+            throw new ArgumentException("Only a piece of a split can be non-primary.", nameof(isPrimary));
+
         Kind = kind;
         Old = old;
         New = @new;
-        Similarity = similarity;
-        ClassUnderTestChanged = classUnderTestChanged;
+        PairedBy = pairedBy;
+        Score = score;
+        AmbiguousWith = ambiguous;
+        IsPrimary = isPrimary;
     }
 
     /// <summary>How the test changed.</summary>
@@ -80,11 +132,29 @@ public sealed record TestChange
     /// <summary>The head version; null for a deleted test.</summary>
     public TestVersion? New { get; }
 
-    /// <summary>The body similarity, when paired by it.</summary>
-    public double? Similarity { get; }
+    /// <summary>
+    /// How the matcher found the pair (Spec 017 §9): for a split's successor or a merge's
+    /// predecessor, what §4 found; null exactly for added and deleted.
+    /// </summary>
+    public TestPairing? PairedBy { get; }
 
-    /// <summary>Whether production code of the class under test changed (Q17); null when unknown.</summary>
-    public bool? ClassUnderTestChanged { get; }
+    /// <summary>
+    /// The Dice score for a body pair; <c>cont(n in o)</c> for a split part, <c>cont(o in n)</c>
+    /// for a merge source. Null for every other pairing.
+    /// </summary>
+    public double? Score { get; }
+
+    /// <summary>
+    /// For an added or deleted test, the tests on the other side it was ambiguous with (§4.3), in
+    /// path then span order. Empty for every other kind.
+    /// </summary>
+    public IReadOnlyList<TestVersion> AmbiguousWith { get; }
+
+    /// <summary>
+    /// True for every change but the non-primary pieces of a split. A rule that judges a group puts
+    /// its finding on the primary change (Spec 017 §9).
+    /// </summary>
+    public bool IsPrimary { get; }
 
     /// <summary>
     /// The version a finding is about (§4.1): the new one, or the old one for a deleted test.

@@ -45,7 +45,7 @@ internal static class RuleSamples
     public static TestChange Deleted(FileFacts file, TestFacts test) => new(TestChangeKind.Deleted, Base(file, test), null);
 
     public static TestChange Paired(TestChangeKind kind, FileFacts file, TestFacts old, TestFacts @new) =>
-        new(kind, Base(file, old), Head(file, @new));
+        new(kind, Base(file, old), Head(file, @new), TestPairing.Name);
 
     public static RuleDescriptor Descriptor(string id, params RuleInputRequirement[] inputs) =>
         new(id, "test-rule", RuleCategory.Weakening, "Test rule", PolicyLevel.Warn, LevelLocked: false, inputs);
