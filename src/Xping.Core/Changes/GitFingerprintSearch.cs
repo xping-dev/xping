@@ -332,22 +332,25 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         return paths;
     }
 
+    // A path counts as read only once it is parsed or deliberately skipped: after a failure, a later
+    // lookup that matches it reads it again (and fails too) instead of finding it missing from _parsed.
     private void Read(List<string> paths, CancellationToken cancellationToken)
     {
-        _read.UnionWith(paths);
         Dictionary<string, byte[]> contents = _commitSha is null ? ReadWorkingTree(paths) : ReadCommit(_commitSha, paths, cancellationToken);
         foreach (string path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             // Spec 012 §9.2: over 1 MiB, binary or missing is skipped.
-            if (!contents.TryGetValue(path, out byte[]? bytes) || bytes.LongLength > GitChangeSource.MaxBlobSize)
-                continue;
-            if (SourceDecoder.Decode(bytes).Text is not { } text)
-                continue;
+            if (contents.TryGetValue(path, out byte[]? bytes)
+                && bytes.LongLength <= GitChangeSource.MaxBlobSize
+                && SourceDecoder.Decode(bytes).Text is { } text)
+            {
+                IFingerprintMarkerReader reader = _readers[FileClassifier.LanguageOf(path)];
+                _parsed[path] = reader.Read(new SourceFile(path, text), cancellationToken);
+            }
 
-            IFingerprintMarkerReader reader = _readers[FileClassifier.LanguageOf(path)];
-            _parsed[path] = reader.Read(new SourceFile(path, text), cancellationToken);
+            _read.Add(path);
         }
     }
 

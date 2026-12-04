@@ -179,6 +179,22 @@ public sealed class GitFingerprintSearchTests
     }
 
     [Fact]
+    public void AFileAFailedReadLeftUnparsedIsReadAgainForAnotherValue()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        repo.Commit("first", ("tests/CartTests.cs", "test AddsItem fp-1\ntest Removes fp-3\n"));
+        GitFingerprintSearch search = WorkingTree(repo, new LineReader());
+
+        search.BeforeFileRead = _ => throw new IOException("The read failed.");
+        search.Prefetch(["fp-1"], Token);
+        search.BeforeFileRead = null;
+
+        Assert.Throws<IOException>(() => search.Find("fp-1", Token));
+        Assert.Equal(["Removes"], search.Find("fp-3", Token).Select(u => u.TestName));
+        Assert.Equal(1, search.FilesParsed);
+    }
+
+    [Fact]
     public void ACommitBlobOverTheLimitIsSkipped()
     {
         using TempGitRepo repo = TempGitRepo.Init();
