@@ -142,6 +142,7 @@
                 "type": "CurrencyConverter",
                 "variable": "converter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 25,
@@ -326,6 +327,7 @@
                 "type": "PricePublisher",
                 "variable": "publisher",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 26,
                   "column": 25,
@@ -557,6 +559,7 @@
                 "type": "DiscountRater",
                 "variable": "rater",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 39,
                   "column": 21,
@@ -621,6 +624,94 @@
                 "$",
                 ">",
                 "0",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Catalog.Tests.ParameterTests.Convert_RoundsToCents",
+            "framework": "xunit",
+            "span": {
+              "line": 54,
+              "column": 5,
+              "endLine": 60,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal(precision)",
+                "level": "bounded",
+                "subject": {
+                  "root": "usd",
+                  "aspect": "value"
+                },
+                "parameters": [
+                  {
+                    "role": "precision",
+                    "value": 2
+                  }
+                ],
+                "expected": {
+                  "fingerprint": "10.83",
+                  "literal": true
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 59,
+                  "column": 9,
+                  "endLine": 59,
+                  "endColumn": 36
+                },
+                "text": "Assert.Equal(10.83, usd, 2)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "CurrencyConverter",
+                "variable": "_sut",
+                "via": "declared",
+                "actedOn": true,
+                "span": {
+                  "line": 47,
+                  "column": 40,
+                  "endLine": 47,
+                  "endColumn": 44
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "CurrencyConverter",
+              "confidence": "medium",
+              "from": [
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "c4fd939bda057277",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "_sut",
+                ".",
+                "ConvertToUsd",
+                "(",
+                "10.0",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "10.83",
+                ",",
+                "$",
+                ",",
+                "2",
                 ")",
                 ";"
               ]
@@ -697,6 +788,7 @@
                 "type": "TRule",
                 "variable": "rule",
                 "via": "factory",
+                "actedOn": true,
                 "span": {
                   "line": 17,
                   "column": 20,
@@ -788,6 +880,7 @@
                 "type": "VoucherRule",
                 "variable": "rule",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 34,
                   "column": 20,
@@ -890,6 +983,7 @@
                 "type": "PriceRuleRegistry",
                 "variable": "registry",
                 "via": "factory",
+                "actedOn": true,
                 "span": {
                   "line": 47,
                   "column": 24,
@@ -900,10 +994,11 @@
             ],
             "classUnderTest": {
               "type": "PriceRuleRegistry",
-              "confidence": "medium",
+              "confidence": "high",
               "from": [
                 "name",
-                "construction"
+                "construction",
+                "actingCall"
               ]
             },
             "body": {
@@ -963,6 +1058,9 @@
                 "subject": {
                   "root": "PriceRuleRegistry.Default.Rules",
                   "aspect": "count"
+                },
+                "valueOrigin": {
+                  "kind": "unknown"
                 },
                 "span": {
                   "line": 57,
@@ -1081,6 +1179,7 @@
                 "type": "PriceImporter",
                 "variable": "importer",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 24,
@@ -1256,6 +1355,7 @@
                 "type": "CatalogLoader",
                 "variable": "loader",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 33,
                   "column": 22,

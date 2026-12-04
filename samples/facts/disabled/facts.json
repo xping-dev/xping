@@ -41,6 +41,13 @@
                 "text": "Assert.Contains(\"Total: 51.43\", text)"
               }
             ],
+            "classUnderTest": {
+              "type": "Receipt",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
             "body": {
               "hash": "0a155e366491d4cb",
               "tokens": [
@@ -112,6 +119,13 @@
                 "text": "Assert.Contains(\"VAT: DE123456789\", text)"
               }
             ],
+            "classUnderTest": {
+              "type": "Receipt",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
             "body": {
               "hash": "df4767c8fa4d8189",
               "tokens": [
@@ -196,6 +210,13 @@
                 }
               }
             ],
+            "classUnderTest": {
+              "type": "Receipt",
+              "confidence": "low",
+              "from": [
+                "name"
+              ]
+            },
             "body": {
               "hash": "507941e3ccd71256",
               "tokens": [

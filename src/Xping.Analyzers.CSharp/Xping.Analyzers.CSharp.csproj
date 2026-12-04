@@ -19,6 +19,7 @@
     <EmbeddedResource Include="Assertions/*.json" LogicalName="Xping.Analyzers.CSharp.Assertions.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Timeouts/*.json" LogicalName="Xping.Analyzers.CSharp.Timeouts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Skips/*.json" LogicalName="Xping.Analyzers.CSharp.Skips.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Mocks/*.json" LogicalName="Xping.Analyzers.CSharp.Mocks.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

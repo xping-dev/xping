@@ -3,7 +3,7 @@
 
 namespace Xping.Core.Facts;
 
-/// <summary>A mock the test creates (Spec 003 §3.4).</summary>
+/// <summary>A mock the test creates or uses (Spec 003 §3.4, Spec 016 §5).</summary>
 public sealed record MockFact
 {
     /// <summary>The variable that holds it.</summary>
@@ -21,7 +21,7 @@ public sealed record MockFact
     /// <summary>The members it configures.</summary>
     public IReadOnlyList<MockSetup> Setups { get; init; } = [];
 
-    /// <summary>The creation.</summary>
+    /// <summary>The creation, or the declarator or parameter of a member or parameter without one (Spec 016 §10).</summary>
     public required Span Span { get; init; }
 
     /// <summary>The source, collapsed and cut (§2).</summary>
@@ -41,7 +41,7 @@ public sealed record MockSetup
     public required Span Span { get; init; }
 }
 
-/// <summary>An object the test constructs (§3.5).</summary>
+/// <summary>An object the test constructs or uses (§3.5, Spec 016 §7).</summary>
 public sealed record ConstructionFact
 {
     /// <summary>The constructed type, as <see cref="MockFact.Type"/> writes types.</summary>
@@ -52,6 +52,12 @@ public sealed record ConstructionFact
 
     /// <summary>How it is constructed.</summary>
     public required ConstructionVia Via { get; init; }
+
+    /// <summary>
+    /// Whether an acting call of the test runs on it (Spec 016 §9.3). Only analyzers that compute
+    /// acting calls write it; one only passed into another construction is a dependency.
+    /// </summary>
+    public bool ActedOn { get; init; }
 
     /// <summary>The construction.</summary>
     public required Span Span { get; init; }
@@ -65,6 +71,12 @@ public enum ConstructionVia
 
     /// <summary>A factory (<c>fixture.Create&lt;T&gt;()</c>).</summary>
     Factory,
+
+    /// <summary>
+    /// A local, parameter or member named like the system under test (<c>_sut</c>) with a declared
+    /// type (Spec 016 §7.3).
+    /// </summary>
+    Declared,
 }
 
 /// <summary>The weak guess at the class under test (Q10, §3.5).</summary>

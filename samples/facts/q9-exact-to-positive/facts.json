@@ -46,6 +46,7 @@
                 "type": "FeeCalculator",
                 "variable": "calculator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 26,
@@ -148,6 +149,7 @@
                 "type": "FeeCalculator",
                 "variable": "calculator",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 12,
                   "column": 26,

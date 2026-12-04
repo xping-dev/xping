@@ -1,6 +1,6 @@
 ---
 spec: "016"
-status: ready
+status: done
 depends_on: ["003", "009", "012", "013", "014"]
 ---
 
@@ -39,8 +39,8 @@ As Spec 003 §2, Spec 012 §2 and Spec 013 §2 (type name, normalized text). Als
 ## 3. Where facts are looked for
 
 - The test's body (Spec 012 §8.2), including lambdas, anonymous methods and local functions declared in it.
-- The bodies of same-file helpers the test calls, one level deep, with the call's arguments substituted (Spec 013 §12.1–§12.2): a setup in `ArrangeCalculator(calc, 42.50m)` is the test's setup on `calc`.
-- **Declarations** of the test's parameters and of the members of its class (and enclosing classes and same-file bases) that the test or a followed helper **uses** by name (§5.3, §7.3). Only the declaration is read (type, initializer): never a constructor, `[SetUp]`, `[TestInitialize]`, `IAsyncLifetime` method or fixture body. Reading a declared type is not data flow; following an assignment into another method is, and the breakdown keeps that out.
+- The bodies of same-file helpers the test calls, one level deep, with the call's arguments substituted (Spec 013 §12.1–§12.2): a setup in `ArrangeCalculator(calc, 42.50m)` is the test's setup on `calc`. A helper gives setups and partial marks (`m.CallBase = true;`) on the test's mocks only; its own creations, constructions and members are not listed (a helper that builds the class under test is the factory of §9.3, not a construction).
+- **Declarations** of the test's parameters and of the members of its class (and enclosing classes and same-file bases) that the test **uses** by name (§5.3, §7.3). Only the declaration is read (type, initializer): never a constructor, `[SetUp]`, `[TestInitialize]`, `IAsyncLifetime` method or fixture body. Reading a declared type is not data flow; following an assignment into another method is, and the breakdown keeps that out.
 - Under Spec 012 §3.2 (P4), facts come from the same tree as the test's other facts.
 - A side that is `notAnalyzed` has no tests, so none of these facts.
 
@@ -69,7 +69,9 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Mocks/mocks.json`), loaded 
       "target": { "lambda": 0 } },
     { "id": "moq:Returns", "library": "moq", "kind": "link", "member": "Returns", "returns": 0 },
     { "id": "moq:CallBase()", "library": "moq", "kind": "link", "member": "CallBase", "callsBase": true },
-    { "id": "autofixture:Create", "library": "autofixture", "kind": "factory", "member": "Create", "mocked": "typeArg" }
+    { "id": "autofixture:Create<Mock>", "library": "autofixture", "kind": "creation", "form": "call", "member": "Create",
+      "mocked": "typeArgInner", "type": "Mock", "makes": "moq", "handle": "wrapper" },
+    { "id": "autofixture:Create", "library": "autofixture", "kind": "factory", "form": "call", "member": "Create", "mocked": "typeArg" }
   ]
 }
 ```
@@ -81,16 +83,20 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Mocks/mocks.json`), loaded 
 | `id` | `<library>:<form as written>`. Unique. The coverage test (§12) counts rows by it. |
 | `library` | The library; its `when` gates every row of it (§4.3). |
 | `kind` | `creation` (makes a mock, §5.1), `partial` (marks a mock partial after creation, §5.1), `setup` (starts a setup, §6.1), `link` (a call chained after a setup, §6.3), `factory` (an AutoFixture construction, §7.2). |
-| `form` | `new` (`new T<…>(…)`), `static` (`T.M<…>(…)`), `wrapperCall` (`w.M(…)` on a Moq or FakeItEasy wrapper), `handleCall` (`h.M(…)` on a mock's handle, `M` an extension), `receiverCall` (`<call on a handle>.M(…)`: NSubstitute's `sub.Calculate(x).Returns(…)`), `option` (a call inside a creation's options lambda), `assignment` (`w.P = value;` or `P = value` in an object initializer). |
-| `type`, `member` | The type name of a `new`, or the member as written (`Mock.Of`, `Setup`, `Returns`). |
-| `mocked` | Where the mocked type (for a `factory`, the constructed type) comes from: `typeArg` (the first type argument: `Mock<T>`, `Fake<T>`, `Create<T>`), `typeArgInner` (`Freeze<Mock<T>>`: the inner argument). |
+| `form` | `new` (`new T<…>(…)`, or a target-typed `new(…)` whose declaration writes `T<…>`), `static` (`T.M<…>(…)`; also a `setup` form, `A.CallTo(…)`, which needs no type argument), `call` (`x.M<…>(…)` on any receiver: AutoFixture's creations and factories), `wrapperCall` (`w.M(…)` on a Moq or FakeItEasy wrapper), `handleCall` (`h.M(…)` on a mock's handle, `M` an extension), `receiverCall` (`<call on a handle>.M(…)`: NSubstitute's `sub.Calculate(x).Returns(…)`), `option` (a call inside a creation's options lambda: a `partial` row of the creation's library), `assignment` (`w.P = true;` on a wrapper: a `partial` row). A `link` has no form: it is always `.M(…)` chained on its setup. |
+| `type`, `member` | The type name of a `new` (for `typeArgInner`, of the outer type argument: `Mock`), or the member as written (`Mock.Of`, `Setup`, `Returns`). |
+| `mocked` | Where the mocked type (for a `factory`, the constructed type) comes from: `typeArg` (the first type argument: `Mock<T>`, `Fake<T>`, `Create<T>`), `typeArgInner` (`Freeze<Mock<T>>`: the inner argument; the call takes no arguments and one type argument whose type name is the row's `type`). |
 | `handle` | `wrapper` (the variable holds a wrapper; the handle is its `Object` or `FakedObject` member) or `self` (the variable is the handle). |
+| `makes` | On a creation: the library of the mock it makes, when it isn't the row's own (`autofixture:Freeze<Mock>` makes a `moq` mock, §4.3). |
 | `partial` | `true`: this creation is always partial. |
-| `partialWhen` | On a creation: an initializer member set to `true` (`CallBase`) or an option call (`CallsBaseMethods`, `Wrapping`) that makes it partial. |
+| `partialWhen` | On a creation: `{ "initializer": "CallBase" }`, an object initializer member set to `true` that makes it partial. Option calls (`CallsBaseMethods`, `Wrapping`) are `partial` rows with form `option`. |
 | `predicate` | On `Mock.Of`: the argument index of the LINQ-to-mocks predicate (§6.1). |
 | `target` | On a setup: where the configured member is: `{ "lambda": i }` (argument `i`'s lambda body) or `"receiver"` (the call or member access the row is chained on). |
-| `returns` | On a link or setup: the argument index of the configured return, `"none"` (configures no return: `Throws`, `DoesNothing`, `Callback`, `Verifiable`), or `"many"` (several values: `SetupSequence`'s links, `Returns(a, b)`, `ReturnsNextFromSequence`). |
-| `callsBase` | On a link or option: the member runs the real code (§6.4). |
+| `returns` | On a link or setup: the argument index of the configured return. `restMany: true` on an index row means more arguments after it are further values, so the call reads as `many` (NSubstitute's `Returns(a, b)` and `ReturnsForAnyArgs(a, b)`); without it they are options and the index still holds the value (Moq's `ReturnsAsync(value, delay)`), `"none"` (configures no return: `Throws`, `DoesNothing`, `Callback`, `Verifiable`), `"many"` (several values: `SetupSequence`, `ReturnsNextFromSequence`), or `"null"` (configures a `null` return: `ReturnsNull`). On a setup, links after it still apply; any `many` makes the fact's `returns` absent. |
+| `callsBase` | On a link: the member runs the real code (§6.4). |
+| `restMany` | On an index `returns` row: arguments after the index are further values (see `returns`). |
+| `needsLink` | On a setup: it is one only when a link of its library follows it (FakeItEasy's `A.CallTo(…)` and `CallsTo(…)`, NSubstitute's `When(…)`); calls between it and the link that no row matches are skipped (`.WithAnyArguments()`). |
+| `until` | On a factory: the call that ends its chain (`Build<T>()…Create()`); the construction is that call. |
 
 ### 4.3 Matching
 
@@ -103,7 +109,7 @@ One JSON file embedded in `Xping.Analyzers.CSharp` (`Mocks/mocks.json`), loaded 
 
 ### 4.4 Validation
 
-The loader refuses the table (a test failure; the table is embedded) when: a field, kind or form is unknown; two rows share an `id`; a row's library isn't declared; a `creation` has no `mocked` or `handle`; a `setup` has no `target`; a `link` has neither `returns` nor `callsBase`.
+The loader refuses the table (a test failure; the table is embedded) when: a field, kind or form is unknown; two rows share an `id`; a row's library (or `makes`) isn't declared; a `creation` has no `mocked` or `handle`; a `setup` has no `target`; a `link` has neither `returns` nor `callsBase`; a row's form doesn't fit its kind (§4.2's `form`).
 
 ## 5. Mocks
 
@@ -163,7 +169,7 @@ As Spec 013 §8.4: the member path the lambda body reaches from its parameter (`
 
 ### 6.3 Returns
 
-`returns` is written exactly as Spec 013 §10.2 writes an expected value (fingerprint, `literal`), so `Returns(42.50m)` and `Assert.Equal(42.50m, fee)` have the same fingerprint `42.5`. Locals are not resolved (`Returns(expected)` has fingerprint `expected`). Absent when the setup configures no return, configures `many`, or the argument is a lambda or method group. `ReturnsAsync(v)` reads `v`. `Returns(Task.FromResult(v))` reads its tokens, `Task.FromResult(v)`: only `ReturnsAsync` is a row that unwraps a task.
+`returns` is written exactly as Spec 013 §10.2 writes an expected value (fingerprint, `literal`), so `Returns(42.50m)` and `Assert.Equal(42.50m, fee)` have the same fingerprint `42.5`. Locals are not resolved (`Returns(expected)` has fingerprint `expected`). Absent when the setup configures no return, configures `many`, or the argument is a lambda or method group (a simple name that is no local, parameter or member but a method or local function declared in this file: `Returns(ComputeFee)`). `ReturnsAsync(v)` reads `v`. `Returns(Task.FromResult(v))` reads its tokens, `Task.FromResult(v)`: only `ReturnsAsync` is a row that unwraps a task.
 
 ### 6.4 Not setups
 
@@ -175,7 +181,7 @@ A setup whose link (Moq `.CallBase()`, FakeItEasy `.CallsBaseMethod()`) or optio
 
 Every object creation in the places of §3 is a construction with `via: new`, except:
 
-- a mock creation (§5.1): `new Mock<T>()`, `new Fake<T>()`;
+- a mock creation (§5.1): `new Mock<T>()`, `new Fake<T>()`. By its form, whether or not its library is in play: without `using Moq`, `new Mock<T>()` is neither a mock nor a construction;
 - an array (`new T[…]`, `new[] { … }`), an anonymous object (`new { … }`), a `with` expression, a delegate creation;
 - a target-typed `new(…)` whose type isn't written in the same declaration (`FeeCalculator calc = new(…)` and a field `private readonly FeeCalculator _calc = new(…)` give `FeeCalculator`; `Pay(new(…))` gives nothing).
 
@@ -195,7 +201,7 @@ With AutoFixture in play (§4.3): `<receiver>.Create<T>()`, `<receiver>.Freeze<T
 A local, a test parameter or a used member (§5.3) **named** `sut`, `subject` or `systemUnderTest` (ignoring case and one leading `_`) with a **declared type** is a construction of that type with `via: declared`, unless:
 
 - its declared type is `var`, `Mock<…>` or `Fake<…>`;
-- its initializer is already a construction (`via: new` or `factory`) or a mock: that fact wins;
+- its initializer is already a construction (`via: new` or `factory`) or a mock: that fact wins. So does a construction or mock the test assigns to it (`sut = new FeeCalculator(…);`): any construction or mock whose holder it is;
 - its initializer traces (§8.2) to a mock's `wrapper` or `handle` (`IFeeCalculator sut = mock.Object;`), or §5.1/§5.3 make it a mock holder wherever the mock is assigned (`_sut = Substitute.For<IFeeCalculator>();` in the test): it is the mock;
 - it is a test parameter whose declared type's last name is an interface name: AutoFixture's auto-mocking fills it with a mock, as §7.2 says.
 
@@ -293,13 +299,13 @@ The test's declaring class, or the nearest enclosing class, whose name ends with
 
 The calls the test acts through:
 
-1. For each assertion of §8.1, the first invocation its trace (§8.2) reaches; for each assertion with aspect `throws`, the throwing call (Spec 013 §8.3) when it is an invocation. So `var fee = calc.Calculate(order); Assert.Equal(42.50m, fee);` acts through `calc.Calculate(order)`, and `Assert.Throws<T>(() => sut.Pay(x))` through `sut.Pay(x)`.
+1. For each assertion of §8.1, the first invocation its trace (§8.2) reaches, where "first" means the one that runs first: the innermost, since a call's receiver is traced before the call. For each assertion with aspect `throws`, the throwing call (Spec 013 §8.3) when it is an invocation. So `var fee = calc.Calculate(order); Assert.Equal(42.50m, fee);` acts through `calc.Calculate(order)`, `Assert.Throws<T>(() => sut.Pay(x))` through `sut.Pay(x)`, and `var number = generator.Next(); Assert.Equal("INV-000001", number.ToString());` through `generator.Next()` (Spec 003's `renamed-reformatted`), not `number.ToString()`. A factory call of §7 is a construction, not an acting call on its receiver: `fixture.Create<FeeCalculator>().Calculate(order)` acts through `Calculate`. Without `using AutoFixture`, `fixture.Create<T>()` is a plain call, and acts on `fixture`.
 2. When step 1 gives none: the last top-level statement of the body, before its first assertion or helper call (Spec 013 §12.3), that is an invocation (awaited or not) as an expression statement or a local's initializer, and is not a setup, verification, assertion, helper call, or a bare construction or factory call (an invocation on one, `new FeeCalculator(t).Calculate(o);`, counts). So `publisher.Publish(…); gateway.Verify(…);` acts through `publisher.Publish(…)`, and `var refund = service.Refund(…); AssertionHelpers.AssertRefund(refund, …);` through `service.Refund(…)`.
 
 The call's receiver is followed leftwards, looking through `ConfigureAwait(…)` and `WaitAsync(…)` (task wrappers), and through names by §8.2 (a local whose initializer is a name or member access is followed to it; `var sut = calculator;` leads to `calculator`). It stops at the first of:
 
 - a construction of §7: an object creation or factory call, or a name that holds one (§8.2's holder rows, or a `declared` holder). The call runs on it. So `new FeeCalculator(table).Calculate(order)` and `fixture.Create<FeeCalculator>().Calculate(order)` run on that construction, never on `fixture`, and `var rule = fixture.Create<TRule>(); rule.Apply(p)` runs on `rule`'s;
-- any other invocation, inline or as a local's initializer: `builder.Build().Calculate(o)` and `var calc = builder.Build(); calc.Calculate(o)` alike run on no construction. Both forms of one test give one answer;
+- any other invocation, inline or as a local's initializer: a call on `builder.Build()` runs on no construction. Under step 1's innermost rule, `builder.Build().Calculate(o)` and `var calc = builder.Build(); calc.Calculate(o)` both act through `builder.Build()`, which runs on `builder`. Both forms of one test give one answer;
 - a name that leads nowhere further: the call runs on that name, as before (`importer.ImportAsync(…).WaitAsync(…)` runs on `importer`). Static receivers (`Catalog.Load()`) give no signal: a type name and another file's member look alike.
 
 Every construction an acting call runs on, directly or through its holder, is written with `actedOn: true` (Spec 003 §3.5). Spec 031's "real replaced by mock" reads it (Spec 031 §5.1; this spec's §7.1): the guess writes one winner or none, and that signal must not depend on it.
@@ -333,7 +339,7 @@ Same-named types in different namespaces match (Spec 003 §12).
 
 | Fact | Span |
 |---|---|
-| Mock | The creation (`new Mock<IFeeCalculator>()`, with its object initializer; `Substitute.For<IFoo>()`; `fixture.Freeze<Mock<IFoo>>()`). For a member or parameter without a creation, its declarator or the parameter without attributes. |
+| Mock | The creation (`new Mock<IFeeCalculator>()`, with its object initializer; `Substitute.For<IFoo>()`; `fixture.Freeze<Mock<IFoo>>()`). For a member or parameter without a creation, its declarator (a property: its name, to the end of its initializer if it has one) or the parameter without attributes. |
 | Setup | The whole chain, from its receiver to its last link, without `;` (`calculator.Setup(c => c.Calculate(It.IsAny<Order>())).Returns(42.50m)`). A `Mock.Of` predicate part: the `==` expression. |
 | Construction | The creation; for `factory`, the factory invocation (`fixture.Create<TRule>()`, `new Fixture().Create<PriceRuleRegistry>()`); for `declared`, the declarator or parameter. |
 
@@ -343,7 +349,7 @@ A mock's `text` is the source at its span (Spec 003 §2). Order is by span (Spec
 
 ### 11.1 Mock cases (`samples/mocks/`)
 
-One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, each test's `name`, `mocks`, `constructions`, `classUnderTest`, and for each assertion its `span` and `valueOrigin`, in Spec 003's JSON form and canonical order. The pair shows the real form (old) next to the mocked form (new), so each folder is also an XP004 input. Generated by an explicit test (`RegenerateMockFixtures`, run by hand) and reviewed line by line in the PR.
+One folder per case with `old.cs`, `new.cs` and `expected.json`: for each side, each test's `name`, `mocks`, `constructions`, `classUnderTest`, and for each assertion its `span` and `valueOrigin`, in Spec 003's JSON form and canonical order. Phase 1 writes `name`, `mocks` and `constructions`; phase 2 adds the rest and regenerates the phase 1 folders. The pair shows the real form (old) next to the mocked form (new), so each folder is also an XP004 input. Generated by an explicit test (`RegenerateMockFixtures`, run by hand) and reviewed line by line in the PR.
 
 | Folder | Shows |
 |---|---|
@@ -391,7 +397,7 @@ Golden output for the fields this spec owns: for every C# fixture side, the anal
 
 | Where | Change |
 |---|---|
-| `Xping.Analyzers.CSharp/Mocks/` | New: `mocks.json` (§4, §5, §6, §7.2) as an embedded resource; `MockPatterns` (load, validate, index); `MockExtractor` (§3, §5, §6, §10); `ConstructionExtractor` (§7); `ValueOriginTracer` (§8); `ClassUnderTestGuesser` (§9). |
+| `Xping.Analyzers.CSharp/Mocks/` | New: `mocks.json` (§4, §5, §6, §7.2) as an embedded resource; `MockPatterns` (load, validate, index); `MockFile` (per tree: libraries in play, creation and factory matching, writes per name); `MockScope` (per test: locals, used members, holders, §8.2's name rows); `TypeText` (§2); `MockExtractor` (§3, §5, §6, §10); `ConstructionExtractor` (§7); `ValueOriginTracer` (§8); `ClassUnderTestGuesser` (§9). |
 | `Xping.Analyzers.CSharp/Assertions/` | Spec 013's extractor exposes, per assertion with a subject, the traced expression of §8.1 (after swap, count folding, condition root and helper substitution, with the scope of each name) and the throwing call; its `HelperResolver` follows helpers for setups too ("holds something" as Spec 014 §10 already parameterizes it); `ConstantValues` and the "never written again" check are shared. Internal. |
 | `Xping.Analyzers.CSharp/Timeouts/` | Spec 014's name lookup (§5.2 there) is shared, with the per-kind result left to the caller. Internal. |
 | `Xping.Analyzers.CSharp/CSharpTestAnalyzer` | Fills `mocks`, `constructions`, `classUnderTest` and `valueOrigin`; its `TODO(spec)` narrows to the specs still open. |

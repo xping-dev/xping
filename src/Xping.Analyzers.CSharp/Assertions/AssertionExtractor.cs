@@ -68,6 +68,8 @@ internal sealed class AssertionExtractor
         {
             FollowedHelpers = run.FollowedHelpers,
             Hooks = run.Hooks,
+            Sources = run.Sources,
+            HelperCallSites = run.HelperCallSites,
         };
     }
 
@@ -725,6 +727,10 @@ internal sealed class AssertionExtractor
 
         public List<AssertionHook> Hooks { get; } = [];
 
+        public List<AssertionSource> Sources { get; } = [];
+
+        public List<InvocationExpressionSyntax> HelperCallSites { get; } = [];
+
         public void Walk(Frame frame)
         {
             HashSet<SyntaxNode> owned = [];
@@ -741,11 +747,12 @@ internal sealed class AssertionExtractor
                         break;
                     case RecognitionKind.HelperCall:
                         HelperCalls.Add(new HelperCall { Name = recognition.Name!, Span = SyntaxText.SpanOf(call.SyntaxTree, call.Span) });
+                        HelperCallSites.Add(call);
                         break;
                     case RecognitionKind.Row:
                         owned.UnionWith(recognition.Owned);
                         Used.Add(recognition.Match!.Row.MatcherId);
-                        Assertions.AddRange(Facts(recognition.Node ?? call, recognition.Table!, recognition.Match, frame, recognition.VerifiedMember));
+                        Add(Facts(recognition.Node ?? call, recognition.Table!, recognition.Match, frame, recognition.VerifiedMember));
                         break;
                     case RecognitionKind.Chain:
                         owned.UnionWith(recognition.Owned);
@@ -753,21 +760,33 @@ internal sealed class AssertionExtractor
                         {
                             if (link.Match is null)
                             {
-                                Assertions.Add(Unrecognized(link.Call, frame));
+                                Add(Unrecognized(link.Call, frame));
                                 continue;
                             }
 
                             Used.Add(link.Match.Row.MatcherId);
-                            Assertions.AddRange(Facts(link.Call, recognition.Table!, link.Match, frame));
+                            Add(Facts(link.Call, recognition.Table!, link.Match, frame));
                         }
 
                         break;
                     case RecognitionKind.Unrecognized:
                         owned.UnionWith(recognition.Owned);
-                        Assertions.Add(Unrecognized(recognition.Node ?? call, frame));
+                        Add(Unrecognized(recognition.Node ?? call, frame));
                         break;
                 }
             }
+        }
+
+        private void Add((AssertionFact Fact, AssertionSource Source) assertion)
+        {
+            Assertions.Add(assertion.Fact);
+            Sources.Add(assertion.Source);
+        }
+
+        private void Add(IEnumerable<(AssertionFact Fact, AssertionSource Source)> assertions)
+        {
+            foreach ((AssertionFact Fact, AssertionSource Source) assertion in assertions)
+                Add(assertion);
         }
 
         // §12.1–§12.2: the helper's facts, once for this call site, in the caller's terms.
@@ -833,17 +852,17 @@ internal sealed class AssertionExtractor
                     if (matches is [{ } match])
                     {
                         Used.Add(match.Row.MatcherId);
-                        Assertions.AddRange(Facts(attribute, table, match, frame));
+                        Add(Facts(attribute, table, match, frame));
                     }
                     else
                     {
-                        Assertions.Add(Unrecognized(attribute, frame));
+                        Add(Unrecognized(attribute, frame));
                     }
                 }
             }
         }
 
-        private List<AssertionFact> Facts(SyntaxNode node, AssertionTable table, RowMatch match, Frame frame, string? verifiedMember = null)
+        private List<(AssertionFact Fact, AssertionSource Source)> Facts(SyntaxNode node, AssertionTable table, RowMatch match, Frame frame, string? verifiedMember = null)
         {
             AssertionRow row = match.Row;
             if (row.Kind == RowKind.NotAnAssertion || (row.Kind == RowKind.Container && row.Level is null))
@@ -894,7 +913,9 @@ internal sealed class AssertionExtractor
             AssertionSite? site = Site(node, frame, Catchers(table));
             Span span = SyntaxText.SpanOf(node.SyntaxTree, node.Span);
             string text = SyntaxText.FactText(node.SyntaxTree, node.Span);
-            return [.. drafts.Select(d => LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text))];
+            return [.. drafts.Select(d => (
+                LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text),
+                new AssertionSource(node, frame.Followed, scopes, d.Draft.Root, d.Draft.Aspect)))];
         }
 
         // Spec 013 §16: what Spec 014 §8.2 and §9 read from a recognized assertion.
@@ -904,12 +925,14 @@ internal sealed class AssertionExtractor
                 Hooks.Add(new AssertionHook(node, limits, constraint, frame.Followed, frame.Scopes));
         }
 
-        private AssertionFact Unrecognized(SyntaxNode node, Frame frame) => new()
-        {
-            Site = Site(node, frame, NoCatchers),
-            Span = SyntaxText.SpanOf(node.SyntaxTree, node.Span),
-            Text = SyntaxText.FactText(node.SyntaxTree, node.Span),
-        };
+        private (AssertionFact Fact, AssertionSource Source) Unrecognized(SyntaxNode node, Frame frame) => (
+            new AssertionFact
+            {
+                Site = Site(node, frame, NoCatchers),
+                Span = SyntaxText.SpanOf(node.SyntaxTree, node.Span),
+                Text = SyntaxText.FactText(node.SyntaxTree, node.Span),
+            },
+            new AssertionSource(node, frame.Followed, frame.Scopes, null, SubjectAspect.Value));
 
         // §11.3: the exceptions a catch must name to catch the table's assertions. FluentAssertions
         // throws through the test framework, so the framework's count for it too.
@@ -1048,4 +1071,10 @@ internal sealed record ExtractedAssertions(
 
     /// <summary>The recognized assertions Spec 014 §8.2 and §9 read, in walk order.</summary>
     public IReadOnlyList<AssertionHook> Hooks { get; init; } = [];
+
+    /// <summary>Where each assertion comes from (Spec 016 §8.1, §9.3): one per assertion, in the same order.</summary>
+    public IReadOnlyList<AssertionSource> Sources { get; init; } = [];
+
+    /// <summary>The calls each <see cref="HelperCalls"/> fact is read from, in the same order.</summary>
+    public IReadOnlyList<InvocationExpressionSyntax> HelperCallSites { get; init; } = [];
 }

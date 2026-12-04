@@ -1,0 +1,461 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 15,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 61
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 15,
+            "column": 51,
+            "endLine": 15,
+            "endColumn": 66
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "high",
+        "from": [
+          "name",
+          "construction",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund",
+      "assertions": [
+        {
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 25,
+            "endColumn": 41
+          },
+          "valueOrigin": {
+            "kind": "realCall"
+          }
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FakeGateway",
+          "variable": "gateway",
+          "via": "new",
+          "span": {
+            "line": 21,
+            "column": 23,
+            "endLine": 21,
+            "endColumn": 64
+          }
+        },
+        {
+          "type": "PaymentService",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 23,
+            "column": 15,
+            "endLine": 23,
+            "endColumn": 42
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "PaymentService",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 18,
+            "column": 9,
+            "endLine": 18,
+            "endColumn": 68
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 15,
+                "column": 9,
+                "endLine": 15,
+                "endColumn": 63
+              }
+            },
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 16,
+                "column": 9,
+                "endLine": 16,
+                "endColumn": 38
+              }
+            }
+          ],
+          "span": {
+            "line": 14,
+            "column": 26,
+            "endLine": 14,
+            "endColumn": 58
+          },
+          "text": "Substitute.For\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 18,
+            "column": 51,
+            "endLine": 18,
+            "endColumn": 66
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee",
+      "assertions": [
+        {
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 43
+          },
+          "valueOrigin": {
+            "kind": "mockReturn",
+            "mock": "calculator"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "1",
+                "literal": true
+              },
+              "span": {
+                "line": 25,
+                "column": 9,
+                "endLine": 25,
+                "endColumn": 61
+              }
+            },
+            {
+              "member": "Describe",
+              "returns": {
+                "fingerprint": "null",
+                "literal": true
+              },
+              "span": {
+                "line": 26,
+                "column": 9,
+                "endLine": 26,
+                "endColumn": 44
+              }
+            }
+          ],
+          "span": {
+            "line": 24,
+            "column": 26,
+            "endLine": 24,
+            "endColumn": 71
+          },
+          "text": "Substitute.For\u003CIFeeCalculator, IDisposable\u003E()"
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "low",
+        "from": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+      "assertions": [
+        {
+          "span": {
+            "line": 40,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 65
+          },
+          "valueOrigin": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "nsubstitute",
+          "type": "FeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "DiscountFor",
+              "returns": {
+                "fingerprint": "0.1",
+                "literal": true
+              },
+              "span": {
+                "line": 35,
+                "column": 9,
+                "endLine": 35,
+                "endColumn": 76
+              }
+            }
+          ],
+          "span": {
+            "line": 34,
+            "column": 26,
+            "endLine": 34,
+            "endColumn": 80
+          },
+          "text": "Substitute.ForPartsOf\u003CFeeCalculator\u003E(TaxTable.Default)"
+        },
+        {
+          "variable": "forwarded",
+          "library": "nsubstitute",
+          "type": "IFeeCalculator",
+          "partial": true,
+          "setups": [
+            {
+              "member": "Calculate",
+              "span": {
+                "line": 37,
+                "column": 9,
+                "endLine": 37,
+                "endColumn": 62
+              }
+            },
+            {
+              "member": "Describe",
+              "span": {
+                "line": 38,
+                "column": 9,
+                "endLine": 38,
+                "endColumn": 55
+              }
+            }
+          ],
+          "span": {
+            "line": 36,
+            "column": 25,
+            "endLine": 36,
+            "endColumn": 104
+          },
+          "text": "Substitute.ForTypeForwardingTo\u003CIFeeCalculator, FeeCalculator\u003E(TaxTable.Default)"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 40,
+            "column": 48,
+            "endLine": 40,
+            "endColumn": 63
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "FeeCalculator",
+        "confidence": "medium",
+        "from": [
+          "name",
+          "actingCall"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund",
+      "assertions": [
+        {
+          "span": {
+            "line": 55,
+            "column": 15,
+            "endLine": 55,
+            "endColumn": 50
+          }
+        }
+      ],
+      "mocks": [
+        {
+          "variable": "gateway",
+          "library": "nsubstitute",
+          "type": "IPaymentGateway",
+          "setups": [
+            {
+              "member": "Refund",
+              "span": {
+                "line": 47,
+                "column": 9,
+                "endLine": 47,
+                "endColumn": 83
+              }
+            },
+            {
+              "member": "RefundAsync",
+              "span": {
+                "line": 48,
+                "column": 9,
+                "endLine": 48,
+                "endColumn": 84
+              }
+            },
+            {
+              "member": "Charge",
+              "span": {
+                "line": 49,
+                "column": 9,
+                "endLine": 49,
+                "endColumn": 69
+              }
+            },
+            {
+              "member": "Log",
+              "span": {
+                "line": 50,
+                "column": 9,
+                "endLine": 50,
+                "endColumn": 65
+              }
+            },
+            {
+              "member": "Log",
+              "span": {
+                "line": 51,
+                "column": 9,
+                "endLine": 51,
+                "endColumn": 63
+              }
+            }
+          ],
+          "span": {
+            "line": 46,
+            "column": 23,
+            "endLine": 46,
+            "endColumn": 56
+          },
+          "text": "Substitute.For\u003CIPaymentGateway\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "InvalidOperationException",
+          "via": "new",
+          "span": {
+            "line": 47,
+            "column": 51,
+            "endLine": 47,
+            "endColumn": 82
+          }
+        },
+        {
+          "type": "TimeoutException",
+          "via": "new",
+          "span": {
+            "line": 48,
+            "column": 61,
+            "endLine": 48,
+            "endColumn": 83
+          }
+        },
+        {
+          "type": "PaymentService",
+          "via": "new",
+          "actedOn": true,
+          "span": {
+            "line": 53,
+            "column": 15,
+            "endLine": 53,
+            "endColumn": 42
+          }
+        }
+      ],
+      "classUnderTest": {
+        "type": "PaymentService",
+        "confidence": "medium",
+        "from": [
+          "construction",
+          "actingCall"
+        ]
+      }
+    }
+  ]
+}

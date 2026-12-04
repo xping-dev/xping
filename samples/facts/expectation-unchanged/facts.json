@@ -46,6 +46,7 @@
                 "type": "CsvExporter",
                 "variable": "exporter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 24,
@@ -134,6 +135,7 @@
                 "type": "CsvExporter",
                 "variable": "exporter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 21,
                   "column": 24,
@@ -243,6 +245,7 @@
                 "type": "CsvExporter",
                 "variable": "exporter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 11,
                   "column": 24,
@@ -331,6 +334,7 @@
                 "type": "CsvExporter",
                 "variable": "exporter",
                 "via": "new",
+                "actedOn": true,
                 "span": {
                   "line": 22,
                   "column": 24,

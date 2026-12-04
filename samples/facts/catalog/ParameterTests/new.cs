@@ -43,4 +43,19 @@ public class ParameterTests
         Assert.InRange(discount, 1, 10);
         Assert.True(limit > 0);
     }
+
+    private readonly CurrencyConverter _sut;
+
+    public ParameterTests()
+    {
+        _sut = new CurrencyConverter(RateTable.Fixed(1.0825m));
+    }
+
+    [Fact]
+    public void Convert_RoundsToCents()
+    {
+        var usd = _sut.ConvertToUsd(10.0);
+
+        Assert.Equal(10.83, usd, 2);
+    }
 }

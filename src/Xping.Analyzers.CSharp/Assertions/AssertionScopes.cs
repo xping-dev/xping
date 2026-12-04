@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Xping.Analyzers.CSharp.Assertions;
 
@@ -18,6 +20,7 @@ internal sealed class AssertionScopes
 {
     private const string FromCallerKind = "xping.assertions.caller";
     private const string UnmappedKind = "xping.assertions.unmapped";
+    private const string OriginalSpanKind = "xping.assertions.span";
 
     private readonly LocalScope _own;
     private readonly LocalScope? _caller;
@@ -49,6 +52,24 @@ internal sealed class AssertionScopes
     /// <returns>True when a fact that mentions it must be left out.</returns>
     public static bool IsUnmapped(SyntaxNode node) =>
         node.DescendantNodesAndSelf().Any(n => n.HasAnnotations(UnmappedKind));
+
+    /// <summary>
+    /// The span a creation or invocation of a substituted argument has in the caller's tree, so a
+    /// detached copy can still be matched to the construction it is.
+    /// </summary>
+    /// <param name="node">The creation or invocation.</param>
+    /// <returns>Its span in the caller; null for syntax that isn't a substituted argument's.</returns>
+    public static TextSpan? OriginalSpan(SyntaxNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (node.GetAnnotations(OriginalSpanKind).FirstOrDefault()?.Data is not { } data)
+            return null;
+
+        int colon = data.IndexOf(':', StringComparison.Ordinal);
+        return new TextSpan(
+            int.Parse(data.AsSpan(0, colon), NumberStyles.None, CultureInfo.InvariantCulture),
+            int.Parse(data.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture));
+    }
 
     /// <summary>
     /// A receiver that gives no subject (a fluent link after <c>.Which</c>, §6.5): bound like a
@@ -90,9 +111,16 @@ internal sealed class AssertionScopes
         if (_arguments![name.Identifier.ValueText] is not { } argument)
             return SyntaxFactory.IdentifierName(name.Identifier.ValueText).WithAdditionalAnnotations(new SyntaxAnnotation(UnmappedKind));
 
+        // The copy is detached from the caller's tree, so a creation or call in it can't be matched
+        // to its construction by span: each carries the span it has in the caller.
+        ExpressionSyntax replaced = argument.ReplaceNodes(
+            argument.DescendantNodesAndSelf().Where(n => n is BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax),
+            (original, rewritten) => rewritten.WithAdditionalAnnotations(
+                new SyntaxAnnotation(OriginalSpanKind, string.Create(CultureInfo.InvariantCulture, $"{original.SpanStart}:{original.Span.Length}"))));
+        replaced = replaced.WithoutTrivia();
+
         // Each name is marked, not only the argument: a rewrite of the syntax around a name (a
         // root dropping `this.`) keeps the name's own annotations but not its old ancestors'.
-        ExpressionSyntax replaced = argument.WithoutTrivia();
         replaced = replaced.ReplaceNodes(
             replaced.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>(),
             (_, rewritten) => rewritten.WithAdditionalAnnotations(new SyntaxAnnotation(FromCallerKind)));
