@@ -61,7 +61,7 @@ internal static class AdversarialBaselines
             ]);
 
     // Nonsense on purpose: a rule must survive any numbers history gives it.
-    private static TestBaseline Extreme(string key, string environment, string? target, FailureSignature? signature) =>
+    internal static TestBaseline Extreme(string key, string environment, string? target, FailureSignature? signature) =>
         new(key, environment, target,
             Runs: 3, FlakyRuns: int.MaxValue, FinalFailures: int.MaxValue,
             RunsSinceLastFailure: int.MaxValue,
@@ -72,7 +72,7 @@ internal static class AdversarialBaselines
                     (RunOutcome)(i % 3), double.MaxValue, int.MaxValue, i % 3 == 0 ? null : signature)),
             ]);
 
-    private static TestBaseline Random(ulong seed, string key, string environment, string? target, FailureSignature? signature)
+    internal static TestBaseline Random(ulong seed, string key, string environment, string? target, FailureSignature? signature)
     {
         SplitMix64 random = new(SplitMix64.Mix(seed, key, environment, target));
         int runs = random.Next(1001);
