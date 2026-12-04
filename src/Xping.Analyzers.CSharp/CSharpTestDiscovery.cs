@@ -93,8 +93,9 @@ public static class CSharpTestDiscovery
         // Spec 015 §10.2: a member parsed out of a comment run owns its lines, so the attached block
         // of a live test below it stops there.
         SourceText source = parsed.First.GetText(cancellationToken);
-        // The attached-block walk passes over `///` lines too, so a run above a doc block counts.
-        HashSet<int> above = [.. tests.Values.Select(t => LineAboveDocs(source, source.Lines.GetLineFromPosition(t.Declaration.SpanStart).LineNumber - 1))];
+        // The attached-block walk passes over every `//` and `///` line up to a blank or code line,
+        // so a run ending anywhere in that block counts, not only on the line above the test.
+        HashSet<int> above = [.. tests.Values.SelectMany(t => CommentBlockAbove(source, source.Lines.GetLineFromPosition(t.Declaration.SpanStart).LineNumber - 1))];
         CommentScan comments = CommentFragments.Read(parsed, everyCommentRun ? _ => true : above.Contains, cancellationToken);
         bool Owned(SyntaxTrivia trivia) =>
             comments.OwnedLines.Contains(source.Lines.GetLineFromPosition(trivia.SpanStart).LineNumber);
@@ -118,18 +119,12 @@ public static class CSharpTestDiscovery
         };
     }
 
-    // The first line at or above `line` that isn't a `///` doc line.
-    private static int LineAboveDocs(SourceText source, int line)
+    // The lines of the comment block that ends at `line`: `//` and `///` lines only, as the
+    // attached-block walk reads them.
+    private static IEnumerable<int> CommentBlockAbove(SourceText source, int line)
     {
-        while (line >= 0 && IsDocLine(source.Lines[line].ToString()))
-            line--;
-        return line;
-    }
-
-    private static bool IsDocLine(string text)
-    {
-        string trimmed = text.TrimStart();
-        return trimmed.StartsWith("///", StringComparison.Ordinal) && !trimmed.StartsWith("////", StringComparison.Ordinal);
+        for (; line >= 0 && source.Lines[line].ToString().TrimStart().StartsWith("//", StringComparison.Ordinal); line--)
+            yield return line;
     }
 
     private static void Union(Dictionary<int, HashSet<string>> sets, int position, IEnumerable<string> values)

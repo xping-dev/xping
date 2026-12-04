@@ -160,6 +160,25 @@ public sealed class DisabledTestsTests
     }
 
     [Fact]
+    public void ALiveMarkerBelowADocCommentDoesNotPickUpTheCommentedTestsMarker()
+    {
+        string source = Class(Commented("xping:fp 3f2b9c1e\n" + Test) + "\n" + """
+                    /// <summary>The live one.</summary>
+                    // xping:fp 7a1d0e44
+                    [Fact]
+                    public void Live()
+                    {
+                        Assert.True(true);
+                    }
+            """);
+
+        DiscoveredTest live = Assert.Single(CSharpTestDiscovery.Discover("Tests.cs", source, TestContext.Current.CancellationToken).Tests);
+
+        Assert.Equal("7a1d0e44", live.Fingerprint);
+        Assert.False(live.FingerprintConflict);
+    }
+
+    [Fact]
     public void AHalfCommentedTestIsNothing()
     {
         string half = string.Join('\n', Commented(Test).Split('\n')[..^1]);
