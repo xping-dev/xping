@@ -132,6 +132,7 @@ public static class FailureSignatureBuilder
         SignatureDialect.Jvm => "jvm",
         SignatureDialect.Python => "python",
         SignatureDialect.JavaScript => "javascript",
+        SignatureDialect.Go => "go",
         _ => "none",
     };
 

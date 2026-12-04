@@ -216,7 +216,14 @@ internal static partial class JUnitReader
         if (string.IsNullOrWhiteSpace(message))
             message = null;
 
-        return new Result(isError, type, message, Text(reader, textIn));
+        string? text = Text(reader, textIn);
+
+        // gotestsum and go-junit-report write "Failed" and no type for every failure: it names the
+        // outcome, not the failure, and would give every Go failure one signature.
+        if (type is null && string.Equals(message, GoTestOutput.GenericMessage, StringComparison.Ordinal))
+            message = GoTestOutput.Message(text);
+
+        return new Result(isError, type, message, text);
     }
 
     // Surefire's flaky* and rerun* children (§7.1): the failure's attributes, the trace from the

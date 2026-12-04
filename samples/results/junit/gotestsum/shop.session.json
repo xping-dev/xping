@@ -1,0 +1,202 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-junit",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "472dd6fd-51a5-5517-9bb7-6f6eea336928",
+  "startedAt": "2026-12-04T09:17:43Z",
+  "endedAt": "2026-12-04T09:17:43.003Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalIncludesTax",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalIncludesTax",
+        "displayName": "TestTotalIncludesTax"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 41, want 42",
+        "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestTotalWithTestify",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestTotalWithTestify",
+        "displayName": "TestTotalWithTestify"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+        "stackTrace": "=== RUN   TestTotalWithTestify\n    cart_test.go:28: \n        \tError Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\n        \tError:      \tNot equal: \n        \t            \texpected: 42\n        \t            \tactual  : 41\n        \tTest:       \tTestTotalWithTestify\n--- FAIL: TestTotalWithTestify (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "8b89ffba17f217e4",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/two",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/two",
+        "displayName": "TestPricedItem/two"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "Total() = 2, want 1",
+        "stackTrace": "=== RUN   TestPricedItem/two\n    cart_test.go:43: Total() = 2, want 1\n--- FAIL: TestPricedItem/two (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "63b19f04d1bb2f40",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem",
+        "displayName": "TestPricedItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "stackTrace": "=== RUN   TestPricedItem\n--- FAIL: TestPricedItem (0.00s)"
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestFailsOnceThenPasses",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestFailsOnceThenPasses",
+        "displayName": "TestFailsOnceThenPasses"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "First attempt fails.",
+        "stackTrace": "=== RUN   TestFailsOnceThenPasses\n    cart_test.go:54: First attempt fails.\n--- FAIL: TestFailsOnceThenPasses (0.00s)",
+        "signature": {
+          "version": 1,
+          "hash": "5b6f975e77b3ca8a",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestAppliesADiscount",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestAppliesADiscount",
+        "displayName": "TestAppliesADiscount"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "skipped"
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestAddsAnItem",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestAddsAnItem",
+        "displayName": "TestAddsAnItem"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/cart.TestPricedItem/one",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/cart.TestPricedItem/one",
+        "displayName": "TestPricedItem/one"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0
+    },
+    {
+      "identity": {
+        "key": "fqn:example.com/shop/checkout.TestPlaceWithoutACart",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "example.com/shop/checkout.TestPlaceWithoutACart",
+        "displayName": "TestPlaceWithoutACart"
+      },
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 0,
+      "failure": {
+        "message": "runtime error: invalid memory address or nil pointer dereference",
+        "stackTrace": "=== RUN   TestPlaceWithoutACart\n--- FAIL: TestPlaceWithoutACart (0.00s)\npanic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x12594c]\n\ngoroutine 19 [running]:\ntesting.tRunner.func1.2({0x14a260, 0x2a8910})\n\t/usr/local/go/src/testing/testing.go:1872 +0x19c\ntesting.tRunner.func1()\n\t/usr/local/go/src/testing/testing.go:1875 +0x31c\npanic({0x14a260?, 0x2a8910?})\n\t/usr/local/go/src/runtime/panic.go:783 +0x120\nexample.com/shop/cart.(*Cart).Total(...)\n\t/home/runner/work/acme/acme/cart/cart.go:17\nexample.com/shop/checkout.(*Order).Place(...)\n\t/home/runner/work/acme/acme/checkout/checkout.go:10\nexample.com/shop/checkout.TestPlaceWithoutACart(0x400008a8c0?)\n\t/home/runner/work/acme/acme/checkout/checkout_test.go:7 +0x1c\ntesting.tRunner(0x400008a8c0, 0x180df0)\n\t/usr/local/go/src/testing/testing.go:1934 +0xc8\ncreated by testing.(*T).Run in goroutine 1\n\t/usr/local/go/src/testing/testing.go:1997 +0x364",
+        "signature": {
+          "version": 1,
+          "hash": "c5bc98d5933d9061",
+          "dialect": "go",
+          "quality": "full"
+        }
+      }
+    }
+  ]
+}

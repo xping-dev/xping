@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Captured (Spec 020 §13): gotestsum 1.13.0, go 1.25.14 linux/arm64, testify 1.11.1. Image golang:1.25, host name runner, checkout /home/runner/work/acme/acme.
+     Command: gotestsum ‐‐junitfile shop.xml ‐‐rerun-fails=2 ‐‐packages=./...
+     One suite per package. Failures first, then skips and passes. The checkout package panics, so gotestsum ran no retries ("rerun aborted because previous run had a suspected panic"). Double hyphens are written as U+2010 twice, since an XML comment can't hold two hyphens. -->
+<testsuites tests="9" failures="6" errors="0" time="0.003443">
+	<testsuite tests="8" failures="5" skipped="1" time="0.002000" name="example.com/shop/cart" timestamp="2026-12-04T09:17:43Z">
+		<properties>
+			<property name="go.version" value="go1.25.14 linux/arm64"></property>
+		</properties>
+		<testcase classname="example.com/shop/cart" name="TestTotalIncludesTax" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalIncludesTax&#xA;    cart_test.go:22: Total() = 41, want 42&#xA;--- FAIL: TestTotalIncludesTax (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestTotalWithTestify" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotalWithTestify&#xA;    cart_test.go:28: &#xA;        &#x9;Error Trace:&#x9;/home/runner/work/acme/acme/cart/cart_test.go:28&#xA;        &#x9;Error:      &#x9;Not equal: &#xA;        &#x9;            &#x9;expected: 42&#xA;        &#x9;            &#x9;actual  : 41&#xA;        &#x9;Test:       &#x9;TestTotalWithTestify&#xA;--- FAIL: TestTotalWithTestify (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/two" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem/two&#xA;    cart_test.go:43: Total() = 2, want 1&#xA;--- FAIL: TestPricedItem/two (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPricedItem&#xA;--- FAIL: TestPricedItem (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestFailsOnceThenPasses" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestFailsOnceThenPasses&#xA;    cart_test.go:54: First attempt fails.&#xA;--- FAIL: TestFailsOnceThenPasses (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestAppliesADiscount" time="0.000000">
+			<skipped message="=== RUN   TestAppliesADiscount&#xA;    cart_test.go:32: discounts are not built yet&#xA;--- SKIP: TestAppliesADiscount (0.00s)&#xA;"></skipped>
+		</testcase>
+		<testcase classname="example.com/shop/cart" name="TestAddsAnItem" time="0.000000"></testcase>
+		<testcase classname="example.com/shop/cart" name="TestPricedItem/one" time="0.000000"></testcase>
+	</testsuite>
+	<testsuite tests="1" failures="1" time="0.003000" name="example.com/shop/checkout" timestamp="2026-12-04T09:17:43Z">
+		<properties>
+			<property name="go.version" value="go1.25.14 linux/arm64"></property>
+		</properties>
+		<testcase classname="example.com/shop/checkout" name="TestPlaceWithoutACart" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestPlaceWithoutACart&#xA;--- FAIL: TestPlaceWithoutACart (0.00s)&#xA;panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]&#xA;[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x12594c]&#xA;&#xA;goroutine 19 [running]:&#xA;testing.tRunner.func1.2({0x14a260, 0x2a8910})&#xA;&#x9;/usr/local/go/src/testing/testing.go:1872 +0x19c&#xA;testing.tRunner.func1()&#xA;&#x9;/usr/local/go/src/testing/testing.go:1875 +0x31c&#xA;panic({0x14a260?, 0x2a8910?})&#xA;&#x9;/usr/local/go/src/runtime/panic.go:783 +0x120&#xA;example.com/shop/cart.(*Cart).Total(...)&#xA;&#x9;/home/runner/work/acme/acme/cart/cart.go:17&#xA;example.com/shop/checkout.(*Order).Place(...)&#xA;&#x9;/home/runner/work/acme/acme/checkout/checkout.go:10&#xA;example.com/shop/checkout.TestPlaceWithoutACart(0x400008a8c0?)&#xA;&#x9;/home/runner/work/acme/acme/checkout/checkout_test.go:7 +0x1c&#xA;testing.tRunner(0x400008a8c0, 0x180df0)&#xA;&#x9;/usr/local/go/src/testing/testing.go:1934 +0xc8&#xA;created by testing.(*T).Run in goroutine 1&#xA;&#x9;/usr/local/go/src/testing/testing.go:1997 +0x364&#xA;</failure>
+		</testcase>
+	</testsuite>
+</testsuites>

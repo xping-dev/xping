@@ -1,0 +1,16 @@
+{
+  "source": "testify 1.11.1's assert.Equal, as gotestsum 1.13.0 writes it: TestTotalWithTestify in samples/results/junit/gotestsum/shop.xml (Image golang:1.25 (go 1.25.14 linux/arm64), checkout /home/runner/work/acme/acme). The log line is empty and the message is the indented lines below it.",
+  "input": {
+    "outcome": "failed",
+    "message": "Error Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\nError:      \tNot equal:\nexpected: 42\nactual  : 41\nTest:       \tTestTotalWithTestify",
+    "stackTrace": "=== RUN   TestTotalWithTestify\n    cart_test.go:28: \n        \tError Trace:\t/home/runner/work/acme/acme/cart/cart_test.go:28\n        \tError:      \tNot equal: \n        \t            \texpected: 42\n        \t            \tactual  : 41\n        \tTest:       \tTestTotalWithTestify\n--- FAIL: TestTotalWithTestify (0.00s)"
+  },
+  "expected": {
+    "dialect": "go",
+    "hash": "8b89ffba17f217e4",
+    "quality": "full",
+    "frames": [
+      "cart_test.go"
+    ]
+  }
+}

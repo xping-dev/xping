@@ -1,0 +1,16 @@
+{
+  "source": "t.Errorf, as gotestsum 1.13.0 writes it: TestTotalIncludesTax in samples/results/junit/gotestsum/shop.xml (Image golang:1.25 (go 1.25.14 linux/arm64), checkout /home/runner/work/acme/acme). The importer takes the message from the log line (Spec 020 §6.2); the frame is the file the log line names.",
+  "input": {
+    "outcome": "failed",
+    "message": "Total() = 41, want 42",
+    "stackTrace": "=== RUN   TestTotalIncludesTax\n    cart_test.go:22: Total() = 41, want 42\n--- FAIL: TestTotalIncludesTax (0.00s)"
+  },
+  "expected": {
+    "dialect": "go",
+    "hash": "63b19f04d1bb2f40",
+    "quality": "full",
+    "frames": [
+      "cart_test.go"
+    ]
+  }
+}
