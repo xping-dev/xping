@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Hosting;
 using Xping.Cli.Tests.Hosting;
 using Xping.Core;
+using Xping.Core.Diagnostics;
 using Xping.Testing.Cli;
 
 namespace Xping.Cli.Tests;
@@ -99,6 +100,42 @@ public sealed class XpingAppTests
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("not implemented", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("check", "--env", "windows-pg16")]
+    [InlineData("record", "--env", "  ")]
+    [InlineData("record", "--env", "net8/pg 100%")]
+    public void EnvSetsTheLeg(params string[] args)
+    {
+        // TODO(spec 038, 040): assert the stamped leg once check and record import evidence. Until then
+        // a valid value parses and the command runs.
+        var (exitCode, _, error) = Run(args);
+
+        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.DoesNotContain(DiagnosticCodes.ConfigInvalid, error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("check", "a\u0001b")]
+    [InlineData("record", "a\u007Fb")]
+    [InlineData("check", "line\nbreak")]
+    public void ABadEnvValueIsAUsageError(string command, string value)
+    {
+        var (exitCode, _, error) = Run(command, "--env", value);
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
+        Assert.Contains($"{DiagnosticCodes.ConfigInvalid}: --env contains a control character.", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEnvValueOver256CodeUnitsIsAUsageError()
+    {
+        var (exitCode, _, error) = Run("record", "--env", new string('a', 257));
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
+        Assert.Contains($"{DiagnosticCodes.ConfigInvalid}: --env is 257 characters long; the most is 256.", error, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.NotImplemented, Run("record", "--env", new string('a', 256)).ExitCode);
     }
 
     [Theory]

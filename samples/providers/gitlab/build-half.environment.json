@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/job:build 1%2F2",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64" },
+  "job": { "name": "build 1/2" },
+  "runner": { "cpuCount": 4 }
+}

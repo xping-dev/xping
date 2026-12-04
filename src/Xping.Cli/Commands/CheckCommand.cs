@@ -41,9 +41,12 @@ internal static class CheckCommand
 
         var provider = CommonOptions.Provider();
 
+        // TODO(spec 038): passed to ProviderStamping.Environment and the import context once check imports evidence.
+        var env = CommonOptions.Env();
+
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
         {
-            results, baseRef, local, format, output, provider,
+            results, baseRef, local, format, output, provider, env,
         };
 
         // No --history-ref: a PR controls its own workflow and must not point its check at a branch it

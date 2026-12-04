@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/job:rspec/leg:2.7, mysql",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "tags": ["large", "linux"] },
+  "job": { "name": "rspec", "matrixLeg": "2.7, mysql" },
+  "runner": { "name": "group-runner-1", "cpuCount": 4 }
+}

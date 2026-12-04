@@ -210,16 +210,13 @@ public sealed class GitLabContextReaderTests
         Assert.False(context.IsDefaultBranchRun);
     }
 
-    [Theory]
-    [InlineData("test", null, null, "test", null)]
-    [InlineData("test 2/3", "2", "3", "test", null)]
-    [InlineData("build 1/2", null, null, "build 1/2", null)]
-    [InlineData("rspec: [2.7, mysql]", null, null, "rspec", "2.7, mysql")]
-    [InlineData("rspec: [2.7, mysql] 1/2", "1", "2", "rspec", "2.7, mysql")]
-    [InlineData("deploy [prod]", null, null, "deploy", "prod")]
-    [InlineData("  ", null, null, null, null)]
-    public void TheJobNameDropsShardsAndSplitsOffTheMatrixLeg(string jobName, string? index, string? total, string? name, string? leg) =>
-        Assert.Equal(new JobIdentity { Name = name, MatrixLeg = leg }, GitLabContextReader.JobOf(jobName, index, total));
+    [Fact]
+    public void TheJobIsEnvironmentCapturesReading()
+    {
+        FakeEnvironment env = Fixture("push-default");
+
+        Assert.Equal(EnvironmentCapture.ReadJob(CiProvider.GitLab, env.GetVariable), _adapter.ReadContext(env).Context.Job);
+    }
 
     [Fact]
     public void TheGitLabJobTokenIsNeverTheApiToken()

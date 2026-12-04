@@ -12,7 +12,6 @@ namespace Xping.Providers.AzureDevOps;
 internal static class AzureDevOpsContextReader
 {
     private const string CollectionUri = "SYSTEM_COLLECTIONURI";
-    private const string DefaultStage = "__default";
 
     /// <summary>Reads the context.</summary>
     /// <param name="variables">The environment.</param>
@@ -48,8 +47,8 @@ internal static class AzureDevOpsContextReader
             Branch = isPullRequest
                 ? env.Branch("SYSTEM_PULLREQUEST_SOURCEBRANCH") ?? env.Incomplete("SYSTEM_PULLREQUEST_SOURCEBRANCH")
                 : env.Branch("BUILD_SOURCEBRANCH"),
-            Job = JobOf(env),
-            Runner = RunnerOf(env),
+            Job = EnvironmentCapture.ReadJob(CiProvider.AzureDevOps, variables.GetVariable),
+            Runner = EnvironmentCapture.ReadRunner(CiProvider.AzureDevOps, variables.GetVariable),
             Tokens = AzureDevOpsAdapter.Secrets(variables).Presence,
         };
 
@@ -175,48 +174,6 @@ internal static class AzureDevOpsContextReader
         env.Incomplete(variable);
         return null;
     }
-
-    // TODO(spec 024): EnvironmentCapture.ReadJob in Xping.Session, shared with the SDK. Names unverified (†, Spec 048).
-    private static JobIdentity JobOf(ProviderEnvironment env)
-    {
-        string? pipeline = env.Text("BUILD_DEFINITIONNAME");
-        string? stage = env.Text("SYSTEM_STAGENAME");
-        string? phase = env.Text("SYSTEM_PHASENAME");
-        string? name = pipeline is null || phase is null
-            ? null
-            : stage is null or DefaultStage ? pipeline + ":" + phase : pipeline + ":" + stage + ":" + phase;
-
-        // A strategy: matrix leg's name, unless a plain job or a strategy: parallel slice (a shard).
-        string? jobName = env.Text("SYSTEM_JOBNAME");
-        bool plain = jobName is null || jobName == DefaultStage || string.Equals(jobName, phase, StringComparison.Ordinal);
-        bool slice = ProviderEnvironment.PositiveNumber(env.Text("SYSTEM_TOTALJOBSINPHASE")) > 1
-            && string.Equals(jobName, "Job" + env.Text("SYSTEM_JOBPOSITIONINPHASE"), StringComparison.Ordinal);
-        return new JobIdentity { Name = name, MatrixLeg = plain || slice ? null : jobName };
-    }
-
-    // TODO(spec 024): EnvironmentCapture.ReadRunner in Xping.Session, shared with the SDK.
-    private static RunnerFacts RunnerOf(ProviderEnvironment env) => RunnerFacts.Unknown with
-    {
-        Os = env.Text("AGENT_OS") switch
-        {
-            "Linux" => RunnerOs.Linux,
-            "Windows_NT" => RunnerOs.Windows,
-            "Darwin" => RunnerOs.MacOS,
-            _ => null,
-        },
-        Arch = env.Text("AGENT_OSARCHITECTURE") switch
-        {
-            "X64" => RunnerArch.X64,
-            "X86" => RunnerArch.X86,
-            "ARM64" => RunnerArch.Arm64,
-            "ARM" => RunnerArch.Arm,
-            _ => null,
-        },
-
-        // Microsoft-hosted agents only (†).
-        Image = env.Text("ImageOS"),
-        Name = env.Text("AGENT_NAME"),
-    };
 
     private static string[] Segments(string path) =>
         [.. path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString)];

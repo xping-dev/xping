@@ -17,8 +17,8 @@ namespace Xping.Evidence;
 /// A UUIDv5 (RFC 9562) in <see cref="Namespace"/> over the UTF-8 name made of five fields, each
 /// written as <c>&lt;length in UTF-16 code units&gt;:&lt;value&gt;</c>, so no value can run into the
 /// next: the file's SHA-256 (lowercase hex), the session's index, <c>run.runId</c>,
-/// <c>run.runAttempt</c> and <c>environment.key</c>. Absent values are empty, all from the context. The key is the context's environment key
-/// after the key rule (an override as it is). Importing one file twice gives one id;
+/// <c>run.runAttempt</c> and <c>environment.key</c>. Absent values are empty, all from the context. The key is
+/// <see cref="ImportContext.JobEnvironment"/>'s: the captured key, or the one <c>--env</c> gives. Importing one file twice gives one id;
 /// byte-identical files from two matrix legs or shards still get two, because their environment
 /// keys or runs differ.
 /// </remarks>
@@ -43,9 +43,9 @@ public static class SessionIds
             index.ToString(CultureInfo.InvariantCulture),
             context.Run?.RunId ?? string.Empty,
             context.Run?.RunAttempt?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            // Built from the parts, as stamping will build it: an auto key passed in may be stale,
-            // and two matrix legs that differ only in their job would then share an id.
-            EnvironmentKey.Rebuild(context.Environment).Key,
+            // The key a file without its own environment is stamped with: --env included, so two
+            // legs that differ only by --env get two ids.
+            context.JobEnvironment.Key,
         }.Select(v => string.Create(CultureInfo.InvariantCulture, $"{v.Length}:{v}")));
 
         return Version5(Namespace, name);

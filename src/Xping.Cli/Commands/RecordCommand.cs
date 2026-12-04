@@ -18,9 +18,10 @@ internal static class RecordCommand
 
         var provider = CommonOptions.Provider();
 
+        // TODO(spec 040): passed to ProviderStamping.Environment and the import context once record imports evidence.
         var command = new Command("record", "Append this default-branch run to execution history.")
         {
-            CommonOptions.Results(), CommonOptions.HistoryRef(), noPush, provider,
+            CommonOptions.Results(), CommonOptions.HistoryRef(), noPush, provider, CommonOptions.Env(),
         };
         command.SetAction(parseResult =>
             ProviderStep.TryResolve(context, parseResult.GetValue(provider), out _)

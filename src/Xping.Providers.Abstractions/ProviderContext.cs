@@ -88,10 +88,10 @@ public sealed record ProviderContext
     /// <summary>Where the provider says the pull request or merge queue entry starts.</summary>
     public DiffBase? DiffBase { get; init; }
 
-    /// <summary>The job name and matrix leg.</summary>
-    public JobIdentity Job { get; init; } = new();
+    /// <summary>The job name and matrix leg, from <see cref="EnvironmentCapture.ReadJob"/>; <see langword="null"/> when unknown.</summary>
+    public JobIdentity? Job { get; init; }
 
-    /// <summary>What the provider says about the runner.</summary>
+    /// <summary>What the provider says about the runner, from <see cref="EnvironmentCapture.ReadRunner"/>.</summary>
     public RunnerFacts Runner { get; init; } = RunnerFacts.Unknown;
 
     /// <summary>Whether each credential is set. Never the value.</summary>
@@ -210,26 +210,4 @@ public sealed record TokenPresence(bool Api, bool HistoryWriter)
 {
     /// <summary>No credential set.</summary>
     public static TokenPresence None { get; } = new(Api: false, HistoryWriter: false);
-}
-
-/// <summary>What the provider says about the runner (Spec 024 §4.2).</summary>
-/// <param name="Os">The operating system, where the provider has a variable for it.</param>
-/// <param name="Arch">The architecture, where the provider has a variable for it.</param>
-/// <param name="Image">The hosted image.</param>
-/// <param name="Pool">The agent pool.</param>
-/// <param name="Tags">Runner tags, sorted ordinal.</param>
-/// <param name="Type">Who hosts the runner.</param>
-/// <param name="Name">The runner's name. Sensitive: session only, never history or the check result.</param>
-/// <remarks>TODO(spec 024): moves to <c>Xping.Session</c> with <c>EnvironmentCapture</c>.</remarks>
-public sealed record RunnerFacts(
-    RunnerOs? Os,
-    RunnerArch? Arch,
-    string? Image,
-    string? Pool,
-    IReadOnlyList<string>? Tags,
-    RunnerType? Type,
-    string? Name)
-{
-    /// <summary>Nothing known.</summary>
-    public static RunnerFacts Unknown { get; } = new(null, null, null, null, null, null, null);
 }

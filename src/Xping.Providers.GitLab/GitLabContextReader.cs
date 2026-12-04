@@ -43,43 +43,16 @@ internal static class GitLabContextReader
 
             // In the fork, the default branch is the fork's: unknown is safer than wrong.
             DefaultBranch = GitLabAdapter.InFork(variables) ? null : env.Required("CI_DEFAULT_BRANCH"),
-            Job = JobOf(env),
-            Runner = RunnerOf(env),
+            Job = EnvironmentCapture.ReadJob(CiProvider.GitLab, variables.GetVariable),
+            Runner = EnvironmentCapture.ReadRunner(CiProvider.GitLab, variables.GetVariable),
             Tokens = GitLabAdapter.Secrets(variables).Presence,
         };
 
         if (isMergeRequest)
             context = WithMergeRequest(context, env, commitSha);
 
+        CheckTags(env);
         return new ProviderContextRead(context, env.Diagnostics(CiProvider.GitLab));
-    }
-
-    /// <summary>
-    /// Splits <c>CI_JOB_NAME</c> into the job and its matrix leg (Spec 024 §5.2): the
-    /// <c> i/n</c> shard suffix of a <c>parallel</c> job is dropped, a <c>[…]</c> suffix is the leg.
-    /// </summary>
-    internal static JobIdentity JobOf(string? jobName, string? nodeIndex, string? nodeTotal)
-    {
-        string? name = ProviderEnvironment.Trimmed(jobName);
-        if (name is null)
-            return new JobIdentity();
-
-        // Only the exact suffix of this node: a job named "build 1/2" without parallel keeps its name.
-        if (ProviderEnvironment.Trimmed(nodeIndex) is { } index && ProviderEnvironment.Trimmed(nodeTotal) is { } total)
-        {
-            string shard = " " + index + "/" + total;
-            if (name.EndsWith(shard, StringComparison.Ordinal))
-                name = name[..^shard.Length].TrimEnd();
-        }
-
-        if (name.EndsWith(']') && name.LastIndexOf(" [", StringComparison.Ordinal) is var open and > 0)
-        {
-            string? leg = ProviderEnvironment.Trimmed(name[(open + 2)..^1]);
-            string? job = ProviderEnvironment.Trimmed(name[..open].TrimEnd(':'));
-            return new JobIdentity { Name = job, MatrixLeg = leg };
-        }
-
-        return new JobIdentity { Name = ProviderEnvironment.Trimmed(name) };
     }
 
     private static RunEvent EventOf(ProviderEnvironment env, bool isMergeRequest)
@@ -142,46 +115,23 @@ internal static class GitLabContextReader
         };
     }
 
-    // TODO(spec 024): EnvironmentCapture.ReadJob in Xping.Session, shared with the SDK.
-    private static JobIdentity JobOf(ProviderEnvironment env) =>
-        JobOf(env.Text("CI_JOB_NAME"), env.Text("CI_NODE_INDEX"), env.Text("CI_NODE_TOTAL"));
-
-    // TODO(spec 024): EnvironmentCapture.ReadRunner in Xping.Session, shared with the SDK.
-    // OS and architecture come from the process: GitLab's are the runner manager's (Spec 024 §4.2).
-    private static RunnerFacts RunnerOf(ProviderEnvironment env) => RunnerFacts.Unknown with
-    {
-        Tags = TagsOf(env),
-        Name = env.Text("CI_RUNNER_DESCRIPTION"),
-    };
-
-    private static List<string>? TagsOf(ProviderEnvironment env)
+    // EnvironmentCapture reads a malformed CI_RUNNER_TAGS as no tags; the reader also reports it.
+    private static void CheckTags(ProviderEnvironment env)
     {
         const string variable = "CI_RUNNER_TAGS";
         string? json = env.Text(variable);
         if (json is null)
-            return null;
+            return;
 
         try
         {
             using var document = JsonDocument.Parse(json);
             if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
                 env.Incomplete(variable);
-                return null;
-            }
-
-            List<string> tags = [.. document.RootElement.EnumerateArray()
-                .Where(tag => tag.ValueKind == JsonValueKind.String)
-                .Select(tag => ProviderEnvironment.Trimmed(tag.GetString()))
-                .OfType<string>()
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)];
-            return tags.Count == 0 ? null : tags;
         }
         catch (JsonException)
         {
             env.Incomplete(variable);
-            return null;
         }
     }
 }
