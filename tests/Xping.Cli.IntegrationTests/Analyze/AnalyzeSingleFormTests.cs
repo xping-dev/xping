@@ -327,6 +327,22 @@ public sealed class AnalyzeSingleFormTests : IDisposable
     }
 
     [Fact]
+    public void AnUnwritableOutputIsAnInputError()
+    {
+        (TempGitRepo repo, _, _) = Branched();
+        using TempDirectory directory = new();
+        string path = Path.Combine(directory.Path, "missing", "result.json");
+
+        var (exitCode, output, error) = Analyzer.Run(Args(repo.Root, "--output", path));
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Empty(output);
+        Assert.Contains("cannot write ", error, StringComparison.Ordinal);
+        Assert.Contains("result.json", error, StringComparison.Ordinal);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
     public void TextPrintsTheDiagnosticsToStandardError()
     {
         (TempGitRepo repo, _, _) = Branched((".xping.yml", InvalidConfig));
