@@ -1,20 +1,19 @@
 {
-  "source": "Kotlin: a backticked test name, a lambda class, a lambda method and a JVM-generated lambda class.",
+  "source": "Captured: Kotlin 2.2.21 (Gradle plugin), JUnit Jupiter 5.14.1, Gradle 8.14.8, JDK 21.0.13.1. Image gradle:8.14-jdk21, host name runner, checkout /home/runner/work/acme/acme. Command: gradle test --no-daemon -q. A backticked test name, and a lambda passed to a function from inside an inlined forEach, which Kotlin 2 names checkout_fails_on_empty_cart$lambda$0$0. The JVM's lambda class is a hidden frame and never appears. Gradle puts the type before the message.",
   "input": {
     "outcome": "failed",
     "exceptionType": "java.lang.IllegalStateException",
-    "message": "cart is empty",
-    "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.kt:41)\n\tat com.acme.shop.CartTest$checkout fails on empty cart$1.invoke(CartTest.kt:22)\n\tat com.acme.shop.CartTest.lambda$withCart$0(CartTest.kt:15)\n\tat com.acme.shop.CartTest$$Lambda/0x00007f8c3c0a1234.accept(Unknown Source)\n\tat com.acme.shop.CartTest.checkout fails on empty cart(CartTest.kt:20)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat kotlin.collections.CollectionsKt___CollectionsKt.forEach(_Collections.kt:1203)\n"
+    "message": "java.lang.IllegalStateException: cart is empty",
+    "stackTrace": "java.lang.IllegalStateException: cart is empty\n\tat com.acme.shop.Cart.checkout(Cart.kt:5)\n\tat com.acme.shop.CartTest.checkout_fails_on_empty_cart$lambda$0$0(CartTest.kt:10)\n\tat com.acme.shop.CartKt.withCart(Cart.kt:10)\n\tat com.acme.shop.CartTest.checkout fails on empty cart(CartTest.kt:9)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)\n\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1596)"
   },
   "expected": {
     "dialect": "jvm",
-    "hash": "36b00c0ee933e32e",
+    "hash": "4b00f7a80a6f12f9",
     "quality": "full",
     "frames": [
       "com.acme.shop.Cart.checkout",
-      "com.acme.shop.CartTest$checkout fails on empty cart.invoke",
-      "com.acme.shop.CartTest.withCart",
-      "com.acme.shop.CartTest$$Lambda.accept",
+      "com.acme.shop.CartTest.checkout_fails_on_empty_cart",
+      "com.acme.shop.CartKt.withCart",
       "com.acme.shop.CartTest.checkout fails on empty cart"
     ]
   }
