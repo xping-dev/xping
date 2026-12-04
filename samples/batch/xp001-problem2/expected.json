@@ -202,6 +202,90 @@
         }
       ],
       "confidence": "high"
+    },
+    {
+      "id": "xf_05c584e5796f5ef0",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 61
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 12,
+            "oldLine": 12,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `new Mock<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 18,
+            "returns": "42.5",
+            "root": "fee",
+            "setupLine": 13,
+            "text": "Assert.Equal(42.50m, fee)"
+          },
+          "text": "`Assert.Equal(42.50m, fee)` checks `fee`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [],

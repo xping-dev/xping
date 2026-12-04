@@ -72,7 +72,7 @@ Every `via` counts. A `declared` `_sut` field (Spec 016 §7.3) the old test acte
 
 ### 5.2 Mock return asserted
 
-For each assertion `a` of `v` with `valueOrigin.kind` `mockReturn`, in span order: it fires unless it is **pre-existing** (§5.4). Spec 016 §8 already makes `mockReturn` strict: a setup the analyzer sees, on a mock it sees, and on a partial mock only a setup that surely applies. So it is `high` on a full and on a partial mock alike.
+For each assertion `a` of `v` with `valueOrigin.kind` `mockReturn`, in span order: it fires unless it is **pre-existing** (§5.4). Spec 016 §8 already makes `mockReturn` strict: a setup the analyzer sees, on a mock it sees, and on a partial mock only a setup that surely applies. So it is `high` on a full and on a partial mock alike. A `mockReturn` origin without a `mock` variable, or on an assertion without a `subject`, is a facts bug: §8.1's `mockVariable` and `root` would be missing, so it reads as `unknown`.
 
 The assertion **expects the setup's return** when one of its mock's setups has a `returns` whose `fingerprint` equals `a.expected.fingerprint` (Spec 016 §6.3 writes both alike). Facts don't say which setup the value came from, so a setup is cited (§8.1) only when it is the only one on that mock with that fingerprint; otherwise none is named. Problem 2's `Returns(42.50m)` and `Assert.Equal(42.50m, fee)` share fingerprint `42.5`. This adds words, not confidence: the assertion checks the mock either way.
 
