@@ -66,6 +66,8 @@ cfg() {
   cfg_n=$((cfg_n + 1))
 }
 
+case "${HR_AUTH:-none}" in basic|bearer) [ -n "${HR_SECRET:-}" ] || { result no-credential "HR_SECRET is empty"; exit 0; } ;; esac
+
 case "${HR_AUTH:-none}" in
   basic)
     header=$(printf '%s:%s' "${HR_USER:-x-access-token}" "${HR_SECRET:?}" | base64 | tr -d '\n')
