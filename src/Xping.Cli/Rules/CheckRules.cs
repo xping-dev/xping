@@ -3,6 +3,7 @@
 
 using Xping.Core.Rules;
 using Xping.Core.Rules.AssertionRemoved;
+using Xping.Core.Rules.SutMocked;
 using Xping.Core.Rules.TestSkipped;
 using Xping.Core.Rules.TimeoutLoosened;
 
@@ -17,12 +18,13 @@ internal static class CheckRules
 {
     /// <summary>
     /// Every rule, in ID order. Rules are stateless singletons.
-    /// TODO(spec): XP004–XP010, one line each as Specs 031–033, 085 and 086 land.
+    /// TODO(spec): XP005–XP010, one line each as Specs 032, 033, 085 and 086 land.
     /// </summary>
     public static IReadOnlyList<IRule> All { get; } =
     [
         new AssertionRemovedRule(),
         new TimeoutLoosenedRule(),
         new TestSkippedRule(),
+        new SutMockedRule(),
     ];
 }
