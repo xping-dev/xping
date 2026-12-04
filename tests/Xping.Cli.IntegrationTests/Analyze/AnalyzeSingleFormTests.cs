@@ -63,7 +63,8 @@ public sealed class AnalyzeSingleFormTests : IDisposable
         schemaVersion: "1.0"
         policy:
           agents:
-            default: block
+            categories:
+              weakening: block
         """;
 
     private static readonly string InvalidConfig =

@@ -1313,6 +1313,123 @@
         }
       ],
       "confidence": "high"
+    },
+    {
+      "id": "xf_9cdb9d05817de973",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.CopiedNextToLive",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.CopiedNextToLive"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "merged",
+            "line": 80
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2fc9dd654786cb43",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.StatementsInside",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.StatementsInside"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 103,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 93
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b4d23ec72943e38c",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.CallsTheFormerTest",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.CallsTheFormerTest"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 26,
+            "column": 5,
+            "endLine": 31,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 26
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [

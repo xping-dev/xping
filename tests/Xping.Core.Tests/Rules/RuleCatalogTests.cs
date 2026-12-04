@@ -62,7 +62,7 @@ public sealed class RuleCatalogTests
     [InlineData("XP004", "sut-mocked", "Class under test mocked", RuleCategory.Weakening, PolicyLevel.Warn, false, "testChanges", "")]
     [InlineData("XP005", "failure-triage", "Failing test triage", RuleCategory.Triage, PolicyLevel.Info, true, "results", "baselines, testChanges, changedFiles")]
     [InlineData("XP006", "fingerprint-duplicated", "Fingerprint duplicated", RuleCategory.Fingerprint, PolicyLevel.Warn, false, "testChanges, fingerprintSearch", "")]
-    [InlineData("XP007", "fingerprint-changed", "Fingerprint changed", RuleCategory.Fingerprint, PolicyLevel.Warn, false, "testChanges, fingerprintSearch", "")]
+    [InlineData("XP007", "fingerprint-changed", "Fingerprint changed", RuleCategory.Fingerprint, PolicyLevel.Warn, false, "testChanges, fingerprintSearch, changedFiles", "")]
     [InlineData("XP008", "fingerprint-missing", "Test without a fingerprint", RuleCategory.Fingerprint, PolicyLevel.Info, false, "testChanges", "")]
     [InlineData("XP009", "expectation-changed", "Expected value changed", RuleCategory.Review, PolicyLevel.Info, false, "testChanges, changedFiles", "")]
     [InlineData("XP010", "pipeline-weakened", "Test pipeline weakened", RuleCategory.Pipeline, PolicyLevel.Warn, false, "changedFiles", "")]
