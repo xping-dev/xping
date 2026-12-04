@@ -245,7 +245,7 @@ internal static partial class AnalyzeCommand
         {
             try
             {
-                await ReportAsync(context, format, outputPath, run.Result, tuple.Repo, cancellationToken, writeProblems: false).ConfigureAwait(false);
+                await ReportAsync(context, format, outputPath, run, cancellationToken, writeProblems: false).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // Any failure to report must not replace the bug that got here.
             catch (Exception)
@@ -258,7 +258,7 @@ internal static partial class AnalyzeCommand
             failure.Throw();
         }
 
-        return await ReportAsync(context, format, outputPath, run.Result, tuple.Repo, cancellationToken).ConfigureAwait(false);
+        return await ReportAsync(context, format, outputPath, run, cancellationToken).ConfigureAwait(false);
     }
 
     // Synchronous: one tuple at a time (§10), and git and Roslyn block anyway.
@@ -427,6 +427,7 @@ internal static partial class AnalyzeCommand
                 Changes = new ChangeCounts(diff.Changes.Files.Count, diff.Changes.Files.Count(file => file.Role == FileRole.Test)),
                 Results = [],
             };
+            MessageScrubber scrubber = Scrubber(context, root);
             CheckResult result = CheckResults.Build(
                 CheckMode.Batch,
                 inputs,
@@ -435,8 +436,8 @@ internal static partial class AnalyzeCommand
                 evaluation.Diagnostics,
                 Timing(),
                 ProducerInfo.Xping(XpingApp.InformationalVersion),
-                Scrubber(context, root));
-            return new TupleRun(result, diff, null);
+                scrubber);
+            return new TupleRun(result, scrubber, diff, null);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -447,11 +448,16 @@ internal static partial class AnalyzeCommand
             return Error(ExitCodes.InternalError, [internalError]) with { Diff = analyzed, Failure = ExceptionDispatchInfo.Capture(ex) };
         }
 
-        TupleRun Error(int exitCode, IReadOnlyList<Diagnostic> diagnostics) => new(
-            CheckResults.Error(
-                exitCode, CheckMode.Batch, CheckInputs.Empty, diagnostics, Timing(), ProducerInfo.Xping(XpingApp.InformationalVersion), Scrubber(context, root)),
-            null,
-            null);
+        TupleRun Error(int exitCode, IReadOnlyList<Diagnostic> diagnostics)
+        {
+            MessageScrubber scrubber = Scrubber(context, root);
+            return new(
+                CheckResults.Error(
+                    exitCode, CheckMode.Batch, CheckInputs.Empty, diagnostics, Timing(), ProducerInfo.Xping(XpingApp.InformationalVersion), scrubber),
+                scrubber,
+                null,
+                null);
+        }
 
         StageTiming Stage(string name, long since) => new(name, (long)context.Time.GetElapsedTime(since).TotalMilliseconds);
 
@@ -629,16 +635,16 @@ internal static partial class AnalyzeCommand
         Redaction.Snapshot());
 
     // The single form's report goes through Spec 034's reporters, as check's does: the result's
-    // diagnostics on stderr once whatever the format, then the --format reporter.
+    // diagnostics on stderr once whatever the format, then the --format reporter. The scrubber is
+    // the one the result was built with (the resolved root), so XPD046 and de-duplication match it.
     private static Task<int> ReportAsync(
         CliContext context,
         ReportFormat format,
         string? outputPath,
-        CheckResult result,
-        string repo,
+        TupleRun run,
         CancellationToken cancellationToken,
         bool writeProblems = true) =>
-        ResultReporting.ReportAsync(context, format, outputPath, result, Scrubber(context, repo), writeProblems, cancellationToken);
+        ResultReporting.ReportAsync(context, format, outputPath, run.Result, run.Scrubber, writeProblems, cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "analyze: tuple {Id} failed with an internal error: {Detail}")]
     private static partial void LogTupleFailed(ILogger logger, string id, string detail);
@@ -662,7 +668,8 @@ internal static partial class AnalyzeCommand
 
     /// <summary>A tuple's result, what the pipeline saw, and the bug that ended it if one did.</summary>
     /// <param name="Result">The check result: a normal one, or an error result (§6.3).</param>
+    /// <param name="Scrubber">The scrubber the result was built with, rooted at the resolved repository.</param>
     /// <param name="Diff">The pipeline's analysis; null when the tuple failed before it, kept when a bug came after it.</param>
     /// <param name="Failure">The internal error, for the single form to rethrow and the manifest form to log.</param>
-    private sealed record TupleRun(CheckResult Result, DiffAnalysis? Diff, ExceptionDispatchInfo? Failure);
+    private sealed record TupleRun(CheckResult Result, MessageScrubber Scrubber, DiffAnalysis? Diff, ExceptionDispatchInfo? Failure);
 }

@@ -22,6 +22,7 @@ internal static class OutputFile
         string path, ReadOnlyMemory<byte> bytes, MessageScrubber scrubber, CancellationToken cancellationToken)
     {
         string? temp = null;
+        bool moved = false;
         try
         {
             string full = Path.GetFullPath(path);
@@ -31,15 +32,19 @@ internal static class OutputFile
             temp = $"{full}.{Environment.ProcessId}.tmp";
             await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
             File.Move(temp, full, overwrite: true);
+            moved = true;
             return [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            if (temp is not null)
-                TryDelete(temp);
-
             // A bad --output path is the user's to fix, not a bug: exit 2, not 70 (Spec 007 §11).
             return [DiagnosticCodes.Create(DiagnosticCodes.OutputUnwritable, scrubber.ScrubMessage($"cannot write {path}: {ex.Message}"))];
+        }
+        finally
+        {
+            // Any write that did not complete, cancellation included, leaves no temp file behind.
+            if (!moved && temp is not null)
+                TryDelete(temp);
         }
     }
 
