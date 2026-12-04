@@ -221,6 +221,20 @@ public sealed class DisabledTestsTests
     }
 
     [Fact]
+    public void ARegionInsideAnOuterSymbolBranchIsNamedFromTheClassAroundIt()
+    {
+        // The class is live only with NET8_0 defined: disabled text in the tree with no symbols.
+        string guarded = $"#if NET8_0\n    public class Net8Tests\n    {{\n#if false\n{Test}\n#endif\n    }}\n#endif";
+
+        TestFacts top = Assert.Single(Analyze(null, $"using Xunit;\n\nnamespace Acme;\n\n{guarded}\n").Tests);
+        TestFacts nested = Assert.Single(Analyze(null, Class(guarded)).Tests);
+
+        Assert.Equal(DisabledHow.Preprocessor, top.Disabled?.How);
+        Assert.Equal("Acme.Net8Tests.Syncs", top.Name);
+        Assert.Equal("Acme.Tests.SyncTests+Net8Tests.Syncs", nested.Name);
+    }
+
+    [Fact]
     public void ARegionThatStartsInAMethodGivesNothing()
     {
         string source = Class("""

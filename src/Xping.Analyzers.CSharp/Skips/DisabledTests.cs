@@ -79,7 +79,7 @@ internal static class DisabledTests
             if (parsed.HasErrors)
                 continue;
 
-            DeclarationScope scope = DeclarationScope.At(source.First, region.Start, cancellationToken);
+            DeclarationScope scope = DeclarationScope.At(LiveAt(source, region, cancellationToken), region.Start, cancellationToken);
             DeclarationMap map = new(p => text.Lines.GetLinePosition(region.Start + p - RegionPrefix.Length));
 
             // P4 inside the region: the second tree first, one entry per method (Spec 012 §3.2).
@@ -110,6 +110,28 @@ internal static class DisabledTests
             foreach ((MethodDeclarationSyntax method, string name) in tests.Values)
                 yield return Declaration(DisabledHow.Preprocessor, name, method, map, stop: null);
         }
+    }
+
+    // The tree whose live members surround the region: the first in which its directive is active.
+    // A region inside an outer `#if SYMBOL` branch is disabled text in the first tree, so the
+    // class around it is only there in the second (§10.1: the scope at the declaration's position).
+    private static SyntaxTree LiveAt(ParsedSource source, TextSpan region, CancellationToken cancellationToken)
+    {
+        if (source.Second is null)
+            return source.First;
+
+        int directiveLine = source.First.GetText(cancellationToken).Lines.GetLineFromPosition(region.Start).LineNumber - 1;
+        foreach (SyntaxTree tree in new[] { source.First, source.Second })
+        {
+            SourceText text = tree.GetText(cancellationToken);
+            if (CSharpParser.Directives(tree, cancellationToken)
+                .Any(d => d.IsActive && text.Lines.GetLineFromPosition(d.SpanStart).LineNumber == directiveLine))
+            {
+                return tree;
+            }
+        }
+
+        return source.First;
     }
 
     // §10.4: a method of the new side named as an old live test, the only method with that name,
