@@ -21,8 +21,9 @@ namespace Xping.Evidence;
 /// <c>environment</c> is the file's, whole, when the file has one (Spec 008 §9): a session written
 /// by the SDK or <c>capture</c> was written in the job that ran the tests, and the command importing
 /// it may run in another. The context's is used for files without one, and in CI for files whose
-/// environment has no job. <c>--env</c> (an override on the context's environment) sets only the
-/// leg, and so the key, on files written by the context's job (same <c>job.name</c>).
+/// environment has no job. <c>--env</c> sets only the leg, and so the key, on files written in the
+/// context's job and leg (same <c>job.name</c>, captured <c>job.matrixLeg</c> and <c>runner.name</c>,
+/// Spec 024 §7).
 /// </para>
 /// </remarks>
 public static class SessionStamping
@@ -39,7 +40,7 @@ public static class SessionStamping
         return session with
         {
             Run = Merge(context.Run, session.Run),
-            Environment = Merge(context.Environment, session.Environment, inCi: context.Run is not null),
+            Environment = Merge(context.Environment, context.EnvOverride, session.Environment, inCi: context.Run is not null),
         };
     }
 
@@ -70,27 +71,32 @@ public static class SessionStamping
     }
 
     /// <summary>Picks a session's environment: the file's when it has one, else the context's.</summary>
-    /// <param name="context">The context's environment, <c>--env</c> applied.</param>
+    /// <param name="context">The context's environment as captured, without <c>--env</c>.</param>
+    /// <param name="envOverride">The <c>--env</c> value; blank or <see langword="null"/> is none.</param>
     /// <param name="file">The file's environment.</param>
     /// <param name="inCi">Whether the import runs in CI, where a file environment without a job is replaced.</param>
-    /// <returns>The environment. A file's stored key is kept unless <c>--env</c> applies to it.</returns>
-    public static SessionEnvironment Merge(SessionEnvironment context, SessionEnvironment? file, bool inCi)
+    /// <returns>
+    /// The environment. Nothing rebuilds a stored key: a file's is kept unless <c>--env</c> applies to
+    /// it, and the context's was built when it was captured.
+    /// </returns>
+    public static SessionEnvironment Merge(SessionEnvironment context, string? envOverride, SessionEnvironment? file, bool inCi)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Written where its writer saw no provider: a host-only key must never reach CI history.
-        // TODO(spec 024): the context's key is built with it, and nothing rebuilds a key here.
+        // Written where its writer saw no provider: a host-only key must never reach CI history (Spec 024 §7.1).
         if (file is null || (inCi && string.IsNullOrWhiteSpace(file.Job?.Name)))
-            return EnvironmentKey.Rebuild(context);
+            return EnvironmentKey.WithOverride(context, envOverride);
 
-        if (context.KeySource == EnvironmentKeySource.Override
-            && string.Equals(context.Job?.Name, file.Job?.Name, StringComparison.Ordinal))
-        {
-            return EnvironmentKey.WithOverride(file, context.Job?.MatrixLeg);
-        }
-
-        return file;
+        // --env relabels only a file written in this job and leg: another leg's upload or leftovers
+        // keep their own leg (Spec 024 §7). The SDK can't see --env, so its sessions need this.
+        return WrittenInThisJob(context, file) ? EnvironmentKey.WithOverride(file, envOverride) : file;
     }
+
+    // Absent equals absent. The leg is compared as captured, before --env replaces it.
+    private static bool WrittenInThisJob(SessionEnvironment context, SessionEnvironment file) =>
+        string.Equals(context.Job?.Name, file.Job?.Name, StringComparison.Ordinal)
+        && string.Equals(context.Job?.MatrixLeg, file.Job?.MatrixLeg, StringComparison.Ordinal)
+        && string.Equals(context.Runner?.Name, file.Runner?.Name, StringComparison.Ordinal);
 
     private static PullRequestInfo? Merge(PullRequestInfo? context, PullRequestInfo? file) =>
         context is null || file is null || context.Number != file.Number

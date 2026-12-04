@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/job:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "tags": ["docker", "linux"] },
+  "job": { "name": "test" },
+  "runner": { "name": "shared-runner-3", "cpuCount": 4 }
+}

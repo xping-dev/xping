@@ -10,7 +10,7 @@
   target_spec: '024'
   target_phase: null
   depends_on: []
-  status: open
+  status: done
   needs_human: false
   summary: Environment-key parts are not escaped, so job "a[b]" keys like job "a" on matrix leg "b", and
     a job named "linux-x64/test" on an unknown runner like job "test" on linux x64. The interim rule is

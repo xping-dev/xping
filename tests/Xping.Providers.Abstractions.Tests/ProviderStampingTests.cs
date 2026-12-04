@@ -73,13 +73,19 @@ public sealed class ProviderStampingTests
         Assert.Equal(new RunnerClass { Os = RunnerOs.Windows, Arch = RunnerArch.Arm64, Image = "win22" }, ci.RunnerClass);
         Assert.Equal(new JobIdentity { Name = "ci.yml:test", MatrixLeg = "pg16" }, ci.Job);
         Assert.Equal(new RunnerInfo { Name = "runner-7", Type = RunnerType.Hosted, CpuCount = 4 }, ci.Runner);
-        Assert.Equal("windows-arm64/ci.yml:test[pg16]", ci.Key);
+        Assert.Equal("windows-arm64/image:win22/job:ci.yml:test/leg:pg16", ci.Key);
         Assert.Equal(EnvironmentKeySource.Override, ci.KeySource);
 
         SessionEnvironment blank = ProviderStamping.Environment(Context, Host, envOverride: "  ");
-        Assert.Equal("windows-arm64/ci.yml:test", blank.Key);
+        Assert.Equal("windows-arm64/image:win22/job:ci.yml:test", blank.Key);
         Assert.Equal(EnvironmentKeySource.Auto, blank.KeySource);
     }
+
+    [Fact]
+    public void EnvironmentIsEnvironmentCapturesBuild() =>
+        Assert.Equal(
+            EnvironmentCapture.Build(Context.Job, Context.Runner, Host),
+            ProviderStamping.Environment(Context, Host, envOverride: null));
 
     [Fact]
     public void RunnerNameStaysOutOfTheKey()
@@ -89,14 +95,5 @@ public sealed class ProviderStampingTests
 
         Assert.Equal(one.Key, other.Key);
         Assert.DoesNotContain("runner-7", one.Key, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void HostFactsDescribeThisProcess()
-    {
-        HostFacts current = HostFacts.Current;
-
-        Assert.NotNull(current.Os);
-        Assert.Equal(System.Environment.ProcessorCount, current.CpuCount);
     }
 }

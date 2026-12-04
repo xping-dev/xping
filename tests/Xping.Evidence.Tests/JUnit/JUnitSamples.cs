@@ -48,13 +48,15 @@ internal static class JUnitSamples
     public static ImportContext Context(string? report = null, string? repositoryRoot = RepositoryRoot) =>
         new(
             Run: null,
-            EnvironmentKey.Rebuild(new SessionEnvironment
+            // A stored key is opaque and never rebuilt (Spec 024 §6): the golden sessions' ids were
+            // derived over this one, so it stays fixed rather than following the key format.
+            new SessionEnvironment
             {
-                Key = "unset",
+                Key = "linux-x64/test",
                 KeySource = EnvironmentKeySource.Auto,
                 RunnerClass = new RunnerClass { Os = RunnerOs.Linux, Arch = RunnerArch.X64 },
                 Job = new JobIdentity { Name = "test" },
-            }),
+            },
             repositoryRoot,
             TimeProvider.System,
             report is null ? null : Fingerprints(report));

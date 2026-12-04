@@ -14,14 +14,15 @@ public sealed record SessionEnvironment
     public const string DefaultKey = "default";
 
     /// <summary>
-    /// The environment key. Opaque here and stored, never recomputed when read. Never empty.
+    /// The environment key (Spec 024 §6). Built once when the environment is captured, stored, and
+    /// never recomputed when read: readers compare it ordinally and never split it. Never empty.
     /// </summary>
     public required string Key { get; init; }
 
     /// <summary>Whether <see cref="Key"/> was built or set by the user.</summary>
     public required EnvironmentKeySource KeySource { get; init; }
 
-    /// <summary>The kind of runner. Part of the key.</summary>
+    /// <summary>The kind of runner. Part of the key, except its tags.</summary>
     public RunnerClass? RunnerClass { get; init; }
 
     /// <summary>The CI job. Part of the key.</summary>
@@ -37,11 +38,11 @@ public enum EnvironmentKeySource
     /// <summary>Built from the environment. Also how an unknown value is read.</summary>
     Auto,
 
-    /// <summary>Set by the user (<c>--env</c>, <c>.xping.yml</c>). Kept as it is.</summary>
+    /// <summary>The user named the matrix leg with <c>--env</c> (Spec 024 §7). Kept as it is.</summary>
     Override,
 }
 
-/// <summary>The kind of runner a job ran on. Part of the environment key.</summary>
+/// <summary>The kind of runner a job ran on. Part of the environment key, except <see cref="Tags"/>.</summary>
 public sealed record RunnerClass
 {
     /// <summary>The operating system.</summary>
@@ -56,7 +57,10 @@ public sealed record RunnerClass
     /// <summary>The Azure DevOps agent pool.</summary>
     public string? Pool { get; init; }
 
-    /// <summary>GitLab runner tags, sorted ordinal.</summary>
+    /// <summary>
+    /// GitLab runner tags, sorted ordinal. Information only, not part of the key: they are the tags of
+    /// the runner that took the job, not the ones the job asked for (Spec 024 §4.2).
+    /// </summary>
     public IReadOnlyList<string>? Tags { get; init; }
 }
 

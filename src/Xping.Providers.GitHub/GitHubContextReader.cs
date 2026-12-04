@@ -52,8 +52,8 @@ internal static partial class GitHubContextReader
 
             // Scheduled workflows run only on the default branch.
             DefaultBranch = Trimmed(payload?.DefaultBranch) ?? (runEvent == RunEvent.Scheduled ? branch : null),
-            Job = JobOf(env),
-            Runner = RunnerOf(env),
+            Job = EnvironmentCapture.ReadJob(CiProvider.GitHub, variables.GetVariable),
+            Runner = EnvironmentCapture.ReadRunner(CiProvider.GitHub, variables.GetVariable),
             Tokens = GitHubAdapter.Secrets(variables).Presence,
         };
 
@@ -66,31 +66,6 @@ internal static partial class GitHubContextReader
         };
 
         return new ProviderContextRead(context, env.Diagnostics(CiProvider.GitHub));
-    }
-
-    /// <summary>The workflow file of <c>GITHUB_WORKFLOW_REF</c> (Spec 024 §5.1): <c>owner/repo/.github/workflows/ci.yml@ref</c> → <c>ci.yml</c>.</summary>
-    internal static string? WorkflowFile(string? workflowRef)
-    {
-        string? value = ProviderEnvironment.Trimmed(workflowRef);
-        if (value is null)
-            return null;
-
-        // Branch names may contain '@'; workflow paths don't.
-        int at = value.IndexOf('@', StringComparison.Ordinal);
-        if (at >= 0)
-            value = value[..at];
-
-        // owner/repo/
-        int slash = value.IndexOf('/', StringComparison.Ordinal);
-        slash = slash < 0 ? -1 : value.IndexOf('/', slash + 1);
-        if (slash < 0)
-            return null;
-        value = value[(slash + 1)..];
-
-        const string workflows = ".github/workflows/";
-        if (value.StartsWith(workflows, StringComparison.Ordinal))
-            value = value[workflows.Length..];
-        return ProviderEnvironment.Trimmed(value);
     }
 
     private static RunEvent EventOf(string? eventName, bool isBranchRef) => eventName switch
@@ -233,42 +208,6 @@ internal static partial class GitHubContextReader
             return env.Incomplete(EventPath + " (" + field + ")");
         return ProviderEnvironment.ShaOf(value) ?? env.Incomplete(EventPath + " (" + field + ")");
     }
-
-    // TODO(spec 024): EnvironmentCapture.ReadJob in Xping.Session, shared with the SDK.
-    private static JobIdentity JobOf(ProviderEnvironment env)
-    {
-        string? job = env.Text("GITHUB_JOB");
-        string? workflow = WorkflowFile(env.Text("GITHUB_WORKFLOW_REF")) ?? env.Text("GITHUB_WORKFLOW");
-        return new JobIdentity { Name = job is null || workflow is null ? null : workflow + ":" + job };
-    }
-
-    // TODO(spec 024): EnvironmentCapture.ReadRunner in Xping.Session, shared with the SDK.
-    private static RunnerFacts RunnerOf(ProviderEnvironment env) => new(
-        Os: env.Text("RUNNER_OS") switch
-        {
-            "Linux" => RunnerOs.Linux,
-            "Windows" => RunnerOs.Windows,
-            "macOS" => RunnerOs.MacOS,
-            _ => null,
-        },
-        Arch: env.Text("RUNNER_ARCH") switch
-        {
-            "X64" => RunnerArch.X64,
-            "X86" => RunnerArch.X86,
-            "ARM64" => RunnerArch.Arm64,
-            "ARM" => RunnerArch.Arm,
-            _ => null,
-        },
-        Image: env.Text("ImageOS"),
-        Pool: null,
-        Tags: null,
-        Type: env.Text("RUNNER_ENVIRONMENT") switch
-        {
-            "github-hosted" => RunnerType.Hosted,
-            "self-hosted" => RunnerType.SelfHosted,
-            _ => null,
-        },
-        Name: env.Text("RUNNER_NAME"));
 
     private static string? Trimmed(string? value) => ProviderEnvironment.Trimmed(value);
 

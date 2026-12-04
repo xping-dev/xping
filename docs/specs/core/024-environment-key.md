@@ -1,6 +1,6 @@
 ---
 spec: "024"
-status: ready
+status: done
 depends_on: ["001", "004", "006", "008", "011", "017", "023"]
 ---
 
@@ -195,7 +195,7 @@ The key is a list of segments joined by `/`, in this order, each present only wh
 - The value is trimmed. Blank is no override: the key is built as usual. A value longer than 256 UTF-16 code units or with a character below U+0020 or equal to U+007F is a usage error: XPD009, exit 64, checked before anything runs. Otherwise it is escaped like any part (§6).
 - The value a GitHub matrix job passes is every matrix dimension except a shard dimension, for example `--env "${{ matrix.os }}-${{ matrix.db }}"`. `init` writes one test job with no matrix; Spec 043 §7.7 documents this rule, and how to recognize a shard dimension, for teams that add one.
 - `--env` applies to the context's environment (JUnit, TRX) and to a session file's own environment when it was written in this job: its `job.name`, `job.matrixLeg` (as captured) and `runner.name` all equal the context's, absent equal to absent. That covers the SDK's sessions, which can't see `--env`. A session from another job or leg (legs uploading their `.xping/` to one fan-in job, Spec 008 §9; another leg's leftovers in an uncleaned self-hosted workspace) keeps its own leg and key, so one `--env` never relabels another leg. On GitHub, then, the leg must be passed in the job that ran the tests.
-- Stamping needs no extra input: `ImportContext.Environment` already carries the override. When its `keySource` is `override`, `SessionStamping` copies its `job.matrixLeg` into a matching file environment and rebuilds that file's key with `WithOverride`.
+- Stamping compares a file's leg with the context's leg *as captured*, which the override replaces, so `ImportContext` carries both: `Environment` is the job's environment as captured, without `--env`, and `EnvOverride` the `--env` value. `ImportContext.JobEnvironment` (`WithOverride` of the two) is what a file without its own environment gets, and the key session ids are derived over. A file environment that matches the captured one gets `WithOverride(file, EnvOverride)`.
 - The same `--env` on two legs of one job (a shared template passing a constant) merges them: the user's explicit leg replaces the provider's. Accepted; it is what `--env` is for.
 - On GitHub, matrix legs without `--env` share a key. Spec 023 §5.5 keeps their same-slot results apart (XPD038, which names `--env`), and Spec 006 §5.4 makes the second leg's run file `AlreadyExists`, which Spec 040 reports. No extra warning here: the provider gives nothing to detect a matrix by.
 
@@ -286,8 +286,14 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 - `GitHubJobsAreQualifiedByTheirWorkflowFile` / `APullRequestAndAPushShareTheJobName` / `ABranchWithAnAtSignKeepsTheJobName` / `WithoutAWorkflowRefTheWorkflowNameIsUsed`
 - `AGitLabShardSuffixIsDropped` / `ANameEndingLikeAShardWithoutParallelIsKept` / `AGitLabMatrixSuffixIsTheLeg`
 - `AnAzureMatrixJobNameIsTheLeg` / `AnAzureParallelSliceIsNoLeg` / `TheDefaultStageIsLeftOut`
-- `ABlankOverrideBuildsTheKey` / `EnvLeavesOtherJobsSessionsAlone` / `EnvLeavesAnotherLegsLeftoversAlone` / `AJoblessFileInCiTakesTheContextsEnvironment` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
+- `ABlankOverrideBuildsTheKey` / `EnvSetsTheLegAndKeepsTheRunnerClassAndJob` / `EnvReplacesAProviderLeg` / `AnEnvValueIsEscaped`
 - `HostFactsMapEveryKnownValue` (from injected OS and architecture values; unknown ones are absent)
+
+**`Xping.Evidence.Tests`** (stamping lives in `Xping.Evidence`, which `Xping.Session.Tests` can't reference)
+- `EnvSetsTheLegOnAFileWrittenInThisJob` / `EnvLeavesOtherJobsSessionsAlone` / `EnvLeavesAnotherLegsLeftoversAlone` / `AJoblessFileInCiTakesTheContextsEnvironment` / `IdenticalFilesFromTwoEnvLegsGetDifferentSessionIds`
+
+**`Xping.Cli.Tests`** (the only test project that sees the adapters)
+- `TheSdksDetectionMatchesTheAdapters` (§3: `DetectProvider` against every adapter's `IsActive`)
 
 **`Xping.Core.Tests/Statistics`**
 - `AUniformlySlowerRunGivesItsRatio` (every test 1.7× its median → 1.7) / `FewerThan30EligibleTestsGiveNoFactor`
@@ -310,7 +316,7 @@ Slowdown cases are built in code (`Xping.Core.Tests`), with a fake `IBaselineSou
 | `Xping.Session/Models/Environments/EnvironmentCapture.cs` (new), `HostFacts`, `RunnerFacts` | §3–§5. `RunnerFacts` and `HostFacts` move here from Spec 008's `Xping.Providers.Abstractions`. Provider variable names live here: `NoProviderSpecificCodeInAbstractions` (Spec 008 §13) still holds. |
 | `Xping.Providers.GitHub`, `.GitLab`, `.AzureDevOps` readers | `Job` and `Runner` from `EnvironmentCapture.ReadJob` and `ReadRunner` (Spec 008 §4). |
 | `Xping.Providers.Abstractions/ProviderStamping` | `Environment` calls `Capture` and `WithOverride` (§3). |
-| `Xping.Evidence/SessionStamping.cs`, `SessionIds.cs` | Keep a session's stored key; `--env` through `WithOverride`. No `Rebuild`. |
+| `Xping.Evidence/SessionStamping.cs`, `SessionIds.cs`, `IEvidenceImporter.cs` | Keep a session's stored key; `--env` through `WithOverride`. No `Rebuild`. `ImportContext` gets `EnvOverride` and `JobEnvironment` (§7). |
 | `Xping.Core/Statistics/RunnerSlowdown.cs` (new) | §9. |
 | `Xping.Cli/Commands` | `--env` on `check` and `record`; validation (§7). Commands not yet built only parse it. |
 | `schema/session.schema.json` | `environment.key` description: points to this spec, the format of §6. |

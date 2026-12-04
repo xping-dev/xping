@@ -48,6 +48,30 @@ public sealed class ProviderContextSourceTests
     private static ProviderContextSource Source(IEnvironmentVariableProvider environment) =>
         new(environment, [new GitHubAdapter(), new GitLabAdapter(), new AzureDevOpsAdapter()], NullLogger<ProviderContextSource>.Instance);
 
+    [Theory]
+    [InlineData("GITHUB_ACTIONS", "true")]
+    [InlineData("GITLAB_CI", "TRUE")]
+    [InlineData("TF_BUILD", " True ")]
+    [InlineData("TF_BUILD", "false")]
+    [InlineData("GITHUB_ACTIONS", "1")]
+    [InlineData("CI", "true")]
+    public void TheSdksDetectionMatchesTheAdapters(string marker, string value)
+    {
+        // Spec 024 §3: the SDK's EnvironmentCapture.DetectProvider and the CLI's adapters read the same markers.
+        var environment = new FakeEnvironment((marker, value));
+        ICiProviderAdapter[] adapters = [new GitHubAdapter(), new GitLabAdapter(), new AzureDevOpsAdapter()];
+        SessionCiProvider[] active = [.. adapters.Where(a => a.IsActive(environment)).Select(a => a.Provider)];
+
+        SessionCiProvider? detected = Session.Models.Environments.EnvironmentCapture.DetectProvider(environment.GetVariable);
+
+        Assert.Equal(active.Length == 1 ? active[0] : null, detected);
+        Assert.All(
+            adapters,
+            adapter => Assert.Equal(
+                adapter.IsActive(environment),
+                detected == adapter.Provider));
+    }
+
     [Fact]
     public void TheTestHostSeesNoCiEnvironment()
     {

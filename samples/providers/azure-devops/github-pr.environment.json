@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/job:widgets-ci:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64" },
+  "job": { "name": "widgets-ci:test" },
+  "runner": { "cpuCount": 4 }
+}

@@ -1,0 +1,7 @@
+{
+  "key": "windows-x64/job:CI:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "windows", "arch": "x64" },
+  "job": { "name": "CI:test" },
+  "runner": { "name": "build-win-2", "type": "selfHosted", "cpuCount": 4 }
+}

@@ -41,33 +41,10 @@ public static class ProviderStamping
     /// <param name="host">The process's facts: the fallback for OS and architecture, always the CPU count.</param>
     /// <param name="envOverride">The <c>--env</c> value; blank is no override.</param>
     /// <returns>The environment, with its key.</returns>
-    /// <remarks>TODO(spec 024): becomes <c>EnvironmentCapture.Build</c> plus <c>EnvironmentKey.WithOverride</c>.</remarks>
-    public static SessionEnvironment Environment(ProviderContext? context, HostFacts host, string? envOverride)
-    {
-        ArgumentNullException.ThrowIfNull(host);
-
-        RunnerFacts runner = context?.Runner ?? RunnerFacts.Unknown;
-        JobIdentity? job = context?.Job is { } j && (j.Name is not null || j.MatrixLeg is not null) ? j : null;
-
-        var runnerClass = new RunnerClass
-        {
-            Os = runner.Os ?? host.Os,
-            Arch = runner.Arch ?? host.Arch,
-            Image = runner.Image,
-            Pool = runner.Pool,
-            Tags = runner.Tags,
-        };
-        var runnerInfo = new RunnerInfo { Name = runner.Name, Type = runner.Type, CpuCount = host.CpuCount };
-
-        var environment = new SessionEnvironment
-        {
-            Key = EnvironmentKey.Build(runnerClass, job),
-            KeySource = EnvironmentKeySource.Auto,
-            RunnerClass = runnerClass,
-            Job = job,
-            Runner = runnerInfo is { Name: null, Type: null, CpuCount: null } ? null : runnerInfo,
-        };
-
-        return EnvironmentKey.WithOverride(environment, envOverride);
-    }
+    /// <remarks>
+    /// The same <see cref="EnvironmentCapture.Build"/> the SDK calls, so a session file written in this
+    /// job and the context build one key (Spec 024 §3).
+    /// </remarks>
+    public static SessionEnvironment Environment(ProviderContext? context, HostFacts host, string? envOverride) =>
+        EnvironmentKey.WithOverride(EnvironmentCapture.Build(context?.Job, context?.Runner, host), envOverride);
 }

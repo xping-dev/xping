@@ -48,8 +48,9 @@ public interface IEvidenceImporter
 /// <summary>What the CLI knows about the run an imported file came from.</summary>
 /// <param name="Run">The CI run, or <see langword="null"/> for a local run.</param>
 /// <param name="Environment">
-/// This job's environment, <c>--env</c> applied. Used for files without one; a file's own wins whole
-/// (<see cref="SessionStamping"/>, Spec 008 §9).
+/// This job's environment as captured (<c>EnvironmentCapture</c>), without <c>--env</c>. Stamping
+/// matches a file's environment against it to tell whether the file was written in this job
+/// (Spec 024 §7); <see cref="JobEnvironment"/> is what files without one get.
 /// </param>
 /// <param name="RepositoryRoot">
 /// The git work tree root: normalizes signature paths, and makes a test's source file
@@ -60,12 +61,20 @@ public interface IEvidenceImporter
 /// The fingerprints the test sources declare, for formats that carry none (Spec 002 §6.3);
 /// <see langword="null"/> when none are known, and every test gets a name key.
 /// </param>
+/// <param name="EnvOverride">
+/// The <c>--env</c> value (Spec 024 §7), already checked by the CLI; blank or <see langword="null"/> is none.
+/// </param>
 public sealed record ImportContext(
     RunContext? Run,
     SessionEnvironment Environment,
     string? RepositoryRoot,
     TimeProvider Clock,
-    IFingerprintLookup? Fingerprints = null);
+    IFingerprintLookup? Fingerprints = null,
+    string? EnvOverride = null)
+{
+    /// <summary>This job's environment with <c>--env</c> applied: what a file without its own environment gets.</summary>
+    public SessionEnvironment JobEnvironment => EnvironmentKey.WithOverride(Environment, EnvOverride);
+}
 
 /// <summary>What one import produced.</summary>
 /// <param name="Sessions">The sessions; empty when the file was unusable.</param>

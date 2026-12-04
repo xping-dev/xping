@@ -40,7 +40,10 @@ public static class DiagnosticCodes
     /// </summary>
     public const string FileNotAnalyzed = "XPD008";
 
-    /// <summary>An error in <c>.xping.yml</c> (Spec 005 §8). One diagnostic per error.</summary>
+    /// <summary>
+    /// An error in <c>.xping.yml</c> (Spec 005 §8), one diagnostic per error; or a bad command-line
+    /// value (<c>--history-ref</c>, <c>--retain-days</c>, <c>--results</c>, <c>--env</c>), exit 64.
+    /// </summary>
     public const string ConfigInvalid = "XPD009";
 
     /// <summary>

@@ -1,0 +1,7 @@
+{
+  "key": "macos-arm64/job:shop-ci:Build:Test",
+  "keySource": "auto",
+  "runnerClass": { "os": "macos", "arch": "arm64" },
+  "job": { "name": "shop-ci:Build:Test" },
+  "runner": { "name": "mac-agent-2", "cpuCount": 4 }
+}

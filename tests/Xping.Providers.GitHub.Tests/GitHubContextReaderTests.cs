@@ -91,21 +91,12 @@ public sealed class GitHubContextReaderTests : IDisposable
         Assert.Equal((RunnerOs.MacOS, RunnerArch.Arm64, RunnerType.SelfHosted), (selfHosted.Os!.Value, selfHosted.Arch!.Value, selfHosted.Type!.Value));
     }
 
-    [Theory]
-    [InlineData("acme/widgets/.github/workflows/ci.yml@refs/heads/main", "ci.yml")]
-    [InlineData("acme/widgets/.github/workflows/sub/ci.yml@refs/heads/feat@x", "sub/ci.yml")]
-    [InlineData("acme/widgets/.github/workflows/ci.yml", "ci.yml")]
-    [InlineData("acme", null)]
-    [InlineData(null, null)]
-    public void TheWorkflowFileComesFromTheWorkflowRef(string? workflowRef, string? expected) =>
-        Assert.Equal(expected, GitHubContextReader.WorkflowFile(workflowRef));
-
     [Fact]
     public void WithoutTheWorkflowRefTheJobUsesTheWorkflowName()
     {
         ProviderContext context = _adapter.ReadContext(Fixture("pr-same-repo").With(("GITHUB_WORKFLOW_REF", null))).Context;
 
-        Assert.Equal("CI:test", context.Job.Name);
+        Assert.Equal("CI:test", context.Job?.Name);
     }
 
     [Fact]
