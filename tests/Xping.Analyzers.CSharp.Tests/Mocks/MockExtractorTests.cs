@@ -397,4 +397,26 @@ public sealed class MockExtractorTests
         Assert.Empty(extracted.Constructions);
         Assert.Empty(extracted.Mocks);
     }
+
+    [Theory]
+    [InlineData("MockRepository repo = CreateRepository();", "repo", "")]
+    [InlineData("", "repo", "MockRepository repo")]
+    [InlineData("", "this._repo", "")]
+    [InlineData("var repo = new MockRepository(MockBehavior.Strict);", "repo", "")]
+    public void CreateOnAnyMockRepositoryHolderIsNothing(string declaration, string receiver, string parameters)
+    {
+        ExtractedMocks extracted = MockHarness.Single(MockHarness.XUnit(
+            $"""
+            {declaration}
+            var calc = {receiver}.Create<FeeCalculator>();
+            var gateway = {receiver}.Create<Mock<IPaymentGateway>>();
+            """,
+            usings: "using AutoFixture;\nusing Moq;",
+            members: "private readonly MockRepository _repo = new(MockBehavior.Strict);\n"
+                + "    private static MockRepository CreateRepository() => new(MockBehavior.Strict);",
+            parameters: parameters));
+
+        Assert.DoesNotContain(extracted.Constructions, c => c.Type == "FeeCalculator");
+        Assert.Empty(extracted.Mocks);
+    }
 }

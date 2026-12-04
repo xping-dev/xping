@@ -181,45 +181,49 @@ internal sealed class MockFile
         }
     }
 
-    // §4.3: Moq's MockRepository is out of scope in v1, and its Create<T>() is nothing.
+    // §4.3: Moq's MockRepository is out of scope in v1, and its Create<T>() is nothing. A
+    // receiver is one when it is created as one, or names a holder (a local, a parameter, or a
+    // member, `this.` or not) declared as one: nothing else fits in it, however it is assigned. Only
+    // a `var` local is read through its initializer.
     private bool IsMockRepository(ExpressionSyntax receiver)
     {
         ExpressionSyntax value = MockScope.Unwrap(receiver);
+        if (value is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax, Name: IdentifierNameSyntax member })
+            return MemberIsMockRepository(member);
+
         if (value is IdentifierNameSyntax name)
         {
             string identifier = name.Identifier.ValueText;
-
-            // A member declared as MockRepository holds one however it is assigned (in a
-            // constructor, say): nothing else fits in it.
-            if (name.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() is not { } scope
-                || !new LocalScope(scope).Declares(identifier))
+            if (name.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() is { } method
+                && new LocalScope(method) is { } locals
+                && locals.Declares(identifier))
             {
-                if (Assertions.MembersInScope(name, identifier) is [{ } declared]
-                    && MockScope.MemberType(declared) is { } memberType
-                    && TypeText.LastName(memberType)?.Identifier.ValueText == "MockRepository")
-                {
-                    return true;
-                }
+                if (locals.DeclaredType(identifier) is { IsVar: false } declared)
+                    return IsMockRepositoryType(declared);
+                return locals.Unchanged(identifier)?.Initializer?.Value is { } initializer && CreatesMockRepository(initializer);
             }
 
-            value = name.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault() is { } method
-                && new LocalScope(method) is { } locals
-                && locals.Declares(identifier)
-                    ? locals.Unchanged(identifier)?.Initializer?.Value ?? value
-                    : Assertions.MembersInScope(name, identifier) is [{ } member] && MockScope.MemberInitializer(member) is { } initializer
-                        ? initializer
-                        : value;
+            return MemberIsMockRepository(name);
         }
 
-        // A target-typed `new(…)` is read by its declared type, as everywhere else.
-        TypeSyntax? type = MockScope.Unwrap(value) switch
-        {
-            ObjectCreationExpressionSyntax creation => creation.Type,
-            ImplicitObjectCreationExpressionSyntax implicitCreation => TargetType(implicitCreation),
-            _ => null,
-        };
-        return type is not null && TypeText.LastName(type)?.Identifier.ValueText == "MockRepository";
+        return CreatesMockRepository(value);
     }
+
+    private bool MemberIsMockRepository(IdentifierNameSyntax name) =>
+        Assertions.MembersInScope(name, name.Identifier.ValueText) is [{ } member]
+        && (MockScope.MemberType(member) is { } type && IsMockRepositoryType(type)
+            || MockScope.MemberInitializer(member) is { } initializer && CreatesMockRepository(initializer));
+
+    // A target-typed `new(…)` is read by its declared type, as everywhere else.
+    private static bool CreatesMockRepository(ExpressionSyntax value) => MockScope.Unwrap(value) switch
+    {
+        ObjectCreationExpressionSyntax creation => IsMockRepositoryType(creation.Type),
+        ImplicitObjectCreationExpressionSyntax implicitCreation => TargetType(implicitCreation) is { } type && IsMockRepositoryType(type),
+        _ => false,
+    };
+
+    private static bool IsMockRepositoryType(TypeSyntax type) =>
+        TypeText.LastName(type)?.Identifier.ValueText == "MockRepository";
 
     // A Build<T>() chain's last call: the first `.Create()` chained on it.
     private static InvocationExpressionSyntax? Until(InvocationExpressionSyntax start, string name)
