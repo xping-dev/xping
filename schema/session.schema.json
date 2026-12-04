@@ -145,7 +145,7 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Opaque, stored, never recomputed when read. Never empty.",
+          "description": "Built once when the environment is captured (Spec 024 §6), stored, never recomputed when read; readers compare it ordinally and never split it. '/'-joined segments, each present only when its part is known: the platform ('<os>-<arch>', or either alone), then 'image:', 'pool:', 'job:' and 'leg:' with their values. Values are trimmed and '%', '/' and control characters percent-escaped (%XX per UTF-8 byte). 'default' when no part is known. Never empty.",
           "minLength": 1
         },
         "keySource": {
@@ -153,11 +153,12 @@
           "enum": [
             "auto",
             "override"
-          ]
+          ],
+          "description": "override: the matrix leg was set with --env (Spec 024 §7)."
         },
         "runnerClass": {
           "type": "object",
-          "description": "Part of the environment key.",
+          "description": "Part of the environment key, except tags.",
           "properties": {
             "os": {
               "type": "string",
@@ -189,7 +190,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "GitLab runner tags, sorted ordinal."
+              "description": "GitLab runner tags, sorted ordinal. Information only, not part of the environment key."
             }
           },
           "additionalProperties": false

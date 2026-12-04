@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/image:ubuntu24/job:web-ci:Test:unit/leg:linux_net8",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "image": "ubuntu24" },
+  "job": { "name": "web-ci:Test:unit", "matrixLeg": "linux_net8" },
+  "runner": { "name": "Hosted Agent", "cpuCount": 4 }
+}

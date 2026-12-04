@@ -17,24 +17,26 @@ public sealed class ImporterContractTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
+    // The job's environment as EnvironmentCapture builds it: linux-x64, job "test" unless given.
     private static ImportContext Context(
         string? runId = "42",
         int? runAttempt = 2,
         JobIdentity? job = null,
-        RunnerClass? runnerClass = null,
-        string key = "ignored",
-        EnvironmentKeySource keySource = EnvironmentKeySource.Auto) =>
-        new(
+        string? runnerName = null,
+        string? key = null,
+        string? envOverride = null)
+    {
+        SessionEnvironment environment = EnvironmentCapture.Build(
+            job ?? new JobIdentity { Name = "test" },
+            RunnerFacts.Unknown with { Name = runnerName },
+            new HostFacts(RunnerOs.Linux, RunnerArch.X64, CpuCount: null));
+        return new(
             runId is null ? null : new RunContext { Provider = CiProvider.GitHub, RunId = runId, RunAttempt = runAttempt, CommitSha = "abc123" },
-            new SessionEnvironment
-            {
-                Key = key,
-                KeySource = keySource,
-                RunnerClass = runnerClass ?? new RunnerClass { Os = RunnerOs.Linux, Arch = RunnerArch.X64 },
-                Job = job ?? new JobIdentity { Name = "test" },
-            },
+            key is null ? environment : environment with { Key = key },
             RepositoryRoot: null,
-            TimeProvider.System);
+            TimeProvider.System,
+            EnvOverride: envOverride);
+    }
 
     private static string Sample(params string[] parts) => RepositoryPaths.Combine(["samples", .. parts]);
 
@@ -59,7 +61,7 @@ public sealed class ImporterContractTests : IDisposable
 
         TestSession session = Assert.Single(result.Sessions);
         Assert.Equal(context.Run, session.Run);
-        Assert.Equal("linux-x64/test", session.Environment!.Key);
+        Assert.Equal("linux-x64/job:test", session.Environment!.Key);
         Assert.Equal(EnvironmentKeySource.Auto, session.Environment.KeySource);
         Assert.Null(session.StartedAt);
         Assert.Equal([DiagnosticCodes.TestsWithoutFingerprint], result.Diagnostics.Select(d => d.Code));
@@ -213,12 +215,13 @@ public sealed class ImporterContractTests : IDisposable
             Runner = new RunnerInfo { CpuCount = 4 },
         };
 
-        Assert.Same(file, SessionStamping.Merge(Context(job: new JobIdentity { Name = "test" }).Environment, file, inCi: true));
+        Assert.Same(file, SessionStamping.Merge(Context(job: new JobIdentity { Name = "test" }).Environment, null, file, inCi: true));
     }
 
     [Fact]
-    public void AFileWithoutAJobTakesTheContextsEnvironmentInCi()
+    public void AJoblessFileInCiTakesTheContextsEnvironment()
     {
+        // Spec 024 §7.1: an SDK that saw no provider wrote a host-only key, the same as a laptop's.
         var file = new SessionEnvironment
         {
             Key = "macos-arm64",
@@ -227,16 +230,17 @@ public sealed class ImporterContractTests : IDisposable
         };
         SessionEnvironment context = Context().Environment;
 
-        Assert.Equal("linux-x64/test", SessionStamping.Merge(context, file, inCi: true).Key);
-        Assert.Same(file, SessionStamping.Merge(context, file, inCi: false));
+        Assert.Equal("linux-x64/job:test", SessionStamping.Merge(context, null, file, inCi: true).Key);
+        Assert.Equal("linux-x64/job:test/leg:pg16", SessionStamping.Merge(context, "pg16", file, inCi: true).Key);
+        Assert.Same(file, SessionStamping.Merge(context, "pg16", file, inCi: false));
     }
 
     [Fact]
     public void AFileWithoutAnEnvironmentTakesTheContexts()
     {
-        SessionEnvironment merged = SessionStamping.Merge(Context().Environment, null, inCi: true);
+        SessionEnvironment merged = SessionStamping.Merge(Context().Environment, null, null, inCi: true);
 
-        Assert.Equal("linux-x64/test", merged.Key);
+        Assert.Equal("linux-x64/job:test", merged.Key);
         Assert.Equal(new JobIdentity { Name = "test" }, merged.Job);
     }
 
@@ -273,6 +277,18 @@ public sealed class ImporterContractTests : IDisposable
     }
 
     [Fact]
+    public async Task IdenticalFilesFromTwoEnvLegsGetDifferentSessionIds()
+    {
+        string a = Lines("one-test.lines");
+        string b = CopyOf(a, "b.lines");
+
+        Guid legA = (await Import(new FakeLineImporter(), a, Context(envOverride: "pg15"))).Sessions[0].SessionId;
+        Guid legB = (await Import(new FakeLineImporter(), b, Context(envOverride: "pg16"))).Sessions[0].SessionId;
+
+        Assert.NotEqual(legA, legB);
+    }
+
+    [Fact]
     public void TheSessionIdIsAUuidV5InTheXpingNamespace()
     {
         // Computed with Python's uuid.uuid5 over the name §7 defines:
@@ -286,25 +302,29 @@ public sealed class ImporterContractTests : IDisposable
     }
 
     [Fact]
-    public async Task AnEnvOverrideSetsTheLegOnAFileOfTheSameJob()
+    public async Task EnvSetsTheLegOnAFileWrittenInThisJob()
     {
-        // full.json was written in job "test" on linux-x64, leg net8.0.
+        // full.json was written in job "test", leg net8.0, on runner "GitHub Actions 17": this job.
         string path = Sample("sessions", "v1", "full.json");
-        ImportContext context = Context(job: new JobIdentity { Name = "test", MatrixLeg = "nightly" }, keySource: EnvironmentKeySource.Override);
+        ImportContext context = Context(
+            job: new JobIdentity { Name = "test", MatrixLeg = "net8.0" }, runnerName: "GitHub Actions 17", envOverride: "nightly");
 
         SessionEnvironment environment = (await Import(new FakeSessionImporter(), path, context)).Sessions[0].Environment!;
 
         Assert.Equal("nightly", environment.Job!.MatrixLeg);
-        Assert.Equal("linux-x64/test[nightly]", environment.Key);
+        Assert.Equal("linux-x64/image:ubuntu24/pool:Azure Pipelines/job:test/leg:nightly", environment.Key);
         Assert.Equal(EnvironmentKeySource.Override, environment.KeySource);
         Assert.Equal("ubuntu24", environment.RunnerClass!.Image);
     }
 
-    [Fact]
-    public async Task AnEnvOverrideLeavesAnotherJobsFileAlone()
+    [Theory]
+    [InlineData("upload", "net8.0", "GitHub Actions 17")]
+    [InlineData("test", "net8.0", "GitHub Actions 18")]
+    public async Task EnvLeavesOtherJobsSessionsAlone(string job, string leg, string runner)
     {
+        // Another job, or the same job name on another runner (a fan-in job reading uploaded sessions).
         string path = Sample("sessions", "v1", "full.json");
-        ImportContext context = Context(job: new JobIdentity { Name = "upload", MatrixLeg = "nightly" }, keySource: EnvironmentKeySource.Override);
+        ImportContext context = Context(job: new JobIdentity { Name = job, MatrixLeg = leg }, runnerName: runner, envOverride: "nightly");
 
         SessionEnvironment environment = (await Import(new FakeSessionImporter(), path, context)).Sessions[0].Environment!;
 
@@ -314,14 +334,35 @@ public sealed class ImporterContractTests : IDisposable
     }
 
     [Fact]
-    public void AFileOverrideSurvivesABuiltContextKey()
+    public void EnvLeavesAnotherLegsLeftoversAlone()
+    {
+        // An uncleaned self-hosted workspace: the same job and runner, another provider leg.
+        var leftover = new SessionEnvironment
+        {
+            Key = "linux-x64/job:rspec/leg:2.7, mysql",
+            KeySource = EnvironmentKeySource.Auto,
+            RunnerClass = new RunnerClass { Os = RunnerOs.Linux, Arch = RunnerArch.X64 },
+            Job = new JobIdentity { Name = "rspec", MatrixLeg = "2.7, mysql" },
+            Runner = new RunnerInfo { Name = "box-1" },
+        };
+        SessionEnvironment context = Context(job: new JobIdentity { Name = "rspec", MatrixLeg = "3.0, pg" }, runnerName: "box-1").Environment;
+
+        Assert.Same(leftover, SessionStamping.Merge(context, "nightly", leftover, inCi: true));
+        Assert.Equal(
+            "linux-x64/job:rspec/leg:nightly",
+            SessionStamping.Merge(context, "nightly", leftover with { Job = context.Job }, inCi: true).Key);
+    }
+
+    [Fact]
+    public void AFileOverrideKeepsItsStoredKey()
     {
         SessionEnvironment merged = SessionStamping.Merge(
             Context().Environment,
-            new SessionEnvironment { Key = "gpu-pool", KeySource = EnvironmentKeySource.Override, Job = new JobIdentity { Name = "test" } },
+            null,
+            new SessionEnvironment { Key = "linux-x64/job:other/leg:gpu", KeySource = EnvironmentKeySource.Override, Job = new JobIdentity { Name = "other" } },
             inCi: true);
 
-        Assert.Equal("gpu-pool", merged.Key);
+        Assert.Equal("linux-x64/job:other/leg:gpu", merged.Key);
         Assert.Equal(EnvironmentKeySource.Override, merged.KeySource);
     }
 

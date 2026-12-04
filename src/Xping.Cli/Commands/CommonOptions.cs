@@ -4,7 +4,9 @@
 using System.CommandLine;
 using System.Globalization;
 using Xping.Core.Config;
+using Xping.Core.Diagnostics;
 using Xping.Providers;
+using Xping.Session.Models.Environments;
 
 namespace Xping.Cli.Commands;
 
@@ -66,6 +68,25 @@ internal static class CommonOptions
             {
                 result.AddError(problem.Message);
             }
+        });
+        return option;
+    }
+
+    /// <summary>
+    /// <c>--env</c> (Spec 024 §7): names the matrix leg; the runner class and job stay in the key. No
+    /// config key. A bad value is XPD009 and exit 64, before anything runs.
+    /// </summary>
+    public static Option<string> Env()
+    {
+        var option = new Option<string>("--env")
+        {
+            Description = "Matrix leg this job runs, for example \"windows-pg16\": every matrix value except a shard. "
+                + "Default: the leg the CI provider names, if any.",
+        };
+        option.Validators.Add(result =>
+        {
+            if (result.GetValueOrDefault<string>() is { } value && EnvironmentKey.OverrideProblem(value) is { } problem)
+                result.AddError($"{DiagnosticCodes.ConfigInvalid}: {problem}");
         });
         return option;
     }

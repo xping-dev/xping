@@ -1,0 +1,7 @@
+{
+  "key": "macos-arm64/job:ci.yml:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "macos", "arch": "arm64" },
+  "job": { "name": "ci.yml:test" },
+  "runner": { "name": "mac-mini-3", "type": "selfHosted", "cpuCount": 4 }
+}

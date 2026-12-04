@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/image:ubuntu24/job:nightly.yml:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "image": "ubuntu24" },
+  "job": { "name": "nightly.yml:test" },
+  "runner": { "name": "GitHub Actions 4", "type": "hosted", "cpuCount": 4 }
+}

@@ -1,0 +1,7 @@
+{
+  "key": "windows-x64/job:web-ci:Job",
+  "keySource": "auto",
+  "runnerClass": { "os": "windows", "arch": "x64" },
+  "job": { "name": "web-ci:Job" },
+  "runner": { "name": "build-01", "cpuCount": 4 }
+}

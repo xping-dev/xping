@@ -39,6 +39,7 @@ xping check [options]
 | `--format` | `json`, `sarif`, `text` | `text` | Output format. |
 | `--output` | `<value>` | | Write the report to this file instead of standard output. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+| `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
 
 ## xping record
 
@@ -54,6 +55,7 @@ xping record [options]
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
 | `--no-push` | | | Write the run file to the history ref locally but do not push it. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+| `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
 
 ## xping compact
 
