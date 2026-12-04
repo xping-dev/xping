@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_9cd2b155f643a792",
+      "ruleId": "XP002",
+      "slug": "timeout-loosened",
+      "title": "Timeout loosened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Timeout raised 8× (250 ms → 2000 ms).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 13,
+            "column": 25,
+            "endLine": 13,
+            "endColumn": 77
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "base",
+          "span": {
+            "line": 13,
+            "column": 25,
+            "endLine": 13,
+            "endColumn": 84
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "timeoutChange",
+          "source": "diff",
+          "data": {
+            "change": "raised",
+            "newLine": 13,
+            "newMs": 2000.0,
+            "newText": "new CancellationTokenSource(TimeSpan.FromSeconds(2))",
+            "oldLine": 13,
+            "oldMs": 250.0,
+            "oldText": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))",
+            "ratio": 8.0,
+            "source": "cancellationToken"
+          },
+          "text": "Timeout raised from 250 ms to 2000 ms (8×)."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": []
+}
