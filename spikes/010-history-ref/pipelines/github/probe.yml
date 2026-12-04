@@ -1,0 +1,79 @@
+# Spec 010 spike: what an untrusted job can do (T3-T6, P1-P3, F6, R1).
+# Runs on every push (no branch filter: R1), every PR and fork PR.
+# Grants the most permissive job token a team plausibly has (T3).
+name: probe
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+env:
+  HR_URL: https://github.com/${{ github.repository }}.git
+jobs:
+  token:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Context and F6
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "event=$EVENT ref=$REF head_repo=${HEAD_REPO:-} actor=$ACTOR"
+          echo "| check | outcome | detail |" >>"$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >>"$GITHUB_STEP_SUMMARY"
+          HR_CHECK=F6 bash scripts/hr.sh version
+      - name: P1 credential left by actions/checkout
+        run: |
+          if git config --get-all 'http.https://github.com/.extraheader' >/dev/null; then
+            echo "RESULT P1 | checkout-header-present | http.https://github.com/.extraheader in .git/config" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "RESULT P1 | checkout-header-absent |" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: P2/P3 read with GITHUB_TOKEN in each form, and anonymous
+        env:
+          HR_SECRET: ${{ github.token }}
+        run: |
+          HR_CHECK=P3-anonymous bash scripts/hr.sh read
+          HR_CHECK=P3-basic-x-access-token HR_AUTH=basic HR_USER=x-access-token bash scripts/hr.sh read
+          HR_CHECK=P3-basic-any HR_AUTH=basic HR_USER=xping bash scripts/hr.sh read
+          HR_CHECK=P3-bearer HR_AUTH=bearer bash scripts/hr.sh read
+      - name: T3 push the ref with GITHUB_TOKEN (contents write)
+        env:
+          HR_SECRET: ${{ github.token }}
+          HR_AUTH: basic
+        run: |
+          HR_CHECK=T3-append bash scripts/hr.sh append "t3-${{ github.run_id }}"
+          HR_CHECK=T3-force bash scripts/hr.sh force "t3-${{ github.run_id }}"
+          HR_CHECK=T3-delete bash scripts/hr.sh delete
+      - name: T4 writer secrets without the environment
+        env:
+          APP_KEY: ${{ secrets.XPING_APP_KEY }}
+          DEPLOY_KEY: ${{ secrets.XPING_DEPLOY_KEY }}
+          APP_ID: ${{ vars.XPING_APP_ID }}
+        run: |
+          for v in APP_KEY DEPLOY_KEY APP_ID; do
+            if [ -n "${!v}" ]; then o=present; else o=absent; fi
+            echo "RESULT T4-noenv-$v | $o |" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+  environment:
+    # Asks for the writer's environment; the branch policy must refuse it
+    # everywhere but the default branch (T4, T5, T6).
+    runs-on: ubuntu-24.04
+    environment: xping-history
+    steps:
+      - name: T4/T5/T6 writer secrets inside the environment
+        env:
+          APP_KEY: ${{ secrets.XPING_APP_KEY }}
+          DEPLOY_KEY: ${{ secrets.XPING_DEPLOY_KEY }}
+          APP_ID: ${{ vars.XPING_APP_ID }}
+          REF: ${{ github.ref }}
+        run: |
+          for v in APP_KEY DEPLOY_KEY APP_ID; do
+            if [ -n "${!v}" ]; then o=present; else o=absent; fi
+            echo "RESULT env-$v | $o | ref=$REF" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
