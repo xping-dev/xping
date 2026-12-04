@@ -15,6 +15,13 @@ public sealed record RunProjectionOptions
     /// <summary>The job fields sessions don't carry.</summary>
     public required RunJob Job { get; init; }
 
+    /// <summary>
+    /// The current job's CI run attempt (Spec 006 §5.1), from Spec 008's context; null when the
+    /// provider has none. Only attempts of sessions with this run attempt are projected (§5.2 step 1),
+    /// and it is written as <c>run.runAttempt</c>, never read from a session.
+    /// </summary>
+    public int? RunAttempt { get; init; }
+
     /// <summary>When <c>record</c> writes the file. Information only; never decides order.</summary>
     public required DateTimeOffset RecordedAt { get; init; }
 

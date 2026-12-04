@@ -187,6 +187,25 @@ public static class DiagnosticCodes
     public const string StoredSessionsSelectedByTime = "XPD035";
 
     /// <summary>
+    /// Once per environment: tests reported by two sessions in the same slot that may be two tests or
+    /// two jobs (Spec 023 §5.5). They keep no history for this run. Count, the first five tests and
+    /// their files; points to <c>--env</c>.
+    /// </summary>
+    public const string ResultsIndistinct = "XPD038";
+
+    /// <summary>
+    /// Once per partial session: the run stopped early, so some tests may be missing (Spec 023 §5.7).
+    /// Names the file.
+    /// </summary>
+    public const string RunPartial = "XPD039";
+
+    /// <summary>
+    /// Once per environment: executions reported by more than one file were read once (Spec 023 §5.4).
+    /// Count and the files.
+    /// </summary>
+    public const string ResultsReportedTwice = "XPD040";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -208,8 +227,9 @@ public static class DiagnosticCodes
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
-            or StoredSessionsSelectedByTime => DiagnosticSeverity.Warning,
-        TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped => DiagnosticSeverity.Info,
+            or StoredSessionsSelectedByTime or ResultsIndistinct or RunPartial => DiagnosticSeverity.Warning,
+        TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
+            or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

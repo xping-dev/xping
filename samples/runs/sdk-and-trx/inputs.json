@@ -1,0 +1,4 @@
+[
+  { "file": "TestResults/results.trx", "session": "trx.session.json" },
+  { "file": ".xping/sessions/run.json", "session": "sdk.session.json" }
+]

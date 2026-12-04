@@ -1,0 +1,4 @@
+[
+  { "file": "junit/Shop.Tests.xml", "session": "shop.session.json" },
+  { "file": "junit/merged.xml", "session": "merged.session.json" }
+]

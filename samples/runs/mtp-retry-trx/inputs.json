@@ -1,0 +1,4 @@
+[
+  { "file": "TestResults/retry-2.trx", "session": "retry-2.session.json" },
+  { "file": "TestResults/retry-1.trx", "session": "retry-1.session.json" }
+]

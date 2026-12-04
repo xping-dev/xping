@@ -7,29 +7,30 @@ using Xping.History.Model;
 namespace Xping.History.Projection;
 
 /// <summary>
-/// The run files of one job, or why none can be written (Spec 006 §5.1). Never both.
+/// The run file of one environment of a job, or why none can be written (Spec 006 §5.1). Never both.
 /// </summary>
 public sealed record RunProjectionResult
 {
-    private RunProjectionResult(IReadOnlyList<RunFile> files, RunProjectionRefusal? refusal)
+    private RunProjectionResult(RunFile? file, RunProjectionRefusal? refusal)
     {
-        Files = files;
+        File = file;
         Refusal = refusal;
     }
 
-    /// <summary>One run file per environment key, by key. Empty when refused.</summary>
-    public IReadOnlyList<RunFile> Files { get; }
+    /// <summary>The environment's run file. Null when refused.</summary>
+    public RunFile? File { get; }
 
     /// <summary>Why nothing may be written; null when the projection succeeded.</summary>
     public RunProjectionRefusal? Refusal { get; }
 
     /// <summary>Whether the projection succeeded.</summary>
+    [MemberNotNullWhen(true, nameof(File))]
     [MemberNotNullWhen(false, nameof(Refusal))]
     public bool Succeeded => Refusal is null;
 
-    internal static RunProjectionResult Projected(IReadOnlyList<RunFile> files) => new(files, null);
+    internal static RunProjectionResult Projected(RunFile file) => new(file, null);
 
-    internal static RunProjectionResult Refused(RunProjectionRefusal refusal) => new([], refusal);
+    internal static RunProjectionResult Refused(RunProjectionRefusal refusal) => new(null, refusal);
 }
 
 /// <summary>Why a job can't be projected. Spec 040 maps each to its refusal exit code.</summary>

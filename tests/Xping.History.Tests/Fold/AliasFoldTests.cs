@@ -5,6 +5,7 @@ using Xping.History.Fold;
 using Xping.History.Model;
 using Xping.History.Projection;
 using Xping.History.Reading;
+using Xping.History.Tests.Projection;
 using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Environments;
@@ -45,10 +46,10 @@ public sealed class AliasFoldTests
                 Environment = new SessionEnvironment { Key = Env, KeySource = EnvironmentKeySource.Auto },
             };
 
-            RunProjectionResult result = RunProjection.Project(
+            RunProjectionResult result = Jobs.Project(
                 [session],
                 new RunProjectionOptions { Producer = HistoryModels.Producer, Job = new RunJob("1", Day(i), null), RecordedAt = Day(i) });
-            history.Add(Assert.Single(result.Files));
+            history.Add(result.File!);
         }
 
         await history.CompactAsync(After(Day(5)));
@@ -354,10 +355,10 @@ public sealed class AliasFoldTests
                 Executions = [.. runs[i].Select(Execution)],
             };
             sessions.Add([session]);
-            RunProjectionResult result = RunProjection.Project(
+            RunProjectionResult result = Jobs.Project(
                 [session],
                 new RunProjectionOptions { Producer = HistoryModels.Producer, Job = new RunJob("1", Day(i), null), RecordedAt = Day(i) });
-            history.Add(Assert.Single(result.Files));
+            history.Add(result.File!);
         }
 
         await history.CompactAsync(After(Day(runs.Length)));

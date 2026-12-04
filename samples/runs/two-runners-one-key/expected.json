@@ -1,0 +1,19 @@
+{
+  "environments": [
+    {
+      "key": "linux-x64/test",
+      "partial": false,
+      "sessions": ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
+      "tests": [
+        {
+          "key": "fqn:Shop.Tests.CartTests.Adds", "target": "net8.0", "assembly": "Shop.Tests",
+          "attempts": [
+            { "sessionId": "00000000-0000-4000-8000-000000000001", "origin": "initial", "number": 1, "assembledNumber": 1, "outcome": "failed", "indistinct": true },
+            { "sessionId": "00000000-0000-4000-8000-000000000002", "origin": "initial", "number": 1, "assembledNumber": 2, "outcome": "passed", "indistinct": true }
+          ]
+        }
+      ]
+    }
+  ],
+  "diagnostics": [{ "code": "XPD038", "severity": "warning" }]
+}

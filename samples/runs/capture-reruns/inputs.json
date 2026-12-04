@@ -1,0 +1,5 @@
+[
+  { "file": ".xping/capture/1/rerun-2.json", "session": "rerun-2.session.json" },
+  { "file": ".xping/capture/1/first.json", "session": "first.session.json" },
+  { "file": ".xping/capture/1/rerun-1.json", "session": "rerun-1.session.json" }
+]

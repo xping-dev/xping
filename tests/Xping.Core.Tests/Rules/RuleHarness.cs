@@ -38,7 +38,8 @@ internal static class RuleHarness
 
     /// <summary>
     /// The findings don't depend on the order of the input lists: three shuffles of
-    /// <c>TestChanges</c>, <c>ChangedFiles</c> and <c>Results.Sessions</c> give equal sorted findings.
+    /// <c>TestChanges</c> and <c>ChangedFiles</c>, each with <c>Results</c> assembled again from its
+    /// sessions shuffled (Spec 023 §6.1), give equal sorted findings.
     /// </summary>
     public static void AssertDeterministic(IRule rule, RuleInputs inputs)
     {
@@ -53,7 +54,7 @@ internal static class RuleHarness
             {
                 TestChanges = inputs.TestChanges is null ? null : random.Shuffle(inputs.TestChanges),
                 ChangedFiles = inputs.ChangedFiles is null ? null : random.Shuffle(inputs.ChangedFiles),
-                Results = inputs.Results is null ? null : inputs.Results with { Sessions = random.Shuffle(inputs.Results.Sessions) },
+                Results = inputs.Results is null ? null : TestRules.Run(random.Shuffle(inputs.Results.Sessions)),
             };
 
             IReadOnlyList<Finding> actual = Evaluate(rule, shuffled);

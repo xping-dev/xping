@@ -30,7 +30,7 @@ As Spec 001 §2. Also:
 | Test | Within one environment, all executions with the same `identity.key` (ordinal), `target` (ordinal) and `assembly` (ordinal ignoring case, Spec 021 §17). An absent `target` or `assembly` is one more value, as in Spec 002 §7. |
 | Slot | An execution's `(run.runAttempt, attempt.origin, attempt.number)` within its test. An absent `runAttempt` is one more value. |
 | Outcome class | `pass` (`passed`); `fail` (`failed`, `timeout`); `none` (`skipped`, `notExecuted`, `inconclusive`). Producers differ inside a class (MTP's TRX says `timeout` where JUnit says `failed`, Spec 021 §17), never across. |
-| Time range | A session's `startedAt` to its `endedAt`. Known only when both are present. |
+| Time range | A session's `startedAt` to its `endedAt`. Known only when both are present. Two ranges are disjoint when one ends strictly before the other starts: ranges that touch overlap, so "one after the other" is never assumed at the boundary. |
 
 ## 3. API
 
@@ -117,6 +117,7 @@ public static class ResultPatternSyntax
 - **Assembly is pure.** `RunAssembler` reads only the sessions: no IO, no clock, no environment variables. The same set of sessions in any input order gives the same `TestRun` (§5.1). It lives in `Xping.Core` beside `TestRun`, so `Xping.History` (Spec 006's projection) and the rule tests (Spec 004 §8) use it without referencing `Xping.Evidence`.
 - **Sessions are never changed.** Assembly groups and orders them. Executions keep their own `attempt`; the assembled `Number` is beside it (§5.6).
 - Wiring the reader and the assembler into `check`, `check --local`, `record` and `capture` is the commands' job (Specs 038–040, 080).
+- `Xping.Core.Results.RunInput` (Spec 007's `inputs.run`) shares the name of `Xping.Core.Runs.RunInput`; a file that imports both namespaces aliases the one it means.
 
 ## 4. Reading results (`ResultReader`)
 
@@ -183,8 +184,8 @@ Every file is imported with the one `ImportContext` the command built (Specs 008
 
 ### 5.1 Sessions
 
-1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last; with no file on either, the smaller session JSON as `SessionDocument` writes it, ordinal) is kept, the rest dropped silently, so input order changes nothing. **Except** when their `environment.runner.name` are both present and different: then they are two legs or shards with one key and byte-identical reports (Spec 001 §7), both are kept, and their executions collide (§5.5, XPD038) rather than one leg vanishing. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
-2. **Run order** of sessions: `run.runAttempt` ascending (absent first); then start (`startedAt`, else `endedAt`) ascending, sessions with neither last; then `sessionId` ordinal. Only content decides it, so the order doesn't depend on file names or input order.
+1. **One session per `sessionId`.** A session given twice (a store and a glob over one file, Spec 022 §8; one file through two patterns that resolve differently) has one id. The one whose `File` is smallest (ordinal, absent last; with no file on either, the smaller session JSON as `SessionDocument` writes it, ordinal) is kept, the rest dropped silently, so input order changes nothing. **Except** when their `environment.runner.name` are both present and different: then they are two legs or shards with one key and byte-identical reports (Spec 001 §7), both are kept, and their executions collide (§5.5, XPD038) rather than one leg vanishing: one session per runner name, chosen as above, and the copies without a runner name dropped. JUnit and TRX ids are derived from the file's bytes and the context (Spec 001 §7), so for them the same id means the same content. An SDK id is written by the SDK; a copied and edited session file keeps its id and is read once, as the smallest path gives it.
+2. **Run order** of sessions: `run.runAttempt` ascending (absent first); then start (`startedAt`, else `endedAt`) ascending, sessions with neither last; then `sessionId` ordinal (lowercase, hyphenated); for one id kept on two runners, the runner name ordinal, then the session JSON. Only content decides it, so the order doesn't depend on file names or input order.
 3. Sessions with no executions stay: they count in `Sessions` and can make an environment partial (§5.7).
 
 ### 5.2 Environments
@@ -219,7 +220,7 @@ Two same-slot executions from different sessions are a duplicate when their **ou
 
 **Last attempt only.** Some writers keep only a test's final attempt (JunitXml.TestLogger, Spec 020 §10), where the SDK and TRX keep every one. So when a test has exactly one execution in one session and several attempts in the same run attempt of another session from a different writer, the single execution is also compared with that session's last attempt, whatever their slots, under the two-writers rule above. The check is symmetric: it applies whichever session comes first.
 
-The execution a group keeps is the one with a `target` when some have one and some don't (§5.2); then the one from the most specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; then the earliest session in run order. All others are dropped. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
+The execution a group keeps is the one with a `target` when some have one and some don't (§5.2); then the one from the most specific producer: any other producer (the SDK, `capture`) over `xping-import-trx` over `xping-import-junit`; then the earliest session in run order. All others are dropped, except executions from the kept execution's own session: one session's executions were resolved by its producer and are never each other's duplicates, even when a group links them through another session. A target-less execution that is a duplicate of a target-bearing one (§5.2) is dropped and never joins the group, so two targets never meet in one group through it. One XPD040 (info) per environment gives the count and the files involved, so a team that passes both TRX and JUnit knows one is redundant.
 
 A duplicate check never looks at failure messages or signatures: two writers sign one failure differently (Spec 021 §17).
 
@@ -337,20 +338,20 @@ Update `samples/README.md`.
 **`Xping.Core.Tests/Runs`**
 - `EveryRunCaseAssemblesAsExpected` (from `samples/runs/`)
 - `TheSameSessionsInAnyOrderAssembleTheSame` (shuffled with seeds 1, 2, 3)
-- `ASessionGivenTwiceIsReadOnce`
-- `ATrxAndAJUnitReportOfOneRunAreOneAttempt` / `TheMoreSpecificProducerIsKept` / `ATimeoutAndAFailureAreTheSameOutcomeClass` / `ATargetlessReportJoinsTheTestWithATarget` / `TwoWritersWithDisjointTimesAreNotDuplicates`
+- `ASessionGivenTwiceIsReadOnce` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates` (pure assembly, so here rather than in the reader tests)
+- `ATrxAndAJUnitReportOfOneRunAreOneAttempt` / `TheMoreSpecificProducerIsKept` / `ATimeoutAndAFailureAreTheSameOutcomeClass` / `ADifferentOutcomeClassIsNotADuplicate` / `ATargetlessReportJoinsTheTestWithATarget` / `ATargetlessReportThatIsNoDuplicateStaysItsOwnTest` / `TwoWritersWithDisjointTimesAreNotDuplicates`
 - `OneWritersReportGivenTwiceIsOneAttempt` / `OneWritersTwoRunsWithDifferentTimesAreTwoAttempts`
 - `SameNamedTestsWithoutAnAssemblyAreIndistinct` / `TwoRunnersWithOneKeyAreIndistinct` / `OverlappingSessionsAreIndistinct` / `UndatedSessionsAreIndistinct` / `AnAssemblyWithoutATargetProvesNothing` / `ZeroMsTestsWithoutAnAssemblyAreNotMerged` / `AFingerprintProvesOneTest`
 - `AnIndistinctExecutionMakesItsRunAttemptIndistinct` / `ACollisionInAnEarlierRunAttemptLeavesTheLaterOneClean` / `ADuplicateCheckComesBeforeACollisionCheck` / `ALastAttemptOnlyReportJoinsTheOtherWritersLastAttempt` / `TheTargetBearingDuplicateIsKept` / `ARepeatedSessionIdKeepsTheSmallestPath`
 - `AttemptsFollowRunAttemptThenSessionThenOrigin` / `ALaterStepsFailureIsTheLastAttempt` / `NumbersRestartForEachRunAttempt` / `ASingleSessionKeepsItsProducersOrder`
 - `TwoTargetsAreTwoTests` / `TwoAssembliesAreTwoTests` / `AssembliesCompareWithoutCase`
-- `MatrixLegsAreTwoEnvironments` / `ShardsOfOneKeyAreOneEnvironment` / `ASessionWithoutEnvironmentIsInTheEmptyEnvironment`
-- `APartialSessionMakesItsEnvironmentPartial` / `AMissingShardFileIsNotDetected`
+- `MatrixLegsAreTwoEnvironments` / `ShardsOfOneKeyAreOneEnvironment` / `ASessionWithoutEnvironmentIsInTheEmptyEnvironment` / `ASessionWithNoExecutionsIsKept`
+- `APartialSessionMakesItsEnvironmentPartial` / `AMissingShardFileIsNotDetected` / `TheIndistinctDiagnosticNamesTheTestsAndTheirFiles`
 - `SessionsAreNeverChanged` (every input session equals its copy after assembly)
 - `DiagnosticCodesMatchTheReferencePage` (existing, covers XPD036–XPD041)
 
 **`Xping.Evidence.Tests/Results`**
-- `AnEmptyGlobbedFileIsXPD002` / `ASessionIdOnTwoRunnersIsKeptTwice` / `TwoRunnersAreNeverDuplicates`
+- `AnEmptyGlobbedFileIsXPD002`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
 - `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`

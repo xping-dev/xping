@@ -226,25 +226,88 @@ public sealed class RunProjectionTests
         RunTest test = Jobs.ProjectOne(
             Jobs.Execution(TestOutcome.Passed, 1, AttemptOrigin.XpingRerun),
             Jobs.Execution(TestOutcome.Passed, 2, AttemptOrigin.FrameworkRetry),
-            Jobs.Execution(TestOutcome.Failed, 1),
-            Jobs.Execution(TestOutcome.Failed, 1, message: "duplicate")).Tests.Single();
+            Jobs.Execution(TestOutcome.Failed, 1)).Tests.Single();
 
         Assert.Equal(RunOutcome.Flaky, test.Outcome);
         Assert.Equal(
-            [(AttemptOrigin.Initial, 1), (AttemptOrigin.FrameworkRetry, 2), (AttemptOrigin.XpingRerun, 1)],
+            [(AttemptOrigin.Initial, 1), (AttemptOrigin.FrameworkRetry, 2), (AttemptOrigin.XpingRerun, 3)],
             test.Attempts.Select(a => (a.Origin, a.Number)));
     }
 
     [Fact]
-    public void SessionsWithTwoEnvironmentKeysGetOneFileEach()
+    public void EachEnvironmentOfTheRunGetsItsOwnFile()
     {
         TestSession windows = Jobs.Session(Jobs.Execution(TestOutcome.Failed)) with { Environment = Jobs.Environment("windows-x64/test") };
         TestSession linux = Jobs.Session(Jobs.Execution(TestOutcome.Passed));
 
-        RunProjectionResult result = RunProjection.Project([windows, linux], Jobs.Options());
+        RunFile[] files = [.. Jobs.Assemble([windows, linux]).Environments.Select(e => RunProjection.Project(e, Jobs.Options()).File!)];
 
-        Assert.Equal(["linux-x64/test", "windows-x64/test"], result.Files.Select(f => f.Environment.Key));
-        Assert.Equal([RunOutcome.Pass, RunOutcome.Fail], result.Files.Select(f => f.Tests.Single().Outcome));
+        Assert.Equal(["linux-x64/test", "windows-x64/test"], files.Select(f => f.Environment.Key));
+        Assert.Equal([RunOutcome.Pass, RunOutcome.Fail], files.Select(f => f.Tests.Single().Outcome));
+    }
+
+    [Fact]
+    public void OnlyTheJobsRunAttemptIsProjected()
+    {
+        TestSession first = Jobs.Session(Jobs.Execution(TestOutcome.Failed));
+        TestSession second = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = Jobs.Run() with { RunAttempt = 2 }, StartedAt = Jobs.SessionStart.AddHours(1) };
+
+        RunFile run = Jobs.ProjectOne([first, second], Jobs.Options(runAttempt: 2) with { Job = new RunJob("2", null, null) });
+
+        Assert.Equal(2, run.Run.RunAttempt);
+        Assert.Equal(new DateTimeOffset(Jobs.SessionStart.AddHours(1)), run.Run.StartedAt);
+        RunTest test = Assert.Single(run.Tests);
+        Assert.Equal(RunOutcome.Pass, test.Outcome);
+        Assert.Empty(test.Attempts);
+    }
+
+    [Fact]
+    public void ATestTwoSessionsCannotTellApartIsNotRecorded()
+    {
+        // No end times: the two sessions can't be proven one after the other (Spec 023 §5.5).
+        TestSession a = Jobs.Session(Jobs.Execution(TestOutcome.Failed, identity: Jobs.Fingerprinted()));
+        TestSession b = Jobs.Session(Jobs.Execution(TestOutcome.Passed, identity: Jobs.Fingerprinted()));
+
+        RunFile run = Jobs.ProjectOne([a, b]);
+
+        Assert.Empty(run.Tests);
+        Assert.Empty(run.Aliases);
+    }
+
+    [Fact]
+    public void TwoFilesRunsOfOneTestAreNumberedInOrder()
+    {
+        TestIdentity identity = Jobs.Identity() with { Assembly = "Acme.Shop.Tests" };
+        TestSession first = Jobs.Session(Jobs.Execution(TestOutcome.Failed, identity: identity, target: "net8.0")) with { EndedAt = Jobs.SessionStart.AddMinutes(1) };
+        TestSession second = Jobs.Session(Jobs.Execution(TestOutcome.Passed, identity: identity, target: "net8.0")) with
+        {
+            StartedAt = Jobs.SessionStart.AddMinutes(2),
+            EndedAt = Jobs.SessionStart.AddMinutes(3),
+        };
+
+        RunTest test = Jobs.ProjectOne([second, first]).Tests.Single();
+
+        Assert.Equal(RunOutcome.Flaky, test.Outcome);
+        Assert.Equal([(AttemptOrigin.Initial, 1, AttemptOutcome.Fail), (AttemptOrigin.Initial, 2, AttemptOutcome.Pass)], test.Attempts.Select(a => (a.Origin, a.Number, a.Outcome)));
+    }
+
+    [Fact]
+    public void TwoAssembliesWithOneKeyWriteTheFirst()
+    {
+        TestExecution a = Jobs.Execution(TestOutcome.Failed, identity: Jobs.Identity() with { Assembly = "A.Tests" });
+        TestExecution b = Jobs.Execution(TestOutcome.Passed, identity: Jobs.Identity() with { Assembly = "B.Tests" });
+
+        RunTest test = Assert.Single(Jobs.ProjectOne(b, a).Tests);
+
+        Assert.Equal(RunOutcome.Fail, test.Outcome);
+    }
+
+    [Fact]
+    public void AnEnvironmentWithoutAnEnvironmentBlockKeysAsDefault()
+    {
+        TestSession session = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Environment = null };
+
+        Assert.Equal(SessionEnvironment.DefaultKey, Jobs.ProjectOne([session]).Environment.Key);
     }
 
     [Fact]
@@ -322,7 +385,7 @@ public sealed class RunProjectionTests
         TestSession session = Jobs.Session(Jobs.Execution(TestOutcome.Passed));
 
         string first = RunFileNames.Path(Jobs.ProjectOne([session], Jobs.Options(jobAttempt: "1")));
-        string rerun = RunFileNames.Path(Jobs.ProjectOne([session with { Run = Jobs.Run() with { RunAttempt = 2 } }], Jobs.Options(jobAttempt: "2")));
+        string rerun = RunFileNames.Path(Jobs.ProjectOne([session with { Run = Jobs.Run() with { RunAttempt = 2 } }], Jobs.Options(jobAttempt: "2", runAttempt: 2)));
 
         Assert.NotEqual(first, rerun);
     }
@@ -363,10 +426,10 @@ public sealed class RunProjectionTests
     {
         TestSession session = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = Jobs.Run(sha: sha) };
 
-        RunProjectionResult result = RunProjection.Project([session], Jobs.Options());
+        RunProjectionResult result = Jobs.Project([session], Jobs.Options());
 
         Assert.Equal(RunProjectionRefusal.InvalidCommitSha, result.Refusal);
-        Assert.Empty(result.Files);
+        Assert.Null(result.File);
     }
 
     [Fact]
@@ -374,7 +437,7 @@ public sealed class RunProjectionTests
     {
         TestSession session = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = Jobs.Run(sha: new string('a', 64)) };
 
-        Assert.True(RunProjection.Project([session], Jobs.Options()).Succeeded);
+        Assert.True(Jobs.Project([session], Jobs.Options()).Succeeded);
     }
 
     [Theory]
@@ -382,7 +445,7 @@ public sealed class RunProjectionTests
     [InlineData("  ")]
     public void AnEmptyJobAttemptIsRefused(string jobAttempt)
     {
-        RunProjectionResult result = RunProjection.Project([Jobs.Session(Jobs.Execution(TestOutcome.Passed))], Jobs.Options(jobAttempt: jobAttempt));
+        RunProjectionResult result = Jobs.Project([Jobs.Session(Jobs.Execution(TestOutcome.Passed))], Jobs.Options(jobAttempt: jobAttempt));
 
         Assert.Equal(RunProjectionRefusal.InvalidJobAttempt, result.Refusal);
     }
@@ -393,7 +456,7 @@ public sealed class RunProjectionTests
         TestSession session = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { StartedAt = null };
         RunProjectionOptions options = Jobs.Options() with { Job = new RunJob("1", null, null) };
 
-        RunProjectionResult result = RunProjection.Project([session], options);
+        RunProjectionResult result = Jobs.Project([session], options);
 
         Assert.Equal(RunProjectionRefusal.NoStartTime, result.Refusal);
     }
@@ -404,8 +467,8 @@ public sealed class RunProjectionTests
         TestSession noRun = Jobs.Session(Jobs.Execution(TestOutcome.Passed)) with { Run = null };
         TestSession noRunId = noRun with { Run = Jobs.Run(" ") };
 
-        Assert.Equal(RunProjectionRefusal.NoRunId, RunProjection.Project([noRun], Jobs.Options()).Refusal);
-        Assert.Equal(RunProjectionRefusal.NoRunId, RunProjection.Project([noRunId], Jobs.Options()).Refusal);
+        Assert.Equal(RunProjectionRefusal.NoRunId, Jobs.Project([noRun], Jobs.Options()).Refusal);
+        Assert.Equal(RunProjectionRefusal.NoRunId, Jobs.Project([noRunId], Jobs.Options()).Refusal);
     }
 
     [Fact]

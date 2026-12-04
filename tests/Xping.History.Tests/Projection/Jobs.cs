@@ -2,6 +2,8 @@
 // Copyright (c) Xping
 
 using Xping.Core.Config;
+using Xping.Core.Rules.Inputs;
+using Xping.Core.Runs;
 using Xping.History.Model;
 using Xping.History.Projection;
 using Xping.Session.Models;
@@ -90,19 +92,29 @@ internal static class Jobs
         string jobAttempt = "1",
         DateTimeOffset? jobStartedAt = null,
         DateTimeOffset? runStartedAt = null,
-        FailureMessages failureMessages = FailureMessages.None) => new()
+        FailureMessages failureMessages = FailureMessages.None,
+        int? runAttempt = 1) => new()
         {
             Producer = HistoryModels.Producer,
             Job = new RunJob(jobAttempt, jobStartedAt ?? JobStart, runStartedAt),
+            RunAttempt = runAttempt,
             RecordedAt = JobStart.AddMinutes(7),
             FailureMessages = failureMessages,
         };
 
+    /// <summary>The sessions assembled (Spec 023), as <c>record</c> does before it projects.</summary>
+    public static TestRun Assemble(IReadOnlyList<TestSession> sessions) =>
+        RunAssembler.Assemble([.. sessions.Select(s => new RunInput(s, null))]).Run;
+
+    /// <summary>Projects the one environment the sessions assemble into.</summary>
+    public static RunProjectionResult Project(IReadOnlyList<TestSession> sessions, RunProjectionOptions? options = null) =>
+        RunProjection.Project(Assert.Single(Assemble(sessions).Environments), options ?? Options());
+
     public static RunFile ProjectOne(IReadOnlyList<TestSession> sessions, RunProjectionOptions? options = null)
     {
-        RunProjectionResult result = RunProjection.Project(sessions, options ?? Options());
+        RunProjectionResult result = Project(sessions, options);
         Assert.True(result.Succeeded, $"Refused: {result.Refusal}");
-        return Assert.Single(result.Files);
+        return result.File;
     }
 
     public static RunFile ProjectOne(params TestExecution[] executions) => ProjectOne([Session(executions)]);

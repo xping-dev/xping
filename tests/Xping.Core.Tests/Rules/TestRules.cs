@@ -2,12 +2,16 @@
 // Copyright (c) Xping
 
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Xping.Core.Findings;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Runs;
 using Xping.Session.Models;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Executions;
+using Xping.Session.Serialization;
 using static Xping.Core.Tests.Rules.RuleSamples;
 
 namespace Xping.Core.Tests.Rules;
@@ -240,8 +244,10 @@ internal static class TestRules
         public IReadOnlyList<Finding> Evaluate(RuleContext context, CancellationToken cancellationToken)
         {
             IBaselineSource? baselines = context.Baselines;
-            var failures = (context.Results?.Sessions ?? [])
-                .SelectMany(session => session.Executions.Select(execution => (Environment: session.Environment?.Key ?? string.Empty, Execution: execution)))
+            var failures = (context.Results?.Environments ?? [])
+                .SelectMany(environment => environment.Tests
+                    .SelectMany(test => test.Attempts)
+                    .Select(attempt => (Environment: environment.Key, attempt.Execution)))
                 .Where(pair => pair.Execution.Outcome == TestOutcome.Failed)
                 .GroupBy(pair => (pair.Execution.Identity.Key, pair.Environment, pair.Execution.Target));
 
@@ -278,8 +284,10 @@ internal static class TestRules
         }
     }
 
-    public static TestSession NewSession(string? environmentKey, params TestExecution[] executions) =>
-        new()
+    /// <summary>A session whose id is derived from its content, so two different sessions never share one.</summary>
+    public static TestSession NewSession(string? environmentKey, params TestExecution[] executions)
+    {
+        TestSession session = new()
         {
             Producer = new SessionProducer("test", "1.0.0"),
             SessionId = Guid.Empty,
@@ -289,4 +297,11 @@ internal static class TestRules
                 : new SessionEnvironment { Key = environmentKey, KeySource = EnvironmentKeySource.Override },
             Executions = executions,
         };
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(SessionDocument.Write(session)));
+        return session with { SessionId = new Guid(hash.AsSpan(0, 16)) };
+    }
+
+    /// <summary>The sessions assembled into a run, as the CLI builds <see cref="RuleInputs.Results"/> (Spec 023).</summary>
+    public static TestRun Run(params IEnumerable<TestSession> sessions) =>
+        RunAssembler.Assemble([.. sessions.Select(s => new RunInput(s, null))]).Run;
 }
