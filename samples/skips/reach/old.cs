@@ -78,6 +78,15 @@ public class ReachTests
 
     [Test]
     public void ViaAnAsyncVoidHelper() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public void ViaAnAsyncHelperDroppedByAnArrow() => Assert.That(Sandbox.IsUp, Is.True);
+
+    [Test]
+    public async Task ViaAnAsyncHelperDroppedByAnAsyncArrow() => Assert.That(await Sandbox.IsUpAsync(), Is.True);
+
+    [Test]
+    public void ViaAnAsyncHelperReturnedByAnArrow() => Assert.That(Sandbox.IsUp, Is.True);
 }
 
 public class XunitReachTests

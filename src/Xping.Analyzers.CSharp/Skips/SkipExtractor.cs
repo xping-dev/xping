@@ -434,7 +434,12 @@ internal sealed class SkipExtractor
             }
         }
 
+        // A `=>` body drops its value when the method returns `void` or is `async` (an `async`
+        // method's `=>` body isn't awaited; only a plain Task-returning one hands the Task back).
         return call.Parent is ExpressionStatementSyntax
+            || (call.Parent is ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax test }
+                && (test.Modifiers.Any(SyntaxKind.AsyncKeyword)
+                    || test.ReturnType is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword }))
             || (call.Parent is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "_" } } discard
                 && discard.Right == call
                 && discard.Parent is ExpressionStatementSyntax);

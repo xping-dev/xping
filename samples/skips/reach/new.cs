@@ -245,6 +245,18 @@ public class ReachTests
         await Sandbox.ResetAsync();
         Assert.Ignore("sandbox down");
     }
+
+    // A void `=>` body drops the Task: the test runs.
+    [Test]
+    public void ViaAnAsyncHelperDroppedByAnArrow() => IgnoreSandboxAsync();
+
+    // An async `=>` body drops it too.
+    [Test]
+    public async Task ViaAnAsyncHelperDroppedByAnAsyncArrow() => IgnoreSandboxAsync();
+
+    // A Task-returning `=>` body hands the Task back to the runner.
+    [Test]
+    public Task ViaAnAsyncHelperReturnedByAnArrow() => IgnoreSandboxAsync();
 }
 
 public class XunitReachTests

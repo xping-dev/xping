@@ -214,6 +214,32 @@ public sealed class SkipExtractorTests
     }
 
     [Theory]
+    [InlineData("public void Syncs() => IgnoreDownAsync();", false)]
+    [InlineData("public async Task Syncs() => IgnoreDownAsync();", false)]
+    [InlineData("public Task Syncs() => IgnoreDownAsync();", true)]
+    public void AnAsyncHelperIsASkipOnlyWhenAnArrowBodyHandsItsTaskBack(string test, bool skipped)
+    {
+        string source = $$"""
+            using System.Threading.Tasks;
+            using NUnit.Framework;
+
+            public class SyncTests
+            {
+                [Test]
+                {{test}}
+
+                private static async Task IgnoreDownAsync()
+                {
+                    await Task.Yield();
+                    Assert.Ignore("sandbox down");
+                }
+            }
+            """;
+
+        Assert.Equal(skipped, SkipHarness.Single(source) is not null);
+    }
+
+    [Theory]
     [InlineData("AssumeUp(false);", true, false)]
     [InlineData("AssumeUp(true);", false, false)]
     [InlineData("AssumeUp(Sandbox.IsUp);", true, true)]

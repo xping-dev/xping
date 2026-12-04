@@ -73,6 +73,15 @@
       "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
     },
     {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow"
+    },
+    {
       "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition"
     }
   ],
@@ -352,14 +361,33 @@
       "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncVoidHelper"
     },
     {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperDroppedByAnAsyncArrow"
+    },
+    {
+      "name": "Acme.Skips.Tests.ReachTests.ViaAnAsyncHelperReturnedByAnArrow",
+      "skip": {
+        "how": "runtime",
+        "reason": "sandbox down",
+        "span": {
+          "line": 221,
+          "column": 9,
+          "endLine": 221,
+          "endColumn": 38
+        }
+      }
+    },
+    {
       "name": "Acme.Skips.Tests.XunitReachTests.ViaAHelperWithALiteralCondition",
       "skip": {
         "how": "runtime",
         "reason": "sandbox down",
         "span": {
-          "line": 261,
+          "line": 273,
           "column": 9,
-          "endLine": 261,
+          "endLine": 273,
           "endColumn": 38
         }
       }
