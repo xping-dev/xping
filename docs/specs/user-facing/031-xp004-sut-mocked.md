@@ -214,6 +214,9 @@ Built in code with Spec 028's facts builder, extended with mocks (variable, type
 
 Spec 027 §12's `samples/batch/` gets `xp004-problem2` and `xp004-mocks` (one repo from Spec 016's `samples/mocks/` pairs, `negative` included), so a change that moves an XP004 finding shows up as a golden diff through the real analyzer and matcher.
 
+- `xp004-problem2`: `problem2-hollowed` (as `xp001-problem2`, which already carries Problem 2's XP004) plus `q10-dependency-mocked` in its own folder and namespace (`Acme.Fees.Tests`), so the case adds the partial-mock `medium` finding and the silent mocked dependency, not a copy.
+- `xp004-mocks`: one file per pair, namespace `Acme.<Case>Mocks.Tests`, so the ten `FeeCalculatorTests` classes keep distinct identities. The `class-under-test` and `value-origin` pairs don't keep their old tests' names, so the golden also holds their XP003 `deleted` findings and XP004 reads the new tests as added.
+
 ## 11. Tests
 
 - Changes: `AnUnchangedTestIsNotRead` / `ADisabledPieceDoesNotSilenceTheOthers` / `AReEnabledTestIsNotJudged` / `ASkippedTestIsStillRead` / `EachSplitPieceIsJudgedOnItsOwn` / `AMergeIsOneFinding` / `AnAddedTestIsJudgedWithoutOldVersions` / `ADeletedTestIsIgnored` / `ChangesDoNotDependOnInputOrder`
