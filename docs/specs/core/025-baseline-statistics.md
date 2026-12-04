@@ -100,6 +100,7 @@ public sealed record SignatureMatches(int Matches, int FailuresWithSignature, in
 
 public static class HistoryConfidences
 {
+    public const int Floor = 5;                                                            // §7
     public static HistoryConfidence? ForRuns(long runs);                                 // §7
     public static HistoryConfidence? ForDurations(DurationQuantile quantile, int samples);
     // The weakest of the confidences a finding cites; null when all are null.
@@ -242,7 +243,7 @@ Invariant culture, no grouping separators, half away from zero. Durations: when 
 
 History is untrusted (Q7, Spec 006 §9.3). The reader validates files, but rules also get in-memory baselines (Spec 004 §8's adversarial sources: counters at `int.MaxValue`, a window longer than `Runs`, `LastFailure` before `FirstSeen`, durations of `double.MaxValue`). Every function here returns a result for any `TestBaseline`, never throws on its values, and never produces NaN or infinity (evidence refuses them, Spec 004 §4.4):
 
-- A negative counter counts as 0.
+- A negative counter counts as 0. A null `Window` reads as empty and a null sample isn't one.
 - Lifetime counters below the window's: `FlakyRuns` and `FinalFailures` are raised to at least the window's `flaky` and `fail` counts, so "0 failures in 380 runs" never sits beside a window with failures. The fold guarantees this for real history (Spec 006 §7).
 - Then `Runs` and `Trials` are raised to at least `FlakyRuns + FinalFailures` and the window length, so rates stay in [0, 1] and text never says more runs failed than ran.
 - Counters are summed in `long`, so `int.MaxValue` cases don't overflow.
