@@ -29,6 +29,10 @@
     <InternalsVisibleTo Include="Xping.History" />
     <InternalsVisibleTo Include="xping" />
     <InternalsVisibleTo Include="Xping.Cli.Tests" />
+    <!-- The session importer and the store reader use the store layout, which stays internal
+         (Spec 022 §9, Spec 061 §3). -->
+    <InternalsVisibleTo Include="Xping.Evidence" />
+    <InternalsVisibleTo Include="Xping.Evidence.Tests" />
   </ItemGroup>
 
 </Project>

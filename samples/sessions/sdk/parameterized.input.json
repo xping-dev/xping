@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-sdk-dotnet",
+    "version": "2.0.0-alpha.1"
+  },
+  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d01",
+  "startedAt": "2026-11-30T10:00:00Z",
+  "endedAt": "2026-11-30T10:00:04Z",
+  "state": "complete",
+  "executions": [
+    {
+      "identity": {
+        "key": "fp:cart-prices#row-1",
+        "keyKind": "fingerprint",
+        "fingerprint": "cart-prices",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Prices",
+        "caseId": "row-1",
+        "caseIdSource": "producer",
+        "displayName": "Prices(amount: 1.5, currency: \"EUR\")",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 3.5,
+      "startedAt": "2026-11-30T10:00:01Z"
+    },
+    {
+      "identity": {
+        "key": "fp:cart-prices#row-2",
+        "keyKind": "fingerprint",
+        "fingerprint": "cart-prices",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Prices",
+        "caseId": "row-2",
+        "caseIdSource": "producer",
+        "displayName": "Prices(amount: 2.5, currency: \"USD\")",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 2.25,
+      "startedAt": "2026-11-30T10:00:01.5Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CheckoutTests.Completes#\"EUR\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
+        "caseId": "\"EUR\"",
+        "caseIdSource": "displayName",
+        "displayName": "Completes(currency: \"EUR\")",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 1
+    }
+  ]
+}

@@ -18,6 +18,12 @@ namespace Xping.Session.Store;
 internal static class LocalSessionStore
 {
     /// <summary>
+    /// The variable that names the store, read by the SDK and the CLI. Nothing in this library reads
+    /// it: callers pass its value in.
+    /// </summary>
+    internal const string StoreVariable = "XPING_LOCAL_STORE";
+
+    /// <summary>
     /// Creates a store over the given location, or the default one for the current repository.
     /// </summary>
     /// <param name="options">Retention settings. Defaults are used when <see langword="null"/>.</param>

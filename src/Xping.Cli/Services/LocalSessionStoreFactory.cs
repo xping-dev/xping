@@ -38,15 +38,10 @@ internal interface ILocalSessionStoreFactory
 internal sealed class LocalSessionStoreFactory(ILoggerFactory loggerFactory, IEnvironmentVariableProvider environment)
     : ILocalSessionStoreFactory
 {
-    /// <summary>
-    /// The variable that names the store, shared with the SDK.
-    /// </summary>
-    internal const string StoreVariable = "XPING_LOCAL_STORE";
-
     public ILocalSessionStore Create(LocalStoreOptions? options = null, string? startDirectory = null) =>
         LocalSessionStore.Create(
             options,
             loggerFactory.CreateLogger("Xping.Cli.LocalSessionStore"),
             startDirectory,
-            environment.GetVariable(StoreVariable)?.Trim());
+            environment.GetVariable(LocalSessionStore.StoreVariable)?.Trim());
 }
