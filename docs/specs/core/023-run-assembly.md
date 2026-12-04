@@ -419,5 +419,5 @@ Built on `feat/spec-023-run-assembly` off `main`, one branch per phase (`phase/s
 
 | Phase | Branch suffix | Covers | Tests from §10 | Depends on |
 |---|---|---|---|---|
-| 1. Assembly | `1-assembly` | §3 (Core types), §5, §6.1; XPD038–XPD040; `samples/runs/`; Spec 004 test kit moved to the new `TestRun`. | `Xping.Core.Tests/Runs` | — |
+| 1. Assembly | `1-assembly` | §3 (Core types), §5, §6.1, §6.2 (Spec 006's `RunProjection` switched to `EnvironmentRun`, `RunProjectionOptions.RunAttempt` added; closes FU-006-0002); XPD038–XPD040; `samples/runs/`; Spec 004 test kit moved to the new `TestRun`. | `Xping.Core.Tests/Runs`, `Xping.History.Tests/Projection` | — |
 | 2. Reader | `2-reader` | §3 (Evidence types), §4, §6.3; XPD036, XPD037, XPD041. Fake importers first; the end-to-end case per real importer as each of Specs 020–022 lands. | `Xping.Evidence.Tests/Results` | 1 (Spec 022 phase 2 for stores) |
