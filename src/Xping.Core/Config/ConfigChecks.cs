@@ -3,6 +3,8 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Xping.Core.Policy;
 using Xping.Core.Rules;
 
 namespace Xping.Core.Config;
@@ -12,7 +14,7 @@ namespace Xping.Core.Config;
 /// (test/path exclusivity, a policy that sets nothing), globs, the history branch, and the rule IDs.
 /// Each looks only at values of the right type, so a value the schema refused isn't reported twice.
 /// </summary>
-internal static class ConfigChecks
+internal static partial class ConfigChecks
 {
     /// <summary>Every problem the checks find.</summary>
     /// <param name="tree">The converted file, with a mapping at the root.</param>
@@ -232,6 +234,15 @@ internal static class ConfigChecks
                 yield return new(tree.KeyAt(pointer + "/path"), "suppression has both 'test' and 'path'; give exactly one");
             else if (!test && !path)
                 yield return new(tree.ValueAt(pointer), "suppression has neither 'test' nor 'path'; give exactly one");
+
+            // Spec 019 §6.6: a reason of only control or format characters (`\u200B`) passes the
+            // schema's \S but is no reason. A reason the schema already refused isn't reported twice.
+            if (AsString(item["reason"]) is { } reason
+                && HasNonSpace().IsMatch(reason)
+                && SuppressionReasons.Clean(reason).Length == 0)
+            {
+                yield return new(tree.ValueAt(pointer + "/reason"), "suppression has no reason");
+            }
         }
     }
 
@@ -358,4 +369,8 @@ internal static class ConfigChecks
 
     private static string? AsString(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
+
+    // The schema's pattern for a reason, so the reason check only sees reasons the schema accepted.
+    [GeneratedRegex(@"\S", RegexOptions.CultureInvariant)]
+    private static partial Regex HasNonSpace();
 }

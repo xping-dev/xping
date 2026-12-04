@@ -8,7 +8,7 @@ namespace Xping.Core.Rules;
 /// policies refer to them.
 /// </summary>
 /// <remarks>
-/// TODO(spec): the rule classes (Specs 028–033, 085, 086) and policy evaluation (Spec 019).
+/// TODO(spec): the rule classes (Specs 028–033, 085, 086).
 /// </remarks>
 public static class RuleIds
 {

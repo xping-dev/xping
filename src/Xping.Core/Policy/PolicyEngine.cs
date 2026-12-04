@@ -14,12 +14,20 @@ namespace Xping.Core.Policy;
 
 /// <summary>
 /// Turns the engine's findings into what the check reports (Spec 019): resolves each finding's level
-/// from both config sides and the agent overlay, and drops the ones at <c>off</c>. Pure: no IO, no
-/// clock, no environment.
+/// from both config sides and the agent overlay, drops the ones at <c>off</c>, and applies inline
+/// and config suppressions. Pure: no IO, no clock, no environment.
 /// </summary>
-/// <remarks>TODO(spec): Spec 019 phase 2 adds suppressions, <c>addedInChange</c> and XPD032 (§6).</remarks>
 public static class PolicyEngine
 {
+    /// <summary>
+    /// The rules an <c>xping:ignore</c> comment can't reach (§6.1): those whose findings aren't tied
+    /// to a test's source (XP005, XP010). From <see cref="RuleDescriptor.InlineSuppressible"/>.
+    /// </summary>
+    public static IReadOnlySet<string> InlineUnreachableRuleIds { get; } = RuleCatalog.All
+        .Where(rule => !rule.InlineSuppressible)
+        .Select(rule => rule.Id)
+        .ToFrozenSet(StringComparer.Ordinal);
+
     /// <summary>
     /// The rules that are off for every finding they could make, so the engine doesn't run them
     /// (§5, Spec 018 §3.2). Safe, not exact: a rule in the set always resolves to <c>off</c>, but a
@@ -38,8 +46,9 @@ public static class PolicyEngine
     }
 
     /// <summary>
-    /// Resolves the engine's findings (§4, §7): the stricter level of the policy sides, capped by
-    /// each finding's ceiling. Findings at <c>off</c> are dropped.
+    /// Resolves the engine's findings (§4–§7): the stricter level of the policy sides, capped by
+    /// each finding's ceiling. Findings at <c>off</c> are dropped; the rest get the first inline or
+    /// config suppression that matches, and ignored inline comments give XPD032.
     /// </summary>
     /// <param name="findings">The engine's findings, before policy.</param>
     /// <param name="sides">The run's config sides.</param>
@@ -59,12 +68,9 @@ public static class PolicyEngine
         ArgumentNullException.ThrowIfNull(sides);
         ArgumentNullException.ThrowIfNull(authorship);
 
-        // TODO(spec): Spec 019 phase 2 reads both for inline suppressions and addedInChange (§6).
-        _ = hasDiffBase;
-        _ = testChanges;
-
         bool agentRun = authorship.Authorship == Authorship.Agent;
         IReadOnlyList<XpingConfig> policySides = sides.PolicySides;
+        var context = new SuppressionContext(sides.Suppressions, hasDiffBase, testChanges ?? []);
         var resolved = new List<ResolvedFinding>(findings.Count);
         foreach (Finding finding in findings)
         {
@@ -78,16 +84,17 @@ public static class PolicyEngine
             PolicyLevel level = policySides.Max(side => LevelOn(side, rule, policyPath, agentRun));
             level = PolicyLevels.ApplyCeiling(level, finding.Ceiling);
             if (level != PolicyLevel.Off)
-                resolved.Add(new ResolvedFinding(finding, level));
+                resolved.Add(new ResolvedFinding(finding, level, context.Find(finding, rule)));
         }
 
         resolved.Sort((left, right) => FindingOrder.Compare(left.Finding, right.Finding));
+        IReadOnlyList<Diagnostic> diagnostics = context.Ignored(resolved);
 
         AppliedPolicy applied = agentRun && policySides.Any(side => side.Policy.Agents is not null)
             ? AppliedPolicy.Agent
             : AppliedPolicy.Base;
         var summary = new PolicySummary(authorship.Authorship, applied, authorship.Signals);
-        return new PolicyResult(resolved, summary, Array.Empty<Diagnostic>());
+        return new PolicyResult(resolved, summary, diagnostics);
     }
 
     /// <summary>The level of one rule on one side for one policy path (§4.1, Spec 005 §6.1).</summary>

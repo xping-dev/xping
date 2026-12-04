@@ -45,7 +45,8 @@ public sealed record TestSubject : FindingSubject
         string? caseId,
         string? previousName,
         string declaringName,
-        bool onHead)
+        bool onHead,
+        TestVersion? version = null)
     {
         Key = key;
         Origin = origin;
@@ -55,6 +56,7 @@ public sealed record TestSubject : FindingSubject
         PreviousName = previousName;
         DeclaringName = declaringName;
         OnHead = onHead;
+        Version = version;
     }
 
     /// <summary>The Spec 002 key: a declaration key from facts, an execution key from results.</summary>
@@ -88,12 +90,47 @@ public sealed record TestSubject : FindingSubject
     /// </summary>
     public bool OnHead { get; }
 
+    /// <summary>
+    /// The subject version of a facts subject (Spec 004 §4.1): the change's new version, or the old one
+    /// for a deleted test. Null for a results subject. Spec 019 reads its inline suppressions
+    /// (Spec 019 §6.1). Not serialized, and not part of the key, the ID or equality.
+    /// </summary>
+    public TestVersion? Version { get; }
+
     /// <inheritdoc />
     internal override string Anchor => Key;
 
+    /// <inheritdoc />
+    /// <remarks>Leaves out <see cref="Version"/>: a subject compares the same with or without it.</remarks>
+    public bool Equals(TestSubject? other) =>
+        other is not null
+        && string.Equals(Key, other.Key, StringComparison.Ordinal)
+        && Origin == other.Origin
+        && string.Equals(Name, other.Name, StringComparison.Ordinal)
+        && string.Equals(Fingerprint, other.Fingerprint, StringComparison.Ordinal)
+        && string.Equals(CaseId, other.CaseId, StringComparison.Ordinal)
+        && string.Equals(PreviousName, other.PreviousName, StringComparison.Ordinal)
+        && string.Equals(DeclaringName, other.DeclaringName, StringComparison.Ordinal)
+        && OnHead == other.OnHead;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        HashCode hash = default;
+        hash.Add(Key, StringComparer.Ordinal);
+        hash.Add(Origin);
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(Fingerprint, StringComparer.Ordinal);
+        hash.Add(CaseId, StringComparer.Ordinal);
+        hash.Add(PreviousName, StringComparer.Ordinal);
+        hash.Add(DeclaringName, StringComparer.Ordinal);
+        hash.Add(OnHead);
+        return hash.ToHashCode();
+    }
+
     /// <summary>
     /// The subject of a facts finding: the declaration key of the change's subject version (the new
-    /// one, or the old one for a deleted test) and its declaring name. Sets the previous name when the
+    /// one, or the old one for a deleted test), its declaring name and the version itself. Sets the previous name when the
     /// paired old version had another name, except for a merge: it has no single old name, and every
     /// change of one merge must give the same subject (§4.1, fold).
     /// </summary>
@@ -115,7 +152,8 @@ public sealed record TestSubject : FindingSubject
             caseId: null,
             previousName,
             declaringName: test.Name,
-            onHead: change.New is not null);
+            onHead: change.New is not null,
+            version: change.Subject);
     }
 
     /// <summary>The subject of a results finding: the stored execution key and the run name.</summary>
