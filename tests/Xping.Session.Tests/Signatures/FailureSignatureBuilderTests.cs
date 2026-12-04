@@ -251,6 +251,18 @@ public sealed class FailureSignatureBuilderTests
         Assert.Equal(SignatureDialect.None, signature.Dialect);
     }
 
+    // Kotlin 2.2.21 on JDK 21: a lambda passed to a function, and one nested in an inlined forEach.
+    [Theory]
+    [InlineData("\tat com.acme.shop.CartTest.checkout_fails_on_empty_cart$lambda$0(CartTest.kt:8)")]
+    [InlineData("\tat com.acme.shop.CartTest.checkout_fails_on_empty_cart$lambda$0$0(CartTest.kt:10)")]
+    public void AKotlinLambdaIsReadAsTheFunctionItIsDeclaredIn(string frame)
+    {
+        SignatureComputation result = FailureSignatureBuilder.Compute(
+            TestOutcome.Failed, "java.lang.IllegalStateException", "cart is empty", frame);
+
+        Assert.Equal(["com.acme.shop.CartTest.checkout_fails_on_empty_cart"], result.Frames);
+    }
+
     [Fact]
     public void AJvmCauseChainIsReadOnlyUpToCausedBy()
     {

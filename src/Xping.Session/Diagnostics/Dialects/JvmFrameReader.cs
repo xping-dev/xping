@@ -32,6 +32,11 @@ internal sealed class JvmFrameReader : FrameReader
     // lambda is added above.
     private static readonly Regex LambdaMethod = new(@"lambda\$(?<name>[^$.]+)\$\d+", Options);
 
+    // Kotlin 2 names a lambda's body after the function it is declared in: "add$lambda$0", and
+    // "add$lambda$0$0" for one nested in an inlined lambda. Rewritten before "lambda$…$N" above,
+    // which would otherwise take the first ordinal for the name.
+    private static readonly Regex KotlinLambdaMethod = new(@"\$lambda(?:\$\d+)+$", Options);
+
     // "Foo$1": an anonymous class, numbered in declaration order.
     private static readonly Regex AnonymousOrdinal = new(@"\$\d+(?=[.$]|$)", Options);
 
@@ -67,6 +72,7 @@ internal sealed class JvmFrameReader : FrameReader
         string method = ModulePrefix.Replace(match.Groups["method"].Value, string.Empty);
         // "$$" is a literal "$" in a replacement pattern.
         method = LambdaClass.Replace(method, "$$$$Lambda");
+        method = KotlinLambdaMethod.Replace(method, string.Empty);
         method = LambdaMethod.Replace(method, "${name}");
         method = AnonymousOrdinal.Replace(method, string.Empty);
 

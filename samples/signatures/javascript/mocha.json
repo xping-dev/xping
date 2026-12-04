@@ -1,17 +1,17 @@
 {
-  "source": "mocha with node:assert on a Windows runner, no repository root given.",
+  "source": "Captured: mocha 11.8.0 with mocha-junit-reporter 2.2.1 and node:assert, Node 24.23.0. Image node:24, checkout /home/runner/work/acme/acme. Command: npx mocha --reporter mocha-junit-reporter --reporter-options mochaFile=report.xml. No repository root given: mocha strips the working directory from the trace itself, so the path is already relative. The message is an XML attribute, so its newlines are read as spaces.",
   "input": {
     "outcome": "failed",
     "exceptionType": "AssertionError",
-    "message": "Expected values to be strictly equal:\n\n10 !== 11\n",
-    "stackTrace": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n10 !== 11\n\n    at Context.<anonymous> (D:\\a\\shop\\shop\\test\\cart.spec.js:14:12)\n    at process.processImmediate (node:internal/timers:478:21)"
+    "message": "Expected values to be strictly equal:  10 !== 11 ",
+    "stackTrace": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n10 !== 11\n\n    at Context.<anonymous> (test/cart.spec.js:9:12)\n    at process.processImmediate (node:internal/timers:574:21)\n\n      + expected - actual\n\n      -10\n      +11"
   },
   "expected": {
     "dialect": "javascript",
-    "hash": "64e143784438907f",
+    "hash": "3853a9edfa3da649",
     "quality": "full",
     "frames": [
-      "shop/test/cart.spec.js:Context.<anonymous>"
+      "test/cart.spec.js:Context.<anonymous>"
     ]
   }
 }

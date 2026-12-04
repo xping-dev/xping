@@ -25,7 +25,7 @@
   target_spec: '020'
   target_phase: null
   depends_on: []
-  status: open
+  status: done
   needs_human: false
   summary: Replace the hand-written signature fixtures in samples/signatures (jvm kotlin-lambdas, native-method,
     java8-lambda; javascript mocha, vitest; none go-panic) with output captured from the real runners' JUnit

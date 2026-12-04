@@ -1,17 +1,17 @@
 {
-  "source": "vitest's own frame format (❯), as its JUnit reporter prints it.",
+  "source": "Captured: vitest 4.1.12 with its built-in JUnit reporter, Node 24.23.0. Image node:24, host name runner, checkout /home/runner/work/acme/acme. Command: npx vitest run --reporter=junit --outputFile=report.xml. vitest's own frame format (❯), named and anonymous: the toBe is in a helper in another file.",
   "input": {
     "outcome": "failed",
     "exceptionType": "AssertionError",
     "message": "expected 10 to be 11 // Object.is equality",
-    "stackTrace": "AssertionError: expected 10 to be 11 // Object.is equality\n ❯ Module.total src/cart.ts:5:9\n ❯ src/cart.test.ts:12:26\n\n     10|   it('includes tax', () => {\n     11|     const cart = new Cart([{ price: 10 }])\n     12|     expect(cart.total()).toBe(11)\n       |                          ^\n"
+    "stackTrace": "AssertionError: expected 10 to be 11 // Object.is equality\n\n- Expected\n+ Received\n\n- 11\n+ 10\n\n ❯ expectTotal src/expect-total.ts:5:24\n ❯ src/cart.test.ts:8:5"
   },
   "expected": {
     "dialect": "javascript",
-    "hash": "b15a9a508ab30afa",
+    "hash": "74755688b7f34442",
     "quality": "full",
     "frames": [
-      "src/cart.ts:Module.total",
+      "src/expect-total.ts:expectTotal",
       "src/cart.test.ts:<anonymous>"
     ]
   }
