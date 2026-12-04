@@ -1,0 +1,225 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.IfFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.Contradiction"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.NestedUnderFalse"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.LiveUnderTrue"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.ElseOfTrue"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.UnderAnUndefinedSymbol"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.FirstBranch"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.MiddleBranch"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.LastBranch"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.StartsInside"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.InARegionThatStartsInAMethod"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.MarkersAboveAndInside"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.IfFalse",
+      "span": {
+        "line": 8,
+        "column": 5,
+        "endLine": 12,
+        "endColumn": 6
+      },
+      "disabled": {
+        "how": "preprocessor"
+      },
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.Contradiction",
+      "span": {
+        "line": 16,
+        "column": 5,
+        "endLine": 20,
+        "endColumn": 6
+      },
+      "disabled": {
+        "how": "preprocessor"
+      },
+      "body": {
+        "hash": "5bab07269b79da01",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsPaid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.NestedUnderFalse",
+      "span": {
+        "line": 26,
+        "column": 5,
+        "endLine": 30,
+        "endColumn": 6
+      },
+      "disabled": {
+        "how": "preprocessor"
+      },
+      "body": {
+        "hash": "32f79ac14f30bcab",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsShipped",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.LiveUnderTrue"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.ElseOfTrue",
+      "span": {
+        "line": 41,
+        "column": 5,
+        "endLine": 45,
+        "endColumn": 6
+      },
+      "disabled": {
+        "how": "preprocessor"
+      },
+      "body": {
+        "hash": "6b2b39dc75c9087e",
+        "tokens": [
+          "Assert",
+          ".",
+          "NotNull",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "Lines",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.UnderAnUndefinedSymbol"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.FirstBranch"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.LastBranch"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.StartsInside"
+    },
+    {
+      "name": "Acme.Skips.Tests.CompiledOutTests.MarkersAboveAndInside",
+      "span": {
+        "line": 94,
+        "column": 5,
+        "endLine": 99,
+        "endColumn": 6
+      },
+      "disabled": {
+        "how": "preprocessor"
+      },
+      "suppressions": [
+        {
+          "rules": [
+            "XP003"
+          ],
+          "reason": "compiled out until the new pricing ships",
+          "span": {
+            "line": 94,
+            "column": 5,
+            "endLine": 94,
+            "endColumn": 68
+          }
+        }
+      ],
+      "body": {
+        "hash": "01f89195586c2b7f",
+        "tokens": [
+          "Assert",
+          ".",
+          "Equal",
+          "(",
+          "3",
+          ",",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "Lines",
+          ".",
+          "Count",
+          ")",
+          ";"
+        ]
+      }
+    }
+  ]
+}

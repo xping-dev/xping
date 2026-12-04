@@ -1,0 +1,533 @@
+{
+  "old": [
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.BlankLinesInside"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CommentedBlankLines"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.ProseAbove"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.SuppressedAbove"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CommentedMarker"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.BlockComment"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.QualifiedAttribute"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.QuadrupleSlashMarker"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.DocCommentAbove"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CopiedNextToLive"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.HalfCommented"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.StatementsInside"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.AttributeOnlyCommented"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.RetiredAboveLive"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.LiveBelowRetired"
+    },
+    {
+      "name": "Acme.Skips.Tests.WholeClassTests.First"
+    },
+    {
+      "name": "Acme.Skips.Tests.WholeClassTests.Second"
+    },
+    {
+      "name": "Acme.Gone.Tests.GoneTests.StillGone"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.BlankLinesInside",
+      "span": {
+        "line": 8,
+        "column": 9,
+        "endLine": 14,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "eb77e8761216ba03",
+        "tokens": [
+          "var",
+          "$",
+          "=",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ";",
+          "Assert",
+          ".",
+          "Equal",
+          "(",
+          "3",
+          ",",
+          "$",
+          ".",
+          "Lines",
+          ".",
+          "Count",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CommentedBlankLines",
+      "span": {
+        "line": 16,
+        "column": 9,
+        "endLine": 22,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "eb77e8761216ba03",
+        "tokens": [
+          "var",
+          "$",
+          "=",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ";",
+          "Assert",
+          ".",
+          "Equal",
+          "(",
+          "3",
+          ",",
+          "$",
+          ".",
+          "Lines",
+          ".",
+          "Count",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.ProseAbove",
+      "span": {
+        "line": 25,
+        "column": 9,
+        "endLine": 29,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.SuppressedAbove",
+      "span": {
+        "line": 31,
+        "column": 9,
+        "endLine": 36,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "suppressions": [
+        {
+          "rules": [
+            "XP003"
+          ],
+          "reason": "moved to the integration suite",
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 31,
+            "endColumn": 62
+          }
+        }
+      ],
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CommentedMarker",
+      "fingerprint": "5d1c0a52-commented-marker",
+      "span": {
+        "line": 38,
+        "column": 9,
+        "endLine": 43,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "5bab07269b79da01",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsPaid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.BlockComment",
+      "span": {
+        "line": 46,
+        "column": 9,
+        "endLine": 50,
+        "endColumn": 10
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "32f79ac14f30bcab",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsShipped",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.QualifiedAttribute",
+      "span": {
+        "line": 53,
+        "column": 9,
+        "endLine": 57,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "c3ea6e4a8118e8d3",
+        "tokens": [
+          "Assert",
+          ".",
+          "NotNull",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.QuadrupleSlashMarker",
+      "fingerprint": "8e2f41c0-quadruple",
+      "span": {
+        "line": 59,
+        "column": 9,
+        "endLine": 64,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "6931604dd1b65796",
+        "tokens": [
+          "Assert",
+          ".",
+          "NotNull",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "Customer",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.DocCommentAbove",
+      "span": {
+        "line": 67,
+        "column": 9,
+        "endLine": 71,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "2aafed610eda51a9",
+        "tokens": [
+          "Assert",
+          ".",
+          "Equal",
+          "(",
+          "51.43m",
+          ",",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "Total",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.CopiedNextToLive"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.StatementsInside"
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.AttributeOnlyCommented",
+      "span": {
+        "line": 106,
+        "column": 9,
+        "endLine": 109,
+        "endColumn": 10
+      },
+      "disabled": {
+        "how": "attributeRemoved"
+      },
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.RetiredAboveLive",
+      "span": {
+        "line": 111,
+        "column": 9,
+        "endLine": 116,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "suppressions": [
+        {
+          "rules": [
+            "XP003"
+          ],
+          "reason": "retired",
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 111,
+            "endColumn": 39
+          }
+        }
+      ],
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.CommentedTests.LiveBelowRetired"
+    },
+    {
+      "name": "Acme.Skips.Tests.WholeClassTests.First",
+      "span": {
+        "line": 126,
+        "column": 5,
+        "endLine": 130,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Skips.Tests.WholeClassTests.Second",
+      "span": {
+        "line": 132,
+        "column": 5,
+        "endLine": 137,
+        "endColumn": 13
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "49254f06dc5a8fdb",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "$",
+          "\u003E",
+          "0",
+          ")",
+          ";"
+        ]
+      }
+    },
+    {
+      "name": "Acme.Gone.Tests.GoneTests.StillGone",
+      "span": {
+        "line": 147,
+        "column": 1,
+        "endLine": 151,
+        "endColumn": 9
+      },
+      "disabled": {
+        "how": "commentedOut"
+      },
+      "body": {
+        "hash": "6123818d046880c7",
+        "tokens": [
+          "Assert",
+          ".",
+          "True",
+          "(",
+          "Order",
+          ".",
+          "Sample",
+          "(",
+          ")",
+          ".",
+          "IsValid",
+          ")",
+          ";"
+        ]
+      }
+    }
+  ]
+}

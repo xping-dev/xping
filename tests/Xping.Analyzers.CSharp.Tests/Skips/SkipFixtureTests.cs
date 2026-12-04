@@ -11,15 +11,12 @@ namespace Xping.Analyzers.CSharp.Tests.Skips;
 
 /// <summary>
 /// The <c>samples/skips/</c> cases (Spec 015 §13): each folder's <c>old.cs</c> and <c>new.cs</c>,
-/// with every live test's skip, against <c>expected.json</c>.
+/// with every live test's skip and every disabled test, against <c>expected.json</c>.
 /// </summary>
-/// <remarks>
-/// TODO(spec): Spec 015 phase 2 adds the commented-out, preprocessor and attribute-removed folders
-/// and writes disabled tests; phase 3 adds the helper cases to <c>reach</c>.
-/// </remarks>
+/// <remarks>TODO(spec): Spec 015 phase 3 adds the helper cases to <c>reach</c>.</remarks>
 public sealed class SkipFixtureTests
 {
-    // The folders of §13's table built so far.
+    // The folders of §13's table.
     public static TheoryData<string> Cases { get; } =
     [
         "xunit",
@@ -29,6 +26,9 @@ public sealed class SkipFixtureTests
         "reach",
         "precedence",
         "not-skips",
+        "commented-out",
+        "preprocessor",
+        "attribute-removed",
     ];
 
     private static readonly string Root = RepositoryPaths.Combine("samples", "skips");
@@ -112,9 +112,45 @@ public sealed class SkipFixtureTests
         }
     }
 
-    private static JsonObject Extract(string folder) => new()
+    // The pair as one modified file, so the new side's attributeRemoved reads the old (§10.4).
+    private static JsonObject Extract(string folder)
     {
-        ["old"] = SkipHarness.Json(SkipHarness.Extract(File.ReadAllText(Path.Combine(folder, "old.cs")))),
-        ["new"] = SkipHarness.Json(SkipHarness.Extract(File.ReadAllText(Path.Combine(folder, "new.cs")))),
-    };
+        FileFacts facts = new CSharpTestAnalyzer().Analyze(
+            new SourceFilePair(
+                "Tests.cs",
+                null,
+                FileChangeStatus.Modified,
+                "csharp",
+                File.ReadAllText(Path.Combine(folder, "old.cs")),
+                File.ReadAllText(Path.Combine(folder, "new.cs"))),
+            TestContext.Current.CancellationToken);
+
+        JsonNode file = JsonNode.Parse(FactsJson.Write(new ChangeSetFacts { Files = [facts] }))!["files"]![0]!;
+        return new JsonObject
+        {
+            ["old"] = Side(file["old"]!),
+            ["new"] = Side(file["new"]!),
+        };
+    }
+
+    // §13: each live test's name and skip, every disabled test in full, in canonical order.
+    private static JsonArray Side(JsonNode side)
+    {
+        JsonArray tests = [];
+        foreach (JsonNode test in side["tests"]?.AsArray().OfType<JsonNode>() ?? [])
+        {
+            if (test["disabled"] is not null)
+            {
+                tests.Add(test.DeepClone());
+                continue;
+            }
+
+            JsonObject entry = new() { ["name"] = test["name"]!.DeepClone() };
+            if (test["skip"] is { } skip)
+                entry["skip"] = skip.DeepClone();
+            tests.Add(entry);
+        }
+
+        return tests;
+    }
 }
