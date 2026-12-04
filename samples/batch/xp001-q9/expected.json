@@ -258,6 +258,162 @@
         }
       ],
       "confidence": "high"
+    },
+    {
+      "id": "xf_99ec7c901ed9fdb0",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/CurrencyConverterTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_09bdb5d25878306d",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d752d4bdce0ab1a4",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/PaymentServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 15,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_714003edf732f255",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem",
+        "origin": "facts",
+        "name": "Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Shop.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
     }
   ],
   "suppressed": [],
