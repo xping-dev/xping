@@ -1,0 +1,147 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "mocks": [
+        {
+          "variable": "table",
+          "library": "fakeiteasy",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 17,
+                "column": 9,
+                "endLine": 17,
+                "endColumn": 49
+              }
+            }
+          ],
+          "span": {
+            "line": 16,
+            "column": 21,
+            "endLine": 16,
+            "endColumn": 40
+          },
+          "text": "A.Fake\u003CITaxTable\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 19,
+            "column": 58,
+            "endLine": 19,
+            "endColumn": 73
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "moq",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 15,
+                "column": 9,
+                "endLine": 15,
+                "endColumn": 78
+              }
+            }
+          ],
+          "span": {
+            "line": 14,
+            "column": 26,
+            "endLine": 14,
+            "endColumn": 52
+          },
+          "text": "new Mock\u003CIFeeCalculator\u003E()"
+        },
+        {
+          "variable": "clock",
+          "library": "nsubstitute",
+          "type": "IClock",
+          "setups": [
+            {
+              "member": "Now",
+              "returns": {
+                "fingerprint": "DateTime . UnixEpoch"
+              },
+              "span": {
+                "line": 17,
+                "column": 9,
+                "endLine": 17,
+                "endColumn": 46
+              }
+            }
+          ],
+          "span": {
+            "line": 16,
+            "column": 21,
+            "endLine": 16,
+            "endColumn": 45
+          },
+          "text": "Substitute.For\u003CIClock\u003E()"
+        },
+        {
+          "variable": "table",
+          "library": "fakeiteasy",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 19,
+                "column": 9,
+                "endLine": 19,
+                "endColumn": 49
+              }
+            }
+          ],
+          "span": {
+            "line": 18,
+            "column": 21,
+            "endLine": 18,
+            "endColumn": 40
+          },
+          "text": "A.Fake\u003CITaxTable\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 21,
+            "column": 58,
+            "endLine": 21,
+            "endColumn": 73
+          }
+        }
+      ]
+    }
+  ]
+}

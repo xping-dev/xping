@@ -1,0 +1,253 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 61
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 14,
+            "column": 51,
+            "endLine": 14,
+            "endColumn": 66
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "constructions": [
+        {
+          "type": "FakeGateway",
+          "variable": "gateway",
+          "via": "new",
+          "span": {
+            "line": 20,
+            "column": 23,
+            "endLine": 20,
+            "endColumn": 48
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "fakeiteasy",
+          "type": "IFeeCalculator",
+          "setups": [
+            {
+              "member": "Calculate",
+              "returns": {
+                "fingerprint": "42.5",
+                "literal": true
+              },
+              "span": {
+                "line": 13,
+                "column": 9,
+                "endLine": 13,
+                "endColumn": 73
+              }
+            },
+            {
+              "member": "Rate",
+              "span": {
+                "line": 14,
+                "column": 9,
+                "endLine": 14,
+                "endColumn": 66
+              }
+            }
+          ],
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 50
+          },
+          "text": "A.Fake\u003CIFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 16,
+            "column": 51,
+            "endLine": 16,
+            "endColumn": 66
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_OverTheRealCalculator",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "fakeiteasy",
+          "type": "FeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 23,
+            "column": 26,
+            "endLine": 23,
+            "endColumn": 74
+          },
+          "text": "A.Fake\u003CFeeCalculator\u003E(o =\u003E o.CallsBaseMethods())"
+        },
+        {
+          "variable": "wrapped",
+          "library": "fakeiteasy",
+          "type": "IFeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 24,
+            "column": 23,
+            "endLine": 24,
+            "endColumn": 99
+          },
+          "text": "A.Fake\u003CIFeeCalculator\u003E(o =\u003E o.Wrapping(new FeeCalculator(TaxTable.Default)))"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "via": "new",
+          "span": {
+            "line": 24,
+            "column": 62,
+            "endLine": 24,
+            "endColumn": 97
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 26,
+            "column": 43,
+            "endLine": 26,
+            "endColumn": 58
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 26,
+            "column": 79,
+            "endLine": 26,
+            "endColumn": 94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+      "mocks": [
+        {
+          "variable": "fake",
+          "library": "fakeiteasy",
+          "type": "IPaymentGateway",
+          "setups": [
+            {
+              "member": "NextId",
+              "span": {
+                "line": 33,
+                "column": 9,
+                "endLine": 33,
+                "endColumn": 68
+              }
+            },
+            {
+              "member": "Refund",
+              "span": {
+                "line": 34,
+                "column": 9,
+                "endLine": 34,
+                "endColumn": 98
+              }
+            },
+            {
+              "member": "Log",
+              "span": {
+                "line": 35,
+                "column": 9,
+                "endLine": 35,
+                "endColumn": 72
+              }
+            },
+            {
+              "member": "Charge",
+              "returns": {
+                "fingerprint": "true",
+                "literal": true
+              },
+              "span": {
+                "line": 36,
+                "column": 9,
+                "endLine": 36,
+                "endColumn": 95
+              }
+            }
+          ],
+          "span": {
+            "line": 32,
+            "column": 20,
+            "endLine": 32,
+            "endColumn": 47
+          },
+          "text": "new Fake\u003CIPaymentGateway\u003E()"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+      "mocks": [
+        {
+          "variable": "calculator",
+          "library": "fakeiteasy",
+          "type": "FeeCalculator",
+          "partial": true,
+          "span": {
+            "line": 44,
+            "column": 26,
+            "endLine": 44,
+            "endColumn": 49
+          },
+          "text": "A.Fake\u003CFeeCalculator\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 47,
+            "column": 48,
+            "endLine": 47,
+            "endColumn": 63
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_UsesTheMembers",
+      "constructions": [
+        {
+          "type": "InMemoryFeeRepository",
+          "variable": "_repository",
+          "via": "new",
+          "span": {
+            "line": 15,
+            "column": 58,
+            "endLine": 15,
+            "endColumn": 79
+          }
+        },
+        {
+          "type": "SystemClock",
+          "variable": "_clock",
+          "via": "new",
+          "span": {
+            "line": 16,
+            "column": 43,
+            "endLine": 16,
+            "endColumn": 48
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 21,
+            "column": 26,
+            "endLine": 21,
+            "endColumn": 71
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 23,
+            "column": 51,
+            "endLine": 23,
+            "endColumn": 66
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_UsesTheMembers",
+      "mocks": [
+        {
+          "variable": "Table",
+          "library": "moq",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 33,
+                "column": 9,
+                "endLine": 33,
+                "endColumn": 47
+              }
+            }
+          ],
+          "span": {
+            "line": 11,
+            "column": 48,
+            "endLine": 11,
+            "endColumn": 53
+          },
+          "text": "new()"
+        },
+        {
+          "variable": "_repository",
+          "library": "moq",
+          "type": "IFeeRepository",
+          "setups": [
+            {
+              "member": "Load",
+              "returns": {
+                "fingerprint": "TaxTable . Default"
+              },
+              "span": {
+                "line": 30,
+                "column": 9,
+                "endLine": 30,
+                "endColumn": 67
+              }
+            }
+          ],
+          "span": {
+            "line": 16,
+            "column": 43,
+            "endLine": 16,
+            "endColumn": 54
+          },
+          "text": "_repository"
+        },
+        {
+          "variable": "_clock",
+          "library": "nsubstitute",
+          "type": "IClock",
+          "setups": [
+            {
+              "member": "Now",
+              "returns": {
+                "fingerprint": "DateTime . UnixEpoch"
+              },
+              "span": {
+                "line": 31,
+                "column": 9,
+                "endLine": 31,
+                "endColumn": 47
+              }
+            }
+          ],
+          "span": {
+            "line": 17,
+            "column": 38,
+            "endLine": 17,
+            "endColumn": 62
+          },
+          "text": "Substitute.For\u003CIClock\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 35,
+            "column": 26,
+            "endLine": 35,
+            "endColumn": 93
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 37,
+            "column": 51,
+            "endLine": 37,
+            "endColumn": 66
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithAFrozenMock",
+      "mocks": [
+        {
+          "variable": "repository",
+          "library": "moq",
+          "type": "IFeeRepository",
+          "setups": [
+            {
+              "member": "Load",
+              "returns": {
+                "fingerprint": "TaxTable . Default"
+              },
+              "span": {
+                "line": 44,
+                "column": 9,
+                "endLine": 44,
+                "endColumn": 66
+              }
+            }
+          ],
+          "span": {
+            "line": 42,
+            "column": 52,
+            "endLine": 42,
+            "endColumn": 83
+          },
+          "text": "Mock\u003CIFeeRepository\u003E repository"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "sut",
+          "via": "declared",
+          "span": {
+            "line": 42,
+            "column": 85,
+            "endLine": 42,
+            "endColumn": 102
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 46,
+            "column": 44,
+            "endLine": 46,
+            "endColumn": 59
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithTheConstructedMember",
+      "constructions": [
+        {
+          "type": "FeeCalculator",
+          "variable": "_calculator",
+          "via": "new",
+          "span": {
+            "line": 19,
+            "column": 50,
+            "endLine": 19,
+            "endColumn": 71
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 51,
+            "column": 48,
+            "endLine": 51,
+            "endColumn": 61
+          }
+        }
+      ]
+    }
+  ]
+}

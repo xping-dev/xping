@@ -1,0 +1,186 @@
+{
+  "old": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 12,
+            "column": 23,
+            "endLine": 12,
+            "endColumn": 48
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks",
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 23,
+            "column": 23,
+            "endLine": 23,
+            "endColumn": 48
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 28,
+            "column": 26,
+            "endLine": 28,
+            "endColumn": 76
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 30,
+            "column": 51,
+            "endLine": 30,
+            "endColumn": 66
+          }
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 12,
+            "column": 23,
+            "endLine": 12,
+            "endColumn": 36
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "factory",
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 57
+          }
+        },
+        {
+          "type": "TaxTable",
+          "variable": "table",
+          "via": "factory",
+          "span": {
+            "line": 14,
+            "column": 21,
+            "endLine": 14,
+            "endColumn": 47
+          }
+        },
+        {
+          "type": "Order",
+          "variable": "order",
+          "via": "factory",
+          "span": {
+            "line": 15,
+            "column": 21,
+            "endLine": 15,
+            "endColumn": 78
+          }
+        }
+      ]
+    },
+    {
+      "name": "Acme.Mocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks",
+      "mocks": [
+        {
+          "variable": "repository",
+          "library": "moq",
+          "type": "IFeeRepository",
+          "span": {
+            "line": 26,
+            "column": 26,
+            "endLine": 26,
+            "endColumn": 64
+          },
+          "text": "fixture.Create\u003CMock\u003CIFeeRepository\u003E\u003E()"
+        },
+        {
+          "variable": "table",
+          "library": "moq",
+          "type": "ITaxTable",
+          "setups": [
+            {
+              "member": "Rate",
+              "returns": {
+                "fingerprint": "0.2",
+                "literal": true
+              },
+              "span": {
+                "line": 28,
+                "column": 9,
+                "endLine": 28,
+                "endColumn": 47
+              }
+            }
+          ],
+          "span": {
+            "line": 27,
+            "column": 21,
+            "endLine": 27,
+            "endColumn": 54
+          },
+          "text": "fixture.Freeze\u003CMock\u003CITaxTable\u003E\u003E()"
+        }
+      ],
+      "constructions": [
+        {
+          "type": "Fixture",
+          "variable": "fixture",
+          "via": "new",
+          "span": {
+            "line": 25,
+            "column": 23,
+            "endLine": 25,
+            "endColumn": 36
+          }
+        },
+        {
+          "type": "FeeCalculator",
+          "variable": "calculator",
+          "via": "new",
+          "span": {
+            "line": 30,
+            "column": 26,
+            "endLine": 30,
+            "endColumn": 76
+          }
+        },
+        {
+          "type": "Order",
+          "via": "new",
+          "span": {
+            "line": 32,
+            "column": 51,
+            "endLine": 32,
+            "endColumn": 66
+          }
+        }
+      ]
+    }
+  ]
+}
