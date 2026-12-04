@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Core.Rules;
+using Xping.Core.Rules.AssertionRemoved;
 
 namespace Xping.Cli.Rules;
 
@@ -14,7 +15,10 @@ internal static class CheckRules
 {
     /// <summary>
     /// Every rule, in ID order. Rules are stateless singletons.
-    /// TODO(spec): XP001–XP010, one line each as Specs 028–033, 085 and 086 land.
+    /// TODO(spec): XP002–XP010, one line each as Specs 029–033, 085 and 086 land.
     /// </summary>
-    public static IReadOnlyList<IRule> All { get; } = [];
+    public static IReadOnlyList<IRule> All { get; } =
+    [
+        new AssertionRemovedRule(),
+    ];
 }

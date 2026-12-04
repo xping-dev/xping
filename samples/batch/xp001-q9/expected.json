@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 4,
+      "testFiles": 4
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_7440c6327fd54b66",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Tolerance on `x` 500× looser (0.001 → 0.5).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.CurrencyConverterTests.ConvertToUsd_UsesTheDailyRate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/CurrencyConverterTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 48
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/CurrencyConverterTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "parameterLoosened",
+          "source": "diff",
+          "data": {
+            "matcher": "fluentassertions:Should().BeApproximately",
+            "newLine": 16,
+            "newText": "x.Should().BeApproximately(108.25, 0.5)",
+            "newValue": 0.5,
+            "oldLine": 16,
+            "oldText": "x.Should().BeApproximately(108.25, 0.001)",
+            "oldValue": 0.001,
+            "ratio": 500.0,
+            "role": "tolerance",
+            "root": "x"
+          },
+          "text": "Tolerance on `x` 500× looser (0.001 → 0.5)."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b459ab11913a3cb4",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Exact value → lower bound 0 on `fee`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 29
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "levelDropped",
+          "source": "diff",
+          "data": {
+            "newAspect": "value",
+            "newLevel": "bounded",
+            "newLine": 16,
+            "newMatcher": "xunit:Assert.True",
+            "newText": "Assert.True(fee > 0)",
+            "oldAspect": "value",
+            "oldLevel": "exact",
+            "oldLine": 16,
+            "oldMatcher": "xunit:Assert.Equal",
+            "oldText": "Assert.Equal(42.50m, fee)",
+            "root": "fee"
+          },
+          "text": "Exact value → lower bound 0 on `fee`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e9e94da76be84f5d",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Exact exception type → any exception on `sut.Pay(invoice)`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.PaymentServiceTests.Pay_ClosedInvoice_Throws"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/PaymentServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 14,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 60
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/PaymentServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 15,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "levelDropped",
+          "source": "diff",
+          "data": {
+            "newAspect": "throws",
+            "newLevel": "shape",
+            "newLine": 14,
+            "newMatcher": "xunit:Assert.ThrowsAny",
+            "newText": "Assert.ThrowsAny<Exception>(() => sut.Pay(invoice))",
+            "oldAspect": "throws",
+            "oldLevel": "exact",
+            "oldLine": 14,
+            "oldMatcher": "xunit:Assert.Throws",
+            "oldText": "Assert.Throws<InvalidOperationException>(() => sut.Pay(invoice))",
+            "root": "sut.Pay(invoice)"
+          },
+          "text": "Exact exception type → any exception on `sut.Pay(invoice)`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_dadf9cff01727029",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Exact count → weak count check on `items`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem",
+        "origin": "facts",
+        "name": "Acme.Shop.Tests.CartTests.Add_SeveralItems_KeepsEveryItem"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Shop.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 31
+          }
+        },
+        {
+          "path": "tests/Acme.Shop.Tests/CartTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "levelDropped",
+          "source": "diff",
+          "data": {
+            "newAspect": "count",
+            "newLevel": "shape",
+            "newLine": 16,
+            "newMatcher": "xunit:Assert.NotEmpty",
+            "newText": "Assert.NotEmpty(items)",
+            "oldAspect": "count",
+            "oldLevel": "exact",
+            "oldLine": 16,
+            "oldMatcher": "xunit:Assert.Equal",
+            "oldText": "Assert.Equal(3, items.Count)",
+            "root": "items"
+          },
+          "text": "Exact count → weak count check on `items`."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": []
+}
