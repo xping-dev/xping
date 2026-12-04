@@ -15,7 +15,7 @@ public sealed class HostileBaselineTests
 {
     public static TheoryData<string> Shapes => [.. ShapeNames];
 
-    private static readonly string[] ShapeNames =
+    internal static readonly string[] ShapeNames =
     [
         "Extreme", "Random(1)", "Random(2)", "Random(3)",
         "NegativeCounters", "FailuresAboveRuns", "LifetimeBelowWindow", "StreakTooLong",
@@ -154,7 +154,7 @@ public sealed class HostileBaselineTests
         }
     }
 
-    private static TestBaseline Shape(string name, string key) => name switch
+    internal static TestBaseline Shape(string name, string key) => name switch
     {
         "Extreme" => AdversarialBaselines.Extreme(key, Env, null, SignatureA),
         "Random(1)" => AdversarialBaselines.Random(1, key, Env, null, SignatureA),

@@ -109,6 +109,9 @@ public static class HistoryConfidences
 
 public static class BaselineEvidence                                                      // §8
 {
+    public const string FailureHistoryKind = "failureHistory";
+    public const string RecentFailuresKind = "recentFailures";
+    public const string DurationBaselineKind = "durationBaseline";
     public static Evidence? FailureHistory(BaselineStats stats, string branch);
     public static Evidence? RecentFailures(BaselineStats stats, string branch);
     public static Evidence? DurationBaseline(BaselineStats stats, DurationQuantile quantile, string branch);
@@ -214,7 +217,7 @@ Three `source: history` kinds that more than one rule cites. Their `data` keys a
 Text:
 
 - No failure: "0 failures in 380 runs on `main`."
-- Failures: "23 of 380 runs on `main` failed first time (6.1 %); 20 passed on retry." When the streak is at least 5 and shorter than `runs`: "…; none in the last 300."
+- Failures: "23 of 380 runs on `main` failed first time (6.1 %); 20 passed on retry." The retry clause is always there, "0 passed on retry" included: it is what tells flaky from broken. When the streak is at least 5 and shorter than `runs`: "…; none in the last 300."
 - Cases: the counts are case runs, so the text counts `Trials`, not `Runs`: "23 of 1900 runs of 5 variants on `main` failed first time (1.2 %)." and "0 failures in 1900 runs of 5 variants on `main`." The count and the rate always share a denominator. The streak clause is left out for cases.
 
 ### 8.2 `recentFailures` (window)
@@ -237,7 +240,7 @@ Text: "p99 236 ms over the last 100 of 412 runs on `main`." When some window sam
 
 ### 8.4 Number format
 
-Invariant culture, no grouping separators, half away from zero. Durations: when the value rounded to 0.1 ms is below 10, that value with one decimal, a trailing `.0` dropped ("4.2 ms", "5 ms"); otherwise the **original** value rounded once to whole milliseconds (236.46 → "236 ms"; 9.97 → "10 ms"). Never rounded twice. Rates as percentages with at most one decimal, a trailing `.0` dropped, and a space before `%` as in Specs 004 and 007 ("6 %", "6.1 %"); a non-zero rate below 0.05 % is "<0.1 %" and one that would round to 100 % without being 100 % is ">99.9 %", so text never says "0 %" about a test that failed or "100 %" about one that passed.
+Invariant culture, no grouping separators, half away from zero. Rounding applies to a double's shortest round-trip form (`"R"`), so 1.005 ms is 1.01 in `data` as a reader expects, not 1.00 by its binary value 1.00499…; magnitudes of 10^15 and above have no decimals to round and are kept. Durations: when the value rounded to 0.1 ms is below 10, that value with one decimal, a trailing `.0` dropped ("4.2 ms", "5 ms"); otherwise the **original** value rounded once to whole milliseconds (236.46 → "236 ms"; 9.97 → "10 ms"). Never rounded twice. Rates as percentages with at most one decimal, a trailing `.0` dropped, and a space before `%` as in Specs 004 and 007 ("6 %", "6.1 %"); a non-zero rate below 0.05 % is "<0.1 %" and one that would round to 100 % without being 100 % is ">99.9 %", so text never says "0 %" about a test that failed or "100 %" about one that passed.
 
 ## 9. Untrusted baselines
 
