@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "xping-capture", "version": "0.1.0" },
+  "sessionId": "00000000-0000-4000-8000-000000000101",
+  "startedAt": "2026-11-30T10:00:00Z",
+  "endedAt": "2026-11-30T10:01:00Z",
+  "state": "complete",
+  "run": { "provider": "gitHub", "runId": "200", "runAttempt": 1 },
+  "environment": { "key": "linux-x64/test", "keySource": "auto" },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CheckoutTests.Applies_Voucher", "keyKind": "fqn", "fullyQualifiedName": "Shop.Tests.CheckoutTests.Applies_Voucher", "assembly": "Shop.Tests",
+        "source": { "file": "tests/Shop.Tests/CheckoutTests.cs", "line": 31 }
+      },
+      "target": "net8.0", "attempt": { "number": 1, "origin": "initial" }, "outcome": "failed",
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure: Values differ",
+        "site": "testBody",
+        "signature": { "version": 1, "hash": "3a5c7e9b1d2f4a6c", "dialect": "dotnet", "quality": "full", "exceptionType": "Xunit.Sdk.EqualException", "site": "testBody" }
+      }
+    },
+    {
+      "identity": { "key": "fqn:Shop.Tests.CheckoutTests.Totals_Order", "keyKind": "fqn", "fullyQualifiedName": "Shop.Tests.CheckoutTests.Totals_Order", "assembly": "Shop.Tests" },
+      "target": "net8.0", "attempt": { "number": 1, "origin": "initial" }, "outcome": "passed"
+    }
+  ]
+}
