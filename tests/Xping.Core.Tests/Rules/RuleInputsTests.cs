@@ -3,6 +3,7 @@
 
 using Xping.Core.Facts;
 using Xping.Core.Findings;
+using Xping.Core.Matching;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
 using static Xping.Core.Tests.Rules.RuleSamples;
@@ -78,6 +79,70 @@ public sealed class RuleInputsTests
         Assert.Equal(LocationSide.Base, Deleted(file, test).Subject.Side);
         Assert.Equal(LocationSide.Head, Paired(TestChangeKind.Modified, file, test, test).Subject.Side);
     }
+
+    [Fact]
+    public void PairedByIsAbsentExactlyForAddedAndDeleted()
+    {
+        TestFacts test = Test("A.B.M");
+        FileFacts file = File("a.cs", old: [test], @new: [test]);
+
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Modified, Base(file, test), Head(file, test)));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Added, null, Head(file, test), TestPairing.Name));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Deleted, Base(file, test), null, TestPairing.Body, 1.0));
+        Assert.Null(Added(file, test).PairedBy);
+        Assert.Equal(TestPairing.Name, Paired(TestChangeKind.Modified, file, test, test).PairedBy);
+    }
+
+    [Fact]
+    public void ScoreGoesWithBodyAndContainment()
+    {
+        TestFacts test = Test("A.B.M");
+        FileFacts file = File("a.cs", old: [test], @new: [test]);
+
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Renamed, Base(file, test), Head(file, test), TestPairing.Body));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Split, Base(file, test), Head(file, test), TestPairing.Containment));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Modified, Base(file, test), Head(file, test), TestPairing.Name, 0.9));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Moved, Base(file, test), Head(file, test), TestPairing.Fingerprint, 1.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TestChange(TestChangeKind.Renamed, Base(file, test), Head(file, test), TestPairing.Body, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TestChange(TestChangeKind.Renamed, Base(file, test), Head(file, test), TestPairing.Body, 1.01));
+        Assert.Equal(1.0, new TestChange(TestChangeKind.Renamed, Base(file, test), Head(file, test), TestPairing.Body, 1.0).Score);
+    }
+
+    [Fact]
+    public void AmbiguousWithOnlyOnAddedAndDeleted()
+    {
+        TestFacts test = Test("A.B.M");
+        FileFacts file = File("a.cs", old: [test], @new: [test]);
+
+        Assert.Throws<ArgumentException>(() => new TestChange(
+            TestChangeKind.Renamed, Base(file, test), Head(file, test), TestPairing.Body, 1.0, [Head(file, test)]));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Deleted, Base(file, test), null, ambiguousWith: [Base(file, test)]));
+        Assert.Throws<ArgumentException>(() => new TestChange(TestChangeKind.Added, null, Head(file, test), ambiguousWith: [Head(file, test)]));
+        Assert.Single(new TestChange(TestChangeKind.Deleted, Base(file, test), null, ambiguousWith: [Head(file, test)]).AmbiguousWith);
+        Assert.Empty(Deleted(file, test).AmbiguousWith);
+    }
+
+    [Fact]
+    public void ASplitHasOnePrimaryChange()
+    {
+        string[] x = [.. Enumerable.Range(1, 23).Select(i => $"x{i}")];
+        string[] y = [.. Enumerable.Range(1, 23).Select(i => $"y{i}")];
+        TestFacts whole = Bodied(Test("A.B.Whole", line: 1), [.. x, .. y]);
+        TestFacts first = Bodied(Test("A.B.First", line: 1), x);
+        TestFacts second = Bodied(Test("A.B.Second", line: 11), y);
+        FileFacts file = File("a.cs", old: [whole], @new: [second, first]);
+
+        IReadOnlyList<TestChange> changes = TestChangeMatcher.Match(new ChangeSetFacts { Files = [file] }, TestContext.Current.CancellationToken).Changes;
+
+        Assert.All(changes, c => Assert.Equal(TestChangeKind.Split, c.Kind));
+        Assert.Equal([true, false], changes.Select(c => c.IsPrimary));
+        Assert.Equal("A.B.First", changes[0].New!.Test.Name);
+        Assert.Throws<ArgumentException>(() => new TestChange(
+            TestChangeKind.Merged, Base(file, whole), Head(file, first), TestPairing.Containment, 1.0, isPrimary: false));
+    }
+
+    private static TestFacts Bodied(TestFacts test, string[] tokens) =>
+        test with { Body = new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } };
 
     [Fact]
     public void AnUndeclaredInputThrows()

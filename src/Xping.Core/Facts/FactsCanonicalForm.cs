@@ -50,7 +50,7 @@ internal static class FactsCanonicalForm
         };
     }
 
-    private static TestFacts Test(TestFacts test) => test with
+    internal static TestFacts Test(TestFacts test) => test with
     {
         ConcreteClasses = [.. test.ConcreteClasses.Order(StringComparer.Ordinal)],
         Assertions = [.. BySpan(test.Assertions, a => a.Span).Select(Assertion)],
