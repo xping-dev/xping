@@ -5,6 +5,7 @@ using System.Globalization;
 using Xping.Core.Facts;
 using Xping.Core.Findings;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Statistics.Baselines;
 
 namespace Xping.Core.Rules.TestSkipped;
 
@@ -106,12 +107,23 @@ internal static class TestSkippedText
     public static string ClassSuffix(ClassUnderTestChange classUnderTest, IReadOnlyList<string> deletedPaths) =>
         $" {FindingText.Name(classUnderTest.Type)} also changed{DeletedPart(deletedPaths)}.";
 
+    /// <summary>The <c>flakinessVerdict</c> item's text (§9.2).</summary>
+    public static string VerdictItem(CitedHistory history, string branch)
+    {
+        string phrase = BaselineEvidence.FailurePhrase(history.Cited.Stats, branch);
+        return history.Verdict switch
+        {
+            FlakinessVerdictKind.NotFlaky => $"History doesn't back the claim: {phrase}.",
+            FlakinessVerdictKind.Flaky => $"History backs the claim: {phrase}, so link an issue to track it.",
+            _ => $"History shows failures but no retry passes: {phrase}.",
+        };
+    }
+
     /// <summary>
-    /// The message (§9.3) without history: change, <c>as flaky</c>, reason, candidates, class
-    /// suffix.
+    /// The message (§9.3): change, <c>as flaky</c>, reason, candidates, history, low confidence,
+    /// class suffix.
     /// </summary>
-    // TODO(spec): Spec 030 phase 2 adds the history part and "(low confidence)" before the period.
-    public static string Message(StopSignal signal, CitedClaim? claim, string? classSuffix)
+    public static string Message(StopSignal signal, CitedClaim? claim, CitedHistory? history, string? branch, string? classSuffix)
     {
         string message = Change(signal);
         if (claim is not null)
@@ -120,6 +132,20 @@ internal static class TestSkippedText
             message += ": " + FindingText.Quote(reason);
         if (signal.Kind == StopKind.Deleted && signal.Change.AmbiguousWith.Count > 0)
             message += " (or renamed to " + Candidates(signal.Change.AmbiguousWith) + ")";
+        if (history is not null)
+        {
+            string phrase = BaselineEvidence.FailurePhrase(history.Cited.Stats, branch!);
+            message += history.Verdict switch
+            {
+                FlakinessVerdictKind.NotFlaky => ", but " + phrase,
+                FlakinessVerdictKind.Flaky => "; " + phrase + ": link an issue",
+                FlakinessVerdictKind.FailedNotFlaky => "; " + phrase + ", none passed on retry",
+                _ => "; " + phrase,
+            };
+            if (history.Confidence.Level == HistoryConfidenceLevel.Low)
+                message += " (low confidence)";
+        }
+
         return message + "." + classSuffix;
     }
 

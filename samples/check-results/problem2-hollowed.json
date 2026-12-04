@@ -149,7 +149,7 @@
       "title": "Test skipped, disabled or deleted",
       "category": "weakening",
       "level": "warn",
-      "message": "Test skipped as flaky, but it never failed in 380 runs on `main`.",
+      "message": "Test skipped as flaky, but 0 failures in 380 runs on `main`.",
       "subject": {
         "kind": "test",
         "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
@@ -173,20 +173,26 @@
           "kind": "testSkipped",
           "source": "diff",
           "data": {
-            "how": "skipAttribute",
+            "change": "added",
+            "conditional": false,
+            "how": "attribute",
             "newLine": 21,
-            "text": "[Fact(Skip = \"flaky\")]"
+            "reason": "flaky",
+            "scope": "test"
           },
-          "text": "Skipped with `[Fact(Skip = \"flaky\")]`."
+          "text": "Skip added by an attribute: `flaky`."
         },
         {
           "kind": "flakinessClaim",
           "source": "diff",
           "data": {
-            "claim": "flaky",
-            "where": "skipReason"
+            "excerpt": "flaky",
+            "from": "skipReason",
+            "keyword": "flaky",
+            "namesTest": false,
+            "targeted": false
           },
-          "text": "The skip reason says the test is flaky: `flaky`."
+          "text": "The skip reason says flaky: `flaky`."
         },
         {
           "kind": "failureHistory",
@@ -200,7 +206,8 @@
             "rateHigh": 0.0097,
             "rateLow": 0.0,
             "runs": 380,
-            "runsSinceLastFailure": 380
+            "runsSinceLastFailure": 380,
+            "test": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
           },
           "text": "0 failures in 380 runs on `main`."
         },
@@ -208,9 +215,12 @@
           "kind": "flakinessVerdict",
           "source": "verdict",
           "data": {
+            "environmentKey": "linux-x64-ubuntu-24.04",
+            "firstAttemptFailures": 0,
+            "runs": 380,
             "verdict": "notFlaky"
           },
-          "text": "Not flaky: no failure in 380 runs on `main`."
+          "text": "History doesn't back the claim: 0 failures in 380 runs on `main`."
         }
       ],
       "confidence": "high",

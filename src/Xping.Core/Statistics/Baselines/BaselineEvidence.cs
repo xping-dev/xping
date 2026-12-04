@@ -48,15 +48,14 @@ public static class BaselineEvidence
                 lastFailure.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
         }
 
-        string over = Over(stats, lifetime, branch, recent: false);
-        string text;
+        string text = FailurePhrase(stats, branch);
         if (lifetime.FirstAttemptFailures == 0)
         {
-            text = $"0 failures in {over}.";
+            text += ".";
         }
         else
         {
-            text = Failed(lifetime, over);
+            text += $"; {Count(lifetime.FlakyRuns)} passed on retry";
             // Cases have no one streak to state: the combined one is only the smallest.
             if (stats.Cases == 1
                 && stats.RunsSinceLastFailure >= MinimumStreak
@@ -69,6 +68,21 @@ public static class BaselineEvidence
         }
 
         return new Evidence(FailureHistoryKind, EvidenceSource.History, data, FindingText.Sentence(text));
+    }
+
+    /// <summary>
+    /// The first clause of <see cref="FailureHistory"/>'s text without its final period: "0
+    /// failures in 380 runs on `main`" or "23 of 380 runs on `main` failed first time (6.1 %)".
+    /// Rules quote it in a message (Spec 030 §9.3); the retry and streak clauses stay in the item.
+    /// </summary>
+    /// <param name="stats">The statistics.</param>
+    /// <param name="branch">The branch the history is from.</param>
+    /// <returns>The phrase.</returns>
+    internal static string FailurePhrase(BaselineStats stats, string branch)
+    {
+        FailureStats lifetime = stats.Lifetime;
+        string over = Over(stats, lifetime, branch, recent: false);
+        return lifetime.FirstAttemptFailures == 0 ? $"0 failures in {over}" : FirstTime(lifetime, over);
     }
 
     /// <summary>
@@ -187,6 +201,9 @@ public static class BaselineEvidence
     }
 
     private static string Failed(FailureStats part, string over) =>
+        $"{FirstTime(part, over)}; {Count(part.FlakyRuns)} passed on retry";
+
+    private static string FirstTime(FailureStats part, string over) =>
         $"{Count(part.FirstAttemptFailures)} of {over} failed first time "
-        + $"({RateText.Percent(part.FirstAttemptFailureRate?.Rate ?? 0)}); {Count(part.FlakyRuns)} passed on retry";
+        + $"({RateText.Percent(part.FirstAttemptFailureRate?.Rate ?? 0)})";
 }

@@ -4,6 +4,7 @@
 using Xping.Core.Facts;
 using Xping.Core.Findings;
 using Xping.Core.Rules.Inputs;
+using Xping.Core.Statistics.Baselines;
 
 namespace Xping.Core.Rules.TestSkipped;
 
@@ -25,7 +26,7 @@ public sealed class TestSkippedRule : IRule
         if (changes is null)
             return [];
 
-        // TODO(spec): Spec 030 phase 2 reads context.Baselines for §7's history and verdict.
+        IBaselineSource? baselines = context.Baselines;
         PullRequestClaims claims = PullRequestClaims.Of(context.PullRequestText, changes);
         HashSet<string>? deletedFiles = context.ChangedFiles is { } files
             ? [.. files.Where(f => f.File.Status == FileChangeStatus.Deleted).Select(f => f.File.Path)]
@@ -33,7 +34,7 @@ public sealed class TestSkippedRule : IRule
 
         List<Finding> findings = [];
         foreach (StopSignal signal in Signals(changes, cancellationToken))
-            findings.Add(Report(signal, changes, claims, deletedFiles));
+            findings.Add(Report(signal, changes, claims, deletedFiles, baselines));
 
         return findings;
     }
@@ -71,7 +72,12 @@ public sealed class TestSkippedRule : IRule
         }
     }
 
-    private Finding Report(StopSignal signal, IReadOnlyList<TestChange> changes, PullRequestClaims claims, HashSet<string>? deletedFiles)
+    private Finding Report(
+        StopSignal signal,
+        IReadOnlyList<TestChange> changes,
+        PullRequestClaims claims,
+        HashSet<string>? deletedFiles,
+        IBaselineSource? baselines)
     {
         TestChange change = signal.Change;
         List<Evidence> evidence = [SignalItem(signal)];
@@ -100,16 +106,59 @@ public sealed class TestSkippedRule : IRule
             classSuffix = TestSkippedText.ClassSuffix(classUnderTest, deletedPaths);
         }
 
+        // §7, §10: history adds items, the message's tail and historyConfidence; nothing else.
+        CitedHistory? history = baselines is null ? null : FlakinessHistory.For(baselines, signal, claim is not null);
+        if (history is not null)
+            evidence.AddRange(HistoryItems(history, baselines!.Branch));
+
         bool high = signal.High;
         return new Finding(
             FindingIds.ForTest(Descriptor.Id, change.Subject, changes, null),
             Descriptor.Id,
             TestSubject.From(change),
             Locations(signal),
-            FindingText.Sentence(TestSkippedText.Message(signal, claim, classSuffix)),
+            FindingText.Sentence(TestSkippedText.Message(signal, claim, history, baselines?.Branch, classSuffix)),
             evidence,
             high ? DetectionConfidence.High : DetectionConfidence.Medium,
-            high ? null : PolicyLevel.Info);
+            high ? null : PolicyLevel.Info,
+            history?.Confidence);
+    }
+
+    // §7.4: the cited group's failureHistory, with where its numbers come from, then the verdict.
+    private static IEnumerable<Evidence> HistoryItems(CitedHistory history, string branch)
+    {
+        BaselineStats stats = history.Cited.Stats;
+        Evidence failures = BaselineEvidence.FailureHistory(stats, branch)!;
+        Dictionary<string, EvidenceValue> data = new(failures.Data, StringComparer.Ordinal)
+        {
+            ["environmentKey"] = EvidenceValue.Of(stats.EnvironmentKey),
+            ["test"] = EvidenceValue.Of(history.Cited.Version.Test.Name),
+        };
+        if (stats.Target is { } target)
+            data["target"] = EvidenceValue.Of(target);
+        yield return new Evidence(failures.Kind, failures.Source, data, failures.Text);
+
+        if (history.Verdict is not { } verdict)
+            yield break;
+
+        FailureStats lifetime = stats.Lifetime;
+        Dictionary<string, EvidenceValue> verdictData = new(StringComparer.Ordinal)
+        {
+            ["verdict"] = EvidenceValue.Of(verdict switch
+            {
+                FlakinessVerdictKind.NotFlaky => "notFlaky",
+                FlakinessVerdictKind.Flaky => "flaky",
+                _ => "failedNotFlaky",
+            }),
+            ["firstAttemptFailures"] = EvidenceValue.Of(lifetime.FirstAttemptFailures),
+            ["runs"] = EvidenceValue.Of(lifetime.Runs),
+            ["environmentKey"] = EvidenceValue.Of(stats.EnvironmentKey),
+        };
+        if (stats.Cases > 1)
+            verdictData["caseRuns"] = EvidenceValue.Of(lifetime.Trials);
+        if (stats.Target is { } verdictTarget)
+            verdictData["target"] = EvidenceValue.Of(verdictTarget);
+        yield return new Evidence("flakinessVerdict", EvidenceSource.Verdict, verdictData, FindingText.Sentence(TestSkippedText.VerdictItem(history, branch)));
     }
 
     private static Evidence SignalItem(StopSignal signal)

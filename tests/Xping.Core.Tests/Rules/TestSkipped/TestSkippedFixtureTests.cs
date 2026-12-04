@@ -81,7 +81,7 @@ public sealed class TestSkippedFixtureTests
     [MemberData(nameof(SilentFixtures))]
     public void OtherFixturesAreSilent(string fixture) => Assert.Empty(Run(fixture));
 
-    private static IReadOnlyList<TestChange> Changes(string fixture)
+    internal static IReadOnlyList<TestChange> Changes(string fixture)
     {
         ChangeSetFacts facts = FactsJson.Read(File.ReadAllText(RepositoryPaths.Combine("samples", "facts", fixture, "facts.json")));
         return TestChangeMatcher.Match(facts, TestContext.Current.CancellationToken).Changes;
