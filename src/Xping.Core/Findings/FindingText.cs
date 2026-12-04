@@ -111,8 +111,9 @@ public static class FindingText
     /// </summary>
     /// <param name="content">The content.</param>
     /// <returns>The code span.</returns>
-    internal static string CodeSpan(string content)
+    public static string CodeSpan(string content)
     {
+        ArgumentNullException.ThrowIfNull(content);
         // An all-space span keeps its spaces; an empty one isn't a code span at all.
         if (content.Length == 0)
             return "` `";

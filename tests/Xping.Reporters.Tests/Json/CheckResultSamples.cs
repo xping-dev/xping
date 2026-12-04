@@ -41,7 +41,15 @@ internal static class CheckResultSamples
         ["no-history"] = NoHistory(),
         ["batch"] = Batch(),
         ["full"] = Full(),
+        ["hostile-claim"] = HostileClaim(),
     };
+
+    /// <summary>
+    /// The PR description of <c>hostile-claim</c> (Spec 030 §12.3): a backtick, HTML, a link, a
+    /// mention, emphasis, a newline and a control character (BEL) next to "flaky".
+    /// </summary>
+    public static string HostileDescription =>
+        "flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold**" + "\n" + (char)7 + "!";
 
     public static string PathOf(string name) => Path.Combine(Directory, name + ".json");
 
@@ -734,6 +742,62 @@ internal static class CheckResultSamples
                 120,
                 8421,
                 stages: ["startup", "provider", "git", "analysis", "import", "history", "rules", "policy", "posting"]));
+    }
+
+    // Spec 034 §9: one XP003 warn finding whose claim comes from a hostile PR description. Its
+    // message and claim text quote it with FindingText.Quote, as XP003 does.
+    private static CheckResult HostileClaim()
+    {
+        const string test = "Acme.Shop.Tests.CheckoutTests.Pay_WithSavedCard_Charges";
+        string quoted = FindingText.Quote(HostileDescription);
+
+        ReportedFinding skipped = Finding(
+            RuleIds.TestSkipped,
+            PolicyLevel.Warn,
+            FindingText.Sentence($"Test skipped as flaky: {quoted}; 0 failures in 120 runs on `main`."),
+            FactsTest(test),
+            [new FindingLocation("tests/Acme.Shop.Tests/CheckoutTests.cs", LocationSide.Head, Span(33, 5, 33, 26))],
+            [
+                Evidence(
+                    "testSkipped",
+                    EvidenceSource.Diff,
+                    "Skip added by an attribute.",
+                    ("change", "added"),
+                    ("how", "attribute"),
+                    ("scope", "test"),
+                    ("conditional", false),
+                    ("newLine", 33L)),
+                Evidence(
+                    "flakinessClaim",
+                    EvidenceSource.PullRequest,
+                    FindingText.Sentence($"The pull request description says flaky: {quoted}."),
+                    ("from", "description"),
+                    ("keyword", "flaky"),
+                    ("excerpt", "flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !"),
+                    ("namesTest", false),
+                    ("targeted", false)),
+            ]);
+
+        return Result(
+            CheckMode.Ci,
+            new CheckInputs
+            {
+                Provider = CiProvider.GitHub,
+                Repository = "acme/shop",
+                Event = RunEvent.PullRequest,
+                Run = new RunInput("11223355667", 1),
+                PullRequest = new PullRequestInput(301, "main", "checkout-skip"),
+                Base = new BaseInput(BaseSha, "main"),
+                Head = new HeadInput(MergeSha, "refs/pull/301/merge"),
+                Changes = new ChangeCounts(1, 1),
+                Results = [new ResultFileInput("artifacts/test-results/shop.trx", ResultFormats.Trx, ResultFileState.Imported, 1, 88)],
+                History = new HistoryInput(HistoryState.Available, HistoryRef, 120),
+            },
+            new PolicySummary(Authorship.Human, AppliedPolicy.Base, []),
+            [skipped],
+            [],
+            [],
+            Timing(2026, 11, 30, 15, 30, 0, 0, 4210));
     }
 
     private static CheckResult Result(

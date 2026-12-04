@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.4.0+9a8b7c6"
+  },
+  "mode": "ci",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/shop",
+    "event": "pullRequest",
+    "run": {
+      "id": "11223355667",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 301,
+      "baseBranch": "main",
+      "headBranch": "checkout-skip"
+    },
+    "base": {
+      "sha": "4f1c2a9e8b7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+      "ref": "refs/pull/301/merge"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": [
+      {
+        "path": "artifacts/test-results/shop.trx",
+        "format": "trx",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 88
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "refs/heads/xping/history",
+      "runs": 120
+    }
+  },
+  "policy": {
+    "authorship": "human",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_ff1644963e002259",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test skipped as flaky: ``flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !``; 0 failures in 120 runs on `main`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Shop.Tests.CheckoutTests.Pay_WithSavedCard_Charges",
+        "origin": "facts",
+        "name": "Acme.Shop.Tests.CheckoutTests.Pay_WithSavedCard_Charges"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Shop.Tests/CheckoutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 33,
+            "column": 5,
+            "endLine": 33,
+            "endColumn": 26
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testSkipped",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "conditional": false,
+            "how": "attribute",
+            "newLine": 33,
+            "scope": "test"
+          },
+          "text": "Skip added by an attribute."
+        },
+        {
+          "kind": "flakinessClaim",
+          "source": "pullRequest",
+          "data": {
+            "excerpt": "flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !",
+            "from": "description",
+            "keyword": "flaky",
+            "namesTest": false,
+            "targeted": false
+          },
+          "text": "The pull request description says flaky: ``flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !``."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [],
+  "timing": {
+    "startedAt": "2026-11-30T15:30:00.000Z",
+    "durationMs": 4210,
+    "stages": [
+      {
+        "name": "startup",
+        "durationMs": 528
+      },
+      {
+        "name": "provider",
+        "durationMs": 526
+      },
+      {
+        "name": "git",
+        "durationMs": 526
+      },
+      {
+        "name": "analysis",
+        "durationMs": 526
+      },
+      {
+        "name": "import",
+        "durationMs": 526
+      },
+      {
+        "name": "history",
+        "durationMs": 526
+      },
+      {
+        "name": "rules",
+        "durationMs": 526
+      },
+      {
+        "name": "policy",
+        "durationMs": 526
+      }
+    ]
+  }
+}

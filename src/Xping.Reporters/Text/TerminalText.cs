@@ -5,12 +5,12 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
-namespace Xping.Cli.Reporting;
+namespace Xping.Reporters.Text;
 
 /// <summary>
 /// Which characters a piece of recorded text may keep when it is written to a terminal.
 /// </summary>
-internal enum TerminalCharset
+public enum TerminalCharset
 {
     /// <summary>Everything but controls, line and paragraph separators, and format characters.</summary>
     Unicode,
@@ -22,11 +22,11 @@ internal enum TerminalCharset
     /// A command printed to be run: what <see cref="Unicode"/> keeps, in every glyph set. Replacing
     /// an <c>é</c> in a test name would make the command select nothing.
     /// </summary>
-    Command
+    Command,
 }
 
 /// <summary>
-/// Makes recorded text safe to write to a terminal (cli-failure-mode-spec D7).
+/// Makes recorded text safe to write to a terminal (Spec 034 §7).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -35,15 +35,15 @@ internal enum TerminalCharset
 /// row, and a bidi override would make the line read differently from what it holds.
 /// </para>
 /// <para>
-/// One <c>?</c> per rune, so a cleaned value is never wider than the original and the report's width
-/// rules hold as they are. A lone surrogate is not a rune and is replaced the same way.
+/// One <c>?</c> per rune, so a cleaned value is never wider than the original. A lone surrogate is
+/// not a rune and is replaced the same way.
 /// </para>
 /// <para>
 /// By general category rather than by list. Cf holds every bidi control and invisible character,
-/// tag characters included, and a category stays complete when Unicode adds one (Amendment 2D).
+/// tag characters included, and a category stays complete when Unicode adds one.
 /// </para>
 /// </remarks>
-internal static class TerminalText
+public static class TerminalText
 {
     private const char Replacement = '?';
 
@@ -74,36 +74,6 @@ internal static class TerminalText
         }
 
         return cleaned?.ToString() ?? text;
-    }
-
-    /// <summary>
-    /// Takes at most <paramref name="length"/> characters from the start, one fewer where the last
-    /// would be half of a surrogate pair.
-    /// </summary>
-    public static string Head(string text, int length)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        if (text.Length <= length)
-            return text;
-
-        int end = length > 0 && char.IsHighSurrogate(text[length - 1]) ? length - 1 : length;
-        return text[..end];
-    }
-
-    /// <summary>
-    /// Takes at most <paramref name="length"/> characters from the end, one fewer where the first
-    /// would be half of a surrogate pair.
-    /// </summary>
-    public static string Tail(string text, int length)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        if (text.Length <= length)
-            return text;
-
-        int start = text.Length - length;
-        return text[(char.IsLowSurrogate(text[start]) ? start + 1 : start)..];
     }
 
     private static bool IsUnsafe(Rune rune, TerminalCharset charset) =>
