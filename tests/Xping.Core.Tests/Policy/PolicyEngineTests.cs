@@ -449,7 +449,11 @@ public sealed class PolicyEngineTests
     [Fact]
     public void HistoryNeverChangesALevel()
     {
-        ConfigSides sides = ConfigSides.Single(Config("policy:\n  default: block\n  categories:\n    fingerprint: info\n"));
+        // Suppressions too: neither the level nor the matching suppression may follow history.
+        ConfigSides sides = ConfigSides.Single(Config(
+            "policy:\n  default: block\n  categories:\n    fingerprint: info\n"
+            + "suppressions:\n  - rules: [XP001]\n    path: \"src/A.cs\"\n    reason: known\n"
+            + "  - rules: [XP005]\n    test: Shop.Tests.CartTests.AddsItem\n    reason: flaky\n"));
         Finding[] findings =
         [
             At(RuleIds.AssertionRemoved, "src/A.cs"),
@@ -474,6 +478,7 @@ public sealed class PolicyEngineTests
         PolicyResult before = PolicyEngine.Resolve(findings, sides, hasDiffBase: true, testChanges: null, Agent);
         PolicyResult after = PolicyEngine.Resolve(rewritten, sides, hasDiffBase: true, testChanges: null, Agent);
 
+        Assert.Equal(2, before.Findings.Count(r => r.Suppression is not null));
         Assert.Equal(
             before.Findings.Select(r => (r.Finding.Id, r.Level, r.Suppression)),
             after.Findings.Select(r => (r.Finding.Id, r.Level, r.Suppression)));
