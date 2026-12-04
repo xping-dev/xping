@@ -5,7 +5,6 @@ using System.Text;
 using Xping.Core.Findings;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
-using Xping.Session.Identity;
 
 namespace Xping.Core.Tests.Rules;
 
@@ -69,57 +68,10 @@ internal static class RuleHarness
         ArgumentNullException.ThrowIfNull(rule);
         ArgumentNullException.ThrowIfNull(inputs);
 
-        RuleDescriptor descriptor = rule.Descriptor;
-        IReadOnlyList<Finding> findings = Evaluate(rule, inputs);
-        List<string> problems = [];
-
-        foreach (IGrouping<string, Finding> duplicate in findings.GroupBy(f => f.Id.Value, StringComparer.Ordinal).Where(g => g.Count() > 1))
-            problems.Add($"{duplicate.Key} is returned {duplicate.Count()} times");
-
-        foreach (Finding finding in findings)
-        {
-            string id = finding.Id.Value;
-            if (!string.Equals(finding.RuleId, descriptor.Id, StringComparison.Ordinal))
-                problems.Add($"{id} has rule ID {finding.RuleId}, not {descriptor.Id}");
-            if (!string.Equals(id, FindingIds.Hash(finding.RuleId, finding.Subject.Anchor, finding.Discriminator), StringComparison.Ordinal))
-                problems.Add($"{id} is not the hash of its rule ID, anchor and discriminator");
-
-            if (finding.Subject is TestSubject test)
-            {
-                if (!test.Key.StartsWith(IdentityKeys.FingerprintPrefix, StringComparison.Ordinal)
-                    && !test.Key.StartsWith(IdentityKeys.FqnPrefix, StringComparison.Ordinal))
-                {
-                    problems.Add($"{id} has subject key '{test.Key}', which is neither fp: nor fqn:");
-                }
-
-                if (test.Origin == SubjectOrigin.Facts
-                    && !string.Equals(IdentityKeys.DeclarationKey(test.Key), test.Key, StringComparison.Ordinal))
-                {
-                    problems.Add($"{id} is a facts finding with subject key '{test.Key}', which has a class or case part");
-                }
-            }
-
-            if (!finding.Evidence.Any(e => e.Source is not (EvidenceSource.History or EvidenceSource.Verdict)))
-                problems.Add($"{id} has no evidence from the diff or the results");
-            if (finding.Evidence.Count(e => e.Source == EvidenceSource.Verdict) > 1)
-                problems.Add($"{id} has more than one verdict");
-
-            CheckText(problems, $"{id} message", finding.Message);
-            foreach (Evidence item in finding.Evidence)
-                CheckText(problems, $"{id} evidence '{item.Kind}' text", item.Text);
-
-            if (finding.Ceiling is { } ceiling and not (PolicyLevel.Info or PolicyLevel.Warn))
-                problems.Add($"{id} has ceiling {ceiling}, not info or warn");
-            if (finding.Ceiling is not null && descriptor.LevelLocked)
-                problems.Add($"{id} has a ceiling on a level-locked rule");
-            if (finding.Confidence == DetectionConfidence.Medium && finding.Ceiling != PolicyLevel.Info)
-                problems.Add($"{id} is medium confidence without ceiling info");
-            if (finding.Confidence == DetectionConfidence.Medium && descriptor.LevelLocked)
-                problems.Add($"{id} is medium confidence on a level-locked rule");
-        }
-
+        IReadOnlyList<Finding> findings = rule.Evaluate(new RuleContext(rule.Descriptor, inputs), CancellationToken.None);
+        IReadOnlyList<string> problems = FindingChecks.Problems(rule.Descriptor, findings);
         if (problems.Count > 0)
-            Assert.Fail($"{descriptor.Id} returned malformed findings: {string.Join("; ", problems)}.");
+            Assert.Fail($"{rule.Descriptor.Id} returned malformed findings: {string.Join("; ", problems)}.");
     }
 
     /// <summary>Evaluates the rule with its own context and sorts the findings with <see cref="FindingOrder"/>.</summary>
@@ -128,14 +80,6 @@ internal static class RuleHarness
         ArgumentNullException.ThrowIfNull(rule);
         IReadOnlyList<Finding> findings = rule.Evaluate(new RuleContext(rule.Descriptor, inputs), CancellationToken.None);
         return [.. findings.Order(FindingOrder.Comparer)];
-    }
-
-    private static void CheckText(List<string> problems, string what, string text)
-    {
-        if (string.IsNullOrEmpty(text))
-            problems.Add($"{what} is empty");
-        else if (text.Length > FindingText.MaxSentenceLength)
-            problems.Add($"{what} is {text.Length} code units, over {FindingText.MaxSentenceLength}");
     }
 
     private static string? HistoryDifference(IReadOnlyList<Finding> without, IReadOnlyList<Finding> with)

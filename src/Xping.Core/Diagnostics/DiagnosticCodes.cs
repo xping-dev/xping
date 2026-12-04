@@ -143,6 +143,24 @@ public static class DiagnosticCodes
     public const string TestPairingLimited = "XPD028";
 
     /// <summary>
+    /// A required input of one or more rules is missing, so they didn't run (Spec 018 §3.3). One per
+    /// input; names the input and the rules.
+    /// </summary>
+    public const string RuleSkipped = "XPD029";
+
+    /// <summary>
+    /// A rule threw or returned malformed findings (Spec 018 §3.4, §3.5). Names the rule and the
+    /// exception's type or the first problem, never the exception's message. Its findings are left out.
+    /// </summary>
+    public const string RuleFailed = "XPD030";
+
+    /// <summary>
+    /// The declared-type reader threw on a production file (Spec 018 §5.2). Names the file and the
+    /// exception's type. The class-under-test flag of tests in its language may be unknown.
+    /// </summary>
+    public const string DeclaredTypesFailed = "XPD031";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
@@ -162,8 +180,9 @@ public static class DiagnosticCodes
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
             or ProviderContextIncomplete or ProviderLookupFailed
             or ChangedFilesSkipped or HeadMismatch or RenameDetectionSkipped
-            or FingerprintNotLiteral or TestPairingLimited => DiagnosticSeverity.Warning,
-        TestsWithoutFingerprint or IdentityScanIncomplete => DiagnosticSeverity.Info,
+            or FingerprintNotLiteral or TestPairingLimited or RuleFailed
+            or DeclaredTypesFailed => DiagnosticSeverity.Warning,
+        TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

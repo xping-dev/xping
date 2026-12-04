@@ -1,6 +1,6 @@
 ---
 spec: "018"
-status: ready
+status: done
 depends_on: ["004", "011", "016", "017"]
 ---
 
@@ -95,7 +95,7 @@ Each rule runs in `try`/`catch` with its own `RuleContext` (Spec 004 §7).
 
 ### 3.5 Output check
 
-A rule that returns broken findings is treated like one that throws: `Failed`, findings dropped, one XPD030 naming the first problem ("XP004 returned malformed findings: xf_… is medium confidence without ceiling info").
+A rule that returns broken findings is treated like one that throws: `Failed`, findings dropped, one XPD030 naming the first problem ("XP004 returned malformed findings: xf_… is medium confidence without ceiling info; its findings are left out."). After a §3.4 retry that succeeds: "XP004 returned malformed findings with history: xf_… is medium confidence without ceiling info; its findings are shown without history evidence." A `null` list or element is "the list is null" or "the list holds a null finding".
 
 - Order, so the first problem doesn't depend on input order: a `null` list or `null` element is checked first; then the findings are sorted with `FindingOrder` and checked in that order.
 - A problem string holds the finding ID and a fixed problem name only. It never quotes a message, evidence, subject key or rule ID from the finding: those can carry untrusted text of any length, and XPD030 reaches the PR comment. The harness prints the same strings.
@@ -202,7 +202,7 @@ It runs in the analysis stage (Spec 038), as Spec 009 measured ("production file
 `ClassUnderTestFlags.Apply(IReadOnlyList<TestChange> changes, IReadOnlyList<ProductionTypes> production)` returns the list with `ClassUnderTest` set on each change, same order. Pure. For each change:
 
 1. **Guesses**: the subject version's `ClassUnderTest` (Spec 004 §4.1: `New`, or `Old` for a deleted test), then the other version's when its name (step 2) differs. Any confidence counts: the flag is context, and a `low` guess is often just the test class name, which is what a reviewer reads too. No guess on either side → `ClassUnderTest` absent.
-2. **Name** of a guess: its `Type` with every `<…>` group removed (nesting counted, so `Cache<Dictionary<K, V>>.Entry` → `Cache.Entry`), then trailing `?`, `*` and array ranks (`[]`, `[,]`), stripped repeatedly in any order (`FeeCalculator?[]` → `FeeCalculator`), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`, `Cache<TKey>.Entry` → `Entry`, `FeeCalculator?` → `FeeCalculator`).
+2. **Name** of a guess: its `Type` with every `<…>` group removed (nesting counted, so `Cache<Dictionary<K, V>>.Entry` → `Cache.Entry`), then trailing `?`, `*` and array ranks (`[]`, `[,]`), stripped repeatedly in any order (`FeeCalculator?[]` → `FeeCalculator`), then the part after the last `.` or `::` (`global::Billing.FeeCalculator` → `FeeCalculator`, `Cache<TKey>.Entry` → `Entry`, `FeeCalculator?` → `FeeCalculator`). A name left empty (`<T>`) matches nothing: through the interface prefix it would match a type named `I`. A guess whose `Type` is empty is no guess.
 3. **Match**: a production file of the test's language (`TestVersion.File.Language`) whose `Types` holds a type `t` with `TypeNames.Matches(name, t)`. So a changed `IFeeCalculator` counts for `FeeCalculator` (Q10's interface prefix). Namespaces are ignored (Spec 003 §12).
 4. **Result**:
    - Some guess matches → `Changed: true`, `Type` the first guess that matches, `Paths` every file that matches that guess.
