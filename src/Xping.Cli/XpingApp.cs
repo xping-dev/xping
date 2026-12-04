@@ -95,11 +95,7 @@ internal static class XpingApp
                 services.GetRequiredService<IReporterFactory>(),
                 services.GetRequiredService<TimeProvider>(),
                 services.GetRequiredService<ProviderContextSource>());
-            var verbose = new Option<bool>("--verbose")
-            {
-                Description = "Write diagnostics to standard error.",
-                Recursive = true,
-            };
+            Option<bool> verbose = CommonOptions.Verbose();
 
             // No arguments, or the bare word `help`: show help. No arguments is still a usage error.
             bool noArgs = args.Count == 0;

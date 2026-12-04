@@ -151,7 +151,7 @@ A test checks less than before: an assertion was removed, made weaker or looser,
 ```
 
 - **Default level** for a locked rule: `info (locked: .xping.yml can't change it)`.
-- **Reads**: required inputs, then `optional:` and the rest, in descriptor order. Names from a fixed table: `TestChanges` "test changes", `ChangedFiles` "changed files", `Results` "test results", `Baselines` "history", `PullRequestText` "pull request title, description and commit messages", `FingerprintSearch` "fingerprints across the repository". An input without a name throws.
+- **Reads**: required inputs, then `; optional:` and the rest, in descriptor order (`test changes; optional: history, test results`). Names from a fixed table: `TestChanges` "test changes", `ChangedFiles` "changed files", `Results` "test results", `Baselines` "history", `PullRequestText` "pull request title, description and commit messages", `FingerprintSearch` "fingerprints across the repository". An input without a name throws.
 - File name is the ID in lowercase.
 
 ### 4.2 Configure and suppress
@@ -161,7 +161,7 @@ Generated from the descriptor, so the words match what `.xping.yml` validation a
 **Configure**, unlocked rule:
 
 ````markdown
-Set its level in [`.xping.yml`](../config.md) (`off`, `info`, `warn`, `block`):
+Set its level in [`.xping.yml`](../config.md) (`off`, `info`, `warn`, `block`). Add to an existing file:
 
 ```yaml
 policy:
@@ -189,14 +189,15 @@ Or in `.xping.yml`:
 suppressions:
   - rules: [XP001]
     test: Shop.Tests.CheckoutTests.AppliesDiscount
-    reason: requirement changed, see #123
+    reason: "requirement changed, see #123"
 ```
 
 A `test` entry applies from the pull request that adds it, unless the test was deleted; a `path` entry (a file pattern) applies only once merged. A suppressed finding stays in the report, and one added in the change is shown to the reviewer.
 ````
 
 - The config example's key follows `SuggestedSuppressionKey`: `test:` with a test name, or `path:` with a file (`.github/workflows/ci.yml` for XP010). The closing line names both keys for every rule, so XP009 on a snapshot file is covered. Its wording follows Spec 005 §6.2 and `samples/config/full.xping.yml`.
-- Not `InlineSuppressible`: only the config form, preceded by ``An `xping:ignore` comment can't reach this rule's findings (it gives XPD032).``
+- The YAML `reason` is quoted: unquoted, ` #123` would be a YAML comment.
+- Not `InlineSuppressible`: only the config form, preceded by ``An `xping:ignore` comment can't reach this rule's findings. Suppress them in `.xping.yml`:``. The page adds ``(it gives XPD032)`` once Spec 019 phase 2 adds that code to `DiagnosticCodes` (a `TODO(spec)` in `RulePages`): a code is never typed into a page by hand.
 - Snippets show only the keys they set. Tests load them under `schemaVersion: "1.0"` (§10); the page says to add them to an existing `.xping.yml`.
 
 The inline example is C#: the only analyzed language in v1. When a second language ships, the generator shows its comment form too (`InlineSuppressions` accepts `//`, `#`, `--`; Spec 003 §7).
@@ -235,8 +236,8 @@ One section per `RuleCategory`, in enum order, with rules in ID order. A categor
 # .xping.yml reference
 
 <root schema description>
-<fixed lines: root file only; the schema's absolute URL, https://docs.xping.io/schema/config.schema.json (a relative link can't work in both repos);
- on a pull request, policy is the stricter of base and head (Spec 005 §10)>
+<fixed lines: the schema's absolute URL, https://docs.xping.io/schema/config.schema.json (a relative link can't work in both repos);
+ on a pull request, policy is the stricter of base and head (Spec 005 §10). "Root file only" and "mappings are closed" are in the root description.>
 
 ## Example
 
@@ -254,7 +255,8 @@ One section per `RuleCategory`, in enum order, with rules in ID order. A categor
 
 One `###` section per key path, depth-first in schema order: `policy`, `policy.default`, `policy.categories`, … Array items use `[]` (`overrides[].paths`), map values `<name>` from the map's `propertyNames` title (`policy.rules.<rule ID>`). Each section:
 
-- **Type**: from `type`; `$ref` resolved, its `title` shown (`level`, `path pattern`).
+- **Type**: from `type`, with the node's `title` when it has one, `$ref` resolved: `level (string)`, `mapping from category to level (string)`, `list, each item a path pattern (string)`. Keys of a map and items of a scalar list get their own `Keys:` and `Each item:` lines.
+- Schema descriptions are user text: they name no spec. The page prints them as they are.
 - **`oneOf`/`anyOf`** in the schema today are constraints, not alternative types: each branch has only `required`, and maybe `properties` that add `minProperties` to a key already declared. They render as one line on the parent: `oneOf` "Exactly one of `test`, `path`."; `anyOf` "At least one of `default`, non-empty `categories`, non-empty `rules`." Branch-local `properties` add no key sections. A branch with a `type` (a real alternative) throws until someone decides how to show it.
 - **Required**: only when the parent's `required` lists it.
 - **Default**: from `default`, as YAML flow (`{}`, `[]`, `warn`).
@@ -296,10 +298,11 @@ xping check [options]
 - Commands depth-first in declaration order: `check`, `record`, …, `skills install`. A command with subcommands lists them as links before its own options.
 - The root name is always `xping`, never `RootCommand.Name`: in tests it is the test host's name.
 - **Arguments** get their own table (name, arity as "one", "zero or more", …, description) before the options.
-- **Value**: allowed values from `GetCompletions(CompletionContext.Empty)` when there are any (`AcceptOnlyFromAmong`, enums), else `<HelpName>`, else `<value>`. Empty for `bool` flags.
-- **Default**: when `HasDefaultValue`, `GetDefaultValue()` formatted with the invariant culture; empty for `bool` flags. A default factory must be pure (no environment, clock or working directory); a default that depends on them is said in the description and has no factory.
+- **Value**: allowed values from `GetCompletions(CompletionContext.Empty)` when there are any (`AcceptOnlyFromAmong`, enums), in the order it gives them (System.CommandLine sorts them), else `<HelpName>`, else `<value>`. Empty for `bool` flags.
+- **Default**: when `HasDefaultValue`, `GetDefaultValue()` formatted with the invariant culture, shown as the allowed value it names when there is one (`Text` → `text`, `AzureDevOps` → `azure-devops`); empty for `bool` flags. A default factory must be pure (no environment, clock or working directory); a default that depends on them is said in the description and has no factory.
 - **Required** options say so in the Default column (`required`).
-- Recursive options (`--verbose`) and the built-in `--help` and `--version` are listed once, under Global options, and not per command. Hidden commands and options are left out.
+- Recursive options (`--verbose`) and the built-in `--help` and `--version` are listed once, under Global options, and not per command; System.CommandLine's built-in descriptions get a final period, and `--version` says it is only on `xping` itself. Hidden commands and options are left out.
+- The page opens with the root description and a table of the top-level commands; each command's usage line is a `text` block.
 - `--verbose` is built today inside `XpingApp.Run` and passed to `BuildRootCommand`. It moves to `CommonOptions.Verbose()`, which `Run` and the generator both call, so its row can't drift.
 - Aliases: every alias from the tree, except those starting with `/` (System.CommandLine's `/h`, `/?`), in the tree's order after the name.
 - Rendering runs with `CurrentCulture` and `CurrentUICulture` set to the invariant culture, because System.CommandLine localizes its built-in descriptions.

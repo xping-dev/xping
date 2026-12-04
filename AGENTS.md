@@ -63,6 +63,7 @@ Enforced by `.editorconfig` and `Directory.Build.props` (`AnalysisMode=All`, war
 - Exit codes are defined once in `src/Xping.Core/ExitCodes.cs` and documented in `docs/reference/exit-codes.md`. A test keeps them in sync. Never reuse a code for a new meaning.
 - Parse errors exit 64, not System.CommandLine's default 1 (1 means "blocked").
 - `--format json` output is for agents: stable, documented, versioned.
+- `docs/reference/rules/`, `config.md` and `commands.md` are generated. A change to a command, option, rule or config key runs `RegenerateReferenceDocs` (`dotnet test --project tests/Xping.Cli.Tests -- --filter-method "*.RegenerateReferenceDocs" --explicit only`) and commits the pages.
 
 ## Tests
 
