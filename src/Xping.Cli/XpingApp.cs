@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging;
 using Xping.Cli.Analysis;
 using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 using Xping.Core;
+using Xping.Reporters.Text;
 
 namespace Xping.Cli;
 
@@ -78,8 +78,12 @@ internal static class XpingApp
         TextReader? input = null,
         Terminals? terminals = null,
         CancelKeyHandler? cancelKeys = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Stream? outputStream = null,
+        ReportGlyphs? outputGlyphs = null)
     {
+        // outputStream: the raw stdout stream JSON is written to (Spec 034 §3). Null in process (every
+        // test): an adapter decodes it into `output`, so stdout is read from one writer.
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(error);
         CancellationToken cancellationToken = cancelKeys?.Token ?? CancellationToken.None;
@@ -89,7 +93,7 @@ internal static class XpingApp
         try
         {
             using ServiceProvider services = BuildServices(
-                output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), configureServices);
+                output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), outputStream, outputGlyphs, configureServices);
             var context = new CliContext(
                 output,
                 error,
@@ -160,6 +164,8 @@ internal static class XpingApp
         TextWriter error,
         TextReader input,
         Terminals terminals,
+        Stream? outputStream,
+        ReportGlyphs? outputGlyphs,
         Action<IServiceCollection>? configureServices)
     {
         var services = new ServiceCollection();
@@ -168,7 +174,7 @@ internal static class XpingApp
         // into --format json output. The one provider is silent unless --verbose was given.
         services.AddLogging(logging => logging.ClearProviders());
         services.AddSingleton<ILoggerProvider, VerboseLoggerProvider>();
-        services.AddXpingCliServices(output, error, input, terminals);
+        services.AddXpingCliServices(output, error, input, terminals, outputStream, outputGlyphs);
         configureServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
-using Xping.Cli.Reporting;
 using Xping.Cli.Services;
 using Xping.Core.Triage;
 using Xping.Core.Triage.Providers;
@@ -13,6 +12,7 @@ using Xping.Providers.AzureDevOps;
 using Xping.Providers.Environment;
 using Xping.Providers.GitHub;
 using Xping.Providers.GitLab;
+using Xping.Reporters.Text;
 
 namespace Xping.Cli.Hosting;
 
@@ -24,14 +24,16 @@ internal static class ServiceCollectionExtensions
         TextWriter output,
         TextWriter error,
         TextReader input,
-        Terminals terminals)
+        Terminals terminals,
+        Stream? outputStream = null,
+        ReportGlyphs? outputGlyphs = null)
     {
-        services.AddSingleton(new ConsoleIO(output, error, input, terminals));
+        services.AddSingleton(new ConsoleIO(output, error, input, terminals, outputStream, outputGlyphs));
         services.AddSingleton<GlobalOptions>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEnvironmentVariableProvider, ProcessEnvironment>();
         services.AddSingleton<IWorkspace, GitWorkspace>();
-        services.AddSingleton<IReporterFactory, ReporterFactory>();
+        services.AddSingleton<IReporterFactory, CliReporters>();
         services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
         services.AddSingleton<ICiProviderAdapter, GitHubAdapter>();
         services.AddSingleton<ICiProviderAdapter, GitLabAdapter>();

@@ -245,7 +245,7 @@ internal static partial class AnalyzeCommand
         {
             try
             {
-                await ReportAsync(context, format, outputPath, run.Result, cancellationToken, writeProblems: false).ConfigureAwait(false);
+                await ReportAsync(context, format, outputPath, run.Result, tuple.Repo, cancellationToken, writeProblems: false).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // Any failure to report must not replace the bug that got here.
             catch (Exception)
@@ -258,7 +258,7 @@ internal static partial class AnalyzeCommand
             failure.Throw();
         }
 
-        return await ReportAsync(context, format, outputPath, run.Result, cancellationToken).ConfigureAwait(false);
+        return await ReportAsync(context, format, outputPath, run.Result, tuple.Repo, cancellationToken).ConfigureAwait(false);
     }
 
     // Synchronous: one tuple at a time (§10), and git and Roslyn block anyway.
@@ -628,22 +628,17 @@ internal static partial class AnalyzeCommand
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         Redaction.Snapshot());
 
-    private static async Task<int> ReportAsync(
-        CliContext context, ReportFormat format, string? outputPath, CheckResult result, CancellationToken cancellationToken, bool writeProblems = true)
-    {
-        // Until Spec 034's text reporter, text means the diagnostics on stderr (§3, Spec 007 §7).
-        if (format == ReportFormat.Text)
-            RepoConfig.WriteDiagnostics(context, result.Diagnostics);
-
-        IReporter reporter = context.Reporters.Create(format, outputPath);
-        IReadOnlyList<Diagnostic> problems = await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
-        if (writeProblems)
-            RepoConfig.WriteDiagnostics(context, problems.Select(problem => problem with { Message = Redaction.Scrub(problem.Message) }));
-
-        // §8: an output that can't be written is exit 2; an error result keeps its own code.
-        bool unwritten = problems.Any(problem => problem.Severity == DiagnosticSeverity.Error);
-        return unwritten && result.ExitCode is ExitCodes.Success or ExitCodes.Blocked ? ExitCodes.InputError : result.ExitCode;
-    }
+    // The single form's report goes through Spec 034's reporters, as check's does: the result's
+    // diagnostics on stderr once whatever the format, then the --format reporter.
+    private static Task<int> ReportAsync(
+        CliContext context,
+        ReportFormat format,
+        string? outputPath,
+        CheckResult result,
+        string repo,
+        CancellationToken cancellationToken,
+        bool writeProblems = true) =>
+        ResultReporting.ReportAsync(context, format, outputPath, result, Scrubber(context, repo), writeProblems, cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "analyze: tuple {Id} failed with an internal error: {Detail}")]
     private static partial void LogTupleFailed(ILogger logger, string id, string detail);

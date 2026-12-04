@@ -1,0 +1,59 @@
+Pull request #231 in acme/orders: base main 4f1c2a9, head shipping-quotes c3d4e5f.
+9 files changed, 4 of them tests. Results: 2 files, 258 executions; 1 file unreadable. History: unreadable; verdicts use the diff only.
+Authorship unknown: base policy. Signals: Branch `shipping-quotes` doesn't name an agent, but a commit trailer does.
+
+✗ Blocking (2)
+
+  XP001 Assertion removed or weakened
+    ✗ `Acme.Orders.Tests.OrderServiceTests.ProcessAsync_FullBatch_ProcessesAll`  tests/Acme.Orders.Tests/OrderServiceTests.cs:30
+      Assertion on `result.Processed` removed; nothing else checks it.
+      · `Assert.Equal(500, result.Processed)` removed.
+      To suppress: add `xping:ignore XP001: <why>` to the test.
+
+  XP010 Test pipeline weakened
+    ✗ `.github/workflows/ci.yml`  .github/workflows/ci.yml
+      The test step now ignores failures: `continue-on-error: true`.
+      · `continue-on-error: true` added to step `test` on lines 41 and 42.
+      To suppress: add to `suppressions` in .xping.yml: `- { rules: [XP010], path: ".github/workflows/ci.yml", reason: "<why>" }` (applies once merged).
+
+⚠ Warnings (1)
+
+  XP009 Expected value changed
+    ⚠ `Acme.Orders.Tests.ShippingTests.Quote_ForRegion`  tests/Acme.Orders.Tests/ShippingTests.cs:61
+      Expected value on `quote.Total` changed from `12.5` to `14` with no change to `ShippingQuote`. Was the old value wrong?
+      · Expected value on `quote.Total` changed from `12.5` to `14`.
+      · The pull request says: `fix shipping rounding`.
+      · The old value held in 12 runs on `main`.
+      To suppress: add `xping:ignore XP009: <why>` to the test.
+
+✗ Failing tests (1)
+
+    ✗ `Acme.Orders.Tests.ShippingTests.Quote_ForRegion`  tests/Acme.Orders.Tests/ShippingTests.cs:55
+      Flaky on `main` (4.8 %), same failure as there: re-run.
+      · `ShippingTests.Quote_ForRegion(region: "eu")` failed with `System.TimeoutException` in a dependency.
+      · Passed on 2 of 3 re-runs from framework retries.
+      · 2 of 42 runs on `main` failed first time (4.8 %); 2 passed on retry.
+      · Verdict: re-run, from framework retries.
+
+• Info (1)
+
+  XP007 Fingerprint changed
+    • `Acme.Orders.Tests.InventoryTests.Reserve_LowStock_Fails`  tests/Acme.Orders.Tests/Legacy/InventoryTests.cs:18 (base, now tests/Acme.Orders.Tests/InventoryTests.cs)
+      Fingerprint of `InventoryTests.Reserve_LowStock_Fails` changed from `A1B2C3D4` to `Z9Y8X7W6`.
+      · `[TestFingerprint("A1B2C3D4")]` became `[TestFingerprint("Z9Y8X7W6")]`.
+
+○ Suppressed (3, 1 added in this change)
+
+    ○ XP003 `Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock`  tests/Acme.Orders.Tests/RefundTests.cs:12
+      Test skipped as flaky, but it never failed in 380 runs on `main`.
+      Suppressed in .xping.yml:18: "Quarantined until #412 is fixed."
+    ○ XP006 `Acme.Orders.Tests.Legacy.LegacyOrderTests.Create_Copy`  tests/Legacy/LegacyOrderTests.cs:40
+      Fingerprint `K3L4M5N6` is also used by `LegacyOrderTests.Create_Works`.
+      ⚠ Suppressed in .xping.yml:24, added in this change: "Legacy tests are being rewritten in ORD-88."
+    ○ XP008 `Acme.Orders.Tests.Legacy.LegacyOrderTests.Cancel_Works`  tests/Legacy/LegacyOrderTests.cs:52
+      `LegacyOrderTests.Cancel_Works` has no fingerprint, so a rename starts a new history.
+      Suppressed inline at tests/Legacy/LegacyOrderTests.cs:51: "Generated test; fingerprints come with ORD-88."
+
+Blocked: 2 blocking, 1 warning, 1 failing test, 1 info, 3 suppressed (1 added in this change). Exit 1.
+Diagnostics: 1 error, 2 warnings, 1 info (on stderr).
+Took 8.4 s.

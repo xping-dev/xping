@@ -1,0 +1,12 @@
+Pull request #57 in acme/platform/billing: base main 4f1c2a9, head invoice-shipping 9a8b7c6.
+2 files changed, 1 of them a test. Results: 1 file, 96 executions. History: none; verdicts use the diff only.
+
+• Info (1)
+
+  XP008 Test without a fingerprint
+    • `Acme.Platform.Billing.Tests.InvoiceTests.Total_IncludesShipping`  tests/Billing.Tests/InvoiceTests.cs:14
+      `InvoiceTests.Total_IncludesShipping` has no fingerprint, so a rename starts a new history.
+      · The test is new and has no `[TestFingerprint]` or `// xping:fp`.
+
+Passed: 1 info. Exit 0.
+Took 3.1 s.
