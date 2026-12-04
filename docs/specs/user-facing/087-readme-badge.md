@@ -410,13 +410,14 @@ No new exit code, command or package.
 
 | Spec | Change |
 |---|---|
-| 005 | §6: the `badge` root key and its table (§7 here). §4: `badge.window` and `badge.failAt` are integer keys. §11: `XpingConfig.Badge`. |
-| 006 | §3: `badge/xping.svg` and `badge/xping.json` listed as output written by `record` and `compact`, never read. §11: the output paths of §6.3 (append overload, compaction writes, contract tests). |
-| 026 | §6.1: outputs are written like appended files but replace the tip's blob. §6.2: the append overload. §6.4: the landed check covers outputs. §6.5: output writes in a compaction commit. |
-| 040 | §4.7.1 is followed by the badge stage (§6.1); §4.9 gains the `Updated badge` line; §12 code changes. |
-| 041 | §4.6–§4.8: the badge stage, the badge-only commit and its output lines (§6.2). |
-| 043 | §10.4: the README badge setup step (§8). |
-| 084 | None: §2 already ignores paths outside the history, and a badge-only commit is in the `Other` class (§4.2). A test is added here (§13.3). |
+| 005 | §6: the `badge` root key in the example and root-key list; new §6.8 with its table (§7 here). §4: `badge.window` and `badge.failAt` are integer keys. §9: a `badge.*` row, no flag. §10: `check` doesn't read `badge`; `record` and `compact` do. §11: `XpingConfig.Badge`, `BadgeConfig`, `BadgeMode`. §14 tests, §15 code changes. No conflicts section: the line is in §16. |
+| 006 | §3: `badge/xping.svg` and `badge/xping.json` listed as output written by `record` and `compact`, never read for content. §11: the output paths of §6.3 (append overload, compaction writes, the exception to "never overwrites"). §14: the contract tests. §15 code changes. No conflicts section: the line is in §16. |
+| 026 | §6.1: outputs are written like appended files but replace the tip's blob; no new message. §6.2: the append overload; outputs count toward the limits. §6.4: the retry rewrites outputs; the landed check covers them. §6.5: output writes in a compaction commit. §6.6: outputs are the second exception to append-only. §8, §12 tests, §13 code changes. |
+| 040 | New §4.7.2: the badge stage (§6.1). §4.8: the badge files go to the append as outputs (with a split append, in the last call). §4.9: the `Updated badge` line. §6.2: XPD105. §8: `BadgeStage` in the constructor. §11.2, §12. |
+| 041 | §4.6, new §4.6.1, §4.7, §4.8: the badge stage, the badge-only commit and its output lines (§6.2). §6.3: XPD105. §8: `BadgeStage` in the constructor. §11.2, §12. |
+| 043 | §10.4: the README badge setup step (§8), from stage 2 (§1.1). §14, §15: `docs/reference/ci.md` gains the line. |
+| 069 | §5.4: both file stores implement output paths for the shared contract; `record` and `compact` never pass outputs to them (§6). §12, §13. |
+| 084 | No rule change: §2 already ignores paths outside the history (it now names `badge/` as an example), and a badge-only commit is in the `Other` class (§4.2). A test is added here (§13.3). |
 
 ## 16. Risks
 

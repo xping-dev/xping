@@ -109,11 +109,20 @@ Verification (§4.5) has already failed on every case below; they are the guard 
 
 - `Refused` → the plan's diagnostics (XPD013 or XPD014 naming the file) and XPD056, exit 2. `DamagedHistory`: ``History on `<ref>` is damaged (<the plan's reason: an invalid file, or shards without state.json>); compact writes nothing into it.`` `NewerMajor` (a shard of a newer major): the "upgrade to compact" message of §4.4.
 - The plan's other diagnostics (invalid run files, XPD013, Spec 006 §7.6 step 3) go to stderr as warnings. Those files are never folded or deleted.
-- `IsEmpty` → stdout ``Nothing to compact.``, exit 0.
+- `IsEmpty` no longer ends the run: the badge stage (§4.6.1) runs first. Only an empty plan **and** an unchanged badge print ``Nothing to compact.`` and exit 0, with no commit (Spec 087 §6.2).
 - A `HistoryStoreException` from the plan's blob reads (the snapshot is blobless, so shards and pending runs are fetched here) is mapped as the snapshot fetch: §6.3's XPD059, exit 0. These reads are small (Spec 006 §12: ~70 MB at most).
 - `Changes()` throws `HistoryWriteException` (a shard or `state.json` over 64 MiB, Spec 006 §9.3) → XPD056 (``Compaction not written: <path> would be over 64 MiB.``), exit 2.
 
 The plan folds the eligible runs (24 h settle time from the job start, Spec 006 §7.6 step 2), applies the aliases first seen in them (Spec 006 §8.2, the FQN → fingerprint merge of Spec 002 §8), deletes folded runs older than `retainDays` (Spec 006 §10) and drops pending runs started before `prunedBefore` (Spec 006 §7.6 step 1). `compact` adds no rule of its own.
+
+### 4.6.1 Badge
+
+Spec 087 §6.2's badge stage, after the plan and before the commit, also when the plan is empty:
+
+- `BadgeStage` on the compaction's snapshot, with no pending change file. The counts don't depend on the plan: folding keeps the lifetime total and touches no change in the window (Spec 087 §3.3).
+- The changed badge files go into `changes` as writes (Spec 087 §6.3).
+- With an empty plan and a changed badge, the commit holds only the badge files (Spec 087 §6.2).
+- A failure is XPD105 (warning, Spec 087 §6.4), and the compaction is still written. Skipped when `badge.mode` is `off` (Spec 087 §7).
 
 ### 4.7 Commit
 
@@ -122,7 +131,7 @@ With `--dry-run`: skip to §4.8.
 `CommitCompactionAsync(snapshot, changes, ct)` (Spec 026 §6.5): one commit, `xping compact [skip ci]`, pushed with up to 10 tries.
 
 - `Committed` → §4.8.
-- `Conflict` → stdout ``Another compaction landed first; nothing written.``, exit 0. The other one folded the same runs.
+- `Conflict` → stdout ``Another compaction landed first; nothing written.``, exit 0. The other one folded the same runs. Nothing is written, the badge included (Spec 087 §6.2).
 
 A `record` that lands between the snapshot and the push is kept: the store rebuilds the commit on the new tip, and the run stays pending (Spec 026 §6.5 step 4). A `HistoryStoreException` is mapped by §6.
 
@@ -140,6 +149,7 @@ Dropped runs/3f2b…e1-12345-1-a1b2c3d4.json: started before 2026-08-01T03:00:00
 - Line 1: `FoldedRuns.Count` and the number of shard files written. Shards deleted (emptied by an alias merge or a window cut) add `; removed <n> empty shards`. Left out when nothing was folded.
 - Line 2: `DeletedRuns` minus `DroppedRuns`, with the cutoff (`now − retainDays`, ISO 8601 UTC). Left out when none.
 - One line per dropped run, with the `prunedBefore` read in §4.4 (Spec 006 §10: a pending run that retention already passed is deleted unfolded and listed).
+- Last line, when the badge changed (§4.6.1, Spec 087 §6.2): ``Updated badge: <message>.`` With an empty plan it replaces ``Nothing to compact.`` Dry run: ``Would update badge: <message>.``, before ``Dry run: nothing written.``
 
 Values go through Spec 036 §8's printable-text rule. Diagnostics go to stderr through `DiagnosticPrinter`, once each, as they are raised.
 
@@ -172,7 +182,8 @@ XPD061 with Spec 084's report, or for a ref deleted during the run (§4.5): exit
 | Case | Shown as |
 |---|---|
 | No history ref yet (§4.4) | stdout line |
-| Nothing to compact (§4.6) | stdout line |
+| Nothing to compact (§4.6): an empty plan and an unchanged badge (Spec 087 §6.2) | stdout line |
+| The badge couldn't be updated (§4.6.1, Spec 087 §6.4) | XPD105 |
 | Another compaction won (§4.7) | stdout line |
 | The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted`, `Unreadable`, in the snapshot fetch (§4.4), the plan's reads (§4.6) or the push (§4.7). Not the full fetch (§4.5): that is exit 2. | XPD059: ``Compaction not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; the next compact retries.`` |
 | The server ignored the blob filter | XPD044 (info, Spec 026) |
@@ -203,7 +214,7 @@ internal sealed record CompactOptions(string? HistoryRef, int? RetainDays, Provi
 internal sealed class CompactPipeline
 {
     public CompactPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        IHistoryStoreFactory history, IHistoryVerifier verifier, TimeProvider time);
+        BadgeStage badge, IHistoryStoreFactory history, IHistoryVerifier verifier, TimeProvider time);   // BadgeStage: Spec 087 §10
 
     // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
     public Task<int> RunAsync(CompactOptions options, CancellationToken cancellationToken);
@@ -311,6 +322,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`) / `AFailedFullFetchIsXPD061AndExit2` / `ANewerRunFileSaysUpgrade` **(real verifier)** (a run file of major 2: XPD014, XPD056, exit 2, no XPD061).
 - `APullRequestRefusesBeforeReadingConfig` (invalid `.xping.yml`, PR context: XPD056, no XPD009) / `NoWriterTokenRefuses` / `ConfigComesFromHead`.
 - `ATransientPushFailureIsXPD059AndExit0` / `ARejectedTokenIsXPD056AndExit2` / `AProtectedRefIsXPD056AndExit2`.
+- The badge stage's tests (§4.6.1) are Spec 087 §13.3.
 
 Existing tests that change, since `compact` now refuses outside CI before reading config, as `record` does (Spec 040 §11.2):
 
@@ -322,7 +334,7 @@ Existing tests that change, since `compact` now refuses outside CI before readin
 | Where | Change |
 |---|---|
 | `Xping.Cli/Commands/CompactCommand.cs` | Calls `CompactPipeline`; `--provider` added; `--history-ref`, `--retain-days`, `--dry-run` kept. |
-| `Xping.Cli/Compact` | New: `CompactOptions`, `CompactPipeline`, `IHistoryVerifier` and its Spec 084 implementation. |
+| `Xping.Cli/Compact` | New: `CompactOptions`, `CompactPipeline`, `IHistoryVerifier` and its Spec 084 implementation. Spec 087 §6.2: `CompactPipeline` calls `BadgeStage` after the plan; an empty plan with a changed badge commits. |
 | `Xping.Cli/Pipeline` | New: `WriteGate`, `WriteRefusals` (moved from Spec 040's `Xping.Cli/Record`). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD061; XPD056 renamed; XPD059 and XPD014 rows. |
 | `docs/reference/exit-codes.md` | A short section on `compact`: exit 2 (§6.1), Spec 084's code (§6.2), warnings (§6.3). |
@@ -361,6 +373,7 @@ No new config key, package or exit code of its own.
 - **Spec 026 §9 gave every fetch 120 s.** The full fetch gets 30 min (§4.5). Spec 026 updated.
 - **The stub's `--dry-run`** is kept with a defined meaning (§3).
 - **Breakdown dependencies** missed 005, 008, 038 and 040. Updated.
+- Spec 087 (README badge): an empty plan no longer ends the run (§4.6); a badge stage after the plan (§4.6.1), a badge-only commit, the ``Updated badge`` / ``Would update badge`` lines (§4.8), XPD105 (§6.3), `BadgeStage` in the constructor (§8).
 
 ## 15. Implementation phases
 

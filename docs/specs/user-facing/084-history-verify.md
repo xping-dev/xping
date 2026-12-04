@@ -28,7 +28,7 @@ Rules of thumb: **judge content, never messages** (Spec 026 §6.1). **Replay, do
 
 As Spec 041 §2. Also:
 
-- **History paths**: `meta.json` and everything under `runs/`, `changes/` and `stats/` (Spec 006 §3). Other paths (a team's README) are ignored everywhere in this spec.
+- **History paths**: `meta.json` and everything under `runs/`, `changes/` and `stats/` (Spec 006 §3). Other paths (a team's README, or Xping's own `badge/` output, Spec 087 §5.1) are ignored everywhere in this spec.
 - **The chain**: the first-parent chain of the ref, from its root to the commit being verified, oldest first.
 - **Tree**: the history paths of a commit, each with its blob ID.
 - **Valid**: `HistoryJson`'s reader returns `Valid` for the file (Spec 006 §9.3), with the window of the `state.json` beside it for shards.
@@ -397,6 +397,7 @@ No new config key or package.
 - **Spec 041 phase 1 owned the shared write gate**, but Spec 041 lands after this spec. `repair` checks `HistoryWrite` itself; Spec 041 phase 1 moves it onto `WriteGate` (Spec 041 §8 updated).
 - **The breakdown said complexity S and one command.** The repair command and the rollback rule make it M.
 - **The breakdown's dependencies** missed 005, 008 and 040 (`ProviderStage`). Updated.
+- Spec 087 (README badge): no rule change. §2 names `badge/` as an ignored path; a badge-only commit is in the `Other` class (§4.2). Spec 087 §13.3's `ABadgeOnlyCommitVerifies` tests it.
 
 ## 18. Implementation phases
 

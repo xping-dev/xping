@@ -129,9 +129,13 @@ No run file left → XPD058, exit 0.
 
 Then Spec 083 §5.2's change stage: when the commit's change file isn't on the history yet, `record` analyzes H's first-parent change with Spec 027's diff pipeline and adds `changes/<xx>/<H>.json` (per-rule findings counts, for `xping stats`) to the append below. A failure is XPD072 (warning) and never changes the exit code. Its stdout line follows the run lines (§4.9).
 
+### 4.7.2 Badge
+
+Then Spec 087 §6.1's badge stage, only when at least one run file is left to append. `BadgeStage` computes the README badge from the snapshot of §4.6 (null on the first run) plus this run's change file, if §4.7.1 produced one, and returns the badge files whose bytes changed (Spec 087 §6). A failure is XPD105 (warning) and never changes the exit code (Spec 087 §6.4). It is skipped when `badge.mode` is `off` (Spec 087 §7), and for stores other than the git store (Spec 069's file stores).
+
 ### 4.8 Append
 
-`AppendRunsAsync` with every run file, and the change file if any (it is never XPD057: `AlreadyExists` there means a sibling job counted the change, Spec 083 §5.2): one commit and one push for the job (Spec 026 §6.2). When the files exceed one call's limits (500 files or 256 MiB, Spec 026 §6.2; only a large fan-in does), they are split, in path order, into the fewest calls within the limits, each its own commit. A call that fails stops the rest: earlier calls stay added (append-only, Spec 026 §6.6), and the failure is mapped by §6 for the files not written. Per path:
+`AppendRunsAsync(files, outputs)` with every run file, and the change file if any (it is never XPD057: `AlreadyExists` there means a sibling job counted the change, Spec 083 §5.2), as `files`, and the changed badge files of §4.7.2 as `outputs` (Spec 087 §6.3): one commit and one push for the job (Spec 026 §6.2). Outputs get no `AppendResult`, so they are never XPD057. When the files exceed one call's limits (500 files or 256 MiB, Spec 026 §6.2; only a large fan-in does), they are split, in path order, into the fewest calls within the limits, each its own commit; the outputs go with the last call. A call that fails stops the rest: earlier calls stay added (append-only, Spec 026 §6.6), and the failure is mapped by §6 for the files not written. Per path:
 
 - `Added` → a stdout line (§4.9).
 - `AlreadyExists` → XPD057 (warning). The message names the path and the causes: this job was recorded already (`record` ran twice, or a backfill wrote it), or two jobs share one run file name. The hint ``pass --env with the matrix values on each leg`` (Spec 006 §5.4, Spec 024) is added only when the environment is this job's own and its `keySource` isn't `override`: only then can `--env` change the name.
@@ -140,7 +144,7 @@ A `HistoryStoreException` is mapped by §6.
 
 ### 4.9 Output
 
-Stdout, one line per added run file, then the change line if a change file was added (Spec 083 §5.2: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.``), then nothing else:
+Stdout, one line per added run file, then the change line if a change file was added (Spec 083 §5.2: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.``), then the badge line if the badge changed and the append landed (Spec 087 §6.1: ``Updated badge: intact · 412 changes.``), then nothing else:
 
 ```
 Recorded runs/3f2b…e1-12345-1-a1b2c3d4.json (linux-x64/test): 812 tests, 3 flaky, 1 failed.
@@ -196,6 +200,7 @@ The git messages are scrubbed by the store (Spec 026 §4.4) and again by `Messag
 | A run file already exists (§4.8) | XPD057 |
 | Other jobs' results left out (§4.5) | XPD060 |
 | The change couldn't be analyzed (§4.7.1, Spec 083 §5.2) | XPD072 |
+| The badge couldn't be updated (§4.7.2, Spec 087 §6.4) | XPD105 |
 | The store gave up on a transient failure: `Unreachable`, `Timeout`, `PushRetriesExhausted` (after Spec 026 §6.4's 10 tries) | XPD059: ``History not written: <the push timed out \| the remote was unreachable \| 10 pushes lost the race \| the history couldn't be read>; this run is not in history.`` After a split append (§4.8) whose earlier calls landed: ``…; <n> of <m> run files are not in history: <paths>.`` (the change file is never counted or listed here) |
 | A base report not written (§4.4) | XPD051, XPD052 |
 | Indistinct tests, partial runs, skipped scan files | XPD038, XPD039, XPD027 |
@@ -261,7 +266,7 @@ internal sealed record RecordOptions(
 internal sealed class RecordPipeline
 {
     public RecordPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        ResultStage results, IHistoryStoreFactory history, TimeProvider time);
+        ResultStage results, BadgeStage badge, IHistoryStoreFactory history, TimeProvider time);   // BadgeStage: Spec 087 §10
 
     // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
     public Task<int> RunAsync(RecordOptions options, CancellationToken cancellationToken);
@@ -376,6 +381,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `GitLabWritesAnEmptyCodeQualityReport` / `ACodeQualityReportIsWrittenEvenWhenImportFails` / `SarifWritesAnEmptyLog` / `AnUnwritableSarifIsXPD052AndKeepsTheExitCode`.
 - `MalformedJUnitExits2` / `AnExceptionInProjectionExits70`.
 - `TheRunFileHoldsNoSensitiveField` (runner name, messages, stack traces from a session that has them; Spec 006 §14's check, end to end).
+- The badge stage's tests (§4.7.2) are Spec 087 §13.2.
 
 Existing tests that change, since `record` now refuses outside CI before reading config and `--no-push` is gone:
 
@@ -387,7 +393,7 @@ Existing tests that change, since `record` now refuses outside CI before reading
 | Where | Change |
 |---|---|
 | `Xping.Cli/Commands/RecordCommand.cs` | Calls `RecordPipeline`; `--no-push` removed; `--env`, `--provider`, `--fan-in`, `--sarif` added. |
-| `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. |
+| `Xping.Cli/Record` | New: `RecordOptions`, `RecordPipeline`, `RecordRefusals`. Spec 087 §6.1: `RecordPipeline` calls `BadgeStage` after the change stage and passes the badge files to the append as outputs. |
 | `Xping.Cli/Pipeline` | New: `ProviderStage`, `ResultStage`, moved out of `CheckPipeline` (Spec 038 §9 updated). Spec 041 phase 1 later moves the shared refusals and the gate here (Spec 041 §8). |
 | `Xping.Cli/Check` | `IHistoryStoreFactory.OpenForWrite`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD056–XPD060; XPD014's row. |
@@ -428,6 +434,7 @@ No new exit code, config key or package.
 - **The breakdown's `--strict`** is not added (§3, §9).
 - **Spec 038 §4.2 and §4.4 were private to `CheckPipeline`.** They move to `Xping.Cli/Pipeline` so `record` runs the same code (§8). Spec 038 §9 and §13 updated.
 - **Breakdown dependencies** missed 005, 007, 022, 034 and 038. Updated.
+- Spec 087 (README badge): a badge stage after the change stage (§4.7.2), its files passed to the append as outputs (§4.8), the ``Updated badge`` line (§4.9), XPD105 (§6.2), `BadgeStage` in the constructor (§8).
 
 ## 15. Implementation phases
 

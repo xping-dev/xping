@@ -32,7 +32,7 @@ The full layout needs commands from later milestones: `record` and `compact` (M3
 | Stage | Milestone | Providers | What `init` writes | Needs |
 |---|---|---|---|---|
 | 1 | M2 | GitHub | `xping.yml` with `test` (runs the test command, uploads its TRX or JUnit files) and `check` over those files (§7.1); `.xping.yml` (§8); the AGENTS.md block without the bullets naming `check --local` and fingerprints (§9.1); `.gitignore`. Setup steps: the required check, CODEOWNERS, plan tiers (§10.1). `check` is diff-only: no history exists yet. | 038, 047, 056 |
-| 2 | M3 | GitHub | Adds `record` over the same result files and `xping-compact.yml` (§7.1, §7.5); the writer-credential and history-branch setup steps and the developer-clone hint (§10); §8's retention line. `check` now reads history. | 040, 041, Spec 010 §11 |
+| 2 | M3 | GitHub | Adds `record` over the same result files and `xping-compact.yml` (§7.1, §7.5); the writer-credential and history-branch setup steps, the developer-clone hint and the README badge pointer (§10, Spec 087 §8); §8's retention line. `check` now reads history. | 040, 041, Spec 010 §11 |
 | 3 | M4 | GitHub | The test step wrapped in `xping capture`; the capture folder replaces the result files as the artifact, under §7.2's session names (Spec 055 §5.1) per job and leg with `overwrite: true`, until Spec 082 phase 2 (M5) adds the attempt to the name (§7.2); `record --fan-in`; the whole AGENTS.md block; fingerprints (§9.3, `--no-fingerprints`); the skills hint once Spec 044 ships (§10.4). | 080, 042, 039 |
 | 4 | M5 | GitLab, Azure DevOps | §7.3, §7.4, §10.2, §10.3, in stage 3's layout: GitLab's `record` needs sessions (Spec 040 §7.2). | 048, 049, 057, 058 |
 
@@ -348,6 +348,7 @@ Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: Git
     - gitlab.com Free: no project access token, so step 1 can't be done. A deploy key (Spec 010 L2) is the only non-personal writer; until Spec 010 §11 settles it, `record` and `compact` refuse there (XPD056, no writer credential) and `check` runs without history.
     - Everywhere: without branch protection and the required check, any pipeline that can push may write history and a change can remove Xping's check unseen. Spec 084's verification still detects edits to history after the fact.
 - **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
+- **README badge** (Spec 087 §8), printed from stage 2 (history) on, like the developer-clone hint: ``README badge (public repositories): see https://docs.xping.io/reference/badge.html``. `init` doesn't edit the README.
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
 - **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4, stage 3); `init` stage 1 ships in M2.
 
@@ -470,7 +471,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `TheSessionsPatternMatchesEachProvidersDownload` / `OnlyTheCheckJobPersistsCredentials`
 - `OnlyARepositoryGitignoreCountsAsIgnored` (a global excludes file and `info/exclude` don't)
 - `TheAgentsBlockIsAppendedOnceAndReplacedOnlyWithForce` / `AHalfBlockIsKept` / `AppendsKeepBomAndLineEnds` / `ACrlfCheckoutIsUnchanged` (every file of `github-dotnet`'s `after/`, and AGENTS.md, with CRLF line ends: all `Unchanged`)
-- `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`)
+- `TheSetupStepsMatchTheCiReferencePage` (§10 text equals the blocks in `docs/reference/ci.md`; covers the README badge line from stage 2, Spec 087 §8)
 - Stages (§1.1): `EachStageWritesOnlyItsJobs` (stage 1: no `record`, no compact file, no `environment:`, no writer-credential setup step; stages 1–2: no `xping capture`) / `BeforeCaptureTheFanInJobsReadTheResultArtifact` (`xping-results.test` with `overwrite: true`, downloaded by name into a created `$RUNNER_TEMP/xping-results`, passed as `--results`; `record` without `--fan-in`) / `TheAgentsBlockNamesOnlyCommandsTheReleaseHas` (before stage 3: no `check --local` or `fingerprint add`) / `AProviderWithoutTemplatesIsXPD064`. These assert one stage's output: the PR of the stage that changes it rewrites or deletes each, so the feature branch stays green.
 - `InitOptionsParse` (`XpingAppTests`' `init` rows move from not-implemented to parsing)
 
@@ -494,6 +495,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 040 §7.2:** stages 1 and 2 import TRX or JUnit in the `record` fan-in job on purpose, under that job's key (§7.1). Noted there.
 - **Spec 080:** `init` passes `--results` with the downloaded capture folder to fan-in jobs (§7.1); Spec 080 §5 fixes the layout and §6.3 how the folder is read.
 - **Specs 036, 038 (via Spec 046):** `docs/reference/ci.md` also says: on Azure DevOps with `failOnStderr: true`, use `--output` with `--format json` (Spec 036 §15); one `check` per GitLab job (Spec 036 §15); matrix legs use a fan-in `check` or `--no-comment` on all legs but one (Spec 038).
+- **Spec 087:** `docs/reference/ci.md`'s "Every provider" block gains the README badge line of §10.4, from stage 2 on, so `TheSetupStepsMatchTheCiReferencePage` keeps holding. The stage-2+ `stdout.txt` goldens (§14.1) gain it too.
 
 ## 16. Decisions
 
@@ -547,6 +549,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - **Spec 008 §8 says `init` keeps its own `--provider` without `auto`/`none`.** Kept.
 - **`results` in `.xping.yml` serves both `capture`'s first-run input and `check`'s input** (Spec 005 §6.3, Spec 080). `init` passes `--results` to fan-in jobs (§7.1). Spec 080 §6.3 settles the rest: in CI with no `--results`, this run's capture groups replace config `results`.
 - **Breakdown dependencies** missed 002, 008, 011, 024, 026, 036, 038, 040, 041. Updated.
+- Spec 087 (README badge): §10.4 gains the README badge setup step from stage 2 on (§1.1), and `docs/reference/ci.md` with it (§14, §15).
 - **Front matter and breakdown dependencies** missed 047 (stage 1), 039 (stage 3) and 048 and 049 (stage 4), which §1.1 names. Added; Spec 049 no longer depends on this spec, which made a cycle (its real runs need no built `init`).
 - **The roadmap put `init` in M2**, but its templates wrapped tests in `capture` (Spec 080, M4), wrote `record` and `compact` jobs (Specs 040, 041, M3), ran `fingerprint add` (Spec 042, M4) and wrote an AGENTS.md bullet naming `check --local` (Spec 039, M4). Staged (§1.1), decided by the user on 2026-12-03; roadmap, Spec 044 and Spec 066 updated.
 
