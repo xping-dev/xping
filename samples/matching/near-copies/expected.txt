@@ -1,0 +1,6 @@
+deleted DiscountTests.cs:Acme.Cart.Tests.DiscountTests.TenPercentCode -> - - -
+renamed DiscountTests.cs:Acme.Cart.Tests.DiscountTests.TwentyPercentCode -> DiscountTests.cs:Acme.Cart.Tests.DiscountTests.TwentyPercentCodeTakesAFifthOff body 1.000
+unchanged DiscountTests.cs:Acme.Cart.Tests.DiscountTests.HalfPriceCode -> DiscountTests.cs:Acme.Cart.Tests.DiscountTests.HalfPriceCode name -
+deleted ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToEurope -> - - - ambiguousWith ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad
+added - -> ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad - - ambiguousWith ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToEurope,ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesExpressShippingAbroad
+deleted ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesExpressShippingAbroad -> - - - ambiguousWith ShippingTests.cs:Acme.Cart.Tests.ShippingTests.QuotesStandardShippingAbroad
