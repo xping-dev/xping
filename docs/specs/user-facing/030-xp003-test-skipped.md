@@ -222,7 +222,7 @@ Inline suppressions come from the subject version on head only (Spec 019 §6.1).
 
 ### 9.1 Numbers
 
-Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %` and `>99.9 %`).
+Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %` and `>99.9 %`). 1 of 2000 is 0.05 %, which rounds half away from zero to "0.1 %"; "<0.1 %" is for rates below 0.05 %.
 
 ### 9.2 Evidence kinds
 
@@ -253,7 +253,7 @@ Item texts:
 | `classUnderTestChanged` | "`FeeCalculator` also changed in this diff." / with `deletedPaths`: "`FeeCalculator` also changed in this diff: `src/Billing/FeeCalculator.cs` deleted." (first path; ` and 2 more` when more) |
 | `flakinessVerdict` `notFlaky` | "History doesn't back the claim: 0 failures in 380 runs on `main`." |
 | `flakinessVerdict` `flaky` | "History backs the claim: 23 of 380 runs on `main` failed first time (6.1 %), so link an issue to track it." |
-| `flakinessVerdict` `failedNotFlaky` | "History shows failures but no retry passes: 1 of 2000 runs on `main` failed first time (<0.1 %)." |
+| `flakinessVerdict` `failedNotFlaky` | "History shows failures but no retry passes: 1 of 2000 runs on `main` failed first time (0.1 %)." |
 
 ### 9.3 Message
 
@@ -272,7 +272,7 @@ One sentence (Spec 004 §4.3), the test not named (Spec 028 §9.3):
 | `: <reason>` | skipped only, when the skip has a `reason` and there is no cited claim: the reason, quoted. With a cited claim it is left out: the claim says why. |
 | `(or renamed to <names>)` | ambiguous deletion: one name, ``one of `A`, `B` ``, or ``one of `A`, `B` and 2 more``. Each is the candidate's short name (§2) through `FindingText.Name`; `data` keeps the full names. |
 | history, clean, with a claim | ``, but 0 failures in 380 runs on `main` `` |
-| history, failing, with a claim | `flaky`: ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue``; `failedNotFlaky`: ``; 1 of 2000 runs on `main` failed first time (<0.1 %), none passed on retry`` |
+| history, failing, with a claim | `flaky`: ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue``; `failedNotFlaky`: ``; 1 of 2000 runs on `main` failed first time (0.1 %), none passed on retry`` |
 | history, no claim | ``; 0 failures in 380 runs on `main` `` / ``; 23 of 380 runs on `main` failed first time (6.1 %)`` |
 | `(low confidence)` | when `historyConfidence.level` is `low` (Spec 025 §7: 5–29 runs) |
 | `<type> also changed[: <path> deleted].` | when `classUnderTestChanged` is there (§8.2); the deleted part names the first of `deletedPaths` (` and N more`) |

@@ -26,6 +26,10 @@ internal enum StopKind
 /// <param name="Change">The change the finding goes on (§4).</param>
 /// <param name="Version">The new version; the old one for a deletion.</param>
 /// <param name="Compared">The compared old version (§5.1, §5.2); the old version for a deletion.</param>
+/// <param name="HistoryVersions">
+/// The old versions history is read for (§7.1): every one a skip widens, every running one for a
+/// disabled test, the old version for a deletion. <paramref name="Compared"/> is the first.
+/// </param>
 /// <param name="Widened">For a skip: an old skip got wider, rather than a skip being added.</param>
 /// <param name="ScopeWidened">For a widened skip: its scope got wider (scope wins when both did).</param>
 internal sealed record StopSignal(
@@ -33,6 +37,7 @@ internal sealed record StopSignal(
     TestChange Change,
     TestVersion Version,
     TestVersion Compared,
+    IReadOnlyList<TestVersion> HistoryVersions,
     bool Widened = false,
     bool ScopeWidened = false)
 {
@@ -70,34 +75,44 @@ internal static class SkipComparison
         TestFacts test = version.Test;
         if (test.Disabled is not null)
         {
-            TestVersion? running = group.Old.FirstOrDefault(o => Running(o.Test));
-            return running is null ? null : new StopSignal(StopKind.Disabled, change, version, running);
+            TestVersion[] running = [.. group.Old.Where(o => Running(o.Test))];
+            return running.Length == 0 ? null : new StopSignal(StopKind.Disabled, change, version, running[0], running);
         }
 
         if (test.Skip is not { } skip)
             return null;
 
+        // The first widened old version decides the wording; every one is read for history (§7.1).
+        List<TestVersion> widened = [];
+        StopSignal? signal = null;
         foreach (TestVersion old in group.Old)
         {
             if (!Live(old.Test))
                 continue;
 
             if (old.Test.Skip is not { } oldSkip)
-                return new StopSignal(StopKind.Skipped, change, version, old);
+            {
+                widened.Add(old);
+                signal ??= new StopSignal(StopKind.Skipped, change, version, old, widened);
+                continue;
+            }
 
             int scope = Scope(skip).CompareTo(Scope(oldSkip));
             int firmness = Firmness(skip).CompareTo(Firmness(oldSkip));
             if (scope >= 0 && firmness >= 0 && (scope > 0 || firmness > 0))
-                return new StopSignal(StopKind.Skipped, change, version, old, Widened: true, ScopeWidened: scope > 0);
+            {
+                widened.Add(old);
+                signal ??= new StopSignal(StopKind.Skipped, change, version, old, widened, Widened: true, ScopeWidened: scope > 0);
+            }
         }
 
-        return null;
+        return signal;
     }
 
     /// <summary>§5.3: a deletion of a running test; null for any other change.</summary>
     public static StopSignal? ForDeleted(TestChange change) =>
         change is { Kind: TestChangeKind.Deleted, Old: { } old } && Running(old.Test)
-            ? new StopSignal(StopKind.Deleted, change, old, old)
+            ? new StopSignal(StopKind.Deleted, change, old, old, [old])
             : null;
 
     // cases < test.

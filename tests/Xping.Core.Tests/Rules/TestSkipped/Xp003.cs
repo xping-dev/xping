@@ -89,9 +89,10 @@ internal static class Xp003
     public static IReadOnlyList<Finding> Run(
         IReadOnlyList<TestChange> changes,
         PullRequestText? pr = null,
-        IReadOnlyList<ChangedFile>? files = null)
+        IReadOnlyList<ChangedFile>? files = null,
+        IBaselineSource? baselines = null)
     {
-        RuleInputs inputs = new(TestChanges: changes, PullRequestText: pr, ChangedFiles: files);
+        RuleInputs inputs = new(TestChanges: changes, PullRequestText: pr, ChangedFiles: files, Baselines: baselines);
         RuleHarness.AssertWellFormed(Rule, inputs);
         RuleHarness.AssertDeterministic(Rule, inputs);
         RuleHarness.AssertHistoryInvariant(Rule, inputs);
