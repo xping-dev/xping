@@ -124,10 +124,18 @@ public sealed class ResultReader
             bool failed = result.HasErrors;
 
             // A walk is whatever is in the folder, test fixtures and old files included: a file that
-            // can't be imported there must not fail the check (§4.3).
-            diagnostics.AddRange(file.FromWalk && failed
-                ? result.Diagnostics.Select(d => d.Severity == DiagnosticSeverity.Error ? ImportDiagnostics.ResultFileSkipped(file.Path, d.Message) : d)
-                : result.Diagnostics);
+            // can't be imported there must not fail the check (§4.3). Its errors become one XPD041.
+            if (file.FromWalk && failed)
+            {
+                diagnostics.AddRange(result.Diagnostics.Where(d => d.Severity != DiagnosticSeverity.Error));
+                diagnostics.Add(ImportDiagnostics.ResultFileSkipped(
+                    file.Path,
+                    string.Join(" ", result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Message))));
+            }
+            else
+            {
+                diagnostics.AddRange(result.Diagnostics);
+            }
 
             inputs.AddRange(result.Sessions.Select(s => new RunInput(s, file.Path)));
             files.Add(new ResultFile(
@@ -162,10 +170,12 @@ public sealed class ResultReader
     // with the diagnostic the file's origin calls for.
     private async Task<IEvidenceImporter?> PickAsync(string path, Origins origins, List<Diagnostic> diagnostics, CancellationToken ct)
     {
-        void Unreadable(string reason)
+        // An empty file is an error unless only a walk found it; a head that can't be read is one
+        // only for a literal file (§4.3): a locked file in a globbed tree must not fail the check.
+        void Unreadable(string reason, bool skip)
         {
             origins.Failed = true;
-            diagnostics.Add(origins.WalkOnly
+            diagnostics.Add(skip
                 ? ImportDiagnostics.ResultFileSkipped(path, reason)
                 : ImportDiagnostics.Unreadable(path, reason));
         }
@@ -178,7 +188,7 @@ public sealed class ResultReader
             // and can't tell them apart, and opening a pipe blocks until something writes to it.
             if (new FileInfo(path).Length == 0)
             {
-                Unreadable("it is empty.");
+                Unreadable("it is empty.", skip: origins.WalkOnly);
                 return null;
             }
 
@@ -206,7 +216,7 @@ public sealed class ResultReader
                 FileNotFoundException or DirectoryNotFoundException => "it doesn't exist.",
                 UnauthorizedAccessException => "access was denied.",
                 _ => e.Message,
-            });
+            }, skip: !origins.Literal);
             return null;
         }
 

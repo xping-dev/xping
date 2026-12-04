@@ -355,7 +355,7 @@ Update `samples/README.md`.
 - `AnEmptyGlobbedFileIsXPD002`
 - `ALiteralFileIsRead` / `AMissingLiteralFileIsXPD002` / `ALiteralFileNoImporterReadsIsXPD001`
 - `ALiteralDirectoryIsWalked` / `AStoreDirectoryGoesThroughSelection` / `AResultsFolderWithASessionsSubfolderIsWalked` (Spec 022 §8)
-- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` (with Spec 080) / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041`
+- `AWalkSkipsGit` / `AWalkSelectsANestedXpingStore` / `AWalkSelectsCaptureGroups` (with Spec 080) / `AWalkReadsRegularFilesOnly` / `AnUnreadableWalkedFileIsXPD041` / `AnUnreadableGlobbedFileIsXPD041`
 - `AGlobMatchingNothingIsXPD036` / `UnrecognizedGlobMatchesAreSkippedWithXPD037`
 - `ConfigPatternsAreAnchoredAtTheRepoRoot` / `CommandLinePatternsAreRelativeToTheCurrentDirectory` / `AnAbsolutePatternIsAllowedOnTheCommandLine`
 - `ABadCommandLinePatternIsXPD009` (theory: `?`, `{`, `!`, a `..` after `*`, a trailing `/`, empty, `\` off Windows) / `AGoodCommandLinePatternIsValid`

@@ -226,6 +226,30 @@ public sealed class ResultReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnreadableGlobbedFileIsXPD041()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Uses Unix file modes.");
+            return;
+        }
+
+        Write("out/a.lines", Lines);
+        string locked = Write("out/b.lines", Lines);
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        _locked.Add(locked);
+        Assert.SkipWhen(CanOpen(locked), "The test runs with rights that read any file.");
+
+        ResultListing listing = await ListAsync("out/*.lines");
+
+        Assert.Equal([Path.Combine(_root, "out", "a.lines")], listing.Files.Select(f => f.Path));
+        Diagnostic diagnostic = Assert.Single(listing.Diagnostics);
+        Assert.Equal(DiagnosticCodes.ResultFileSkipped, diagnostic.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(locked, diagnostic.File);
+    }
+
+    [Fact]
     public async Task AGlobMatchingNothingIsXPD036()
     {
         Directory.CreateDirectory(Path.Combine(_root, "out"));
