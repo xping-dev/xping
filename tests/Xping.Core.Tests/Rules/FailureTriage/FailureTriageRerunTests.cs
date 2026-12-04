@@ -152,6 +152,23 @@ public sealed class FailureTriageRerunTests
     }
 
     [Fact]
+    public void CiRerunTextCountsOnlyTheRunAttemptsItsDataCites()
+    {
+        // A session without a run attempt sorts lowest (Spec 023 §5.6): a CI re-run with no number to cite.
+        Finding mixed = One(
+            Job(Trx, null, 0, Fail()),
+            Job(Trx, 1, 10, Fail()),
+            Job(Trx, 2, 20, Fail()));
+        Evidence reruns = Item(mixed, "rerunAttempts");
+        Assert.Equal("Run 2 times in 1 other CI run attempt of this commit: 2 failed, the same way.", reruns.Text);
+        Assert.Equal([1L], reruns.Data["runAttempts"].Items.Select(i => i.WholeNumberValue));
+
+        Evidence unnumbered = Item(One(Job(Trx, null, 0, Fail()), Job(Trx, 2, 20, Fail())), "rerunAttempts");
+        Assert.Equal("Run once in another CI run attempt of this commit: 1 failed, the same way.", unnumbered.Text);
+        Assert.False(unnumbered.Data.ContainsKey("runAttempts"));
+    }
+
+    [Fact]
     public void EachSourceHasItsLead()
     {
         Assert.Equal(

@@ -44,12 +44,16 @@ internal static class FailureTriageText
     public static string RerunItem(SourceReruns reruns)
     {
         int n = reruns.Attempts;
+
+        // Counted as data.runAttempts is: a session without a run attempt has no number to cite.
+        int runAttempts = reruns.RunAttempts.Count(r => r is not null);
         string lead = reruns.Source switch
         {
             TriageSource.Capture => $"Re-run alone by {Capture} {Times(n)}",
+            TriageSource.CiRerun when runAttempts == 0 => $"Run {Times(n)} in another CI run attempt of this commit",
             TriageSource.CiRerun => string.Create(
                 CultureInfo.InvariantCulture,
-                $"Run {Times(n)} in {reruns.RunAttempts.Count} other CI run attempt{(reruns.RunAttempts.Count == 1 ? string.Empty : "s")} of this commit"),
+                $"Run {Times(n)} in {runAttempts} other CI run attempt{(runAttempts == 1 ? string.Empty : "s")} of this commit"),
             TriageSource.JobRerun => $"Run {MoreTimes(n)} in this job",
             TriageSource.FrameworkRetry => $"Retried {Times(n)} by the test framework",
             TriageSource.SdkRetry => $"Run {MoreTimes(n)} in this job (SDK)",
