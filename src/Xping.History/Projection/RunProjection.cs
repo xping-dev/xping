@@ -13,7 +13,7 @@ using Xping.Session.Models.Runs;
 namespace Xping.History.Projection;
 
 /// <summary>
-/// Projects one job's sessions into run files (Spec 006 §5): only keys, numbers and signatures,
+/// Projects one environment of a job's assembled run (Spec 023) into a run file (Spec 006 §5): only keys, numbers and signatures,
 /// never text a test or a machine produced, except the opt-in redacted excerpt.
 /// </summary>
 public static class RunProjection
@@ -21,14 +21,16 @@ public static class RunProjection
     // The schema's bound (Spec 006 §2): a longer duration can't be written, so it reads as unknown.
     private const decimal MaxDurationMs = 1e14m;
 
-    /// <summary>Projects one job's sessions, after run assembly (Spec 023).</summary>
-    /// <param name="sessions">The job's sessions.</param>
+    /// <summary>Projects one environment of a job's assembled run (Spec 006 §5.2, Spec 023 §6.2).</summary>
+    /// <param name="environment">One environment of the assembled run.</param>
     /// <param name="options">The job fields and settings.</param>
-    /// <returns>One run file per environment key, or a refusal. Never throws for bad session content.</returns>
-    public static RunProjectionResult Project(IReadOnlyList<TestSession> sessions, RunProjectionOptions options)
+    /// <returns>The environment's run file, or a refusal. Never throws for bad session content.</returns>
+    public static RunProjectionResult Project(EnvironmentRun environment, RunProjectionOptions options)
     {
-        ArgumentNullException.ThrowIfNull(sessions);
+        ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(options);
+
+        IReadOnlyList<TestSession> sessions = environment.Sessions;
 
         // The first session with a run id speaks for the job: Spec 008 stamps the same run block on each.
         RunContext? context = sessions.Select(s => s.Run).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r?.RunId));
@@ -44,7 +46,10 @@ public static class RunProjection
         // Never the clock: the start time decides the run's order (§7.1).
         DateTimeOffset? startedAt = options.Job.JobStartedAt
             ?? options.Job.RunStartedAt
-            ?? sessions.Where(s => s.StartedAt is not null).Select(s => (DateTimeOffset?)Utc(s.StartedAt!.Value)).Min();
+            ?? sessions
+                .Where(s => s.StartedAt is not null && s.Run?.RunAttempt == options.RunAttempt)
+                .Select(s => (DateTimeOffset?)Utc(s.StartedAt!.Value))
+                .Min();
         if (startedAt is not { } start)
             return RunProjectionResult.Refused(RunProjectionRefusal.NoStartTime);
 
@@ -53,7 +58,7 @@ public static class RunProjection
             Provider = context.Provider,
             Repository = context.Repository,
             RunId = context.RunId!,
-            RunAttempt = context.RunAttempt,
+            RunAttempt = options.RunAttempt,
             JobAttempt = options.Job.JobAttempt,
             CommitSha = context.CommitSha!,
             Branch = context.Branch,
@@ -61,44 +66,44 @@ public static class RunProjection
             RecordedAt = options.RecordedAt.ToUniversalTime(),
         };
 
-        var stored = new HashSet<RunAlias>(options.StoredAliases);
-        RunFile[] files = sessions
-            .GroupBy(s => s.Environment?.Key ?? SessionEnvironment.DefaultKey, StringComparer.Ordinal)
-            .OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => File(g.Key, [.. g], info, options, stored))
-            .ToArray();
-
-        return RunProjectionResult.Projected(files);
+        return RunProjectionResult.Projected(File(environment, info, options, [.. options.StoredAliases]));
     }
 
     private static RunFile File(
-        string environmentKey,
-        IReadOnlyList<TestSession> sessions,
+        EnvironmentRun run,
         RunInfo info,
         RunProjectionOptions options,
         HashSet<RunAlias> storedAliases)
     {
-        SessionEnvironment environment = sessions.Select(s => s.Environment).FirstOrDefault(e => e is not null)
-            ?? new SessionEnvironment { Key = environmentKey, KeySource = EnvironmentKeySource.Auto };
-
-        // Indistinct executions share a key two tests use, so neither may record under it (Spec 002 §7).
-        TestExecution[] executions = sessions
-            .SelectMany(s => s.Executions)
-            .Where(e => e.Identity.Indistinct != true)
-            .ToArray();
+        // Sessions without an environment block key as "default" (§5.1); assembly keys them as "".
+        SessionEnvironment environment = run.Sessions.Select(s => s.Environment).FirstOrDefault(e => e is not null)
+            ?? new SessionEnvironment
+            {
+                Key = run.Key.Length == 0 ? SessionEnvironment.DefaultKey : run.Key,
+                KeySource = EnvironmentKeySource.Auto,
+            };
 
         var tests = new List<RunTest>();
+        var written = new HashSet<(string Key, string? Target)>();
         var aliases = new HashSet<RunAlias>();
-        foreach (IGrouping<(string Key, string? Target), TestExecution> group in executions.GroupBy(e => (e.Identity.Key, e.Target)))
+        foreach (AssembledTest test in run.Tests)
         {
-            TestExecution[] counted = Counted(group);
-            if (counted.Length == 0)
+            // §5.2 step 1: only this job's run attempt; earlier attempts belong to their own job's file.
+            AssembledAttempt[] own = [.. test.Attempts.Where(a => a.RunAttempt == options.RunAttempt)];
+
+            // Step 2: a test that may be two tests or two jobs records nothing (Spec 002 §7, Spec 023 §5.5).
+            if (own.Any(a => a.Indistinct))
                 continue;
 
-            tests.Add(Test(group.Key.Key, group.Key.Target, counted, options.FailureMessages));
-            foreach (TestExecution execution in counted)
+            // Step 3, then step 4: two assemblies with one key and target write the first in Tests order.
+            AssembledAttempt[] counted = [.. own.Where(a => AttemptOutcomeOf(a.Execution.Outcome) is not null)];
+            if (counted.Length == 0 || !written.Add((test.Key, test.Target)))
+                continue;
+
+            tests.Add(Test(test.Key, test.Target, counted, options.FailureMessages));
+            foreach (AssembledAttempt attempt in counted)
             {
-                if (IdentityAliases.Of(execution.Identity) is ({ } from, { } to)
+                if (IdentityAliases.Of(attempt.Execution.Identity) is ({ } from, { } to)
                     && new RunAlias(from, to) is var alias
                     && !storedAliases.Contains(alias))
                 {
@@ -118,17 +123,10 @@ public static class RunProjection
         };
     }
 
-    // Counted attempts by origin then number; a duplicate Spec 023 left keeps the first in input order.
-    private static TestExecution[] Counted(IEnumerable<TestExecution> group) => group
-        .Where(e => AttemptOutcomeOf(e.Outcome) is not null)
-        .OrderBy(e => e.Attempt.Origin)
-        .ThenBy(e => e.Attempt.Number)
-        .DistinctBy(e => (e.Attempt.Origin, e.Attempt.Number))
-        .ToArray();
-
-    private static RunTest Test(string key, string? target, TestExecution[] counted, FailureMessages failureMessages)
+    // Step 5: attempts in assembled order, numbered as assembled, so two files' runs are 1 and 2.
+    private static RunTest Test(string key, string? target, AssembledAttempt[] counted, FailureMessages failureMessages)
     {
-        RunAttempt[] attempts = counted.Select(e => Attempt(e, failureMessages)).ToArray();
+        RunAttempt[] attempts = [.. counted.Select(a => Attempt(a, failureMessages))];
         RunAttempt last = attempts[^1];
 
         RunOutcome outcome = last.Outcome != AttemptOutcome.Pass ? RunOutcome.Fail
@@ -145,17 +143,18 @@ public static class RunProjection
 
             // Duration baselines use passing attempts only (Spec 025).
             DurationMs = outcome == RunOutcome.Fail ? null : last.DurationMs,
-            TimeoutBudget = counted[^1].TimeoutBudget,
+            TimeoutBudget = counted[^1].Execution.TimeoutBudget,
             Attempts = once ? [] : attempts,
         };
     }
 
-    private static RunAttempt Attempt(TestExecution execution, FailureMessages failureMessages)
+    private static RunAttempt Attempt(AssembledAttempt attempt, FailureMessages failureMessages)
     {
+        TestExecution execution = attempt.Execution;
         AttemptOutcome outcome = AttemptOutcomeOf(execution.Outcome)!.Value;
         return new RunAttempt
         {
-            Number = execution.Attempt.Number,
+            Number = attempt.Number,
             Origin = execution.Attempt.Origin,
             Outcome = outcome,
             DurationMs = Milliseconds(execution.Duration),

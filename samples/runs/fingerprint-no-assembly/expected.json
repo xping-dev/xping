@@ -1,0 +1,19 @@
+{
+  "environments": [
+    {
+      "key": "linux-x64/test",
+      "partial": false,
+      "sessions": ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
+      "tests": [
+        {
+          "key": "fp:cart-adds", "target": null, "assembly": null,
+          "attempts": [
+            { "sessionId": "00000000-0000-4000-8000-000000000001", "origin": "initial", "number": 1, "assembledNumber": 1, "outcome": "failed", "indistinct": false },
+            { "sessionId": "00000000-0000-4000-8000-000000000002", "origin": "initial", "number": 1, "assembledNumber": 2, "outcome": "passed", "indistinct": false }
+          ]
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

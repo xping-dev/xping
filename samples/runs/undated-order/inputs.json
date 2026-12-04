@@ -1,0 +1,5 @@
+[
+  { "file": "a.trx", "session": "undated-2.session.json" },
+  { "file": "b.trx", "session": "undated-1.session.json" },
+  { "file": "c.trx", "session": "dated.session.json" }
+]

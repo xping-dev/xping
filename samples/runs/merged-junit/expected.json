@@ -1,0 +1,20 @@
+{
+  "environments": [
+    {
+      "key": "linux-x64/test",
+      "partial": false,
+      "sessions": ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
+      "tests": [
+        {
+          "key": "fqn:Orders.Tests.OrderTests.Ships", "target": null, "assembly": "Orders.Tests",
+          "attempts": [{ "sessionId": "00000000-0000-4000-8000-000000000001", "origin": "initial", "number": 1, "assembledNumber": 1, "outcome": "passed", "indistinct": false }]
+        },
+        {
+          "key": "fqn:Shop.Tests.CartTests.Adds", "target": null, "assembly": "Shop.Tests",
+          "attempts": [{ "sessionId": "00000000-0000-4000-8000-000000000001", "origin": "initial", "number": 1, "assembledNumber": 1, "outcome": "passed", "indistinct": false }]
+        }
+      ]
+    }
+  ],
+  "diagnostics": [{ "code": "XPD040", "severity": "info" }]
+}

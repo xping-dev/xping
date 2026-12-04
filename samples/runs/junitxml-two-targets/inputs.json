@@ -1,0 +1,4 @@
+[
+  { "file": "TestResults/net8.0/results.xml", "session": "net8.session.json" },
+  { "file": "TestResults/net10.0/results.xml", "session": "net10.session.json" }
+]

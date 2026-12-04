@@ -325,7 +325,7 @@ public sealed class RuleEngineTests
         RuleInputs shuffled = inputs with
         {
             TestChanges = random.Shuffle(inputs.TestChanges!),
-            Results = inputs.Results! with { Sessions = random.Shuffle(inputs.Results.Sessions) },
+            Results = TestRules.Run(random.Shuffle(inputs.Results!.Sessions)),
         };
 
         IReadOnlyList<Finding> expected = Run(rules, inputs).Findings;
@@ -450,7 +450,7 @@ public sealed class RuleEngineTests
 
         return Inputs() with
         {
-            Results = new TestRun(
+            Results = TestRules.Run(
             [
                 NewSession("linux-x64", Failing("Shop.Tests.CartTests.Adds", "1"), Failing("Shop.Tests.CartTests.Adds", "2")),
                 NewSession("windows-x64", Failing("Shop.Tests.CartTests.Clears", null)),

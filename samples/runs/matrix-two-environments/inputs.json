@@ -1,0 +1,4 @@
+[
+  { "file": "windows/results.trx", "session": "windows.session.json" },
+  { "file": "linux/results.trx", "session": "linux.session.json" }
+]

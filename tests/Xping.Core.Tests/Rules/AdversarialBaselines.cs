@@ -101,18 +101,19 @@ internal static class AdversarialBaselines
 
     private static IReadOnlyList<string> Environments(TestRun? results) =>
     [
-        .. (results?.Sessions ?? [])
-            // §5: an execution without an environment uses the empty string as its environment key.
-            .Select(session => session.Environment?.Key ?? string.Empty)
+        // §5: an execution without an environment uses the empty string as its environment key.
+        .. (results?.Environments ?? [])
+            .Select(environment => environment.Key)
             .Append(UnrelatedEnvironment)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
     ];
 
     private static FailureSignature? FirstFailureSignature(TestRun? results) =>
-        (results?.Sessions ?? [])
-            .SelectMany(session => session.Executions)
-            .Select(execution => execution.Failure?.Signature)
+        (results?.Environments ?? [])
+            .SelectMany(environment => environment.Tests)
+            .SelectMany(test => test.Attempts)
+            .Select(attempt => attempt.Execution.Failure?.Signature)
             .OfType<FailureSignature>()
             .FirstOrDefault();
 
