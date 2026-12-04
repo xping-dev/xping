@@ -1,0 +1,2184 @@
+{
+  "old": [
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsNumbers",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 38,
+            "column": 13,
+            "endLine": 38,
+            "endColumn": 29
+          },
+          "text": "CancelAfter(250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 256
+          },
+          "span": {
+            "line": 39,
+            "column": 13,
+            "endLine": 39,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(0x100)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 40,
+            "column": 13,
+            "endLine": 40,
+            "endColumn": 38
+          },
+          "text": "CancelAfter(int.MaxValue)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 41,
+            "column": 13,
+            "endLine": 41,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(Int32.MaxValue)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 42,
+            "column": 13,
+            "endLine": 42,
+            "endColumn": 30
+          },
+          "text": "CancelAfter(\u002B250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 43,
+            "column": 13,
+            "endLine": 43,
+            "endColumn": 31
+          },
+          "text": "CancelAfter((250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 44,
+            "column": 13,
+            "endLine": 44,
+            "endColumn": 36
+          },
+          "text": "CancelAfter((int)250.9)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 45,
+            "column": 13,
+            "endLine": 45,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(2 * 1000)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1250
+          },
+          "span": {
+            "line": 46,
+            "column": 13,
+            "endLine": 46,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(1000 \u002B 500 - 250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3
+          },
+          "span": {
+            "line": 47,
+            "column": 13,
+            "endLine": 47,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(7 / 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250.25
+          },
+          "span": {
+            "line": 48,
+            "column": 13,
+            "endLine": 48,
+            "endColumn": 66
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(QuarterOf / 4))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 49,
+            "column": 13,
+            "endLine": 49,
+            "endColumn": 72
+          },
+          "text": "CancelAfter((int)TimeSpan.FromSeconds(1).TotalMilliseconds)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60
+          },
+          "span": {
+            "line": 50,
+            "column": 13,
+            "endLine": 50,
+            "endColumn": 67
+          },
+          "text": "CancelAfter((int)TimeSpan.FromMinutes(1).TotalSeconds)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 51,
+            "column": 13,
+            "endLine": 51,
+            "endColumn": 72
+          },
+          "text": "CancelAfter((int)(TimeSpan.FromMilliseconds(1).Ticks / 10))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsTimeSpans",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 86400000
+          },
+          "span": {
+            "line": 58,
+            "column": 13,
+            "endLine": 58,
+            "endColumn": 46
+          },
+          "text": "CancelAfter(TimeSpan.FromDays(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3600000
+          },
+          "span": {
+            "line": 59,
+            "column": 13,
+            "endLine": 59,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(TimeSpan.FromHours(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "span": {
+            "line": 60,
+            "column": 13,
+            "endLine": 60,
+            "endColumn": 49
+          },
+          "text": "CancelAfter(TimeSpan.FromMinutes(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 61,
+            "column": 13,
+            "endLine": 61,
+            "endColumn": 51
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1.5))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 62,
+            "column": 13,
+            "endLine": 62,
+            "endColumn": 56
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 63,
+            "column": 13,
+            "endLine": 63,
+            "endColumn": 60
+          },
+          "text": "CancelAfter(TimeSpan.FromMicroseconds(250_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1
+          },
+          "span": {
+            "line": 64,
+            "column": 13,
+            "endLine": 64,
+            "endColumn": 52
+          },
+          "text": "CancelAfter(TimeSpan.FromTicks(10_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0.0005
+          },
+          "span": {
+            "line": 65,
+            "column": 13,
+            "endLine": 65,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(TimeSpan.FromTicks(5))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 66,
+            "column": 13,
+            "endLine": 66,
+            "endColumn": 54
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 90000
+          },
+          "span": {
+            "line": 67,
+            "column": 13,
+            "endLine": 67,
+            "endColumn": 71
+          },
+          "text": "CancelAfter(TimeSpan.FromMinutes(minutes: 1, seconds: 30))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 68,
+            "column": 13,
+            "endLine": 68,
+            "endColumn": 66
+          },
+          "text": "CancelAfter(TimeSpan.FromHours(0, milliseconds: 250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 69,
+            "column": 13,
+            "endLine": 69,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(new TimeSpan(10_000_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 70,
+            "column": 13,
+            "endLine": 70,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 72,
+            "column": 13,
+            "endLine": 72,
+            "endColumn": 55
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1.5
+          },
+          "span": {
+            "line": 73,
+            "column": 13,
+            "endLine": 73,
+            "endColumn": 58
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 0, 1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 74,
+            "column": 13,
+            "endLine": 74,
+            "endColumn": 39
+          },
+          "text": "CancelAfter(TimeSpan.Zero)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsExtensionsAndArithmetic",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 81,
+            "column": 13,
+            "endLine": 81,
+            "endColumn": 44
+          },
+          "text": "CancelAfter(250.Milliseconds())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 82,
+            "column": 13,
+            "endLine": 82,
+            "endColumn": 37
+          },
+          "text": "CancelAfter(2.Seconds())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "span": {
+            "line": 83,
+            "column": 13,
+            "endLine": 83,
+            "endColumn": 37
+          },
+          "text": "CancelAfter(1.Minutes())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3600000
+          },
+          "span": {
+            "line": 84,
+            "column": 13,
+            "endLine": 84,
+            "endColumn": 35
+          },
+          "text": "CancelAfter(1.Hours())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 86400000
+          },
+          "span": {
+            "line": 85,
+            "column": 13,
+            "endLine": 85,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(1.Days())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1
+          },
+          "span": {
+            "line": 86,
+            "column": 13,
+            "endLine": 86,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(10_000.Ticks())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 87,
+            "column": 13,
+            "endLine": 87,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) * 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 88,
+            "column": 13,
+            "endLine": 88,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(2 * TimeSpan.FromSeconds(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 89,
+            "column": 13,
+            "endLine": 89,
+            "endColumn": 82
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) \u002B TimeSpan.FromMilliseconds(500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 750
+          },
+          "span": {
+            "line": 90,
+            "column": 13,
+            "endLine": 90,
+            "endColumn": 82
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) - TimeSpan.FromMilliseconds(250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 91,
+            "column": 13,
+            "endLine": 91,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) / 4)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsInfiniteNames",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 98,
+            "column": 13,
+            "endLine": 98,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Timeout.Infinite)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 99,
+            "column": 13,
+            "endLine": 99,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(Timeout.InfiniteTimeSpan)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 100,
+            "column": 13,
+            "endLine": 100,
+            "endColumn": 59
+          },
+          "text": "CancelAfter(System.Threading.Timeout.Infinite)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 101,
+            "column": 13,
+            "endLine": 101,
+            "endColumn": 75
+          },
+          "text": "CancelAfter(global::System.Threading.Timeout.InfiniteTimeSpan)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 102,
+            "column": 13,
+            "endLine": 102,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(-1)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 103,
+            "column": 13,
+            "endLine": 103,
+            "endColumn": 55
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(-1))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.LeavesOthersUnresolved",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 110,
+            "column": 13,
+            "endLine": 110,
+            "endColumn": 52
+          },
+          "text": "CancelAfter(TimeSpan.Parse(\u002200:00:01\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 111,
+            "column": 13,
+            "endLine": 111,
+            "endColumn": 44
+          },
+          "text": "CancelAfter(LimitFor(\u0022import\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 112,
+            "column": 13,
+            "endLine": 112,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(int.Parse(\u0022250\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 113,
+            "column": 13,
+            "endLine": 113,
+            "endColumn": 61
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(TimeSpan.Zero))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 114,
+            "column": 13,
+            "endLine": 114,
+            "endColumn": 54
+          },
+          "text": "CancelAfter((int)TimeSpan.FromSeconds(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 115,
+            "column": 13,
+            "endLine": 115,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(1 / 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsLocals",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 129,
+            "column": 13,
+            "endLine": 129,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(plain)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 130,
+            "column": 13,
+            "endLine": 130,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(constant)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 750
+          },
+          "span": {
+            "line": 131,
+            "column": 13,
+            "endLine": 131,
+            "endColumn": 33
+          },
+          "text": "CancelAfter(derived)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3.5
+          },
+          "span": {
+            "line": 132,
+            "column": 13,
+            "endLine": 132,
+            "endColumn": 61
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(real / 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3
+          },
+          "span": {
+            "line": 133,
+            "column": 13,
+            "endLine": 133,
+            "endColumn": 39
+          },
+          "text": "CancelAfter(truncated / 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 134,
+            "column": 13,
+            "endLine": 134,
+            "endColumn": 33
+          },
+          "text": "CancelAfter(written)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsMembers",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 141,
+            "column": 13,
+            "endLine": 141,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(Ms)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 142,
+            "column": 13,
+            "endLine": 142,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Short)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 300
+          },
+          "span": {
+            "line": 143,
+            "column": 13,
+            "endLine": 143,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Arrow)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 400
+          },
+          "span": {
+            "line": 144,
+            "column": 13,
+            "endLine": 144,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(Returned)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 145,
+            "column": 13,
+            "endLine": 145,
+            "endColumn": 30
+          },
+          "text": "CancelAfter(Auto)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 146,
+            "column": 13,
+            "endLine": 146,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(this._instance)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 750
+          },
+          "span": {
+            "line": 147,
+            "column": 13,
+            "endLine": 147,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Defaults.Timeout)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 148,
+            "column": 13,
+            "endLine": 148,
+            "endColumn": 35
+          },
+          "text": "CancelAfter(_assigned)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 149,
+            "column": 13,
+            "endLine": 149,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Limit)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 150,
+            "column": 13,
+            "endLine": 150,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Settings.Timeout)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 151,
+            "column": 13,
+            "endLine": 151,
+            "endColumn": 32
+          },
+          "text": "CancelAfter(CycleA)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.LeavesATheoryParameterUnresolved",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 158,
+            "column": 25,
+            "endLine": 158,
+            "endColumn": 56
+          },
+          "text": "new CancellationTokenSource(Ms)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.JudgesZeroAndNegatives",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 166,
+            "column": 13,
+            "endLine": 166,
+            "endColumn": 27
+          },
+          "text": "CancelAfter(0)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 167,
+            "column": 13,
+            "endLine": 167,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(-0.0 * 1)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 168,
+            "column": 13,
+            "endLine": 168,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(-5)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 169,
+            "column": 13,
+            "endLine": 169,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(-1))"
+        }
+      ]
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsNumbers",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 38,
+            "column": 13,
+            "endLine": 38,
+            "endColumn": 29
+          },
+          "text": "CancelAfter(250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 256
+          },
+          "span": {
+            "line": 39,
+            "column": 13,
+            "endLine": 39,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(0x100)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 40,
+            "column": 13,
+            "endLine": 40,
+            "endColumn": 38
+          },
+          "text": "CancelAfter(int.MaxValue)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2147483647
+          },
+          "span": {
+            "line": 41,
+            "column": 13,
+            "endLine": 41,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(Int32.MaxValue)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 42,
+            "column": 13,
+            "endLine": 42,
+            "endColumn": 30
+          },
+          "text": "CancelAfter(\u002B250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 43,
+            "column": 13,
+            "endLine": 43,
+            "endColumn": 31
+          },
+          "text": "CancelAfter((250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 44,
+            "column": 13,
+            "endLine": 44,
+            "endColumn": 36
+          },
+          "text": "CancelAfter((int)250.9)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 45,
+            "column": 13,
+            "endLine": 45,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(2 * 1000)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1250
+          },
+          "span": {
+            "line": 46,
+            "column": 13,
+            "endLine": 46,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(1000 \u002B 500 - 250)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3
+          },
+          "span": {
+            "line": 47,
+            "column": 13,
+            "endLine": 47,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(7 / 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000.25
+          },
+          "span": {
+            "line": 48,
+            "column": 13,
+            "endLine": 48,
+            "endColumn": 66
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(QuarterOf / 4))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 49,
+            "column": 13,
+            "endLine": 49,
+            "endColumn": 72
+          },
+          "text": "CancelAfter((int)TimeSpan.FromSeconds(1).TotalMilliseconds)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60
+          },
+          "span": {
+            "line": 50,
+            "column": 13,
+            "endLine": 50,
+            "endColumn": 67
+          },
+          "text": "CancelAfter((int)TimeSpan.FromMinutes(1).TotalSeconds)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 51,
+            "column": 13,
+            "endLine": 51,
+            "endColumn": 72
+          },
+          "text": "CancelAfter((int)(TimeSpan.FromMilliseconds(1).Ticks / 10))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsTimeSpans",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 86400000
+          },
+          "span": {
+            "line": 58,
+            "column": 13,
+            "endLine": 58,
+            "endColumn": 46
+          },
+          "text": "CancelAfter(TimeSpan.FromDays(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3600000
+          },
+          "span": {
+            "line": 59,
+            "column": 13,
+            "endLine": 59,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(TimeSpan.FromHours(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "span": {
+            "line": 60,
+            "column": 13,
+            "endLine": 60,
+            "endColumn": 49
+          },
+          "text": "CancelAfter(TimeSpan.FromMinutes(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 61,
+            "column": 13,
+            "endLine": 61,
+            "endColumn": 51
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1.5))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 62,
+            "column": 13,
+            "endLine": 62,
+            "endColumn": 56
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 63,
+            "column": 13,
+            "endLine": 63,
+            "endColumn": 60
+          },
+          "text": "CancelAfter(TimeSpan.FromMicroseconds(250_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1
+          },
+          "span": {
+            "line": 64,
+            "column": 13,
+            "endLine": 64,
+            "endColumn": 52
+          },
+          "text": "CancelAfter(TimeSpan.FromTicks(10_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0.0005
+          },
+          "span": {
+            "line": 65,
+            "column": 13,
+            "endLine": 65,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(TimeSpan.FromTicks(5))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 66,
+            "column": 13,
+            "endLine": 66,
+            "endColumn": 54
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 90000
+          },
+          "span": {
+            "line": 67,
+            "column": 13,
+            "endLine": 67,
+            "endColumn": 71
+          },
+          "text": "CancelAfter(TimeSpan.FromMinutes(minutes: 1, seconds: 30))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 68,
+            "column": 13,
+            "endLine": 68,
+            "endColumn": 66
+          },
+          "text": "CancelAfter(TimeSpan.FromHours(0, milliseconds: 250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1000
+          },
+          "span": {
+            "line": 69,
+            "column": 13,
+            "endLine": 69,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(new TimeSpan(10_000_000))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 70,
+            "column": 13,
+            "endLine": 70,
+            "endColumn": 47
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 72,
+            "column": 13,
+            "endLine": 72,
+            "endColumn": 55
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1.5
+          },
+          "span": {
+            "line": 73,
+            "column": 13,
+            "endLine": 73,
+            "endColumn": 58
+          },
+          "text": "CancelAfter(new TimeSpan(0, 0, 0, 0, 1, 500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 74,
+            "column": 13,
+            "endLine": 74,
+            "endColumn": 39
+          },
+          "text": "CancelAfter(TimeSpan.Zero)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsExtensionsAndArithmetic",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 81,
+            "column": 13,
+            "endLine": 81,
+            "endColumn": 44
+          },
+          "text": "CancelAfter(250.Milliseconds())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 82,
+            "column": 13,
+            "endLine": 82,
+            "endColumn": 37
+          },
+          "text": "CancelAfter(2.Seconds())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 60000
+          },
+          "span": {
+            "line": 83,
+            "column": 13,
+            "endLine": 83,
+            "endColumn": 37
+          },
+          "text": "CancelAfter(1.Minutes())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3600000
+          },
+          "span": {
+            "line": 84,
+            "column": 13,
+            "endLine": 84,
+            "endColumn": 35
+          },
+          "text": "CancelAfter(1.Hours())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 86400000
+          },
+          "span": {
+            "line": 85,
+            "column": 13,
+            "endLine": 85,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(1.Days())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1
+          },
+          "span": {
+            "line": 86,
+            "column": 13,
+            "endLine": 86,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(10_000.Ticks())"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 87,
+            "column": 13,
+            "endLine": 87,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) * 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 88,
+            "column": 13,
+            "endLine": 88,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(2 * TimeSpan.FromSeconds(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 1500
+          },
+          "span": {
+            "line": 89,
+            "column": 13,
+            "endLine": 89,
+            "endColumn": 82
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) \u002B TimeSpan.FromMilliseconds(500))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 750
+          },
+          "span": {
+            "line": 90,
+            "column": 13,
+            "endLine": 90,
+            "endColumn": 82
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) - TimeSpan.FromMilliseconds(250))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 91,
+            "column": 13,
+            "endLine": 91,
+            "endColumn": 53
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(1) / 4)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsInfiniteNames",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 98,
+            "column": 13,
+            "endLine": 98,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Timeout.Infinite)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 99,
+            "column": 13,
+            "endLine": 99,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(Timeout.InfiniteTimeSpan)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 100,
+            "column": 13,
+            "endLine": 100,
+            "endColumn": 59
+          },
+          "text": "CancelAfter(System.Threading.Timeout.Infinite)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 101,
+            "column": 13,
+            "endLine": 101,
+            "endColumn": 75
+          },
+          "text": "CancelAfter(global::System.Threading.Timeout.InfiniteTimeSpan)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 102,
+            "column": 13,
+            "endLine": 102,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(-1)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "infinite"
+          },
+          "span": {
+            "line": 103,
+            "column": 13,
+            "endLine": 103,
+            "endColumn": 55
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(-1))"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.LeavesOthersUnresolved",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 110,
+            "column": 13,
+            "endLine": 110,
+            "endColumn": 52
+          },
+          "text": "CancelAfter(TimeSpan.Parse(\u002200:00:01\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 111,
+            "column": 13,
+            "endLine": 111,
+            "endColumn": 44
+          },
+          "text": "CancelAfter(LimitFor(\u0022import\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 112,
+            "column": 13,
+            "endLine": 112,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(int.Parse(\u0022250\u0022))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 113,
+            "column": 13,
+            "endLine": 113,
+            "endColumn": 61
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(TimeSpan.Zero))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 114,
+            "column": 13,
+            "endLine": 114,
+            "endColumn": 54
+          },
+          "text": "CancelAfter((int)TimeSpan.FromSeconds(1))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 115,
+            "column": 13,
+            "endLine": 115,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(1 / 0)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsLocals",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 250
+          },
+          "span": {
+            "line": 129,
+            "column": 13,
+            "endLine": 129,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(plain)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 500
+          },
+          "span": {
+            "line": 130,
+            "column": 13,
+            "endLine": 130,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(constant)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 750
+          },
+          "span": {
+            "line": 131,
+            "column": 13,
+            "endLine": 131,
+            "endColumn": 33
+          },
+          "text": "CancelAfter(derived)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3.5
+          },
+          "span": {
+            "line": 132,
+            "column": 13,
+            "endLine": 132,
+            "endColumn": 61
+          },
+          "text": "CancelAfter(TimeSpan.FromMilliseconds(real / 2))"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3
+          },
+          "span": {
+            "line": 133,
+            "column": 13,
+            "endLine": 133,
+            "endColumn": 39
+          },
+          "text": "CancelAfter(truncated / 2)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 134,
+            "column": 13,
+            "endLine": 134,
+            "endColumn": 33
+          },
+          "text": "CancelAfter(written)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.FoldsMembers",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 141,
+            "column": 13,
+            "endLine": 141,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(Ms)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 2000
+          },
+          "span": {
+            "line": 142,
+            "column": 13,
+            "endLine": 142,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Short)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 3000
+          },
+          "span": {
+            "line": 143,
+            "column": 13,
+            "endLine": 143,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Arrow)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 4000
+          },
+          "span": {
+            "line": 144,
+            "column": 13,
+            "endLine": 144,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(Returned)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 10000
+          },
+          "span": {
+            "line": 145,
+            "column": 13,
+            "endLine": 145,
+            "endColumn": 30
+          },
+          "text": "CancelAfter(Auto)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 5000
+          },
+          "span": {
+            "line": 146,
+            "column": 13,
+            "endLine": 146,
+            "endColumn": 40
+          },
+          "text": "CancelAfter(this._instance)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 7500
+          },
+          "span": {
+            "line": 147,
+            "column": 13,
+            "endLine": 147,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Defaults.Timeout)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 148,
+            "column": 13,
+            "endLine": 148,
+            "endColumn": 35
+          },
+          "text": "CancelAfter(_assigned)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 149,
+            "column": 13,
+            "endLine": 149,
+            "endColumn": 31
+          },
+          "text": "CancelAfter(Limit)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 150,
+            "column": 13,
+            "endLine": 150,
+            "endColumn": 42
+          },
+          "text": "CancelAfter(Settings.Timeout)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 151,
+            "column": 13,
+            "endLine": 151,
+            "endColumn": 32
+          },
+          "text": "CancelAfter(CycleA)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.LeavesATheoryParameterUnresolved",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 158,
+            "column": 25,
+            "endLine": 158,
+            "endColumn": 56
+          },
+          "text": "new CancellationTokenSource(Ms)"
+        }
+      ]
+    },
+    {
+      "name": "Acme.Values.Tests.ValueTests.JudgesZeroAndNegatives",
+      "timeouts": [
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 166,
+            "column": 13,
+            "endLine": 166,
+            "endColumn": 27
+          },
+          "text": "CancelAfter(0)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "declared",
+            "ms": 0
+          },
+          "span": {
+            "line": 167,
+            "column": 13,
+            "endLine": 167,
+            "endColumn": 34
+          },
+          "text": "CancelAfter(-0.0 * 1)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 168,
+            "column": 13,
+            "endLine": 168,
+            "endColumn": 28
+          },
+          "text": "CancelAfter(-5)"
+        },
+        {
+          "source": "cancellationToken",
+          "value": {
+            "kind": "unresolved"
+          },
+          "span": {
+            "line": 169,
+            "column": 13,
+            "endLine": 169,
+            "endColumn": 50
+          },
+          "text": "CancelAfter(TimeSpan.FromSeconds(-1))"
+        }
+      ]
+    }
+  ]
+}

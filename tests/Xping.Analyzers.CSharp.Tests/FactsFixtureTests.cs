@@ -10,7 +10,7 @@ namespace Xping.Analyzers.CSharp.Tests;
 
 /// <summary>
 /// The C# sides of <c>samples/facts/</c>, for the fields Spec 012 owns (§11.3) and the fields
-/// Spec 013 owns (§14.2).
+/// Spec 013 owns (§14.2) and the timeouts Spec 014 owns (§12.2).
 /// </summary>
 public sealed class FactsFixtureTests
 {
@@ -51,6 +51,13 @@ public sealed class FactsFixtureTests
             HelperCalls = actual.HelperCalls,
         });
 
+    // Spec 014 §12.2.
+    private static readonly Part TimeoutPart = new(
+        "timeouts",
+        TimeoutsOf,
+        TimeoutFields,
+        (want, actual) => want with { Timeouts = actual.Timeouts });
+
     public static TheoryData<string> Fixtures { get; } =
     [
         .. Directory.GetDirectories(Root)
@@ -66,6 +73,10 @@ public sealed class FactsFixtureTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     public void TheAnalyzerReproducesTheAssertionPartOfEveryFactsFixture(string fixture) => Check(fixture, AssertionPart);
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheTimeoutPartOfEveryFactsFixture(string fixture) => Check(fixture, TimeoutPart);
 
     private static void Check(string fixture, Part part)
     {
@@ -165,6 +176,12 @@ public sealed class FactsFixtureTests
             yield return "helperCalls";
     }
 
+    private static IEnumerable<string> TimeoutFields(TestFacts expected, TestFacts actual)
+    {
+        if (!expected.Timeouts.Select(Json).SequenceEqual(actual.Timeouts.Select(Json)))
+            yield return "timeouts";
+    }
+
     private static string Json<T>(T value) => JsonSerializer.Serialize(value);
 
     // The fields Spec 012 owns, written through the facts JSON form so a difference reads as JSON.
@@ -188,6 +205,14 @@ public sealed class FactsFixtureTests
         Span = NoSpan,
         Assertions = [.. test.Assertions.Select(a => a with { ValueOrigin = null })],
         HelperCalls = test.HelperCalls,
+    });
+
+    // The field Spec 014 owns.
+    private static string TimeoutsOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Timeouts = test.Timeouts,
     });
 
     private static string AsJson(TestFacts test)

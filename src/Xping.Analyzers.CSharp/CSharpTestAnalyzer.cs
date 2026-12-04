@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xping.Analyzers.CSharp.Assertions;
+using Xping.Analyzers.CSharp.Timeouts;
 using Xping.Core.Facts;
 using Xping.Session.Identity;
 using Diagnostic = Xping.Core.Diagnostics.Diagnostic;
@@ -14,9 +15,10 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Specs 014–016 — mocks, constructions, the class under test, timeouts, skips and
-/// disabled tests. This fills identity, span, body, suppressions, assertions and helper calls
-/// (Spec 013; the NUnit, MSTest, fluent and mock tables are its phases 2–4).
+/// TODO(spec): Specs 015–016 — mocks, constructions, the class under test, skips and disabled
+/// tests; Spec 014 phase 2 — elapsed, completion and polling timeouts and helpers' timeouts. This
+/// fills identity, span, body, suppressions, assertions and helper calls (Spec 013), and timeouts
+/// (Spec 014).
 /// </remarks>
 public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 {
@@ -73,21 +75,23 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
 
         ClassResolver resolver = new(discovery.Classes, nearOnly: true);
 
-        // Spec 013 §3: a test's assertions and helpers come from the tree the test is read from.
-        Dictionary<SyntaxTree, AssertionExtractor> extractors = [];
-        AssertionExtractor ExtractorFor(SyntaxTree tree)
+        // Spec 013 §3, Spec 014 §3: a test's assertions, helpers and timeouts come from the tree the
+        // test is read from.
+        Dictionary<SyntaxTree, (AssertionExtractor, TimeoutExtractor)> extractors = [];
+        (AssertionExtractor, TimeoutExtractor) ExtractorsFor(SyntaxTree tree)
         {
-            if (!extractors.TryGetValue(tree, out AssertionExtractor? extractor))
+            if (!extractors.TryGetValue(tree, out (AssertionExtractor, TimeoutExtractor) pair))
             {
-                extractor = new AssertionExtractor(new AssertionFile(tree, discovery.Classes, resolver), AssertionTables.All);
-                extractors[tree] = extractor;
+                AssertionFile assertionFile = new(tree, discovery.Classes, resolver);
+                pair = (new AssertionExtractor(assertionFile, AssertionTables.All), new TimeoutExtractor(assertionFile, TimeoutPatterns.Default));
+                extractors[tree] = pair;
             }
 
-            return extractor;
+            return pair;
         }
 
         List<TestFacts> tests = [.. discovery.Tests
-            .Select(t => Test(t, resolver, ExtractorFor(t.Declaration.SyntaxTree)))
+            .Select(t => Test(t, resolver, ExtractorsFor(t.Declaration.SyntaxTree)))
             .OrderBy(t => t.Span.Line)
             .ThenBy(t => t.Name, StringComparer.Ordinal)
             .ThenBy(t => t.Span.EndLine)
@@ -96,9 +100,10 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
         return new FactsSide { Analysis = SideAnalysis.Analyzed, Tests = tests };
     }
 
-    private static TestFacts Test(DiscoveredTest test, ClassResolver resolver, AssertionExtractor assertions)
+    private static TestFacts Test(DiscoveredTest test, ClassResolver resolver, (AssertionExtractor Assertions, TimeoutExtractor Timeouts) extractors)
     {
-        ExtractedAssertions extracted = assertions.Extract(test.Declaration, test.Framework);
+        ExtractedAssertions extracted = extractors.Assertions.Extract(test.Declaration, test.Framework);
+        ExtractedTimeouts timeouts = extractors.Timeouts.Extract(test.Declaration, test.Framework);
 
         MethodDeclarationSyntax method = test.Declaration;
         SyntaxTree tree = method.SyntaxTree;
@@ -142,6 +147,7 @@ public sealed class CSharpTestAnalyzer : IStaticAnalyzer
             Span = SpanOf(tree, TextSpanFrom(start, method.Span.End)),
             Assertions = extracted.Assertions,
             HelperCalls = extracted.HelperCalls,
+            Timeouts = timeouts.Timeouts,
             Suppressions = suppressions,
             Body = BodyTokens.Of(method) is { } tokens ? new BodyFacts { Hash = BodyHash.Of(tokens), Tokens = tokens } : null,
         };

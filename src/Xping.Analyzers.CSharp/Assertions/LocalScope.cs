@@ -26,41 +26,46 @@ internal sealed class LocalScope
         Body = (SyntaxNode?)method.Body ?? method.ExpressionBody;
 
         foreach (ParameterSyntax parameter in method.ParameterList.Parameters)
-            Declare(parameter.Identifier, null);
+            Declare(parameter.Identifier, null, parameter.Type);
 
         foreach (SyntaxNode node in Body?.DescendantNodes() ?? [])
         {
             switch (node)
             {
                 case VariableDeclaratorSyntax v:
-                    Declare(v.Identifier, v);
+                    Declare(v.Identifier, v, (v.Parent as VariableDeclarationSyntax)?.Type);
                     break;
                 case LocalFunctionStatementSyntax f:
                     _functions[f.Identifier.ValueText] = _functions.ContainsKey(f.Identifier.ValueText) ? null : f;
                     break;
                 case SingleVariableDesignationSyntax d:
-                    Declare(d.Identifier, null);
+                    Declare(d.Identifier, null, d.Parent switch
+                    {
+                        DeclarationExpressionSyntax e => e.Type,
+                        DeclarationPatternSyntax e => e.Type,
+                        _ => null,
+                    });
                     break;
                 case ForEachStatementSyntax f:
-                    Declare(f.Identifier, null);
+                    Declare(f.Identifier, null, f.Type);
                     break;
                 case CatchDeclarationSyntax c when c.Identifier.IsKind(SyntaxKind.IdentifierToken):
-                    Declare(c.Identifier, null);
+                    Declare(c.Identifier, null, c.Type);
                     break;
                 case ParameterSyntax p:
-                    Declare(p.Identifier, null);
+                    Declare(p.Identifier, null, p.Type);
                     break;
                 case FromClauseSyntax q:
-                    Declare(q.Identifier, null);
+                    Declare(q.Identifier, null, null);
                     break;
                 case LetClauseSyntax q:
-                    Declare(q.Identifier, null);
+                    Declare(q.Identifier, null, null);
                     break;
                 case JoinClauseSyntax q:
-                    Declare(q.Identifier, null);
+                    Declare(q.Identifier, null, null);
                     break;
                 case QueryContinuationSyntax q:
-                    Declare(q.Identifier, null);
+                    Declare(q.Identifier, null, null);
                     break;
                 case AssignmentExpressionSyntax a:
                     Written(a.Left);
@@ -89,6 +94,20 @@ internal sealed class LocalScope
             ? declarator
             : null;
 
+    /// <summary>
+    /// Whether the name is declared in the method at all (Spec 014 §5.2): a parameter, a local, a
+    /// lambda or local function parameter, a <c>foreach</c>, <c>catch</c>, <c>using</c>,
+    /// <c>out var</c> or pattern variable. A name lookup stops here, whether or not it folds.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>True when it is.</returns>
+    public bool Declares(string name) => _locals.ContainsKey(name);
+
+    /// <summary>The type written on the name's one declaration (<c>var</c> as written).</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The type syntax, or null when it isn't declared once or has no written type.</returns>
+    public TypeSyntax? DeclaredType(string name) => _locals.GetValueOrDefault(name)?.Type;
+
     /// <summary>The local function declared once in the body with this name, or null.</summary>
     /// <param name="name">The name.</param>
     /// <returns>The local function.</returns>
@@ -99,10 +118,10 @@ internal sealed class LocalScope
     /// <returns>True when it does.</returns>
     public bool HasLocalFunction(string name) => _functions.ContainsKey(name);
 
-    private void Declare(SyntaxToken identifier, VariableDeclaratorSyntax? declarator)
+    private void Declare(SyntaxToken identifier, VariableDeclaratorSyntax? declarator, TypeSyntax? type)
     {
         string name = identifier.ValueText;
-        _locals[name] = _locals.ContainsKey(name) ? null : new LocalVariable(declarator);
+        _locals[name] = _locals.ContainsKey(name) ? null : new LocalVariable(declarator, type);
     }
 
     private void Written(ExpressionSyntax target)
@@ -122,5 +141,5 @@ internal sealed class LocalScope
         }
     }
 
-    private sealed record LocalVariable(VariableDeclaratorSyntax? Declarator);
+    private sealed record LocalVariable(VariableDeclaratorSyntax? Declarator, TypeSyntax? Type);
 }

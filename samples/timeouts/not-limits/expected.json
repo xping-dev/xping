@@ -1,0 +1,30 @@
+{
+  "old": [
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.WaitsOnAMonitor"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.ConfiguresTheClient"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.Sleeps"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.UsesTheFixturesSources"
+    }
+  ],
+  "new": [
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.WaitsOnAMonitor"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.ConfiguresTheClient"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.Sleeps"
+    },
+    {
+      "name": "Acme.Gateway.Tests.GatewayTests.UsesTheFixturesSources"
+    }
+  ]
+}
