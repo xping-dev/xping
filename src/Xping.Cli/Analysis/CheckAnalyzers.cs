@@ -18,4 +18,15 @@ internal static class CheckAnalyzers
 
     /// <summary>The declared-type readers for production files.</summary>
     public static IReadOnlyList<IDeclaredTypeReader> Readers { get; } = [new CSharpDeclaredTypeReader()];
+
+    /// <summary>Both lists, as the CLI registers them.</summary>
+    public static AnalyzerSet Set { get; } = new(Analyzers, Readers);
 }
+
+/// <summary>
+/// What a <see cref="DiffPipeline"/> is built with. Always <see cref="CheckAnalyzers.Set"/>; a seam
+/// so an in-process test can add an analyzer that fails in ways the real ones don't.
+/// </summary>
+/// <param name="Analyzers">The test analyzers.</param>
+/// <param name="Readers">The declared-type readers.</param>
+internal sealed record AnalyzerSet(IReadOnlyList<IStaticAnalyzer> Analyzers, IReadOnlyList<IDeclaredTypeReader> Readers);

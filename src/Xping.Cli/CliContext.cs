@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xping.Cli.Analysis;
 using Xping.Cli.Hosting;
 using Xping.Cli.Reporting;
 
@@ -16,4 +19,11 @@ internal sealed record CliContext(
     IWorkspace Workspace,
     IReporterFactory Reporters,
     TimeProvider Time,
-    ProviderContextSource Providers);
+    ProviderContextSource Providers)
+{
+    /// <summary>The analyzers the diff pipeline runs (Spec 027 §13).</summary>
+    public AnalyzerSet Analyzers { get; init; } = CheckAnalyzers.Set;
+
+    /// <summary>The verbose log: stderr with <c>--verbose</c>, silent otherwise.</summary>
+    public ILogger Log { get; init; } = NullLogger.Instance;
+}

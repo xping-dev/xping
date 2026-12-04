@@ -78,10 +78,12 @@ UTF-8 JSON Lines: one tuple per line, as a JSON object. Blank lines are skipped.
 | `agent` | boolean | As `--agent`. Default `false`. |
 | `title`, `description` | string | The PR's title and description, as Spec 065's tooling fetched them. Cut as Spec 008 §3.1 cuts them (1 024 and 65 536 UTF-16 code units, never inside a surrogate pair). Untrusted (Q28): matched and quoted, never interpreted. |
 
+A `null` for an optional property (`agent`, `title`, `description`) reads as absent: a PR without a body comes back from the API as `null`. Required strings must not be empty. A leading UTF-8 BOM is skipped.
+
 The whole manifest is read and checked before any tuple runs. Any problem is **XPD045** (error) with the line number, one per problem, and exit 2 with nothing run:
 
 - the file is missing, unreadable, over 64 MiB or not UTF-8;
-- a line isn't a JSON object, or holds an unknown property (a typo such as `haed` must not silently drop a field), a wrong type or a value outside its rule;
+- a line isn't a JSON object, or holds an unknown property (a typo such as `haed` must not silently drop a field), a property twice, a wrong type or a value outside its rule;
 - a required property is missing, or an `id` repeats (both lines named);
 - more than 100 000 tuples.
 
@@ -97,7 +99,7 @@ Tuples run **in manifest order, one at a time** (§10). To use more cores, split
 
 `--repo` (or the manifest's `repo`) is resolved to an absolute path. `git rev-parse --is-bare-repository` picks the root: the path itself for a bare repo, `git rev-parse --show-toplevel` otherwise. Missing or not a git repo → **XPD017** `WorkspaceUnavailable` (Spec 007 §7), an input error for that tuple. Its message names the repo as the tuple wrote it (the manifest's `repo` value or `--repo`), never the resolved absolute path: there is no repo root yet to scrub it with.
 
-A **partial clone** is refused with **XPD047** `PartialCloneRefused` before anything is read. `AnalyzeCommand` checks it, not `DiffPipeline`: `check` in CI allows partial clones to fetch lazily from `origin` (Spec 011 §9). The check: `git config --get-regexp` finds `extensions.partialClone` or any `remote.<name>.promisor` set to true. Git only honours `GIT_NO_LAZY_FETCH` from 2.44 (Spec 011 §9); on older git a missing blob would be fetched from a third-party remote, against AGENTS.md's hard rule. Refusing the clone holds on every git version.
+A **partial clone** is refused with **XPD047** `PartialCloneRefused` before anything is read. `AnalyzeCommand` checks it, not `DiffPipeline`: `check` in CI allows partial clones to fetch lazily from `origin` (Spec 011 §9). The check: `git config --get extensions.partialClone` finds it set, or `git config --type=bool --get-regexp` finds any `remote.<name>.promisor` set to true. A config git can't read counts as partial: refusing is the safe side. Git only honours `GIT_NO_LAZY_FETCH` from 2.44 (Spec 011 §9); on older git a missing blob would be fetched from a third-party remote, against AGENTS.md's hard rule. Refusing the clone holds on every git version.
 
 A bare repo works because batch reads only objects (§5.2–§5.3). In a worktree, the working tree, the index and untracked files are never read; what is checked out doesn't change the result.
 
@@ -156,7 +158,7 @@ Paths go through Spec 007's `MessageScrubber` with the tuple's repo root, so no 
 ### 6.2 Files (manifest form)
 
 - `<output>/<id>.json`: the result, `CheckResultJson.Write`. Written to `<id>.json.<pid>.tmp` in the same directory, then renamed over the target, so a file that exists is complete. It is the tuple's **last** write: the facts dump (§7) is renamed into place first, so a result file means every file of the tuple is there. `--skip-existing` skips a tuple when `<id>.json` exists, its `outcome` isn't `error`, and, with `--facts`, both dump files exist. Anything else runs again, so a resume after a bug fix redoes the failed tuples, and adding `--facts` on resume fills the dumps. On cancellation the running tuple's temp files are deleted; a killed process can leave `.tmp` files, which a later run ignores and never reads as results.
-- stdout: one line per tuple, `<id> <outcome> <n> findings` (`<id> skipped` with `--skip-existing`), then `<n> tuples: <a> pass, <b> warn, <c> block, <d> error, <e> skipped`. Tuple diagnostics go into its result only, not to stderr: a 10 000-tuple run would otherwise print one XPD029 per tuple.
+- stdout: one line per tuple, `<id> <outcome> <n> findings` (`<id> skipped` with `--skip-existing`), then `<n> tuples: <a> pass, <b> warn, <c> block, <d> error, <e> skipped`. A run that stops (XPD046) or is cancelled prints no summary line. Tuple diagnostics go into its result only, not to stderr: a 10 000-tuple run would otherwise print one XPD029 per tuple.
 - Output files are only ever written under `--output` and `--facts`, by `id`, which §4 limits to safe names.
 
 ### 6.3 Failures per tuple
@@ -211,7 +213,7 @@ classUnderTest: type, changed?, paths[]
 | 70 | Internal error | At least one tuple had one (§6.3). All tuples still run first. |
 | 130 | Cancelled | Cancelled: the running tuple stops and its temp files are deleted (§6.2). |
 
-Batch-level diagnostics (XPD045, XPD046) go to stderr as text; they belong to no tuple, so no result holds them.
+Batch-level diagnostics (XPD045, XPD046) go to stderr as text, one per line, `<code> <file>:<line>: <message>` (the location when there is one); they belong to no tuple, so no result holds them. The single form's `--facts` dump that can't be written is XPD046 the same way, and no report is written.
 
 No new codes (AGENTS.md). The single form follows `check` so a precision test asserts `check`'s exit code. Exit 2 for an output that can't be written is not a new meaning: Spec 007 §11 already gives it to `check --output`. Only the wording of `ExitCodes.InputError` and `docs/reference/exit-codes.md` lagged; this spec's phase 1 widens it (§13).
 
@@ -269,9 +271,15 @@ internal sealed record Evaluation(
 
 internal static class BatchManifest
 {
-    // §4. All problems as XPD045; Tuples empty when there are any.
-    public static (IReadOnlyList<BatchTuple> Tuples, IReadOnlyList<Diagnostic> Diagnostics) Read(string path);
+    // §4. All problems as XPD045; Tuples empty when there are any. path is absolute; shownAs is
+    // how diagnostics name the file (the path as the user gave it), path when null.
+    public static (IReadOnlyList<BatchTuple> Tuples, IReadOnlyList<Diagnostic> Diagnostics) Read(
+        string path, string? shownAs = null);
 }
+
+// The analyzers the pipeline is built with: always CheckAnalyzers.Set, registered in DI and carried
+// on CliContext.Analyzers, so an in-process test can add an analyzer that fails in ways real ones don't.
+internal sealed record AnalyzerSet(IReadOnlyList<IStaticAnalyzer> Analyzers, IReadOnlyList<IDeclaredTypeReader> Readers);
 
 internal sealed record BatchTuple(int Line, string Id, string Repo, string Base, string Head,
     bool Agent, string? Title, string? Description,
@@ -318,7 +326,7 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 `Xping.Cli.Tests/Analysis` (pure, no git):
 
 - `AValidManifestReads` / `RelativeRepoPathsAreRelativeToTheManifest` / `BlankLinesAreSkipped`
-- `AnUnknownPropertyIsInvalid` / `AMissingHeadIsInvalid` / `ABadIdIsInvalid` (`../x`, `.x`, 101 characters) / `IdsThatDifferOnlyInCaseClash` / `EveryProblemIsReportedWithItsLine` / `ATooLargeManifestIsInvalid`
+- `AnUnknownPropertyIsInvalid` / `AMissingHeadIsInvalid` / `ABadIdIsInvalid` (`../x`, `.x`, 101 characters) / `AWindowsDeviceNameIsNotAnId` / `IdsThatDifferOnlyInCaseClash` / `EveryProblemIsReportedWithItsLine` / `ATooLargeManifestIsInvalid`
 - `TitleAndDescriptionAreCutLikeSpec008`
 - `ManifestAndSingleFormOptionsDontMix` (exit 64) / `ManifestNeedsAnOutputDirectory` / `FactsAndOutputMustDiffer` (also by case only, and the single form's `--output <facts>/facts.json`) / `TheSingleFormNeedsBaseAndHead`
 
@@ -327,16 +335,16 @@ Added to `Xping.Core/Diagnostics/DiagnosticCodes.cs` and `docs/reference/diagnos
 - `TheSingleFormPrintsACheckResult` (`mode: batch`, `inputs.base.sha` is M, `inputs.changes` counts) / `TheSingleFormExitsAsCheckWould`
 - `TheDiffIsFromTheMergeBase` (base advanced after the branch point: its later commits are not in the change set)
 - `ABareCloneGivesTheSameResult` / `TheCheckoutDoesNotMatter` (a dirty worktree on another branch: same bytes) / `ConfigComesFromTheCommits` (an uncommitted `.xping.yml` that turns everything off is ignored)
-- `AnInvalidHeadConfigIsATupleError` / `AMissingCommitIsATupleErrorAndTheRunGoesOn` / `AMissingRepoIsATupleError` (the message holds the manifest's relative path: same bytes from two working directories) / `APartialCloneIsRefused` (`extensions.partialClone` set, any git version: XPD047) / `SkipExistingRerunsErrorsAndMissingDumps` / `AWindowsDeviceNameIsNotAnId` / `AnInternalErrorInOneTupleExits70AfterTheRest` (a fake analyzer that throws an unexpected exception from the pipeline, not from inside `StaticAnalysis`'s per-file isolation)
+- `AnInvalidHeadConfigIsATupleError` / `AMissingCommitIsATupleErrorAndTheRunGoesOn` / `AMissingRepoIsATupleError` (the message holds the manifest's relative path: same bytes from two working directories) / `APartialCloneIsRefused` (`extensions.partialClone` set, any git version: XPD047) / `SkipExistingRerunsErrorsAndMissingDumps` / `AnInternalErrorInOneTupleExits70AfterTheRest` (a fake analyzer that throws an unexpected exception from the pipeline, not from inside `StaticAnalysis`'s per-file isolation)
 - `ManifestOrderDoesNotChangeAnyResult` / `TheSameManifestTwiceGivesTheSameBytes` (results through `CheckResultJson.ForComparison`, facts and pairs as they are) / `TheClonePathIsNotInTheOutput` (same tuple from two directories)
-- `SkipExistingSkipsCompleteResults` / `ATempFileIsNeverTakenForAResult` / `FactsAreWrittenBeforeTheResult` (a writer that fails on the result: facts present, no result, so a resume runs it again) / `CancellingDeletesTheTempFiles`
+- `SkipExistingSkipsCompleteResults` / `ATempFileIsNeverTakenForAResult` / `FactsAreWrittenBeforeTheResult` (a directory where the result goes, so its rename fails: facts present, no result, so a resume runs it again) / `CancellingDeletesTheTempFiles`
 - `CiVariablesAreIgnored` (GitHub and GitLab PR variables set: no `provider` in `inputs`, same bytes) / `NothingIsFetched` (a partial clone with an `origin` that would serve its missing blob: XPD047, and the remote saw no request)
 - `TheFactsDumpRoundTrips` (`FactsJson.Write` of `FactsJson.Read(facts.json)` gives the file's bytes, and the same bytes as writing the pipeline's facts) / `PairsListChangesAndCandidates` (Spec 017's `renamed-reformatted` source)
 - `AnUnwritableOutputIsXPD046`
 - `AgentAppliesTheAgentOverlay` (a config with an `agents` overlay raising XP001)
 - `ThePipelineIsCheckOwn`: a guard that Spec 038's `CheckPipeline` and `AnalyzeCommand` both call `DiffPipeline` and `CheckEvaluation` (added by Spec 038 when `check` is wired; listed here so it isn't forgotten).
 
-**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`, with M and H written as `<merge-base>` and `<head>`: the SHAs are git's, not the case's). The test builds a repo with two commits per case, runs one manifest over all of them and compares; until the manifest form (phase 2) it runs the single form once per case. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
+**Precision regression fixtures** (`samples/batch/`): one folder per case with `base/` and `head/` trees (the repo at each commit) and `expected.json` (the result through `ForComparison`, with M and H written as `<merge-base>` and `<head>`: the SHAs are git's, not the case's). The test builds a repo with two commits per case, runs one manifest over all of them and compares. Cases from the start: `no-test-change`, `renamed-reformatted` (two body pairs, no weakening finding). Each rule spec (028–031, 033, 085, 086) adds its worked example, with the source of its `samples/facts` folder, so a change that moves a finding shows up as a golden diff.
 
 Diagnostics sync: `DiagnosticCodesMatchTheReferencePage` covers XPD045–XPD047.
 

@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Analysis;
 using Xping.Cli.Reporting;
 using Xping.Cli.Services;
 using Xping.Core.Triage;
@@ -36,6 +37,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ICiProviderAdapter, GitLabAdapter>();
         services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
         services.AddSingleton<ProviderContextSource>();
+        services.AddSingleton(CheckAnalyzers.Set);
         services.AddXpingLocalAnalysis();
         return services;
     }
