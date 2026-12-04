@@ -99,7 +99,8 @@ internal static class EngineRules
     public sealed class LockedRule : IRule
     {
         public RuleDescriptor Descriptor { get; } =
-            new("XP924", "locked-rule", RuleCategory.Triage, "Locked rule", PolicyLevel.Info, LevelLocked: true, [Required(RuleInput.TestChanges)]);
+            new("XP924", "locked-rule", RuleCategory.Triage, "Locked rule", PolicyLevel.Info, LevelLocked: true, [Required(RuleInput.TestChanges)],
+                "A locked rule for tests.", InlineSuppressible: false, SuppressionTargetKind.Test);
 
         public int Calls { get; private set; }
 
