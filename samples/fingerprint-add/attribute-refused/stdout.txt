@@ -1,0 +1,9 @@
+Added 8 fingerprints in 8 files.
+  tests/NoCompile.Tests/NoCompileTests.cs: 1 (comment)
+  tests/NoItems.Tests/NoItemsTests.cs: 1 (comment)
+  tests/OldStyle.Tests/OldStyleTests.cs: 1 (comment)
+  tests/Rejected.Tests/RejectedTests.cs: 1 (comment)
+  tests/Several.Tests/SeveralTests.cs: 1 (comment)
+  tests/Shared.Tests/SharedTests.cs: 1 (comment)
+  tests/Two/TwoTests.cs: 1 (comment)
+  tests/Unrelated.Tests/UnrelatedTests.cs: 1 (comment)

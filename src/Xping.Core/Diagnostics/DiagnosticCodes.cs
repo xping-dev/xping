@@ -264,6 +264,22 @@ public static class DiagnosticCodes
     /// </summary>
     public const string SarifBaselineNotWritten = "XPD052";
 
+    /// <summary>
+    /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
+    /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
+    /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
+    /// reason. Its tests count as not added.
+    /// </summary>
+    public const string FileNotRewritten = "XPD062";
+
+    /// <summary>
+    /// <c>fingerprint add</c> gives a project comment markers although an attribute was asked for or
+    /// expected (Spec 042 §10.2): with <c>--attribute</c>, <c>noProject</c>, <c>notSdkStyle</c>,
+    /// <c>noDefaultCompileItems</c> or <c>typeExists</c>; always, <c>several</c>. Names the project
+    /// file and the reason.
+    /// </summary>
+    public const string FingerprintAttributeUnavailable = "XPD063";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -283,7 +299,7 @@ public static class DiagnosticCodes
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
             or ResultFileSkipped or CommentNotPosted or SummaryNotWritten
-            or SarifBaselineNotWritten => DiagnosticSeverity.Warning,
+            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),

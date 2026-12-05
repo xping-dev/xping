@@ -251,7 +251,7 @@ The class goes in only when the project can compile it without other changes. Ot
 | `typeExists` | `TestFingerprintAttribute.cs` exists in the project directory, or a project file (§7.2's grep and parse) declares `Xping.TestFingerprintAttribute` or `Xping.TestFingerprint` that §7.2 didn't accept: a second declaration would be CS0101. Never overwritten. |
 | `several` | §7.2. |
 
-The `.csproj` is read with `XmlReader`, DTD processing prohibited. `Directory.Build.props` is not read (§15).
+The `.csproj` is read with `XmlReader`, DTD processing prohibited. `Directory.Build.props` is not read (§15). A `.csproj` that can't be read as XML (a DTD, malformed XML) is `notSdkStyle`: the codemod can't tell what it compiles.
 
 `init` (Spec 043) adds the class through `AttributeClassFile` (§12.2) and, when it runs the codemod, passes `--attribute`.
 
@@ -297,9 +297,12 @@ Skipped 2 generated files.
 
 - `--dry-run` says "Would add" and "Would add the attribute class". No values: the next run draws new ones.
 - Nothing to add: `Every test has a fingerprint.` (plus the "Not added" and "Skipped" lines when there are any).
+- Tests to mark, but none marked because their files weren't written (encoding, read-only, changed on disk, or a write error): `Added no fingerprints.` (`Would add no fingerprints.` with `--dry-run`), then the "Not added" lines, so the headline never claims a fingerprint those tests lack.
+- `--verbose` logs only tests in files actually written (all planned ones with `--dry-run`).
 - `noPlace` text: "no place for a marker that Xping would read; add one by hand."
-- `twinsDisagree` text: "its `#if` twins carry different fingerprints; give it the one that holds its history." A test in a file `add` won't write: "the file can't be written back unchanged (encoding)" or "the file is read-only".
-- A given file that isn't a test file: `Not a test file: <path>`. A given directory with no test file in it: `No test files in: <path>`.
+- `twinsDisagree` text: "its `#if` twins carry different fingerprints; give it the one that holds its history." A test in a file `add` won't write: "the file can't be written back unchanged (encoding).", "the file is read-only." or, for a file that changed on disk before the move (§11.2), "the file changed on disk while xping ran; run it again." A test in a file a write error (XPD046, §11.2) stopped the run before, the failing file included, or in every file when an attribute class file couldn't be written: "a write error stopped xping before this file was written."
+- A given file that isn't a test file: `Not a test file: <path>`. A given directory with no test file in it: `No test files in: <path>` (`.` for the repository root). These lines come last, after "Skipped".
+- Counts take the singular for one: `Added 1 fingerprint in 1 file.`, `Skipped 1 generated file.`
 - `--verbose` adds one line per marked test (`path:line name`) to the verbose log.
 
 ### 9.2 `--check`

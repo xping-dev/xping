@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Analysis;
 using Xping.Cli.Commands;
+using Xping.Cli.Fingerprints;
 using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Reporters.Text;
@@ -103,6 +104,7 @@ internal static class XpingApp
                 services.GetRequiredService<ProviderContextSource>())
             {
                 Analyzers = services.GetRequiredService<AnalyzerSet>(),
+                Fingerprints = services.GetRequiredService<FingerprintServices>(),
                 Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
             };
             Option<bool> verbose = CommonOptions.Verbose();

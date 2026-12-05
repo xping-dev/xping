@@ -18,6 +18,9 @@ public static class ExitCodes
     /// <summary>An input (test results, history, configuration) is missing or unreadable, or an output can't be written.</summary>
     public const int InputError = 2;
 
+    /// <summary><c>fingerprint add --check</c> found a test without a fingerprint or a fingerprint on more than one test.</summary>
+    public const int FingerprintCheckFailed = 3;
+
     /// <summary>The user cancelled the run (Ctrl+C). 128 + SIGINT, the usual shell convention.</summary>
     public const int Cancelled = 130;
 

@@ -1,0 +1,5 @@
+Added 12 fingerprints in 2 files.
+  tests/Twins.Tests/OverloadTests.cs: 6 (comment)
+  tests/Twins.Tests/TwinTests.cs: 6 (comment)
+Not added (1):
+  tests/Twins.Tests/TwinTests.cs:94 Twins.Tests.TwinTests.Disagree: its `#if` twins carry different fingerprints; give it the one that holds its history.
