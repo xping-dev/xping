@@ -113,11 +113,11 @@ xping fingerprint <command>
 
 | Command | Description |
 |---|---|
-| [xping fingerprint add](#xping-fingerprint-add) | Add a \[TestFingerprint\] to every test that has none. |
+| [xping fingerprint add](#xping-fingerprint-add) | Add a fingerprint to every test that has none: \[TestFingerprint("…")\] where it compiles, else a // xping:fp comment. |
 
 ## xping fingerprint add
 
-Add a \[TestFingerprint\] to every test that has none.
+Add a fingerprint to every test that has none: \[TestFingerprint("…")\] where it compiles, else a // xping:fp comment.
 
 ```text
 xping fingerprint add [<paths>...] [options]
@@ -125,11 +125,13 @@ xping fingerprint add [<paths>...] [options]
 
 | Argument | Arity | Description |
 |---|---|---|
-| `<paths>` | zero or more | Files or directories to scan. Default: the current directory. |
+| `<paths>` | zero or more | Files or directories to mark, relative to the current directory. Default: the whole repository. |
 
 | Option | Value | Default | Description |
 |---|---|---|---|
+| `--attribute` | | | Add a TestFingerprintAttribute class to each test project that has none, then write \[TestFingerprint("…")\] markers. |
 | `--dry-run` | | | Show what would change without writing anything. |
+| `--check` | | | Write nothing; list tests without a fingerprint and fingerprints on more than one test, and exit 3 when there are any. |
 
 ## xping skills
 

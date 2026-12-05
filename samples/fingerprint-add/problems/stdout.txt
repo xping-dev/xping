@@ -1,0 +1,5 @@
+Added 3 fingerprints in 1 file.
+  tests/Problems.Tests/ProblemTests.cs: 3 (attribute)
+Not added (2):
+  tests/Problems.Tests/ProblemTests.cs:25 Problems.Tests.ProblemTests.ConstantArgument: the fingerprint attribute's first argument isn't a plain string literal.
+  tests/Problems.Tests/ProblemTests.cs:31 Problems.Tests.ProblemTests.CommentsDisagree: its fingerprint markers disagree; keep the one that holds its history.

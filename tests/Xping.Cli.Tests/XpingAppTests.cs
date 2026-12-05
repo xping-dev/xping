@@ -92,7 +92,6 @@ public sealed class XpingAppTests
     [InlineData("compact", "--retain-days", "90")]
     [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
     [InlineData("init", "--provider", "azure-devops", "--dry-run")]
-    [InlineData("fingerprint", "add", "src", "tests", "--dry-run")]
     [InlineData("skills", "install", "--path", ".claude/skills")]
     public void EveryCommandParsesItsOptionsAndReportsNotImplemented(params string[] args)
     {

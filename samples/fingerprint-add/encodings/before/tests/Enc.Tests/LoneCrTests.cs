@@ -1,0 +1,1 @@
+using Xunit;namespace Enc.Tests;public class LoneCrTests{    [Fact]    public void First()    {    }    [Fact]    public void Second()    {    }}

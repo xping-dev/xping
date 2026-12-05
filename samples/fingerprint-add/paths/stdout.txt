@@ -1,0 +1,2 @@
+Added 1 fingerprint in 1 file.
+  tests/A/ATests.cs: 1 (comment)
