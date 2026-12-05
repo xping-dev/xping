@@ -196,6 +196,21 @@ public sealed class FingerprintAddCommandTests
     }
 
     [Fact]
+    public void CheckListsTestsInAFileThatIsNotUtf8WithoutXPD062()
+    {
+        using TempGitRepo repo = Shop();
+        // Latin-1 "ö" (0xF6) is not valid UTF-8, so add won't write this file (encoding).
+        repo.WriteBytes("tests/Shop.Tests/CartTests.cs", [.. System.Text.Encoding.UTF8.GetBytes("// Gr"), 0xF6, .. System.Text.Encoding.UTF8.GetBytes("\n" + TestClass("CartTests"))]);
+        repo.Commit("latin-1");
+
+        var (exitCode, output, error) = FingerprintAdd.Run(repo, ["--check"]);
+
+        Assert.Equal(ExitCodes.FingerprintCheckFailed, exitCode);
+        Assert.StartsWith("Tests without a fingerprint (1):\n  tests/Shop.Tests/CartTests.cs:8 Shop.Tests.CartTests.Works\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("XPD062", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CheckWithPathsListsOnlyDuplicatesThatTouchThem()
     {
         using TempGitRepo repo = TempGitRepo.Init();
