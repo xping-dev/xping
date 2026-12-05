@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Providers.Environment;
+using Xping.Providers.Summary;
 using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitLab;
@@ -48,6 +49,17 @@ public sealed class GitLabAdapter : ICiProviderAdapter
         ArgumentNullException.ThrowIfNull(time);
         return new GitLabVcsProvider(http, time);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// <see cref="CodeQualityFileName"/> in the project directory: artifact paths are relative to it,
+    /// so the job declares <c>artifacts:reports:codequality: xping-code-quality.json</c> (Spec 036 §4).
+    /// </remarks>
+    public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) =>
+        SummaryTarget.FromVariable(env, "CI_PROJECT_DIR", directory => new CodeQualityFile(Path.Join(directory, CodeQualityFileName)));
+
+    /// <summary>The Code Quality report's file name. Fixed, not an option: the job's artifact declaration names it.</summary>
+    public const string CodeQualityFileName = "xping-code-quality.json";
 
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {

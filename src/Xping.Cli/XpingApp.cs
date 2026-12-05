@@ -152,9 +152,10 @@ internal static class XpingApp
         }
         catch (Exception ex)
         {
-            error.WriteLine($"xping: internal error: {Redaction.Scrub(ex.Message)}");
+            // Through the printer: an exception message can quote a file name or a value a PR controls.
+            DiagnosticPrinter.WriteLine(error, $"xping: internal error: {Redaction.Scrub(ex.Message)}");
             if (options?.Verbose == true)
-                error.WriteLine(Redaction.Scrub(ex.ToString()));
+                DiagnosticPrinter.WriteLines(error, Redaction.Scrub(ex.ToString()));
             return ExitCodes.InternalError;
         }
     }

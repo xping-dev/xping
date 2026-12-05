@@ -251,6 +251,13 @@ public static class DiagnosticCodes
     /// </summary>
     public const string CommentNotPosted = "XPD050";
 
+    /// <summary>
+    /// The CI summary couldn't be written (Spec 036 §9): the provider's variable is missing or not
+    /// usable, or the file couldn't be written. Names the variable, or the path and the OS error.
+    /// The exit code doesn't change.
+    /// </summary>
+    public const string SummaryNotWritten = "XPD051";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -269,7 +276,7 @@ public static class DiagnosticCodes
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
-            or ResultFileSkipped or CommentNotPosted => DiagnosticSeverity.Warning,
+            or ResultFileSkipped or CommentNotPosted or SummaryNotWritten => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),

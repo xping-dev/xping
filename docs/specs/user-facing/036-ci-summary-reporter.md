@@ -63,10 +63,11 @@ public abstract record SummaryTarget { private protected SummaryTarget() { } }
 public sealed record StepSummaryFile(string Path) : SummaryTarget;      // GitHub: append
 public sealed record UploadedSummaryFile(string Path) : SummaryTarget;  // Azure DevOps: write, then ##vso[task.uploadsummary]
 public sealed record CodeQualityFile(string Path) : SummaryTarget;      // GitLab: write
-public sealed record NoSummaryTarget(string Variable) : SummaryTarget;  // the variable is missing or not usable
+public sealed record NoSummaryTarget(string Variable, SummaryVariableProblem Problem) : SummaryTarget;  // the variable is missing or not usable
+public enum SummaryVariableProblem { Unset, NotAbsolute, UnusableCharacter }
 ```
 
-In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private protected` constructor, as Spec 034's `ReportDestination`.
+In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private protected` constructor, as Spec 034's `ReportDestination`. `Problem` picks XPD051's wording (§9): the reporter sees only the target, not env. The check below is shared: `SummaryTarget.FromVariable(env, variable, value => target)`, which each adapter calls with its variable.
 
 | Provider | Target | Path |
 |---|---|---|
@@ -74,7 +75,7 @@ In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private prote
 | Azure DevOps | `UploadedSummaryFile` | `AGENT_TEMPDIRECTORY` + `/xping/<pid>/Xping.md`. The file name is the section title on the summary tab; the process ID keeps two `check` steps in one job from overwriting each other's file before the agent reads it. |
 | GitLab | `CodeQualityFile` | `CI_PROJECT_DIR` + `/xping-code-quality.json`. Artifact paths are relative to the project directory, so the job declares `artifacts:reports:codequality: xping-code-quality.json`. |
 
-- A variable that is unset, empty, not an absolute path, or holds CR, LF or `%` gives `NoSummaryTarget` naming it. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
+- A variable that is unset, empty (or white space only), not an absolute path (`Path.IsPathFullyQualified`), or holds CR, LF or `%` gives `NoSummaryTarget` naming it. The value is used as set, not trimmed. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
 - The names are constants on each adapter (`GitLabAdapter.CodeQualityFileName`, `AzureDevOpsAdapter.SummaryFileName`): `Xping.Reporters` can't see the adapters, and the renderers don't need the names.
 - The GitLab name is fixed, not an option. `init`'s `xping-check` and `xping-record` jobs declare it (Spec 043 §7.3); a hand-written `.gitlab-ci.yml` copies it from `docs/reference/ci.md` (Spec 043). Spec 057's component installs only and declares no report.
 
@@ -257,7 +258,7 @@ public static class LogSection
 
 `Xping.Providers.Abstractions/Summary`: `SummaryTarget` and its records (§4). `ICiProviderAdapter.ReadSummaryTarget`.
 
-`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stdout, TextWriter stderr, bool stdoutCarriesDocument, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, or on success; else one XPD051. `stdoutCarriesDocument` is §5.1's condition, set by the CLI from `--format` and `--output`. `LogSectionWriter` writes §7 after the `--format` reporter, under §7.1's three conditions. Spec 038 builds both and runs them in that order.
+`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stdout, TextWriter stderr, bool stdoutCarriesDocument, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, on GitLab when it writes nothing (§3: no `inputs.pullRequest`, or `outcome: error`; no XPD051 then, even without a target), or on success; else one XPD051. `stdoutCarriesDocument` is §5.1's condition, set by the CLI from `--format` and `--output`. `LogSectionWriter(ProviderContext? context, string? outputPath, TextWriter stdout, ReportGlyphs glyphs, TimeProvider time)` writes §7 after the `--format` reporter, under §7.1's three conditions: `Write(result, formatReporterFailed)`. `ResultReporting.ReportAsync` takes it as an optional last argument and calls it after the reporter, with whether the reporter returned an error. Spec 038 builds both and runs them in that order; until then the CLI tests of §13 drive them in that order themselves.
 
 ## 11. Goldens (`samples/check-results/`)
 
@@ -321,7 +322,7 @@ public static class LogSection
 - `AnErrorResultWritesNoCodeQualityFile` / `ACleanResultWritesAnEmptyArray`
 - `AGitLabForkMrWritesTheReportAndNoComment` (fork MR fixture, no token, `--output`: the Code Quality file and the log section, no HTTP call, no XPD050)
 - `TheLogSectionNeedsOutput` (without `--output`: no markers on stdout, on every provider) / `TheLogSectionComesAfterTheFormatReporter` (its timing holds `posting`) / `WithOutputEveryProviderWritesTheLogSection`
-- `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a read-only directory on a `block` result: exit 1, XPD051 in the JSON) / `AMissingVariableIsXPD051`
+- `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a summary directory that can't be created because its parent is a file, on a `block` result: exit 1, XPD051 in the JSON; not a read-only directory, which doesn't stop root or a Windows runner) / `AMissingVariableIsXPD051`
 - `TheSummaryShowsTheCommentsXPD050` (comment 403, then the summary: XPD050 is a check note)
 - `LocalModeWritesNoSummary` / `LocalModeWritesNoLogSection` (`--local --output` in a CI env) / `NoContextWritesNoSummary`
 - `TheLogSectionIsSkippedWhenTheOutputFails` (XPD046, exit 2: no markers on stdout)
