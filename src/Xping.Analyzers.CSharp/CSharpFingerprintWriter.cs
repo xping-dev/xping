@@ -226,7 +226,10 @@ public sealed class CSharpFingerprintWriter : IFingerprintWriter
                 if (twinValues.Count == 1)
                 {
                     string value = twinValues[0];
-                    Writing copy = blank is not null ? Fill(blank) : Place(test.Declaration, LiteralSafe(value));
+                    // §6.3: a value a literal can't hold goes in a comment, even past a blank literal;
+                    // the blank doesn't count (§5.3), so the comment sets the fingerprint.
+                    bool literalSafe = LiteralSafe(value);
+                    Writing copy = blank is not null && literalSafe ? Fill(blank) : Place(test.Declaration, literalSafe);
                     if (copy.Edit is null)
                     {
                         planned.Add(row.Planned(TestAction.NoPlace));

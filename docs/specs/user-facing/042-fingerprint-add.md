@@ -156,7 +156,7 @@ Tests in one file may get different kinds only when rule 2 covers some of them. 
 
 ### 6.3 Text
 
-- Attribute: `[<name>("<value>")]`, `<name>` as rule 1 or 2 gives it. One attribute list of its own, the value as the first positional argument, a single-line regular literal with no escapes. That is exactly Spec 012 §6.1's plain literal, so `git grep -F` finds it (Q12). A twin's value copied from a comment (§5.1) that such a literal can't hold (a `"`, a `\` or a control character) is written as a comment instead.
+- Attribute: `[<name>("<value>")]`, `<name>` as rule 1 or 2 gives it. One attribute list of its own, the value as the first positional argument, a single-line regular literal with no escapes. That is exactly Spec 012 §6.1's plain literal, so `git grep -F` finds it (Q12). A twin's value (§5.1) that such a literal can't hold (a `"`, a `\` or a control character, from a comment, a verbatim or a raw literal) is written as a comment instead, also when the test has a blank literal: the blank doesn't count (§5.3), so the comment sets the fingerprint and the blank stays.
 - Comment: `// xping:fp <value>`: one space after `//` and one after `xping:fp` (Spec 002 §6.2).
 
 ### 6.4 Place

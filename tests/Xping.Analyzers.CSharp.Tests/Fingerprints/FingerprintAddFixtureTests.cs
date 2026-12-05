@@ -122,8 +122,9 @@ public sealed partial class FingerprintAddFixtureTests
             .Select(f => FingerprintAddFixture.Text(File.ReadAllBytes(f)))
             .Where(t => !CSharpParser.Parse(t, CancellationToken.None).HasErrors)];
 
-        // The no-symbol build and a .NET 8 build: twins under #if compile one at a time.
-        foreach (string[] symbols in (string[][])[[], ["NET8_0", "NET8_0_OR_GREATER"]])
+        // The no-symbol build, a .NET 8 build and a .NET Framework xUnit v3 build: twins under #if
+        // compile one at a time, so each branch a marker is written into needs a build of its own.
+        foreach (string[] symbols in (string[][])[[], ["NET8_0", "NET8_0_OR_GREATER"], ["NETFRAMEWORK", "XUNIT_V3"]])
         {
             CSharpParseOptions options = new(LanguageVersion.Latest, preprocessorSymbols: symbols);
             CSharpCompilation compilation = CSharpCompilation.Create(

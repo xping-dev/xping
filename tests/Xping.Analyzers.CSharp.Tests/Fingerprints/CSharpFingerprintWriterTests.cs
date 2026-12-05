@@ -487,6 +487,35 @@ public sealed class CSharpFingerprintWriterTests
         Assert.Equal(2, Count(_writer.Apply(plan, []), "// xping:fp say \"hi\""));
     }
 
+    [Theory]
+    [InlineData("// xping:fp say \"hi\"", "say \"hi\"")]
+    [InlineData("[TestFingerprint(@\"a\\b\")]", "a\\b")]
+    public void ATwinValueALiteralCantHoldIsWrittenAsACommentPastABlankLiteral(string marker, string value)
+    {
+        FingerprintPlan plan = Plan(
+            $$"""
+            public class C
+            {
+            #if NET8_0
+                {{marker}}
+                [Xunit.Fact]
+                public void A() { }
+            #else
+                [Xunit.Fact]
+                [TestFingerprint("")]
+                public void A() { }
+            #endif
+            }
+            """,
+            Attribute);
+
+        PlannedTest copy = plan.Tests.Single(t => t.Action == TestAction.CopyFromTwin);
+        Assert.Equal(MarkerKind.Comment, copy.Marker);
+        Assert.Equal(value, copy.TwinValue);
+        string after = _writer.Apply(plan, []);
+        Assert.Contains("    // xping:fp " + value + "\n    [Xunit.Fact]\n    [TestFingerprint(\"\")]", after, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TwinsThatDisagreeAreLeftAlone()
     {
