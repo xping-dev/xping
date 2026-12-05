@@ -5,7 +5,9 @@ using System.Text;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
 using Xping.Reporters.Json;
+using Xping.Reporters.Sarif;
 using Xping.Reporters.Tests.Json;
+using Xping.Reporters.Tests.Sarif;
 using Xping.Reporters.Tests.Text;
 using Xping.Reporters.Text;
 
@@ -93,14 +95,55 @@ public sealed class DestinationTests : IDisposable
     }
 
     [Fact]
-    public void SarifFallsBackToText()
+    public void EachFormatHasItsReporter()
     {
-        // TODO(spec 037): the SARIF reporter replaces this.
-        IReporter reporter = ReporterFactory.Create(ReportFormat.Sarif, new FileDestination("x"), MessageScrubber.PatternsOnly);
+        IReporter sarif = ReporterFactory.Create(ReportFormat.Sarif, new FileDestination("x"), MessageScrubber.PatternsOnly);
 
-        Assert.IsType<TextReporter>(reporter);
-        Assert.Equal("text", reporter.Name);
+        Assert.IsType<SarifReporter>(sarif);
+        Assert.Equal("sarif", sarif.Name);
         Assert.IsType<JsonReporter>(ReporterFactory.Create(ReportFormat.Json, new FileDestination("x"), MessageScrubber.PatternsOnly));
+        Assert.IsType<TextReporter>(ReporterFactory.Create(ReportFormat.Text, new FileDestination("x"), MessageScrubber.PatternsOnly));
+    }
+
+    [Fact]
+    public async Task SarifGoesToStdoutAsBytes()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new StringWriter();
+        await writer.WriteAsync("earlier");
+        CheckResult result = CheckResultSamples.All["problem2-hollowed"];
+
+        IReadOnlyList<Diagnostic> diagnostics = await new SarifReporter(new StandardOutputDestination(stream, writer, ReportGlyphs.Unicode), MessageScrubber.PatternsOnly)
+            .ReportAsync(result, TestContext.Current.CancellationToken);
+
+        Assert.Empty(diagnostics);
+        Assert.Equal("earlier", writer.ToString());
+        Assert.Equal(SarifFixtures.Bytes(result), stream.ToArray());
+    }
+
+    [Fact]
+    public async Task SarifToAnUnwritableOutputIsXPD046()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_directory, "blocker"), "a file", TestContext.Current.CancellationToken);
+        string path = Path.Combine(_directory, "blocker", "xping.sarif");
+        var scrubber = new MessageScrubber(_directory, null, SecretScrubber.PatternsOnly);
+
+        IReadOnlyList<Diagnostic> diagnostics = await Report(ReportFormat.Sarif, new FileDestination(path), Full, scrubber);
+
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticCodes.OutputUnwritable, diagnostic.Code);
+        Assert.StartsWith($"cannot write {Path.Combine("blocker", "xping.sarif")}: ", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_directory, diagnostic.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SarifToAFileIsTheLog()
+    {
+        string path = Path.Combine(_directory, "out", "xping.sarif");
+
+        Assert.Empty(await Report(ReportFormat.Sarif, new FileDestination(path), Full));
+
+        Assert.Equal(SarifFixtures.Bytes(Full), await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
     }
 
     [Fact]

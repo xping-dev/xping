@@ -1,0 +1,213 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "TODO(spec 037 §11): a hand-written subset of the SARIF 2.1.0 JSON Schema (OASIS SARIF v2.1.0, the objects and properties Xping writes, each closed as the official schema closes them). It was written without network access; replace it with microsoft/sarif-sdk's src/Sarif/Schemata/sarif-schema-2.1.0.json (MIT), naming the source and commit here. For tests only; never shipped.",
+  "title": "Static Analysis Results Format (SARIF) Version 2.1.0 JSON Schema (subset)",
+  "type": "object",
+  "$ref": "#/definitions/sarifLog",
+  "definitions": {
+    "sarifLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "version", "runs" ],
+      "properties": {
+        "$schema": { "type": "string", "format": "uri" },
+        "version": { "enum": [ "2.1.0" ] },
+        "runs": { "type": [ "array", "null" ], "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/run" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "tool" ],
+      "properties": {
+        "tool": { "$ref": "#/definitions/tool" },
+        "invocations": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/invocation" } },
+        "originalUriBaseIds": { "type": "object", "additionalProperties": { "$ref": "#/definitions/artifactLocation" } },
+        "columnKind": { "enum": [ "utf16CodeUnits", "unicodeCodePoints" ] },
+        "results": { "type": [ "array", "null" ], "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/result" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "driver" ],
+      "properties": {
+        "driver": { "$ref": "#/definitions/toolComponent" },
+        "extensions": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "$ref": "#/definitions/toolComponent" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "toolComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "name" ],
+      "properties": {
+        "name": { "type": "string" },
+        "organization": { "type": "string" },
+        "version": { "type": "string" },
+        "semanticVersion": { "type": "string" },
+        "informationUri": { "type": "string", "format": "uri" },
+        "rules": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "$ref": "#/definitions/reportingDescriptor" } },
+        "notifications": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "$ref": "#/definitions/reportingDescriptor" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "reportingDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "id" ],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "shortDescription": { "$ref": "#/definitions/multiformatMessageString" },
+        "fullDescription": { "$ref": "#/definitions/multiformatMessageString" },
+        "messageStrings": { "type": "object", "additionalProperties": { "$ref": "#/definitions/multiformatMessageString" } },
+        "defaultConfiguration": { "$ref": "#/definitions/reportingConfiguration" },
+        "helpUri": { "type": "string", "format": "uri" },
+        "help": { "$ref": "#/definitions/multiformatMessageString" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "reportingConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "level": { "enum": [ "none", "note", "warning", "error" ] },
+        "rank": { "type": "number", "minimum": -1.0, "maximum": 100.0 },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "multiformatMessageString": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "text" ],
+      "properties": {
+        "text": { "type": "string" },
+        "markdown": { "type": "string" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "markdown": { "type": "string" },
+        "id": { "type": "string" },
+        "arguments": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "type": "string" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      },
+      "anyOf": [ { "required": [ "text" ] }, { "required": [ "id" ] } ]
+    },
+    "propertyBag": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "tags": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "type": "string" } }
+      }
+    },
+    "invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "executionSuccessful" ],
+      "properties": {
+        "executionSuccessful": { "type": "boolean" },
+        "toolExecutionNotifications": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/notification" } },
+        "toolConfigurationNotifications": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/notification" } },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "notification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "message" ],
+      "properties": {
+        "locations": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/location" } },
+        "message": { "$ref": "#/definitions/message" },
+        "level": { "enum": [ "none", "note", "warning", "error" ] },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "message" ],
+      "properties": {
+        "ruleId": { "type": "string" },
+        "ruleIndex": { "type": "integer", "minimum": -1 },
+        "kind": { "enum": [ "notApplicable", "pass", "fail", "review", "open", "informational" ] },
+        "level": { "enum": [ "none", "note", "warning", "error" ] },
+        "message": { "$ref": "#/definitions/message" },
+        "locations": { "type": "array", "minItems": 0, "uniqueItems": false, "items": { "$ref": "#/definitions/location" } },
+        "partialFingerprints": { "type": "object", "additionalProperties": { "type": "string" } },
+        "fingerprints": { "type": "object", "additionalProperties": { "type": "string" } },
+        "relatedLocations": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "$ref": "#/definitions/location" } },
+        "suppressions": { "type": "array", "minItems": 0, "uniqueItems": true, "items": { "$ref": "#/definitions/suppression" } },
+        "rank": { "type": "number", "minimum": -1.0, "maximum": 100.0 },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer", "minimum": -1 },
+        "physicalLocation": { "$ref": "#/definitions/physicalLocation" },
+        "message": { "$ref": "#/definitions/message" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "physicalLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "artifactLocation": { "$ref": "#/definitions/artifactLocation" },
+        "region": { "$ref": "#/definitions/region" },
+        "contextRegion": { "$ref": "#/definitions/region" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      },
+      "anyOf": [ { "required": [ "artifactLocation" ] } ]
+    },
+    "artifactLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uri": { "type": "string", "format": "uri-reference" },
+        "uriBaseId": { "type": "string" },
+        "index": { "type": "integer", "minimum": -1 },
+        "description": { "$ref": "#/definitions/message" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "startLine": { "type": "integer", "minimum": 1 },
+        "startColumn": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 },
+        "charOffset": { "type": "integer", "minimum": -1 },
+        "charLength": { "type": "integer", "minimum": 0 },
+        "message": { "$ref": "#/definitions/message" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    },
+    "suppression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "kind" ],
+      "properties": {
+        "guid": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$" },
+        "kind": { "enum": [ "inSource", "external" ] },
+        "status": { "enum": [ "accepted", "underReview", "rejected" ] },
+        "justification": { "type": "string" },
+        "location": { "$ref": "#/definitions/location" },
+        "properties": { "$ref": "#/definitions/propertyBag" }
+      }
+    }
+  }
+}
