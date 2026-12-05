@@ -6,6 +6,7 @@ using Xping.Core.Runs;
 using Xping.Providers;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
+using Xping.Providers.Summary;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
@@ -57,4 +58,9 @@ internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCi
 
     public IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time) =>
         CommentClient ?? throw new InvalidOperationException("The test set no comment client.");
+
+    /// <summary>The target <see cref="ReadSummaryTarget"/> returns.</summary>
+    public SummaryTarget SummaryTarget { get; init; } = new NoSummaryTarget("FAKE_SUMMARY", SummaryVariableProblem.Unset);
+
+    public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) => SummaryTarget;
 }

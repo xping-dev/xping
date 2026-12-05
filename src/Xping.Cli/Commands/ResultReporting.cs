@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Cli.Hosting;
+using Xping.Cli.Summary;
 using Xping.Core;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
@@ -26,6 +27,10 @@ internal static class ResultReporting
     /// add to it.
     /// </param>
     /// <param name="cancellationToken">Stops the work.</param>
+    /// <param name="logSection">
+    /// The job-log section, written after the reporter from the same result (Spec 036 §7.1); null
+    /// where there is none. TODO(spec 038): <c>check</c> passes it.
+    /// </param>
     /// <returns>The exit code: the result's, or <see cref="ExitCodes.InputError"/> when the output couldn't be written.</returns>
     public static async Task<int> ReportAsync(
         CliContext context,
@@ -34,7 +39,8 @@ internal static class ResultReporting
         CheckResult result,
         MessageScrubber scrubber,
         bool writeStderr,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        LogSectionWriter? logSection = null)
     {
         // Each diagnostic on stderr once, whatever the format (Spec 007 §7).
         if (writeStderr)
@@ -47,6 +53,7 @@ internal static class ResultReporting
 
         // An output that can't be written is exit 2; an error result keeps its own code.
         bool unwritten = problems.Any(problem => problem.Severity == DiagnosticSeverity.Error);
+        logSection?.Write(result, formatReporterFailed: unwritten);
         return unwritten && result.ExitCode is ExitCodes.Success or ExitCodes.Blocked ? ExitCodes.InputError : result.ExitCode;
     }
 }
