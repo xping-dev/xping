@@ -1,0 +1,50 @@
+[
+  {
+    "description": "XP001 Assertion removed or weakened:⁠ Assertion on `breakdown.⁠Tax` removed; nothing else checks it.⁠ See https://docs.xping.io/reference/rules/xp001.html.",
+    "check_name": "XP001",
+    "fingerprint": "xf_01bdf7354cab0c9e",
+    "severity": "critical",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "description": "XP001 Assertion removed or weakened:⁠ Assertion on `breakdown.⁠Total` removed; nothing else checks it.⁠ See https://docs.xping.io/reference/rules/xp001.html.",
+    "check_name": "XP001",
+    "fingerprint": "xf_fdf6952af51ee73a",
+    "severity": "critical",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "description": "XP003 Test skipped, disabled or deleted:⁠ Test skipped as flaky, but 0 failures in 380 runs on `main`.⁠ See https://docs.xping.io/reference/rules/xp003.html.",
+    "check_name": "XP003",
+    "fingerprint": "xf_31f4bae8560c19cc",
+    "severity": "minor",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 21
+      }
+    }
+  },
+  {
+    "description": "XP004 Class under test mocked:⁠ Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.⁠ See https://docs.xping.io/reference/rules/xp004.html.",
+    "check_name": "XP004",
+    "fingerprint": "xf_05c584e5796f5ef0",
+    "severity": "critical",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 12
+      }
+    }
+  }
+]

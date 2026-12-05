@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Xping.Core.Results;
+using Xping.Core.Runs;
 
 namespace Xping.Reporters.Layout;
 
@@ -33,6 +34,18 @@ internal static class ReportWords
         ];
         return string.Join(", ", parts.OfType<string>());
     }
+
+    /// <summary>Spec 034 §6.1's event word, for a CI run without a pull request.</summary>
+    public static string EventWord(RunEvent? runEvent) => runEvent switch
+    {
+        RunEvent.Push => "Push",
+        RunEvent.MergeQueue => "Merge queue run",
+        RunEvent.Scheduled => "Scheduled run",
+        RunEvent.Manual => "Manual run",
+        RunEvent.WorkflowRun => "Workflow run",
+        RunEvent.PullRequest => "Pull request run",
+        _ => "Run",
+    };
 
     /// <summary>Spec 034 §6.1's changes clause.</summary>
     public static string? Changes(CheckInputs inputs)

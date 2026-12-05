@@ -251,6 +251,22 @@ public sealed class TextReportTests
     }
 
     [Fact]
+    public void AHintWithALogCommandHasNoHint()
+    {
+        // Printable breaks both (Spec 036 §8), so a pasted value would no longer match.
+        ReportedFinding name = Finding(RuleIds.TestSkipped, PolicyLevel.Warn, FactsTest("Shop.##vso[task.complete]T"), [OnBase(TestFile)]);
+        ReportedFinding path = Finding(
+            RuleIds.PipelineWeakened, PolicyLevel.Block, new ReportedFileSubject("::error::x.yml"), [OnHead("::error::x.yml")]);
+
+        Assert.Null(SuppressionHints.For(name));
+        Assert.Null(SuppressionHints.For(path));
+
+        string text = Render(Result([name, path]));
+        Assert.DoesNotContain("To suppress", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("##vso[", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void InfoFindingsHaveNoHint()
     {
         ReportedFinding finding = Finding(RuleIds.FingerprintMissing, PolicyLevel.Info, FactsTest("T"), [OnHead(TestFile)]);

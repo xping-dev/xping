@@ -112,7 +112,7 @@ public static class TextReport
                 }
                 else
                 {
-                    subject = EventWord(inputs.Event) + (repository is null ? string.Empty : " to " + repository);
+                    subject = ReportWords.EventWord(inputs.Event) + (repository is null ? string.Empty : " to " + repository);
                 }
 
                 break;
@@ -131,17 +131,6 @@ public static class TextReport
 
         return text + ".";
     }
-
-    private static string EventWord(RunEvent? runEvent) => runEvent switch
-    {
-        RunEvent.Push => "Push",
-        RunEvent.MergeQueue => "Merge queue run",
-        RunEvent.Scheduled => "Scheduled run",
-        RunEvent.Manual => "Manual run",
-        RunEvent.WorkflowRun => "Workflow run",
-        RunEvent.PullRequest => "Pull request run",
-        _ => "Run",
-    };
 
     private static string Side(string? name, string sha, Writer report)
     {
