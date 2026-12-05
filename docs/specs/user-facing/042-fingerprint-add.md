@@ -318,7 +318,11 @@ Fingerprints on more than one test (1):
 Run `xping fingerprint add` to add the missing ones. For a duplicate, keep the value on the test whose history it holds, delete the marker from the others, then run `xping fingerprint add`.
 ```
 
-Clean: `All 1812 tests have a unique fingerprint.` No list is cut short: this is the cleanup list.
+Clean: `All 1812 tests have a unique fingerprint.` (`All 1 test has …` for one; the count is the tests in scope, each `#if` twin a test of its own). No list is cut short: this is the cleanup list.
+
+- The hint names only what was found: its first sentence when tests lack a fingerprint, its second when there are duplicates.
+- Uses list in path, then line order; a use's line is the first of its declarations that holds the value. Duplicates list by their first use, then value.
+- The "Skipped", "Not a test file" and "No test files in" lines follow, as in §9.1. With `<paths>`, files outside them are read for their values only: their skips and parse errors aren't reported.
 
 ## 10. Exit codes and diagnostics
 

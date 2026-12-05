@@ -22,6 +22,9 @@ public sealed class FingerprintAddFixtureTests
         "problems",
         "left-alone",
         "paths",
+        "check-clean",
+        "check-problems",
+        "check-paths",
     ];
 
     [Theory]
@@ -76,7 +79,7 @@ public sealed class FingerprintAddFixtureTests
 
     /// <summary>
     /// Rewrites every case's <c>stdout.txt</c>, and <c>after/</c> for the cases the writer alone can't
-    /// produce (<c>--attribute</c>). Review the diff byte by byte.
+    /// produce (<c>--attribute</c>, and <c>--check</c>, whose <c>after/</c> is its <c>before/</c>). Review the diff byte by byte.
     /// </summary>
     [Fact(Explicit = true)]
     public void RegenerateFingerprintAddCommandFixtures()
@@ -90,7 +93,7 @@ public sealed class FingerprintAddFixtureTests
         using TempGitRepo repo = FingerprintAdd.Repo(name);
         var (_, output, _) = FingerprintAdd.Run(repo, FingerprintAdd.Arguments(name));
         File.WriteAllText(Path.Combine(FingerprintAdd.Samples, name, "stdout.txt"), output);
-        if (name is not ("attribute-option" or "attribute-refused"))
+        if (name is not ("attribute-option" or "attribute-refused") && !name.StartsWith("check-", StringComparison.Ordinal))
             return;
 
         string after = Path.Combine(FingerprintAdd.Samples, name, "after");
