@@ -487,10 +487,25 @@ internal sealed partial class FingerprintAddPipeline
         }
     }
 
-    // §4.3: the file's own permission; replacing it by rename needs only the directory's.
-    private static bool IsReadOnly(string path) => OperatingSystem.IsWindows()
-        ? File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly)
-        : !File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserWrite);
+    // §4.3: the file's own permission for the running user; replacing it by rename needs only the
+    // directory's, so a file the user can't write would otherwise be replaced and change owner. On
+    // Unix the mode bits alone don't say whose they are (owner, group, other, ACLs), so ask the
+    // kernel: open it for writing, without truncating, and close it again.
+    private static bool IsReadOnly(string path)
+    {
+        if (OperatingSystem.IsWindows())
+            return File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly);
+
+        try
+        {
+            using FileStream probe = new(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
 
     private void ReportIncomplete(Dictionary<TestFileSkip, List<string>> skipped, IReadOnlyList<SourceFileState> files)
     {

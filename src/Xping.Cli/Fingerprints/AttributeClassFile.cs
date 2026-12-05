@@ -79,10 +79,25 @@ internal static class AttributeClassFile
     /// <returns>The line end.</returns>
     public static string LineEndOf(ReadOnlySpan<byte> bytes)
     {
+        // A UTF-16 CRLF is 0D 00 0A 00 (or 00 0D 00 0A), so its bytes don't sit side by side: decode
+        // by the BOM first. Anything else is ASCII-compatible and read as bytes.
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]))
+            return FirstLineEnd(Encoding.Unicode.GetString(bytes[2..]));
+        if (bytes.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+            return FirstLineEnd(Encoding.BigEndianUnicode.GetString(bytes[2..]));
+
         int index = bytes.IndexOfAny((byte)'\r', (byte)'\n');
         if (index < 0 || bytes[index] == (byte)'\n')
             return "\n";
         return index + 1 < bytes.Length && bytes[index + 1] == (byte)'\n' ? "\r\n" : "\r";
+    }
+
+    private static string FirstLineEnd(string text)
+    {
+        int index = text.AsSpan().IndexOfAny('\r', '\n');
+        if (index < 0 || text[index] == '\n')
+            return "\n";
+        return index + 1 < text.Length && text[index + 1] == '\n' ? "\r\n" : "\r";
     }
 
     /// <summary>

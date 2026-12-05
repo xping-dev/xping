@@ -65,6 +65,20 @@ public sealed class AttributeClassFileTests : IDisposable
     public void TheLineEndIsTheProjectFilesFirst(string project, string lineEnd) =>
         Assert.Equal(lineEnd, AttributeClassFile.LineEndOf(System.Text.Encoding.UTF8.GetBytes(project)));
 
+    [Theory]
+    [InlineData("utf-16", "\r\n")]
+    [InlineData("utf-16", "\n")]
+    [InlineData("utf-16", "\r")]
+    [InlineData("utf-16BE", "\r\n")]
+    [InlineData("utf-16BE", "\r")]
+    public void AUtf16ProjectFileKeepsItsLineEnd(string encoding, string lineEnd)
+    {
+        System.Text.Encoding text = System.Text.Encoding.GetEncoding(encoding);
+        byte[] project = [.. text.GetPreamble(), .. text.GetBytes("<Project>" + lineEnd + "</Project>" + lineEnd)];
+
+        Assert.Equal(lineEnd, AttributeClassFile.LineEndOf(project));
+    }
+
     [Fact]
     public void AnSdkStyleProjectTakesTheClass()
     {
