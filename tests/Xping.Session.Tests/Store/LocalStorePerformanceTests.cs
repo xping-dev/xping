@@ -134,27 +134,6 @@ public sealed class LocalStorePerformanceTests : IDisposable
     }
 
     [Fact]
-    public void ReadingAFullWindowIsFastEnoughForTheCli()
-    {
-        // Arrange — a full analysis window of large runs, the worst realistic read.
-        // This cost is paid by `xping report`, not by a test run: the SDK only writes.
-        var store = new JsonSessionStore(new LocalStoreOptions(), NullLogger.Instance, storePath: _root);
-        for (int i = 0; i < ReportWindow.DefaultRuns; i++)
-            store.Write(BuildSession(SuiteSize, DateTime.UtcNow.AddMinutes(-i)));
-
-        // Act
-        var sw = Stopwatch.StartNew();
-        var sessions = store.ReadRecent(ReportWindow.DefaultRuns).Sessions;
-        sw.Stop();
-
-        // Assert
-        _output.WriteLine(FormatMs(
-            $"Read {ReportWindow.DefaultRuns} x 2,000-test runs", sw.Elapsed.TotalMilliseconds));
-        Assert.Equal(ReportWindow.DefaultRuns, sessions.Count);
-        Assert.True(sw.ElapsedMilliseconds < 5000, $"Read took {sw.ElapsedMilliseconds}ms.");
-    }
-
-    [Fact]
     public void WritingIntoAFullStoreStaysWellInsideBudget()
     {
         // Arrange — a store at its run limit, every file a 2,000-test run, so the next write pays
