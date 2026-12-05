@@ -27,31 +27,54 @@ public enum VcsFailureKind
     /// <summary>400 or 422: the provider refused the body.</summary>
     InvalidBody,
 
-    /// <summary>Anything else.</summary>
+    /// <summary>Anything else, a redirect included.</summary>
     Unexpected
 }
 
-internal sealed record VcsCallFailure(VcsFailureKind Kind, string Message, int? HttpStatus, TimeSpan? RetryAfter);
+/// <summary>How a provider call failed. Never holds a token or a response body.</summary>
+/// <param name="Kind">The kind.</param>
+/// <param name="Message">The step and the HTTP status, for a person.</param>
+/// <param name="HttpStatus">The HTTP status, when the provider answered.</param>
+/// <param name="RetryAfter">How long the provider asked to wait, for a rate limit.</param>
+public sealed record VcsCallFailure(VcsFailureKind Kind, string Message, int? HttpStatus, TimeSpan? RetryAfter);
 
 /// <summary>
 /// The outcome of a provider call. A value, never an exception, and not <c>Result&lt;T&gt;</c>: the
 /// publisher branches on the failure kind and the retry-after value, which an <c>Error</c> cannot carry.
 /// </summary>
-internal sealed record VcsCallResult<T>(T? Value, VcsCallFailure? Failure)
+/// <typeparam name="T">What the call returns.</typeparam>
+/// <param name="Value">What the call returned; default on failure.</param>
+/// <param name="Failure">How it failed; <see langword="null"/> on success.</param>
+public sealed record VcsCallResult<T>(T? Value, VcsCallFailure? Failure)
 {
+    /// <summary>Whether the call succeeded.</summary>
     public bool IsSuccess => Failure is null;
 
+    /// <summary>A success.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The result.</returns>
+#pragma warning disable CA1000 // A factory on the generic type reads best at the call sites.
     public static VcsCallResult<T> Success(T value) => new(value, null);
 
+    /// <summary>A failure.</summary>
+    /// <param name="failure">How it failed.</param>
+    /// <returns>The result.</returns>
     public static VcsCallResult<T> Fail(VcsCallFailure failure) => new(default, failure);
+#pragma warning restore CA1000
 }
 
 /// <inheritdoc cref="VcsCallResult{T}"/>
-internal sealed record VcsCallResult(VcsCallFailure? Failure)
+/// <param name="Failure">How it failed; <see langword="null"/> on success.</param>
+public sealed record VcsCallResult(VcsCallFailure? Failure)
 {
+    /// <summary>Whether the call succeeded.</summary>
     public bool IsSuccess => Failure is null;
 
+    /// <summary>A success.</summary>
     public static VcsCallResult Success { get; } = new((VcsCallFailure?)null);
 
+    /// <summary>A failure.</summary>
+    /// <param name="failure">How it failed.</param>
+    /// <returns>The result.</returns>
     public static VcsCallResult Fail(VcsCallFailure failure) => new(failure);
 }

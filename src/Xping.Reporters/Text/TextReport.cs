@@ -73,10 +73,9 @@ public static class TextReport
 
     private static List<string> Header(CheckResult result, Writer report)
     {
-        CheckInputs inputs = result.Inputs;
         List<string> lines = [What(result, report)];
 
-        string inputLine = string.Join(' ', new[] { Changes(inputs), Results(result), History(inputs) }.Where(clause => clause is not null));
+        string inputLine = ReportWords.Inputs(result);
         if (inputLine.Length > 0)
             lines.Add(inputLine);
 
@@ -168,70 +167,12 @@ public static class TextReport
         return $"fetched {Plural((int)age.TotalDays, "day")} ago";
     }
 
-    private static string? Changes(CheckInputs inputs)
-    {
-        if (inputs.Changes is not { } changes)
-            return null;
-
-        string files = (changes.Files == 1 ? "1 file" : Number(changes.Files) + " files") + " changed";
-        return changes.TestFiles switch
-        {
-            0 => files + ", no test files.",
-            1 => files + ", 1 of them a test.",
-            _ => files + ", " + Number(changes.TestFiles) + " of them tests.",
-        };
-    }
-
-    private static string? Results(CheckResult result)
-    {
-        IReadOnlyList<ResultFileInput> results = result.Inputs.Results;
-        if (results.Count == 0)
-        {
-            // An error result stopped before it read results: "none" would say it found none.
-            return result.Outcome == CheckOutcome.Error ? null : "Results: none.";
-        }
-
-        int failed = results.Count(file => file.State == ResultFileState.Failed);
-        ResultFileInput[] read = [.. results.Where(file => file.State != ResultFileState.Failed)];
-        long executions = read.Sum(file => (long)(file.Executions ?? 0));
-        string text = $"Results: {Plural(read.Length, "file")}, {Plural(executions, "execution")}";
-        if (failed > 0)
-            text += $"; {Plural(failed, "file")} unreadable";
-        return text + ".";
-    }
-
-    private static string? History(CheckInputs inputs) => inputs.History switch
-    {
-        { State: HistoryState.Available, Runs: { } runs } => $"History: {Plural(runs, "run")}.",
-        { State: HistoryState.Available } => "History: available.",
-        { State: HistoryState.Missing } => "History: none; verdicts use the diff only.",
-        { State: HistoryState.Unreadable } => "History: unreadable; verdicts use the diff only.",
-        _ => null,
-    };
-
-    private static string? Policy(PolicySummary? policy, Writer report)
-    {
-        if (policy is null)
-            return null;
-
-        string? signals = policy.Signals.Count == 0
-            ? null
-            : string.Join("; ", policy.Signals.Select(signal => report.Value(WithoutFinalPeriod(signal.Text))));
-        string WithSignals(string lead) => signals is null ? lead + "." : lead + ": " + signals + ".";
-
-        // `applied` absent (a read file) reads as base; `applied: agent` reads as an agent policy whatever the authorship.
-        if (policy.Applied == AppliedPolicy.Agent)
-            return WithSignals("Agent policy");
-
-        return policy.Authorship switch
-        {
-            Authorship.Agent => WithSignals("Agent PR, base policy (no agents overlay)"),
-            Authorship.Human => signals is null ? null : WithSignals("Base policy"),
-            _ => "Authorship unknown: base policy." + (signals is null ? string.Empty : " Signals: " + signals + "."),
-        };
-    }
-
-    private static string WithoutFinalPeriod(string text) => text.EndsWith('.') ? text[..^1] : text;
+    private static string? Policy(PolicySummary? policy, Writer report) =>
+        ReportWords.Policy(
+            policy,
+            policy is null || policy.Signals.Count == 0
+                ? null
+                : string.Join("; ", policy.Signals.Select(signal => report.Value(ReportWords.WithoutFinalPeriod(signal.Text)))));
 
     // ---- Findings (§6.2) ----
 
@@ -303,24 +244,7 @@ public static class TextReport
 
     // Hint values keep what a command keeps (§6.2): SuppressionHints only returns values that
     // TerminalCharset.Command leaves unchanged, so they are printed as they are.
-    private static string? Hint(ReportedFinding finding) => SuppressionHints.For(finding) switch
-    {
-        InlineHint inline => $"To suppress: add {CodeSpan.Of($"xping:ignore {inline.RuleId}: <why>")} to the test.",
-        ConfigTestHint test => ConfigHint(test.RuleId, "test", test.Test, test.AppliesOnceMerged),
-        ConfigPathHint path => ConfigHint(path.RuleId, "path", path.Path, appliesOnceMerged: true),
-        _ => null,
-    };
-
-    private static string ConfigHint(string ruleId, string key, string value, bool appliesOnceMerged)
-    {
-        string entry = $"- {{ rules: [{ruleId}], {key}: {YamlString(value)}, reason: \"<why>\" }}";
-        return $"To suppress: add to `suppressions` in .xping.yml: {CodeSpan.Of(entry)}"
-            + (appliesOnceMerged ? " (applies once merged)." : ".");
-    }
-
-    // A YAML double-quoted string, so a name with ": " or " #" stays one value.
-    private static string YamlString(string value) =>
-        "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+    private static string? Hint(ReportedFinding finding) => ReportWords.Hint(SuppressionHints.For(finding));
 
     // ---- Suppressed (§6.3) ----
 
@@ -368,7 +292,7 @@ public static class TextReport
     {
         ReportCounts counts = ReportCounts.Of(result);
         string exit = $" Exit {result.ExitCode.ToString(CultureInfo.InvariantCulture)}.";
-        string countList = CountList(counts);
+        string countList = ReportWords.CountList(counts);
 
         string summary = result.Outcome switch
         {
@@ -403,23 +327,6 @@ public static class TextReport
         if (result.Timing is { } timing)
             lines.Add(Timing(timing));
         return lines;
-    }
-
-    private static string CountList(ReportCounts counts)
-    {
-        string?[] parts =
-        [
-            counts.Blocking > 0 ? Number(counts.Blocking) + " blocking" : null,
-            counts.Warnings > 0 ? Plural(counts.Warnings, "warning") : null,
-            counts.FailingTests > 0 ? Plural(counts.FailingTests, "failing test") : null,
-            counts.ExpectationsChanged > 0 ? Plural(counts.ExpectationsChanged, "expectation") + " changed" : null,
-            counts.Info > 0 ? Number(counts.Info) + " info" : null,
-            counts.Suppressed > 0
-                ? Number(counts.Suppressed) + " suppressed"
-                    + (counts.SuppressedNew > 0 ? $" ({Number(counts.SuppressedNew)} added in this change)" : string.Empty)
-                : null,
-        ];
-        return string.Join(", ", parts.OfType<string>());
     }
 
     private static string Timing(CheckTiming timing)
@@ -459,9 +366,9 @@ public static class TextReport
         return $"{location}: {diagnostic.Message}";
     }
 
-    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
+    private static string Number(long value) => ReportWords.Number(value);
 
-    private static string Plural(long count, string noun) => $"{Number(count)} {noun}{(count == 1 ? string.Empty : "s")}";
+    private static string Plural(long count, string noun) => ReportWords.Plural(count, noun);
 
     /// <summary>Writes blocks separated by one empty line, every line ended by <c>\n</c>.</summary>
     private sealed class Writer(TextWriter writer, ReportGlyphs glyphs)

@@ -39,6 +39,12 @@ internal static class CheckCommand
             Description = "Write the report to this file instead of standard output.",
         };
 
+        // For teams that want only the CI summary but keep the token for API lookups (Spec 035 §3).
+        var noComment = new Option<bool>("--no-comment")
+        {
+            Description = "Don't post or update the PR/MR comment.",
+        };
+
         var provider = CommonOptions.Provider();
 
         // TODO(spec 038): passed to ProviderStamping.Environment and the import context once check imports evidence.
@@ -46,14 +52,18 @@ internal static class CheckCommand
 
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
         {
-            results, baseRef, local, format, output, provider, env,
+            results, baseRef, local, format, output, noComment, provider, env,
         };
 
         // No --history-ref: a PR controls its own workflow and must not point its check at a branch it
         // controls (Spec 005 §9). TODO(spec): on a PR, read the base side too (Spec 038, ConfigSides).
         command.SetAction((parseResult, cancellationToken) => RunAsync(
             context,
-            new Reporting(parseResult.GetValue(format), parseResult.GetValue(output), parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci),
+            new Reporting(
+                parseResult.GetValue(format),
+                parseResult.GetValue(output),
+                parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci,
+                parseResult.GetValue(noComment)),
             parseResult.GetValue(provider),
             cancellationToken));
         return command;
@@ -150,6 +160,10 @@ internal static class CheckCommand
             .ConfigureAwait(false);
     }
 
-    /// <summary>How the result is reported: <c>--format</c>, <c>--output</c>, and the mode it records.</summary>
-    private sealed record Reporting(ReportFormat Format, string? OutputPath, CheckMode Mode);
+    /// <summary>
+    /// How the result is reported: <c>--format</c>, <c>--output</c>, the mode it records, and
+    /// <c>--no-comment</c>. TODO(spec 038): the posting stage passes <see cref="NoComment"/> to
+    /// <c>PrCommentReporter</c>.
+    /// </summary>
+    private sealed record Reporting(ReportFormat Format, string? OutputPath, CheckMode Mode, bool NoComment);
 }

@@ -16,8 +16,16 @@ public sealed class CheckResultReaderTests
 {
     public static TheoryData<string> Goldens() => [.. CheckResultSamples.All.Keys.Order(StringComparer.Ordinal)];
 
+    // The per-node fuzz tests below are quadratic in a file's size: the bulk goldens repeat one shape
+    // hundreds of times and add no shape the others don't have.
     public static TheoryData<string> AllSamples() =>
-        [.. CheckResultSamples.All.Keys.Append("future-minor").Append("future-major").Order(StringComparer.Ordinal)];
+        [
+            .. CheckResultSamples.All.Keys
+                .Where(name => !CheckResultSamples.Bulk.Contains(name))
+                .Append("future-minor")
+                .Append("future-major")
+                .Order(StringComparer.Ordinal),
+        ];
 
     [Theory]
     [MemberData(nameof(Goldens))]

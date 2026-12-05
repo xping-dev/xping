@@ -12,39 +12,36 @@ using Xping.Providers.Comments;
 
 namespace Xping.Providers.AzureDevOps;
 
-/// <summary>What the Azure DevOps adapter needs to address the API: the client, the base URL, the headers.</summary>
+/// <summary>What Azure DevOps requests share: the API version and the headers.</summary>
 internal static class AzureDevOpsApi
 {
-    public const string HttpClientName = "VcsAzureDevOps";
-
     public const string ApiVersion = "api-version=7.1";
 
     /// <summary>
-    /// <c>{server}/{organization}/{project}/_apis/</c>, or null when <paramref name="owner"/> is not
-    /// <c>{organization or collection}/{project}</c>. The owner splits at its first <c>/</c>: a project
-    /// name cannot hold one. On Server the server URL stops before the collection, which the owner names.
+    /// A request with the <c>User-Agent</c> and the credential: <c>Bearer</c> when it has JWT form
+    /// (<c>System.AccessToken</c>), else <c>Basic</c> with an empty user (a PAT), as Spec 026 §4.2 does for git.
     /// </summary>
-    public static Uri? BaseUri(string serverUrl, string owner)
-    {
-        int slash = owner.IndexOf('/', StringComparison.Ordinal);
-        if (slash <= 0 || slash == owner.Length - 1)
-            return null;
-
-        string organization = Uri.EscapeDataString(owner[..slash]);
-        string project = Uri.EscapeDataString(owner[(slash + 1)..]);
-        return new Uri($"{serverUrl.TrimEnd('/')}/{organization}/{project}/_apis/");
-    }
-
-    public static HttpRequestMessage Request(HttpMethod method, Uri uri, string pat, object? jsonBody = null)
+    public static HttpRequestMessage Request(HttpMethod method, Uri uri, string token, object? jsonBody = null)
     {
         HttpRequestMessage request = new(method, uri);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + pat)));
+        request.Headers.UserAgent.Add(VcsHttpResponse.UserAgent);
+        request.Headers.Authorization = IsJwt(token)
+            ? new AuthenticationHeaderValue("Bearer", token)
+            : new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + token)));
 
         if (jsonBody is not null)
             request.Content = new StringContent(JsonSerializer.Serialize(jsonBody), Encoding.UTF8, "application/json");
 
         return request;
     }
+
+    /// <summary>Three non-empty base64url parts joined by dots: a JWT. A PAT is one base32 or base64 run.</summary>
+    public static bool IsJwt(string token)
+    {
+        string[] parts = token.Split('.');
+        return parts.Length == 3 && parts.All(part => part.Length > 0 && part.All(IsBase64Url));
+    }
+
+    private static bool IsBase64Url(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 }

@@ -37,6 +37,14 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
     /// <remarks>TODO(spec 048): the Azure DevOps lookups.</remarks>
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
 
+    /// <inheritdoc />
+    public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(time);
+        return new AzureDevOpsVcsProvider(http, time);
+    }
+
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {
         string? token = env.GetVariable("SYSTEM_ACCESSTOKEN");
