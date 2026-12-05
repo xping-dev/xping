@@ -11,8 +11,8 @@ namespace Xping.Session.Store;
 /// Creates <see cref="ILocalSessionStore"/> instances over the on-disk local session store.
 /// </summary>
 /// <remarks>
-/// The Xping CLI reads full sessions through this for local analysis; the SDK itself only writes
-/// them, through DI. Going through the interface keeps the CLI off the file layout, which
+/// The SDK's write path: it writes each finished session through the store this returns, which
+/// also applies retention. Going through the interface keeps the SDK off the file layout, which
 /// <see cref="JsonSessionStore"/> owns.
 /// </remarks>
 internal static class LocalSessionStore

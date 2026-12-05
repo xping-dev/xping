@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.IO.Compression;
 using System.Runtime.InteropServices;
-using System.Text;
-using Microsoft.Extensions.Logging.Abstractions;
-using Xping.Session.Models;
-using Xping.Session.Models.Builders;
-using Xping.Session.Models.Executions;
-using Xping.Session.Store;
 using Xping.Session.Store.Internals;
 
 namespace Xping.Session.Tests.Store;
@@ -36,53 +29,6 @@ public sealed class LocalStoreReviewFixesTests : IDisposable
         catch (UnauthorizedAccessException)
         {
         }
-    }
-
-    private static TestSession BuildSession(string name = "T") =>
-        new TestSessionBuilder()
-            .WithSessionId(Guid.NewGuid())
-            .WithStartedAt(DateTime.UtcNow)
-            .AddExecutions(
-            [
-                new TestExecutionBuilder()
-                    .WithIdentity(new TestIdentityBuilder()
-                        .WithFullyQualifiedName("MyApp.Tests.Sample." + name)
-                        .WithFingerprint("fp")
-                        .WithAssembly("MyApp.Tests")
-                        .WithDisplayName(name)
-                        .Build())
-                    .WithOutcome(TestOutcome.Passed)
-                    .Build()
-            ])
-            .Build();
-
-    private JsonSessionStore CreateStore() =>
-        new(new LocalStoreOptions(), NullLogger.Instance, storePath: _root);
-
-    [Fact]
-    public void AMalformedSessionDoesNotBreakDelete()
-    {
-        // Arrange — a scoped delete has to read each file to learn its assembly, so a corrupt file
-        // must cost that file alone rather than the whole operation.
-        JsonSessionStore store = CreateStore();
-        store.Write(BuildSession("good"));
-
-        string path = Path.Combine(
-            LocalStorePathResolver.GetSessionsDirectory(_root),
-            "session-0638999999999999998-deadbee0.json.gz");
-
-        using (var file = new FileStream(path, FileMode.Create))
-        using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
-        using (var writer = new StreamWriter(gzip, new UTF8Encoding(false)))
-        {
-            writer.WriteLine("{ not json either");
-        }
-
-        // Act
-        store.Delete("Nonexistent.Tests");
-
-        // Assert — the readable session was out of scope, so it survives.
-        Assert.Single(store.ReadRecent(10).Sessions);
     }
 
     [Fact]
@@ -135,6 +81,4 @@ public sealed class LocalStoreReviewFixesTests : IDisposable
             Path.Combine(repo, LocalStorePathResolver.StoreDirectoryName),
             LocalStorePathResolver.Resolve(start));
     }
-
-
 }

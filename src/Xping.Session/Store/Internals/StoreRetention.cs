@@ -21,8 +21,8 @@ namespace Xping.Session.Store.Internals;
 /// </description></item>
 /// <item><description>
 /// Size: oldest first until the store fits <see cref="LocalStoreOptions.MaxBytes"/>, taking runs
-/// outside every assembly's default report window before any inside one, so one large suite cannot
-/// empty another's report.
+/// outside every assembly's newest <see cref="SparedRunsPerAssembly"/> before any among them, so one
+/// large suite cannot take another's recent history.
 /// </description></item>
 /// </list>
 /// <para>
@@ -49,6 +49,11 @@ internal static class StoreRetention
     /// and lose that run, which the writer already treats as a skipped write.
     /// </remarks>
     internal static readonly TimeSpan OrphanedTempAge = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// How many of each assembly's newest runs the size pass spares until no other run is left (20).
+    /// </summary>
+    internal const int SparedRunsPerAssembly = 20;
 
     /// <summary>
     /// Deletes files until the age, count and size limits all hold.
@@ -96,16 +101,16 @@ internal static class StoreRetention
 
         long remainingBytes = pendingTempBytes + ranked.Sum(r => SafeLength(r.File));
 
-        // Runs outside every window first, then — only if the store is still over — the windows
-        // themselves, so MaxBytes stays a real limit even when the windows alone exceed it.
-        foreach (bool inWindow in new[] { false, true })
+        // Unspared runs first, then — only if the store is still over — the spared ones, so MaxBytes
+        // stays a real limit even when the spared runs alone exceed it.
+        foreach (bool spared in new[] { false, true })
         {
             foreach (Ranked run in ranked)
             {
                 if (remainingBytes <= options.MaxBytes)
                     return;
 
-                if (run.InWindow != inWindow || run.File == newest)
+                if (run.Spared != spared || run.File == newest)
                     continue;
 
                 long length = SafeLength(run.File);
@@ -139,9 +144,10 @@ internal static class StoreRetention
     }
 
     /// <summary>
-    /// A file that survived the count, and whether it is in some assembly's default report window.
+    /// A file that survived the count, and whether it is among some assembly's newest
+    /// <see cref="SparedRunsPerAssembly"/> runs.
     /// </summary>
-    private readonly record struct Ranked(FileInfo File, bool InWindow);
+    private readonly record struct Ranked(FileInfo File, bool Spared);
 
     /// <summary>
     /// Keeps the newest <paramref name="maxRuns"/> files of every assembly and deletes the rest.
@@ -164,7 +170,7 @@ internal static class StoreRetention
         ILogger logger)
     {
         IReadOnlyList<string> unattributed = [string.Empty];
-        int windowRuns = Math.Min(maxRuns, ReportWindow.DefaultRuns);
+        int sparedRuns = Math.Min(maxRuns, SparedRunsPerAssembly);
 
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         var kept = new List<Ranked>(files.Count);
@@ -182,7 +188,7 @@ internal static class StoreRetention
             if (!needed && TryDelete(file, logger))
                 continue;
 
-            kept.Add(new Ranked(file, isNewest || keys.Any(k => SeenCount(seen, k) < windowRuns)));
+            kept.Add(new Ranked(file, isNewest || keys.Any(k => SeenCount(seen, k) < sparedRuns)));
 
             foreach (string key in keys)
                 seen[key] = SeenCount(seen, key) + 1;

@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using System.Runtime.InteropServices;
+using Xping.Session.Store;
 using Xping.Session.Store.Internals;
 
 namespace Xping.Session.Tests.Store;
@@ -10,7 +11,7 @@ namespace Xping.Session.Tests.Store;
 [Collection("Sequential")]
 public sealed class LocalStorePathResolverTests : IDisposable
 {
-    private const string StoreVariable = "XPING_LOCAL_STORE";
+    private const string StoreVariable = LocalSessionStore.StoreVariable;
 
     private readonly string _temp;
 

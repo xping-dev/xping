@@ -12,9 +12,8 @@ namespace Xping.Session.Store.Internals;
 /// <remarks>
 /// <para>
 /// The ticks come first so ordinal name order is chronological order. The tags are a short hash of
-/// each assembly the session covers, so retention can count runs per assembly and a scoped read can
-/// skip other assemblies' files, both from a directory listing alone. Opening every file on every
-/// write is what the tags exist to avoid.
+/// each assembly the session covers, so retention can count runs per assembly from a directory
+/// listing alone. Opening every file on every write is what the tags exist to avoid.
 /// </para>
 /// <para>
 /// A session covering more than <see cref="MaxTags"/> assemblies, or none, is written untagged. Its
@@ -88,8 +87,7 @@ internal static class SessionFileName
     /// <remarks>
     /// FNV-1a over the UTF-8 name: stable across processes and platforms, which
     /// <see cref="string.GetHashCode()"/> is not. Two assemblies sharing a tag would only make
-    /// retention count them together, keeping fewer of each, never lose a scoped read: the read still
-    /// projects the session onto the assembly it asked for.
+    /// retention count them together, keeping fewer of each.
     /// </remarks>
     public static string Tag(string assembly)
     {
