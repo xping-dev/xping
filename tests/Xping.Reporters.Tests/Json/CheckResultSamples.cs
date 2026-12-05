@@ -42,7 +42,13 @@ internal static class CheckResultSamples
         ["batch"] = Batch(),
         ["full"] = Full(),
         ["hostile-claim"] = HostileClaim(),
+        ["many-failing"] = ManyFailing(),
+        ["expectations"] = Expectations(),
+        ["oversized"] = Oversized(),
     };
+
+    /// <summary>The goldens of Spec 035 §13 that hold hundreds of findings of one shape, for the comment's caps.</summary>
+    public static IReadOnlySet<string> Bulk { get; } = new HashSet<string>(StringComparer.Ordinal) { "many-failing", "expectations", "oversized" };
 
     /// <summary>
     /// The PR description of <c>hostile-claim</c> (Spec 030 §12.3): a backtick, HTML, a link, a
@@ -798,6 +804,171 @@ internal static class CheckResultSamples
             [],
             [],
             Timing(2026, 11, 30, 15, 30, 0, 0, 4210));
+    }
+
+    // Spec 035 §13: 200 tests failing at once (a database outage, Spec 032 §17), one of them on a
+    // second environment too. Pins the comment's FailingTests cap, which counts tests.
+    private static CheckResult ManyFailing()
+    {
+        const string file = "tests/Acme.Orders.Tests/OrderRepositoryTests.cs";
+        List<ReportedFinding> findings = [];
+        for (int i = 1; i <= 200; i++)
+        {
+            string name = $"Acme.Orders.Tests.OrderRepositoryTests.Query_{i:D3}_ReturnsOrders";
+            IEnumerable<string?> environments = i == 1 ? [null, "windows-x64"] : [null];
+            foreach (string? environment in environments)
+            {
+                findings.Add(Finding(
+                    RuleIds.FailureTriage,
+                    PolicyLevel.Info,
+                    "Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.",
+                    ResultsTest(name),
+                    [new FindingLocation(file, LocationSide.Head, Span(10 + (i * 8), 1, 11 + (i * 8), 1))],
+                    [
+                        Evidence(
+                            "testFailed",
+                            EvidenceSource.Results,
+                            "Failed with `Npgsql.NpgsqlException` in the test.",
+                            ("exceptionType", "Npgsql.NpgsqlException"),
+                            ("site", "test")),
+                    ],
+                    discriminator: environment));
+            }
+        }
+
+        return Result(
+            CheckMode.Ci,
+            new CheckInputs
+            {
+                Provider = CiProvider.GitHub,
+                Repository = "acme/orders",
+                Event = RunEvent.PullRequest,
+                Run = new RunInput("11223377889", 1),
+                PullRequest = new PullRequestInput(412, "main", "orders-index"),
+                Base = new BaseInput(BaseSha, "main"),
+                Head = new HeadInput(MergeSha, "refs/pull/412/merge"),
+                Changes = new ChangeCounts(2, 0),
+                Results = [new ResultFileInput("artifacts/test-results/orders.trx", ResultFormats.Trx, ResultFileState.Imported, 1, 640)],
+                History = new HistoryInput(HistoryState.Available, HistoryRef, 120),
+            },
+            new PolicySummary(Authorship.Human, AppliedPolicy.Base, []),
+            InFindingOrder(findings),
+            [],
+            [],
+            Timing(2026, 11, 30, 16, 0, 0, 0, 5120));
+    }
+
+    // Spec 035 §13: 40 XP009 info findings over three classes under test and one finding group
+    // without a class. Pins the grouping and both of the section's caps.
+    private static CheckResult Expectations()
+    {
+        (string? Class, string File, int Count)[] groups =
+        [
+            ("FeeCalculator", "tests/Acme.Billing.Tests/FeeCalculatorTests.cs", 12),
+            ("TaxCalculator", "tests/Acme.Billing.Tests/TaxCalculatorTests.cs", 8),
+            ("DiscountPolicy", "tests/Acme.Billing.Tests/DiscountPolicyTests.cs", 3),
+            (null, "tests/Acme.Billing.Tests/InvoiceTests.cs", 17),
+        ];
+
+        List<ReportedFinding> findings = [];
+        foreach ((string? type, string file, int count) in groups)
+        {
+            string testClass = Path.GetFileNameWithoutExtension(file);
+            for (int i = 1; i <= count; i++)
+            {
+                List<(string, object)> data = [("oldText", $"{i}.00m"), ("newText", $"{i}.50m")];
+                if (type is not null)
+                    data.Add(("classUnderTest", type));
+
+                findings.Add(Finding(
+                    RuleIds.ExpectationChanged,
+                    PolicyLevel.Info,
+                    $"Expected value changed from `{i}.00m` to `{i}.50m`.",
+                    FactsTest($"Acme.Billing.Tests.{testClass}.Case_{i:D2}"),
+                    [new FindingLocation(file, LocationSide.Head, Span(10 * i, 9, 10 * i, 40))],
+                    [Evidence("expectedValueChanged", EvidenceSource.Diff, $"`{i}.00m` → `{i}.50m`.", [.. data])]));
+            }
+        }
+
+        return Result(
+            CheckMode.Ci,
+            new CheckInputs
+            {
+                Provider = CiProvider.GitHub,
+                Repository = "acme/billing",
+                Event = RunEvent.PullRequest,
+                Run = new RunInput("11223388990", 1),
+                PullRequest = new PullRequestInput(88, "main", "rounding-rules"),
+                Base = new BaseInput(BaseSha, "main"),
+                Head = new HeadInput(MergeSha, "refs/pull/88/merge"),
+                Changes = new ChangeCounts(5, 4),
+                Results = [new ResultFileInput("artifacts/test-results/billing.trx", ResultFormats.Trx, ResultFileState.Imported, 1, 214)],
+                History = new HistoryInput(HistoryState.Available, HistoryRef, 300),
+            },
+            new PolicySummary(Authorship.Human, AppliedPolicy.Base, []),
+            InFindingOrder(findings),
+            [],
+            [],
+            Timing(2026, 11, 30, 16, 30, 0, 0, 3300));
+    }
+
+    // Spec 004 §5.1's order for findings of one rule, all on head with a span: path, line, column, ID.
+    private static List<ReportedFinding> InFindingOrder(IEnumerable<ReportedFinding> findings) =>
+    [
+        .. findings
+            .OrderBy(finding => finding.Locations[0].Path, StringComparer.Ordinal)
+            .ThenBy(finding => finding.Locations[0].Span!.Line)
+            .ThenBy(finding => finding.Locations[0].Span!.Column)
+            .ThenBy(finding => finding.Id, StringComparer.Ordinal),
+    ];
+
+    // Spec 035 §13: 400 XP001 block findings with long messages and evidence, far over the
+    // comment's budget. Pins truncation.
+    private static CheckResult Oversized()
+    {
+        List<ReportedFinding> findings = [];
+        for (int i = 1; i <= 400; i++)
+        {
+            string file = $"tests/Acme.Ledger.Tests/Postings/PostingRulesFor{(i - 1) / 50:D2}Tests.cs";
+            string root = $"ledger.Entries[{i}].PostingAmountInReportingCurrency";
+            int line = 20 + (((i - 1) % 50) * 12);
+            findings.Add(Finding(
+                RuleIds.AssertionRemoved,
+                PolicyLevel.Block,
+                $"Assertion on `{root}` removed; nothing else in the test checks the posted amount, the currency or the rounding of entry {i}.",
+                FactsTest($"Acme.Ledger.Tests.Postings.PostingRulesTests.Post_Entry{i:D3}_RoundsToReportingCurrency"),
+                [new FindingLocation(file, LocationSide.Base, Span(line, 9, line, 80))],
+                [
+                    Evidence(
+                        "assertionRemoved",
+                        EvidenceSource.Diff,
+                        $"`Assert.Equal(expected.PostingAmountInReportingCurrency, {root})` removed from the test, with the two assertions that checked its rounding.",
+                        ("root", root),
+                        ("oldLine", (long)line)),
+                ],
+                discriminator: root));
+        }
+
+        return Result(
+            CheckMode.Ci,
+            new CheckInputs
+            {
+                Provider = CiProvider.GitHub,
+                Repository = "acme/ledger",
+                Event = RunEvent.PullRequest,
+                Run = new RunInput("11223399112", 1),
+                PullRequest = new PullRequestInput(905, "main", "postings-rewrite"),
+                Base = new BaseInput(BaseSha, "main"),
+                Head = new HeadInput(MergeSha, "refs/pull/905/merge"),
+                Changes = new ChangeCounts(8, 8),
+                Results = [new ResultFileInput("artifacts/test-results/ledger.trx", ResultFormats.Trx, ResultFileState.Imported, 1, 2400)],
+                History = new HistoryInput(HistoryState.Available, HistoryRef, 250),
+            },
+            new PolicySummary(Authorship.Human, AppliedPolicy.Base, []),
+            findings,
+            [],
+            [],
+            Timing(2026, 11, 30, 17, 0, 0, 0, 9100));
     }
 
     private static CheckResult Result(

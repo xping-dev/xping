@@ -24,11 +24,7 @@ internal sealed class GitHubVcsProvider(
 
     private static readonly JsonSerializerOptions RefJson = new(JsonSerializerDefaults.Web);
 
-    private static readonly GitHubMarkdownDialect GitHubDialect = new();
-
     public CiProvider Provider => CiProvider.GitHub;
-
-    public IMarkdownDialect Dialect => GitHubDialect;
 
     public Task<VcsCallResult<VcsRepositoryRef>> ResolveRepositoryAsync(
         VcsRepositoryRef repo,

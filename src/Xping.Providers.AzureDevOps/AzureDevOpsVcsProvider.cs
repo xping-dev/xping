@@ -26,11 +26,7 @@ internal sealed class AzureDevOpsVcsProvider(
 {
     private static readonly JsonSerializerOptions RefJson = new(JsonSerializerDefaults.Web);
 
-    private static readonly AzureDevOpsMarkdownDialect AzureDevOpsDialect = new();
-
     public CiProvider Provider => CiProvider.AzureDevOps;
-
-    public IMarkdownDialect Dialect => AzureDevOpsDialect;
 
     public async Task<VcsCallResult<VcsRepositoryRef>> ResolveRepositoryAsync(
         VcsRepositoryRef repo,

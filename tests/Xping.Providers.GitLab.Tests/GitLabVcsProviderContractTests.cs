@@ -46,10 +46,6 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     public void Dispose() => _server.Dispose();
 
     [Fact]
-    public void Dialect_IsGitLab() =>
-        _sut.Dialect.Should().BeOfType<GitLabMarkdownDialect>();
-
-    [Fact]
     public async Task ResolveRepositoryAsync_NestedNamespace_EscapesThePathAsOneSegmentAndReturnsTheId()
     {
         _server.Given(Request.Create().WithPath(new WildcardMatcher("/api/v4/projects/*")).UsingGet()
