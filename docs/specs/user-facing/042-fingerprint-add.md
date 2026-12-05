@@ -298,7 +298,7 @@ Skipped 2 generated files.
 - `--dry-run` says "Would add" and "Would add the attribute class". No values: the next run draws new ones.
 - Nothing to add: `Every test has a fingerprint.` (plus the "Not added" and "Skipped" lines when there are any).
 - `noPlace` text: "no place for a marker that Xping would read; add one by hand."
-- `twinsDisagree` text: "its `#if` twins carry different fingerprints; give it the one that holds its history." A test in a file `add` won't write: "the file can't be written back unchanged (encoding).", "the file is read-only." or, for a file that changed on disk before the move (§11.2), "the file changed on disk while xping ran; run it again."
+- `twinsDisagree` text: "its `#if` twins carry different fingerprints; give it the one that holds its history." A test in a file `add` won't write: "the file can't be written back unchanged (encoding).", "the file is read-only." or, for a file that changed on disk before the move (§11.2), "the file changed on disk while xping ran; run it again." A test in a file a write error (XPD046, §11.2) stopped the run before, the failing file included, or in every file when an attribute class file couldn't be written: "a write error stopped xping before this file was written."
 - A given file that isn't a test file: `Not a test file: <path>`. A given directory with no test file in it: `No test files in: <path>` (`.` for the repository root). These lines come last, after "Skipped".
 - Counts take the singular for one: `Added 1 fingerprint in 1 file.`, `Skipped 1 generated file.`
 - `--verbose` adds one line per marked test (`path:line name`) to the verbose log.

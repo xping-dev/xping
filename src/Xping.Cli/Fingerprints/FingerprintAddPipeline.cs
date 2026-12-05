@@ -315,8 +315,9 @@ internal sealed partial class FingerprintAddPipeline
                 continue;
 
             string text = file.Writer.Apply(plan, file.Values);
+            // The file has tests to mark, so an unchanged text means they'd silently get nothing.
             if (ReferenceEquals(text, plan.Text) || text == plan.Text)
-                continue;
+                return VerificationFailed(file.Path, "the new text is the same as the old, though it has tests to mark");
 
             FingerprintPlan again = file.Writer.Plan(file.Path, text, file.ProjectAttribute, cancellationToken);
             if (Verify(plan, file.Values, again) is { } problem)
@@ -527,9 +528,6 @@ internal sealed partial class FingerprintAddPipeline
         foreach (SourceFileState file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
             FingerprintPlan plan = file.Plan!;
-            if (file.Failed)
-                continue;
-
             bool changes = file.NewBytes is not null && file.Blocked is null && (dryRun || file.Written);
             IReadOnlyList<PlannedTest> lines = changes ? file.Replanned!.Tests : plan.Tests;
             for (int i = 0; i < plan.Tests.Count; i++)
@@ -541,7 +539,8 @@ internal sealed partial class FingerprintAddPipeline
                     TestAction.Conflict => NotAddedReason.Conflict,
                     TestAction.NoPlace => NotAddedReason.NoPlace,
                     TestAction.TwinsDisagree => NotAddedReason.TwinsDisagree,
-                    _ when IsMarked(test.Action) && !changes => file.Blocked,
+                    // Not blocked yet unchanged: a write error stopped the run before this file (§11.2).
+                    _ when IsMarked(test.Action) && !changes => file.Blocked ?? NotAddedReason.WriteFailed,
                     _ => null,
                 };
                 if (reason is { } why)

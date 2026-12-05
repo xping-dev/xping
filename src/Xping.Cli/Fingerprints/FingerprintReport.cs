@@ -29,6 +29,9 @@ internal enum NotAddedReason
 
     /// <summary>Its file changed on disk between reading and writing.</summary>
     Changed,
+
+    /// <summary>A write error (XPD046) stopped the run before its file was written.</summary>
+    WriteFailed,
 }
 
 /// <summary>A file that got (or would get) fingerprints.</summary>
@@ -120,6 +123,7 @@ internal static class FingerprintReport
         NotAddedReason.Encoding => "the file can't be written back unchanged (encoding).",
         NotAddedReason.ReadOnly => "the file is read-only.",
         NotAddedReason.Changed => "the file changed on disk while xping ran; run it again.",
+        NotAddedReason.WriteFailed => "a write error stopped xping before this file was written.",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 

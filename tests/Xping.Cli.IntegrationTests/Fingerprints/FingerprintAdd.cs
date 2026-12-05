@@ -84,7 +84,7 @@ internal static class FingerprintAdd
 
 /// <summary>
 /// A writer that drops the last of two or more markers from <see cref="Apply"/>'s text: verification
-/// must catch it. (Dropping the only one would give back the old text, which isn't written.)
+/// must catch it. (Dropping the only one would give back the old text: see <see cref="UnchangedWriter"/>.)
 /// </summary>
 /// <param name="inner">The real writer.</param>
 internal sealed class DroppingWriter(IFingerprintWriter inner) : IFingerprintWriter
@@ -108,4 +108,19 @@ internal sealed class DroppingWriter(IFingerprintWriter inner) : IFingerprintWri
         int end = text.IndexOf('\n', at) + 1;
         return text.Remove(start, end - start);
     }
+}
+
+/// <summary>A writer whose <see cref="Apply"/> gives back the old text: verification must catch it.</summary>
+/// <param name="inner">The real writer.</param>
+internal sealed class UnchangedWriter(IFingerprintWriter inner) : IFingerprintWriter
+{
+    public IReadOnlyList<string> Languages => inner.Languages;
+
+    public IReadOnlyList<AttributeClass> FindAttributeClasses(string path, string text, CancellationToken cancellationToken) =>
+        inner.FindAttributeClasses(path, text, cancellationToken);
+
+    public FingerprintPlan Plan(string path, string text, AttributeClass? projectAttribute, CancellationToken cancellationToken) =>
+        inner.Plan(path, text, projectAttribute, cancellationToken);
+
+    public string Apply(FingerprintPlan plan, IReadOnlyList<string> values) => plan.Text;
 }

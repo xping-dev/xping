@@ -115,7 +115,10 @@ public sealed class FingerprintAddCommandTests
             Assert.Equal(Marked("ATests", 1), Read(repo, "tests/A.Tests/ATests.cs"));
             Assert.Equal(TestClass("BTests"), Read(repo, "tests/B.Tests/BTests.cs"));
             Assert.Contains("tests/B.Tests/BTests.cs: can't be written:", error, StringComparison.Ordinal);
-            Assert.Equal("Added 1 fingerprint in 1 file.\n  tests/A.Tests/ATests.cs: 1 (comment)\n", output);
+            Assert.Equal(
+                "Added 1 fingerprint in 1 file.\n  tests/A.Tests/ATests.cs: 1 (comment)\n"
+                + "Not added (1):\n  tests/B.Tests/BTests.cs:7 Shop.Tests.BTests.Works: a write error stopped xping before this file was written.\n",
+                output);
         }
         finally
         {
@@ -165,7 +168,10 @@ public sealed class FingerprintAddCommandTests
             Assert.Equal(TestClass("CartTests"), Read(repo, "tests/Shop.Tests/Cart/CartTests.cs"));
             Assert.False(File.Exists(Path.Combine(locked, "TestFingerprintAttribute.cs")));
             Assert.Contains("tests/Shop.Tests/TestFingerprintAttribute.cs: can't write the attribute class:", error, StringComparison.Ordinal);
-            Assert.Equal("Every test has a fingerprint.\n", output);
+            Assert.Equal(
+                "Every test has a fingerprint.\nNot added (1):\n"
+                + "  tests/Shop.Tests/Cart/CartTests.cs:7 Shop.Tests.CartTests.Works: a write error stopped xping before this file was written.\n",
+                output);
         }
         finally
         {
@@ -191,6 +197,20 @@ public sealed class FingerprintAddCommandTests
         Assert.Equal(TestClass("CartTests"), Read(repo, "tests/Shop.Tests/CartTests.cs"));
         Assert.Equal(twoTests, Read(repo, "tests/Shop.Tests/OrderTests.cs"));
         Assert.Contains("tests/Shop.Tests/OrderTests.cs: internal error: the new text failed verification", error, StringComparison.Ordinal);
+        Assert.Empty(output);
+    }
+
+    [Fact]
+    public void AnUnchangedTextForTestsToMarkFailsVerification()
+    {
+        using TempGitRepo repo = Shop("CartTests");
+
+        var (exitCode, output, error) = FingerprintAdd.Run(
+            repo, [], services: s => s with { Writers = [new UnchangedWriter(s.Writers[0])] });
+
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.Equal(TestClass("CartTests"), Read(repo, "tests/Shop.Tests/CartTests.cs"));
+        Assert.Contains("tests/Shop.Tests/CartTests.cs: internal error: the new text failed verification", error, StringComparison.Ordinal);
         Assert.Empty(output);
     }
 
