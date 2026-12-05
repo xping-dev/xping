@@ -4,6 +4,7 @@
 using Xping.Core.Diagnostics;
 using Xping.Core.Runs;
 using Xping.Providers;
+using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
@@ -50,4 +51,10 @@ internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCi
     public ProviderSecrets ReadSecrets(IEnvironmentVariableProvider env) => Secrets;
 
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => Api;
+
+    /// <summary>The client <see cref="CreateCommentClient"/> returns.</summary>
+    public IVcsProvider? CommentClient { get; init; }
+
+    public IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time) =>
+        CommentClient ?? throw new InvalidOperationException("The test set no comment client.");
 }

@@ -244,6 +244,13 @@ public static class DiagnosticCodes
     /// </summary>
     public const string PartialCloneRefused = "XPD047";
 
+    /// <summary>
+    /// The PR comment couldn't be posted (Spec 035 §9.4). Names the step, the HTTP status and, for
+    /// 401/403, the permission the token needs; never the token or a response body. The exit code
+    /// doesn't change.
+    /// </summary>
+    public const string CommentNotPosted = "XPD050";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -262,7 +269,7 @@ public static class DiagnosticCodes
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
-            or ResultFileSkipped => DiagnosticSeverity.Warning,
+            or ResultFileSkipped or CommentNotPosted => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),

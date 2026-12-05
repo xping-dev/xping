@@ -41,6 +41,14 @@ public sealed class GitLabAdapter : ICiProviderAdapter
     /// <remarks>Everything Xping reads on GitLab is in the environment (Spec 008 §6): nothing to look up, for good.</remarks>
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
 
+    /// <inheritdoc />
+    public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(time);
+        return new GitLabVcsProvider(http, time);
+    }
+
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {
         string? jobToken = env.GetVariable("CI_JOB_TOKEN");

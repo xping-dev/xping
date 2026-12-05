@@ -11,18 +11,18 @@ using Xping.Providers.Comments;
 
 namespace Xping.Providers.GitLab;
 
-/// <summary>What the GitLab adapter needs to address the API: the client, the base URL, the headers, the project segment.</summary>
+/// <summary>What GitLab requests share: the headers and the project segment.</summary>
 internal static class GitLabApi
 {
-    public const string HttpClientName = "VcsGitLab";
-
-    /// <summary><c>{server}/api/v4/</c>; a server under a relative URL root already carries it.</summary>
-    public static Uri BaseUri(string serverUrl) => new(serverUrl.TrimEnd('/') + "/api/v4/");
-
+    /// <summary>
+    /// A request with the token in <c>PRIVATE-TOKEN</c>: <c>XPING_GITLAB_TOKEN</c> is a project or
+    /// personal access token, never a job token (Spec 049 §7).
+    /// </summary>
     public static HttpRequestMessage Request(HttpMethod method, Uri uri, string token, object? jsonBody = null)
     {
         HttpRequestMessage request = new(method, uri);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.UserAgent.Add(VcsHttpResponse.UserAgent);
         request.Headers.Add("PRIVATE-TOKEN", token);
 
         if (jsonBody is not null)

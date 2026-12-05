@@ -4,81 +4,62 @@
 // Copied from xping-dev/dashboard@f250a6e tests/Xping.Providers.Tests/VcsIntegration/GitHubVcsProviderContractTests.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using System.Globalization;
 using System.Text.Json;
 using AwesomeAssertions;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Time.Testing;
-using NSubstitute;
-using WireMock.RequestBuilders;
-using WireMock.ResponseBuilders;
-using WireMock.Server;
 
 using Xping.Providers.Comments;
-using Xping.Providers.GitHub;
 using Xping.Session.Models.Runs;
+using Xping.Testing.Providers;
 
 namespace Xping.Providers.GitHub.Tests;
 
-/// <summary>
-/// The GitHub adapter against recorded GitHub responses (PR report spec §6.1, §6.2). The server URL
-/// is the mock's, so the adapter takes the GitHub Enterprise Server path, <c>{server}/api/v3/</c>.
-/// </summary>
+/// <summary>The GitHub comment client against recorded GitHub responses (Spec 035 §9.2, §10).</summary>
 public sealed class GitHubVcsProviderContractTests : IDisposable
 {
     private const string Token = "ghs_installation_token";
+    private const string Marker = "<!-- xping:check -->";
+    private const string CommentsPath = "/repos/acme%20corp/api/issues/7/comments";
 
-    // The mock decodes the request path, so it matches the owner unescaped.
-    private const string RepoPath = "/api/v3/repos/acme corp/api/";
-    private const string Marker = "<!-- xping:pr-report:01JABCDEFGHJKMNPQRSTVWXYZ0 -->";
-
-    private readonly WireMockServer _server = WireMockServer.Start();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 18, 12, 0, 0, TimeSpan.Zero));
-    private readonly IHttpClientFactory _httpClientFactory = Substitute.For<IHttpClientFactory>();
+    private readonly FakeHttpHandler _handler = new();
+    private readonly HttpClient _http;
     private readonly GitHubVcsProvider _sut;
-    private readonly VcsRepositoryRef _repo;
+    private readonly VcsRepositoryRef _repo = new(CiProvider.GitHub, new Uri("https://api.github.com"), "acme corp", "api", null);
     private readonly VcsCredential _credential = new(Token);
 
     public GitHubVcsProviderContractTests()
     {
-        _httpClientFactory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient());
-        _sut = new GitHubVcsProvider(_httpClientFactory, _time);
-        _repo = new VcsRepositoryRef(CiProvider.GitHub, _server.Url!, "acme corp", "api", null);
+        _http = new HttpClient(_handler);
+        _sut = new GitHubVcsProvider(_http, _time);
     }
 
-    public void Dispose() => _server.Dispose();
+    public void Dispose()
+    {
+        _http.Dispose();
+        _handler.Dispose();
+    }
 
     [Fact]
     public async Task CreateCommentAsync_Created_ReturnsTheCommentIdAsItsReference()
     {
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/7/comments").UsingPost()
-                .WithHeader("Authorization", $"Bearer {Token}")
-                .WithHeader("X-GitHub-Api-Version", "2022-11-28"))
-            .RespondWith(Response.Create().WithStatusCode(201).WithBody("""{"id":123456789,"body":"…"}"""));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, """{"id":123456789,"body":"…"}"""));
 
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
         result.IsSuccess.Should().BeTrue();
         CommentId(result.Value!).Should().Be(123456789);
-        JsonDocument.Parse(_server.LogEntries.Single().RequestMessage!.Body!).RootElement
-            .GetProperty("body").GetString().Should().Be("hello");
-    }
-
-    [Fact]
-    public async Task UpdateCommentAsync_Ok_PatchesTheComment()
-    {
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/comments/55").UsingPatch())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody("{}"));
-
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(55), "edited", _credential, default);
-
-        result.IsSuccess.Should().BeTrue();
+        RecordedRequest sent = _handler.Requests.Single();
+        sent.Authorization.Should().Be($"Bearer {Token}");
+        sent.UserAgent.Should().StartWith("xping/");
+        JsonDocument.Parse(sent.Body!).RootElement.GetProperty("body").GetString().Should().Be("hello");
     }
 
     [Fact]
     public async Task UpdateCommentAsync_CommentGone_IsNotFound()
     {
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/comments/55").UsingPatch())
-            .RespondWith(Response.Create().WithStatusCode(404));
+        _handler.On(HttpMethod.Patch, "/repos/acme%20corp/api/issues/comments/55", _ => FakeHttpHandler.Respond(404));
 
         VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(55), "edited", _credential, default);
 
@@ -86,32 +67,169 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task FindCommentByMarkerAsync_MarkerOnTheSecondPage_FindsIt()
+    public async Task AReRunUpdatesTheSameComment()
     {
-        string firstPage = JsonSerializer.Serialize(Enumerable.Range(1, 100).Select(i => new { id = i, body = "other" }));
-        string secondPage = JsonSerializer.Serialize(new[] { new { id = 900, body = "x" }, new { id = 901, body = $"report\n{Marker}" } });
+        _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(403));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, """{"id":900}"""));
+        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, default);
 
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/7/comments").UsingGet().WithParam("page", "1"))
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody(firstPage));
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/7/comments").UsingGet().WithParam("page", "2"))
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody(secondPage));
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((900, Marker + "\nfirst", "github-actions[bot]", "Bot"))));
+        _handler.On(HttpMethod.Patch, "/repos/acme%20corp/api/issues/comments/900", _ => FakeHttpHandler.Respond(200));
+        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, default);
 
-        VcsCallResult<VcsCommentRef?> result = await _sut.FindCommentByMarkerAsync(_repo, 7, Marker, _credential, default);
-
-        CommentId(result.Value!).Should().Be(901);
+        found.Value.Ref.Should().Be(created.Value);
+        updated.IsSuccess.Should().BeTrue();
+        JsonDocument.Parse(_handler.Requests[^1].Body!).RootElement.GetProperty("body").GetString().Should().Be(Marker + "\nsecond");
     }
 
     [Fact]
-    public async Task FindCommentByMarkerAsync_NoMarkerOnAShortPage_StopsAndFindsNothing()
+    public async Task TheNewestOwnCommentIsFound()
     {
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/7/comments").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody("""[{"id":1,"body":"other"}]"""));
+        // Page 1 names page 5 as the last: the walk reads 5, then 4, newest at the end of each.
+        GivenUser("xping-bot");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, Marker + " oldest", "xping-bot", "User")),
+            ("Link", "<https://api.github.com/repositories/1/issues/7/comments?per_page=100&page=2>; rel=\"next\", " +
+                     "<https://api.github.com/repositories/1/issues/7/comments?per_page=100&page=5>; rel=\"last\"")), query: "&page=1");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((500, "chatter", "someone", "User"))), query: "&page=5");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments(
+            (400, Marker + " older", "xping-bot", "User"),
+            (401, Marker + " newest", "xping-bot", "User"),
+            (402, "reply", "someone", "User"))), query: "&page=4");
 
-        VcsCallResult<VcsCommentRef?> result = await _sut.FindCommentByMarkerAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        CommentId(result.Value!.Ref).Should().Be(401);
+        _handler.Requests.Select(r => r.Uri.Query).Should().Equal(
+            "", "?per_page=100&page=1", "?per_page=100&page=5", "?per_page=100&page=4");
+    }
+
+    [Fact]
+    public async Task OnlyThreePagesAreScanned()
+    {
+        GivenUser("xping-bot");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, "[]"));
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, Marker, "xping-bot", "User")),
+            ("Link", "<https://api.github.com/x?page=9>; rel=\"last\"")), query: "&page=1");
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
-        _server.LogEntries.Should().ContainSingle();
+        _handler.Requests.Select(r => r.Uri.Query).Should().Equal(
+            "", "?per_page=100&page=1", "?per_page=100&page=9", "?per_page=100&page=8", "?per_page=100&page=7");
+    }
+
+    [Fact]
+    public async Task OnlyOwnCommentsAreFound()
+    {
+        GivenUser("xping-bot");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments(
+            (1, Marker + " mine", "Xping-Bot", "User"),
+            (2, Marker + " forged", "attacker", "User"))));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        CommentId(result.Value!.Ref).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AnInstallationTokenTakesABotAuthorButNeverAUser()
+    {
+        _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(403, """{"message":"Resource not accessible by integration"}"""));
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments(
+            (1, Marker + " bot", "github-actions[bot]", "Bot"),
+            (2, Marker + " forged", "attacker", "User"))));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        CommentId(result.Value!.Ref).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AUserAuthorIsNeverTakenWithAnInstallationToken()
+    {
+        _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(403));
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((2, Marker, "attacker", "User"))));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TheMarkerMustStartTheBody()
+    {
+        GivenUser("xping-bot");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, "quoting " + Marker, "xping-bot", "User"))));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        result.Value.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FindReturnsTheBody()
+    {
+        GivenUser("xping-bot");
+        _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, Marker + "\n### ✅ Xping: passed", "xping-bot", "User"))));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        result.Value!.Body.Should().Be(Marker + "\n### ✅ Xping: passed");
+    }
+
+    [Fact]
+    public async Task ABadTokenFailsTheFind()
+    {
+        _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(401));
+
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+
+        result.Failure!.Kind.Should().Be(VcsFailureKind.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("https://api.github.com")]
+    [InlineData("https://ghes.example/api/v3")]
+    [InlineData("https://ghes.example/api/v3/")]
+    public async Task EveryCallGoesToTheApiUrl(string apiRoot)
+    {
+        ArgumentNullException.ThrowIfNull(apiRoot);
+        VcsRepositoryRef repo = _repo with { ApiUrl = new Uri(apiRoot), Owner = "acme", Name = "api" };
+        string root = apiRoot.TrimEnd('/');
+        string prefix = new Uri(root).AbsolutePath.TrimEnd('/');
+        _handler.On(HttpMethod.Get, prefix + "/user", _ => FakeHttpHandler.Respond(403));
+        _handler.On(HttpMethod.Get, prefix + "/repos/acme/api/issues/7/comments", _ => FakeHttpHandler.Respond(200, "[]"));
+        _handler.On(HttpMethod.Post, prefix + "/repos/acme/api/issues/7/comments", _ => FakeHttpHandler.Respond(201, """{"id":1}"""));
+        _handler.On(HttpMethod.Patch, prefix + "/repos/acme/api/issues/comments/1", _ => FakeHttpHandler.Respond(200));
+
+        await _sut.FindOwnCommentAsync(repo, 7, Marker, _credential, default);
+        await _sut.CreateCommentAsync(repo, 7, "x", _credential, default);
+        await _sut.UpdateCommentAsync(repo, 7, Ref(1), "y", _credential, default);
+
+        _handler.Requests.Should().HaveCount(4);
+        _handler.Requests.Should().AllSatisfy(r =>
+        {
+            r.Uri.AbsoluteUri.Should().StartWith(root + "/");
+            r.Uri.AbsolutePath.Should().NotContain("//").And.NotContain("v3/v3");
+        });
+    }
+
+    [Fact]
+    public async Task ABodyAtTheBudgetIsAccepted()
+    {
+        string body = Marker + "\n" + new string('x', 60_000 - Marker.Length - 1);
+        _handler.On(HttpMethod.Post, CommentsPath, request =>
+            JsonDocument.Parse(request.Body!).RootElement.GetProperty("body").GetString()!.Length <= 65_536
+                ? FakeHttpHandler.Respond(201, """{"id":1}""")
+                : FakeHttpHandler.Respond(422));
+
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, body, _credential, default);
+
+        body.Length.Should().Be(60_000);
+        result.IsSuccess.Should().BeTrue();
     }
 
     [Theory]
@@ -122,9 +240,10 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     [InlineData(400, VcsFailureKind.InvalidBody)]
     [InlineData(503, VcsFailureKind.Transient)]
     [InlineData(409, VcsFailureKind.Unexpected)]
+    [InlineData(302, VcsFailureKind.Unexpected)]
     public async Task CreateCommentAsync_ErrorStatus_MapsToItsFailureKind(int status, VcsFailureKind expected)
     {
-        GivenCreateResponds(Response.Create().WithStatusCode(status).WithBody("""{"message":"nope"}"""));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(status, """{"message":"nope"}"""));
 
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
@@ -136,7 +255,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     [Fact]
     public async Task CreateCommentAsync_TooManyRequests_IsRateLimitedForTheRetryAfterSeconds()
     {
-        GivenCreateResponds(Response.Create().WithStatusCode(429).WithHeader("retry-after", "7"));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(429, "{}", ("retry-after", "7")));
 
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
@@ -148,9 +267,9 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     public async Task CreateCommentAsync_ForbiddenWithNoRemainingQuota_IsRateLimitedUntilTheReset()
     {
         long reset = _time.GetUtcNow().AddSeconds(90).ToUnixTimeSeconds();
-        GivenCreateResponds(Response.Create().WithStatusCode(403)
-            .WithHeader("x-ratelimit-remaining", "0")
-            .WithHeader("x-ratelimit-reset", reset.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(403, "{}",
+            ("x-ratelimit-remaining", "0"),
+            ("x-ratelimit-reset", reset.ToString(CultureInfo.InvariantCulture))));
 
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
@@ -159,10 +278,10 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_SecondaryRateLimit_IsRateLimitedNotUnauthorized()
+    public async Task CreateCommentAsync_SecondaryRateLimit_IsRateLimitedNotForbidden()
     {
-        GivenCreateResponds(Response.Create().WithStatusCode(403)
-            .WithBody("""{"message":"You have exceeded a secondary rate limit."}"""));
+        _handler.On(HttpMethod.Post, CommentsPath, _ =>
+            FakeHttpHandler.Respond(403, """{"message":"You have exceeded a secondary rate limit."}"""));
 
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
@@ -171,25 +290,23 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteCommentAsync_NoContent_Succeeds()
+    public async Task AnUnexpectedBodyIsAFailureNotAnException()
     {
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/comments/55").UsingDelete())
-            .RespondWith(Response.Create().WithStatusCode(204));
+        _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, "not json"));
 
-        VcsCallResult result = await _sut.DeleteCommentAsync(_repo, 7, Ref(55), _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
-        result.IsSuccess.Should().BeTrue();
+        result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
     }
 
-    private void GivenCreateResponds(IResponseBuilder response) =>
-        _server.Given(Request.Create().WithPath(RepoPath + "issues/7/comments").UsingPost())
-            .RespondWith(response);
+    private void GivenUser(string login) =>
+        _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(200, $$"""{"login":"{{login}}","type":"User"}"""));
+
+    private static string Comments(params (long Id, string Body, string Login, string Type)[] comments) =>
+        JsonSerializer.Serialize(comments.Select(c => new { id = c.Id, body = c.Body, user = new { login = c.Login, type = c.Type } }));
 
     private static VcsCommentRef Ref(long id) => new($$"""{"commentId":{{id}}}""");
 
     private static long CommentId(VcsCommentRef comment) =>
         JsonDocument.Parse(comment.Json).RootElement.GetProperty("commentId").GetInt64();
-
-#pragma warning disable CS0618 // ISystemClock is what MemoryCacheOptions still takes.
-#pragma warning restore CS0618
 }

@@ -9,7 +9,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\Providers\*.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Providers\*.cs" Exclude="..\Shared\Providers\FakeHttpHandler.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
