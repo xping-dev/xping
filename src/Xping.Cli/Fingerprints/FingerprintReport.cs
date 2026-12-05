@@ -83,7 +83,11 @@ internal static class FingerprintReport
         int total = outcome.Marked.Sum(f => f.Count);
         if (total == 0)
         {
-            output.WriteLine("Every test has a fingerprint.");
+            // Tests planned to get one but left unmarked by their file still lack one: "every test
+            // has a fingerprint" would contradict the "Not added" list.
+            output.WriteLine(outcome.NotAdded.Any(t => IsFileReason(t.Reason))
+                ? $"{verb} no fingerprints."
+                : "Every test has a fingerprint.");
         }
         else
         {
@@ -126,6 +130,10 @@ internal static class FingerprintReport
         NotAddedReason.WriteFailed => "a write error stopped xping before this file was written.",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
+
+    // A reason that comes from the test's file, not the test: it was planned to get a fingerprint.
+    private static bool IsFileReason(NotAddedReason reason) =>
+        reason is NotAddedReason.Encoding or NotAddedReason.ReadOnly or NotAddedReason.Changed or NotAddedReason.WriteFailed;
 
     private static string Kinds(MarkedFile file) => (file.Attributes, file.Comments) switch
     {

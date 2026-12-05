@@ -156,7 +156,7 @@ internal sealed partial class FingerprintAddPipeline
         // §4.9
         FingerprintAddOutcome outcome = Outcome(request.DryRun, files, classFiles, scope);
         FingerprintReport.Write(_context.Output, outcome);
-        LogMarked(files);
+        LogMarked(files, request.DryRun);
         return exitCode;
     }
 
@@ -422,9 +422,6 @@ internal sealed partial class FingerprintAddPipeline
                 // Files written before it stay; the report lists them.
                 Report(DiagnosticCodes.Create(
                     DiagnosticCodes.OutputUnwritable, $"can't be written: {Redaction.Scrub(ex.Message)}", file.Path));
-                file.Failed = true;
-                foreach (SourceFileState rest in files.Where(f => f.NewBytes is not null && !f.Written && f.Blocked is null))
-                    rest.Failed = true;
                 return ExitCodes.InputError;
             }
 
@@ -528,7 +525,7 @@ internal sealed partial class FingerprintAddPipeline
         foreach (SourceFileState file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
             FingerprintPlan plan = file.Plan!;
-            bool changes = file.NewBytes is not null && file.Blocked is null && (dryRun || file.Written);
+            bool changes = Changes(file, dryRun);
             IReadOnlyList<PlannedTest> lines = changes ? file.Replanned!.Tests : plan.Tests;
             for (int i = 0; i < plan.Tests.Count; i++)
             {
@@ -568,13 +565,18 @@ internal sealed partial class FingerprintAddPipeline
             scope.EmptyDirectories);
     }
 
+    // Whether the file got (or, in a dry run, would get) its new text. Not when a write error,
+    // a class file's included, stopped the run before it (§11.2).
+    private static bool Changes(SourceFileState file, bool dryRun) =>
+        file.NewBytes is not null && file.Blocked is null && (dryRun || file.Written);
+
     // §9.1: --verbose adds one line per marked test.
-    private void LogMarked(IReadOnlyList<SourceFileState> files)
+    private void LogMarked(IReadOnlyList<SourceFileState> files, bool dryRun)
     {
         if (!_context.Log.IsEnabled(LogLevel.Information))
             return;
 
-        foreach (SourceFileState file in files.Where(f => f.Replanned is not null && !f.Failed && f.Blocked is null))
+        foreach (SourceFileState file in files.Where(f => Changes(f, dryRun)))
         {
             for (int i = 0; i < file.Plan!.Tests.Count; i++)
             {
@@ -643,9 +645,6 @@ internal sealed partial class FingerprintAddPipeline
         public FingerprintPlan? Replanned { get; set; }
 
         public bool Written { get; set; }
-
-        /// <summary>Gets or sets whether a write error stopped the run before this file was written.</summary>
-        public bool Failed { get; set; }
 
         public bool HasTestsToMark => Plan!.Tests.Any(t => IsMarked(t.Action));
     }

@@ -66,6 +66,20 @@ public sealed class FingerprintReportTests
             Write(new FingerprintAddOutcome(false, [], [], [new NotAddedTest("a/BTests.cs", 3, "B.C", NotAddedReason.NoPlace)], 1, [], [])));
 
     [Fact]
+    public void NoneAddedAfterAWriteErrorDoesNotSayEveryTestHasOne() =>
+        Assert.StartsWith(
+            "Added no fingerprints.\nNot added (1):\n",
+            Write(new FingerprintAddOutcome(false, [], [], [new NotAddedTest("a/BTests.cs", 3, "B.C", NotAddedReason.WriteFailed)], 0, [], [])),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void ADryRunWithOnlyReadOnlyFilesSaysWouldAddNone() =>
+        Assert.StartsWith(
+            "Would add no fingerprints.\nNot added (1):\n",
+            Write(new FingerprintAddOutcome(true, [], [], [new NotAddedTest("a/BTests.cs", 3, "B.C", NotAddedReason.ReadOnly)], 0, [], [])),
+            StringComparison.Ordinal);
+
+    [Fact]
     public void OneFingerprintIsSingular() =>
         Assert.StartsWith(
             "Added 1 fingerprint in 1 file.\n",

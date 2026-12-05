@@ -109,12 +109,14 @@ public sealed class FingerprintAddCommandTests
         File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            var (exitCode, output, error) = FingerprintAdd.Run(repo, []);
+            var (exitCode, output, error) = FingerprintAdd.Run(repo, ["--verbose"]);
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(Marked("ATests", 1), Read(repo, "tests/A.Tests/ATests.cs"));
             Assert.Equal(TestClass("BTests"), Read(repo, "tests/B.Tests/BTests.cs"));
             Assert.Contains("tests/B.Tests/BTests.cs: can't be written:", error, StringComparison.Ordinal);
+            Assert.Contains("Marked tests/A.Tests/ATests.cs:", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("Marked tests/B.Tests/", error, StringComparison.Ordinal);
             Assert.Equal(
                 "Added 1 fingerprint in 1 file.\n  tests/A.Tests/ATests.cs: 1 (comment)\n"
                 + "Not added (1):\n  tests/B.Tests/BTests.cs:7 Shop.Tests.BTests.Works: a write error stopped xping before this file was written.\n",
@@ -140,7 +142,7 @@ public sealed class FingerprintAddCommandTests
             Assert.Equal(TestClass("CartTests"), File.ReadAllText(path));
             Assert.Contains("tests/Shop.Tests/CartTests.cs: left unchanged: the file is read-only (readOnly); 1 test to mark not added.", error, StringComparison.Ordinal);
             Assert.Equal(
-                "Every test has a fingerprint.\nNot added (1):\n  tests/Shop.Tests/CartTests.cs:7 Shop.Tests.CartTests.Works: the file is read-only.\n",
+                "Added no fingerprints.\nNot added (1):\n  tests/Shop.Tests/CartTests.cs:7 Shop.Tests.CartTests.Works: the file is read-only.\n",
                 output);
         }
         finally
@@ -162,14 +164,15 @@ public sealed class FingerprintAddCommandTests
         File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            var (exitCode, output, error) = FingerprintAdd.Run(repo, ["--attribute"]);
+            var (exitCode, output, error) = FingerprintAdd.Run(repo, ["--attribute", "--verbose"]);
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(TestClass("CartTests"), Read(repo, "tests/Shop.Tests/Cart/CartTests.cs"));
             Assert.False(File.Exists(Path.Combine(locked, "TestFingerprintAttribute.cs")));
             Assert.Contains("tests/Shop.Tests/TestFingerprintAttribute.cs: can't write the attribute class:", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("Marked ", error, StringComparison.Ordinal);
             Assert.Equal(
-                "Every test has a fingerprint.\nNot added (1):\n"
+                "Added no fingerprints.\nNot added (1):\n"
                 + "  tests/Shop.Tests/Cart/CartTests.cs:7 Shop.Tests.CartTests.Works: a write error stopped xping before this file was written.\n",
                 output);
         }
