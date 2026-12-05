@@ -58,7 +58,7 @@ internal sealed class VerboseLoggerProvider(ConsoleIO io, GlobalOptions options)
             if (exception != null)
                 message = $"{message} ({exception.GetType().Name}: {exception.Message})";
 
-            io.Error.WriteLine(Redaction.Scrub(message));
+            DiagnosticPrinter.WriteLine(io.Error, Redaction.Scrub(message));
         }
     }
 }

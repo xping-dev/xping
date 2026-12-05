@@ -601,7 +601,7 @@ internal static partial class AnalyzeCommand
     private static void WriteBatchDiagnostics(CliContext context, IEnumerable<Diagnostic> diagnostics)
     {
         foreach (Diagnostic diagnostic in diagnostics)
-            context.Error.WriteLine($"{diagnostic.Code} {RepoConfig.Format(diagnostic)}");
+            DiagnosticPrinter.Write(context.Error, diagnostic, diagnostic.Code + " ");
     }
 
     private static string OutcomeName(CheckOutcome outcome) => outcome switch

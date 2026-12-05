@@ -48,7 +48,8 @@ public static class TerminalText
     private const char Replacement = '?';
 
     /// <summary>
-    /// Replaces every rune <paramref name="charset"/> does not allow with <c>?</c>.
+    /// Replaces every rune <paramref name="charset"/> does not allow with <c>?</c>, and breaks CI log
+    /// commands in every charset (Spec 036 §8).
     /// </summary>
     /// <param name="text">The recorded text.</param>
     /// <param name="charset">What the text may keep.</param>
@@ -73,7 +74,40 @@ public static class TerminalText
             index += consumed;
         }
 
-        return cleaned?.ToString() ?? text;
+        return BreakLogCommands(cleaned?.ToString() ?? text);
+    }
+
+    /// <summary>
+    /// Breaks the CI log commands a value could carry (Spec 036 §8): a <c>[</c> right after <c>##</c>
+    /// or <c>##vso</c> anywhere (Azure DevOps matches <c>##vso[</c> anywhere in a line), and a leading
+    /// <c>::</c> after white space (GitHub). One <c>?</c> each, so widths hold.
+    /// </summary>
+    private static string BreakLogCommands(string text)
+    {
+        // The runner trims with string.TrimStart, which removes every char.IsWhiteSpace character.
+        int start = 0;
+        while (start < text.Length && char.IsWhiteSpace(text[start]))
+            start++;
+
+        char[]? broken = null;
+        if (start + 1 < text.Length && text[start] == ':' && text[start + 1] == ':')
+        {
+            broken = text.ToCharArray();
+            broken[start] = Replacement;
+        }
+
+        int bracket = text.IndexOf('[', StringComparison.Ordinal);
+        while (bracket >= 0)
+        {
+            ReadOnlySpan<char> before = text.AsSpan(0, bracket);
+
+            // The Azure DevOps agent finds ##vso[ in any case.
+            if (before.EndsWith("##", StringComparison.Ordinal) || before.EndsWith("##vso", StringComparison.OrdinalIgnoreCase))
+                (broken ??= text.ToCharArray())[bracket] = Replacement;
+            bracket = text.IndexOf('[', bracket + 1);
+        }
+
+        return broken is null ? text : new string(broken);
     }
 
     private static bool IsUnsafe(Rune rune, TerminalCharset charset) =>
