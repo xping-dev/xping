@@ -262,6 +262,8 @@ public enum CommentPublishOutcome { Created, Updated, Unchanged, NotNeeded, Fail
 public sealed record CommentPublishResult(CommentPublishOutcome Outcome, VcsCallFailure? Failure);
 ```
 
+The publisher finds by `CommentPublisher.Marker`, a copy of `CommentReport.Marker`: `Xping.Providers.Abstractions` can't reference `Xping.Reporters`, so a CLI test keeps the two equal.
+
 1. `ResolveRepositoryAsync` (GitLab project id, Azure DevOps repository GUID).
 2. `FindOwnCommentAsync` (§9.2).
 3. Found: same body → `Unchanged`, no call; else `UpdateCommentAsync` → `Updated`.
@@ -300,7 +302,7 @@ Any `Failed` outcome is one **XPD050 `CommentNotPosted`** (warning). The exit co
 | GitLab | ``XPING_GITLAB_TOKEN needs the `api` scope and the Reporter role or higher`` |
 | Azure DevOps | ``the build service needs "Contribute to pull requests" on the repository`` |
 
-Other kinds: `NotFound` ("pull request or comment not found"), `RateLimited` ("rate limited"), `Transient` ("the provider didn't answer"), `InvalidBody` ("the provider refused the comment"), `Unexpected`. Never the token, never a response body. The message goes through Spec 007's `MessageScrubber` like every diagnostic.
+Other kinds: `NotFound` ("pull request or comment not found"), `RateLimited` ("rate limited"), `Transient` ("the provider didn't answer"), `InvalidBody` ("the provider refused the comment"), `Unexpected` (no reason; a redirect, or a success whose body isn't the expected JSON). The shape: ``The PR comment was not posted: Creating the GitHub comment returned HTTP 403; the token needs `pull-requests: write`.`` Never the token, never a response body. The message goes through Spec 007's `MessageScrubber` like every diagnostic.
 
 XPD050 reaches the JSON and the text report (the `--format` reporter runs last), and stderr. It doesn't reach the comment: there is none.
 
@@ -350,7 +352,7 @@ Spec 051 adds `CommentRelay(string HeadSha)` and a `CommentRelay? relay` paramet
 
 `Xping.Providers.Abstractions/Comments`: `CommentPublisher`, `CommentTarget`, `CommentWrite`, `CommentPublishOutcome`, `CommentPublishResult` (§9.1); `VcsComment` (§10).
 
-`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, IVcsProvider client, CommentPublisher publisher, MessageScrubber scrubber) : IReporter` (the CLI gets `client` from the adapter's `CreateCommentClient` with its one `HttpClient`), `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post, else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3).
+`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, IVcsProvider client, CommentPublisher publisher, MessageScrubber scrubber, bool noComment = false) : IReporter` (the CLI gets `client` from `ProviderContextSource.CreateCommentClient(TimeProvider)`, which calls the adapter's `CreateCommentClient` with its one `HttpClient`), `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post (`noComment` is `check --no-comment`), else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3) is parsed here; until Spec 038 it reaches no reporter.
 
 ## 13. Goldens (`samples/check-results/`)
 
@@ -430,7 +432,7 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 | `Xping.Cli/Comments` | `PrCommentReporter` (§12). |
 | `Xping.Cli/Commands/CheckCommand.cs` | `--no-comment`. Spec 038 wires the reporter into the `posting` stage. |
 | `samples/check-results/`, `samples/README.md` | §13. |
-| `tests/` | §15. The dialect tests move to `Xping.Reporters.Tests/Markdown`; tests of deleted members (`DeleteCommentAsync`, `EscapeCell`, `Link`, `PlainTextDialect`) go. |
+| `tests/` | §15. The dialect tests move to `Xping.Reporters.Tests/Markdown`; tests of deleted members (`DeleteCommentAsync`, `EscapeCell`, `Link`, `PlainTextDialect`) go. The provider client tests run on a fake `HttpMessageHandler` (`tests/Shared/Providers/FakeHttpHandler.cs`) instead of a WireMock server, so `WireMock.Net` and `NSubstitute` leave the test projects and `Directory.Packages.props`, and so does the `Humanizer` pin that only resolved WireMock's conflict with JsonSchema.Net (Spec 005). The Azure DevOps client's log warning on a used-up rate limit goes with its logger. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 

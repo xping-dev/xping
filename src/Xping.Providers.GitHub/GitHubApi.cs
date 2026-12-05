@@ -12,25 +12,16 @@ using Xping.Providers.Comments;
 
 namespace Xping.Providers.GitHub;
 
-/// <summary>What the GitHub adapter and credential provider share: the client, the base URL, the headers, the rate-limit shape.</summary>
+/// <summary>What GitHub requests share: the headers and the rate-limit shape.</summary>
 internal static class GitHubApi
 {
-    public const string HttpClientName = "VcsGitHub";
-
-    /// <summary>The server URL of github.com, as opposed to a GitHub Enterprise Server.</summary>
-    public const string GitHubComServerUrl = "https://github.com";
-
-    /// <summary><c>https://api.github.com/</c> for github.com, <c>{server}/api/v3/</c> for GitHub Enterprise Server.</summary>
-    public static Uri BaseUri(string serverUrl) =>
-        string.Equals(serverUrl, GitHubApi.GitHubComServerUrl, StringComparison.OrdinalIgnoreCase)
-            ? new Uri("https://api.github.com/")
-            : new Uri(serverUrl.TrimEnd('/') + "/api/v3/");
-
+    /// <summary>A request with GitHub's headers, the <c>User-Agent</c> GitHub requires, and the token as <c>Bearer</c>.</summary>
     public static HttpRequestMessage Request(HttpMethod method, Uri uri, string bearerToken, object? jsonBody = null)
     {
         HttpRequestMessage request = new(method, uri);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        request.Headers.UserAgent.Add(VcsHttpResponse.UserAgent);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
 
         if (jsonBody is not null)
@@ -74,13 +65,13 @@ internal static class GitHubApi
             retryAfter = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
         }
 
-        return new VcsCallFailure(VcsFailureKind.RateLimited, $"{operation} was rate limited by GitHub",
-            (int)response.StatusCode, retryAfter);
+        int status = (int)response.StatusCode;
+        return new VcsCallFailure(VcsFailureKind.RateLimited, $"{operation} returned HTTP {status}", status, retryAfter);
     }
-
-    private static string? Header(HttpResponseMessage response, string name) =>
-        response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? values.FirstOrDefault() : null;
 
     /// <summary>A path segment carrying user data, escaped on its own.</summary>
     public static string Segment(string value) => Uri.EscapeDataString(value);
+
+    private static string? Header(HttpResponseMessage response, string name) =>
+        response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? values.FirstOrDefault() : null;
 }

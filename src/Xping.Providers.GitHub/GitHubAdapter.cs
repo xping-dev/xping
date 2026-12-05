@@ -37,6 +37,14 @@ public sealed class GitHubAdapter : ICiProviderAdapter
     /// <remarks>TODO(spec 047): the GitHub lookups.</remarks>
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
 
+    /// <inheritdoc />
+    public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(time);
+        return new GitHubVcsProvider(http, time);
+    }
+
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {
         string? token = env.GetVariable("GITHUB_TOKEN");

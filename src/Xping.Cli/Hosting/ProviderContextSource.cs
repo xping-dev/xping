@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Logging;
 using Xping.Core.Diagnostics;
 using Xping.Providers;
+using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 
 namespace Xping.Cli.Hosting;
@@ -48,6 +49,18 @@ internal sealed partial class ProviderContextSource(
         _resolution = Detect(choice);
         return _resolution;
     }
+
+    /// <summary>
+    /// The detected provider's comment client (Spec 035 §10), on the same client as the API: 10 s per
+    /// call, no redirects. Creating it makes no call.
+    /// </summary>
+    /// <param name="time">The clock a rate limit's reset time is measured with.</param>
+    /// <returns>The client; <see langword="null"/> before <see cref="Resolve"/> or without a provider.</returns>
+    /// <remarks>TODO(spec 038): <c>check</c>'s posting stage builds <c>PrCommentReporter</c> with it.</remarks>
+    public IVcsProvider? CreateCommentClient(TimeProvider time) =>
+        _resolution is { Adapter: { } adapter, Context: not null }
+            ? adapter.CreateCommentClient(_http.Value, time)
+            : null;
 
     public void Dispose()
     {

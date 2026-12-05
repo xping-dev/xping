@@ -11,8 +11,8 @@ namespace Xping.Providers;
 
 /// <summary>One CI provider (§8): whether it is active, its context, its secrets and its API.</summary>
 /// <remarks>
-/// Only what Spec 008 builds. Later specs add their own members: the comment client (Spec 035),
-/// the summary target (036), the history remote (026) and the backfill source (052).
+/// Spec 008's members and the comment client (Spec 035). Later specs add their own: the summary
+/// target (036), the history remote (026) and the backfill source (052).
 /// </remarks>
 public interface ICiProviderAdapter
 {
@@ -43,6 +43,12 @@ public interface ICiProviderAdapter
     /// <param name="http">The CLI's one client, which doesn't follow redirects.</param>
     /// <returns>The API; <see cref="NoProviderApi"/> where lookups aren't built.</returns>
     IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http);
+
+    /// <summary>Creates the PR comment client (Spec 035 §10). Creating it makes no call.</summary>
+    /// <param name="http">The CLI's one client, which doesn't follow redirects.</param>
+    /// <param name="time">The clock a rate limit's reset time is measured with.</param>
+    /// <returns>The client.</returns>
+    IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time);
 }
 
 /// <summary>A context as read, and what was noticed reading it.</summary>

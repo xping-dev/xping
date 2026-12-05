@@ -6,7 +6,6 @@
 
 using System.Globalization;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 
 using Xping.Providers.Comments;
 using Xping.Session.Models.Runs;
@@ -15,16 +14,19 @@ namespace Xping.Providers.AzureDevOps;
 
 /// <summary>
 /// Pull-request comments on Azure Repos (Azure DevOps Services and Server), as the first comment of a
-/// thread the adapter opens with the configured status (<c>closed</c>, D17), so the comment never blocks
-/// a policy that requires every thread resolved. The comment reference is
+/// thread the client opens with the configured status (<c>closed</c>), so the comment never blocks a
+/// policy that requires every thread resolved. <see cref="VcsRepositoryRef.ApiUrl"/> is the collection
+/// URI and <see cref="VcsRepositoryRef.Owner"/> the project. The comment reference is
 /// <c>{"repositoryId":"guid","threadId":148,"commentId":1}</c>.
 /// </summary>
 internal sealed class AzureDevOpsVcsProvider(
-    IHttpClientFactory httpClientFactory,
-    AzureDevOpsCommentOptions options,
-    ILogger<AzureDevOpsVcsProvider> logger) : IVcsProvider
+    HttpClient http,
+    TimeProvider timeProvider,
+    AzureDevOpsCommentOptions? options = null) : IVcsProvider
 {
     private static readonly JsonSerializerOptions RefJson = new(JsonSerializerDefaults.Web);
+
+    private readonly AzureDevOpsCommentOptions _options = options ?? new AzureDevOpsCommentOptions();
 
     public CiProvider Provider => CiProvider.AzureDevOps;
 
@@ -34,15 +36,12 @@ internal sealed class AzureDevOpsVcsProvider(
         CancellationToken ct)
     {
         const string operation = "Resolving the Azure Repos repository";
-        if (Address(repo, $"git/repositories/{Uri.EscapeDataString(repo.Name)}") is not { } uri)
-            return VcsCallResult<VcsRepositoryRef>.Fail(InvalidOwner(operation, repo));
+        Uri uri = Address(repo, $"git/repositories/{Uri.EscapeDataString(repo.Name)}");
 
         return await SendAsync(HttpMethod.Get, uri, credential, null, operation, ct,
             async response =>
             {
-                Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable streamScope = stream.ConfigureAwait(false);
-                using JsonDocument json = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+                using JsonDocument json = await ReadJsonAsync(response, ct).ConfigureAwait(false);
                 return json.RootElement.TryGetProperty("id", out JsonElement id) &&
                        id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } repositoryId
                     ? VcsCallResult<VcsRepositoryRef>.Success(repo with { ExternalRepositoryId = repositoryId })
@@ -62,21 +61,17 @@ internal sealed class AzureDevOpsVcsProvider(
         if (repo.ExternalRepositoryId is not { } repositoryId)
             return VcsCallResult<VcsCommentRef>.Fail(Unresolved(operation));
 
-        if (ThreadsUri(repo, repositoryId, pullRequestNumber, string.Empty) is not { } uri)
-            return VcsCallResult<VcsCommentRef>.Fail(InvalidOwner(operation, repo));
-
+        Uri uri = ThreadsUri(repo, repositoryId, pullRequestNumber, string.Empty);
         var thread = new
         {
             comments = new[] { new { parentCommentId = 0, content = body, commentType = "text" } },
-            status = options.ThreadStatus
+            status = _options.ThreadStatus
         };
 
         return await SendAsync(HttpMethod.Post, uri, credential, thread, operation, ct,
             async response =>
             {
-                Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable streamScope = stream.ConfigureAwait(false);
-                using JsonDocument json = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+                using JsonDocument json = await ReadJsonAsync(response, ct).ConfigureAwait(false);
                 return ThreadRef(json.RootElement, repositoryId) is { } created
                     ? VcsCallResult<VcsCommentRef>.Success(created)
                     : VcsCallResult<VcsCommentRef>.Fail(new VcsCallFailure(VcsFailureKind.Unexpected,
@@ -96,17 +91,14 @@ internal sealed class AzureDevOpsVcsProvider(
         if (ParseRef(comment) is not { } thread)
             return VcsCallResult.Fail(InvalidRef(operation));
 
-        if (CommentUri(repo, thread, pullRequestNumber) is not { } uri)
-            return VcsCallResult.Fail(InvalidOwner(operation, repo));
+        Uri uri = ThreadsUri(repo, thread.RepositoryId, pullRequestNumber, $"/{Id(thread.ThreadId)}/comments/{Id(thread.CommentId)}");
 
         // Azure DevOps accepts an edit of a deleted comment and answers 200 with isDeleted; the comment
-        // stays hidden, so that is the comment gone (D5).
+        // stays hidden, so that is the comment gone.
         VcsCallResult<bool> result = await SendAsync(HttpMethod.Patch, uri, credential, new { content = body }, operation, ct,
             async response =>
             {
-                Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable streamScope = stream.ConfigureAwait(false);
-                using JsonDocument json = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+                using JsonDocument json = await ReadJsonAsync(response, ct).ConfigureAwait(false);
                 return IsDeleted(json.RootElement)
                     ? VcsCallResult<bool>.Fail(new VcsCallFailure(VcsFailureKind.NotFound,
                         $"{operation}: the comment is deleted", 200, null))
@@ -116,7 +108,7 @@ internal sealed class AzureDevOpsVcsProvider(
         return result.IsSuccess ? VcsCallResult.Success : VcsCallResult.Fail(result.Failure!);
     }
 
-    public async Task<VcsCallResult<VcsCommentRef?>> FindCommentByMarkerAsync(
+    public async Task<VcsCallResult<VcsComment?>> FindOwnCommentAsync(
         VcsRepositoryRef repo,
         int pullRequestNumber,
         string marker,
@@ -125,40 +117,28 @@ internal sealed class AzureDevOpsVcsProvider(
     {
         const string operation = "Listing the Azure Repos threads";
         if (repo.ExternalRepositoryId is not { } repositoryId)
-            return VcsCallResult<VcsCommentRef?>.Fail(Unresolved(operation));
+            return VcsCallResult<VcsComment?>.Fail(Unresolved(operation));
 
-        if (ThreadsUri(repo, repositoryId, pullRequestNumber, string.Empty) is not { } uri)
-            return VcsCallResult<VcsCommentRef?>.Fail(InvalidOwner(operation, repo));
+        // At collection level: the token's own identity, whatever the project.
+        VcsCallResult<string> self = await SendAsync(HttpMethod.Get, repo.Address("_apis/connectionData"), credential, null,
+            "Reading the Azure DevOps token's identity", ct,
+            async response =>
+            {
+                using JsonDocument json = await ReadJsonAsync(response, ct).ConfigureAwait(false);
+                return VcsCallResult<string>.Success(
+                    json.RootElement.GetProperty("authenticatedUser").GetProperty("id").GetString()!);
+            }).ConfigureAwait(false);
+        if (!self.IsSuccess)
+            return VcsCallResult<VcsComment?>.Fail(self.Failure!);
 
-        // The threads list is not paged: one call returns every thread of the pull request.
+        // The threads list is not paged: one call returns every thread of the pull request, oldest first.
+        Uri uri = ThreadsUri(repo, repositoryId, pullRequestNumber, string.Empty);
         return await SendAsync(HttpMethod.Get, uri, credential, null, operation, ct,
             async response =>
             {
-                Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable streamScope = stream.ConfigureAwait(false);
-                using JsonDocument json = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-                return VcsCallResult<VcsCommentRef?>.Success(FindMarker(json.RootElement, repositoryId, marker));
+                using JsonDocument json = await ReadJsonAsync(response, ct).ConfigureAwait(false);
+                return VcsCallResult<VcsComment?>.Success(FindOwn(json.RootElement, repositoryId, marker, self.Value!));
             }).ConfigureAwait(false);
-    }
-
-    public async Task<VcsCallResult> DeleteCommentAsync(
-        VcsRepositoryRef repo,
-        int pullRequestNumber,
-        VcsCommentRef comment,
-        VcsCredential credential,
-        CancellationToken ct)
-    {
-        const string operation = "Deleting the Azure Repos comment";
-        if (ParseRef(comment) is not { } thread)
-            return VcsCallResult.Fail(InvalidRef(operation));
-
-        if (CommentUri(repo, thread, pullRequestNumber) is not { } uri)
-            return VcsCallResult.Fail(InvalidOwner(operation, repo));
-
-        VcsCallResult<bool> result = await SendAsync(HttpMethod.Delete, uri, credential, null, operation, ct,
-            _ => Task.FromResult(VcsCallResult<bool>.Success(true))).ConfigureAwait(false);
-
-        return result.IsSuccess ? VcsCallResult.Success : VcsCallResult.Fail(result.Failure!);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1068", Justification = "The success callback goes last so each call site ends in a lambda block.")]
@@ -171,18 +151,13 @@ internal sealed class AzureDevOpsVcsProvider(
         CancellationToken ct,
         Func<HttpResponseMessage, Task<VcsCallResult<T>>> onSuccess)
     {
-        HttpClient client = httpClientFactory.CreateClient(AzureDevOpsApi.HttpClientName);
-
         try
         {
             using HttpRequestMessage request = AzureDevOpsApi.Request(method, uri, credential.Token, jsonBody);
-            using HttpResponseMessage response = await client.SendAsync(request, ct).ConfigureAwait(false);
+            using HttpResponseMessage response = await http.SendAsync(request, ct).ConfigureAwait(false);
 
-            // Azure DevOps rate-limits with 429 and Retry-After, which the shared mapping reads. Before
-            // that it warns on successful calls; the call still went through.
-            VcsCallFailure? failure = VcsHttpResponse.Map(response, operation) ?? SignInPage(response, operation);
-            if (failure is null && IsThrottleWarning(response))
-                logger.LogWarning("{Operation}: Azure DevOps reports the rate limit is used up", operation);
+            // Azure DevOps rate-limits with 429 and Retry-After, which the shared mapping reads.
+            VcsCallFailure? failure = VcsHttpResponse.Map(response, operation, timeProvider.GetUtcNow()) ?? SignInPage(response, operation);
 
             return failure is null ? await onSuccess(response).ConfigureAwait(false) : VcsCallResult<T>.Fail(failure);
         }
@@ -190,16 +165,15 @@ internal sealed class AzureDevOpsVcsProvider(
         {
             return VcsCallResult<T>.Fail(transport);
         }
-        catch (JsonException)
+        catch (Exception ex) when (VcsHttpResponse.MapMalformed(ex, operation) is { } malformed)
         {
-            return VcsCallResult<T>.Fail(new VcsCallFailure(VcsFailureKind.Unexpected,
-                $"{operation}: Azure DevOps answered with a body that is not JSON", null, null));
+            return VcsCallResult<T>.Fail(malformed);
         }
     }
 
     /// <summary>
-    /// Azure DevOps answers a revoked, expired or wrong PAT with 203 and its HTML sign-in page, or with
-    /// a redirect to it that the handler follows; either is the token refused.
+    /// Azure DevOps answers a revoked, expired or wrong PAT with 203 and its HTML sign-in page; that is
+    /// the token refused. A redirect to the page isn't followed and is already a failure.
     /// </summary>
     private static VcsCallFailure? SignInPage(HttpResponseMessage response, string operation) =>
         response.StatusCode == System.Net.HttpStatusCode.NonAuthoritativeInformation ||
@@ -208,31 +182,32 @@ internal sealed class AzureDevOpsVcsProvider(
                 $"{operation} returned the Azure DevOps sign-in page (HTTP {(int)response.StatusCode})", (int)response.StatusCode, null)
             : null;
 
-    private static bool IsThrottleWarning(HttpResponseMessage response) =>
-        response.Headers.TryGetValues("X-RateLimit-Remaining", out IEnumerable<string>? values) &&
-        values.Any(v => v.Trim() == "0");
+    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable streamScope = stream.ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+    }
 
-    /// <summary><paramref name="path"/> under the project's API base, with the API version.</summary>
-    private static Uri? Address(VcsRepositoryRef repo, string path) =>
-        AzureDevOpsApi.BaseUri(repo.ServerUrl, repo.Owner) is { } baseUri
-            ? new Uri(baseUri, path + (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + AzureDevOpsApi.ApiVersion)
-            : null;
+    /// <summary><paramref name="path"/> under the project's <c>_apis</c>, with the API version.</summary>
+    private static Uri Address(VcsRepositoryRef repo, string path) =>
+        repo.Address($"{Uri.EscapeDataString(repo.Owner)}/_apis/{path}" +
+            (path.Contains('?', StringComparison.Ordinal) ? "&" : "?") + AzureDevOpsApi.ApiVersion);
 
-    private static Uri? ThreadsUri(VcsRepositoryRef repo, string repositoryId, int pullRequestId, string suffix) =>
+    private static Uri ThreadsUri(VcsRepositoryRef repo, string repositoryId, int pullRequestId, string suffix) =>
         Address(repo,
-            $"git/repositories/{Uri.EscapeDataString(repositoryId)}/pullRequests/{pullRequestId.ToString(CultureInfo.InvariantCulture)}/threads{suffix}");
+            $"git/repositories/{Uri.EscapeDataString(repositoryId)}/pullRequests/{Id(pullRequestId)}/threads{suffix}");
 
-    private static Uri? CommentUri(VcsRepositoryRef repo, AzureDevOpsThreadRef thread, int pullRequestId) =>
-        ThreadsUri(repo, thread.RepositoryId, pullRequestId,
-            $"/{Id(thread.ThreadId)}/comments/{Id(thread.CommentId)}");
-
-    private static VcsCommentRef? FindMarker(JsonElement root, string repositoryId, string marker)
+    // Newest first: the list is oldest first, so it is walked in reverse.
+    private static VcsComment? FindOwn(JsonElement root, string repositoryId, string marker, string selfId)
     {
         if (!root.TryGetProperty("value", out JsonElement threads) || threads.ValueKind != JsonValueKind.Array)
             return null;
 
-        foreach (JsonElement thread in threads.EnumerateArray())
+        JsonElement[] all = [.. threads.EnumerateArray()];
+        for (int i = all.Length - 1; i >= 0; i--)
         {
+            JsonElement thread = all[i];
             if (IsDeleted(thread) ||
                 !thread.TryGetProperty("comments", out JsonElement comments) ||
                 comments.ValueKind != JsonValueKind.Array ||
@@ -243,15 +218,25 @@ internal sealed class AzureDevOpsVcsProvider(
             if (!IsDeleted(first) &&
                 first.TryGetProperty("content", out JsonElement content) &&
                 content.ValueKind == JsonValueKind.String &&
-                content.GetString()!.Contains(marker, StringComparison.Ordinal) &&
+                content.GetString() is { } body &&
+                body.StartsWith(marker, StringComparison.Ordinal) &&
+                string.Equals(AuthorId(first), selfId, StringComparison.OrdinalIgnoreCase) &&
                 ThreadRef(thread, repositoryId) is { } found)
             {
-                return found;
+                return new VcsComment(found, body);
             }
         }
 
         return null;
     }
+
+    private static string? AuthorId(JsonElement comment) =>
+        comment.TryGetProperty("author", out JsonElement author) &&
+        author.ValueKind == JsonValueKind.Object &&
+        author.TryGetProperty("id", out JsonElement id) &&
+        id.ValueKind == JsonValueKind.String
+            ? id.GetString()
+            : null;
 
     private static bool IsDeleted(JsonElement element) =>
         element.TryGetProperty("isDeleted", out JsonElement deleted) && deleted.ValueKind == JsonValueKind.True;
@@ -291,10 +276,6 @@ internal sealed class AzureDevOpsVcsProvider(
 
     private static VcsCallFailure Unresolved(string operation) =>
         new(VcsFailureKind.Unexpected, $"{operation}: the repository id is not resolved", null, null);
-
-    /// <summary>An owner that is not <c>{organization}/{project}</c> names no repository the API can reach.</summary>
-    private static VcsCallFailure InvalidOwner(string operation, VcsRepositoryRef repo) =>
-        new(VcsFailureKind.NotFound, $"{operation}: owner '{repo.Owner}' is not organization/project", null, null);
 
     private sealed record AzureDevOpsThreadRef(string RepositoryId, long ThreadId, long CommentId);
 }
