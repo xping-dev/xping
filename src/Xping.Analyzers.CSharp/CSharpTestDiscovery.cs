@@ -425,7 +425,7 @@ public static class CSharpTestDiscovery
     }
 
     // §4.2: the attributes that can make a method a test.
-    private static IEnumerable<AttributeSyntax> MethodAttributes(MethodDeclarationSyntax method) => method.AttributeLists
+    internal static IEnumerable<AttributeSyntax> MethodAttributes(MethodDeclarationSyntax method) => method.AttributeLists
         .Where(l => l.Target is null || l.Target.Identifier.IsKind(SyntaxKind.MethodKeyword))
         .SelectMany(l => l.Attributes);
 
@@ -493,7 +493,7 @@ public static class CSharpTestDiscovery
 
     // §6.1: the first positional argument, a single-line string literal whose value is its text
     // between the quotes, so `git grep -F` finds the value in the file.
-    private static string? PlainLiteral(AttributeSyntax attribute)
+    internal static string? PlainLiteral(AttributeSyntax attribute)
     {
         if (attribute.ArgumentList?.Arguments.FirstOrDefault() is not { NameEquals: null, NameColon: null } argument
             || argument.Expression is not LiteralExpressionSyntax literal

@@ -24,6 +24,9 @@ samples/facts/** text eol=lf
 # Fingerprint search fixtures pin spans into their sources.
 samples/fingerprints/** text eol=lf
 
+# Fingerprint codemod fixtures: line ends and encodings are what the cases test (Spec 042 §11.1).
+samples/fingerprint-add/** -text
+
 # History fixtures are compared byte for byte with the canonical writer's LF output.
 samples/history/** text eol=lf
 
