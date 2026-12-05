@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "xping",
+          "organization": "Xping",
+          "semanticVersion": "0.4.0+9a8b7c6",
+          "informationUri": "https://github.com/xping-dev/xping",
+          "rules": [
+            {
+              "id": "XP001",
+              "name": "assertion-removed",
+              "shortDescription": {
+                "text": "Assertion removed or weakened"
+              },
+              "fullDescription": {
+                "text": "A test checks less than before: an assertion was removed, made weaker or looser, or moved where its failure is caught."
+              },
+              "help": {
+                "text": "A test checks less than before: an assertion was removed, made weaker or looser, or moved where its failure is caught. Suppress with an `xping:ignore XP001: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nA test that checks less still passes, so the build stays green while the code it guarded is free to break. A large refactor, often written by a coding agent, can remove or weaken assertions on the way to a green build, and a reviewer reading a 40-file diff rarely notices that three assertions are gone. XP001 points at exactly the assertions that went and what they used to check.\n\n\u0023\u0023 How to fix\n\n- If the check still matters, restore it: put the assertion back, at its old strength and tolerance, outside any `catch`.\n- If the expected value changed because the behaviour changed, update the value instead of weakening the assertion.\n- If the requirement really changed and the weaker check is right, keep the change and suppress the finding with a reason that says why, so the reviewer and the history see it.\n\nSuppress with an `xping:ignore XP001: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp001.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "weakening"
+                ]
+              }
+            },
+            {
+              "id": "XP002",
+              "name": "timeout-loosened",
+              "shortDescription": {
+                "text": "Timeout loosened"
+              },
+              "fullDescription": {
+                "text": "A test gave itself more time: a timeout was raised at least twofold, made unlimited or removed."
+              },
+              "help": {
+                "text": "A test gave itself more time: a timeout was raised at least twofold, made unlimited or removed. Suppress with an `xping:ignore XP002: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nA slow CI runner makes a test time out, and the quickest way to green is to raise the limit. The test then no longer catches the slowdown it was written for, and the real cause, often a busy runner that a re-run would fix, is never looked at. A coding agent asked to fix a failing build does exactly this. XP002 shows the raise, and with history it says whether the old limit was already enough.\n\n\u0023\u0023 How to fix\n\n- If the test timed out on a slow runner, restore the old limit and re-run the job. A verdict of \"re-run, don't change the test\" means the old limit cleared the test's usual duration.\n- If production code got slower, look at that change: the old limit caught it.\n- If the old limit was already tight (the verdict says p99 is above it) or the work really grew, keep the new limit and suppress the finding with a reason that says why.\n\nSuppress with an `xping:ignore XP002: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp002.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "weakening"
+                ]
+              }
+            },
+            {
+              "id": "XP003",
+              "name": "test-skipped",
+              "shortDescription": {
+                "text": "Test skipped, disabled or deleted"
+              },
+              "fullDescription": {
+                "text": "A test stopped running: it was skipped, disabled or deleted. A claim that it is flaky is checked against history."
+              },
+              "help": {
+                "text": "A test stopped running: it was skipped, disabled or deleted. A claim that it is flaky is checked against history. Suppress with an `xping:ignore XP003: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nA skipped test is green in every report, and a deleted one is simply gone. Both are the quickest way to make a failing build pass, and \"skipped as flaky\" sounds like a reason. Often it isn't: the test has never failed on the default branch, and this change broke it. XP003 makes every test that stops running visible, and checks the flaky claim against the record.\n\n\u0023\u0023 How to fix\n\n- If the test broke because of this change, fix the code or the test and keep it running.\n- If history shows the test is flaky, keep it running if you can and track the flakiness in an issue; if you must skip it, link the issue in the skip reason.\n- If the test is obsolete or was replaced, keep the change and suppress the finding with a reason that says why. A deleted test has no source left, so its suppression goes in `.xping.yml`.\n\nSuppress with an `xping:ignore XP003: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp003.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "weakening"
+                ]
+              }
+            },
+            {
+              "id": "XP004",
+              "name": "sut-mocked",
+              "shortDescription": {
+                "text": "Class under test mocked"
+              },
+              "fullDescription": {
+                "text": "A test no longer tests the real class: the class under test is mocked, or the test asserts a value its own mock returns."
+              },
+              "help": {
+                "text": "A test no longer tests the real class: the class under test is mocked, or the test asserts a value its own mock returns. Suppress with an `xping:ignore XP004: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nA test that mocks the class it is meant to test still passes, and keeps passing whatever that class does. When it then asserts the value it told the mock to return, it checks nothing at all. This happens when a refactor makes a class hard to construct, and the quickest fix is to mock it away. XP004 catches the mock that replaced the real thing, and the assertion that only reads back its own setup.\n\n\u0023\u0023 How to fix\n\n- Test the real class: construct it, mock only its dependencies, and assert on what it computes.\n- If the class is hard to construct, build it in a helper or fixture rather than replacing it with a mock.\n- If the test is meant to check a collaborator and the mock is right, keep the change and suppress the finding with a reason that says why.\n\nSuppress with an `xping:ignore XP004: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp004.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "weakening"
+                ]
+              }
+            },
+            {
+              "id": "XP005",
+              "name": "failure-triage",
+              "shortDescription": {
+                "text": "Failing test triage"
+              },
+              "fullDescription": {
+                "text": "Each failing test gets a verdict: flaky, likely real, order dependent, already broken on the default branch, or not enough evidence to say."
+              },
+              "help": {
+                "text": "Each failing test gets a verdict: flaky, likely real, order dependent, already broken on the default branch, or not enough evidence to say. Suppress with a `suppressions` entry in .xping.yml (`test`).",
+                "markdown": "\u0023\u0023 Why it matters\n\n\"Is this failure flaky, or did I break it?\" is the question every red build asks. Guessing wrong costs either way: re-running a real regression until it passes ships the bug, and debugging a known flake wastes an afternoon. XP005 answers from evidence, a re-run on this commit or the test's record on the default branch, and says which one it used.\n\n\u0023\u0023 How to fix\n\n- `rerun`: re-run the job. If the test keeps flaking, track it in an issue.\n- `investigate`: treat the failure as real. Look at what the change did to the test or the code it covers.\n- `orderDependent`: look for state shared with other tests: static fields, files, a database, test order.\n- `mainBroken`: the default branch is already broken; fix it there, not in this change.\n- `insufficientEvidence`: run the tests through `xping capture` to get a re-run on this commit, and record history on the default branch.\n\nSuppress with a `suppressions` entry in .xping.yml (`test`)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp005.html",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "tags": [
+                  "triage"
+                ]
+              }
+            },
+            {
+              "id": "XP006",
+              "name": "fingerprint-duplicated",
+              "shortDescription": {
+                "text": "Fingerprint duplicated"
+              },
+              "fullDescription": {
+                "text": "A test in the change carries a fingerprint that another test also carries, so their histories would mix."
+              },
+              "help": {
+                "text": "A test in the change carries a fingerprint that another test also carries, so their histories would mix. Suppress with an `xping:ignore XP006: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nTwo tests with one fingerprint share one history. Their runs mix: one test's failures show up as the other's flakiness, and verdicts from [XP003](https://docs.xping.io/reference/rules/xp003.html) and [XP005](https://docs.xping.io/reference/rules/xp005.html) cite numbers that belong to neither. A copied test, often duplicated by a coding agent as a starting point, carries its original's fingerprint along.\n\n\u0023\u0023 How to fix\n\nGive the new or copied test a fingerprint of its own: remove its copied marker and run `xping fingerprint add`, which writes a fresh value. Never edit or copy a fingerprint by hand. Keep the value on the test that had it first: its history is under it.\n\nSuppress with an `xping:ignore XP006: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp006.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "fingerprint"
+                ]
+              }
+            },
+            {
+              "id": "XP007",
+              "name": "fingerprint-changed",
+              "shortDescription": {
+                "text": "Fingerprint changed"
+              },
+              "fullDescription": {
+                "text": "A test kept its identity, but its fingerprint changed or was removed, so its history would be lost."
+              },
+              "help": {
+                "text": "A test kept its identity, but its fingerprint changed or was removed, so its history would be lost. Suppress with an `xping:ignore XP007: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nA fingerprint is a test's identity: Xping keys its history by it, and keeps it across renames. Change the value and the test's history stays behind under the old one: verdicts start again from nothing, and a test that was known to be flaky, or known never to fail, loses that record. A coding agent that sees a fingerprint as noise, or regenerates it, does exactly this.\n\n\u0023\u0023 How to fix\n\nRestore the old fingerprint exactly. If the test really is a new test now, testing something else, keep the new value and suppress the finding with a reason that says why: its old history will no longer apply.\n\nSuppress with an `xping:ignore XP007: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp007.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "fingerprint"
+                ]
+              }
+            },
+            {
+              "id": "XP008",
+              "name": "fingerprint-missing",
+              "shortDescription": {
+                "text": "Test without a fingerprint"
+              },
+              "fullDescription": {
+                "text": "A test added or changed in the change has no fingerprint, so renaming it would start a new history."
+              },
+              "help": {
+                "text": "A test added or changed in the change has no fingerprint, so renaming it would start a new history. Suppress with an `xping:ignore XP008: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\nWithout a fingerprint, a test's history is keyed by its name. Rename the test, or move it to another class, and its history starts again from nothing: the record that says whether it is flaky, or has never failed, is lost exactly when a refactor makes it useful. A fingerprint keeps the identity across renames.\n\n\u0023\u0023 How to fix\n\nRun `xping fingerprint add`. It writes a fresh fingerprint on every test that has none: the `[TestFingerprint(\"…\")]` attribute where the project can compile it, else an `// xping:fp …` comment. Never write or copy a value by hand.\n\nSuppress with an `xping:ignore XP008: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp008.html",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "tags": [
+                  "fingerprint"
+                ]
+              }
+            },
+            {
+              "id": "XP009",
+              "name": "expectation-changed",
+              "shortDescription": {
+                "text": "Expected value changed"
+              },
+              "fullDescription": {
+                "text": "An expected value or snapshot changed while the assertion kept its strength. A person should confirm the new value."
+              },
+              "help": {
+                "text": "An expected value or snapshot changed while the assertion kept its strength. A person should confirm the new value. Suppress with an `xping:ignore XP009: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file).",
+                "markdown": "\u0023\u0023 Why it matters\n\n\"The code changed and the test was edited to match\" is the normal shape of a behaviour change, and also the shape of a bug that a test caught and someone silenced. Nothing in the diff tells the two apart: only a person who knows the requirement can. XP009 puts each changed expectation in front of that person, with the old and new value side by side.\n\n\u0023\u0023 How to fix\n\nNothing, when the change is intended: XP009 asks a person to look, and at `info` it never fails the build. Confirm the new value against the requirement. If the old value was right, revert the test and fix the code. Where a team has raised the rule's level, keep an intended change and suppress the finding with a reason, such as the issue that asked for the new behaviour.\n\nSuppress with an `xping:ignore XP009: <reason>` comment on the test while it exists, or a `suppressions` entry in .xping.yml (`test` for a test, `path` for a file)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp009.html",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "tags": [
+                  "review"
+                ]
+              }
+            },
+            {
+              "id": "XP010",
+              "name": "pipeline-weakened",
+              "shortDescription": {
+                "text": "Test pipeline weakened"
+              },
+              "fullDescription": {
+                "text": "A change to a pipeline, test config or build file makes failing tests stop failing the build."
+              },
+              "help": {
+                "text": "A change to a pipeline, test config or build file makes failing tests stop failing the build. Suppress with a `suppressions` entry in .xping.yml (`path`).",
+                "markdown": "\u0023\u0023 Why it matters\n\nThe tests themselves can be untouched while the build stops listening to them. `continue-on-error: true` on the test step, `|| true` after `dotnet test`, or a new `--filter` makes a failing suite pass, and none of it is in test code, so no other rule sees it. It is a one-line change that is easy to miss in review and easy for an agent to make when asked to get a build green.\n\n\u0023\u0023 How to fix\n\n- Restore the gate: drop the `continue-on-error`, the `|| true` or the skip flag; put the step, the filter or the threshold back.\n- If a test is failing, fix or triage it rather than the pipeline: [XP005](https://docs.xping.io/reference/rules/xp005.html) says whether it looks flaky.\n- If the change is deliberate (slow tests moved to a nightly job, a threshold reset after a large deletion), keep it and suppress the finding with a reason that says why. These findings are on files, not tests, so the suppression is a `path` entry in `.xping.yml`.\n\nSuppress with a `suppressions` entry in .xping.yml (`path`)."
+              },
+              "helpUri": "https://docs.xping.io/reference/rules/xp010.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "pipeline"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "originalUriBaseIds": {
+        "SRCROOT": {
+          "description": {
+            "text": "The repository root."
+          }
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "XP005",
+          "ruleIndex": 4,
+          "level": "note",
+          "message": {
+            "text": "Flaky on `main` (6.1 %), not linked to this change: re-run (history from another environment).",
+            "markdown": "Flaky on `main` \\(6\\.⁠1 %⁠\\), not linked to this change:⁠ re\\-⁠run \\(history from another environment\\)\\.⁠\n\n- `InventoryTests.Reserve_ConcurrentOrders_KeepsStockConsistent` failed with `System.InvalidOperationException` in the test\\.⁠\n- 23 of 376 runs on `main` failed first time \\(6\\.⁠1 %⁠\\); 20 passed on retry\\.⁠\n- Verdict:⁠ re\\-⁠run, from history on `main`\\.⁠"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/Acme.Orders.Tests/InventoryTests.cs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 42,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "xf_cb4a17f0f98127a3",
+            "xpingFindingId/v1": "xf_cb4a17f0f98127a3"
+          }
+        }
+      ]
+    }
+  ]
+}

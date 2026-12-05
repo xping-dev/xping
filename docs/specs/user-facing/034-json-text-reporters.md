@@ -17,7 +17,7 @@ depends_on: ["004", "007"]
 - **`json`**: Spec 007's writer, to stdout or `--output`. For agents and scripts (R9). Nothing new in the document.
 - **`text`**: a readable report for CI logs and `check --local`: a header with what was checked, findings in sections by level and grouped by rule, each with its evidence lines and a suppression hint, suppressed findings, and a summary line.
 
-`sarif` stays as Spec 007 §7 says until Spec 037: it behaves as `text`.
+`sarif` is Spec 037's: a SARIF 2.1.0 log through the same destinations as `json`.
 
 Rules of thumb: **the reporter reads the result and nothing else** (no config, no git, no environment), so the same result always gives the same bytes. **Text is derived, never new**: every word the text report adds is the reporter's own wording or a value from the result; it computes no verdict. **Untrusted text is printed inert**: every string from the result goes through `TerminalText.Printable` before it reaches a terminal.
 
@@ -49,7 +49,7 @@ Sibling records with a `private protected` base constructor, as `FindingSubject`
 - **Write failure.** A directory that can't be created, a file that can't be written or moved: the reporter deletes its temp file if it exists and returns one `XPD046 OutputUnwritable` (error, Spec 027 §11) naming the path, scrubbed, and the OS error. The CLI exits 2 (Spec 007 §11). Stdout that is closed (a broken pipe) is not an error: the reader went away, and the exit code still says what happened.
 - **Diagnostics** go to stderr in Spec 005 §8's format, once each, whatever the format (Spec 007 §7). This spec's CLI wiring makes that hold: `CliContext` keeps the diagnostics already printed (`RepoConfig` prints config errors as it finds them and records them), and before the `--format` reporter runs, the CLI prints every diagnostic of the result that isn't recorded. Spec 038 keeps this mechanism. A result's diagnostics are scrubbed, so a recorded one matches as printed or scrubbed with the result's `MessageScrubber`. The CLI side is `PrintedDiagnostics` (on `CliContext`) and `ResultReporting.ReportAsync`, shared by `check` and `analyze`; the reporter is built through the `IReporterFactory` seam (`Create(format, outputPath, scrubber)`), whose default calls `ReporterFactory` with the destination. Every stderr line goes through Spec 036 §8's `DiagnosticPrinter`, which makes values printable: `RepoConfig.WriteDiagnostics` prints through it. The text report on stdout doesn't repeat them (§6.5).
 
-`ReporterFactory.Create(ReportFormat, ReportDestination, MessageScrubber)` in `Xping.Reporters` returns the reporter for a format. `Sarif` returns the text reporter until Spec 037 replaces it.
+`ReporterFactory.Create(ReportFormat, ReportDestination, MessageScrubber)` in `Xping.Reporters` returns the reporter for a format. `Sarif` returns Spec 037's `SarifReporter`.
 
 ## 4. Shared layout (`Xping.Reporters/Layout`)
 
@@ -354,7 +354,7 @@ public static class TextReport { public static void Write(CheckResult result, Te
 `Xping.Reporters.Tests/Destinations`:
 
 - `OutputCreatesMissingDirectories` / `OutputReplacesAnExistingFile` / `NoTempFileIsLeftBehind` (success and failure) / `AnUnwritableOutputIsXPD046` (path scrubbed) / `AClosedStdoutIsNotAnError`
-- `SarifFallsBackToText` (until Spec 037)
+- `EachFormatHasItsReporter` (replaced `SarifFallsBackToText` when Spec 037 landed)
 
 `Xping.Cli.IntegrationTests`:
 

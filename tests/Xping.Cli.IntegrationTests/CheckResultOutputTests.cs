@@ -326,9 +326,35 @@ public sealed class CheckResultOutputTests : IDisposable
         Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CheckWithFormatSarifWritesOneLog()
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+
+        var (exitCode, output, error) = RunInProcess(new StubWorkspace(_repo.Path), null, "check", "--format", "sarif");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        JsonElement log = ParseOne(output);
+        Assert.Equal("2.1.0", log.GetProperty("version").GetString());
+        JsonElement run = Assert.Single(log.GetProperty("runs").EnumerateArray());
+
+        // An error log: no results, the diagnostic as a notification.
+        Assert.False(run.TryGetProperty("results", out _));
+        JsonElement invocation = Assert.Single(run.GetProperty("invocations").EnumerateArray());
+        Assert.False(invocation.GetProperty("executionSuccessful").GetBoolean());
+        Assert.StartsWith(
+            "XPD009 ",
+            Assert.Single(invocation.GetProperty("toolExecutionNotifications").EnumerateArray()).GetProperty("message").GetProperty("text").GetString(),
+            StringComparison.Ordinal);
+        Assert.EndsWith("}\n", output, StringComparison.Ordinal);
+
+        Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("json")]
     [InlineData("text")]
+    [InlineData("sarif")]
     public async Task CheckWithOutputWritesNothingToStdout(string format)
     {
         _repo.Write(".xping.yml", InvalidConfig);
@@ -342,6 +368,8 @@ public sealed class CheckResultOutputTests : IDisposable
         string written = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
         if (format == "json")
             Assert.Equal("error", ParseOne(written).GetProperty("outcome").GetString());
+        else if (format == "sarif")
+            Assert.Equal("2.1.0", ParseOne(written).GetProperty("version").GetString());
         else
             Assert.Contains("Check failed: invalid input. Exit 2.\n", written, StringComparison.Ordinal);
     }
