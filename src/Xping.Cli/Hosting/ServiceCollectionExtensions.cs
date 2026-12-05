@@ -5,9 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
 using Xping.Cli.Fingerprints;
 using Xping.Cli.Services;
-using Xping.Core.Triage;
-using Xping.Core.Triage.Providers;
-using Xping.Core.Triage.Windowing;
 using Xping.Providers;
 using Xping.Providers.AzureDevOps;
 using Xping.Providers.Environment;
@@ -44,19 +41,6 @@ internal static class ServiceCollectionExtensions
 
         // The C# writer (Spec 042 §13).
         services.AddSingleton(FingerprintServices.Default);
-        services.AddXpingLocalAnalysis();
-        return services;
-    }
-
-    // TODO(spec): XP005 consumes these. Registered now so the triage engine stays composable.
-    private static IServiceCollection AddXpingLocalAnalysis(this IServiceCollection services)
-    {
-        services.AddSingleton<IWindowResolver, WindowResolver>();
-        services.AddSingleton<FindingCoordinator>();
-        services.AddSingleton<IFindingProvider, FailureModeProvider>();
-        services.AddSingleton<IFindingProvider, RetryProvider>();
-        services.AddSingleton<IFindingProvider, DurationProvider>();
-        services.AddSingleton<IFindingProvider, VanishedProvider>();
         return services;
     }
 }

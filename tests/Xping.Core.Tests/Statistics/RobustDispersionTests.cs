@@ -3,9 +3,7 @@
 
 using Xping.Core.Statistics;
 
-using Xping.Core.Triage;
-
-namespace Xping.Core.Tests.Triage;
+namespace Xping.Core.Tests.Statistics;
 
 public sealed class RobustDispersionTests
 {
@@ -160,8 +158,8 @@ public sealed class RobustDispersionTests
         // The defect the quartile estimate exists to close. Six readings at 3.0 and four at 0.5 is
         // a test that runs six times slower more often than not — a cache hit against a miss, a
         // connection pooled or opened. The deviation estimate reads exactly zero on it, because the
-        // majority mode is the median and the typical reading sits on top of it. Left at that, the
-        // regression gate would take this for a perfectly steady baseline.
+        // majority mode is the median and the typical reading sits on top of it. Left at that, it
+        // would read as a perfectly steady baseline.
         double[] twoSpeeds = [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 0.5, 0.5, 0.5, 0.5];
 
         Assert.Equal(0.666, RobustDispersion.Of(twoSpeeds), 3);
@@ -275,8 +273,7 @@ public sealed class RobustDispersionTests
     [Fact]
     public void TheCallerSSampleIsNotReordered()
     {
-        // Providers hand this their own lists, and one of them is sorted ascending because every
-        // percentile it publishes reads an index into it.
+        // Callers hand this their own lists, and may rely on the order they keep them in.
         double[] values = [4, 7, 1, 6, 2, 5, 3];
 
         RobustDispersion.Of(values);
