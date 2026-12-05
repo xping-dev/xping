@@ -260,6 +260,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
+        result.Failure.Message.Should().Be("Creating the GitHub comment returned HTTP 429");
         result.Failure.RetryAfter.Should().Be(TimeSpan.FromSeconds(7));
     }
 
@@ -274,6 +275,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
+        result.Failure.Message.Should().Be("Creating the GitHub comment returned HTTP 403");
         result.Failure.RetryAfter.Should().Be(TimeSpan.FromSeconds(90));
     }
 

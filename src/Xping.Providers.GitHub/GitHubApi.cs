@@ -65,8 +65,8 @@ internal static class GitHubApi
             retryAfter = wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
         }
 
-        return new VcsCallFailure(VcsFailureKind.RateLimited, $"{operation} was rate limited by GitHub",
-            (int)response.StatusCode, retryAfter);
+        int status = (int)response.StatusCode;
+        return new VcsCallFailure(VcsFailureKind.RateLimited, $"{operation} returned HTTP {status}", status, retryAfter);
     }
 
     /// <summary>A path segment carrying user data, escaped on its own.</summary>
