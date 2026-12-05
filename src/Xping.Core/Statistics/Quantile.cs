@@ -4,26 +4,17 @@
 namespace Xping.Core.Statistics;
 
 /// <summary>
-/// Reads a quantile of a sorted sample, under whichever of the two definitions the quantity calls
-/// for.
+/// Reads a quantile of a sorted sample of a continuous quantity.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The definition is a property of the thing being measured, not of the caller. A duration is
-/// continuous: it can take any value between two readings, and the midpoint between 10ms and 20ms is
-/// a duration a run could have taken. An attempt count and a concurrency level are not: there is no
-/// run that made one and a half attempts, and a split point of 3.5 concurrent tests is a number no
-/// scheduler ever produced.
+/// For continuous quantities only. A duration can take any value between two readings: the
+/// midpoint between 10ms and 20ms is a duration a run could have taken. An attempt count cannot,
+/// and an interpolated quantile of one would be a value the thing counted never takes.
 /// </para>
 /// <para>
-/// So continuous quantities get <see cref="Interpolated"/> and discrete ones get
-/// <see cref="NearestRank"/>, and the two live beside each other here so that the choice has to be
-/// made deliberately rather than inherited from whatever the neighbouring provider happened to do.
-/// </para>
-/// <para>
-/// Both definitions require an already-sorted sample. Sorting inside would hide an allocation and a
-/// sort in what reads as an accessor — the duration provider reads three quantiles off one list —
-/// and every caller here has a list it sorted for other reasons anyway.
+/// Requires an already-sorted sample. Sorting inside would hide an allocation and a sort in what
+/// reads as an accessor, repeated for every quantile read off the same list.
 /// </para>
 /// </remarks>
 internal static class Quantile
@@ -68,39 +59,5 @@ internal static class Quantile
         int upper = Math.Min(lower + 1, sorted.Count - 1);
 
         return sorted[lower] + ((position - lower) * (sorted[upper] - sorted[lower]));
-    }
-
-    /// <summary>
-    /// Reads a quantile by nearest rank: the reading at <c>⌈q · n⌉</c>, counting from one.
-    /// </summary>
-    /// <typeparam name="T">The reading type. Never operated on, only indexed.</typeparam>
-    /// <param name="sorted">Readings in ascending order. Must not be empty.</param>
-    /// <param name="quantile">The quantile to read, in [0,1].</param>
-    /// <returns>One of the readings themselves.</returns>
-    /// <remarks>
-    /// <para>
-    /// For discrete quantities, where the interpolated answer would be a value the thing being
-    /// counted cannot take. It returns one of the readings unchanged, which is also why it is
-    /// generic without a numeric constraint — it does arithmetic on the index and none on the
-    /// reading.
-    /// </para>
-    /// <para>
-    /// Its even-count preference for the lower middle is a real property and callers depend on it:
-    /// from two runs, <c>[1, 3]</c> reads as 1, so a single expensive run cannot on its own move a
-    /// figure that a finding then claims a cost increase from. Lower is the conservative direction
-    /// for every such claim.
-    /// </para>
-    /// <para>
-    /// Throws on an empty sample rather than inventing a reading, since there is no value of
-    /// <typeparamref name="T"/> that means "none". Every caller gates the count first.
-    /// </para>
-    /// </remarks>
-    internal static T NearestRank<T>(IReadOnlyList<T> sorted, double quantile)
-    {
-        ArgumentOutOfRangeException.ThrowIfZero(sorted.Count);
-
-        int rank = (int)Math.Ceiling(quantile * sorted.Count) - 1;
-
-        return sorted[Math.Clamp(rank, 0, sorted.Count - 1)];
     }
 }

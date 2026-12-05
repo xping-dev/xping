@@ -9,8 +9,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Recorded failure text, shared with the normaliser tests it was collected for. -->
-    <Compile Include="..\Xping.Session.Tests\Diagnostics\RealFailureSamples.cs" Link="Shared\RealFailureSamples.cs" />
     <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
   </ItemGroup>
 
