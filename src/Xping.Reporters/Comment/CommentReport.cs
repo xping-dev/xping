@@ -536,7 +536,9 @@ public static class CommentReport
                 $"#### {dialect.Emoji(ReportEmoji.Suppressed)} Suppressed ({Number(others.Length)})",
                 dialect.DetailsOpen("Show " + Number(others.Length)));
             foreach (ReportedFinding finding in others.Take(MaxOtherSuppressed))
-                middle.Finding(SuppressedBlock(finding, prefix: string.Empty), suppressed: true);
+                // A fixed glyph leads the line: a rule ID from a forged file could otherwise start it
+                // with four spaces and turn the block into an indented code block (§7).
+                middle.Finding(SuppressedBlock(finding, dialect.Emoji(ReportEmoji.Suppressed) + " "), suppressed: true);
             if (others.Length > MaxOtherSuppressed)
                 middle.Cap($"… and {Number(others.Length - MaxOtherSuppressed)} more.", others.Length - MaxOtherSuppressed, suppressed: true);
             middle.EndSection(dialect.DetailsClose());

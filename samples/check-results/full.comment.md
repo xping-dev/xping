@@ -76,11 +76,11 @@ Fingerprint of `InventoryTests.Reserve_LowStock_Fails` changed from `A1B2C3D4` t
 
 <details><summary>Show 2</summary>
 
-XP003 `Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock` in `tests/Acme.Orders.Tests/RefundTests.cs:12`<br>
+🔕 XP003 `Acme.Orders.Tests.RefundTests.Refund_PartialOrder_RestoresStock` in `tests/Acme.Orders.Tests/RefundTests.cs:12`<br>
 Test skipped as flaky, but it never failed in 380 runs on `main`\.⁠<br>
 Suppressed in `.xping.yml:18`: `Quarantined until #412 is fixed.`
 
-XP008 `Acme.Orders.Tests.Legacy.LegacyOrderTests.Cancel_Works` in `tests/Legacy/LegacyOrderTests.cs:52`<br>
+🔕 XP008 `Acme.Orders.Tests.Legacy.LegacyOrderTests.Cancel_Works` in `tests/Legacy/LegacyOrderTests.cs:52`<br>
 `LegacyOrderTests.Cancel_Works` has no fingerprint, so a rename starts a new history\.⁠<br>
 Suppressed inline at `tests/Legacy/LegacyOrderTests.cs:51`: `Generated test; fingerprints come with ORD-88.`
 

@@ -155,7 +155,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 ### 5.5 Suppressed
 
 - **Added in this change** (`addedInChange: true`): `#### ⚠️ Suppressions added in this change (<n>)`, open, **before the sections**, each: ``⚠️ <ruleId> <subject> in <location><br>`` then the message, then ``Suppressed inline at `<file>:<line>`: `<reason>` `` (``in `.xping.yml:<line>` `` for config; ``at `<file>:<line>` `` when `source` is absent). These are how an agent would silence Xping (Spec 019 risk); the reviewer must see them without a click, so they are part of the frame that truncation never drops (§8.3). At most 5, then `… and 4 more added in this change.`
-- **The others**: `#### 🔕 Suppressed (<n>)` after the sections, `<n>` the suppressed findings not added in this change, in one `Details` block with summary `Show <n>`, same lines without the warning prefix. Left out when `<n>` is 0. The summary line counts all of them and says how many were added in this change.
+- **The others**: `#### 🔕 Suppressed (<n>)` after the sections, `<n>` the suppressed findings not added in this change, in one `Details` block with summary `Show <n>`, same lines with 🔕 instead of the warning prefix (a fixed glyph, so no value from the result starts the line, §7). Left out when `<n>` is 0. The summary line counts all of them and says how many were added in this change.
 - **The reason is a code span** (`MarkdownText.Code`). It is written by whoever wrote the PR, so it is untrusted, and a code span keeps it inert and whole.
 - No evidence and no hint.
 

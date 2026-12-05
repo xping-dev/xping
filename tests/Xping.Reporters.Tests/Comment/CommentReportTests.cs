@@ -405,9 +405,22 @@ public sealed partial class CommentReportTests
 
         string body = Body(result);
 
-        Assert.Contains("#### 🔕 Suppressed (1)\n\n<details><summary>Show 1</summary>\n\nXP001 `T.Old`", body, StringComparison.Ordinal);
+        Assert.Contains("#### 🔕 Suppressed (1)\n\n<details><summary>Show 1</summary>\n\n🔕 XP001 `T.Old`", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Suppressions added in this change", body, StringComparison.Ordinal);
         Assert.Contains("**1 suppressed.**", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOlderSuppressedRuleIdCantStartACodeBlock()
+    {
+        CheckResult result = Result(
+            [],
+            suppressed: [Finding("    XP001", PolicyLevel.Block, FactsTest("T.Old"), suppression: Suppression("old", addedInChange: false))]);
+
+        string body = Body(result);
+
+        Assert.Contains("<summary>Show 1</summary>\n\n🔕     XP001 `T.Old`", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n    XP001", body, StringComparison.Ordinal);
     }
 
     [Fact]
