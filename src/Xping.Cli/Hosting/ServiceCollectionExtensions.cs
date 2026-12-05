@@ -4,7 +4,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
 using Xping.Cli.Fingerprints;
-using Xping.Cli.Services;
 using Xping.Providers;
 using Xping.Providers.AzureDevOps;
 using Xping.Providers.Environment;
@@ -32,7 +31,6 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IEnvironmentVariableProvider, ProcessEnvironment>();
         services.AddSingleton<IWorkspace, GitWorkspace>();
         services.AddSingleton<IReporterFactory, CliReporters>();
-        services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
         services.AddSingleton<ICiProviderAdapter, GitHubAdapter>();
         services.AddSingleton<ICiProviderAdapter, GitLabAdapter>();
         services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
