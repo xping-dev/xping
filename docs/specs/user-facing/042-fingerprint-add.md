@@ -156,7 +156,7 @@ Tests in one file may get different kinds only when rule 2 covers some of them. 
 
 ### 6.3 Text
 
-- Attribute: `[<name>("<value>")]`, `<name>` as rule 1 or 2 gives it. One attribute list of its own, the value as the first positional argument, a single-line regular literal with no escapes. That is exactly Spec 012 §6.1's plain literal, so `git grep -F` finds it (Q12).
+- Attribute: `[<name>("<value>")]`, `<name>` as rule 1 or 2 gives it. One attribute list of its own, the value as the first positional argument, a single-line regular literal with no escapes. That is exactly Spec 012 §6.1's plain literal, so `git grep -F` finds it (Q12). A twin's value (§5.1) that such a literal can't hold (a `"`, a `\` or a control character, from a comment, a verbatim or a raw literal) is written as a comment instead, also when the test has a blank literal: the blank doesn't count (§5.3), so the comment sets the fingerprint and the blank stays.
 - Comment: `// xping:fp <value>`: one space after `//` and one after `xping:fp` (Spec 002 §6.2).
 
 ### 6.4 Place
@@ -209,6 +209,8 @@ The `.cs` files of the project: tracked and untracked-not-ignored files under it
 - whose base list's first entry is `Attribute`, `System.Attribute` or `global::System.Attribute`;
 - with a non-private, non-protected constructor taking exactly one parameter of type `string`, `String`, `System.String` or `global::System.String`, `?` allowed (in every part, if partial; no other constructor is needed);
 - and no `AttributeUsage` attribute, or one whose first argument's text names `Method` or `All`.
+
+The parts of a partial class in one file are judged together: the base list and the constructor may be in any part, and every part must pass the other checks. A file that doesn't parse (Spec 012 §3.1) accepts no class; its classes are still listed.
 
 A class that fails any of these is not a fingerprint attribute: writing `[TestFingerprint("…")]` against it wouldn't compile (CS0616, CS1729, CS0592). Exactly one distinct (namespace, name) in the project: that is its attribute, spelled as its name without a trailing `Attribute` (`TestFingerprintAttribute` → `TestFingerprint`). None: no project attribute. More than one: none, and XPD063 (`several`).
 
@@ -421,14 +423,15 @@ public sealed record PlannedTest(
     string? Fingerprint,                // resolved (Spec 012 §6.3)
     IReadOnlyList<string> Values,       // raw marker values, as Spec 033's MarkedTest.Values
     TestAction Action,
-    MarkerKind? Marker,                 // Add: the kind written (§6.2)
-    string? AttributeName,              // Add, attribute: the name written, as rule 1 or 2 gives it
+    MarkerKind? Marker,                 // Add, CopyFromTwin: the kind written (§6.2); null when a literal is filled
+    string? AttributeName,              // Marker Attribute: the name written, as rule 1 or 2 gives it
     int? ValueIndex,                    // Add, FillLiteral: index into Apply's values
     string? TwinValue);                 // CopyFromTwin: the twin's value
 ```
 
 - `CSharpFingerprintWriter` (`Xping.Analyzers.CSharp`) implements it on `CSharpParser` and `CSharpTestDiscovery` (Spec 012): the same tests, markers and resolution, plus the anchor tokens and directive checks of §6.4. Discovery is not duplicated.
 - `Values` and the plan's per-test rows give `--check` everything it needs (§8), so it parses each file once.
+- A plan is plain data. `Apply` plans its text again to find the edits, and throws `ArgumentException` when the result differs from the plan it was given or the number of values isn't `ValuesNeeded`.
 - The module rule holds: `Xping.Analyzers.CSharp` references Core and Session; the CLI references the writer.
 
 ### 12.2 CLI (`Xping.Cli/Fingerprints`)
@@ -558,8 +561,8 @@ Built on `feat/spec-042-fingerprint-add` off `main`, one branch per phase (`phas
 
 | Phase | Branch suffix | Covers | Tests from §14.2 | Depends on |
 |---|---|---|---|---|
-| 1. Writer | `1-writer` | §5, §6, §7.2 (`FindAttributeClasses`), §11.1, §12.1: `IFingerprintWriter`, `CSharpFingerprintWriter`; the fixture files. Pure. | `Xping.Analyzers.CSharp.Tests`. | — |
-| 2. Command | `2-command` | §3, §4, §7, §9.1, §10, §11.2, §11.3, §12.2, §13: the pipeline, projects, `--attribute`, writing; XPD062, XPD063; exit code 3. | `Xping.Cli.Tests` and integration tests except `--check`. | 1 |
+| 1. Writer | `1-writer` | §5, §6, §7.2 (`FindAttributeClasses`), §11.1, §12.1: `IFingerprintWriter`, `CSharpFingerprintWriter`; the fixture files of the writer's cases (`file-spelling` through `paths`, without `attribute-option` and `attribute-refused`): `before/`, `after/`, `args.txt`, `exit.txt`. Pure. | `Xping.Analyzers.CSharp.Tests`. | — |
+| 2. Command | `2-command` | §3, §4, §7, §9.1, §10, §11.2, §11.3, §12.2, §13: the pipeline, projects, `--attribute`, writing; XPD062, XPD063; exit code 3. Each `add` fixture's `stdout.txt`; the `attribute-option` and `attribute-refused` fixtures. | `Xping.Cli.Tests` and integration tests except `--check`. | 1 |
 | 3. Check | `3-check` | §8, §9.2: missing, duplicates, path mode. | The `--check` tests and fixtures. | 2 |
 
 Phase 1 carries the most risk: `EveryRewrittenFixtureCompiles` and `DiscoveryReadsEveryWrittenMarker` prove the codemod writes what Spec 012 reads and what a compiler accepts. Write those two first.
