@@ -424,6 +424,19 @@ public sealed partial class CommentReportTests
     }
 
     [Fact]
+    public void AnEvidenceTextCantStartACodeBlock()
+    {
+        CheckResult result = Result(
+            [Finding(RuleIds.AssertionRemoved, PolicyLevel.Block, FactsTest("T.Case"), evidence: ["    <b>x</b>.", "    "])]);
+
+        string body = Body(result);
+
+        Assert.Contains("\n- &lt;b&gt;x&lt;/b&gt;\\.⁠\n", body + "\n", StringComparison.Ordinal);
+        Assert.DoesNotContain("-     ", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n- \n", body + "\n", StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheReasonIsACodeSpan()
     {
         CheckResult result = Result(

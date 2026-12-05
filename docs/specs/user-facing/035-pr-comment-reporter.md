@@ -149,7 +149,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 
 - **Subject**: a test's `name`, a file's `path`, as `MarkdownText.Code` (§7). Nothing without a subject (the line starts with the location, or the message when there is no location either).
 - **Location**: Spec 034 §6.2's text (`path:line`, ` (base)`, ` (base, now <headPath>)`) with the path in a code span: ``in `tests/Billing/FeeCalculatorTests.cs:42` (base)``. No link: the result has no server URL.
-- **Message** and **evidence texts** through `MarkdownText.Inline` (§7). An item with an empty `text` is left out; no list when none is left. At most 10 items, then ``- … and 3 more in the job log.``
+- **Message** and **evidence texts** through `MarkdownText.Inline` (§7). An evidence text loses its leading spaces first (four after `- ` would make the item an indented code block that shows the escaped text raw); an item whose `text` is then empty is left out; no list when none is left. At most 10 items, then ``- … and 3 more in the job log.``
 - **Hint** for `warn` and `block` only, and none when `policy.authorship` is `agent` (Spec 034 §6.2: a printed hint would invite an agent to suppress), from `SuppressionHints` (Spec 034 §4.3), worded as Spec 034 §6.2: inline ``add `xping:ignore XP001: <why>` to the test``; config ``add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged)``. Hint values are exact or absent, by 034's rule; inside a code span they need no escaping, so a pasted hint matches.
 
 ### 5.5 Suppressed

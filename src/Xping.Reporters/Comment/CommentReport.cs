@@ -567,10 +567,12 @@ public static class CommentReport
         {
             List<string> blocks = [Lead(glyph, null, finding)];
 
-            ReportedEvidence[] evidence = [.. finding.Evidence.Where(item => item.Text.Length > 0)];
+            // Leading spaces go: four of them after "- " would make the item an indented code block
+            // that shows the escaped text raw (§7).
+            string[] evidence = [.. finding.Evidence.Select(item => item.Text.TrimStart(' ')).Where(text => text.Length > 0)];
             if (evidence.Length > 0)
             {
-                List<string> items = [.. evidence.Take(MaxEvidence).Select(item => "- " + Sentence(item.Text))];
+                List<string> items = [.. evidence.Take(MaxEvidence).Select(text => "- " + Sentence(text))];
                 if (evidence.Length > MaxEvidence)
                     items.Add($"- … and {Number(evidence.Length - MaxEvidence)} more in the job log.");
                 blocks.Add(string.Join('\n', items));
