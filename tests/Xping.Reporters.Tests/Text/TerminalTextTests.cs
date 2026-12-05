@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Reporters.Text;
+using static Xping.Reporters.Tests.Text.TextFixtures;
 
 namespace Xping.Reporters.Tests.Text;
 
@@ -116,6 +117,60 @@ public sealed class TerminalTextTests
             foreach ((string text, string expected) in cases)
                 Assert.Equal(expected, TerminalText.Printable(text, charset));
         }
+    }
+
+    // ---- Log commands (Spec 036 §8) ----
+
+    [Theory]
+    [InlineData("##vso[task.setvariable variable=X]1", "##vso?task.setvariable variable=X]1")]
+    [InlineData("name ##vso[task.complete result=Failed]x", "name ##vso?task.complete result=Failed]x")]
+    [InlineData("##VSO[task.complete]", "##VSO?task.complete]")]
+    [InlineData("##[group]x", "##?group]x")]
+    [InlineData("a ##[endgroup] b ##[error]c", "a ##?endgroup] b ##?error]c")]
+    [InlineData("###[x]", "###?x]")]
+    [InlineData("#[x] ## x vso[ #vso[", "#[x] ## x vso[ #vso[")]
+    public void PrintableBreaksLogCommands(string text, string expected)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        foreach (TerminalCharset charset in Enum.GetValues<TerminalCharset>())
+        {
+            string printed = TerminalText.Printable(text, charset);
+            Assert.Equal(expected, printed);
+            Assert.Equal(text.Length, printed.Length);
+        }
+    }
+
+    [Fact]
+    public void ACommandBehindARemovedCharacterIsStillBroken()
+    {
+        // The rules run on the cleaned text: a removed control can't hide the bracket from them.
+        Assert.Equal("?##vso?x]", TerminalText.Printable(Esc + "##vso[x]", TerminalCharset.Unicode));
+    }
+
+    [Theory]
+    [InlineData("::error::x", "?:error::x")]
+    [InlineData("  ::stop-commands::t", "  ?:stop-commands::t")]
+    [InlineData(" ::error::x", " ?:error::x")]
+    [InlineData("　::error file=x::forged", "　?:error file=x::forged")]
+    [InlineData("Foo::Bar", "Foo::Bar")]
+    [InlineData("global::System", "global::System")]
+    [InlineData(":x::y", ":x::y")]
+    public void PrintableBreaksALeadingDoubleColon(string text, string expected)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Assert.Equal(expected, TerminalText.Printable(text, TerminalCharset.Unicode));
+        Assert.Equal(expected, TerminalText.Printable(text, TerminalCharset.Command));
+
+        string ascii = TerminalText.Printable(text, TerminalCharset.Ascii);
+        Assert.Equal(text.Length, ascii.Length);
+        Assert.False(ascii.TrimStart().StartsWith("::", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValuesWithoutACommandAreKeptAsTheSameInstance()
+    {
+        foreach (string text in new[] { "Foo::Bar", "#[x] ##", "## [x]", "a :: b" })
+            Assert.Same(text, TerminalText.Printable(text, TerminalCharset.Command));
     }
 
     [Fact]

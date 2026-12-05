@@ -1,0 +1,14 @@
+[
+  {
+    "description": "XP003 Test skipped, disabled or deleted:⁠ Test skipped as flaky:⁠ ``flaky `x` <script>alert(1)</script> [x](http:⁠//evil.⁠example) @⁠team **bold** !⁠``; 0 failures in 120 runs on `main`.⁠ See https://docs.xping.io/reference/rules/xp003.html.",
+    "check_name": "XP003",
+    "fingerprint": "xf_ff1644963e002259",
+    "severity": "minor",
+    "location": {
+      "path": "tests/Acme.Shop.Tests/CheckoutTests.cs",
+      "lines": {
+        "begin": 33
+      }
+    }
+  }
+]

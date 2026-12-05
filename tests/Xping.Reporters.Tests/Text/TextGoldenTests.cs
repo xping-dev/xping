@@ -46,7 +46,7 @@ public sealed class TextGoldenTests
         [
             .. Directory.GetFiles(CheckResultSamples.Directory, "*.txt")
                 .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => name != AsciiTwin)
+                .Where(name => name != AsciiTwin && !name!.EndsWith(".log", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal)!,
         ];
 

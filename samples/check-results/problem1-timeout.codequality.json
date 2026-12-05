@@ -1,0 +1,14 @@
+[
+  {
+    "description": "XP002 Timeout loosened:⁠ Timeout raised 8× (250 ms → 2000 ms); p99 236 ms over the last 100 of 412 runs; runner 1.⁠7× slower:⁠ re-⁠run, don't change the test.⁠ See https://docs.xping.io/reference/rules/xp002.html.",
+    "check_name": "XP002",
+    "fingerprint": "xf_9cd2b155f643a792",
+    "severity": "minor",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+      "lines": {
+        "begin": 13
+      }
+    }
+  }
+]
