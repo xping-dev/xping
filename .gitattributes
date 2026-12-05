@@ -26,6 +26,8 @@ samples/fingerprints/** text eol=lf
 
 # Fingerprint codemod fixtures: line ends and encodings are what the cases test (Spec 042 §11.1).
 samples/fingerprint-add/** -text
+# The encoding cases hold UTF-16 and invalid UTF-8 on purpose: binary, so diffs never print their bytes.
+samples/fingerprint-add/encodings/** binary
 
 # History fixtures are compared byte for byte with the canonical writer's LF output.
 samples/history/** text eol=lf
