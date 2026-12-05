@@ -23,11 +23,7 @@ internal sealed class GitLabVcsProvider(IHttpClientFactory httpClientFactory) : 
 
     private static readonly JsonSerializerOptions RefJson = new(JsonSerializerDefaults.Web);
 
-    private static readonly GitLabMarkdownDialect GitLabDialect = new();
-
     public CiProvider Provider => CiProvider.GitLab;
-
-    public IMarkdownDialect Dialect => GitLabDialect;
 
     public async Task<VcsCallResult<VcsRepositoryRef>> ResolveRepositoryAsync(
         VcsRepositoryRef repo,

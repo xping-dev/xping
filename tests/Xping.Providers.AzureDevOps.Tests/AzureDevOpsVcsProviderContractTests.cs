@@ -52,10 +52,6 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     public void Dispose() => _server.Dispose();
 
     [Fact]
-    public void Dialect_IsAzureDevOps() =>
-        _sut.Dialect.Should().BeOfType<AzureDevOpsMarkdownDialect>();
-
-    [Fact]
     public async Task ResolveRepositoryAsync_Services_ReturnsTheRepositoryGuid()
     {
         _server.Given(Request.Create().WithPath("/fabrikam/Shop/_apis/git/repositories/web").UsingGet()

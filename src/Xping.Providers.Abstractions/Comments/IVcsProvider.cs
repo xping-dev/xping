@@ -16,8 +16,6 @@ internal interface IVcsProvider
 {
     CiProvider Provider { get; }
 
-    IMarkdownDialect Dialect { get; }
-
     /// <summary>
     /// Fills <see cref="VcsRepositoryRef.ExternalRepositoryId"/> for providers that address
     /// repositories by id. Called once per report; GitHub returns the input.

@@ -1,0 +1,128 @@
+Pull request #88 in acme/billing: base main 4f1c2a9, head rounding-rules c3d4e5f.
+5 files changed, 4 of them tests. Results: 1 file, 214 executions. History: 300 runs.
+
+• Expectations changed (40)
+
+    • `Acme.Billing.Tests.DiscountPolicyTests.Case_01`  tests/Acme.Billing.Tests/DiscountPolicyTests.cs:10
+      Expected value changed from `1.00m` to `1.50m`.
+      · `1.00m` → `1.50m`.
+    • `Acme.Billing.Tests.DiscountPolicyTests.Case_02`  tests/Acme.Billing.Tests/DiscountPolicyTests.cs:20
+      Expected value changed from `2.00m` to `2.50m`.
+      · `2.00m` → `2.50m`.
+    • `Acme.Billing.Tests.DiscountPolicyTests.Case_03`  tests/Acme.Billing.Tests/DiscountPolicyTests.cs:30
+      Expected value changed from `3.00m` to `3.50m`.
+      · `3.00m` → `3.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_01`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:10
+      Expected value changed from `1.00m` to `1.50m`.
+      · `1.00m` → `1.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_02`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:20
+      Expected value changed from `2.00m` to `2.50m`.
+      · `2.00m` → `2.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_03`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:30
+      Expected value changed from `3.00m` to `3.50m`.
+      · `3.00m` → `3.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_04`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:40
+      Expected value changed from `4.00m` to `4.50m`.
+      · `4.00m` → `4.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_05`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:50
+      Expected value changed from `5.00m` to `5.50m`.
+      · `5.00m` → `5.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_06`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:60
+      Expected value changed from `6.00m` to `6.50m`.
+      · `6.00m` → `6.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_07`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:70
+      Expected value changed from `7.00m` to `7.50m`.
+      · `7.00m` → `7.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_08`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:80
+      Expected value changed from `8.00m` to `8.50m`.
+      · `8.00m` → `8.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_09`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:90
+      Expected value changed from `9.00m` to `9.50m`.
+      · `9.00m` → `9.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_10`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:100
+      Expected value changed from `10.00m` to `10.50m`.
+      · `10.00m` → `10.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_11`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:110
+      Expected value changed from `11.00m` to `11.50m`.
+      · `11.00m` → `11.50m`.
+    • `Acme.Billing.Tests.FeeCalculatorTests.Case_12`  tests/Acme.Billing.Tests/FeeCalculatorTests.cs:120
+      Expected value changed from `12.00m` to `12.50m`.
+      · `12.00m` → `12.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_01`  tests/Acme.Billing.Tests/InvoiceTests.cs:10
+      Expected value changed from `1.00m` to `1.50m`.
+      · `1.00m` → `1.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_02`  tests/Acme.Billing.Tests/InvoiceTests.cs:20
+      Expected value changed from `2.00m` to `2.50m`.
+      · `2.00m` → `2.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_03`  tests/Acme.Billing.Tests/InvoiceTests.cs:30
+      Expected value changed from `3.00m` to `3.50m`.
+      · `3.00m` → `3.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_04`  tests/Acme.Billing.Tests/InvoiceTests.cs:40
+      Expected value changed from `4.00m` to `4.50m`.
+      · `4.00m` → `4.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_05`  tests/Acme.Billing.Tests/InvoiceTests.cs:50
+      Expected value changed from `5.00m` to `5.50m`.
+      · `5.00m` → `5.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_06`  tests/Acme.Billing.Tests/InvoiceTests.cs:60
+      Expected value changed from `6.00m` to `6.50m`.
+      · `6.00m` → `6.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_07`  tests/Acme.Billing.Tests/InvoiceTests.cs:70
+      Expected value changed from `7.00m` to `7.50m`.
+      · `7.00m` → `7.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_08`  tests/Acme.Billing.Tests/InvoiceTests.cs:80
+      Expected value changed from `8.00m` to `8.50m`.
+      · `8.00m` → `8.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_09`  tests/Acme.Billing.Tests/InvoiceTests.cs:90
+      Expected value changed from `9.00m` to `9.50m`.
+      · `9.00m` → `9.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_10`  tests/Acme.Billing.Tests/InvoiceTests.cs:100
+      Expected value changed from `10.00m` to `10.50m`.
+      · `10.00m` → `10.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_11`  tests/Acme.Billing.Tests/InvoiceTests.cs:110
+      Expected value changed from `11.00m` to `11.50m`.
+      · `11.00m` → `11.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_12`  tests/Acme.Billing.Tests/InvoiceTests.cs:120
+      Expected value changed from `12.00m` to `12.50m`.
+      · `12.00m` → `12.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_13`  tests/Acme.Billing.Tests/InvoiceTests.cs:130
+      Expected value changed from `13.00m` to `13.50m`.
+      · `13.00m` → `13.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_14`  tests/Acme.Billing.Tests/InvoiceTests.cs:140
+      Expected value changed from `14.00m` to `14.50m`.
+      · `14.00m` → `14.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_15`  tests/Acme.Billing.Tests/InvoiceTests.cs:150
+      Expected value changed from `15.00m` to `15.50m`.
+      · `15.00m` → `15.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_16`  tests/Acme.Billing.Tests/InvoiceTests.cs:160
+      Expected value changed from `16.00m` to `16.50m`.
+      · `16.00m` → `16.50m`.
+    • `Acme.Billing.Tests.InvoiceTests.Case_17`  tests/Acme.Billing.Tests/InvoiceTests.cs:170
+      Expected value changed from `17.00m` to `17.50m`.
+      · `17.00m` → `17.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_01`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:10
+      Expected value changed from `1.00m` to `1.50m`.
+      · `1.00m` → `1.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_02`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:20
+      Expected value changed from `2.00m` to `2.50m`.
+      · `2.00m` → `2.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_03`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:30
+      Expected value changed from `3.00m` to `3.50m`.
+      · `3.00m` → `3.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_04`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:40
+      Expected value changed from `4.00m` to `4.50m`.
+      · `4.00m` → `4.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_05`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:50
+      Expected value changed from `5.00m` to `5.50m`.
+      · `5.00m` → `5.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_06`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:60
+      Expected value changed from `6.00m` to `6.50m`.
+      · `6.00m` → `6.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_07`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:70
+      Expected value changed from `7.00m` to `7.50m`.
+      · `7.00m` → `7.50m`.
+    • `Acme.Billing.Tests.TaxCalculatorTests.Case_08`  tests/Acme.Billing.Tests/TaxCalculatorTests.cs:80
+      Expected value changed from `8.00m` to `8.50m`.
+      · `8.00m` → `8.50m`.
+
+Passed: 40 expectations changed. Exit 0.
+Took 3.3 s.

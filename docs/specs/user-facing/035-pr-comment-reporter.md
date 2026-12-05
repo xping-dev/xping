@@ -101,7 +101,7 @@ Test skipped as flaky, but 0 failures in 380 runs on `main`.
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
-The raw body escapes plain text (§7); the example shows it unescaped for reading. Blocks are separated by one empty line.
+The raw body escapes plain text (§7); the example shows it unescaped for reading. Blocks are separated by one empty line, and the body ends with one newline. The hint lines show the layout only: Problem 2 is an agent PR, so `problem2-hollowed.comment.md` has none (§5.4).
 
 ## 5. Parts
 
@@ -117,7 +117,7 @@ The raw body escapes plain text (§7); the example shows it unescaped for readin
   - ``Head `5d6e7f8` (`agent/refactor-fees`) against `main` `1a2b3c4`.`` The branch from `pullRequest.headBranch`, else `head.ref`; the base from `pullRequest.baseBranch`, else `base.ref`. A side without a name shows its SHA only; no `base`: ``Head `5d6e7f8`.`` The PR number and repository are left out: the comment sits on that PR.
   - Then Spec 034 §6.1's line 2 clauses (changes, results, history), same wording.
   - Policy: Spec 034 §6.1's line 3, same cases and wording, on its own `<sub>` line. At most 5 signals, then ``; and 3 more``.
-- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, then `> … and 3 more notes in the job log.` This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log).
+- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, then `> … and 3 more notes in the job log.` The lines are joined by the dialect's `LineBreak()` (`<br>` and a newline on GFM), since consecutive `>` lines are one paragraph. This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log). A diagnostic with a `file` is prefixed with its location, as in §6.3.
 
 ### 5.3 Sections
 
@@ -132,7 +132,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 | `Info` | Info | ℹ️ | findings |
 
 - **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. The rule ID links its page: `**[XP001](<url>) <title>**`, with the URL from `RuleCatalog.HelpUri` (Spec 046 §3.3), never from the result; a rule not in the catalog gets no link. If this spec is built before Spec 046 phase 1, no link and a `TODO(spec)`; that phase adds it (Spec 046 §9). `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
-- **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests**`.
+- **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests** (<n>)`. `Other tests` is no class, so only the section cap (§8.2) applies to it; what it leaves out is counted in the section's `… and 40 more expectation changes.` line, as are the groups the section cap never reaches.
 - **Collapsed**: `ExpectationsChanged` and `Info` sit in the dialect's `Details` with summary `Show <n>` under their heading, as do suppressions not added in this change (§5.5). `Blocking`, `Warnings` and `FailingTests` are always open: they are what a reviewer acts on.
 
 ### 5.4 Finding
@@ -150,7 +150,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 - **Subject**: a test's `name`, a file's `path`, as `MarkdownText.Code` (§7). Nothing without a subject (the line starts with the location, or the message when there is no location either).
 - **Location**: Spec 034 §6.2's text (`path:line`, ` (base)`, ` (base, now <headPath>)`) with the path in a code span: ``in `tests/Billing/FeeCalculatorTests.cs:42` (base)``. No link: the result has no server URL.
 - **Message** and **evidence texts** through `MarkdownText.Inline` (§7). An item with an empty `text` is left out; no list when none is left. At most 10 items, then ``- … and 3 more in the job log.``
-- **Hint** for `warn` and `block` only, from `SuppressionHints` (Spec 034 §4.3), worded as Spec 034 §6.2: inline ``add `xping:ignore XP001: <why>` to the test``; config ``add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged)``. Hint values are exact or absent, by 034's rule; inside a code span they need no escaping, so a pasted hint matches.
+- **Hint** for `warn` and `block` only, and none when `policy.authorship` is `agent` (Spec 034 §6.2: a printed hint would invite an agent to suppress), from `SuppressionHints` (Spec 034 §4.3), worded as Spec 034 §6.2: inline ``add `xping:ignore XP001: <why>` to the test``; config ``add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged)``. Hint values are exact or absent, by 034's rule; inside a code span they need no escaping, so a pasted hint matches.
 
 ### 5.5 Suppressed
 
@@ -192,7 +192,7 @@ Invalid input (exit 2) on head `9a8b7c6`. The job log has the details. Earlier f
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
-`Internal error (exit 70)` for 70. Without `inputs.head` (`check` failed before git) the sentence ends after the exit code: ``Invalid input (exit 2).`` The check notes (§5.2) follow: they are the error diagnostics. A diagnostic with a `file` and `line` is prefixed with them as in Spec 005 §8, the location through `MarkdownText.Code` (`` `.xping.yml:3:3`: ``); the texts above are illustrative, `error-config.comment.md` fixes them.
+`Internal error (exit 70)` for 70, `Check failed (exit N)` for any other code. Without `inputs.head` (`check` failed before git) the sentence ends after the exit code: ``Invalid input (exit 2).`` The check notes (§5.2) follow: they are the error diagnostics. A diagnostic with a `file` and `line` is prefixed with them as in Spec 005 §8, the location through `MarkdownText.Code` (`` `.xping.yml:3:3`: ``); the texts above are illustrative, `error-config.comment.md` fixes them.
 
 ## 7. Markdown safety
 
@@ -320,6 +320,7 @@ The clients copied from the dashboard (migration plan §1.2) change:
 `IMarkdownDialect`, `GfmMarkdownDialect` and the three provider dialects move from `Xping.Providers.*` to `Xping.Reporters/Markdown` and become internal there. `Xping.Reporters` may not reference the provider projects (module boundaries), and Spec 036's GitHub and Azure DevOps summaries need them too.
 
 - `MarkdownDialects.For(CiProvider)`: GitHub and GitLab → GFM; Azure DevOps → GFM with `LineBreak()` = `"\n"` (a newline is already a hard break there).
+- `BodyBudget` leaves the dialect: the budget is one constant, `CommentReport.BodyBudget` (§8.1). `Details` gains `DetailsOpen(summary)` and `DetailsClose()`, so truncation can stop inside a collapsed section and close it (§8.3). `IVcsProvider.Dialect` goes with the move (§10).
 - `CiProvider` is Session's (Spec 008 §3.1).
 - `ReportEmoji` keeps `Pass` ✅, `Fail` ❌, `Warning` ⚠️ and gains `Info` ℹ️ and `Suppressed` 🔕, mirroring `ReportGlyphs` (Spec 034 §8). `Running` and `Unclear` go.
 - `EscapeCell` and `Link` go: no tables (§7), and the only links are the constant footer and the catalog's rule page URLs, written as is. `PlainTextDialect` goes: it served the Portal.
@@ -338,10 +339,12 @@ public static class CommentReport
     public const string Marker = "<!-- xping:check -->";
     public const string FeedbackUrl = "https://github.com/xping-dev/xping/discussions";
     public const int BodyBudget = 60_000;
-    public static CommentBody Render(CheckResult result, CiProvider provider, CommentRelay? relay);   // §4–§8, pure; check passes null
+    public static CommentKind KindOf(CheckResult result);                    // §3
+    public static CommentBody Render(CheckResult result, CiProvider provider);   // §4–§8, pure
 }
-public sealed record CommentRelay(string HeadSha);   // Spec 051 §6: the relay notice line in the frame
 ```
+
+Spec 051 adds `CommentRelay(string HeadSha)` and a `CommentRelay? relay` parameter for its relay notice line in the frame (Spec 051 §6); `check` has no relay, so this spec doesn't build it.
 
 `Xping.Reporters/Markdown`: `MarkdownText.Inline`, `MarkdownText.Code`, `MarkdownText.Escape` (§7); the internal dialects (§11).
 
