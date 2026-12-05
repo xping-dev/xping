@@ -110,6 +110,16 @@ public sealed class JobSummaryTests : IDisposable
     }
 
     [Fact]
+    public async Task AzureDevOpsSendsItsCommandToStderrWithSarif()
+    {
+        Posted posted = await PostAsync(AzureDevOps(), Golden("problem2-hollowed"), ReportFormat.Sarif);
+
+        using JsonDocument document = JsonDocument.Parse(posted.Stdout);
+        Assert.Equal("2.1.0", document.RootElement.GetProperty("version").GetString());
+        Assert.Contains($"##vso[task.uploadsummary]{AzureSummaryPath()}{Environment.NewLine}", posted.Stderr, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AzureDevOpsWithJsonToAFileWritesTheCommandOnStdout()
     {
         string output = Path.Combine(_temp.Path, "result.json");
@@ -399,7 +409,7 @@ public sealed class JobSummaryTests : IDisposable
                 provider.Provider,
                 stdout,
                 stderr,
-                stdoutCarriesDocument: outputPath is null && format == ReportFormat.Json,
+                JobSummaryReporter.StdoutCarriesDocument(format, outputPath),
                 scrubber);
             posting.AddRange(await summary.ReportAsync(result with { Diagnostics = [.. result.Diagnostics, .. posting] }, cancellationToken));
         }

@@ -3,6 +3,7 @@
 
 using Xping.Core.Results;
 using Xping.Reporters.Json;
+using Xping.Reporters.Sarif;
 using Xping.Reporters.Text;
 
 namespace Xping.Reporters;
@@ -18,9 +19,8 @@ public static class ReporterFactory
     public static IReporter Create(ReportFormat format, ReportDestination destination, MessageScrubber scrubber) => format switch
     {
         ReportFormat.Json => new JsonReporter(destination, scrubber),
-
-        // TODO(spec 037): the SARIF reporter. Until then sarif behaves as text (Spec 007 §7).
-        ReportFormat.Text or ReportFormat.Sarif => new TextReporter(destination, scrubber),
+        ReportFormat.Sarif => new SarifReporter(destination, scrubber),
+        ReportFormat.Text => new TextReporter(destination, scrubber),
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown format."),
     };
 }

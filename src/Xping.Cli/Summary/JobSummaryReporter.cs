@@ -23,8 +23,7 @@ namespace Xping.Cli.Summary;
 /// <param name="stdout">Where Azure DevOps' upload command goes by default.</param>
 /// <param name="stderr">Where it goes when stdout carries a document.</param>
 /// <param name="stdoutCarriesDocument">
-/// No <c>--output</c> and a <c>--format</c> whose reporter writes a document (<c>json</c>): stdout
-/// must hold only it (Spec 034 §10).
+/// <see cref="StdoutCarriesDocument"/>: stdout must hold only the document (Spec 034 §10).
 /// </param>
 /// <param name="scrubber">Scrubs XPD051's message.</param>
 internal sealed class JobSummaryReporter(
@@ -38,6 +37,17 @@ internal sealed class JobSummaryReporter(
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     public string Name => "jobSummary";
+
+    /// <summary>
+    /// Whether the <c>--format</c> reporter writes a document to stdout: no <c>--output</c> and
+    /// <c>json</c> or <c>sarif</c> (Spec 036 §5.1, Spec 037 §3). Azure DevOps' upload command then
+    /// goes to stderr.
+    /// </summary>
+    /// <param name="format">The <c>--format</c> value.</param>
+    /// <param name="outputPath">The <c>--output</c> path; null for stdout.</param>
+    /// <returns>True when stdout must carry only the document.</returns>
+    internal static bool StdoutCarriesDocument(ReportFormat format, string? outputPath) =>
+        outputPath is null && format is ReportFormat.Json or ReportFormat.Sarif;
 
     public async Task<IReadOnlyList<Diagnostic>> ReportAsync(CheckResult result, CancellationToken cancellationToken)
     {

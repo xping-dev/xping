@@ -258,6 +258,12 @@ public static class DiagnosticCodes
     /// </summary>
     public const string SummaryNotWritten = "XPD051";
 
+    /// <summary>
+    /// <c>record --sarif</c> couldn't write the empty SARIF baseline (Spec 037 §10). Names the path
+    /// and the OS error. The exit code doesn't change.
+    /// </summary>
+    public const string SarifBaselineNotWritten = "XPD052";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -276,7 +282,8 @@ public static class DiagnosticCodes
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
-            or ResultFileSkipped or CommentNotPosted or SummaryNotWritten => DiagnosticSeverity.Warning,
+            or ResultFileSkipped or CommentNotPosted or SummaryNotWritten
+            or SarifBaselineNotWritten => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
