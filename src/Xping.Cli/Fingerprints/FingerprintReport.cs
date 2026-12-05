@@ -68,7 +68,7 @@ internal sealed record FingerprintAddOutcome(
     IReadOnlyList<string> NotTestFiles,
     IReadOnlyList<string> EmptyDirectories);
 
-/// <summary>Writes <c>fingerprint add</c>'s report to stdout (Spec 042 §9.1).</summary>
+/// <summary>Writes <c>fingerprint add</c>'s report to stdout (Spec 042 §9.1, §9.2).</summary>
 internal static class FingerprintReport
 {
     /// <summary>Writes the report: a few lines for people, every path and name made printable.</summary>
@@ -106,12 +106,63 @@ internal static class FingerprintReport
                 output.WriteLine($"  {Printable(test.Path)}:{Number(test.Line)} {Printable(test.Name)}: {Text(test.Reason)}");
         }
 
-        if (outcome.Generated > 0)
-            output.WriteLine($"Skipped {Count(outcome.Generated, "generated file")}.");
+        WriteTrailer(output, outcome.Generated, outcome.NotTestFiles, outcome.EmptyDirectories);
+    }
 
-        foreach (string path in outcome.NotTestFiles)
+    /// <summary>Writes <c>--check</c>'s report (Spec 042 §9.2): every list in full.</summary>
+    /// <param name="output">Stdout.</param>
+    /// <param name="outcome">What the check found.</param>
+    public static void WriteCheck(TextWriter output, FingerprintCheckOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (!outcome.Failed)
+        {
+            output.WriteLine($"All {Count(outcome.Tests, "test")} {(outcome.Tests == 1 ? "has" : "have")} a unique fingerprint.");
+        }
+        else
+        {
+            if (outcome.Missing.Count > 0)
+            {
+                output.WriteLine($"Tests without a fingerprint ({Number(outcome.Missing.Count)}):");
+                foreach (MissingTest test in outcome.Missing)
+                {
+                    string why = test.Reason is { } reason ? ": " + Text(reason) : string.Empty;
+                    output.WriteLine($"  {Printable(test.Path)}:{Number(test.Line)} {Printable(test.Name)}{why}");
+                }
+            }
+
+            if (outcome.Duplicates.Count > 0)
+            {
+                output.WriteLine($"Fingerprints on more than one test ({Number(outcome.Duplicates.Count)}):");
+                foreach (DuplicateFingerprint duplicate in outcome.Duplicates)
+                {
+                    output.WriteLine($"  {Printable(duplicate.Value)}");
+                    foreach (FingerprintUse use in duplicate.Uses)
+                        output.WriteLine($"    {Printable(use.Path)}:{Number(use.Line)} {Printable(use.Name)}");
+                }
+            }
+
+            List<string> hint = [];
+            if (outcome.Missing.Count > 0)
+                hint.Add("Run `xping fingerprint add` to add the missing ones.");
+            if (outcome.Duplicates.Count > 0)
+                hint.Add("For a duplicate, keep the value on the test whose history it holds, delete the marker from the others, then run `xping fingerprint add`.");
+            output.WriteLine(string.Join(' ', hint));
+        }
+
+        WriteTrailer(output, outcome.Generated, outcome.NotTestFiles, outcome.EmptyDirectories);
+    }
+
+    private static void WriteTrailer(TextWriter output, int generated, IReadOnlyList<string> notTestFiles, IReadOnlyList<string> emptyDirectories)
+    {
+        if (generated > 0)
+            output.WriteLine($"Skipped {Count(generated, "generated file")}.");
+
+        foreach (string path in notTestFiles)
             output.WriteLine($"Not a test file: {Printable(path)}");
-        foreach (string path in outcome.EmptyDirectories)
+        foreach (string path in emptyDirectories)
             output.WriteLine($"No test files in: {Printable(path)}");
     }
 

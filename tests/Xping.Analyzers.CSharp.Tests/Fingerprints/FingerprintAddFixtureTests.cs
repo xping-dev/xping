@@ -16,8 +16,8 @@ namespace Xping.Analyzers.CSharp.Tests.Fingerprints;
 /// </summary>
 public sealed partial class FingerprintAddFixtureTests
 {
-    // The cases this phase's writer covers, in §14.1's order. attribute-option and
-    // attribute-refused need the command's --attribute (phase 2); the check cases need --check (phase 3).
+    // The cases the writer alone covers, in §14.1's order. attribute-option and attribute-refused
+    // need the command's --attribute; the check cases write nothing (Xping.Cli.IntegrationTests runs them).
     public static TheoryData<string> Cases { get; } =
     [
         "file-spelling",

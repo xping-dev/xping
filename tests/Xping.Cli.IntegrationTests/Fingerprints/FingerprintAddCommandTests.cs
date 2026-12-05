@@ -145,6 +145,72 @@ public sealed class FingerprintAddCommandTests
     }
 
     [Fact]
+    public void CheckExitsThreeOnProblemsAndZeroWhenClean()
+    {
+        using TempGitRepo repo = Shop("CartTests");
+
+        var (failed, failedOutput, _) = FingerprintAdd.Run(repo, ["--check"]);
+        _ = FingerprintAdd.Run(repo, []);
+        var (clean, cleanOutput, _) = FingerprintAdd.Run(repo, ["--check"]);
+
+        Assert.Equal(ExitCodes.FingerprintCheckFailed, failed);
+        Assert.StartsWith("Tests without a fingerprint (1):\n  tests/Shop.Tests/CartTests.cs:7 Shop.Tests.CartTests.Works\n", failedOutput, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.Success, clean);
+        Assert.Equal("All 1 test has a unique fingerprint.\n", cleanOutput);
+    }
+
+    [Fact]
+    public void CheckWritesNothing()
+    {
+        using TempGitRepo repo = Shop("CartTests");
+        string path = Path.Combine(repo.Root, "tests", "Shop.Tests", "CartTests.cs");
+        DateTime old = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(path, old);
+
+        var (exitCode, _, _) = FingerprintAdd.Run(repo, ["--check"]);
+
+        Assert.Equal(ExitCodes.FingerprintCheckFailed, exitCode);
+        Assert.Equal(TestClass("CartTests"), File.ReadAllText(path));
+        Assert.Equal(old, File.GetLastWriteTimeUtc(path));
+        Assert.Equal(["tests/Shop.Tests/CartTests.cs", "tests/Shop.Tests/Shop.Tests.csproj"], FingerprintAdd.Files(repo.Root));
+    }
+
+    [Fact]
+    public void CheckListsTestsInAReadOnlyFileWithoutXPD062()
+    {
+        using TempGitRepo repo = Shop("CartTests");
+        string path = Path.Combine(repo.Root, "tests", "Shop.Tests", "CartTests.cs");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            var (exitCode, output, error) = FingerprintAdd.Run(repo, ["--check"]);
+
+            Assert.Equal(ExitCodes.FingerprintCheckFailed, exitCode);
+            Assert.Contains("  tests/Shop.Tests/CartTests.cs:7 Shop.Tests.CartTests.Works\n", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("XPD062", error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    public void CheckWithPathsListsOnlyDuplicatesThatTouchThem()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        repo.Write("tests/A/ATests.cs", Marked("ATests", 1));
+        repo.Write("tests/B/BTests.cs", Marked("BTests", 2));
+        repo.Write("tests/B/CTests.cs", Marked("CTests", 2));
+        repo.Commit("three");
+
+        var (exitCode, output, _) = FingerprintAdd.Run(repo, ["--check", "tests/A"]);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal("All 1 test has a unique fingerprint.\n", output);
+    }
+
+    [Fact]
     public void AReadOnlyFileIsXPD062AndUnchanged()
     {
         using TempGitRepo repo = Shop("CartTests");

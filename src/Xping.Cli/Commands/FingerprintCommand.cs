@@ -50,12 +50,11 @@ internal static class FingerprintCommand
 
         add.SetAction((parseResult, cancellationToken) =>
         {
-            // TODO(spec 042 phase 3): --check (§8, §9.2).
-            if (parseResult.GetValue(check))
-                return Task.FromResult(NotImplemented.Report(context, "fingerprint add --check"));
-
             FingerprintAddRequest request = new(
-                parseResult.GetValue(paths) ?? [], parseResult.GetValue(attribute), parseResult.GetValue(dryRun));
+                parseResult.GetValue(paths) ?? [],
+                parseResult.GetValue(attribute),
+                parseResult.GetValue(dryRun),
+                parseResult.GetValue(check));
             return new FingerprintAddPipeline(context, new GitRunner()).RunAsync(request, cancellationToken);
         });
 

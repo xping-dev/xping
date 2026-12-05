@@ -17,7 +17,8 @@ namespace Xping.Cli.Fingerprints;
 /// <param name="Paths">The paths as typed, relative to the current directory; empty for the whole repository.</param>
 /// <param name="Attribute"><c>--attribute</c>: add the attribute class where a project has none.</param>
 /// <param name="DryRun"><c>--dry-run</c>: run every stage, write nothing.</param>
-internal sealed record FingerprintAddRequest(IReadOnlyList<string> Paths, bool Attribute, bool DryRun);
+/// <param name="Check"><c>--check</c>: write nothing; list missing and duplicate fingerprints (§8).</param>
+internal sealed record FingerprintAddRequest(IReadOnlyList<string> Paths, bool Attribute, bool DryRun, bool Check);
 
 /// <summary>
 /// <c>xping fingerprint add</c> (Spec 042 §4): repository, config, test files, projects, plan, values,
@@ -121,7 +122,13 @@ internal sealed partial class FingerprintAddPipeline
         cancellationToken.ThrowIfCancellationRequested();
         TestFileListing listing = TestFiles.List(_git, root, classification, languages, cancellationToken);
         Scope scope = Select(listing, given, comparison);
-        List<SourceFileState> files = Load(root, scope, cancellationToken);
+        List<SourceFileState> files = Load(root, scope.Files, scope.Skipped, cancellationToken);
+
+        // §8.2: with paths, --check still reads every other test file, so a copy outside them counts.
+        // Only their values are used: they need no project attribute, and their skips aren't reported.
+        List<SourceFileState> others = request.Check && given.Count > 0
+            ? Load(root, [.. listing.Files.Select(f => f.Path).Except(scope.Files, StringComparer.Ordinal)], [], cancellationToken)
+            : [];
 
         // §4.4
         Dictionary<Project, AttributeClass?> attributes = ResolveAttributes(
@@ -133,7 +140,10 @@ internal sealed partial class FingerprintAddPipeline
         }
 
         // §4.5: in parallel; pure.
-        Plan(files, cancellationToken);
+        Plan([.. files, .. others], cancellationToken);
+
+        if (request.Check)
+            return Check(scope, files, others);
 
         // §4.6: drawn after planning, in path order, then in each plan's order.
         foreach (SourceFileState file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
@@ -160,6 +170,23 @@ internal sealed partial class FingerprintAddPipeline
         return exitCode;
     }
 
+    // §8: missing in scope, duplicates over every file read; exit 3 when there are any.
+    private int Check(Scope scope, IReadOnlyList<SourceFileState> files, IReadOnlyList<SourceFileState> others)
+    {
+        ReportIncomplete(scope.Skipped, files);
+
+        HashSet<string> inScope = new(files.Select(f => f.Path), StringComparer.Ordinal);
+        FingerprintCheckOutcome outcome = new(
+            files.Sum(f => f.Plan!.Tests.Count),
+            FingerprintCheck.Missing(files.Select(f => f.Plan!)),
+            FingerprintCheck.Duplicates([.. files.Select(f => f.Plan!), .. others.Select(f => f.Plan!)], inScope.Contains),
+            files.Count(f => f.Plan!.Status == FilePlanStatus.Generated),
+            scope.NotTestFiles,
+            scope.EmptyDirectories);
+        FingerprintReport.WriteCheck(_context.Output, outcome);
+        return outcome.Failed ? ExitCodes.FingerprintCheckFailed : ExitCodes.Success;
+    }
+
     // §4.3, paths: a file is kept when it is a given file or under a given directory.
     private static Scope Select(TestFileListing listing, List<GivenPath> given, StringComparison comparison)
     {
@@ -174,10 +201,11 @@ internal sealed partial class FingerprintAddPipeline
     }
 
     // §4.3: each file read again as bytes; TestFiles.List decoded it to LF.
-    private List<SourceFileState> Load(string root, Scope scope, CancellationToken cancellationToken)
+    private List<SourceFileState> Load(
+        string root, IReadOnlyList<string> paths, Dictionary<TestFileSkip, List<string>> skipped, CancellationToken cancellationToken)
     {
         List<SourceFileState> files = [];
-        foreach (string path in scope.Files)
+        foreach (string path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
             IFingerprintWriter writer = _services.Writers.First(w => w.Languages.Contains(FileClassifier.LanguageOf(path), StringComparer.Ordinal));
@@ -192,7 +220,7 @@ internal sealed partial class FingerprintAddPipeline
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Gone or locked since it was listed: skipped as TestFiles would have.
-                AddSkipped(scope.Skipped, TestFileSkip.Missing, path);
+                AddSkipped(skipped, TestFileSkip.Missing, path);
                 continue;
             }
 
