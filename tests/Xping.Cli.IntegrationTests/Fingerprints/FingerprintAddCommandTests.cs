@@ -95,6 +95,22 @@ public sealed class FingerprintAddCommandTests
     }
 
     [Fact]
+    public void AFileDeletedBeforeTheMoveIsLeftAloneAndTheRestAreWritten()
+    {
+        using TempGitRepo repo = Shop("CartTests", "OrderTests");
+
+        var (exitCode, output, error) = FingerprintAdd.Run(
+            repo, [], services: s => s with { BeforeWrite = () => File.Delete(Path.Combine(repo.Root, "tests", "Shop.Tests", "CartTests.cs")) });
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.False(File.Exists(Path.Combine(repo.Root, "tests", "Shop.Tests", "CartTests.cs")));
+        Assert.Equal(Marked("OrderTests", 2), Read(repo, "tests/Shop.Tests/OrderTests.cs"));
+        Assert.Contains("tests/Shop.Tests/CartTests.cs: left unchanged: it changed on disk after it was read (changed)", error, StringComparison.Ordinal);
+        Assert.Contains("tests/Shop.Tests/CartTests.cs:7 Shop.Tests.CartTests.Works: the file changed on disk", output, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(repo.Root, "tests", "Shop.Tests"), "*.xping-tmp"));
+    }
+
+    [Fact]
     [UnsupportedOSPlatform("windows")]
     public void AWriteFailureIsXPD046AndExit2()
     {

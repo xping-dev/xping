@@ -447,15 +447,16 @@ internal sealed partial class FingerprintAddPipeline
                 stream.Flush(flushToDisk: true);
             }
 
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
-
+            // A file deleted since it was read is a change (§11.2), so the mode is read under the
+            // same guard: on Unix it is the first touch of the original.
             byte[] current;
             try
             {
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
                 current = File.ReadAllBytes(path);
             }
-            catch (FileNotFoundException)
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
                 return false;
             }
