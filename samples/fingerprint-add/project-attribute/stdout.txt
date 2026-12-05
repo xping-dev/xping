@@ -1,0 +1,3 @@
+Added 3 fingerprints in 2 files.
+  tests/Acme.Tests/CartTests.cs: 2 (attribute)
+  tests/Acme.Tests/Orders/OrderTests.cs: 1 (attribute)

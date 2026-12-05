@@ -1,0 +1,4 @@
+Added 3 fingerprints in 2 files.
+  tests/Shop.Tests/CartTests.cs: 2 (attribute)
+  tests/Shop.Tests/Orders/OrderTests.cs: 1 (attribute)
+Added the attribute class: tests/Shop.Tests/TestFingerprintAttribute.cs

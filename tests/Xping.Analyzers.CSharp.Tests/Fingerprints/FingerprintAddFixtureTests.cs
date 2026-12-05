@@ -31,6 +31,10 @@ public sealed partial class FingerprintAddFixtureTests
         "paths",
     ];
 
+    // Also attribute-option, whose after/ (with the generated class) the command writes. Not
+    // attribute-refused: its projects declare clashing classes on purpose.
+    public static TheoryData<string> CompiledCases { get; } = [.. Cases.Select(c => (string)c.Data), "attribute-option"];
+
     private const string Guid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
     [Theory]
@@ -113,7 +117,7 @@ public sealed partial class FingerprintAddFixtureTests
     }
 
     [Theory]
-    [MemberData(nameof(Cases))]
+    [MemberData(nameof(CompiledCases))]
     public void EveryRewrittenFixtureCompiles(string name)
     {
         string after = FingerprintAddFixture.Folder(name, "after");

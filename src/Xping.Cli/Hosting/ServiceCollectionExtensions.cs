@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
+using Xping.Cli.Fingerprints;
 using Xping.Cli.Services;
 using Xping.Core.Triage;
 using Xping.Core.Triage.Providers;
@@ -40,6 +41,9 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
         services.AddSingleton<ProviderContextSource>();
         services.AddSingleton(CheckAnalyzers.Set);
+
+        // The C# writer (Spec 042 §13).
+        services.AddSingleton(FingerprintServices.Default);
         services.AddXpingLocalAnalysis();
         return services;
     }
