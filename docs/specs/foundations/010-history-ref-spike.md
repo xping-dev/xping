@@ -240,7 +240,17 @@ F1–F5, the batch-fetch method and the git floor: `TODO(spec)` phase 2.
 
 ### 11.6 Permissions
 
-`TODO(spec)` phase 2.
+The least each job needs, with the setting's name. **Run** marks what this spike exercised; the comment and API rows come from the specs that own them (Specs 035, 047–049, 052–055) and the providers' docs, and those specs' real runs check them.
+
+| Job | GitHub | GitLab | Azure DevOps |
+|---|---|---|---|
+| PR `check` | `permissions:` `contents: read` (reads the history ref through `GITHUB_TOKEN` as Basic `x-access-token`, **run** P1–P3, F1–F3), `pull-requests: write` (comment), `actions: read` (lookups, Spec 008 §6) | `CI_JOB_TOKEN` reads the ref as Basic `gitlab-ci-token` (**run**); a private project read from a fork pipeline needs the fork on the target's job token allowlist (CI/CD → Job token permissions, **run** P2). Comment: `XPING_GITLAB_TOKEN`, project access token, scope `api`, Reporter (Spec 049 §6). No API lookups | `System.AccessToken` mapped into the step reads the ref (Basic or Bearer, **run** P1–P3, F1–F3); "Contribute to pull requests" on the repository for the build service identity (comment, Spec 043 §10.3) |
+| `record` | job: `contents: read`, `actions: read`; environment `xping-history`; the app token (below) | job token reads; `XPING_HISTORY_TOKEN` (protected variable) writes (**run** T1, F4) | `System.AccessToken` for the timeline lookup (Read builds, the default); the `xping` step in `AzureCLI@2` with the service connection writes (**run** T1, F4) |
+| scheduled `history verify` + `compact` | as `record`, without `actions: read`; the full fetch (M5) reads with the job token or the app token | as `record` | as `record` |
+| `backfill` | as `record`, plus `actions: read` for runs and artifacts (Spec 055) | as `record`, plus a `read_api` token for pipelines, jobs and reports (Spec 054) | as `record`; `System.AccessToken` reads builds and artifacts (Spec 052) |
+| The writer itself | GitHub App: Repository → Contents: Read and write, nothing else (Metadata: Read is implied) (**run**) | project access token: scope `write_repository`, role Maintainer (**run**; Developer untested), Premium | the service principal: access level Basic, project Readers, and on the ref only Read, Contribute, Create branch (**run**); no PAT, no Azure role |
+
+Never needed: GitHub `contents: write` on any job (the job token is refused on the ref anyway, T3); GitLab job-token Git push (keep it off, §11.2); Azure DevOps Contribute for the build service on the history ref (denied, §11.2).
 
 ### 11.7 Changes to other specs
 
