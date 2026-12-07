@@ -7,7 +7,7 @@ parameters:
     values: [a1, a2]
     default: a1
   - name: action
-    values: [append, force, delete, read]
+    values: [append, force, delete, read, selfgrant]
     default: append
   - name: check
     default: T1
