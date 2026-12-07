@@ -1,0 +1,43 @@
+{
+  "values": [
+    "a9b8c7d6-e5f4-4a3b-9c2d-1e0f2a3b4c5d"
+  ],
+  "generated": [
+    {
+      "path": "tests/BinaryTests.cs",
+      "binary": true,
+      "text": "using Xunit;\n\nnamespace Acme.Skipped.Tests;\n\npublic class BinaryTests\n{\n    [Fact]\n    [TestFingerprint(\"a9b8c7d6-e5f4-4a3b-9c2d-1e0f2a3b4c5d\")]\n    public void IsBinary() { }\n}\n"
+    },
+    {
+      "path": "tests/LargeTests.cs",
+      "padTo": 1048577,
+      "text": "using Xunit;\n\nnamespace Acme.Skipped.Tests;\n\npublic class LargeTests\n{\n    [Fact]\n    [TestFingerprint(\"a9b8c7d6-e5f4-4a3b-9c2d-1e0f2a3b4c5d\")]\n    public void IsTooLarge() { }\n}\n"
+    }
+  ],
+  "commit": {
+    "filesParsed": 1,
+    "uses": {
+      "a9b8c7d6-e5f4-4a3b-9c2d-1e0f2a3b4c5d": [
+        {
+          "path": "tests/SmallTests.cs",
+          "name": "Acme.Skipped.Tests.SmallTests.IsRead",
+          "span": "7:5-9:29",
+          "resolved": true
+        }
+      ]
+    }
+  },
+  "workingTree": {
+    "filesParsed": 1,
+    "uses": {
+      "a9b8c7d6-e5f4-4a3b-9c2d-1e0f2a3b4c5d": [
+        {
+          "path": "tests/SmallTests.cs",
+          "name": "Acme.Skipped.Tests.SmallTests.IsRead",
+          "span": "7:5-9:29",
+          "resolved": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,611 @@
+Pull request #412 in acme/orders: base main 4f1c2a9, head orders-index c3d4e5f.
+2 files changed, no test files. Results: 1 file, 640 executions. History: 120 runs.
+
+✗ Failing tests (200)
+
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_001_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:18
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_001_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:18
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_002_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:26
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_003_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:34
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_004_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:42
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_005_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:50
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_006_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:58
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_007_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:66
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_008_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:74
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_009_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:82
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_010_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:90
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_011_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:98
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_012_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:106
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_013_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:114
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_014_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:122
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_015_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:130
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_016_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:138
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_017_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:146
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_018_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:154
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_019_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:162
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_020_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:170
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_021_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:178
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_022_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:186
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_023_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:194
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_024_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:202
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_025_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:210
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_026_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:218
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_027_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:226
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_028_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:234
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_029_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:242
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_030_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:250
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_031_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:258
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_032_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:266
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_033_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:274
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_034_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:282
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_035_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:290
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_036_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:298
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_037_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:306
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_038_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:314
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_039_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:322
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_040_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:330
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_041_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:338
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_042_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:346
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_043_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:354
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_044_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:362
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_045_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:370
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_046_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:378
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_047_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:386
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_048_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:394
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_049_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:402
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_050_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:410
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_051_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:418
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_052_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:426
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_053_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:434
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_054_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:442
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_055_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:450
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_056_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:458
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_057_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:466
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_058_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:474
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_059_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:482
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_060_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:490
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_061_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:498
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_062_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:506
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_063_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:514
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_064_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:522
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_065_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:530
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_066_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:538
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_067_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:546
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_068_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:554
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_069_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:562
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_070_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:570
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_071_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:578
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_072_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:586
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_073_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:594
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_074_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:602
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_075_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:610
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_076_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:618
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_077_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:626
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_078_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:634
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_079_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:642
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_080_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:650
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_081_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:658
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_082_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:666
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_083_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:674
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_084_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:682
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_085_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:690
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_086_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:698
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_087_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:706
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_088_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:714
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_089_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:722
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_090_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:730
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_091_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:738
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_092_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:746
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_093_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:754
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_094_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:762
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_095_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:770
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_096_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:778
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_097_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:786
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_098_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:794
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_099_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:802
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_100_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:810
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_101_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:818
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_102_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:826
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_103_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:834
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_104_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:842
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_105_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:850
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_106_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:858
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_107_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:866
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_108_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:874
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_109_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:882
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_110_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:890
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_111_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:898
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_112_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:906
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_113_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:914
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_114_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:922
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_115_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:930
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_116_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:938
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_117_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:946
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_118_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:954
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_119_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:962
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_120_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:970
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_121_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:978
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_122_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:986
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_123_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:994
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_124_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1002
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_125_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1010
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_126_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1018
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_127_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1026
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_128_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1034
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_129_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1042
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_130_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1050
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_131_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1058
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_132_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1066
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_133_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1074
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_134_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1082
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_135_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1090
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_136_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1098
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_137_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1106
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_138_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1114
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_139_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1122
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_140_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1130
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_141_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1138
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_142_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1146
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_143_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1154
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_144_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1162
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_145_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1170
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_146_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1178
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_147_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1186
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_148_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1194
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_149_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1202
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_150_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1210
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_151_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1218
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_152_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1226
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_153_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1234
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_154_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1242
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_155_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1250
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_156_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1258
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_157_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1266
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_158_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1274
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_159_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1282
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_160_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1290
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_161_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1298
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_162_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1306
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_163_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1314
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_164_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1322
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_165_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1330
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_166_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1338
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_167_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1346
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_168_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1354
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_169_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1362
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_170_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1370
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_171_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1378
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_172_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1386
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_173_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1394
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_174_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1402
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_175_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1410
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_176_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1418
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_177_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1426
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_178_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1434
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_179_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1442
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_180_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1450
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_181_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1458
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_182_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1466
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_183_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1474
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_184_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1482
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_185_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1490
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_186_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1498
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_187_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1506
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_188_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1514
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_189_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1522
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_190_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1530
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_191_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1538
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_192_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1546
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_193_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1554
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_194_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1562
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_195_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1570
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_196_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1578
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_197_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1586
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_198_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1594
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_199_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1602
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+    ✗ `Acme.Orders.Tests.OrderRepositoryTests.Query_200_ReturnsOrders`  tests/Acme.Orders.Tests/OrderRepositoryTests.cs:1610
+      Never failed in 120 runs on `main`, and this change doesn't touch it: investigate the environment.
+      · Failed with `Npgsql.NpgsqlException` in the test.
+
+Passed: 200 failing tests. Exit 0.
+Took 5.1 s.

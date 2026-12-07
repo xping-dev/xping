@@ -1,0 +1,7 @@
+Added 11 fingerprints in 2 files.
+  tests/Layout.Tests/AttributePlacementTests.cs: 6 (attribute)
+  tests/Layout.Tests/CommentPlacementTests.cs: 5 (comment)
+Not added (3):
+  tests/Layout.Tests/AttributePlacementTests.cs:39 Layout.Tests.AttributePlacementTests.DirectiveBeforeName: no place for a marker that Xping would read; add one by hand.
+  tests/Layout.Tests/CommentPlacementTests.cs:33 Layout.Tests.CommentPlacementTests.DirectiveBeforeName: no place for a marker that Xping would read; add one by hand.
+  tests/Layout.Tests/CommentPlacementTests.cs:43 Layout.Tests.OneLineClass.NoPlace: no place for a marker that Xping would read; add one by hand.

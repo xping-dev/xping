@@ -39,6 +39,12 @@ internal static class CheckCommand
             Description = "Write the report to this file instead of standard output.",
         };
 
+        // For teams that want only the CI summary but keep the token for API lookups (Spec 035 §3).
+        var noComment = new Option<bool>("--no-comment")
+        {
+            Description = "Don't post or update the PR/MR comment.",
+        };
+
         var provider = CommonOptions.Provider();
 
         // TODO(spec 038): passed to ProviderStamping.Environment and the import context once check imports evidence.
@@ -46,14 +52,18 @@ internal static class CheckCommand
 
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
         {
-            results, baseRef, local, format, output, provider, env,
+            results, baseRef, local, format, output, noComment, provider, env,
         };
 
         // No --history-ref: a PR controls its own workflow and must not point its check at a branch it
         // controls (Spec 005 §9). TODO(spec): on a PR, read the base side too (Spec 038, ConfigSides).
         command.SetAction((parseResult, cancellationToken) => RunAsync(
             context,
-            new Reporting(parseResult.GetValue(format), parseResult.GetValue(output), parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci),
+            new Reporting(
+                parseResult.GetValue(format),
+                parseResult.GetValue(output),
+                parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci,
+                parseResult.GetValue(noComment)),
             parseResult.GetValue(provider),
             cancellationToken));
         return command;
@@ -135,30 +145,25 @@ internal static class CheckCommand
         CancellationToken cancellationToken,
         bool writeProblems = true)
     {
+        // writeProblems false: on the way to an internal error, which XpingApp alone reports on stderr.
         var scrubber = new MessageScrubber(
             root ?? context.Workspace.CurrentDirectory,
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Redaction.Snapshot());
         CheckResult result = CheckResults.Error(
             exitCode, reporting.Mode, CheckInputs.Empty, diagnostics, timing, ProducerInfo.Xping(XpingApp.InformationalVersion), scrubber);
-        return await ReportAsync(context, reporting, result, writeProblems, cancellationToken).ConfigureAwait(false);
+
+        // TODO(spec 038): side reporters (comment, summary) run first, so the result holds their
+        // diagnostics and the posting stage (Spec 007 §11).
+        return await ResultReporting.ReportAsync(
+                context, reporting.Format, reporting.OutputPath, result, scrubber, writeProblems, cancellationToken)
+            .ConfigureAwait(false);
     }
 
-    private static async Task<int> ReportAsync(
-        CliContext context, Reporting reporting, CheckResult result, bool writeProblems, CancellationToken cancellationToken)
-    {
-        // TODO(spec): side reporters (comment, summary) run first, so the result holds their
-        // diagnostics and the posting stage (Spec 038, Spec 007 §11).
-        IReporter reporter = context.Reporters.Create(reporting.Format, reporting.OutputPath);
-        IReadOnlyList<Diagnostic> problems = await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
-        if (writeProblems)
-            RepoConfig.WriteDiagnostics(context, problems.Select(problem => problem with { Message = Redaction.Scrub(problem.Message) }));
-
-        // Failing to write the --format output is exit 2; an error result keeps its own code.
-        bool unwritten = problems.Any(problem => problem.Severity == DiagnosticSeverity.Error);
-        return unwritten && result.ExitCode is ExitCodes.Success or ExitCodes.Blocked ? ExitCodes.InputError : result.ExitCode;
-    }
-
-    /// <summary>How the result is reported: <c>--format</c>, <c>--output</c>, and the mode it records.</summary>
-    private sealed record Reporting(ReportFormat Format, string? OutputPath, CheckMode Mode);
+    /// <summary>
+    /// How the result is reported: <c>--format</c>, <c>--output</c>, the mode it records, and
+    /// <c>--no-comment</c>. TODO(spec 038): the posting stage passes <see cref="NoComment"/> to
+    /// <c>PrCommentReporter</c>.
+    /// </summary>
+    private sealed record Reporting(ReportFormat Format, string? OutputPath, CheckMode Mode, bool NoComment);
 }

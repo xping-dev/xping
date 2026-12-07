@@ -227,10 +227,58 @@ public static class DiagnosticCodes
     public const string ResultFileSkipped = "XPD041";
 
     /// <summary>
+    /// <c>analyze</c>'s manifest can't be used (Spec 027 §4): missing, unreadable, too large, not
+    /// UTF-8, or a line that breaks a rule. One per problem, with its line; nothing runs. Exit 2.
+    /// </summary>
+    public const string BatchManifestInvalid = "XPD045";
+
+    /// <summary>
     /// An output file or directory can't be written (Spec 027 §11, Spec 007 §11), such as a bad
     /// <c>check --output</c> path. Names the path and the OS error. Exit 2.
     /// </summary>
     public const string OutputUnwritable = "XPD046";
+
+    /// <summary>
+    /// <c>analyze</c> was pointed at a partial clone (Spec 027 §5.1), which older git would fill by
+    /// fetching from its remote. Names the repo as the tuple wrote it. That tuple's input error.
+    /// </summary>
+    public const string PartialCloneRefused = "XPD047";
+
+    /// <summary>
+    /// The PR comment couldn't be posted (Spec 035 §9.4). Names the step, the HTTP status and, for
+    /// 401/403, the permission the token needs; never the token or a response body. The exit code
+    /// doesn't change.
+    /// </summary>
+    public const string CommentNotPosted = "XPD050";
+
+    /// <summary>
+    /// The CI summary couldn't be written (Spec 036 §9): the provider's variable is missing or not
+    /// usable, or the file couldn't be written. Names the variable, or the path and the OS error.
+    /// The exit code doesn't change.
+    /// </summary>
+    public const string SummaryNotWritten = "XPD051";
+
+    /// <summary>
+    /// <c>record --sarif</c> couldn't write the empty SARIF baseline (Spec 037 §10). Names the path
+    /// and the OS error. The exit code doesn't change.
+    /// </summary>
+    public const string SarifBaselineNotWritten = "XPD052";
+
+    /// <summary>
+    /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
+    /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
+    /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
+    /// reason. Its tests count as not added.
+    /// </summary>
+    public const string FileNotRewritten = "XPD062";
+
+    /// <summary>
+    /// <c>fingerprint add</c> gives a project comment markers although an attribute was asked for or
+    /// expected (Spec 042 §10.2): with <c>--attribute</c>, <c>noProject</c>, <c>notSdkStyle</c>,
+    /// <c>noDefaultCompileItems</c> or <c>typeExists</c>; always, <c>several</c>. Names the project
+    /// file and the reason.
+    /// </summary>
+    public const string FingerprintAttributeUnavailable = "XPD063";
 
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
@@ -240,6 +288,7 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
+            or BatchManifestInvalid or PartialCloneRefused
             or ProviderAmbiguous or DiffBaseNotFound => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
@@ -249,7 +298,8 @@ public static class DiagnosticCodes
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
-            or ResultFileSkipped => DiagnosticSeverity.Warning,
+            or ResultFileSkipped or CommentNotPosted or SummaryNotWritten
+            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),

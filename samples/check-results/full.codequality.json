@@ -1,0 +1,62 @@
+[
+  {
+    "description": "XP001 Assertion removed or weakened:⁠ Assertion on `result.⁠Processed` removed; nothing else checks it.⁠ See https://docs.xping.io/reference/rules/xp001.html.",
+    "check_name": "XP001",
+    "fingerprint": "xf_4f8a4ae579911ae0",
+    "severity": "critical",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+      "lines": {
+        "begin": 30
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Flaky on `main` (4.⁠8 %⁠), same failure as there:⁠ re-⁠run.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_762ea5bfba31be3b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/ShippingTests.cs",
+      "lines": {
+        "begin": 55
+      }
+    }
+  },
+  {
+    "description": "XP007 Fingerprint changed:⁠ Fingerprint of `InventoryTests.⁠Reserve_LowStock_Fails` changed from `A1B2C3D4` to `Z9Y8X7W6`.⁠ See https://docs.xping.io/reference/rules/xp007.html.",
+    "check_name": "XP007",
+    "fingerprint": "xf_331f47074f3c0d7a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/InventoryTests.cs",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value on `quote.⁠Total` changed from `12.⁠5` to `14` with no change to `ShippingQuote`.⁠ Was the old value wrong? See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_16441c430b59cddf",
+    "severity": "minor",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/ShippingTests.cs",
+      "lines": {
+        "begin": 61
+      }
+    }
+  },
+  {
+    "description": "XP010 Test pipeline weakened:⁠ The test step now ignores failures:⁠ `continue-⁠on-⁠error:⁠ true`.⁠ See https://docs.xping.io/reference/rules/xp010.html.",
+    "check_name": "XP010",
+    "fingerprint": "xf_0f4acf6a688bc7ab",
+    "severity": "critical",
+    "location": {
+      "path": ".github/workflows/ci.yml",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]

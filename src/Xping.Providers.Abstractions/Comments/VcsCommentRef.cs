@@ -6,5 +6,6 @@
 
 namespace Xping.Providers.Comments;
 
-/// <summary>Provider-specific JSON naming a comment. Only the adapter that wrote it parses it.</summary>
-internal sealed record VcsCommentRef(string Json);
+/// <summary>Provider-specific JSON naming a comment. Only the client that wrote it parses it.</summary>
+/// <param name="Json">The JSON.</param>
+public sealed record VcsCommentRef(string Json);

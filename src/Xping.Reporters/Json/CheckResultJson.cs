@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using System.Globalization;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Xping.Core.Diagnostics;
 using Xping.Core.Facts;
@@ -23,19 +22,6 @@ public static class CheckResultJson
     /// <summary>The <see cref="ProducerInfo.Version"/> <see cref="ForComparison"/> sets.</summary>
     public const string ComparisonVersion = "0.0.0";
 
-    private static readonly JavaScriptEncoder Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
-
-    private static readonly JsonWriterOptions Options = new()
-    {
-        Indented = true,
-        IndentCharacter = ' ',
-        IndentSize = 2,
-
-        // Not Environment.NewLine: the same result must give the same bytes on every OS.
-        NewLine = "\n",
-        Encoder = Encoder,
-    };
-
     /// <summary>
     /// Writes <paramref name="result"/> to <paramref name="stream"/>: UTF-8 without BOM, two-space
     /// indent, <c>\n</c> line ends and a final <c>\n</c>.
@@ -48,7 +34,7 @@ public static class CheckResultJson
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(stream);
 
-        using (var writer = new Utf8JsonWriter(stream, Options))
+        using (var writer = new Utf8JsonWriter(stream, LogSafeJson.Options))
             WriteResult(writer, result);
 
         stream.WriteByte((byte)'\n');
@@ -400,12 +386,8 @@ public static class CheckResultJson
         writer.WriteEndObject();
     }
 
-    private static void String(Utf8JsonWriter writer, string name, string value)
-    {
-        ArgumentNullException.ThrowIfNull(value, name);
-        writer.WritePropertyName(name);
-        StringValue(writer, value);
-    }
+    private static void String(Utf8JsonWriter writer, string name, string value) =>
+        LogSafeJson.String(writer, name, value);
 
     private static void OptionalString(Utf8JsonWriter writer, string name, string? value)
     {
@@ -419,43 +401,11 @@ public static class CheckResultJson
             writer.WriteNumber(name, number);
     }
 
-    // An Azure DevOps agent runs any line holding "##vso[" or "##[" as a log command (Spec 036 §8),
-    // so every '#' in a run of two or more is escaped. The encoder decides per character and can't
-    // do that, so such a string is escaped here and written raw; the value reads back the same.
-    private static void StringValue(Utf8JsonWriter writer, string value, bool inArray = false)
-    {
-        if (!value.Contains("##", StringComparison.Ordinal))
-        {
-            writer.WriteStringValue(value);
-            return;
-        }
+    private static void StringValue(Utf8JsonWriter writer, string value, bool inArray = false) =>
+        LogSafeJson.StringValue(writer, value, inArray);
 
-        // The encoder never escapes '#' and no escape sequence contains one, so the runs of '#' in
-        // the encoded text are exactly the runs in the value.
-        string encoded = JsonEncodedText.Encode(value, Encoder).Value;
-        var builder = new System.Text.StringBuilder(encoded.Length + 16).Append('"');
-        for (int i = 0; i < encoded.Length; i++)
-        {
-            bool inRun = encoded[i] == '#'
-                && ((i > 0 && encoded[i - 1] == '#') || (i + 1 < encoded.Length && encoded[i + 1] == '#'));
-            if (inRun)
-                builder.Append("\\u0023");
-            else
-                builder.Append(encoded[i]);
-        }
-
-        Raw(writer, builder.Append('"').ToString(), inArray);
-    }
-
-    // Utf8JsonWriter writes the comma before a raw array item but not the line break and indent
-    // it writes before every other item, so they are added here (whitespace before a JSON value is
-    // valid, and the writer's validation accepts it).
-    private static void Raw(Utf8JsonWriter writer, string json, bool inArray)
-    {
-        if (inArray)
-            json = "\n" + new string(' ', writer.CurrentDepth * Options.IndentSize) + json;
-        writer.WriteRawValue(json);
-    }
+    private static void Raw(Utf8JsonWriter writer, string json, bool inArray) =>
+        LogSafeJson.Raw(writer, json, inArray);
 
     // The shortest round-trip form, with ".0" added when it has neither a fraction nor an exponent,
     // so a reader can tell a double from an integer (§4.2).

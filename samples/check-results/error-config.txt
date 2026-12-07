@@ -1,0 +1,5 @@
+Pull request #1406 in Acme/Payments: base main 4f1c2a9, head feature/retry-policy c3d4e5f.
+
+Check failed: invalid input. Exit 2.
+Diagnostics: 2 errors (on stderr).
+Took 0.4 s.

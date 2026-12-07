@@ -82,7 +82,7 @@ public sealed class ProgramTests
     [Fact]
     public void VerboseIsAcceptedOnEveryCommand()
     {
-        var (code, _, _) = Run("fingerprint", "add", "--verbose");
+        var (code, _, _) = Run("skills", "install", "--verbose");
 
         Assert.Equal(ExitCodes.NotImplemented, code);
     }

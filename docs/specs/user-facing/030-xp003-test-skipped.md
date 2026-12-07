@@ -1,6 +1,6 @@
 ---
 spec: "030"
-status: ready
+status: done
 depends_on: ["002", "003", "004", "008", "011", "015", "017", "018", "019", "025", "027", "028"]
 ---
 
@@ -222,7 +222,7 @@ Inline suppressions come from the subject version on head only (Spec 019 §6.1).
 
 ### 9.1 Numbers
 
-Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %` and `>99.9 %`).
+Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %` and `>99.9 %`). 1 of 2000 is 0.05 %, which rounds half away from zero to "0.1 %"; "<0.1 %" is for rates below 0.05 %.
 
 ### 9.2 Evidence kinds
 
@@ -236,7 +236,7 @@ Spec 025 §8.4 (invariant culture, percentages with at most one decimal, `<0.1 %
 | `failureHistory` | `history` | §7.4 | Spec 025 §8.1, plus `environmentKey`, `target`? and `test` (the history version's facts `name`), so `data` says where the numbers come from with or without a verdict |
 | `flakinessVerdict` | `verdict` | §7.3 | `verdict` (`notFlaky`, `flaky`, `failedNotFlaky`), `firstAttemptFailures`, `runs`, `caseRuns`?, `environmentKey`, `target`? |
 
-- `?` keys are left out when there is no value: `how` when the fact has none (Spec 003 §5), `reason` when the skip has none, `oldScope` and `oldConditional` for `added`, `ambiguousWith` when empty, `deletedPaths` when empty, `target` when the group has none.
+- `?` keys are left out when there is no value: `how` when the fact has none (Spec 003 §5), `reason` when the skip has none (an empty reason counts as none, in text too), `oldScope` and `oldConditional` for `added`, `ambiguousWith` when empty, `deletedPaths` when empty, `target` when the group has none.
 - `keyword` is the keyword of the source's first match by position, the one the excerpt shows (§6.4); at one position, the first in §6.1's list. `namesTest` says whether the source names this test (§6.2); it is always `false` for a skip reason. `targeted` says whether PR claims were targeted in this run (§6.3).
 - `flakinessVerdict` uses Spec 025 §8.1's keys with their meaning: `runs` is the largest case's `Runs`, `caseRuns` is `Trials` and is written only when cases were combined, and `firstAttemptFailures` counts over `caseRuns` when it is there. The cited `failureHistory` item and the verdict always agree.
 - Lines are the start line of a span on that side: `testSkipped.newLine` is the skip's span (a runtime skip sits inside the body), `testDisabled.newLine` the disabled declaration's, and every `oldLine` the old test's. Source text, reasons, excerpts and names go through `FindingText` (Spec 004 §4.3): reasons and excerpts with `Quote`, test and type names with `Name`.
@@ -248,12 +248,12 @@ Item texts:
 | `testSkipped` added | "Skip added by an attribute: `flaky`." / by `how`: "by an attribute", "as explicit", "at run time", "as inconclusive"; none: "Skip added." Conditional: "… under a condition …". Cases: "Skip added to some cases …". Without a `reason` the text ends after the `how` part: Spec 015 §6 leaves `reason` absent both when there is none and when it can't be read (a constant from another file), so XP003 never says "no reason". |
 | `testSkipped` widened | "Skip widened from some cases to the whole test." / "Skip no longer depends on a condition." (scope wins when both changed) |
 | `testDisabled` | "Test commented out." / "Test compiled out by a constant-false `#if`." / "Test attribute removed: the method no longer runs as a test." / none: "Test disabled." |
-| `testDeleted` | "Test deleted." / "Test deleted along with its file." / ambiguous: "Test deleted; it may have been renamed to `B`." (one name) / "… to one of `A`, `B` and 2 more." Short names (§2), as in the message. |
+| `testDeleted` | "Test deleted." / "Test deleted along with its file." / ambiguous: "Test deleted; it may have been renamed to `B`." (one name) / "… to one of `A`, `B` and 2 more." Both: "Test deleted along with its file; it may have been renamed to `B`." Short names (§2), as in the message. |
 | `flakinessClaim` | "The skip reason says flaky: `flaky`." / "The PR title says flaky: `…`." / "The PR description says flaky: `…`." / "A commit message says flaky: `…`." The keyword phrase is always "says flaky". |
 | `classUnderTestChanged` | "`FeeCalculator` also changed in this diff." / with `deletedPaths`: "`FeeCalculator` also changed in this diff: `src/Billing/FeeCalculator.cs` deleted." (first path; ` and 2 more` when more) |
 | `flakinessVerdict` `notFlaky` | "History doesn't back the claim: 0 failures in 380 runs on `main`." |
 | `flakinessVerdict` `flaky` | "History backs the claim: 23 of 380 runs on `main` failed first time (6.1 %), so link an issue to track it." |
-| `flakinessVerdict` `failedNotFlaky` | "History shows failures but no retry passes: 1 of 2000 runs on `main` failed first time (<0.1 %)." |
+| `flakinessVerdict` `failedNotFlaky` | "History shows failures but no retry passes: 1 of 2000 runs on `main` failed first time (0.1 %)." |
 
 ### 9.3 Message
 
@@ -272,7 +272,7 @@ One sentence (Spec 004 §4.3), the test not named (Spec 028 §9.3):
 | `: <reason>` | skipped only, when the skip has a `reason` and there is no cited claim: the reason, quoted. With a cited claim it is left out: the claim says why. |
 | `(or renamed to <names>)` | ambiguous deletion: one name, ``one of `A`, `B` ``, or ``one of `A`, `B` and 2 more``. Each is the candidate's short name (§2) through `FindingText.Name`; `data` keeps the full names. |
 | history, clean, with a claim | ``, but 0 failures in 380 runs on `main` `` |
-| history, failing, with a claim | `flaky`: ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue``; `failedNotFlaky`: ``; 1 of 2000 runs on `main` failed first time (<0.1 %), none passed on retry`` |
+| history, failing, with a claim | `flaky`: ``; 23 of 380 runs on `main` failed first time (6.1 %): link an issue``; `failedNotFlaky`: ``; 1 of 2000 runs on `main` failed first time (0.1 %), none passed on retry`` |
 | history, no claim | ``; 0 failures in 380 runs on `main` `` / ``; 23 of 380 runs on `main` failed first time (6.1 %)`` |
 | `(low confidence)` | when `historyConfidence.level` is `low` (Spec 025 §7: 5–29 runs) |
 | `<type> also changed[: <path> deleted].` | when `classUnderTestChanged` is there (§8.2); the deleted part names the first of `deletedPaths` (` and N more`) |
@@ -346,7 +346,7 @@ Built in code with Spec 028's facts builder (tests with skip, disabled, name, sp
 
 ### 12.4 Batch fixtures (phase 3)
 
-Spec 027 §12's `samples/batch/` gets `xp003-problem2`, `xp003-disabled` (from Spec 015's `commented-out`, `preprocessor` and `attribute-removed` sources) and `xp003-deleted` (a deleted test, an ambiguous one among near-copies, and two tests folded into one: a merge, no finding), so a change that moves an XP003 finding shows up as a golden diff through the real analyzer and matcher.
+Spec 027 §12's `samples/batch/` gets `xp003-disabled` (from Spec 015's `commented-out`, `preprocessor` and `attribute-removed` sources) and `xp003-deleted` (Spec 017's `near-copies` and `merge` sources: a deleted test, two ambiguous ones among near-copies, and two tests folded into one: a merge, no finding), so a change that moves an XP003 finding shows up as a golden diff through the real analyzer and matcher. Problem 2 has no case of its own: Spec 028's `xp001-problem2` is the same repo (the `problem2-hollowed` sources) and its golden already holds the XP003 finding next to the XP001 one; a copy would only be a second golden to update.
 
 ## 13. Tests
 

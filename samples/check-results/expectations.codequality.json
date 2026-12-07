@@ -1,0 +1,482 @@
+[
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `1.⁠00m` to `1.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_f410ddbaaac2418a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/DiscountPolicyTests.cs",
+      "lines": {
+        "begin": 10
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `2.⁠00m` to `2.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_61a89da290b3030a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/DiscountPolicyTests.cs",
+      "lines": {
+        "begin": 20
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `3.⁠00m` to `3.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_33a1ee10be8e1b01",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/DiscountPolicyTests.cs",
+      "lines": {
+        "begin": 30
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `1.⁠00m` to `1.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_6f1ebc813d76d1ee",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 10
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `2.⁠00m` to `2.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_6fb0e4663d355510",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 20
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `3.⁠00m` to `3.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_66e66255d9470939",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 30
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `4.⁠00m` to `4.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_a39fc1b5f5e4e9fc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 40
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `5.⁠00m` to `5.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_77f5cd8637438217",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 50
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `6.⁠00m` to `6.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_91b3d79cff27f54a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 60
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `7.⁠00m` to `7.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_3e3129fff5517969",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 70
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `8.⁠00m` to `8.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_d7685bca80fb1d7a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 80
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `9.⁠00m` to `9.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_8fdddb6d055768e8",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 90
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `10.⁠00m` to `10.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_d296156c52e3b6e7",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 100
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `11.⁠00m` to `11.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_8e65d614a04daace",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 110
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `12.⁠00m` to `12.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_9e2f9c416a0b35c2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+      "lines": {
+        "begin": 120
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `1.⁠00m` to `1.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_70c094c887a370c4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 10
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `2.⁠00m` to `2.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_5bf2bdb78fba2ffb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 20
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `3.⁠00m` to `3.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_8615d1c55d12fbd5",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 30
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `4.⁠00m` to `4.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_953b0f4523a5387d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 40
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `5.⁠00m` to `5.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_c4b49d31ca230676",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 50
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `6.⁠00m` to `6.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_7f6f00b4edeae462",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 60
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `7.⁠00m` to `7.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_dd08b08a264f98ee",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 70
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `8.⁠00m` to `8.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_87214e1a1241e8b9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 80
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `9.⁠00m` to `9.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_3d800b4da93e243e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 90
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `10.⁠00m` to `10.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_6de1ba83a2c6394a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 100
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `11.⁠00m` to `11.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_37a14f0a19c2130a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 110
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `12.⁠00m` to `12.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_cdc9d8ecb14e2b43",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 120
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `13.⁠00m` to `13.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_906605867806ee21",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 130
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `14.⁠00m` to `14.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_2ae35feb2a38420b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 140
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `15.⁠00m` to `15.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_d881b1ca6c013ee6",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 150
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `16.⁠00m` to `16.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_5430a91d2c4c1ffc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 160
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `17.⁠00m` to `17.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_3415b1ab40e4f687",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 170
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `1.⁠00m` to `1.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_51dacb8fcda4c686",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 10
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `2.⁠00m` to `2.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_e12c257c50054fd4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 20
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `3.⁠00m` to `3.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_c466fd5ec2fb40b2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 30
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `4.⁠00m` to `4.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_b45de648ddfd2bdb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 40
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `5.⁠00m` to `5.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_cc92c43c55e25abf",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 50
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `6.⁠00m` to `6.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_99803d1a392851f1",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 60
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `7.⁠00m` to `7.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_92c677ffeebc2990",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 70
+      }
+    }
+  },
+  {
+    "description": "XP009 Expected value changed:⁠ Expected value changed from `8.⁠00m` to `8.⁠50m`.⁠ See https://docs.xping.io/reference/rules/xp009.html.",
+    "check_name": "XP009",
+    "fingerprint": "xf_6c12cae4d3b493c6",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Billing.Tests/TaxCalculatorTests.cs",
+      "lines": {
+        "begin": 80
+      }
+    }
+  }
+]

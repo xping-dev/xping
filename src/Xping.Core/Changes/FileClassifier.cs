@@ -79,6 +79,15 @@ public static class FileClassifier
         return dot >= 0 && Languages.TryGetValue(name[dot..], out string? language) ? language : OtherLanguage;
     }
 
+    /// <summary>The extensions <see cref="LanguageOf"/> maps to a language, with their dot, ordinal.</summary>
+    /// <param name="language">A language, as <see cref="LanguageOf"/> returns it.</param>
+    /// <returns>The extensions; empty for <see cref="OtherLanguage"/> or an unknown language.</returns>
+    public static IReadOnlyList<string> ExtensionsOf(string language)
+    {
+        ArgumentNullException.ThrowIfNull(language);
+        return [.. Languages.Where(l => string.Equals(l.Value, language, StringComparison.Ordinal)).Select(l => l.Key).Order(StringComparer.Ordinal)];
+    }
+
     /// <summary>The role of one path, first match wins (§6.2, §6.3).</summary>
     /// <param name="path">A repo-relative path.</param>
     /// <param name="options">The base side's <c>analysis</c> section and the analyzed languages.</param>

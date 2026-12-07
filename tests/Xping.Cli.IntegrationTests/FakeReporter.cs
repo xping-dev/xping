@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using Xping.Cli.Reporting;
+using Xping.Cli.Hosting;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
 using Xping.Reporters;
@@ -30,7 +30,7 @@ internal sealed class FakeReporter : IReporter, IReporterFactory
     /// <summary>Gets or sets what <see cref="ReportAsync"/> throws after recording the result; null to succeed.</summary>
     public Exception? Failure { get; set; }
 
-    public IReporter Create(ReportFormat format, string? outputPath)
+    public IReporter Create(ReportFormat format, string? outputPath, MessageScrubber scrubber)
     {
         Format = format;
         OutputPath = outputPath;

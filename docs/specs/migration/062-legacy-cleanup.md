@@ -143,7 +143,7 @@ Not done here. Listed so nobody does them twice, and so §5's sweep knows what m
 | Provenance headers | §2. |
 | `NoCloudDependencyTests` | The guard for the first hard rule; its host pattern names the old Cloud hosts on purpose. |
 | `CancelKeyHandler.EnterCooperative` | Unused today, needed by every command that exits 130 (Specs 038, 052). |
-| `Humanizer` pin, WireMock.Net, NSubstitute, AwesomeAssertions | In use (provider tests; the pin resolves a WireMock/JsonSchema.Net conflict, Spec 005). Moq goes with its last user (Spec 008, §8). |
+| AwesomeAssertions | In use. Moq goes with its last user (Spec 008, §8). WireMock.Net, NSubstitute and the `Humanizer` pin that resolved a WireMock/JsonSchema.Net conflict went with Spec 035 §16: the provider client tests use a fake HTTP handler. |
 | Codecov upload in `ci.yml` | The repository's own CI, not the product: the hard rule is about the customer's environment. |
 | `docs/specs/provenance/` commit maps | History of the extraction. |
 | New-product types not yet used outside their tests (`InMemoryHistoryStore`, `RunProjection`, the facts model, `IRule`, …) | Built ahead of their consumers by Specs 003–006; not legacy. |

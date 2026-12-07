@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xping.Cli.Analysis;
+using Xping.Cli.Fingerprints;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 
 namespace Xping.Cli;
 
@@ -16,4 +19,17 @@ internal sealed record CliContext(
     IWorkspace Workspace,
     IReporterFactory Reporters,
     TimeProvider Time,
-    ProviderContextSource Providers);
+    ProviderContextSource Providers)
+{
+    /// <summary>The analyzers the diff pipeline runs (Spec 027 §13).</summary>
+    public AnalyzerSet Analyzers { get; init; } = CheckAnalyzers.Set;
+
+    /// <summary>The writers and value generator <c>fingerprint add</c> runs (Spec 042 §12.2).</summary>
+    public FingerprintServices Fingerprints { get; init; } = FingerprintServices.Default;
+
+    /// <summary>The verbose log: stderr with <c>--verbose</c>, silent otherwise.</summary>
+    public ILogger Log { get; init; } = NullLogger.Instance;
+
+    /// <summary>The diagnostics already on stderr, so each is printed once (Spec 034 §3).</summary>
+    public PrintedDiagnostics Printed { get; } = new();
+}

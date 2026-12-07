@@ -7,10 +7,12 @@ using System.CommandLine.Parsing;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xping.Cli.Analysis;
 using Xping.Cli.Commands;
+using Xping.Cli.Fingerprints;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 using Xping.Core;
+using Xping.Reporters.Text;
 
 namespace Xping.Cli;
 
@@ -30,6 +32,7 @@ internal static class XpingApp
         root.Subcommands.Add(InitCommand.Create(context));
         root.Subcommands.Add(FingerprintCommand.Create(context));
         root.Subcommands.Add(SkillsCommand.Create(context));
+        root.Subcommands.Add(AnalyzeCommand.Create(context));
 
         // The built-in action prints the informational version, build metadata included
         // (2.0.0-alpha.1+<sha>). Scripts compare versions, so print the SemVer alone.
@@ -76,8 +79,12 @@ internal static class XpingApp
         TextReader? input = null,
         Terminals? terminals = null,
         CancelKeyHandler? cancelKeys = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Stream? outputStream = null,
+        ReportGlyphs? outputGlyphs = null)
     {
+        // outputStream: the raw stdout stream JSON is written to (Spec 034 §3). Null in process (every
+        // test): an adapter decodes it into `output`, so stdout is read from one writer.
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(error);
         CancellationToken cancellationToken = cancelKeys?.Token ?? CancellationToken.None;
@@ -87,14 +94,19 @@ internal static class XpingApp
         try
         {
             using ServiceProvider services = BuildServices(
-                output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), configureServices);
+                output, error, input ?? TextReader.Null, terminals ?? Terminals.All(false), outputStream, outputGlyphs, configureServices);
             var context = new CliContext(
                 output,
                 error,
                 services.GetRequiredService<IWorkspace>(),
                 services.GetRequiredService<IReporterFactory>(),
                 services.GetRequiredService<TimeProvider>(),
-                services.GetRequiredService<ProviderContextSource>());
+                services.GetRequiredService<ProviderContextSource>())
+            {
+                Analyzers = services.GetRequiredService<AnalyzerSet>(),
+                Fingerprints = services.GetRequiredService<FingerprintServices>(),
+                Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
+            };
             Option<bool> verbose = CommonOptions.Verbose();
 
             // No arguments, or the bare word `help`: show help. No arguments is still a usage error.
@@ -142,9 +154,10 @@ internal static class XpingApp
         }
         catch (Exception ex)
         {
-            error.WriteLine($"xping: internal error: {Redaction.Scrub(ex.Message)}");
+            // Through the printer: an exception message can quote a file name or a value a PR controls.
+            DiagnosticPrinter.WriteLine(error, $"xping: internal error: {Redaction.Scrub(ex.Message)}");
             if (options?.Verbose == true)
-                error.WriteLine(Redaction.Scrub(ex.ToString()));
+                DiagnosticPrinter.WriteLines(error, Redaction.Scrub(ex.ToString()));
             return ExitCodes.InternalError;
         }
     }
@@ -154,6 +167,8 @@ internal static class XpingApp
         TextWriter error,
         TextReader input,
         Terminals terminals,
+        Stream? outputStream,
+        ReportGlyphs? outputGlyphs,
         Action<IServiceCollection>? configureServices)
     {
         var services = new ServiceCollection();
@@ -162,7 +177,7 @@ internal static class XpingApp
         // into --format json output. The one provider is silent unless --verbose was given.
         services.AddLogging(logging => logging.ClearProviders());
         services.AddSingleton<ILoggerProvider, VerboseLoggerProvider>();
-        services.AddXpingCliServices(output, error, input, terminals);
+        services.AddXpingCliServices(output, error, input, terminals, outputStream, outputGlyphs);
         configureServices?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

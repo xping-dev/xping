@@ -3,13 +3,14 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
-using Xping.Cli.Reporting;
 using Xping.Core;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
 using Xping.Reporters;
 using Xping.Reporters.Json;
+using Xping.Reporters.Text;
 using Xping.Testing;
 using Xping.Testing.Cli;
 
@@ -151,7 +152,7 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
-    public async Task RedirectedStdoutGetsTheWritersBytes()
+    public async Task StdoutGetsTheWritersBytes()
     {
         _repo.Write(".xping.yml", InvalidConfig);
         var reporter = new FakeReporter();
@@ -161,8 +162,11 @@ public sealed class CheckResultOutputTests : IDisposable
             Diagnostics = [DiagnosticCodes.Create(DiagnosticCodes.ConfigInvalid, "unknown key 'polcé→'")],
         };
 
+        // As Program wires it: text through the UTF-8 writer, JSON to the raw stream under it.
         using var stdout = new MemoryStream();
-        Assert.Empty(await JsonReporter.ToWriter(Program.StandardOutput(stdout)).ReportAsync(result, TestContext.Current.CancellationToken));
+        TextWriter writer = Program.StandardOutput(stdout);
+        var destination = new StandardOutputDestination(stdout, writer, ReportGlyphs.Unicode);
+        Assert.Empty(await new JsonReporter(destination, MessageScrubber.PatternsOnly).ReportAsync(result, TestContext.Current.CancellationToken));
         using var expected = new MemoryStream();
         CheckResultJson.Write(result, expected);
 
@@ -284,33 +288,156 @@ public sealed class CheckResultOutputTests : IDisposable
         Assert.DoesNotContain("internal error", error, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void AnUnwritableOutputIsReported()
+    [Theory]
+    [InlineData("json")]
+    [InlineData("text")]
+    public void AnUnwritableOutputExits2(string format)
     {
         _repo.Write(".xping.yml", InvalidConfig);
-        string path = Path.Combine(_repo.Path, "no-such-dir", "result.json");
+
+        // A file where the output's directory should be: no directory can be created there.
+        _repo.Write("blocker", "a file");
+        string path = Path.Combine(_repo.Path, "blocker", "result.json");
 
         var (exitCode, output, error) = RunInProcess(
-            new StubWorkspace(_repo.Path), null, "check", "--format", "json", "--output", path);
+            new StubWorkspace(_repo.Path), null, "check", "--format", format, "--output", path);
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Empty(output);
-        Assert.Contains($"cannot write {path}", error, StringComparison.Ordinal);
+
+        // Scrubbed: the repository root goes, the path stays recognisable.
+        Assert.Contains($"cannot write {Path.Combine("blocker", "result.json")}", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(_repo.Path, error, StringComparison.Ordinal);
+        Assert.False(File.Exists(path));
     }
 
     [Fact]
-    public async Task TheJsonReporterWritesWhatTheWriterWrites()
+    public void CheckWithFormatJsonWritesOneJsonDocument()
     {
         _repo.Write(".xping.yml", InvalidConfig);
-        var reporter = new FakeReporter();
-        RunInProcess(new StubWorkspace(_repo.Path), reporter, "check", "--format", "json");
-        CheckResult result = Assert.Single(reporter.Results);
 
+        var (exitCode, output, error) = RunInProcess(new StubWorkspace(_repo.Path), null, "check", "--format", "json");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Equal([DiagnosticCodes.ConfigInvalid], Codes(ParseOne(output)));
+        Assert.EndsWith("}\n", output, StringComparison.Ordinal);
+
+        // The diagnostic is on stderr, not mixed into the JSON.
+        Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CheckWithFormatSarifWritesOneLog()
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+
+        var (exitCode, output, error) = RunInProcess(new StubWorkspace(_repo.Path), null, "check", "--format", "sarif");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        JsonElement log = ParseOne(output);
+        Assert.Equal("2.1.0", log.GetProperty("version").GetString());
+        JsonElement run = Assert.Single(log.GetProperty("runs").EnumerateArray());
+
+        // An error log: no results, the diagnostic as a notification.
+        Assert.False(run.TryGetProperty("results", out _));
+        JsonElement invocation = Assert.Single(run.GetProperty("invocations").EnumerateArray());
+        Assert.False(invocation.GetProperty("executionSuccessful").GetBoolean());
+        Assert.StartsWith(
+            "XPD009 ",
+            Assert.Single(invocation.GetProperty("toolExecutionNotifications").EnumerateArray()).GetProperty("message").GetProperty("text").GetString(),
+            StringComparison.Ordinal);
+        Assert.EndsWith("}\n", output, StringComparison.Ordinal);
+
+        Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("json")]
+    [InlineData("text")]
+    [InlineData("sarif")]
+    public async Task CheckWithOutputWritesNothingToStdout(string format)
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+        string path = Path.Combine(_repo.Path, ".xping", "check." + format);
+
+        var (exitCode, output, _) = RunInProcess(
+            new StubWorkspace(_repo.Path), null, "check", "--format", format, "--output", path);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Empty(output);
+        string written = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        if (format == "json")
+            Assert.Equal("error", ParseOne(written).GetProperty("outcome").GetString());
+        else if (format == "sarif")
+            Assert.Equal("2.1.0", ParseOne(written).GetProperty("version").GetString());
+        else
+            Assert.Contains("Check failed: invalid input. Exit 2.\n", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CheckWithFormatTextWritesTheTextReport()
+    {
+        _repo.Write(".xping.yml", InvalidConfig);
+
+        var (exitCode, output, _) = RunInProcess(new StubWorkspace(_repo.Path), null, "check");
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("Check failed: invalid input. Exit 2.\nDiagnostics: 1 error (on stderr).\n", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("text")]
+    [InlineData("json")]
+    public async Task EveryDiagnosticReachesStderrOnce(string format)
+    {
+        // A config warning RepoConfig prints as it loads, then a result that holds it (scrubbed)
+        // and an XPD029 nothing printed yet.
+        using var error = new StringWriter();
         using var output = new StringWriter();
-        Assert.Empty(await JsonReporter.ToWriter(output).ReportAsync(result, TestContext.Current.CancellationToken));
-        using var expected = new MemoryStream();
-        CheckResultJson.Write(result, expected);
+        using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddXpingCliServices(output, error, TextReader.Null, Terminals.All(false))
+            .AddSingleton<IWorkspace>(new StubWorkspace(_repo.Path))
+            .BuildServiceProvider();
+        var context = new CliContext(
+            output,
+            error,
+            services.GetRequiredService<IWorkspace>(),
+            services.GetRequiredService<IReporterFactory>(),
+            TimeProvider.System,
+            services.GetRequiredService<ProviderContextSource>());
+        var scrubber = new MessageScrubber(_repo.Path, null, SecretScrubber.PatternsOnly);
 
-        Assert.Equal(System.Text.Encoding.UTF8.GetString(expected.ToArray()), output.ToString());
+        Diagnostic warning = DiagnosticCodes.Create(
+            DiagnosticCodes.ConfigKeyIgnored, $"unknown key 'later' in {Path.Combine(_repo.Path, ".xping.yml")}", ".xping.yml", 4, 1);
+        Diagnostic noResults = new("XPD029", DiagnosticSeverity.Info, "No test results: skipped XP005.");
+        RepoConfig.WriteDiagnostics(context, [warning]);
+        CheckResult result = CheckResults.Error(
+            ExitCodes.InputError,
+            CheckMode.Ci,
+            CheckInputs.Empty,
+            [warning, noResults, DiagnosticCodes.Create(DiagnosticCodes.ConfigInvalid, "unknown key 'polcy'")],
+            null,
+            ProducerInfo.Xping("0.0.0"),
+            scrubber);
+
+        int exitCode = await ResultReporting.ReportAsync(
+            context, Enum.Parse<ReportFormat>(format, ignoreCase: true), null, result, scrubber, writeStderr: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        string stderr = error.ToString();
+        Assert.Equal(1, Occurrences(stderr, "unknown key 'later'"));
+        Assert.Equal(1, Occurrences(stderr, "No test results: skipped XP005."));
+        Assert.Equal(1, Occurrences(stderr, "unknown key 'polcy'"));
+        if (format == "text")
+            Assert.Contains("\nDiagnostics: 1 error, 1 warning, 1 info (on stderr).\n", output.ToString(), StringComparison.Ordinal);
+    }
+
+    private static int Occurrences(string text, string value)
+    {
+        int count = 0;
+        for (int index = text.IndexOf(value, StringComparison.Ordinal); index >= 0; index = text.IndexOf(value, index + 1, StringComparison.Ordinal))
+            count++;
+        return count;
     }
 }

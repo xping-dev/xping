@@ -1,6 +1,6 @@
 ---
 spec: "028"
-status: ready
+status: done
 depends_on: ["003", "004", "013", "014", "017", "018"]
 ---
 
@@ -191,7 +191,7 @@ One `parameterLoosened` item per fired `(r, role)`.
 | `unseenCheck` | a `medium` item is reported | `helperNames` (the new helper call names, ordinal, distinct; left out when none), `unrecognized` (the number of new unmatched unrecognized assertions) |
 | `classUnderTestChanged` | the finding exists and `Primary.ClassUnderTest.Changed` is `true` | `type`, `paths` |
 
-- `?` keys are left out when the fact has no value. `text` values are the facts' `text` (Spec 003 §2: collapsed, cut at 200). Lines are the span's start line on that side. `ratio` is absent for bounds and for a zero denominator (Spec 003 §6.2). `matcher` keys let Spec 065 report precision per assertion-table row (Q9).
+- `?` keys are left out when the fact has no value. `text` values are the facts' `text` (Spec 003 §2: collapsed, cut at 200). Lines are the span's start line on that side. `ratio` is absent for bounds and for a zero denominator (Spec 003 §6.2), and rounded to three significant digits as in the text. `matcher` on `parameterLoosened` is the new assertion's. `matcher` keys let Spec 065 report precision per assertion-table row (Q9).
 - Item `text` is built with `FindingText` (Spec 004 §4.3): roots, source text and helper names through `FindingText.Quote` (they are untrusted source), the type through `FindingText.Name`. Numbers in invariant culture, shortest round-trip form; a ratio rounded to three significant digits (`500×`, `2.5×`).
 - `classUnderTestChanged` is context only, never the reason for a finding (§3). `Changed: false` or `null` adds nothing.
 
@@ -211,7 +211,7 @@ Priority: removal, swallow, level drop, parameter; `high` items before `medium` 
 | Tolerance, ratio | ``Tolerance on `x` 500× looser (0.001 → 0.5).`` |
 | Tolerance or `maxCount` from 0 | ``Tolerance on `x` was exact, now 0.5.`` / ``Maximum call count on `gateway.Send` raised from 0 to 5.`` |
 | Precision | ``Precision on `x` cut from 3 to 1 decimal places.`` |
-| `minCount` / `maxCount` | ``Minimum call count on `gateway.Send` lowered from 5 to 2.`` (`AtLeast(n)` stays `bounded` only for n > 1, Spec 013 §6.7; to `AtLeastOnce` is a level drop) / ``Maximum call count on `gateway.Send` raised from 1 to 5.`` |
+| `minCount` / `maxCount` | ``Minimum call count on `gateway.Send` lowered from 5 to 2.`` (`AtLeast(n)` stays `bounded` only for n > 1, Spec 013 §6.7; to `AtLeastOnce` is a level drop) / ``Maximum call count on `gateway.Send` raised from 1 to 5.`` ("count" without "call" when the new assertion's aspect isn't `calls`) |
 | `lowerBound` / `upperBound` | ``Lower bound on `fee` lowered from 100 to 0.`` / ``Upper bound on `x` raised from 10 to 1000.`` |
 
 Level phrases, by level and that side's aspect:
@@ -279,8 +279,8 @@ Spec 027 §12's `samples/batch/` gets `xp001-problem2`, `xp001-q9` (the four Q9 
 | Where | Change |
 |---|---|
 | `Xping.Core/Rules/ChangeGroups.cs` | New: `ChangeGroup`, `ChangeGroups.Of` (§4). |
-| `Xping.Core/Rules/AssertionPairs.cs` | New: §6.1's matching, internal, shared with XP009 (Spec 085 §4). |
-| `Xping.Core/Rules/AssertionRemoved/` | New: `AssertionRemovedRule` (`IRule`, descriptor from `RuleCatalog`), `LooserRatio`; internal `LevelComparison` (§7), `ParameterComparison` (§8), `AssertionRemovedText` (§9.3 phrases and messages). |
+| `Xping.Core/Rules/AssertionPairs.cs` | New: §6.1's matching with its rounds, internal, shared with XP009 (Spec 085 §4). Pairs carry both indices and unmatched lists are indices, so a rule can find each assertion's version. `SameExpectation` compares fingerprints until Spec 085 adds `expected.resolved` (`TODO(spec)`). |
+| `Xping.Core/Rules/AssertionRemoved/` | New: `AssertionRemovedRule` (`IRule`, descriptor from `RuleCatalog`), `LooserRatio`; internal `AssertionSide` (§5), `LevelComparison` (§7), `ParameterLoosening` (§8; not `ParameterComparison`, which `Xping.Core.Facts` already has for `NumericParameters.Compare`), `AssertionRemovedText` (§9.3 phrases and messages). |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `AssertionRemovedRule` (Spec 018 §4). |
 | `tests/Xping.Core.Tests/Rules/AssertionRemoved/` | §12, with the facts builder. |
 | `samples/facts/q9-throws-to-throwsany` | The type argument as `expected` on both sides (§11.1), as Spec 013 §14.2 has it. |
