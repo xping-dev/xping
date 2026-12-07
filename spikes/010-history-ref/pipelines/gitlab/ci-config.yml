@@ -1,0 +1,18 @@
+# Spec 010 spike, R3: a pipeline config kept in another project
+# (history-ref's CI/CD configuration path = ci.yml@xping-spike/ci-config).
+# It applies to every branch, the orphan xping-history included.
+include:
+  - project: xping-spike/history-ref
+    ref: main
+    file: .gitlab-ci.yml
+
+r3-marker:
+  stage: probe
+  rules:
+    - if: $HR_ACTION
+      when: never
+    - when: always
+  before_script: []
+  image: alpine:3.22
+  script:
+    - echo "RESULT R3 pipeline-started ref=$CI_COMMIT_REF_NAME source=$CI_PIPELINE_SOURCE"

@@ -1,0 +1,23 @@
+# Spec 010 spike, P2 on a private target: can a fork PR job read the
+# target's history ref? Read only; no writer, no environment.
+name: probe
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  HR_URL: https://github.com/${{ github.repository }}.git
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: P2 read the target's ref
+        env:
+          HR_SECRET: ${{ github.token }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          echo "head_repo=${HEAD_REPO:-}"
+          HR_CHECK=P2-private-anonymous bash scripts/hr.sh read
+          HR_CHECK=P2-private-job-token HR_AUTH=basic HR_USER=x-access-token bash scripts/hr.sh read
