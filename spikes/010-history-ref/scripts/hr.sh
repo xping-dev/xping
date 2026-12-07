@@ -17,7 +17,7 @@
 #   HR_CHECK      check ID printed in the result line (T1, T3, P3, …)
 #   HR_MESSAGE    commit message                    (default "xping record: spike [skip ci]")
 #   HR_PUSH_OPTS  extra push options, e.g. "-o ci.skip"
-#   HR_FILTER     fetch filter for read, e.g. blob:none
+#   HR_FILTER     fetch filter, e.g. blob:none (a partial clone; append writes on it as Spec 026)
 #   F4_PROCS      f4: writers in parallel in this job  (default 1)
 #   F4_COUNT      f4: appends per writer               (default 4)
 #   F4_TAG        f4: run-file name prefix, unique per job
@@ -41,6 +41,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_DIR="$work/repo.git"
 git init -q --bare "$GIT_DIR"
+if [ -n "${HR_FILTER:-}" ]; then
+  # A partial clone, as Spec 026 reads and writes: the tip's trees only, blobs on demand.
+  git config core.repositoryformatversion 1
+  git config extensions.partialclone origin
+  git remote add origin "$HR_URL"
+  git config remote.origin.promisor true
+  git config remote.origin.partialclonefilter "$HR_FILTER"
+fi
 
 result() {
   printf 'RESULT %s %s %s\n' "$HR_CHECK" "$1" "${2:-}"
@@ -101,10 +109,12 @@ export GIT_COMMITTER_NAME=xping GIT_COMMITTER_EMAIL=history@xping.invalid
 # Fetch the tip into refs/xping/tip. Sets $tip (empty when the ref is missing).
 # Returns 1 on any other failure.
 fetch_tip() {
+  local src=$HR_URL
+  [ -n "${HR_FILTER:-}" ] && src=origin
   git update-ref -d refs/xping/tip 2>/dev/null || true
   # shellcheck disable=SC2086 # HR_FILTER is one word or empty
   if git fetch -q --no-tags --no-write-fetch-head --recurse-submodules=no --depth=1 \
-      ${HR_FILTER:+--filter=$HR_FILTER} "$HR_URL" "+refs/heads/$HR_REF:refs/xping/tip" 2>"$work/fetch.err"; then
+      ${HR_FILTER:+--filter=$HR_FILTER} "$src" "+refs/heads/$HR_REF:refs/xping/tip" 2>"$work/fetch.err"; then
     tip=$(git rev-parse refs/xping/tip)
     return 0
   fi
