@@ -487,7 +487,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 
 - **The repacked year is 1 002 MB** (`git repack -a -d -f --window=250 --depth=50`), not 2 753 MB: FU-006-0001's first step is done. A full clone downloads 1 002 MB on every provider: right at the 1 GB budget.
 - **Blobless partial fetch works everywhere**, so no provider needs a lower `retainDays`; the per-provider fallback above is not used.
-- **`check`'s read misses its 3 s share on latency, not bytes.** It downloads 4.3 MB, but p95 is 7.3 s on GitHub and 5.5 s on GitLab‹az 006›. GitHub serves these packs at about 1 MB/s, and 3.4 MB of the 4.3 are the ~60 pending run files; GitLab costs about 0.8 s per request, three requests in all. Shrinking shards doesn't help either.
+- **`check`'s read misses its 3 s share on latency, not bytes.** It downloads 4.3 MB, but p95 is 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s alone, but four of 20 jobs were slow). GitHub serves these packs at about 1 MB/s, and 3.4 MB of the 4.3 are the ~60 pending run files; GitLab costs about 0.8 s per request, three requests in all. Shrinking shards doesn't help either.
 
 So `FU-006-0001` (target Spec 026 phase 3) now: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. Until then the budgets stand and the miss is an open risk (§16).
 

@@ -35,11 +35,16 @@ GitHub queued every Actions event of `history-ref` for about 25 min after the 8 
 | F4, blobless with `read-tree`/`write-tree` | GitLab | [3166143935](https://gitlab.com/xping-spike/history-ref/-/pipelines/3166143935) | spike bug: `write-tree` lazily fetched every blob of the tip (one request each, ~60 s); a failed lazy fetch left the commit empty and the script pushed `:xping-history`, a delete, which the protected branch refused twice. Fixed: trees from `mktree --missing` (as Spec 026), and an empty commit is never pushed. Discarded |
 | F4, blobless with `mktree --missing` | GitLab | [3166165822](https://gitlab.com/xping-spike/history-ref/-/pipelines/3166165822) | 19 of 20 landed, 1 ran out of tries |
 | Batch split, `blob:limit` | GitLab | [3166188971](https://gitlab.com/xping-spike/history-ref/-/pipelines/3166188971) | passed (after F4, so the runs part includes F4's small files) |
-| F1–F3, F5, M1–M5 (20 jobs, one at a time) | Azure DevOps | build 40 (PR 4, build validation) | TODO(spec): filled in when it finishes |
+| F1–F3, F5, M1–M5 (20 jobs, one at a time: one free parallel job) | Azure DevOps | [40](https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=40) (PR 4, build validation) | all 20 passed |
+| M4 alone | Azure DevOps | [41](https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=41) (branch `measure-alone`) | passed |
+| Batch split, `blob:limit` | Azure DevOps | [42](https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=42) | passed; `blob:limit` refused with HTTP 400 |
+| F4 (one job, 5 writer processes × 4, A2) | Azure DevOps | [43](https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=43) | 6 landed, 14 "refused": the spike script didn't know `TF401028` ("already updated by another client") is a lost race. Discarded |
+| F4 again, `TF401028` as a race | Azure DevOps | [44](https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=44) | 19 of 20 landed, 1 ran out of tries |
 
-## Lessons for Spec 026 (all already in Spec 026's design; the spike tripped on each)
+## Lessons for Spec 026 (all but `TF401028` already in Spec 026's design; the spike tripped on each)
 
 - `write-tree` on a partial clone fetches every missing blob, one request each: build trees with `mktree --missing`.
 - A batch fetch by object ID needs `-c fetch.negotiationAlgorithm=noop`; otherwise the client sends the tip as a "have" and the server leaves out every blob reachable from it, and the fetch fails with "did not send all necessary objects".
 - Never push an empty source: `:<ref>` is a delete. Only branch protection stopped it here.
+- Azure DevOps reports a lost push race as `[remote rejected] … (TF401028: …)`, not as a ref-lock reason git knows. Spec 026 §6.4 now lists it.
 - The append loop's fetch must be blobless: with the full depth-1 tip (120 MB) every try takes ~50 s and five writers rarely win.

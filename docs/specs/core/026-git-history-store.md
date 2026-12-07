@@ -201,7 +201,7 @@ The porcelain status of the ref decides:
 | Status | Meaning | Action |
 |---|---|---|
 | `*` or ` ` | Created or updated | Done |
-| `!` with `[rejected]` (`fetch first`, `non-fast-forward`), or `[remote rejected]` with a ref-update reason (`failed to update ref`, `cannot lock ref`, `incorrect old value`, `reference already exists`) | Another job pushed first, or won the server's ref lock, or created the branch meanwhile | Back off, then from §6.1 step 1 on the new tip |
+| `!` with `[rejected]` (`fetch first`, `non-fast-forward`), or `[remote rejected]` with a ref-update reason (`failed to update ref`, `cannot lock ref`, `incorrect old value`, `reference already exists`, and Azure DevOps' `TF401028` "has already been updated by another client", Spec 010 F4) | Another job pushed first, or won the server's ref lock, or created the branch meanwhile | Back off, then from §6.1 step 1 on the new tip |
 | `!` with any other `[remote rejected]` | A server rule refused it (protected branch, ruleset, hook, permissions) | `HistoryStoreFailure.RefProtected`, no retry. The message names the ref and points at the Spec 043 setup steps. |
 | No status, stderr matches an auth failure | The credential is wrong, expired or lacks rights | `AuthenticationFailed`, no retry |
 | No status otherwise | Network error, HTTP 5xx, timeout | Retried like a rejection; after the last try `Unreachable` or `Timeout` (the call's timeout fired) |
@@ -322,7 +322,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 
 ## 10. Performance
 
-- `check`'s read: one tip fetch, then two or three blob fetches (§5.3). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038). **Measured (Spec 010 §11.5): it misses.** Three fetches download 4.3 MB, with p95 7.3 s on GitHub and 5.5 s on GitLab‹az 026›. GitHub serves the pending run files at about 1 MB/s; GitLab costs about 0.8 s per request. FU-006-0001 (phase 3) works on both: fewer and smaller pending run files, and `state.json` with the shards in one request.
+- `check`'s read: one tip fetch, then two or three blob fetches (§5.3). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038). **Measured (Spec 010 §11.5): it misses.** Three fetches download 4.3 MB, with p95 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s when no outlier hits). GitHub serves the pending run files at about 1 MB/s; GitLab costs about 0.8 s per request. FU-006-0001 (phase 3) works on both: fewer and smaller pending run files, and `state.json` with the shards in one request.
 - `record`: one tip fetch, a few local plumbing calls, one push; more only on a race.
 - Every process starts from the temp repo, so nothing scales with the size of the customer's checkout.
 
@@ -364,7 +364,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `TheFirstAppendCreatesAnOrphanWithMeta` / `TwoFirstAppendsBothLand`
   - `ConcurrentAppendsAllLand` (eight stores, each its own temp repo and git processes, appending different files at once; all land in one linear history)
   - `AnAppendAfterAnotherPushRebuildsOnTheNewTip` / `AnAppendOfAPathAddedMeanwhileIsAlreadyExists`
-  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
+  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `AnAzureDevOpsRefRaceIsRetried` (`[remote rejected] … (TF401028: …)` → rebuild on the new tip, not `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
   - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (the remote's deny settings never fire) / `AppendNeverChangesAnExistingFile`
   - `ABranchWithoutMetaIsNeverWritten` (`NotHistory`)
   - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDeletingAMissingRunCommits`

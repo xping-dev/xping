@@ -149,7 +149,7 @@ push() { # [--force] refspec → 0 ok, 1 rejected-by-race, 2 refused
     return 0
   fi
   cat "$work/push.out" >>"$work/push.err"
-  if grep -qE 'fetch first|non-fast-forward|incorrect old value|cannot lock ref|failed to update ref|reference already exists' "$work/push.err"; then
+  if grep -qE 'fetch first|non-fast-forward|incorrect old value|cannot lock ref|failed to update ref|reference already exists|TF401028' "$work/push.err"; then
     return 1
   fi
   return 2

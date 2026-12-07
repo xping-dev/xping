@@ -136,6 +136,7 @@ What the task never does: run anything from the archive before step 8, read the 
   - job: test
     steps:
       - checkout: self
+        fetchDepth: 1
       - task: UseDotNet@2
         inputs:
           useGlobalJson: true

@@ -1,6 +1,6 @@
 ---
 spec: "010"
-status: in-progress
+status: done
 depends_on: []
 ---
 
@@ -238,18 +238,18 @@ F1–F5 (phase 2, 2026-12-07, against the generated year of §9.1: `spikes/010-h
 
 | Check | GitHub | GitLab | Azure DevOps |
 |---|---|---|---|
-| F1 `--depth=1` fetch of the ref | works (20/20) | works (20/20) | ‹az F1› |
-| F2 blobless depth-1 fetch | honoured: 0 blobs, 0.11 MB (trees only) | honoured: 0 blobs, 0.11 MB | ‹az F2› |
-| F3 batch of named blobs, one `fetch --stdin` with the noop negotiation (Spec 026 §5.3) | works: 80 blobs, 4.1 MB, one request, p50 6.0 s | works: one request, p50 1.2 s | ‹az F3› |
-| F3 lazy fetch through `cat-file --batch` | one request per blob: 21 blobs in 4.0–5.7 s | one per blob: 21 in 17.4 s | ‹az F3 lazy› |
-| F4 five writers × four appends (the spike's loop: at most 5 tries, back-off 1–4 s without jitter) | 18 of 20 landed (15 at the first try, one at the fifth), 2 ran out of tries; no rate limit | 19 of 20 (11 at the first try, one at the fifth), 1 ran out; no rate limit | ‹az F4› |
-| F5 the CI's own checkout, default | `actions/checkout` depth 1: no history | runner fetch at the project's default depth 20: only the MR ref, no history | ‹az F5 default› |
-| F5 full checkout | `fetch-depth: 0` fetches every branch: **the whole history (1 002 MB)** | `GIT_DEPTH: 0` fetches every branch: **the whole history (1 002 MB, ~100 s)** | ‹az F5 full› |
+| F1 `--depth=1` fetch of the ref | works (20/20) | works (20/20) | works (20/20) |
+| F2 blobless depth-1 fetch | honoured: 0 blobs, 0.11 MB (trees only) | honoured: 0 blobs, 0.11 MB | honoured: 0 blobs, 0.11 MB |
+| F3 batch of named blobs, one `fetch --stdin` with the noop negotiation (Spec 026 §5.3) | works: 80 blobs, 4.1 MB, one request, p50 6.0 s | works: one request, p50 0.7 s |
+| F3 lazy fetch through `cat-file --batch` | one request per blob: 21 blobs in 4.0–5.7 s | one per blob: 21 in 17.4 s | one per blob: 21 in 3.3 s |
+| F4 five writers × four appends (the spike's loop: at most 5 tries, back-off 1–4 s without jitter) | 18 of 20 landed (15 at the first try, one at the fifth), 2 ran out of tries; no rate limit | 19 of 20 (11 at the first try, one at the fifth), 1 ran out; no rate limit | 19 of 20 (16 at the first try, one at the fifth), 1 ran out. The five writers ran in one job (one parallel job on the free tier). A lost race is `[remote rejected] … (TF401028: The reference … has already been updated by another client …)`, which Spec 026 §6.4 didn't list as a race: the first run counted it as refused and is discarded |
+| F5 the CI's own checkout, default | `actions/checkout` depth 1: no history | runner fetch at the project's default depth 20: only the MR ref, no history | `checkout: self` with no `fetchDepth`, on a pipeline created through the REST API: a full fetch of every branch, **the whole history (1 003.7 MB)**. The UI's depth-1 default for new pipelines doesn't apply |
+| F5 full checkout | `fetch-depth: 0` fetches every branch: **the whole history (1 002 MB)** | `GIT_DEPTH: 0` fetches every branch: **the whole history (1 002 MB, ~100 s)** | `fetchDepth: 0`: the same, 1 003.7 MB |
 
 - **Batch method (Spec 026 §5.3) confirmed** on every provider: blobless depth-1 fetch, the tree listed locally, then one `git -c fetch.negotiationAlgorithm=noop fetch --filter=blob:none --stdin` of the blob IDs. Without the noop negotiation the client sends the tip as a "have" and the server leaves out every blob reachable from it. Lazy fetch costs one request per blob and is slower everywhere.
 - **Writes on a blobless fetch** need trees from `mktree --missing` (Spec 026 §6.1): `write-tree` fetches every missing blob of the parent tree, one request each (seen: ~60 s per append, and a failed lazy fetch that left the commit empty). F4 used Spec 026's read; with the full 120 MB tip each try took ~50 s and five writers rarely won.
 - **F4: 5 tries are too few** for five concurrent writers without jitter (1 or 2 of 20 lost on each provider; the slowest landed append took 31 s). Spec 026 §6.4 already allows 10 tries with exponential back-off and jitter; kept.
-- **F5: a full-depth CI checkout downloads the history branch** on GitHub and GitLab, ‹az F5 note›. Spec 043's templates use depth 1 (GitHub, Azure DevOps) and the project default (GitLab), which don't. Spec 043's docs warn that a team's own `fetch-depth: 0` or `GIT_DEPTH: 0` job adds the whole history to every run.
+- **F5: a full-depth CI checkout downloads the history branch** on GitHub and GitLab; on Azure DevOps even the default `checkout: self` does when the pipeline was created through the API, as `init` creates it. Spec 043's templates now set depth 1 on GitHub and Azure DevOps (`fetchDepth: 1`, explicit) and keep the project default on GitLab, which don't download it. Spec 043's docs warn that a team's own `fetch-depth: 0` or `GIT_DEPTH: 0` job adds the whole history to every run.
 - **Git floor (F6):** runners have 2.56.1 (GitHub, Azure DevOps) and the job image's git on GitLab (2.47.3 on `debian:trixie-slim`). Every method above works on 2.47; Spec 026's floor of 2.30 stays (`fetch --stdin` needs 2.29, negative refspecs 2.29).
 
 ### 11.5 Size
@@ -260,26 +260,26 @@ Each measure from 20 jobs (§11.4; M4 also 20 times in a row in one job, "alone"
 
 | ID | Measure | GitHub | GitLab | Azure DevOps |
 |---|---|---|---|---|
-| M1 | Full clone with the history branch | 1 002.3 MB, 40 / 65 s | 1 002.3 MB, 98 / 105 s | ‹az M1› |
-| M1 | Without it (`--single-branch` of `main`) | 0.02 MB, 0.4 / 0.5 s | 0.02 MB, 1.1 / 1.2 s | ‹az M1 base› |
-| M2 | `git clone -c remote.origin.fetch=^refs/heads/xping-history` | **ignored**: 1 002.3 MB, history branch present, and a later `fetch` keeps it | **ignored**, the same | ‹az M2 clone› |
-| M2 | `git init`, `remote add`, `config --add remote.origin.fetch ^refs/heads/xping-history`, `fetch`, `checkout` | 0.02 MB, 0.35 / 0.42 s, no history branch, default refspec applies | 0.02 MB, 1.2 / 1.4 s, the same | ‹az M2 init› |
-| M2 | In an existing clone: add the refspec, `fetch --prune` | the remote-tracking ref stays | stays | ‹az M2 existing› |
-| M2 | then `update-ref -d refs/remotes/origin/xping-history`, `reflog expire --expire=now --all`, `gc --prune=now` | `.git` 982 MB → 0.2 MB | the same | ‹az M2 drop› |
-| M3 | `--depth=1` fetch | 121.0 MB (shards and `state.json` 8.9 MB, run files 112.1 MB), **135 / 143 s** | 121.7 MB, 9.9 / 48 s | ‹az M3› |
-| M4 | `check`'s read: blobless depth-1, tree, `state.json`, one batch (20 shards, 60 run files) | 4.3 MB, **6.7 / 7.3 s**; alone 7.0 / 7.2 s | 4.3 MB, **3.4 / 5.5 s**; alone 3.3 / 5.8 s | ‹az M4› |
-| M4 | … its steps, p50: blobless / `state.json` / batch | 0.4 / 0.3 / 6.0 s | 1.2 / 0.8 / 1.2 s | ‹az M4 steps› |
-| M5 | Full fetch of the ref (`history verify`) | 1 002.3 MB, 44 / 49 s | 1 002.3 MB, 98 / 106 s | ‹az M5› |
+| M1 | Full clone with the history branch | 1 002.3 MB, 40 / 65 s | 1 002.3 MB, 98 / 105 s | 1 003.7 MB, 83 / 103 s |
+| M1 | Without it (`--single-branch` of `main`) | 0.02 MB, 0.4 / 0.5 s | 0.02 MB, 1.1 / 1.2 s | 0.02 MB, 0.16 / 0.62 s |
+| M2 | `git clone -c remote.origin.fetch=^refs/heads/xping-history` | **ignored**: 1 002.3 MB, history branch present, and a later `fetch` keeps it | **ignored**, the same | **ignored**, the same (1 003.7 MB) |
+| M2 | `git init`, `remote add`, `config --add remote.origin.fetch ^refs/heads/xping-history`, `fetch`, `checkout` | 0.02 MB, 0.35 / 0.42 s, no history branch, default refspec applies | 0.02 MB, 1.2 / 1.4 s, the same | 0.02 MB, 0.19 / 0.67 s, the same |
+| M2 | In an existing clone: add the refspec, `fetch --prune` | the remote-tracking ref stays | stays | stays |
+| M2 | then `update-ref -d refs/remotes/origin/xping-history`, `reflog expire --expire=now --all`, `gc --prune=now` | `.git` 982 MB → 0.2 MB | the same | `.git` 983 MB → 0.2 MB |
+| M3 | `--depth=1` fetch | 121.0 MB (shards and `state.json` 8.9 MB, run files 112.1 MB), **135 / 143 s** | 121.7 MB, 9.9 / 48 s | 123.0 MB (9.6 MB and 113.3 MB), 11.8 / 16.9 s |
+| M4 | `check`'s read: blobless depth-1, tree, `state.json`, one batch (20 shards, 60 run files) | 4.3 MB, **6.7 / 7.3 s**; alone 7.0 / 7.2 s | 4.3 MB, **3.4 / 5.5 s**; alone 3.3 / 5.8 s | 4.4 MB, **1.3 / 5.6 s** (4 of 20 above 3 s: 4.5–5.7 s); alone **1.0 / 1.1 s** |
+| M4 | … its steps, p50: blobless / `state.json` / batch | 0.4 / 0.3 / 6.0 s | 1.2 / 0.8 / 1.2 s | 0.26 / 0.19 / 0.69 s |
+| M5 | Full fetch of the ref (`history verify`) | 1 002.3 MB, 44 / 49 s | 1 002.3 MB, 98 / 106 s | 1 003.7 MB, 85 / 106 s |
 
-Where M4's time goes (five runs each, from a fresh blobless clone): GitHub sends 20 shards (0.68 MB) in 1.2 s and 60 run files (3.4 MB) in 5.9 s, and a one-request `--filter=blob:limit=300k` fetch of every shard (8.9 MB) in 7.3 s. It serves these packs at about 1 MB/s (M3 too), while a full clone reuses its stored pack. GitLab takes about 0.8 s per request whatever the size (`state.json`, 63 KB: 0.8 s); its floor for three requests is ~2.9 s. ‹az M4 cause›
+Where M4's time goes (five runs each, from a fresh blobless clone): GitHub sends 20 shards (0.68 MB) in 1.2 s and 60 run files (3.4 MB) in 5.9 s, and a one-request `--filter=blob:limit=300k` fetch of every shard (8.9 MB) in 7.3 s. It serves these packs at about 1 MB/s (M3 too), while a full clone reuses its stored pack. GitLab takes about 0.8 s per request whatever the size (`state.json`, 63 KB: 0.8 s); its floor for three requests is ~2.9 s. Azure DevOps is fast (20 shards 0.2 s, 60 run files 0.5 s) but four of the 20 jobs took 4.5–5.7 s; its jobs ran one at a time, so this is the server, not other jobs. It refuses `--filter=blob:limit=…` with HTTP 400: only `blob:none` works there.
 
 **Pass bar (§9.3):**
 
 | | GitHub | GitLab | Azure DevOps |
 |---|---|---|---|
-| S1 M4 p95 ≤ 3 s and ≤ 20 MB | **fails**: 7.3 s (4.3 MB) | **fails**: 5.5 s, alone 5.8 s (4.3 MB) | ‹az S1› |
-| S2 growth ≤ 1 GB | **at the bar**: 1 002 MB (0.93 GiB) | at the bar, the same | ‹az S2› |
-| S3 negative refspec adds < 1 MB | passes with `init` + `fetch` (+1.3 KB); fails with `clone -c` | the same (+1.8 KB) | ‹az S3› |
+| S1 M4 p95 ≤ 3 s and ≤ 20 MB | **fails**: 7.3 s (4.3 MB) | **fails**: 5.5 s, alone 5.8 s (4.3 MB) | **fails** in the 20-job run: 5.6 s (four slow outliers); passes alone: 1.1 s |
+| S2 growth ≤ 1 GB | **at the bar**: 1 002 MB (0.93 GiB) | at the bar, the same | at the bar: 1 003.7 MB |
+| S3 negative refspec adds < 1 MB | passes with `init` + `fetch` (+1.3 KB); fails with `clone -c` | the same (+1.8 KB) | the same (+2.9 KB) |
 
 **Decision (the maintainer's, 2026-12-07): record, and hand the fix to FU-006-0001.**
 
@@ -305,7 +305,15 @@ Never needed: GitHub `contents: write` on any job (the job token is refused on t
 
 ### 11.7 Changes to other specs
 
-Phase 1 decides, phase 2 writes: Spec 008 §7 (GitHub: the app's ID and key in the environment, the job mints the token and hands it on as `XPING_HISTORY_TOKEN`; GitLab: the project access token in `XPING_HISTORY_TOKEN`; Azure DevOps: no stored secret, the token comes from the service connection; no deploy key anywhere, so no `XPING_HISTORY_SSH_KEY` and no SSH path), Spec 026 (Basic user per provider, Bearer for Entra tokens, `[skip ci]`, read from the target), Spec 043 (setup steps above, the GitLab Free warning, the Azure post-run step, the T8 warnings, self-managed GitLab untested), Spec 049 (T9: the job token can't post MR notes).
+Written in the same PR as this record:
+
+- **Spec 006** §12 and §16: the repacked year is 1 002 MB (FU-006-0001's first step); partial clone on every provider, so no per-provider retention; `check`'s read misses its 3 s share on latency, and FU-006-0001's scope.
+- **Spec 008** §7: GitHub: the app's ID and key in the environment, the job mints the token and hands it on as `XPING_HISTORY_TOKEN`; GitLab: the project access token in `XPING_HISTORY_TOKEN`; Azure DevOps: no stored secret, the token comes from the service connection; no deploy key anywhere, so no `XPING_HISTORY_SSH_KEY` and no SSH path.
+- **Spec 026**: §6.4 treats Azure DevOps' `TF401028` as a lost race (F4), with a test; §10 and the risks carry the measured read time and FU-006-0001's scope; phase 3's line. Basic user per provider, Bearer for Entra tokens, `[skip ci]`, read from the target are as Spec 026 already says.
+- **Spec 043**: setup steps above, the GitLab Free warning, the Azure post-run step, the T8 warnings, self-managed GitLab untested; `fetchDepth: 1` explicit on Azure DevOps (F5); no `retainDays` line; the developer-clone hint in its `init` form (S3); the full-checkout warning.
+- **Spec 049**: T9, the job token can't post MR notes; self-managed GitLab untested.
+- **Spec 058**: no writer token in a variable; the example checkout sets `fetchDepth: 1`.
+- **Work breakdown**: Spec 010's scope (self-managed GitLab, the generator), the choice per provider, the size result; Spec 026's phase 3 line.
 
 ## 12. Decisions
 
@@ -319,7 +327,7 @@ Phase 1 decides, phase 2 writes: Spec 008 §7 (GitHub: the app's ID and key in t
 | Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`, project and repo percent-encoded), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
-| Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). Result: S1 fails on latency (GitHub, GitLab‹az S1 row›), S2 lands on the bar, S3 passes with the `init` form (§11.5). The maintainer chose to record it and hand the fix to FU-006-0001 (Spec 026 phase 3), keeping Spec 038's and Spec 006's budgets. |
+| Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). Result: S1 fails on latency (GitHub, GitLab, and Azure DevOps at p95), S2 lands on the bar, S3 passes with the `init` form (§11.5). The maintainer chose to record it and hand the fix to FU-006-0001 (Spec 026 phase 3), keeping Spec 038's and Spec 006's budgets. |
 | Time box order | Trust (§6) first, then triggers and the read path (§7, §8), then size (§9). If time runs out, the size items in §11 are marked `TODO(spec)`, with Spec 006 phase 4's local numbers if it has run and Spec 006 §12's estimate if not, and Spec 026 keeps the provisional read path until they are measured. |
 
 ## 13. Risks
