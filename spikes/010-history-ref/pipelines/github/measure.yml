@@ -4,11 +4,12 @@
 name: measure
 on:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   measure:
-    if: github.head_ref == 'measure'
+    if: github.event_name == 'pull_request' && github.head_ref == 'measure'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -40,3 +41,20 @@ jobs:
           M_JOB: ${{ matrix.variant }}-${{ matrix.n }}
           M_EXTRA: ${{ matrix.n == 1 && '1' || '0' }}
         run: bash scripts/measure.sh all
+  # check's read sequence alone, 20 times in a row (M4 alone). Started by hand on `measure`.
+  measure-alone:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ github.token }}
+          M_JOB: alone
+          M_REPEAT: 20
+        run: bash scripts/measure.sh m4

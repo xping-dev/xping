@@ -5,7 +5,8 @@
 # Spec 010 spike, phase 2: one iteration of the read-path and size measures
 # (§8 F1-F3, §9.2 M1-M5) against the generated history. Throwaway; not shipped.
 #
-# Usage: measure.sh <all|checkout> [checkout-dir]
+# Usage: measure.sh <all|checkout|m4> [checkout-dir]
+#   m4: only check's read sequence, M_REPEAT times in a row (no other load in the job)
 #
 # Environment (the secret only ever arrives through the environment):
 #   HR_URL, HR_REF, HR_AUTH, HR_USER, HR_SECRET   as hr.sh
@@ -221,7 +222,7 @@ m4() {
   local blobs trees
   blobs=$(git -C "$g" cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^blob$')
   trees=$(git -C "$g" cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^tree$')
-  emit F2 blobless "ok=true" "blobs=$blobs" "trees=$trees" "bytes=$b1" "ms=$ms1"
+  emit F2 "blobless${M4_TAG:-}" "ok=true" "blobs=$blobs" "trees=$trees" "bytes=$b1" "ms=$ms1"
 
   t=$(now_ms)
   git -C "$g" ls-tree -r refs/xping/tip >"$work/tree"
@@ -266,9 +267,9 @@ PY
     git -C "$g" cat-file -e "$o" 2>/dev/null || missing=$((missing + 1))
   done
   [ "$missing" = 0 ] || ok=false
-  emit F1 depth1 "ok=$(has_ref "$g" refs/xping/tip)"
-  emit F3 batch "ok=$ok" "objects=$(( $(wc -l <"$work/want") - 1 ))" "missing=$missing" "fetches=1" "ms=$ms4" "bytes=$b4"
-  emit M4 sequence "ok=$ok" "ms=$total" "bytes=$(pack_bytes "$g")" "fetches=3" \
+  emit F1 "depth1${M4_TAG:-}" "ok=$(has_ref "$g" refs/xping/tip)"
+  emit F3 "batch${M4_TAG:-}" "ok=$ok" "objects=$(( $(wc -l <"$work/want") - 1 ))" "missing=$missing" "fetches=1" "ms=$ms4" "bytes=$b4"
+  emit M4 "sequence${M4_TAG:-}" "ok=$ok" "ms=$total" "bytes=$(pack_bytes "$g")" "fetches=3" \
     "bloblessMs=$ms1" "bloblessBytes=$b1" "treeMs=$ms2" "stateMs=$ms3" "stateBytes=$b3" \
     "batchMs=$ms4" "batchBytes=$b4" "plan=${summary#\# }" "error=$(err "$work/e")"
 
@@ -305,6 +306,11 @@ case "${1:-all}" in
     : "${HR_URL:?HR_URL must be set}"
     emit F6 git "version=$(git --version | sed 's/^git version //')"
     m4; m3; m5; m1
+    ;;
+  m4)
+    : "${HR_URL:?HR_URL must be set}"
+    base=$M_JOB
+    for i in $(seq 1 "${M_REPEAT:-1}"); do M_JOB="$base-$i" M4_TAG=-alone m4; done
     ;;
   *) echo "unknown action $1" >&2; exit 64 ;;
 esac
