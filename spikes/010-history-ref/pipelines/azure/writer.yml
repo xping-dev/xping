@@ -7,7 +7,7 @@ parameters:
     values: [a1, a2]
     default: a1
   - name: action
-    values: [append, force, delete, read, selfgrant]
+    values: [append, force, delete, read, selfgrant, f4]
     default: append
   - name: check
     default: T1
@@ -34,6 +34,8 @@ jobs:
               HR_ACTION: ${{ parameters.action }}
               HR_CHECK: ${{ parameters.check }}
               HR_MESSAGE: ${{ parameters.message }}
+              F4_PROCS: 5
+              F4_TAG: $(Build.BuildId)
               XPING_HISTORY_TOKEN: $(XPING_HISTORY_TOKEN)
       - ${{ if eq(parameters.candidate, 'a2') }}:
           - task: AzureCLI@2
@@ -48,3 +50,5 @@ jobs:
               HR_ACTION: ${{ parameters.action }}
               HR_CHECK: ${{ parameters.check }}
               HR_MESSAGE: ${{ parameters.message }}
+              F4_PROCS: 5
+              F4_TAG: $(Build.BuildId)

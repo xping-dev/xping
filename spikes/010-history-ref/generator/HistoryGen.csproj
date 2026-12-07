@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Spec 010's history generator. Not in Xping.slnx: dotnet build, test and format and ci.yml never
+    see it. It runs Spec 006 phase 4's size generator (the real writers and fold) and keeps the bare
+    repository it builds, which the spike pushes to each provider. The generator's files are compiled
+    from tests/ as links, unchanged.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Xping.History shows its internals to this name only; the linked generator needs them. -->
+    <AssemblyName>Xping.History.Tests</AssemblyName>
+    <RootNamespace>Xping.Spikes.HistoryRef</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- CA1303: a console harness prints fixed English text; there is nothing to localize.
+         The linked test files follow the test projects' rules (Directory.Build.props, tests/). -->
+    <NoWarn>$(NoWarn);CA1303;CA1515;CA1707;CA2007;CA1859</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Xping.History\Xping.History.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\tests\Xping.History.Tests\Size\GitCli.cs" Link="Linked\GitCli.cs" />
+    <Compile Include="..\..\..\tests\Xping.History.Tests\Size\HistorySizeGenerator.cs" Link="Linked\HistorySizeGenerator.cs" />
+    <Compile Include="..\..\..\tests\Xping.History.Tests\Size\HistorySizeScenario.cs" Link="Linked\HistorySizeScenario.cs" />
+    <Compile Include="..\..\..\tests\Xping.History.Tests\Size\TestPopulation.cs" Link="Linked\TestPopulation.cs" />
+    <Compile Include="..\..\..\tests\Xping.History.Tests\HistoryModels.cs" Link="Linked\HistoryModels.cs" />
+    <Compile Include="..\..\..\tests\Xping.History.Tests\Fold\Seeded.cs" Link="Linked\Seeded.cs" />
+    <Compile Include="..\..\..\tests\Shared\RepositoryPaths.cs" Link="Linked\RepositoryPaths.cs" />
+  </ItemGroup>
+
+</Project>

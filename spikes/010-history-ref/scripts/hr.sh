@@ -5,7 +5,7 @@
 # Spec 010 spike: read and write the history ref with plain git, the way
 # Spec 026 will. Throwaway; not shipped.
 #
-# Usage: hr.sh <append|force|delete|read|version> [name]
+# Usage: hr.sh <append|force|delete|read|version|f4> [name]
 #
 # Environment (the secret only ever arrives through the environment):
 #   HR_URL        history remote (https://… or git@…:…)
@@ -18,6 +18,9 @@
 #   HR_MESSAGE    commit message                    (default "xping record: spike [skip ci]")
 #   HR_PUSH_OPTS  extra push options, e.g. "-o ci.skip"
 #   HR_FILTER     fetch filter for read, e.g. blob:none
+#   F4_PROCS      f4: writers in parallel in this job  (default 1)
+#   F4_COUNT      f4: appends per writer               (default 4)
+#   F4_TAG        f4: run-file name prefix, unique per job
 #
 # Prints one line per outcome: RESULT <check> <outcome> <detail>.
 # Never prints a credential: git is run without tracing, and the header
@@ -141,7 +144,7 @@ push() { # [--force] refspec → 0 ok, 1 rejected-by-race, 2 refused
   return 2
 }
 
-action=${1:?usage: hr.sh <append|force|delete|read|version> [name]}
+action=${1:?usage: hr.sh <append|force|delete|read|version|f4> [name]}
 name=${2:-$(date -u +%Y%m%dT%H%M%S)-$$}
 
 case "$action" in
@@ -197,6 +200,20 @@ case "$action" in
       0) result delete-accepted "" ;;
       *) result delete-refused "$(first_error "$work/push.err")" ;;
     esac
+    ;;
+
+  f4)
+    # F4: concurrent appends, each through the append loop above; one line per append, with its time.
+    for p in $(seq 1 "${F4_PROCS:-1}"); do
+      (
+        for i in $(seq 1 "${F4_COUNT:-4}"); do
+          s=$(date +%s%N)
+          line=$(HR_CHECK=F4 HR_RESULTS='' GITHUB_STEP_SUMMARY='' bash "$0" append "f4-${F4_TAG:-x}-$p-$i")
+          printf '%s ms=%d\n' "$line" $(( ($(date +%s%N) - s) / 1000000 ))
+        done
+      ) &
+    done
+    wait
     ;;
 
   *) echo "unknown action $action" >&2; exit 64 ;;
