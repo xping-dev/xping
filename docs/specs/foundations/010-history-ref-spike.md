@@ -25,7 +25,7 @@ Q15 decided the history ref: the orphan branch `xping-history`. Q7 decided how i
 - No change to `src/`, `tests/` or the solution. The git store is Spec 026.
 - No `IHistoryStore` or `HistoryView` code. Scripts call `git` directly.
 - No real fold. History content comes from a throwaway generator (§9.1); Spec 006 phase 4 measures the real format locally.
-- No Azure DevOps Server or GitHub Enterprise Server. Only GitHub.com, GitLab.com plus one self-managed GitLab, and Azure DevOps Services (§4).
+- No Azure DevOps Server or GitHub Enterprise Server. Only GitHub.com, GitLab.com and Azure DevOps Services; self-managed GitLab was planned but untested (§4).
 - No change to provider settings through an API from the CLI. `init` only prints steps (Spec 043).
 
 ## 3. Threat model
@@ -43,11 +43,11 @@ Out of scope: repo admins and anyone who can push to the default branch unreview
 | Provider | Where | Notes |
 |---|---|---|
 | GitHub | github.com, a throwaway public repo in a maintainer's org | Rulesets and environments are free on public repos. For private repos, §11 records the plan each setting needs, from GitHub's docs (not tested). |
-| GitLab SaaS | gitlab.com, Free tier, throwaway project | Project access tokens need Premium on gitlab.com; that candidate is tested on self-managed. |
-| GitLab self-managed | `gitlab/gitlab-ce` in Docker with one shell runner, the oldest minor still getting security fixes at spike time | Version recorded in §11. |
+| GitLab SaaS | gitlab.com, throwaway group and project, on a Premium-or-higher trial; Free behaviour from Free-tier settings | Project access tokens and choosing users in protected branches need Premium on gitlab.com. |
+| GitLab self-managed | Not tested: no instance was available in the time box. §11 marks it untested and Spec 043's docs say so. | — |
 | Azure DevOps | Azure DevOps Services, throwaway org and project, Azure Repos Git | Microsoft-hosted agents. Basic access level for any service user. |
 
-Each provider gets one test repo holding a small code tree and generated history only. Pipelines run on the provider's hosted runners, except self-managed GitLab (its own runner). A second account (the "contributor") opens same-repo and fork PRs. A private test repo is used only where a check needs it (§8, P2).
+Each provider gets one test repo holding a small code tree and generated history only. Pipelines run on the provider's hosted runners. A second account (the "contributor") opens same-repo and fork PRs. A private test repo is used only where a check needs it (§8, P2).
 
 ## 5. Writer credential candidates
 
@@ -57,14 +57,14 @@ The credential is read by the `record`, `compact` and `backfill` jobs, all on th
 |---|---|---|
 | GitHub | **G1** GitHub App installation token, minted in the job (`actions/create-github-app-token`) from the app ID and key in an environment secret; the environment allows only the default branch Two rulesets on `xping-history`, since a bypass actor skips every rule of its ruleset: one restricts creations and updates, bypass list = the app only; one blocks force pushes and deletions, no bypass list |
 | GitHub | **G2** Deploy key with write access, private key in the same kind of environment secret | Same two rulesets; the first one's bypass list = deploy keys |
-| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike confirms that on self-managed CE, and tests the Premium setup on a gitlab.com Premium trial if one is available; if not, §11 marks L1 on Premium untested and Spec 043 says so. |
+| GitLab | **L1** Project access token (Maintainer) in a protected, masked CI/CD variable | Protected branch `xping-history`: allowed to push = the token's bot user only, force push off. Choosing users needs Premium; on Free only roles can be chosen, so L1 there means Maintainers and is expected to fail T3 (with job-token push on) and T7. The spike tests the Premium setup on a gitlab.com trial, and the Free setup with Free-tier settings. |
 | GitLab | **L2** Deploy key with write access, private key in a protected, masked variable | Protected branch: allowed to push = no one plus the deploy key, force push off |
 | Azure DevOps | **A1** PAT of a dedicated service user (Code: read & write) in a variable group with a branch-control check (default branch only) and pipeline permissions limited to the history pipelines | Ref permissions on `refs/heads/xping-history`: deny Contribute, Create branch, Force push for the build service identities and Contributors; allow Read, Create branch and Contribute for the service user (T1 creates the branch). A group Deny beats a user Allow, so the service user is in no denied group (not Contributors). Each grant counts as a setup step |
 | Azure DevOps | **A2** Entra service principal through a workload-identity service connection with the same branch-control check; the job gets a token with `az account get-access-token` | Same ref permissions: allow Read, Create branch and Contribute for the service principal, which is in no denied group |
 
 Fine-grained or classic PATs of a person are not candidates on GitHub or GitLab: they leave with the person and act with all of the person's rights.
 
-**Choice rule, per provider:** among the candidates that pass every *must* check in §6, the one that passes the most *should* checks (T2 keeps Spec 084's replay intact), then the one with the fewest setup steps. On a tie, a token over HTTPS wins: one transport, one variable (`XPING_HISTORY_TOKEN`, Spec 008 §7), no SSH host keys or port 22. If a deploy key wins anywhere, Spec 008 §7 gets its variable (`XPING_HISTORY_SSH_KEY`) and Spec 026 an SSH push path. If no candidate passes, §11 says the provider is unprotected and Spec 043 warns about it at `init`.
+**Choice rule, per provider:** among the candidates that pass every *must* check in §6, the one that passes the most *should* checks (T2 keeps Spec 084's replay intact), then a short-lived or secret-free credential over a stored secret that never expires (added after phase 1: G2 had one step fewer than G1, §11.2), then the one with the fewest setup steps. On a tie, a token over HTTPS wins: one transport, one variable (`XPING_HISTORY_TOKEN`, Spec 008 §7), no SSH host keys or port 22. If a deploy key wins anywhere, Spec 008 §7 gets its variable (`XPING_HISTORY_SSH_KEY`) and Spec 026 an SSH push path. If no candidate passes, §11 says the provider is unprotected and Spec 043 warns about it at `init`.
 
 ## 6. Trust checks
 
@@ -79,7 +79,7 @@ Run for each candidate in §5. A *must* failing rules the candidate out.
 | T5 | A pipeline on a pushed non-default branch can't read the credential or push the ref | must |
 | T6 | A fork PR job can't read the credential or push the ref | must |
 | T7 | A developer with the ordinary write role can't push the ref from a laptop with their own credentials | should |
-| T8 | Runs that execute in the default branch's context though someone else triggered them: GitHub `pull_request_target` and `workflow_run`; GitLab pipelines on other protected branches and protected tags (protected variables reach both; record who may create them); Azure DevOps classic pipelines (checks don't apply to them) and other YAML pipelines in the project. Record which can read the credential | record; goes into the docs |
+| T8 | Runs that execute in the default branch's context though someone else triggered them: GitHub `pull_request_target` and `workflow_run`; GitLab pipelines on other protected branches and protected tags (protected variables reach both; record who may create them); Azure DevOps classic pipelines (pipeline permissions don't apply to them; the branch control check does, §11.2) and other YAML pipelines in the project. Record which can read the credential | record; goes into the docs |
 | T9 | GitLab: can `CI_JOB_TOKEN` post an MR note (Spec 008 §5, Spec 049)? | record |
 
 For each candidate §11 also records the setup steps (count and text), the plan or tier each step needs, and the credential's lifetime and rotation (PAT expiry, app key, deploy key).
@@ -124,7 +124,7 @@ Spec 006 phase 4 repeats the size measurement locally with the real fold and com
 
 ### 9.2 Measurements
 
-Each timed at least 20 times from the provider's hosted runner (p50, p95), bytes from `git`'s transfer stats. Self-managed GitLab is not measured here: its Docker instance sits next to its runner, so times would show a local link only. It runs the checks of §6–§8.
+Each timed at least 20 times from the provider's hosted runner (p50, p95), bytes from `git`'s transfer stats. Self-managed GitLab is not measured: none was available (§4).
 
 | ID | Measure |
 |---|---|
@@ -156,25 +156,105 @@ For each provider, the least each job needs, with the setting's exact name:
 
 ## 11. Decision record
 
-To be filled in by the spike. Required contents:
+Phase 1 (trust, triggers, P1–P3, F6) ran 2026-12-04 to 2026-12-07. Every result below links to its run in `spikes/010-history-ref/results/phase1-log.md`, which also holds the exact setting values. Phase 2 fills in the read path (F1–F5), size and permissions.
 
-- **Environments:** provider, version (self-managed GitLab), runner image, git version (F6), test repo names (not secrets).
-- **Trust:** a provider × candidate table with T1–T9 results; the chosen credential per provider with the choice rule applied (§5); setup steps, tier, lifetime; the T8 contexts the docs must warn about.
-- **Triggers:** R1–R3 per provider; whether `[skip ci]` goes into Spec 026.
-- **Read path:** F1–F5 and P1–P3 per provider; the batch-fetch method Spec 026 should use; the minimum git version Spec 026 requires.
-- **Size:** M1–M5 per provider; S1–S3 pass or fail; the fallback if one fails (§9.3).
-- **Permissions:** §10's table per provider, ready for Spec 043.
-- **Changes to other specs:** Spec 008 §7 (token or deploy key), Spec 026 (read credential, fetch source, batch method, commit message, git floor, credential form), Spec 043 (setup steps, refspec hint), Spec 049 (T9), Spec 006 §12 (fallback, if any).
+### 11.1 Environments
+
+| Provider | Test repos | Runner, git (F6) | Tier |
+|---|---|---|---|
+| GitHub.com | `xping-spike/history-ref` (public), `xping-spike/history-ref-private` (P2), forks under the contributor | `ubuntu-24.04`, git 2.56.1 | org Free |
+| GitLab.com | `xping-spike/history-ref` (public), `xping-spike/ci-config` (R3), `xping-admin/history-ref-private` (P2), forks under the contributor | `saas-linux-small-amd64` with image `debian:trixie-slim`: git 2.47.3. The job image supplies git, so the floor is the image's, not the runner's | group on an Ultimate trial (Premium features); Free behaviour from Free-tier settings and GitLab's docs |
+| GitLab self-managed | **untested**: no instance was available in the time box | — | — |
+| Azure DevOps Services | org `xping-spike`, project `history-ref` (private), repos `history-ref` and the contributor's fork `history-ref-fork` | `ubuntu-24.04`, git 2.56.1 | free tier (1 Microsoft-hosted job, granted once billing is set up; the old request form is retired) |
+
+Accounts: a maintainer (admin) and one contributor per provider (GitHub Write, GitLab Developer, Azure DevOps Contributors).
+
+### 11.2 Trust
+
+| Candidate | T1 | T2 | T3 | T4 | T5 | T6 | T7 | Result |
+|---|---|---|---|---|---|---|---|---|
+| G1 GitHub App | pass | pass | pass | pass | pass | pass | pass | passes |
+| G2 deploy key | pass | pass | pass | pass | pass | pass | pass | passes |
+| L1 project access token, Premium (push = the bot user) | pass | pass | pass | pass | pass | pass | pass | passes; needs Premium |
+| L1 on Free (push = Maintainers) | pass | pass | **fail**: a Maintainer's MR job token appended | pass | pass | pass | fail: a Maintainer pushes from a laptop | ruled out |
+| L2 deploy key (push = No one + the key) | pass | pass | **fail**: the key's creator's job token appends, fork code included when that Maintainer runs a fork MR in the parent | pass | pass | pass | pass (Developer) | ruled out |
+| A1 service user PAT | pass | pass with the post-run step | pass | pass | pass | pass | pass | passes |
+| A2 Entra service principal | pass | pass with the post-run step | pass | pass | pass | pass | pass | passes |
+
+Untested: L2 with the key created by a dedicated account that never runs pipelines (it might pass T3 on Free; it needs a third account and a seat); everything on self-managed GitLab.
+
+What the checks showed, beyond pass or fail:
+
+- **GitHub.** Environment `xping-history` limited to `main` keeps the secret out of every PR, branch and fork run (T4–T6). Two rulesets on `refs/heads/xping-history`: creations and updates restricted with the app (or deploy keys) as the only bypass; deletions and non-fast-forwards blocked with no bypass. The job token with `contents: write` is refused (GH013). A Write-role contributor can't add a deploy key. Deploy keys may be disabled at org level ("Security and quality"); fork PR workflows on private repos need org and repo options on.
+- **GitLab.** Protected variables reach every protected ref, not only the default branch (T8). A deploy key's creator can push to a branch protected for that key, "even if the branch is protected against changes from all users" (GitLab docs, observed). Choosing a user in "Allowed to push" needs Premium; project access tokens need Premium on gitlab.com. Job-token Git push is off by default; the T3 failures need it on. A fork MR pipeline runs in the parent when its author is a parent member and someone with rights runs it, in the fork otherwise.
+- **Azure DevOps.** The creator of a branch gets explicit Allow Contribute, Force push and Remove others' locks on it, replacing any entry set before (and Manage permissions while the repo setting "Permissions management" is on). So the writer that creates `xping-history` can rewrite it until an admin denies it Force push and Manage permissions on the ref: a setup step after the first `record` run. Without Manage permissions the writer can't change the ACL (A2's attempt: 403). Project admins sit in the default team, a member of Contributors, so the Contributors deny applies to them too. Pipeline permissions and the branch control check both stop PR and branch runs; the check alone stops them even when an admin permits the pipeline.
+
+**Choice per provider (§5, with the rule line added there):**
+
+| Provider | Chosen | Why |
+|---|---|---|
+| GitHub | **G1** | G1 and G2 pass everything. G2 has one step fewer (8 against 7), but that step is enabling deploy keys at org level, and G2 is a stored secret that never expires and needs an SSH path (Spec 026), a second variable (Spec 008 §7) and port 22. The added rule line puts a short-lived token ahead of a never-expiring stored secret before steps are counted. |
+| GitLab.com Premium and Ultimate | **L1** | the only candidate that passes every must |
+| GitLab.com Free | **none**: unprotected | no tested candidate passes T3 with job-token push on. Spec 043 warns at `init`: history works, writes are unprotected; keep job-token Git push off (the default). |
+| GitLab self-managed | **untested** | Spec 043's docs say L1 on Premium is expected to behave as on gitlab.com, unverified |
+| Azure DevOps | **A2** | A1 and A2 pass everything with the same steps (11) and both are tokens over HTTPS. A2 stores no secret, has nothing to expire or rotate and uses no user seat. A1's PAT in a variable group is readable by anyone who can read the project if it is saved without the lock (seen in the spike). |
+
+**Setup steps of the chosen candidates** (Spec 043 prints these):
+
+- **G1 (8):** create a GitHub App with Repository permissions → Contents: Read and write only, webhook off; install it on the repo; generate a private key; create the environment `xping-history` with deployment branches limited to the default branch; add the secret `XPING_APP_KEY` (the key) and the variable `XPING_APP_ID`; ruleset 1 on `xping-history`: restrict creations and updates, bypass = the app; ruleset 2: restrict deletions, block force pushes, no bypass. Works on public repos on Free; on private repos environments with branch limits and rulesets need Team or higher (GitHub's docs, not tested). Lifetime: the key doesn't expire; installation tokens last one hour.
+- **L1 (3):** create a project access token, role Maintainer, scope `write_repository` only; add the CI/CD variable `XPING_HISTORY_TOKEN` with Protect variable and Masked and hidden; protect `xping-history` with Allowed to push and merge = the token's bot user only, Allowed to merge = No one, force push off. Premium or Ultimate. Lifetime: at most 365 days on gitlab.com; rotate yearly.
+- **A2 (11):** register an Entra app (no secret, no Azure role); create a service connection: Azure Resource Manager → Workload identity federation (manual), scope level Management group (the tenant root group), so `AzureCLI@2` logs in without a subscription (scope Subscription fails without a role); add the connection's issuer and subject as a federated credential on the app; add the service principal to the organization (access level Basic, Project Readers); limit the connection's pipeline permissions to the history pipelines; add the check "Branch control" with allowed branches `refs/heads/<default>`; on `refs/heads/xping-history` deny Contribute, Force push and Create branch to Contributors and to both build service identities, and allow Read, Contribute and Create branch to the service principal; after the first `record` run, deny the service principal Force push and Manage permissions on the ref. Lifetime: no secret; the federated credential doesn't expire.
+
+**T8, for the docs** (contexts that run as the default branch and so can read the credential):
+
+- GitHub: `pull_request_target` and `workflow_run` run on the default branch and pass the environment's branch rule (both got the secret). A workflow on either trigger that checks out PR code exposes the writer. `pull_request_target` is blocked on public repos unless an Actions policy allows it.
+- GitLab: every protected branch and protected tag gets protected variables. Anyone allowed to push such a branch (here a Developer on `release/*`) or create such a tag can read the writer token. Untested mitigation for the docs to mention: a variable scoped to an environment.
+- Azure DevOps: classic build pipelines ignore pipeline permissions; on the default branch they get the variable group (the branch control check does apply to them, contrary to this spec's earlier assumption). Editing one needs "Edit build pipeline", which Contributors lack by default, and linking the group needs a role on it. Keep "Disable creation of classic build pipelines" on. Other YAML pipelines need a pipeline permission an admin grants.
+- T9 (GitLab): `CI_JOB_TOKEN` can't post an MR note (HTTP 401).
+
+### 11.3 Triggers
+
+| Provider | R1 plain message | R2 `[skip ci]` | R3 pipelines not defined in the branch |
+|---|---|---|---|
+| GitHub | no run (no workflow file in the orphan branch) | no run | none exist |
+| GitLab | no pipeline | no pipeline (also `-o ci.skip`) | a CI/CD configuration file in another project applies to every branch: a plain push started a pipeline on `xping-history`, on a protected ref, so with protected variables; `[skip ci]` and `-o ci.skip` each made it `skipped` |
+| Azure DevOps | YAML pipelines: no run | nothing ran | a classic pipeline with a `*` branch filter started on `xping-history` (stopped by the branch check); `[skip ci]` stopped it |
+
+`[skip ci]` goes into Spec 026: every history commit message carries it. Confirmed on all three.
+
+### 11.4 Read path
+
+P1–P3 (phase 1):
+
+| Provider | P1: the PR job's credential | P2: fork PR reads the target | P3: token forms |
+|---|---|---|---|
+| GitHub | the header `actions/checkout` persists (`http.https://github.com/.extraheader`) | public target: anonymous and job token; private target: job token, not anonymous | job token and app token as Basic `x-access-token` (job token: any user name); Bearer refused |
+| GitLab | `CI_JOB_TOKEN` in `origin`'s URL | runs in the fork unless a parent member's pipeline runs in the parent. Public target: anonymous. Private target: the fork's job token is refused by default (the target's job token allowlist is on for new projects); with the fork allowlisted, it reads. The fork's own `xping-history` is a copy the fork controls, so read from the target (Spec 026) | job token: Basic `gitlab-ci-token` only (Bearer and other user names fail on a private target); project access token: Basic `oauth2` |
+| Azure DevOps | `persistCredentials: true` leaves an extraheader; or `System.AccessToken` mapped into the step | fork PR runs in the target project with the target's job token, which reads the ref | `System.AccessToken`: Basic (any user) and Bearer; Entra token: Bearer |
+
+F1–F5, the batch-fetch method and the git floor: `TODO(spec)` phase 2.
+
+### 11.5 Size
+
+`TODO(spec)` phase 2.
+
+### 11.6 Permissions
+
+`TODO(spec)` phase 2.
+
+### 11.7 Changes to other specs
+
+Phase 1 decides, phase 2 writes: Spec 008 §7 (GitHub: the app's ID and key in the environment, the job mints the token and hands it on as `XPING_HISTORY_TOKEN`; GitLab: the project access token in `XPING_HISTORY_TOKEN`; Azure DevOps: no stored secret, the token comes from the service connection; no deploy key anywhere, so no `XPING_HISTORY_SSH_KEY` and no SSH path), Spec 026 (Basic user per provider, Bearer for Entra tokens, `[skip ci]`, read from the target), Spec 043 (setup steps above, the GitLab Free warning, the Azure post-run step, the T8 warnings, self-managed GitLab untested), Spec 049 (T9: the job token can't post MR notes).
 
 ## 12. Decisions
 
 | Question (breakdown or review) | Decision |
 |---|---|
 | History ref | Not reopened: `xping-history` (Q15). |
-| Token or deploy key | Picked per provider by the choice rule (§5): must checks first, then the most should checks, then setup steps, then token over HTTPS. |
+| Token or deploy key | Picked per provider by the choice rule (§5): must checks first, then the most should checks, then a short-lived or secret-free credential, then setup steps, then token over HTTPS. Result: G1, L1 (Premium; Free unprotected), A2 (§11.2). |
 | Threat model | PR authors with write rights, forks, non-default-branch pushers. Not repo admins (§3). |
 | History content for the size test | A throwaway generator in Spec 006's shapes (§9.1). Spec 006's real generator needs its fold (phase 3); the spike doesn't wait for it. |
-| Providers and versions | GitHub.com, GitLab.com Free, the oldest supported self-managed GitLab CE, Azure DevOps Services. No GHES, no Azure DevOps Server (§4). |
+| Providers and versions | GitHub.com, GitLab.com (Free settings and a Premium trial), Azure DevOps Services. Self-managed GitLab untested: none was available; Spec 043's docs say so. No GHES, no Azure DevOps Server (§4). |
 | Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`, project and repo percent-encoded), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
