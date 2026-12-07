@@ -124,20 +124,21 @@ fetch_tip() {
 }
 
 commit_on() { # parent-or-empty path content → commit id
-  local parent=$1 path=$2 content=$3 blob tree
-  export GIT_INDEX_FILE="$work/index"
-  rm -f "$GIT_INDEX_FILE"
-  if [ -n "$parent" ]; then
-    git read-tree "$parent"
-  else
-    blob=$(printf '{"schemaVersion":"1.0","kind":"meta"}\n' | git hash-object -w --stdin)
-    git update-index --add --cacheinfo "100644,$blob,meta.json"
-  fi
+  # Trees from mktree --missing, as Spec 026 builds them: on a blobless fetch the parent's
+  # blobs are absent, and write-tree would fetch every one of them lazily, one request each.
+  # Only two levels are needed: <dir>/<file> under the root.
+  local parent=$1 content=$3 dir=${2%%/*} file=${2#*/} blob sub root
   blob=$(printf '%s\n' "$content" | git hash-object -w --stdin)
-  git update-index --add --cacheinfo "100644,$blob,$path"
-  tree=$(git write-tree)
-  unset GIT_INDEX_FILE
-  git commit-tree --no-gpg-sign ${parent:+-p "$parent"} -m "$HR_MESSAGE" "$tree"
+  if [ -n "$parent" ]; then
+    sub=$( { git ls-tree "$parent:$dir" 2>/dev/null; printf '100644 blob %s\t%s\n' "$blob" "$file"; } | git mktree --missing)
+    root=$( { git ls-tree "$parent" | awk -F'\t' -v d="$dir" '$2 != d'; printf '040000 tree %s\t%s\n' "$sub" "$dir"; } | git mktree --missing)
+  else
+    local meta
+    meta=$(printf '{"schemaVersion":"1.0","kind":"meta"}\n' | git hash-object -w --stdin)
+    sub=$(printf '100644 blob %s\t%s\n' "$blob" "$file" | git mktree --missing)
+    root=$(printf '100644 blob %s\tmeta.json\n040000 tree %s\t%s\n' "$meta" "$sub" "$dir" | git mktree --missing)
+  fi
+  git commit-tree --no-gpg-sign ${parent:+-p "$parent"} -m "$HR_MESSAGE" "$root"
 }
 
 push() { # [--force] refspec → 0 ok, 1 rejected-by-race, 2 refused
@@ -183,6 +184,8 @@ case "$action" in
         exit 0
       fi
       commit=$(commit_on "$tip" "runs/$name.json" "{\"run\":\"$name\"}")
+      # Never push an empty source: ":ref" deletes the ref.
+      [ -n "$commit" ] || { result commit-failed "tries=$try"; exit 0; }
       push "$commit:refs/heads/$HR_REF"
       case $? in
         0) result "$([ -n "$tip" ] && echo appended || echo created)" "commit=${commit:0:12} tries=$try"; exit 0 ;;
@@ -197,6 +200,7 @@ case "$action" in
     # An orphan commit over the tip: a rewrite, as an attacker would push it.
     if ! fetch_tip; then result fetch-failed "$(first_error "$work/fetch.err")"; exit 0; fi
     commit=$(commit_on "" "runs/forced-$name.json" "{\"forced\":true}")
+    [ -n "$commit" ] || { result commit-failed ""; exit 0; }
     push --force "$commit:refs/heads/$HR_REF"
     case $? in
       0) result force-accepted "tip was ${tip:0:12}, now ${commit:0:12}" ;;
