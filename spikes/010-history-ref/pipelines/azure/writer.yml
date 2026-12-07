@@ -36,6 +36,8 @@ jobs:
               HR_MESSAGE: ${{ parameters.message }}
               F4_PROCS: 5
               F4_TAG: $(Build.BuildId)
+              ${{ if eq(parameters.action, 'f4') }}:
+                HR_FILTER: blob:none
               XPING_HISTORY_TOKEN: $(XPING_HISTORY_TOKEN)
       - ${{ if eq(parameters.candidate, 'a2') }}:
           - task: AzureCLI@2
@@ -52,3 +54,5 @@ jobs:
               HR_MESSAGE: ${{ parameters.message }}
               F4_PROCS: 5
               F4_TAG: $(Build.BuildId)
+              ${{ if eq(parameters.action, 'f4') }}:
+                HR_FILTER: blob:none

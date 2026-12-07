@@ -54,6 +54,7 @@ jobs:
           HR_MESSAGE: ${{ inputs.message }}
           ACTION: ${{ inputs.action }}
           F4_TAG: ${{ github.run_id }}-${{ matrix.p }}
+          HR_FILTER: ${{ inputs.action == 'f4' && 'blob:none' || '' }}
         run: bash scripts/hr.sh "$ACTION"
       - name: Writer (G2, SSH deploy key)
         if: inputs.candidate == 'g2'
