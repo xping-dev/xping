@@ -4,6 +4,15 @@
 trigger: none
 pr: none
 
+parameters:
+  - name: action
+    type: string
+    default: m4
+    values: [m4, split]
+  - name: repeat
+    type: number
+    default: 20
+
 pool:
   vmImage: ubuntu-24.04
 
@@ -13,7 +22,7 @@ jobs:
     steps:
       - checkout: self
         fetchDepth: 1
-      - bash: bash scripts/measure.sh m4
+      - bash: bash scripts/measure.sh ${{ parameters.action }}
         displayName: measure alone
         env:
           HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
@@ -21,4 +30,4 @@ jobs:
           HR_USER: build
           HR_SECRET: $(System.AccessToken)
           M_JOB: alone
-          M_REPEAT: 20
+          M_REPEAT: ${{ parameters.repeat }}
