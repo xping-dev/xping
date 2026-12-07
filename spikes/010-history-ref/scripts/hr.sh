@@ -76,6 +76,7 @@ case "${HR_AUTH:-none}" in
     cfg "http.$HR_URL.extraHeader" "Authorization: Basic $header"
     ;;
   bearer)
+    mask "$HR_SECRET"
     cfg "http.$HR_URL.extraHeader" ""
     cfg "http.$HR_URL.extraHeader" "Authorization: Bearer ${HR_SECRET:?}"
     ;;
