@@ -19,7 +19,6 @@
 
 set -uo pipefail
 
-: "${HR_URL:?HR_URL must be set}"
 HR_REF=${HR_REF:-xping-history}
 HR_DEFAULT=${HR_DEFAULT:-main}
 M_JOB=${M_JOB:-0}
@@ -303,6 +302,7 @@ m5() {
 case "${1:-all}" in
   checkout) checkout "${2:-.}" ;;
   all)
+    : "${HR_URL:?HR_URL must be set}"
     emit F6 git "version=$(git --version | sed 's/^git version //')"
     m4; m3; m5; m1
     ;;
