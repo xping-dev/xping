@@ -264,7 +264,7 @@ results:
 ```
 
 - `results` only when `init` picked a .NET test command (§5.3): the pattern its TRX logger writes to. With `--test-command`, a commented-out `results` line says to set it. Written from stage 1, though only `capture` reads it (`init`'s fan-in jobs pass `--results`, §7.1), so the file is the same in every stage except for stage 2's retention line below; it is never replaced (§6.4).
-- From stage 2, `history.retainDays: 7` with a comment (``# this provider has no partial clone; a short retention keeps check's history fetch small (XPD044)``) only for a provider Spec 010 §11 finds without partial clone (Spec 026 §11, Spec 006 §12: about 7–10 days stays under ~20 MB). `TODO(spec)`: the per-provider table, filled from Spec 010 §11. Until then no provider gets it. A `.xping.yml` written by stage 1 lacks the line; stage 2's report says to add it where the provider needs it.
+- No `history.retainDays` line. Spec 010 found partial clone on GitHub.com, gitlab.com and Azure DevOps Services (§11.4 there), so `check`'s read stays small at the default 90 days on every provider `init` writes for. A self-managed server without partial clone reports XPD044 at run time (Spec 026 §11), and `docs/reference/ci.md` says to lower `history.retainDays` to about 7 there (Spec 006 §12).
 - Every other key keeps its default (Spec 005 §6). The file validates with Spec 005's loader with no diagnostic (a test checks it, §14).
 
 ## 9. Other files
@@ -356,7 +356,10 @@ The writer steps are Spec 010 §11.2's chosen candidates, tested on GitHub.com, 
   - GitHub: `pull_request_target` and `workflow_run` run on the default branch and pass the environment's branch rule. A workflow on either trigger must never check out or run PR code in a job that declares `xping-history`.
   - GitLab: protected variables reach every protected branch and protected tag. Anyone allowed to push such a branch or create such a tag can read `XPING_HISTORY_TOKEN`; keep the list of protected refs short.
   - Azure DevOps: a classic build pipeline ignores pipeline permissions (the branch control check still applies to it). Keep "Disable creation of classic build pipelines" on (§10.3 step 9). Other YAML pipelines get the service connection only if an admin permits them.
-- **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
+- **Developer clones** (Q15), printed on every provider (Spec 010 S3: the branch then adds under 2 KB). The history branch is about 1 GB a year (Spec 010 §11.5):
+  - A new clone: `git init <dir> && cd <dir> && git remote add origin <url> && git config --add remote.origin.fetch '^refs/heads/<history ref>' && git fetch origin && git checkout <default>`. Not `git clone -c remote.origin.fetch=…`: git ignores it for the initial fetch (2.47–2.56 tested) and downloads the branch anyway.
+  - An existing clone: `git config --add remote.origin.fetch '^refs/heads/<history ref>'`. That stops future fetches only; to drop what is already there: `git update-ref -d refs/remotes/origin/<history ref> && git reflog expire --expire=now --all && git gc --prune=now`.
+- **Full-depth CI checkouts** (Spec 010 F5): a job with `fetch-depth: 0` (GitHub), `GIT_DEPTH: 0` (GitLab) or `fetchDepth: 0` (Azure DevOps) downloads the whole history branch, about 1 GB a year, on every run. `init`'s templates don't; the report says so for the team's own jobs.
 - **README badge** (Spec 087 §8), printed from stage 2 (history) on, like the developer-clone hint: ``README badge (public repositories): see https://docs.xping.io/reference/badge.html``. `init` doesn't edit the README.
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
 - **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4, stage 3); `init` stage 1 ships in M2.
@@ -456,7 +459,6 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | `rerun` | `after/` of `github-dotnet` as `before/`: every file `Unchanged`, no write, the codemod (from stage 3) adds nothing. |
 | `unknown` | Two solutions, no `origin/HEAD`, CI files for two providers: three XPD064, exit 2, nothing written. |
 | `no-fingerprints` | `--no-fingerprints`: no source file changes. |
-| `retain-days` | A provider marked without partial clone in a test double of the table (§8): `history.retainDays: 7`. |
 | `upgrade` / `upgrade-force` | The previous stage's `github-dotnet` `after/` as `before/` (refreshed by each stage's PR): pipeline files and the AGENTS.md block `Kept` / replaced, the new stage's files created, `.xping.yml` `Unchanged` in both. |
 
 ### 14.2 Tests
@@ -523,7 +525,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | Fingerprints | Run by default with `--attribute`; `--no-fingerprints` skips (§9.3). |
 | `.gitignore` | `.xping/` appended when not ignored (§9.2). |
 | Compact time | Derived from `origin`'s URL: stable, off the hour, spread across teams (§7.5). |
-| Lower retention | Written only for a provider Spec 010 finds without partial clone (§8). |
+| Lower retention | Never written: every hosted provider has partial clone (Spec 010 §11.4). A self-managed server without it gets XPD044 at run time and a docs line (§8). |
 | `--env` on matrix jobs | Documented rule (§7.7); `init`'s own job has no matrix. |
 | SARIF | Not written; printed as optional (§10.4). |
 | New exit code | None (§12.1). |
@@ -570,7 +572,7 @@ Built interactively by the user, not by spec-runner (see the note at the top). B
 |---|---|---|---|---|
 | 1. Files (stage 1) | `1-files` | §1.1's provider gate, §3–§6, §8 without `retainDays`, §9.1 (stage 1 bullets), §9.2, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, `AtomicFileWriter`, writing, XPD064, XPD065. | All but the template, setup, fingerprint and stage tests. | — (Spec 005) |
 | 2. GitHub templates (stage 1) | `2-github` | §7.1's stage 1 layout, §7.2 (`test` and `check`), §7.6 with `pins.json`; §10.1 steps 5–6 and the ruleset tier line; `docs/reference/ci.md`; fixtures `github-dotnet`, `github-mtp`, `custom-command`, `existing-files`, `force`, `rerun`, `unknown`. | GitHub template and golden tests; `TheSetupStepsMatchTheCiReferencePage`, the `check` half of `RecordAndCheckRunWhenTestsFail`; `EachStageWritesOnlyItsJobs`, `BeforeCaptureTheFanInJobsReadTheResultArtifact`, `TheAgentsBlockNamesOnlyCommandsTheReleaseHas`, `AProviderWithoutTemplatesIsXPD064`. | 1 (Specs 038, 047; Spec 056's inputs, not its release) |
-| 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §8's retention table and §10's remaining steps and refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
+| 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §10's remaining steps and the developer-clone hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
 | 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact under §7.2's per-job-and-leg names with `overwrite: true` and their downloads (Spec 082 phase 2 adds per-attempt names later, §1.1), `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 but `TheGitHubArtifactIsNamedPerJobLegAndAttempt` and `FanInJobsDownloadEveryAttempt`, which Spec 082 phase 2 adds (this phase asserts the per-job-and-leg name with `overwrite: true` instead), and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
 | 5. GitLab and Azure DevOps (stage 4) | `5-gitlab-azure` | §7.3, §7.4, §10.2, §10.3 in stage 3's layout; the provider gate goes. | The GitLab and Azure DevOps template, golden and setup tests; fixtures `gitlab-new`, `gitlab-existing`, `azure-devops`. | 4 (Specs 048, 049, 057, 058) |
 
