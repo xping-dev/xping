@@ -446,10 +446,10 @@ A research task with a decision as output; it gates the analyzer design.
 Verify the default history branch `xping-history` (decided, Q15) on all three providers: the Q7 writer-credential defence, CI-trigger exclusion, the read path and clone growth (pre-spec §5, §11.7).
 
 ### Scope
-- In: on throwaway test repos on GitHub.com, GitLab (gitlab.com Free + the oldest supported self-managed CE) and Azure DevOps Services: two writer-credential candidates per provider (GitHub App token or deploy key; project access token or deploy key; service-user PAT or Entra service principal), each checked against PR jobs, non-default-branch pipelines, forks and default-branch-context runs (`pull_request_target`, other protected branches, classic pipelines). The choice picks token or deploy key per provider (Spec 008 §7).
+- In: on throwaway test repos on GitHub.com, GitLab (gitlab.com, Free settings and a Premium trial; self-managed CE was planned but no instance was available, so it is untested) and Azure DevOps Services: two writer-credential candidates per provider (GitHub App token or deploy key; project access token or deploy key; service-user PAT or Entra service principal), each checked against PR jobs, non-default-branch pipelines, forks and default-branch-context runs (`pull_request_target`, other protected branches, classic pipelines). The choice picks token or deploy key per provider (Spec 008 §7).
 - In: does a history push trigger CI (incl. GitLab external CI config paths and Azure DevOps classic pipelines); does `[skip ci]` stop it.
 - In: read path: `--depth=1`, a blobless fetch (`--filter=blob:none`), one batched fetch of named blobs (Spec 006 §12); five parallel writers; whether default CI checkouts download the branch; the credential a PR job has to read the ref, incl. GitLab fork pipelines (which run in the fork); git versions on hosted runners.
-- In: size, on a year of generated history (Spec 006 §12's scenario, throwaway generator): fresh clone growth, the negative refspec (`^refs/heads/xping-history`, git ≥ 2.29) at clone time and in existing clones, `check`'s blobless read, the full fetch `history verify` needs (Spec 084).
+- In: size, on a year of generated history (Spec 006 §12's scenario, Spec 006 phase 4's generator with the real fold): fresh clone growth, the negative refspec (`^refs/heads/xping-history`, git ≥ 2.29) at clone time and in existing clones, `check`'s blobless read, the full fetch `history verify` needs (Spec 084).
 - In: the minimal permissions per job and provider (feeds Spec 043 and docs).
 - Out: store implementation (Spec 026); GitHub Enterprise Server and Azure DevOps Server.
 - Detailed spec: [`foundations/010-history-ref-spike.md`](foundations/010-history-ref-spike.md). The record is §11 of that file. Spec 026 reads history from the repository Spec 008 names, not the checkout's `origin`.
@@ -459,14 +459,14 @@ None.
 
 ### Architectural decisions
 - Default (decided, Q15): orphan branch `xping-history`, configurable via `history.ref`. A custom ref (`refs/xping/history`) was rejected: GitHub rulesets and GitLab protected branches cover branches and tags only, and ADO may not accept it, so the Q7 writer-credential defence would not hold. The cost is clone size, measured here.
-- Writer credential per provider: among candidates passing every must trust check, the one passing the most should checks, then the fewest setup steps; on a tie, a token over HTTPS (spec §5).
+- Writer credential per provider: among candidates passing every must trust check, the one passing the most should checks, then a short-lived or secret-free credential over a never-expiring stored secret, then the fewest setup steps; on a tie, a token over HTTPS (spec §5). Chosen: GitHub App (G1), GitLab project access token on Premium (L1; Free unprotected), Azure DevOps Entra service principal (A2).
 
 ### Complexity
 S
 
 ### Acceptance Criteria
 - Decision record (§11 of the spec file): a provider × check table, the chosen writer credential and setup steps per provider, the permissions table.
-- Pass bar: `check`'s blobless read (`--depth=1` where a provider has no partial clone) p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone. A failure of either picks a Spec 006 §12 fallback. With the negative refspec the branch adds < 1 MB; if not, the docs say the refspec doesn't help on that provider.
+- Pass bar: `check`'s blobless read (`--depth=1` where a provider has no partial clone) p95 ≤ 3 s and ≤ 20 MB per provider; a year of history adds ≤ 1 GB to a fresh clone. A failure of either picks a Spec 006 §12 fallback. Result (spec §11.5): the read fails on latency, not bytes, and the year lands on 1 GB; the maintainer chose to record both and hand the fix to FU-006-0001 (Spec 026 phase 3). With the negative refspec the branch adds < 1 MB; if not, the docs say the refspec doesn't help on that provider.
 
 ### Risks
 - GitLab job-token push varies by version; the result may be "needs a project access token".
@@ -1043,7 +1043,7 @@ The default, durable store: read history from and write to a ref in the customer
 - In: every history commit message carries `[skip ci]`; GitLab pushes add `-o ci.skip`.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). One exception: `history repair`'s rollback push restores earlier bytes and deletes invalid files (Spec 084 §6). `xping history verify` (Spec 084) relies on this.
 - In: a local read of `refs/remotes/origin/<ref>` without fetching, for `--local` and runs outside CI (Q21); a full fetch of the ref for Spec 084.
-- Provisional until Spec 010 §11: the read credential, the batch-fetch method, the minimum git version (2.30, as Spec 011), the credential form and `[skip ci]`. Phase 3 applies that record, then follow-up FU-006-0001 (rerun Spec 006's size estimate with a full repack).
+- Provisional until Spec 010 §11: the read credential, the batch-fetch method, the minimum git version (2.30, as Spec 011), the credential form and `[skip ci]`. Phase 3 applies that record, then follow-up FU-006-0001 (the repacked year is 1 002 MB, Spec 010 §11.5: shrink it, and bring `check`'s history read under 3 s at p95).
 - Out: compaction policy (Spec 041), the commands (Specs 038–041, 052, 083, 084), other stores (Spec 069), provider setup (Spec 043).
 - Detailed spec: [`core/026-git-history-store.md`](core/026-git-history-store.md). `GitHistoryStore` in `Xping.History/Git`, `GitHistoryRemote` and `GitCredential` in `Xping.Core/Git`, `ICiProviderAdapter.HistoryRemote`, and the CLI's `HistoryStores` as the one place that opens a store. New codes XPD042 `HistoryUnavailable` (warning), XPD043 `HistoryRefRefused` (error), XPD044 `HistoryPartialCloneUnsupported` (info).
 
