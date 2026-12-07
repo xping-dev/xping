@@ -98,7 +98,7 @@ The `gh` preinstalled on Microsoft-hosted images is not used: its version moves 
 
 ### 4.3 What the child processes see
 
-The agent gives every Node task the job's secret variables (as `SECRET_<NAME>` environment variables) and the job's endpoints, including `SystemVssConnection` with the job's OAuth token (`ENDPOINT_AUTH_SYSTEMVSSCONNECTION`). In `init`'s `record` and `compact` jobs that includes the variable group's `XPING_HISTORY_TOKEN` (Spec 043 §7.4). The task reads none of them. It starts `curl`, `tar`, `gh` and `xping --version` with an environment it builds from scratch, never `process.env`:
+The agent gives every Node task the job's secret variables (as `SECRET_<NAME>` environment variables) and the job's endpoints, including `SystemVssConnection` with the job's OAuth token (`ENDPOINT_AUTH_SYSTEMVSSCONNECTION`). In `init`'s `record` and `compact` jobs the writer token is in no variable: it exists only inside the `AzureCLI@2` step that runs `xping` (Spec 043 §7.4, Spec 010 A2). A team that stores a token in a variable group instead would hand it to the task this way. The task reads none of them. It starts `curl`, `tar`, `gh` and `xping --version` with an environment it builds from scratch, never `process.env`:
 
 | Variable | Value |
 |---|---|
