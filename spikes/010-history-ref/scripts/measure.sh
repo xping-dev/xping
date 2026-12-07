@@ -5,7 +5,8 @@
 # Spec 010 spike, phase 2: one iteration of the read-path and size measures
 # (§8 F1-F3, §9.2 M1-M5) against the generated history. Throwaway; not shipped.
 #
-# Usage: measure.sh <all|checkout|m4> [checkout-dir]
+# Usage: measure.sh <all|checkout|m4|split> [checkout-dir]
+#   split: what the batch costs by part (shards alone, runs alone) and one blob:limit fetch
 #   m4: only check's read sequence, M_REPEAT times in a row (no other load in the job)
 #
 # Environment (the secret only ever arrives through the environment):
@@ -290,6 +291,44 @@ PY
   rm -rf "$g"
 }
 
+# The batch split by part, each from a fresh blobless clone, and the alternative of one fetch
+# that brings the tree with every blob under a size limit (shards and state.json, not run files).
+split() {
+  local g=$work/sp.git t part
+  for part in shards runs; do
+    bare "$g" promisor
+    git -C "$g" fetch -q "${fetch_flags[@]}" --depth=1 --filter=blob:none origin "+refs/heads/$HR_REF:refs/xping/tip" 2>/dev/null
+    git -C "$g" ls-tree -r refs/xping/tip >"$work/tree"
+    git -C "$g" cat-file blob "$(awk '$4 == "stats/state.json" {print $3}' "$work/tree")" >"$work/state.json" 2>/dev/null
+    python3 - "$work/tree" "$work/state.json" "$part" >"$work/want" <<'PY2'
+import json, sys
+tree = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]
+oid = {path: meta.split()[2] for meta, path in tree}
+shards = sorted(p for p in oid if p.startswith("stats/tests/"))
+folded = {f["path"]: f["startedAt"] for f in json.load(open(sys.argv[2]))["folded"]}
+runs = [p for p in oid if p.startswith("runs/")]
+pending = [p for p in runs if p not in folded]
+newest = sorted((p for p in runs if p in folded), key=lambda p: (folded[p], p), reverse=True)
+pick = [shards[i * len(shards) // 20] for i in range(20)] if sys.argv[3] == "shards" else pending + newest[: max(0, 60 - len(pending))]
+for p in pick:
+    print(oid[p])
+PY2
+    local b0
+    b0=$(pack_bytes "$g")
+    t=$(now_ms)
+    git -C "$g" -c fetch.negotiationAlgorithm=noop fetch -q "${fetch_flags[@]}" --filter=blob:none --stdin origin <"$work/want" 2>"$work/e"
+    emit SPLIT "batch-$part" "objects=$(wc -l <"$work/want" | tr -d ' ')" "ms=$(( $(now_ms) - t ))" "bytes=$(( $(pack_bytes "$g") - b0 ))" "error=$(err "$work/e")"
+    rm -rf "$g"
+  done
+  bare "$g" promisor
+  git -C "$g" config remote.origin.partialclonefilter blob:limit=300k
+  t=$(now_ms)
+  git -C "$g" fetch -q "${fetch_flags[@]}" --depth=1 --filter=blob:limit=300k origin "+refs/heads/$HR_REF:refs/xping/tip" 2>"$work/e"
+  emit SPLIT "limit300k" "ms=$(( $(now_ms) - t ))" "bytes=$(pack_bytes "$g")" \
+    "blobs=$(git -C "$g" cat-file --batch-all-objects --batch-check='%(objecttype)' | grep -c '^blob$')" "error=$(err "$work/e")"
+  rm -rf "$g"
+}
+
 m5() {
   local t ok g=$work/m5.git
   bare "$g"
@@ -311,6 +350,10 @@ case "${1:-all}" in
     : "${HR_URL:?HR_URL must be set}"
     base=$M_JOB
     for i in $(seq 1 "${M_REPEAT:-1}"); do M_JOB="$base-$i" M4_TAG=-alone m4; done
+    ;;
+  split)
+    : "${HR_URL:?HR_URL must be set}"
+    for i in $(seq 1 "${M_REPEAT:-1}"); do M_JOB="${M_JOB%%-*}-$i" split; done
     ;;
   *) echo "unknown action $1" >&2; exit 64 ;;
 esac

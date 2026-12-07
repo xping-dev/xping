@@ -12,8 +12,11 @@
   },
   "pipelines": [
     "https://gitlab.com/xping-spike/history-ref/-/pipelines/3166064486",
-    "https://gitlab.com/xping-spike/history-ref/-/pipelines/3166103176"
+    "https://gitlab.com/xping-spike/history-ref/-/pipelines/3166103176",
+    "https://gitlab.com/xping-spike/history-ref/-/pipelines/3166188971 (split)",
+    "https://gitlab.com/xping-spike/history-ref/-/pipelines/3166165822 (F4: 5 jobs x 4 appends, L1, blobless)"
   ],
+  "f4": "5 parallel jobs, 4 appends each, hr.sh loop: blobless depth-1 fetch, mktree --missing, at most 5 tries, back-off 1-4 s without jitter",
   "percentiles": "nearest rank",
   "measures": {
     "F1.depth1": {
@@ -649,6 +652,110 @@
           "True": 20
         }
       }
+    },
+    "SPLIT.batch-runs": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 868,
+        "p50": 1443,
+        "p95": 3236,
+        "max": 3236
+      },
+      "bytes": {
+        "n": 5,
+        "min": 1739563,
+        "p50": 1739563,
+        "p95": 1739563,
+        "max": 1739563
+      },
+      "objects": {
+        "n": 5,
+        "min": 79,
+        "p50": 79,
+        "p95": 79,
+        "max": 79
+      }
+    },
+    "SPLIT.batch-shards": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 776,
+        "p50": 1127,
+        "p95": 1446,
+        "max": 1446
+      },
+      "bytes": {
+        "n": 5,
+        "min": 682966,
+        "p50": 682966,
+        "p95": 682966,
+        "max": 682966
+      },
+      "objects": {
+        "n": 5,
+        "min": 20,
+        "p50": 20,
+        "p95": 20,
+        "max": 20
+      }
+    },
+    "SPLIT.limit300k": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 1655,
+        "p50": 1717,
+        "p95": 3627,
+        "max": 3627
+      },
+      "bytes": {
+        "n": 5,
+        "min": 8851981,
+        "p50": 8851981,
+        "p95": 8851981,
+        "max": 8851981
+      },
+      "blobs": {
+        "n": 5,
+        "min": 305,
+        "p50": 305,
+        "p95": 305,
+        "max": 305
+      }
+    },
+    "F4.append": {
+      "samples": 20,
+      "landed": 19,
+      "outcomes": {
+        "appended": 19,
+        "push-retries-exhausted": 1
+      },
+      "tries": {
+        "n": 19,
+        "min": 1,
+        "p50": 1,
+        "p95": 5,
+        "max": 5
+      },
+      "triesHistogram": {
+        "1": 11,
+        "2": 4,
+        "3": 2,
+        "4": 1,
+        "5": 1
+      },
+      "ms": {
+        "n": 20,
+        "min": 2489,
+        "p50": 2677,
+        "p95": 21053,
+        "max": 24811
+      },
+      "refused": [
+        "tries=5"
+      ]
     }
   },
   "raw": {
@@ -4135,7 +4242,269 @@
         "commits": 8170,
         "error": ""
       }
+    ],
+    "SPLIT.batch-runs": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 79,
+        "ms": 3170,
+        "bytes": 1739563,
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 79,
+        "ms": 3236,
+        "bytes": 1739563,
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 79,
+        "ms": 868,
+        "bytes": 1739563,
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 79,
+        "ms": 1036,
+        "bytes": 1739563,
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 79,
+        "ms": 1443,
+        "bytes": 1739563,
+        "error": ""
+      }
+    ],
+    "SPLIT.batch-shards": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 1278,
+        "bytes": 682966,
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 1446,
+        "bytes": 682966,
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 776,
+        "bytes": 682966,
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 923,
+        "bytes": 682966,
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 1127,
+        "bytes": 682966,
+        "error": ""
+      }
+    ],
+    "SPLIT.limit300k": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 3594,
+        "bytes": 8851981,
+        "blobs": 305,
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 3627,
+        "bytes": 8851981,
+        "blobs": 305,
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 1655,
+        "bytes": 8851981,
+        "blobs": 305,
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 1677,
+        "bytes": 8851981,
+        "blobs": 305,
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 1717,
+        "bytes": 8851981,
+        "blobs": 305,
+        "error": ""
+      }
     ]
   },
-  "rawF4": []
+  "rawF4": [
+    {
+      "outcome": "appended",
+      "detail": "commit=5f3b154d079a tries=2",
+      "tries": 2,
+      "ms": 5505
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=dd632465bb06 tries=4",
+      "tries": 4,
+      "ms": 15872
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=84cfc4a2195e tries=1",
+      "tries": 1,
+      "ms": 2662
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=930a0445603a tries=1",
+      "tries": 1,
+      "ms": 2655
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=af1767dc5957 tries=1",
+      "tries": 1,
+      "ms": 2505
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=d2064ea18c36 tries=2",
+      "tries": 2,
+      "ms": 5662
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=f89b3fa39535 tries=2",
+      "tries": 2,
+      "ms": 6393
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=c1f02943079b tries=1",
+      "tries": 1,
+      "ms": 2489
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=a354aff04790 tries=1",
+      "tries": 1,
+      "ms": 2522
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=fd4dc0c8c338 tries=1",
+      "tries": 1,
+      "ms": 2723
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=2bb9388b3848 tries=1",
+      "tries": 1,
+      "ms": 2600
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=a76acfad63bd tries=3",
+      "tries": 3,
+      "ms": 10077
+    },
+    {
+      "outcome": "push-retries-exhausted",
+      "detail": "tries=5",
+      "tries": 5,
+      "ms": 24811
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=3ecc680a66f1 tries=1",
+      "tries": 1,
+      "ms": 2578
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=f1a23cfc5217 tries=3",
+      "tries": 3,
+      "ms": 9985
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=06894131d9ba tries=1",
+      "tries": 1,
+      "ms": 2677
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=d855400be4b3 tries=1",
+      "tries": 1,
+      "ms": 2626
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=e1351463542a tries=2",
+      "tries": 2,
+      "ms": 5630
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=d4f1aaab4832 tries=5",
+      "tries": 5,
+      "ms": 21053
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=c8a7a69e05c1 tries=1",
+      "tries": 1,
+      "ms": 2520
+    }
+  ]
 }

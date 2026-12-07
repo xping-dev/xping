@@ -77,4 +77,4 @@ measure-alone:
   script:
     - >-
       HR_URL="$CI_SERVER_URL/$CI_PROJECT_PATH.git" HR_AUTH=basic HR_USER=gitlab-ci-token HR_SECRET="$CI_JOB_TOKEN"
-      M_JOB=alone M_REPEAT=20 bash scripts/measure.sh m4
+      M_JOB=alone M_REPEAT="${M_REPEAT:-20}" bash scripts/measure.sh "${M_ACTION:-m4}"

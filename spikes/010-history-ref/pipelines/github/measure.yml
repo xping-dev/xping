@@ -5,6 +5,11 @@ name: measure
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [m4, split]
+        default: m4
 permissions:
   contents: read
 jobs:
@@ -56,5 +61,6 @@ jobs:
           HR_USER: x-access-token
           HR_SECRET: ${{ github.token }}
           M_JOB: alone
-          M_REPEAT: 20
-        run: bash scripts/measure.sh m4
+          M_REPEAT: ${{ inputs.action == 'split' && 5 || 20 }}
+          ACTION: ${{ inputs.action }}
+        run: bash scripts/measure.sh "$ACTION"
