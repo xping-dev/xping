@@ -51,6 +51,22 @@ public sealed class GitHubAdapter : ICiProviderAdapter
     public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) =>
         SummaryTarget.FromVariable(env, "GITHUB_STEP_SUMMARY", path => new StepSummaryFile(path));
 
+    /// <inheritdoc />
+    /// <remarks><c>{ServerUrl}/{owner}/{name}.git</c>; both tokens as Basic with <see cref="TokenUser"/>.</remarks>
+    public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(secrets);
+        return HistoryRemotes.OwnerRepository(
+            context,
+            HistoryRemotes.Basic(TokenUser, secrets.HistoryReader),
+            HistoryRemotes.Basic(TokenUser, secrets.HistoryWriter),
+            []);
+    }
+
+    /// <summary>The Basic user name GitHub takes with a token over HTTPS. Provisional (Spec 010 P3).</summary>
+    public const string TokenUser = "x-access-token";
+
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {
         string? token = env.GetVariable("GITHUB_TOKEN");

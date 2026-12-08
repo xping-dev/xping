@@ -70,7 +70,7 @@
     pr: 61
     finding: R1-1
   target_spec: '026'
-  target_phase: 2
+  target_phase: 3
   depends_on:
   - '010'
   status: open

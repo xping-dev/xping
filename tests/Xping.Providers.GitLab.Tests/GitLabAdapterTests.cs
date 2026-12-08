@@ -65,6 +65,68 @@ public sealed class GitLabAdapterTests
         Assert.Contains("glcbt-fork", secrets.All);
     }
 
+    [Theory]
+    [InlineData("https://gitlab.com", "group/sub/project", "https://gitlab.com/group/sub/project.git")]
+    [InlineData("https://gitlab.example/gitlab/", "group/project", "https://gitlab.example/gitlab/group/project.git")]
+    public void CloneUrlsPerProvider(string server, string repository, string expected)
+    {
+        ProviderContext context = new() { Provider = SessionCiProvider.GitLab, Event = Core.Runs.RunEvent.Push, ServerUrl = new Uri(server), Repository = repository };
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(context, ProviderSecrets.None);
+
+        Assert.Equal(expected, result.Remote!.Url.AbsoluteUri);
+        Assert.Equal(["ci.skip"], result.Remote.PushOptions);
+    }
+
+    [Fact]
+    public void AMergeRequestPipelineReadsTheTargetProjectsHistory()
+    {
+        FakeEnvironment env = new(
+            ("GITLAB_CI", "true"),
+            ("CI_SERVER_URL", "https://gitlab.com"),
+            ("CI_PIPELINE_SOURCE", "merge_request_event"),
+            ("CI_PROJECT_PATH", "contributor/project"),
+            ("CI_PROJECT_ID", "200"),
+            ("CI_MERGE_REQUEST_PROJECT_PATH", "group/project"),
+            ("CI_MERGE_REQUEST_PROJECT_ID", "100"),
+            ("CI_MERGE_REQUEST_IID", "7"),
+            ("CI_JOB_TOKEN", "glcbt-fork"));
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(_adapter.ReadContext(env).Context, _adapter.ReadSecrets(env));
+
+        Assert.Equal("https://gitlab.com/group/project.git", result.Remote!.Url.AbsoluteUri);
+    }
+
+    [Fact]
+    public void AGitLabForkPipelineReadsAnonymously()
+    {
+        FakeEnvironment env = new(
+            ("CI_SERVER_URL", "https://gitlab.com"),
+            ("CI_PROJECT_PATH", "group/project"),
+            ("CI_JOB_TOKEN", "glcbt-fork"),
+            ("CI_PROJECT_ID", "200"),
+            ("CI_MERGE_REQUEST_PROJECT_ID", "100"));
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(_adapter.ReadContext(env).Context, _adapter.ReadSecrets(env));
+
+        Assert.Null(result.Remote!.Read);
+    }
+
+    [Fact]
+    public void AGitLabForkPipelineRunInTheParentReadsWithTheJobToken()
+    {
+        FakeEnvironment env = new(
+            ("CI_SERVER_URL", "https://gitlab.com"),
+            ("CI_PROJECT_PATH", "group/project"),
+            ("CI_JOB_TOKEN", "glcbt-parent"),
+            ("CI_PROJECT_ID", "100"),
+            ("CI_MERGE_REQUEST_PROJECT_ID", "100"));
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(_adapter.ReadContext(env).Context, _adapter.ReadSecrets(env));
+
+        Assert.Equal(Core.Git.GitCredential.Basic("gitlab-ci-token", "glcbt-parent").Header, result.Remote!.Read!.Header);
+    }
+
     [Fact]
     public void ItNeverLooksAnythingUp()
     {

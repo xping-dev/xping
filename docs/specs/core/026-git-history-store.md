@@ -49,7 +49,9 @@ Each adapter builds the clone URL from the context (`ICiProviderAdapter.HistoryR
 | GitLab | As GitHub. `Repository` is the MR's target project on MR pipelines (Spec 008 §4), so a fork pipeline reads the target's history. |
 | Azure DevOps | `{ServerUrl}/{project}/_git/{repo}`. `ServerUrl` is the collection URI without its trailing `/`; `project` and `repo` are the second and third of exactly three segments of `Repository`, each percent-encoded (RFC 3986 unreserved characters kept). |
 
-No remote, and so no history, when `ServerUrl` or `Repository` is missing, when an Azure DevOps `Repository` isn't exactly `org/project/repo`, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`ProviderContext.RepositoryOnProvider` is `false`; Spec 008 §3.1). The command goes on without history with XPD042 naming the reason.
+On every provider each path segment is percent-encoded the same way (`HistoryRemotes.Build` in `Xping.Providers.Abstractions`, shared by the adapters); for a valid GitHub or GitLab path it changes nothing, and a stray `#` or `?` can't cut the URL.
+
+No remote, and so no history, when `ServerUrl` or `Repository` is missing, when an Azure DevOps `Repository` isn't exactly `org/project/repo`, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`ProviderContext.RepositoryOnProvider` is `false`; Spec 008 §3.1). Also when `ServerUrl` holds a user name, query or fragment, or `Repository` has an empty, `.` or `..` segment. The command goes on without history with XPD042 naming the reason.
 
 The URL is `https` (or `http` when `ServerUrl` is `http`, for self-hosted servers). It never holds a user name or token.
 
@@ -232,11 +234,11 @@ Second exception: output paths (`badge/`, Spec 087 §5.1) are overwritten by app
 
 ## 7. Who may write
 
-`Xping.Cli/History/HistoryStores` is the one place that opens a store. Commands never build `GitHistoryStore` themselves.
+`Xping.Cli/History/HistoryStores` is the one place that opens a store. Commands never build `GitHistoryStore` themselves. Each method takes the command's `ProviderResolution` (adapter, context and secrets, from `ProviderContextSource`), the resolved `history.ref` (config and `--history-ref`, `ConfigPrecedence.HistoryRef`) and the repo root, and returns a `HistoryStoreOpening`: the store (the caller disposes it) and the remote with only the credential it uses, or no store with XPD042 (a read goes on without history), or a `HistoryRefusal` (`RefRefused` and `NotInCi`/`NoRemote` for verify are exit 2; `WriteUnavailable` carries the `CapabilityReason` for the write command to map).
 
-- `OpenForRead(context, secrets, config, repoRoot, local)`: `local` (set by `check --local` and batch mode, Q21, whether or not a CI context exists) or no context → `LocalRef` (§5.5), never a fetch; else the adapter's remote with the read credential. Runs the ref checks (§3.2) first.
-- `OpenForVerify(...)`: as `OpenForRead` with a remote, for `FetchFullAsync`; no context → refused with a message (exit 2), since a local ref can't be replayed against the server.
-- `OpenForWrite(context, secrets, config, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Specs 040 and 041 turn into their message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential.
+- `OpenForRead(provider, historyRef, repoRoot, local)`: `local` (set by `check --local` and batch mode, Q21, whether or not a CI context exists) or no context → `LocalRef` (§5.5), never a fetch; else the adapter's remote with the read credential (the writer credential is dropped from it). Runs the ref checks (§3.2) first: with a context, against its branches; without one, against `origin/HEAD`'s target and the checked-out branch.
+- `OpenForVerify(...)`: as `OpenForRead` with a remote, for `FetchFullAsync`; no context → refused with a message (exit 2), since a local ref can't be replayed against the server. A context without a remote is refused too (`NoRemote`, exit 2, with XPD042 naming why).
+- `OpenForWrite(provider, historyRef, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Specs 040 and 041 turn into their message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential (the read credential is dropped from it). No remote → refused as `WriteUnavailable` with `UnsupportedRepository` and XPD042's reason.
 - No context → writes refused: nothing outside CI writes history.
 
 ## 8. C# API
@@ -317,7 +319,7 @@ public sealed record HistoryRemoteResult(GitHistoryRemote? Remote, string? Unava
 public sealed record ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter, VcsCredential? HistoryReader, IReadOnlyList<string> RedactOnly);
 ```
 
-The adapter maps `VcsCredential` to `GitCredential` with its provider's user name (§4.2). The CLI's `HistoryStores` (§7) is internal to `Xping.Cli`.
+The adapter maps `VcsCredential` to `GitCredential` with its provider's user name (§4.2). `HistoryRemoteResult` has `Of(remote)` and `Unavailable(reason)`; the static `HistoryRemotes` in the same assembly builds the URL (§3.1) and the Basic credential for the adapters. The CLI's `HistoryStores` (§7) is internal to `Xping.Cli`, registered in its service collection.
 
 ## 9. Errors and diagnostics
 
@@ -385,11 +387,12 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `TheTokenNeverAppearsInArgumentsUrlsOrMessages` (arguments captured through `GitRunner`; a failing push's message scrubbed of both secret forms)
   - `CredentialHelpersAndAskpassAreNotAsked` (a global helper, `core.askPass` and `GIT_ASKPASS` that would answer each write a marker; after a 401 none is called)
   - `InheritedExtraHeadersAreCleared` (unscoped and URL-scoped in global config, and in `GIT_CONFIG_PARAMETERS`) / `InheritedEnvironmentConfigIsDropped`
-  - `TheServerSeesExactlyOneAuthorizationHeader` / `TheCredentialFormFollowsTheProvider` (theory: GitHub, GitLab job and access tokens, Azure DevOps PAT and JWT)
+  - `TheServerSeesExactlyOneAuthorizationHeader`
+  - `TheCredentialFormFollowsTheProvider` (theory: GitHub, GitLab job and access tokens, Azure DevOps PAT and JWT), in `Xping.Cli.Tests`: the real adapters through `HistoryStores`, comparing the read and write `Header`. That the header reaches the server exactly as built is `TheServerSeesExactlyOneAuthorizationHeader`'s job, so this one needs no server.
 - Remote and guard (`Xping.Providers.*.Tests`, `Xping.Cli.Tests`):
   - `CloneUrlsPerProvider` (theory: GitHub, GitLab MR uses the target project, Azure DevOps with spaces and non-ASCII names; `ServerUrl` with and without a trailing `/`) / `AzureDevOpsBuildingAGitHubRepoHasNoRemote`
   - `APullRequestContextRefusesToWrite` / `AnUnknownDefaultBranchRefusesToWrite` / `WritesNeverUseTheApiOrJobToken` / `AGitLabForkPipelineReadsAnonymously` / `AGitLabForkPipelineRunInTheParentReadsWithTheJobToken`
-  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` (CI and local, where `origin/HEAD` → `origin/main` compares as `main`) / `APullRequestHeadBranchNamedLikeTheRefIsNotRefused` / `VerifyOutsideCiIsRefused` / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites`
+  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` (CI and local, where `origin/HEAD` → `origin/main` compares as `main`) / `APullRequestHeadBranchNamedLikeTheRefIsNotRefused` / `VerifyOutsideCiIsRefused` / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites` / `CheckLocalInCiReadsTheLocalRef` (moved from phase 1)
 
 ## 13. Code changes
 

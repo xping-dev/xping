@@ -54,6 +54,45 @@ public sealed class GitHubAdapterTests
     public void TheWriterNeverFallsBackToTheJobToken() =>
         Assert.Null(_adapter.ReadSecrets(new FakeEnvironment(("GITHUB_TOKEN", "ghs_job"))).HistoryWriter);
 
+    [Theory]
+    [InlineData("https://github.com", "acme/widgets", "https://github.com/acme/widgets.git")]
+    [InlineData("https://github.com/", "acme/widgets", "https://github.com/acme/widgets.git")]
+    [InlineData("https://ghe.example/", "acme/my.repo", "https://ghe.example/acme/my.repo.git")]
+    [InlineData("http://ghe.internal:8080", "acme/widgets", "http://ghe.internal:8080/acme/widgets.git")]
+    public void CloneUrlsPerProvider(string server, string repository, string expected)
+    {
+        ProviderContext context = new() { Provider = SessionCiProvider.GitHub, Event = Core.Runs.RunEvent.Push, ServerUrl = new Uri(server), Repository = repository };
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(context, ProviderSecrets.None);
+
+        Assert.Equal(expected, result.Remote!.Url.AbsoluteUri);
+        Assert.Empty(result.Remote.PushOptions);
+        Assert.Null(result.Remote.Read);
+        Assert.Null(result.Remote.Write);
+    }
+
+    [Theory]
+    [InlineData(null, "acme/widgets")]
+    [InlineData("https://github.com", null)]
+    [InlineData("https://github.com", "acme//widgets")]
+    [InlineData("https://github.com", "acme/../widgets")]
+    [InlineData("https://user@github.com", "acme/widgets")]
+    public void AMissingOrUnusableServerOrRepositoryHasNoRemote(string? server, string? repository)
+    {
+        ProviderContext context = new()
+        {
+            Provider = SessionCiProvider.GitHub,
+            Event = Core.Runs.RunEvent.Push,
+            ServerUrl = server is null ? null : new Uri(server),
+            Repository = repository,
+        };
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(context, ProviderSecrets.None);
+
+        Assert.Null(result.Remote);
+        Assert.False(string.IsNullOrEmpty(result.UnavailableReason));
+    }
+
     [Fact]
     public void ItHasNoLookupsYet()
     {
