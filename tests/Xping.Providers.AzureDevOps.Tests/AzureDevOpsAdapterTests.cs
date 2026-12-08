@@ -65,6 +65,11 @@ public sealed class AzureDevOpsAdapterTests
     [Theory]
     [InlineData("acme/widgets")]
     [InlineData("acme/project/sub/widgets")]
+    [InlineData("/Fabrikam/widgets")]
+    [InlineData("./Fabrikam/widgets")]
+    [InlineData("../Fabrikam/widgets")]
+    [InlineData("acme//widgets")]
+    [InlineData("acme/Fabrikam/..")]
     public void ARepositoryThatIsNotOrgProjectRepoHasNoRemote(string repository)
     {
         HistoryRemoteResult result = _adapter.HistoryRemote(Context("https://dev.azure.com/acme/", repository), ProviderSecrets.None);

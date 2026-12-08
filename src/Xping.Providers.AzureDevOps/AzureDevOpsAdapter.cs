@@ -82,6 +82,10 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
         if (segments.Length != 3)
             return HistoryRemoteResult.Unavailable($"the repository '{context.Repository}' is not organization/project/repository");
 
+        // The organization isn't in the URL, so Build never sees it; check it the same way (§3.1).
+        if (segments[0] is "" or "." or "..")
+            return HistoryRemoteResult.Unavailable($"the repository '{context.Repository}' is not a usable path");
+
         return HistoryRemotes.Build(
             context, [segments[1], "_git", segments[2]], string.Empty, Credential(secrets.HistoryReader), Credential(secrets.HistoryWriter), []);
     }
