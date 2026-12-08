@@ -225,7 +225,9 @@ public sealed class SessionStoreReaderTests : IDisposable
         StoreSelection selection = await Reader.SelectAsync(Sessions, StoreCases.Context("empty-store"), TestContext.Current.CancellationToken);
 
         TestSession session = Assert.Single(selection.Sessions);
-        Assert.Equal(StoreCases.Context("empty-store").Environment.Key, session.Environment?.Key);
+        // Stamped outside CI: the SDK's own environment is kept, not replaced by the context's.
+        Assert.NotEqual(StoreCases.Context("empty-store").Environment.Key, session.Environment?.Key);
+        Assert.Equal("macos-arm64", session.Environment?.Key);
         Diagnostic diagnostic = Assert.Single(selection.Diagnostics);
         Assert.Equal(DiagnosticCodes.TestsWithoutFingerprint, diagnostic.Code);
         Assert.Equal(Assert.Single(selection.Files), diagnostic.File);

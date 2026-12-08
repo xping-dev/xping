@@ -2,12 +2,23 @@
   "schemaVersion": "1.0",
   "producer": {
     "name": "xping-sdk-dotnet",
-    "version": "2.0.0-alpha.1"
+    "version": "2.0.0-dev.89dcd2b"
   },
-  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d06",
-  "startedAt": "2026-11-30T10:25:00Z",
-  "endedAt": "2026-11-30T10:25:02Z",
+  "sessionId": "2f0ffdde-bb8f-4c25-bc33-ac26c2208f4a",
+  "startedAt": "2026-12-08T14:59:12.096027Z",
+  "endedAt": "2026-12-08T14:59:12.112588Z",
   "state": "complete",
+  "environment": {
+    "key": "macos-arm64",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "macos",
+      "arch": "arm64"
+    },
+    "runner": {
+      "cpuCount": 15
+    }
+  },
   "executions": [
     {
       "identity": {
@@ -16,7 +27,11 @@
         "fingerprint": "cart-adds-item",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
         "displayName": "AddsItem",
-        "assembly": "Shop.Tests"
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/CartTests.cs",
+          "line": 14
+        }
       },
       "target": "net8.0",
       "attempt": {
@@ -24,7 +39,8 @@
         "origin": "initial"
       },
       "outcome": "passed",
-      "durationMs": 4
+      "durationMs": 3.8448,
+      "startedAt": "2026-12-08T14:59:12.101943Z"
     }
   ]
 }

@@ -2,62 +2,37 @@
   "schemaVersion": "1.0",
   "producer": {
     "name": "xping-sdk-dotnet",
-    "version": "2.0.0-alpha.1"
+    "version": "2.0.0-dev.89dcd2b"
   },
-  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d01",
-  "startedAt": "2026-11-30T10:00:00Z",
-  "endedAt": "2026-11-30T10:00:04Z",
+  "sessionId": "d45fac62-a613-43de-9e93-a81d149109e4",
+  "startedAt": "2026-12-08T14:59:10.145395Z",
+  "endedAt": "2026-12-08T14:59:10.161753Z",
   "state": "complete",
+  "environment": {
+    "key": "macos-arm64",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "macos",
+      "arch": "arm64"
+    },
+    "runner": {
+      "cpuCount": 15
+    }
+  },
   "executions": [
     {
       "identity": {
-        "key": "fp:cart-prices#row-1",
-        "keyKind": "fingerprint",
-        "fingerprint": "cart-prices",
-        "fullyQualifiedName": "Shop.Tests.CartTests.Prices",
-        "caseId": "row-1",
-        "caseIdSource": "producer",
-        "displayName": "Prices(amount: 1.5, currency: \"EUR\")",
-        "assembly": "Shop.Tests"
-      },
-      "target": "net8.0",
-      "attempt": {
-        "number": 1,
-        "origin": "initial"
-      },
-      "outcome": "passed",
-      "durationMs": 3.5,
-      "startedAt": "2026-11-30T10:00:01Z"
-    },
-    {
-      "identity": {
-        "key": "fp:cart-prices#row-2",
-        "keyKind": "fingerprint",
-        "fingerprint": "cart-prices",
-        "fullyQualifiedName": "Shop.Tests.CartTests.Prices",
-        "caseId": "row-2",
-        "caseIdSource": "producer",
-        "displayName": "Prices(amount: 2.5, currency: \"USD\")",
-        "assembly": "Shop.Tests"
-      },
-      "target": "net8.0",
-      "attempt": {
-        "number": 1,
-        "origin": "initial"
-      },
-      "outcome": "passed",
-      "durationMs": 2.25,
-      "startedAt": "2026-11-30T10:00:01.5Z"
-    },
-    {
-      "identity": {
-        "key": "fqn:Shop.Tests.CheckoutTests.Completes#\"EUR\"",
+        "key": "fqn:Shop.Tests.PriceTests.Prices#1.5,\"EUR\"",
         "keyKind": "fqn",
-        "fullyQualifiedName": "Shop.Tests.CheckoutTests.Completes",
-        "caseId": "\"EUR\"",
-        "caseIdSource": "displayName",
-        "displayName": "Completes(currency: \"EUR\")",
-        "assembly": "Shop.Tests"
+        "fullyQualifiedName": "Shop.Tests.PriceTests.Prices",
+        "caseId": "1.5,\"EUR\"",
+        "caseIdSource": "producer",
+        "displayName": "Prices(1.5d,\"EUR\")",
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/PriceTests.cs",
+          "line": 14
+        }
       },
       "target": "net8.0",
       "attempt": {
@@ -65,7 +40,31 @@
         "origin": "initial"
       },
       "outcome": "passed",
-      "durationMs": 1
+      "durationMs": 3.1596,
+      "startedAt": "2026-12-08T14:59:10.151075Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.PriceTests.Prices#2.5,\"a currency code far longer than NUnit prints in a name\"",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.PriceTests.Prices",
+        "caseId": "2.5,\"a currency code far longer than NUnit prints in a name\"",
+        "caseIdSource": "producer",
+        "displayName": "Prices(2.5d,\"a currency code far longer than NUnit prints in a name\")",
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/PriceTests.cs",
+          "line": 14
+        }
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.1002,
+      "startedAt": "2026-12-08T14:59:10.160388Z"
     }
   ]
 }
