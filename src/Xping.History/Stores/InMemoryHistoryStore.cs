@@ -14,8 +14,6 @@ namespace Xping.History.Stores;
 /// </summary>
 public sealed class InMemoryHistoryStore : IHistoryStore
 {
-    private const string Stats = "stats/";
-
     private readonly HistoryProducer _producer;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
@@ -40,23 +38,44 @@ public sealed class InMemoryHistoryStore : IHistoryStore
     }
 
     /// <inheritdoc/>
-    public Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    public async Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
-        RequireUnder(path, HistoryPaths.Runs, nameof(path));
+        ArgumentNullException.ThrowIfNull(path);
+        return (await AppendRunsAsync([new(path, content)], cancellationToken).ConfigureAwait(false))[0];
+    }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
+        IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken)
+    {
+        KeyValuePair<string, ReadOnlyMemory<byte>>[] batch = StorePaths.CheckAppend(files, nameof(files));
         cancellationToken.ThrowIfCancellationRequested();
 
-        byte[] bytes = content.ToArray();
         lock (_gate)
         {
-            if (_tree.Files.ContainsKey(path))
-                return Task.FromResult(AppendResult.AlreadyExists);
+            ImmutableSortedDictionary<string, byte[]> updated = _tree.Files;
+            AppendResult[] results = new AppendResult[batch.Length];
+            for (int i = 0; i < batch.Length; i++)
+            {
+                if (updated.ContainsKey(batch[i].Key))
+                {
+                    results[i] = AppendResult.AlreadyExists;
+                    continue;
+                }
 
-            ImmutableSortedDictionary<string, byte[]> files = _tree.Files.Add(path, bytes);
-            if (!files.ContainsKey(HistoryPaths.Meta))
-                files = files.Add(HistoryPaths.Meta, HistoryJson.Write(new HistoryMeta { CreatedAt = _time.GetUtcNow(), Producer = _producer }));
+                updated = updated.Add(batch[i].Key, batch[i].Value.ToArray());
+                results[i] = AppendResult.Added;
+            }
 
-            Volatile.Write(ref _tree, new Tree(_tree.Version + 1, files));
-            return Task.FromResult(AppendResult.Added);
+            if (results.Contains(AppendResult.Added))
+            {
+                if (!updated.ContainsKey(HistoryPaths.Meta))
+                    updated = updated.Add(HistoryPaths.Meta, HistoryJson.Write(new HistoryMeta { CreatedAt = _time.GetUtcNow(), Producer = _producer }));
+
+                Volatile.Write(ref _tree, new Tree(_tree.Version + 1, updated));
+            }
+
+            return Task.FromResult<IReadOnlyList<AppendResult>>(results);
         }
     }
 
@@ -71,16 +90,7 @@ public sealed class InMemoryHistoryStore : IHistoryStore
         if (basedOn is not Snapshot snapshot || !ReferenceEquals(snapshot.Store, this))
             throw new ArgumentException("The snapshot was not opened from this store.", nameof(basedOn));
 
-        // Copied before validating, so a caller changing its dictionary can't slip a path past the check.
-        KeyValuePair<string, ReadOnlyMemory<byte>?>[] requested = [.. changes];
-        foreach (KeyValuePair<string, ReadOnlyMemory<byte>?> change in requested)
-        {
-            if (change.Value is null && IsUnder(change.Key, HistoryPaths.Runs))
-                continue;
-
-            RequireUnder(change.Key, Stats, nameof(changes));
-        }
-
+        KeyValuePair<string, ReadOnlyMemory<byte>?>[] requested = StorePaths.CheckCompaction(changes, nameof(changes));
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
@@ -103,8 +113,8 @@ public sealed class InMemoryHistoryStore : IHistoryStore
 
     private static bool SameStats(ImmutableSortedDictionary<string, byte[]> before, ImmutableSortedDictionary<string, byte[]> now)
     {
-        KeyValuePair<string, byte[]>[] a = [.. before.Where(f => f.Key.StartsWith(Stats, StringComparison.Ordinal))];
-        KeyValuePair<string, byte[]>[] b = [.. now.Where(f => f.Key.StartsWith(Stats, StringComparison.Ordinal))];
+        KeyValuePair<string, byte[]>[] a = [.. before.Where(f => f.Key.StartsWith(StorePaths.Stats, StringComparison.Ordinal))];
+        KeyValuePair<string, byte[]>[] b = [.. now.Where(f => f.Key.StartsWith(StorePaths.Stats, StringComparison.Ordinal))];
         if (a.Length != b.Length)
             return false;
 
@@ -116,21 +126,6 @@ public sealed class InMemoryHistoryStore : IHistoryStore
 
         return true;
     }
-
-    private static void RequireUnder(string path, string folder, string parameter)
-    {
-        ArgumentNullException.ThrowIfNull(path, parameter);
-        if (!IsUnder(path, folder))
-            throw new ArgumentException($"'{path}' is not a file under {folder}.", parameter);
-    }
-
-    // A normalized relative path: no empty, '.' or '..' segment, no backslash, so a change can't
-    // escape its folder.
-    private static bool IsUnder(string path, string folder) =>
-        path.StartsWith(folder, StringComparison.Ordinal)
-        && path.Length > folder.Length
-        && !path.Contains('\\', StringComparison.Ordinal)
-        && path.Split('/').All(segment => segment.Length > 0 && segment is not "." and not "..");
 
     private sealed record Tree(long Version, ImmutableSortedDictionary<string, byte[]> Files);
 
