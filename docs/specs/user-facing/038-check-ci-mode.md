@@ -106,7 +106,7 @@ The read is skipped when there are no baselines to look up: no diff tests and no
 2. `HistoryView.LoadAsync` with `history.window` and `DeclarationKeys`: every key `DeclarationKeys.Of` gives for the `New` and `Old` side of each `TestChange`, plus `IdentityKeys.DeclarationKey` of every test with a failing attempt in the `TestRun` (Spec 006 §9.1).
 3. `HistoryBaselines` with the branch `context.DefaultBranch`, else `PullRequest.BaseBranch`, else, without a context, the branch `refs/remotes/origin/HEAD` points to; else the words `default branch` (for messages only, Spec 006 §9.2). Never the history ref's name: that is a data branch, and "flaky on `xping-history`" would mislead.
 
-The ref missing is "no history": `inputs.history.state: missing`, no diagnostic (Spec 026 §9). A read that fails is XPD042, `unreadable`, and the check goes on without baselines. `inputs.history.runs` is the count the view gives.
+The ref missing is "no history": `inputs.history.state: missing`, no diagnostic (Spec 026 §9). A read that fails is XPD042, `unreadable`, and the check goes on without baselines. `inputs.history.runs` is the count the view gives: `HistoryView.Runs`, the most runs of any loaded entry (0 when none loaded). A view the read marks unusable is `unreadable`. The `history` stage is listed whenever the ref guard runs, also when the read is skipped.
 
 ### 4.6 Rules and policy (`rules`, `policy`)
 
@@ -259,7 +259,7 @@ The PR comment has one marker per PR (Spec 035 §9). Two `check` jobs on one PR 
 - **One job** runs the tests and `check`.
 - **A fan-in job** runs one `check` over the results of several test jobs (matrix legs, shards), uploaded as artifacts. Session files (SDK, `capture`) carry their own job and environment, so the legs stay apart (Spec 008 §9). JUnit and TRX files carry none and get the fan-in job's key: same-slot results become indistinct (XPD038) and keep no history for this run. So matrix legs with JUnit or TRX should write sessions in the leg with `xping capture` (Spec 080), or run `check` per leg with `--no-comment` on all legs but one.
 
-Spec 043's `init` templates and `docs/reference/ci.md` follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
+Spec 043's `init` templates and `docs/reference/ci.md` (written in phase 3) follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
 
 ## 9. C# API (`Xping.Cli/Check`)
 
@@ -311,7 +311,8 @@ public static class CheckStages                                     // the names
 }
 ```
 
-- The constructor grows by phase: phase 1 takes `(cli, gitRunner, processStart)` and builds `GitChangeSource` and `DiffPipeline` itself; phase 2 takes the importers and scanners from `CliContext.Results` (`ResultServices`: session, TRX and JUnit importers, the C# scanner), a DI seam like `AnalyzerSet`, and builds the `ResultReader` from them; phase 3 adds the history factory and reporter seam.
+- The constructor stays `(cli, gitRunner, processStart)`: every seam is on `CliContext`, as the other commands have them. Phase 1 builds `GitChangeSource` and `DiffPipeline` itself; phase 2 takes the importers and scanners from `CliContext.Results` (`ResultServices`: session, TRX and JUnit importers, the C# scanner), a DI seam like `AnalyzerSet`, and builds the `ResultReader` from them; phase 3 takes the history factory from `CliContext.History` (`IHistoryStoreFactory`, `HistoryStores` in production), the adapters and reporters from the existing `CliContext` seams, and the output glyphs from `CliContext.OutputGlyphs`.
+- Phase 3 helpers: `CheckInputFields` (§4.7's `inputs` from the context and the change set), `CapabilityNotes` (§5.2) and `HistoryRefs` (the ref guard's default and current branches, shared with `HistoryStores`).
 - `inputs.results[]` is `ResultRead.Files` ordered by path; a file outside the repository is named by its file name (Spec 007 §3.2).
 - A bad `--results` pattern is checked by the option's validator (`ResultPatternSyntax.Validate`), so it is exit 64 before anything runs (§6.1). `CheckCommand` reads `processStart` (`Process.StartTime`, UTC) as its action starts; a test passes its own. A stage name not in `CheckStages.Order` is an `ArgumentException`, so a typo can't add a stage the schema doesn't list.
 - An `Evaluate` that throws is timed as `rules`.
@@ -363,7 +364,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 `TempGitRepo` (Spec 011), results from `samples/`, `FakeProviderAdapter` (Spec 008), and a history branch built with Spec 006's writer in a local bare repo, opened through a test `IHistoryStoreFactory` (§9). The adapter can't name a `file://` remote (Spec 026 §3.1 builds https URLs), so the factory is the seam. No network.
 
-**Worked examples** (`samples/check/<case>/`: `base/` and `head/` trees, results, history runs, `event.json`, `expected.json` through `CheckResultJson.ForComparison`):
+**Worked examples** (`samples/check/<case>/`: `base/` and `head/` trees, `results/*.session.json` written into the checkout's `out/`, `history.json` (`environment`, `runs`, and per test `outcomes` and `durationsMs` cycled over the runs), `event.json` (the pull request the fake adapter reports), `expected.json` through `CheckResultJson.ForComparison`, with the commits as `<merge-base>` and `<head>`). The sample sessions name a job, so in CI their environment is kept rather than replaced by the host's (Spec 024 §7.1):
 
 | Case | Pre-spec | Expected |
 |---|---|---|

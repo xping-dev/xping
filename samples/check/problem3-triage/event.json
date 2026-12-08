@@ -1,0 +1,17 @@
+{
+  "provider": "gitHub",
+  "event": "pullRequest",
+  "repository": "acme/shop",
+  "runId": "9031",
+  "runAttempt": 1,
+  "branch": "docs/readme",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 301,
+    "baseBranch": "main",
+    "headBranch": "docs/readme",
+    "title": "Say how to run the tests",
+    "description": "",
+    "isFork": false
+  }
+}

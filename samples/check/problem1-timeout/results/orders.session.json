@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0",
+  "producer": { "name": "xping-sdk-dotnet", "version": "2.0.0-alpha.1" },
+  "sessionId": "00000000-0000-4000-8000-000000038101",
+  "startedAt": "2026-12-01T09:00:00Z",
+  "endedAt": "2026-12-01T09:00:05Z",
+  "state": "complete",
+  "environment": { "key": "linux-x64/test", "keySource": "override", "job": { "name": "test" } },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "assembly": "Acme.Orders.Tests"
+      },
+      "attempt": { "number": 1, "origin": "initial" },
+      "outcome": "passed",
+      "durationMs": 412
+    }
+  ]
+}

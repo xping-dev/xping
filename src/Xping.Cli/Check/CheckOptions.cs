@@ -13,7 +13,7 @@ namespace Xping.Cli.Check;
 /// <param name="Provider">The <c>--provider</c> value.</param>
 /// <param name="Format">The <c>--format</c> value.</param>
 /// <param name="Output">The <c>--output</c> path; null for stdout.</param>
-/// <param name="NoComment">The <c>--no-comment</c> flag. TODO(spec 038 phase 3): the posting stage (§4.8).</param>
+/// <param name="NoComment">The <c>--no-comment</c> flag: post no PR comment (§4.8).</param>
 internal sealed record CheckOptions(
     string? Base,
     IReadOnlyList<string> Results,

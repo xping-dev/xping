@@ -1,0 +1,16 @@
+{
+  "environment": "linux-x64/test",
+  "runs": 40,
+  "tests": [
+    {
+      "key": "fqn:Shop.Tests.CheckoutTests.Applies_Voucher",
+      "outcomes": ["pass", "pass", "pass", "pass", "pass", "pass", "pass", "flaky"],
+      "durationsMs": [310, 295, 330, 301]
+    },
+    {
+      "key": "fqn:Shop.Tests.CheckoutTests.Totals_Order",
+      "outcomes": ["pass"],
+      "durationsMs": [8, 9, 7]
+    }
+  ]
+}

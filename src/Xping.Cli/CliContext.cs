@@ -6,7 +6,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Xping.Cli.Analysis;
 using Xping.Cli.Check;
 using Xping.Cli.Fingerprints;
+using Xping.Cli.History;
 using Xping.Cli.Hosting;
+using Xping.Core.Git;
+using Xping.Reporters.Text;
 
 namespace Xping.Cli;
 
@@ -27,6 +30,12 @@ internal sealed record CliContext(
 
     /// <summary>The importers and identity scanners <c>check</c> reads results with (Spec 038 §4.4).</summary>
     public ResultServices Results { get; init; } = ResultServices.Default;
+
+    /// <summary>Opens history for <c>check</c> (Spec 038 §4.5, §9); a test passes a store over a local bare repository.</summary>
+    public IHistoryStoreFactory History { get; init; } = new HistoryStores(new GitRunner(), TimeProvider.System);
+
+    /// <summary>The glyphs a text report on stdout uses; the job-log section uses them too (Spec 036 §7).</summary>
+    public ReportGlyphs OutputGlyphs { get; init; } = ReportGlyphs.Unicode;
 
     /// <summary>The writers and value generator <c>fingerprint add</c> runs (Spec 042 §12.2).</summary>
     public FingerprintServices Fingerprints { get; init; } = FingerprintServices.Default;

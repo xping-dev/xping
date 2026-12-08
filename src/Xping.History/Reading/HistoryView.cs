@@ -18,10 +18,11 @@ public sealed class HistoryView
 {
     private readonly Dictionary<(string Key, string EnvironmentKey, string? Target), StatsEntry> _byKey;
 
-    private HistoryView(IReadOnlyList<StatsEntry> entries, IReadOnlyList<Diagnostic> diagnostics)
+    private HistoryView(IReadOnlyList<StatsEntry> entries, IReadOnlyList<Diagnostic> diagnostics, bool unusable = false)
     {
         Entries = entries;
         Diagnostics = diagnostics;
+        IsUnusable = unusable;
         _byKey = entries.ToDictionary(e => (e.Key, e.EnvironmentKey, e.Target));
     }
 
@@ -30,6 +31,18 @@ public sealed class HistoryView
 
     /// <summary>The entries, by key, environment key, then target (null first), ordinal.</summary>
     public IReadOnlyList<StatsEntry> Entries { get; }
+
+    /// <summary>
+    /// The default-branch runs the baselines cover (Spec 007 §3.2 <c>inputs.history.runs</c>): the
+    /// most runs any loaded entry holds; 0 without entries.
+    /// </summary>
+    public int Runs => Entries.Count == 0 ? 0 : Entries.Max(e => e.Runs);
+
+    /// <summary>
+    /// Whether the whole history was refused (a file of a newer major, an invalid head file): no
+    /// entries, and the one diagnostic saying why. <c>check</c> reports it as <c>unreadable</c>.
+    /// </summary>
+    public bool IsUnusable { get; }
 
     /// <summary>
     /// <c>XPD013</c> for each invalid run file or shard skipped, or the one that made the history unusable;
@@ -189,5 +202,5 @@ public sealed class HistoryView
     private static Diagnostic? Newer(params Diagnostic?[] diagnostics) =>
         diagnostics.FirstOrDefault(d => d?.Code == DiagnosticCodes.HistoryVersionUnsupported);
 
-    private static HistoryView Unusable(Diagnostic diagnostic) => new([], [diagnostic]);
+    private static HistoryView Unusable(Diagnostic diagnostic) => new([], [diagnostic], unusable: true);
 }

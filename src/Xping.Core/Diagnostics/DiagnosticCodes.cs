@@ -284,6 +284,13 @@ public static class DiagnosticCodes
     public const string SarifBaselineNotWritten = "XPD052";
 
     /// <summary>
+    /// A capability <c>check</c> uses isn't available for a reason the user should know (Spec 038
+    /// §5.2): no PR comment (no token, a fork, an unsupported repository host), or the PR text or
+    /// default branch not read from the provider API. One per capability. The exit code doesn't change.
+    /// </summary>
+    public const string CapabilityUnavailable = "XPD053";
+
+    /// <summary>
     /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
     /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
     /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
@@ -320,7 +327,8 @@ public static class DiagnosticCodes
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
-            or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported => DiagnosticSeverity.Info,
+            or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
+            or CapabilityUnavailable => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 
