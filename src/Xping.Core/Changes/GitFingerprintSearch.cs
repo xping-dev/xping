@@ -280,10 +280,11 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
             GitResult result = _git.Run(_repoRoot, arguments, new GitRunOptions { NoLazyFetch = _noLazyFetch }, cancellationToken);
 
             // Exit 1 is "no match", not a failure. But git grep reports a blob it can't read (one
-            // missing from a partial clone with lazy fetch off) on stderr and still exits 0 or 1, and
-            // a match in that file would be lost: a failure (XPD030), not an answer.
+            // missing from a partial clone with lazy fetch off) as an error on stderr and still exits
+            // 0 or 1, and a match in that file would be lost: a failure (XPD030), not an answer. A
+            // warning (an unreadable global attributes file) loses nothing, so it doesn't count.
             string error = result.Error.Trim();
-            if (result.ExitCode is not (0 or 1) || error.Length > 0)
+            if (result.ExitCode is not (0 or 1) || ReportsAnError(error))
                 throw new GitException($"git grep failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {error}");
             if (result.ExitCode == 1)
                 continue;
@@ -293,6 +294,12 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
 
         return paths;
     }
+
+    private static bool ReportsAnError(string stderr) =>
+        stderr
+            .Split('\n')
+            .Select(line => line.TrimStart())
+            .Any(line => line.StartsWith("error:", StringComparison.Ordinal) || line.StartsWith("fatal:", StringComparison.Ordinal));
 
     // Values split so no call's arguments pass the budget; a value longer than it goes alone.
     private IEnumerable<List<string>> Chunks(List<string> values)

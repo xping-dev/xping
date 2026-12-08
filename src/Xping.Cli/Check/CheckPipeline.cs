@@ -300,14 +300,24 @@ internal sealed partial class CheckPipeline
             scrubber);
         LogTimes(run.Clock.Stages, []);
 
+        // §4.9: every diagnostic reaches stderr before the reporter. After an internal error only
+        // XPD018 is held back: XpingApp prints its own line for it on the rethrow (Spec 007 §7).
+        if (!writeStderr)
+        {
+            RepoConfig.WriteDiagnostics(
+                _cli,
+                [.. result.Diagnostics.Where(diagnostic =>
+                    diagnostic.Code != DiagnosticCodes.InternalError && !_cli.Printed.Contains(diagnostic, scrubber))]);
+        }
+
         // TODO(spec 038 phase 3): posting runs for an error result too, when there is a context (§4.8).
         run.Reporting = true;
         ReportOutcome outcome = await ResultReporting.ReportWithProblemsAsync(
                 _cli, run.Options.Format, run.Options.Output, result, scrubber, writeStderr, cancellationToken)
             .ConfigureAwait(false);
 
-        // §6.3 rule 3: after an internal error the stderr lines were held back for XpingApp's; with
-        // the report unwritten there is no rethrow, so they are printed here: XPD018, then XPD046.
+        // §6.3 rule 3: with the report unwritten there is no rethrow, so XPD018 is printed here,
+        // then XPD046.
         if (!writeStderr && outcome.Unwritten)
         {
             ResultReporting.WriteUnprinted(_cli, result, scrubber);

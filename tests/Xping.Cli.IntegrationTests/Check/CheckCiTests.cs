@@ -3,8 +3,10 @@
 
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Analysis;
 using Xping.Core;
 using Xping.Core.Diagnostics;
+using Xping.Core.Facts;
 using Xping.Core.Results;
 using Xping.Core.Rules;
 using Xping.Reporters.Json;
@@ -284,6 +286,31 @@ public sealed class CheckCiTests : IDisposable
     }
 
     [Fact]
+    public void AnInternalErrorStillPrintsTheResultsOtherDiagnostics()
+    {
+        (TempGitRepo repo, _, _) = Weakened();
+        repo.Commit("nested", ("legacy/.xping.yml", InvalidConfig));
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exitCode = TestCli.Run(
+            ["check", "--base", "main", "--format", "json"],
+            output,
+            error,
+            configureServices: services => services
+                .AddSingleton<Hosting.IWorkspace>(new StubWorkspace(repo.Root))
+                .AddSingleton(new AnalyzerSet(CheckAnalyzers.Analyzers, CheckAnalyzers.Readers) { MarkerReaders = [new BrokenMarkerReader()] }));
+
+        // XPD011 is in the result and on stderr; XPD018 is on stderr once, as XpingApp's line.
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.Equal([DiagnosticCodes.ConfigFileIgnored, DiagnosticCodes.InternalError], Codes(Read(output.ToString())));
+        string stderr = error.ToString();
+        Assert.Contains("legacy/.xping.yml", stderr, StringComparison.Ordinal);
+        Assert.Contains("xping: internal error: broken marker reader", stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain("XPD018", stderr, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StageTimingsAreInTheVerboseLog()
     {
         (TempGitRepo repo, _, _) = Weakened();
@@ -320,5 +347,13 @@ public sealed class CheckCiTests : IDisposable
             CheckResultJson.Write(CheckResultJson.ForComparison(Read(json)), stream);
             return Encoding.UTF8.GetString(stream.ToArray());
         }
+    }
+
+    // Throws while the fingerprint search is built, after XPD011 is recorded: a bug, not an XPD030.
+    private sealed class BrokenMarkerReader : IFingerprintMarkerReader
+    {
+        public IReadOnlyList<string> Languages => throw new InvalidOperationException("broken marker reader");
+
+        public IReadOnlyList<MarkedTest> Read(SourceFile file, CancellationToken cancellationToken) => [];
     }
 }

@@ -159,6 +159,31 @@ public sealed class GitFingerprintSearchTests
         Assert.Equal(before, Directory.GetFiles(packs).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void AGitWarningAloneDoesNotFailTheSearch()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An unreadable file needs Unix file modes.");
+            return;
+        }
+
+        using TempGitRepo repo = TempGitRepo.Init();
+        string head = repo.Commit("first", ("tests/CartTests.cs", "test AddsItem fp-1\n"));
+
+        // An attributes file git can't read: it warns on every command and goes on.
+        string attributes = Path.Combine(repo.Root, ".git", "unreadable-attributes");
+        File.WriteAllText(attributes, "*.cs diff\n");
+        File.SetUnixFileMode(attributes, UnixFileMode.None);
+        repo.Run("config", "core.attributesFile", attributes);
+        GitResult grep = new GitRunner().Run(repo.Root, ["grep", "-F", "-l", "-I", "-e", "fp-1", head, "--", "*.cs"], Token);
+        Assert.SkipUnless(grep.Error.Contains("warning:", StringComparison.Ordinal), "git read the file anyway (running as root?).");
+
+        GitFingerprintSearch search = Commit(repo, head, new LineReader());
+
+        Assert.Single(search.Find("fp-1", Token));
+    }
+
     private static bool GitAtLeast(int major, int minor)
     {
         string text = new GitRunner().Run(Path.GetTempPath(), ["version"], CancellationToken.None).FirstLine;
