@@ -488,7 +488,7 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
    - **(a) Accept for v1.** Developer clones exclude the branch with the negative refspec (Q15, printed by `init`), and CI reads depth-1 blobless. The full history is fetched only by `history verify` (Spec 084) and by anyone who clones every branch. The number is recorded in `docs/reference/history.md` (Size).
    - **(b) Shrink before v1.** Run files are 1.7× the estimate, and the daily rewrite of every shard churns git. Candidates from §12: coarser duration rounding (0.01 ms → 1 ms), leaner run lines, a per-shard run table instead of a timestamp per sample, a smaller default window. Needs a second measurement to show which one pays, and the run doesn't record how the 2.75 GB splits between run files and shards.
 
-   Chosen: (a). Follow-up `FU-006-0001` (target Spec 026, after Spec 010) first reruns `TheFullSizeEstimate` with the repack to replace the upper bound, then measures the split between run files and shards and shrinks whichever dominates, before the format becomes a public contract at first release.
+   Chosen: (a). Follow-up `FU-006-0001` (after Spec 010) first reruns `TheFullSizeEstimate` with the repack to replace the upper bound, then measures the split between run files and shards and shrinks whichever dominates, before the format becomes a public contract at first release.
 
 **On real providers (Spec 010 §11.5, 2026-12-07).** Spec 010 ran this generator (unchanged, from a spike console) and pushed the year to GitHub, GitLab and Azure DevOps:
 
@@ -496,15 +496,15 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 - **Blobless partial fetch works everywhere**, so no provider needs a lower `retainDays`; the per-provider fallback above is not used.
 - **`check`'s read misses its 3 s share on latency, not bytes.** It downloads 4.3 MB, but p95 is 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s alone, but four of 20 jobs were slow). GitHub serves these packs at about 1 MB/s, and 3.4 MB of the 4.3 are the ~60 pending run files; GitLab costs about 0.8 s per request, three requests in all. Shrinking shards doesn't help either.
 
-So `FU-006-0001` (target Spec 026 phase 3) now: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. Until then the budgets stand and the miss is an open risk (§16).
+So `FU-006-0001` then: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. Until then the budgets stand and the miss is an open risk (§16).
 
-**FU-006-0001, Spec 026 phase 3: partly done, not closed.**
+**FU-006-0001: partly done in Spec 026 phase 3, not closed.**
 
 - Done: fold markers (§6.4) let `check` read `state.json`, its shards and the pending runs in one batch, so a read is a tip fetch plus one blob fetch: two requests, not three (GitLab's lever). The settle time is 6 h, not 24 h (§7.6 step 2), so a daily compaction leaves about one day of pending runs, not two (GitHub's lever).
 - Not measured: the split. The generator now reports the repacked repository's bytes by run files, shards, `state.json`, trees and commits, but `TheFullSizeEstimate` (~1.5 h) wasn't rerun in this phase, so this section has no split yet and nothing was shrunk on its evidence. Run files stay 583 KB each and the default window stays 100.
 - Not verified: `check`'s p95 under 3 s. The two changes above cut one request and about half the pending-run bytes, but only a remeasure on the real providers (Spec 010 S1) can show the share is met. Until it is, the 5.5–7.3 s above stands.
 
-The follow-up stays open for the split, the shrink it points to, and the remeasure.
+The follow-up stays open, with no target spec or phase, for the split, the shrink it points to, and the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
 
 ## 13. Decisions
 

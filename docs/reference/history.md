@@ -9,7 +9,10 @@ meta.json                 marks the branch as Xping history
 runs/<name>.json          one file per CI job on the default branch, never edited
 stats/state.json          compaction state
 stats/tests/<xx>.json     per-test stats, 256 shards
+stats/folded/<name>.json  fold marker for runs/<name>.json, empty on purpose
 ```
+
+`xping compact` writes a fold marker for each run file it has folded into the stats, and deletes the marker when it prunes that run. The markers are empty files, not JSON: their names let `xping check` skip folded runs without reading `stats/state.json` first. Don't delete them.
 
 Other files on the branch are ignored.
 
