@@ -118,6 +118,7 @@ internal static class HistorySizeGenerator
         // reuses those deltas. A full delta search across paths gives what one commit per run plus a
         // thorough repack would (git-fast-import(1) recommends this after an import).
         await git.RunAsync(["-C", repository, "repack", "-q", "-a", "-d", "-f", "--window=250", "--depth=50"], cancellationToken);
+        HistorySizeSplit split = await SplitAsync(git, repository, cancellationToken);
 
         return new HistorySizeReport
         {
@@ -139,6 +140,7 @@ internal static class HistorySizeGenerator
             CheckBlobBytes = await PackAsync(git, repository, checkReads.Select(p => blobs[p]), cancellationToken),
             CheckBlobPlainBytes = checkReads.Sum(p => (long)tree.Bytes(p).Length),
             RepackedRepositoryBytes = GitCli.PackBytes(repository),
+            Split = split,
             LoadAllShards = loadAll,
             LoadDeclarations = loadSome,
             Generation = generation.Elapsed,
@@ -174,6 +176,48 @@ internal static class HistorySizeGenerator
         }
 
         return blobs;
+    }
+
+    /// <summary>
+    /// The packed bytes of every object of the repository by what it holds (FU-006-0001): the bytes each
+    /// object takes in the pack, deltas included, so the parts add up to the repository's size.
+    /// </summary>
+    private static async Task<HistorySizeSplit> SplitAsync(GitCli git, string repository, CancellationToken cancellationToken)
+    {
+        // "<oid> <path>" for blobs and trees (the first path that reaches the object), "<oid>" for commits.
+        var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+        string objects = await git.TextAsync(["-C", repository, "rev-list", "--objects", "--all"], cancellationToken);
+        foreach (string line in objects.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int space = line.IndexOf(' ', StringComparison.Ordinal);
+            if (space > 0)
+                paths[line[..space]] = line[(space + 1)..];
+        }
+
+        long runs = 0, shards = 0, state = 0, otherBlobs = 0, trees = 0, commits = 0;
+        string sizes = await git.TextAsync(
+            ["-C", repository, "cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype) %(objectsize:disk)"],
+            cancellationToken);
+        foreach (string line in sizes.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] parts = line.Split(' ');
+            long size = long.Parse(parts[2], CultureInfo.InvariantCulture);
+            string path = paths.GetValueOrDefault(parts[0], string.Empty);
+            if (parts[1] == "commit")
+                commits += size;
+            else if (parts[1] == "tree")
+                trees += size;
+            else if (path.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal))
+                runs += size;
+            else if (path.StartsWith(HistoryPaths.Shards, StringComparison.Ordinal))
+                shards += size;
+            else if (path == HistoryPaths.State)
+                state += size;
+            else
+                otherBlobs += size;
+        }
+
+        return new HistorySizeSplit(runs, shards, state, otherBlobs, trees, commits);
     }
 
     /// <summary>The size of a pack of just these objects, deltified as a fetch would send them.</summary>
@@ -228,6 +272,12 @@ internal static class HistorySizeGenerator
     }
 }
 
+/// <summary>The repacked repository's bytes by what the objects hold (FU-006-0001).</summary>
+internal sealed record HistorySizeSplit(long Runs, long Shards, long State, long OtherBlobs, long Trees, long Commits)
+{
+    public long Total => Runs + Shards + State + OtherBlobs + Trees + Commits;
+}
+
 /// <summary>What the generator measured (Spec 006 §12).</summary>
 internal sealed record HistorySizeReport
 {
@@ -266,6 +316,8 @@ internal sealed record HistorySizeReport
 
     public required long RepackedRepositoryBytes { get; init; }
 
+    public required HistorySizeSplit Split { get; init; }
+
     public required TimeSpan LoadAllShards { get; init; }
 
     public required TimeSpan LoadDeclarations { get; init; }
@@ -294,6 +346,8 @@ internal sealed record HistorySizeReport
         Line($"| Load all shards and pending runs (`HistoryView`, best of 3) | {Ms(LoadAllShards)} |");
         Line($"| Load {s.DeclarationsRead} declarations and pending runs | {Ms(LoadDeclarations)} |");
         Line($"| Repository after `git repack -a -d -f --window=250 --depth=50` (every commit of the period) | {Mb(RepackedRepositoryBytes)} |");
+        Line($"| … run files / shards / `state.json` | {Mb(Split.Runs)} / {Mb(Split.Shards)} / {Mb(Split.State)} |");
+        Line($"| … trees / commits / other files | {Mb(Split.Trees)} / {Mb(Split.Commits)} / {Mb(Split.OtherBlobs)} |");
         Line($"| Generation (all), of which compaction | {Ms(Generation)}, {Ms(Compaction)} |");
         return text.ToString();
 

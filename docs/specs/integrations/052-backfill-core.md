@@ -85,7 +85,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 ### 4.6 Range
 
 - `since` = `--since`, else now − `retainDays`; raised to `prunedBefore` when that is later. `compact` drops any pending run started before `prunedBefore` unfolded (Spec 006 §7.6 step 1), so importing it would only add a file to delete.
-- `until` = now − `HistoryCompaction.SettleTime` (24 h, Spec 006 §7.6). A run that started within the settle time may still be running, or its `record` may not have landed; it is left to `record`.
+- `until` = now − `HistoryCompaction.SettleTime` (6 h, Spec 006 §7.6). A run that started within the settle time may still be running, or its `record` may not have landed; it is left to `record`.
 - `since` ≥ `until` → stdout ``Nothing to backfill: no time between <since> and <until>.``, exit 0.
 
 "Now" is the pipeline's `TimeProvider`, read once at the start.
@@ -438,7 +438,7 @@ No new exit code, config key or package (`System.IO.Compression` is in the BCL).
 | Unit of writing | A whole run, one commit (§4.8). |
 | Resume | No state file; the history is the state (§5.3). |
 | Batch size | 100 runs, or the store's limits (§4.8). Small enough that a killed job loses little, large enough that a year is tens of commits, not thousands (Spec 084 walks each). |
-| Range | `[max(--since or now − retainDays, prunedBefore), now − 24 h)` (§4.6). |
+| Range | `[max(--since or now − retainDays, prunedBefore), now − 6 h)` (§4.6; the settle time, Spec 006 §7.6). |
 | `--max-runs` | Counts added runs only, so a rerun isn't used up on runs it can't add. |
 | Walk order | The listing is read whole, then walked oldest first (§4.7), so a resumed backfill after a `compact` mostly adds newer runs; retried ones fold late. |
 | Stopping early | Exit 0 with XPD081; the summary says to run again (§8). |

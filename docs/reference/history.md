@@ -9,7 +9,10 @@ meta.json                 marks the branch as Xping history
 runs/<name>.json          one file per CI job on the default branch, never edited
 stats/state.json          compaction state
 stats/tests/<xx>.json     per-test stats, 256 shards
+stats/folded/<name>.json  fold marker for runs/<name>.json, empty on purpose
 ```
+
+`xping compact` writes a fold marker for each run file it has folded into the stats, and deletes the marker when it prunes that run. The markers are empty files, not JSON: their names let `xping check` skip folded runs without reading `stats/state.json` first. Don't delete them.
 
 Other files on the branch are ignored.
 
@@ -93,7 +96,15 @@ The token reaches git as an `Authorization` header through the environment, neve
 | GitLab | `Basic` with user `gitlab-ci-token` for the job token, `oauth2` for an access token |
 | Azure Pipelines | `Bearer` for a JWT (`SYSTEM_ACCESSTOKEN`, an Entra token); `Basic` with an empty user for a PAT |
 
-The user names are provisional until Spec 010's provider record confirms them.
+These forms were checked on GitHub.com, GitLab.com and Azure DevOps Services. What `XPING_HISTORY_TOKEN` holds per provider:
+
+| Provider | Writer |
+|---|---|
+| GitHub | A GitHub App installation token the job mints, with Contents: Read and write only |
+| GitLab | A project access token (role Maintainer, scope `write_repository`); needs Premium or Ultimate to keep other Maintainers off the branch |
+| Azure Pipelines | An Entra token for a service principal, set inside `AzureCLI@2` with `az account get-access-token`; nothing stored |
+
+`xping init` prints the setup steps.
 
 ## Commits
 

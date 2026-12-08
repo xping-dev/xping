@@ -23,6 +23,25 @@ public static class HistoryPaths
     public const string Shards = "stats/tests/";
 
     /// <summary>
+    /// The folder of fold markers: one empty file per run file in <c>state.folded</c>, named as the run
+    /// file (Spec 006 §6.4), so a reader finds the pending runs in the tree listing alone.
+    /// </summary>
+    public const string Folded = "stats/folded/";
+
+    /// <summary>The fold marker of a run file: <c>stats/folded/&lt;name&gt;.json</c> for <c>runs/&lt;name&gt;.json</c>.</summary>
+    /// <param name="runPath">A path under <see cref="Runs"/>.</param>
+    /// <returns>The marker's path.</returns>
+    /// <exception cref="ArgumentException">The path is not under <see cref="Runs"/>.</exception>
+    public static string FoldMarker(string runPath)
+    {
+        ArgumentNullException.ThrowIfNull(runPath);
+        if (!runPath.StartsWith(Runs, StringComparison.Ordinal))
+            throw new ArgumentException($"'{runPath}' is not under {Runs}.", nameof(runPath));
+
+        return Folded + runPath[Runs.Length..];
+    }
+
+    /// <summary>
     /// The shard that holds a test key's entries: <c>stats/tests/&lt;xx&gt;.json</c>, where <c>xx</c>
     /// is the first two lowercase hex characters of SHA-256 over the UTF-8 declaration key (Spec 006
     /// §6.2). Every case, concrete class, environment and target of one declaration share it.

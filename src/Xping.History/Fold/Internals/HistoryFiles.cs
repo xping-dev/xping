@@ -29,13 +29,29 @@ internal static partial class HistoryFiles
         return [.. snapshot.List(HistoryPaths.Runs).Where(p => IsRun(p) && !folded.Contains(p)).Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>
+    /// Run files without a fold marker, ordinal: the pending runs as the tree shows them (§6.4), known
+    /// before <c>state.json</c> is read. Only a guess: <c>state.folded</c> decides.
+    /// </summary>
+    public static IReadOnlyList<string> Unmarked(IHistorySnapshot snapshot)
+    {
+        var markers = new HashSet<string>(snapshot.List(HistoryPaths.Folded), StringComparer.Ordinal);
+        return [.. snapshot.List(HistoryPaths.Runs).Where(p => IsRun(p) && !markers.Contains(HistoryPaths.FoldMarker(p))).Order(StringComparer.Ordinal)];
+    }
+
     /// <summary>The first batch (§9.1): <c>meta.json</c> and <c>state.json</c>, null when absent.</summary>
     public static async Task<(HistoryRead<HistoryMeta>? Meta, HistoryRead<StatsState>? State)> ReadHeadAsync(
         IHistorySnapshot snapshot, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, ReadOnlyMemory<byte>> head =
             await snapshot.ReadManyAsync([HistoryPaths.Meta, HistoryPaths.State], cancellationToken).ConfigureAwait(false);
+        return Head(head);
+    }
 
+    /// <summary><c>meta.json</c> and <c>state.json</c> from files already read, null when absent.</summary>
+    public static (HistoryRead<HistoryMeta>? Meta, HistoryRead<StatsState>? State) Head(
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> head)
+    {
         return (
             head.TryGetValue(HistoryPaths.Meta, out ReadOnlyMemory<byte> meta) ? HistoryJson.ReadMeta(meta, HistoryPaths.Meta) : null,
             head.TryGetValue(HistoryPaths.State, out ReadOnlyMemory<byte> state) ? HistoryJson.ReadState(state, HistoryPaths.State) : null);

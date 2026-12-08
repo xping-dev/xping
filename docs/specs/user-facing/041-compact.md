@@ -113,7 +113,7 @@ Verification (§4.5) has already failed on every case below; they are the guard 
 - A `HistoryStoreException` from the plan's blob reads (the snapshot is blobless, so shards and pending runs are fetched here) is mapped as the snapshot fetch: §6.3's XPD059, exit 0. These reads are small (Spec 006 §12: ~70 MB at most).
 - `Changes()` throws `HistoryWriteException` (a shard or `state.json` over 64 MiB, Spec 006 §9.3) → XPD056 (``Compaction not written: <path> would be over 64 MiB.``), exit 2.
 
-The plan folds the eligible runs (24 h settle time from the job start, Spec 006 §7.6 step 2), applies the aliases first seen in them (Spec 006 §8.2, the FQN → fingerprint merge of Spec 002 §8), deletes folded runs older than `retainDays` (Spec 006 §10) and drops pending runs started before `prunedBefore` (Spec 006 §7.6 step 1). `compact` adds no rule of its own.
+The plan folds the eligible runs (6 h settle time from the job start, Spec 006 §7.6 step 2), applies the aliases first seen in them (Spec 006 §8.2, the FQN → fingerprint merge of Spec 002 §8), deletes folded runs older than `retainDays` (Spec 006 §10) and drops pending runs started before `prunedBefore` (Spec 006 §7.6 step 1). `compact` adds no rule of its own.
 
 ### 4.6.1 Badge
 
@@ -200,7 +200,7 @@ As Spec 040 §6.3 and §6.4. An unexpected exception is XPD018, exit 70. 130 (ca
 
 **One scheduled job, once a day, on the default branch.** It checks out `HEAD` (depth 1 is enough), maps `XPING_HISTORY_TOKEN` into the `compact` step only, and runs `xping compact`. No separate `history verify` step: `compact` verifies first (§4.5). Spec 043's `init` writes it; `docs/reference/history.md` explains it.
 
-- **Daily.** Runs fold only after the 24 h settle time (Spec 006 §7.6), so pending runs reach about two days just before each compaction; Spec 006 §12 and Spec 010 M4 measure `check` at that point. Compacting more often folds little more. Less often lets pending runs grow, and `check` reads every pending run.
+- **Daily.** Runs fold only after the 6 h settle time (Spec 006 §7.6), so pending runs reach about a day just before each compaction (two days while the settle time was 24 h); Spec 006 §12 and Spec 010 M4 measure `check` at that point. Compacting more often folds little more. Less often lets pending runs grow, and `check` reads every pending run.
 - **Off-peak.** Fewer `record` pushes race the compaction (each lost race rebuilds, Spec 026 §6.4). `init` picks a fixed minute, not `:00`, since provider schedulers are busiest on the hour.
 - **Manual runs** on the default branch are allowed (GitHub `workflow_dispatch`, a GitLab pipeline run, an Azure DevOps manual run). Two at once: one wins, the other is `Conflict`, exit 0.
 - **GitLab:** the writer credential is scoped to an environment that only the `record` and `compact` jobs declare, never a test job (Spec 040 §7.2); `compact` runs in its own job. The component skeleton's `compact.yml` ran only on `schedule` (not manual runs), declared no environment and exported the token as `GITLAB_TOKEN`; Spec 057 deletes it (install only), and `init`'s `xping-compact` job (Spec 043 §7.3) has the fixes.

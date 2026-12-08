@@ -79,13 +79,16 @@ public sealed class GitLabAdapter : ICiProviderAdapter
             [SkipCiPushOption]);
     }
 
-    /// <summary>The Basic user name for <c>CI_JOB_TOKEN</c>. Provisional (Spec 010 P3).</summary>
+    /// <summary>The Basic user name for <c>CI_JOB_TOKEN</c>: the only one GitLab takes with it (Spec 010 §11.4, P3).</summary>
     public const string JobTokenUser = "gitlab-ci-token";
 
-    /// <summary>The Basic user name for an access token. Provisional (Spec 010 P3).</summary>
+    /// <summary>The Basic user name for the writer's project access token (Spec 010 §11.4, P3).</summary>
     public const string AccessTokenUser = "oauth2";
 
-    /// <summary>The push option that stops the history push from starting a pipeline. Provisional (Spec 010 R2).</summary>
+    /// <summary>
+    /// The push option that stops the history push from starting a pipeline, beside <c>[skip ci]</c>
+    /// in the message (Spec 010 §11.3, R2).
+    /// </summary>
     public const string SkipCiPushOption = "ci.skip";
 
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
