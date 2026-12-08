@@ -2,12 +2,23 @@
   "schemaVersion": "1.0",
   "producer": {
     "name": "xping-sdk-dotnet",
-    "version": "2.0.0-alpha.1"
+    "version": "2.0.0-dev.89dcd2b"
   },
-  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d02",
-  "startedAt": "2026-11-30T10:05:00Z",
-  "endedAt": "2026-11-30T10:05:02Z",
+  "sessionId": "bcebd1ec-d1ba-48e1-96cd-ba2fafe611ae",
+  "startedAt": "2026-12-08T14:59:09.516409Z",
+  "endedAt": "2026-12-08T14:59:09.537106Z",
   "state": "complete",
+  "environment": {
+    "key": "macos-arm64",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "macos",
+      "arch": "arm64"
+    },
+    "runner": {
+      "cpuCount": 15
+    }
+  },
   "executions": [
     {
       "identity": {
@@ -18,8 +29,8 @@
         "displayName": "AddsItem",
         "assembly": "Shop.Tests",
         "source": {
-          "file": "tests/Shop.Tests/CartTests.cs",
-          "line": 18
+          "file": "samples/sessions/sdk/src/CartTests.cs",
+          "line": 14
         }
       },
       "target": "net8.0",
@@ -28,7 +39,29 @@
         "origin": "initial"
       },
       "outcome": "passed",
-      "durationMs": 4
+      "durationMs": 3.179,
+      "startedAt": "2026-12-08T14:59:09.522298Z"
+    },
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CartTests.Empties",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Empties",
+        "displayName": "Empties",
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/CartTests.cs",
+          "line": 17
+        }
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 0.3224,
+      "startedAt": "2026-12-08T14:59:09.531341Z"
     },
     {
       "identity": {
@@ -38,7 +71,11 @@
         "fullyQualifiedName": "Shop.Tests.CartTestsBase.Removes",
         "concreteClass": "Shop.Tests.SqlCartTests",
         "displayName": "Removes",
-        "assembly": "Shop.Tests"
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/CartTests.cs",
+          "line": 24
+        }
       },
       "target": "net8.0",
       "attempt": {
@@ -46,23 +83,8 @@
         "origin": "initial"
       },
       "outcome": "passed",
-      "durationMs": 6
-    },
-    {
-      "identity": {
-        "key": "fqn:Shop.Tests.CartTests.Empties",
-        "keyKind": "fqn",
-        "fullyQualifiedName": "Shop.Tests.CartTests.Empties",
-        "displayName": "Empties",
-        "assembly": "Shop.Tests"
-      },
-      "target": "net8.0",
-      "attempt": {
-        "number": 1,
-        "origin": "initial"
-      },
-      "outcome": "passed",
-      "durationMs": 1
+      "durationMs": 3.9006,
+      "startedAt": "2026-12-08T14:59:09.532362Z"
     }
   ]
 }

@@ -75,6 +75,28 @@ public sealed class SessionSchemaTests
         Assert.True(results.IsValid, Describe(results));
     }
 
+    /// <summary>Every session the SDK wrote for this repository's fixtures (Spec 061 §10), relative to <c>samples/</c>.</summary>
+    public static TheoryData<string> SdkSessions()
+    {
+        string samples = RepositoryPaths.Combine("samples");
+        return
+        [
+            .. Directory.GetFiles(Path.Combine(samples, "sessions", "sdk"), "*.input.json")
+                .Concat(Directory.GetFiles(Path.Combine(samples, "identity"), "sdk.json", SearchOption.AllDirectories))
+                .Select(f => Path.GetRelativePath(samples, f).Replace('\\', '/'))
+                .Order(StringComparer.Ordinal),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(SdkSessions))]
+    public void EverySdkSessionMatchesTheSchema(string file)
+    {
+        EvaluationResults results = Validate(JsonNode.Parse(File.ReadAllText(RepositoryPaths.Combine("samples", file))));
+
+        Assert.True(results.IsValid, Describe(results));
+    }
+
     [Theory]
     [InlineData("future-minor.json")]
     [InlineData("future-major.json")]
