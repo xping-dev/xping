@@ -95,7 +95,7 @@ internal sealed class TestPopulation
 
     private RunTest Test(int index)
     {
-        double ms = ExpRound(_baseMs[index] * (0.85 + (0.3 * NextDouble())));
+        double ms = Math.Round(_baseMs[index] * (0.85 + (0.3 * NextDouble())), 2, MidpointRounding.AwayFromZero);
         Kind kind = _kinds[index];
         if (kind == Kind.Flaky && _random.Next(100) < 5)
         {
@@ -134,20 +134,6 @@ internal sealed class TestPopulation
         ExceptionType = "Xunit.Sdk.EqualException",
         Site = FailureSite.TestBody,
     };
-
-    // EXPERIMENT
-    public static readonly AsyncLocal<string> Mode = new();
-
-    private static double ExpRound(double v)
-    {
-        string mode = Mode.Value ?? "2dp";
-        if (mode == "2dp") return Math.Round(v, 2, MidpointRounding.AwayFromZero);
-        if (mode == "1ms") return Math.Round(v, 0, MidpointRounding.AwayFromZero);
-        int sig = mode == "3sig" ? 3 : 2;
-        int digits = sig - 1 - (int)Math.Floor(Math.Log10(v));
-        digits = Math.Min(digits, 2);
-        return digits >= 0 ? Math.Round(v, digits, MidpointRounding.AwayFromZero) : Math.Round(v / Math.Pow(10, -digits), MidpointRounding.AwayFromZero) * Math.Pow(10, -digits);
-    }
 
     private double NextDouble() => _random.Next(1_000_000) / 1_000_000.0;
 }

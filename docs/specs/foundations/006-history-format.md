@@ -498,6 +498,14 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 
 So `FU-006-0001` (target Spec 026 phase 3) now: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. Until then the budgets stand and the miss is an open risk (§16).
 
+**FU-006-0001, Spec 026 phase 3: partly done, not closed.**
+
+- Done: fold markers (§6.4) let `check` read `state.json`, its shards and the pending runs in one batch, so a read is a tip fetch plus one blob fetch: two requests, not three (GitLab's lever). The settle time is 6 h, not 24 h (§7.6 step 2), so a daily compaction leaves about one day of pending runs, not two (GitHub's lever).
+- Not measured: the split. The generator now reports the repacked repository's bytes by run files, shards, `state.json`, trees and commits, but `TheFullSizeEstimate` (~1.5 h) wasn't rerun in this phase, so this section has no split yet and nothing was shrunk on its evidence. Run files stay 583 KB each and the default window stays 100.
+- Not verified: `check`'s p95 under 3 s. The two changes above cut one request and about half the pending-run bytes, but only a remeasure on the real providers (Spec 010 S1) can show the share is met. Until it is, the 5.5–7.3 s above stands.
+
+The follow-up stays open for the split, the shrink it points to, and the remeasure.
+
 ## 13. Decisions
 
 | Question (breakdown or review) | Decision |
@@ -589,7 +597,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 16. Open questions and risks
 
-- **Size** (§12): measured. A repacked year adds 1 002 MB to a full clone, on the 1 GB budget (Spec 010 §11.5); accepted for v1. `check`'s history read takes 5.5–7.3 s at p95 on real providers, over its 3 s share, on latency rather than bytes. Shrinking run files and pending runs, and cutting round trips, is `FU-006-0001`.
+- **Size** (§12): measured. A repacked year adds 1 002 MB to a full clone, on the 1 GB budget (Spec 010 §11.5); accepted for v1. `check`'s history read takes 5.5–7.3 s at p95 on real providers, over its 3 s share, on latency rather than bytes. `FU-006-0001` (still open, §12.1): fold markers cut the read to two requests and a 6 h settle time halves the pending runs, but neither is remeasured on real providers; the split between run files and shards is unmeasured, and run files aren't shrunk yet.
 - **Settle time** of 6 h, measured from the job start, means compacted stats lag up to a day with a daily compaction; readers fold pending runs, so `check` doesn't. A job running longer than 6 h (a self-hosted runner, a raised GitLab timeout), or a `record` job that starts more than 6 h after the job it records, folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 §9 backfills before the first `compact` where it can, and says so (XPD082) when it can't.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
