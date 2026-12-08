@@ -1,0 +1,5821 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 10,
+      "testFiles": 10
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_431056cd393f883f",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.NameConstructionAndActingCall_IsHigh",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.NameConstructionAndActingCall_IsHigh"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 10,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 10
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2fe5d18e47ebf58c",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AConstructionAlone_IsNoGuess",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AConstructionAlone_IsNoGuess"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 20,
+            "column": 5,
+            "endLine": 26,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 20
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_fb420833ac088565",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.ATieBrokenByTheName",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.ATieBrokenByTheName"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 28,
+            "column": 5,
+            "endLine": 36,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 28
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_705131a43e229739",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.TheFallbackActingCall",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.TheFallbackActingCall"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 38,
+            "column": 5,
+            "endLine": 46,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 38
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d9de6089ee78f525",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AnAwaitedFallbackThroughWaitAsync",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AnAwaitedFallbackThroughWaitAsync"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 48,
+            "column": 5,
+            "endLine": 56,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 48
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7b6c8eef31cfdd47",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests+Nested.ANestedClassTakesTheNearestSuffix",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests+Nested.ANestedClassTakesTheNearestSuffix"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 60,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 60
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d7967e4969bdd012",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ParameterTests.ConstructionAndActingCall_IsMedium",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ParameterTests.ConstructionAndActingCall_IsMedium"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 70,
+            "column": 5,
+            "endLine": 76,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 70
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_458c94f7b1edf22d",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ParameterTests.ATie_IsNoGuess",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ParameterTests.ATie_IsNoGuess"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 78,
+            "column": 5,
+            "endLine": 86,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 78
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_adb4e962caf98019",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ParameterTests.AStaticActingCall_GivesNoSignal",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ParameterTests.AStaticActingCall_GivesNoSignal"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 88,
+            "column": 5,
+            "endLine": 92,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 88
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_98cee375549fe875",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.PriceRuleRegistryTests.NameAlone_IsLow",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.PriceRuleRegistryTests.NameAlone_IsLow"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 97,
+            "column": 5,
+            "endLine": 101,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 97
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e0f34315396a9e21",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.SiteTests.ANameNotInTheBody_NamesNothing",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.SiteTests.ANameNotInTheBody_NamesNothing"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 106,
+            "column": 5,
+            "endLine": 112,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 106
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b89f6053443de404",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.PriceRuleTests`1.AGenericClassAndATypeParameter_NameNothing",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.PriceRuleTests`1.AGenericClassAndATypeParameter_NameNothing"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 117,
+            "column": 5,
+            "endLine": 123,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 117
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b4f84b0ebf4429a7",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ReceiptTest.Test",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ReceiptTest.Test"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 128,
+            "column": 5,
+            "endLine": 129,
+            "endColumn": 57
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 128
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b5aab175c76a9d8d",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ReceiptSpecs.Specs",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ReceiptSpecs.Specs"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 134,
+            "column": 5,
+            "endLine": 135,
+            "endColumn": 58
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 134
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_da005281086e14b7",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ReceiptSpec.Spec",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ReceiptSpec.Spec"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 140,
+            "column": 5,
+            "endLine": 141,
+            "endColumn": 57
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 140
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9aa451c1988a8ce2",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ReceiptShould.Should",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ReceiptShould.Should"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 146,
+            "column": 5,
+            "endLine": 147,
+            "endColumn": 59
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 146
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c8eef1693b63da17",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.ReceiptFixture.Fixture",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.ReceiptFixture.Fixture"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 152,
+            "column": 5,
+            "endLine": 153,
+            "endColumn": 60
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 152
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_02b34cc09f91ac3c",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.Tests.AnEmptyName_NamesNothing",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.Tests.AnEmptyName_NamesNothing"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 158,
+            "column": 5,
+            "endLine": 159,
+            "endColumn": 77
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 158
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_04a644147ce50a0f",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Literal_AndConstantLocal",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Literal_AndConstantLocal"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 16,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 9
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8a4fd3378bc80661",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.RealCall_ThroughALocal",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.RealCall_ThroughALocal"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 18,
+            "column": 5,
+            "endLine": 26,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 18
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_a75c1bf962bb976a",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.StaticCall_AndStaticProperty",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.StaticCall_AndStaticProperty"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 28,
+            "column": 5,
+            "endLine": 33,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 28
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_84c0632ca8b0f4a8",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASameFileTypesStaticCall",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASameFileTypesStaticCall"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 35,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 35
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8bd87e20a9c329bc",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AConstructionAssertedItself",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AConstructionAssertedItself"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 45,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 41
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7f1c549cae0f1fbd",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Foreach_Pattern_Deconstruction_OutVar",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Foreach_Pattern_Deconstruction_OutVar"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 47,
+            "column": 5,
+            "endLine": 62,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 47
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_839d328f5b814f3b",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ConstantsThroughDeconstructionForeachAndPattern_AreUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ConstantsThroughDeconstructionForeachAndPattern_AreUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 64,
+            "column": 5,
+            "endLine": 76,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 64
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e644f09a9b1b9250",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ALocalWrittenAgain_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ALocalWrittenAgain_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 78,
+            "column": 5,
+            "endLine": 86,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 78
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2ee561a5712887b3",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Arithmetic_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.Arithmetic_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 88,
+            "column": 5,
+            "endLine": 94,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 88
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_3d70e9c7d948640b",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ATestParameter_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ATestParameter_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 96,
+            "column": 5,
+            "endLine": 101,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 96
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c2c042d355e63c98",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.EightNames_AreFollowed",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.EightNames_AreFollowed"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 103,
+            "column": 5,
+            "endLine": 116,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 103
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_0a844bfec83d482a",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ANinthName_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ANinthName_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 118,
+            "column": 5,
+            "endLine": 132,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 118
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2b320daaa2ee1a69",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AHelperWithSubstitution",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AHelperWithSubstitution"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 134,
+            "column": 5,
+            "endLine": 140,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 134
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8c9862d462f2e5cd",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubject",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubject"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 142,
+            "column": 5,
+            "endLine": 150,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 142
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6b06be42bc26c0eb",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AThrowsAssertion_HasNoValueOrigin",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AThrowsAssertion_HasNoValueOrigin"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 152,
+            "column": 5,
+            "endLine": 158,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 152
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2885c0068ea85f93",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `calc.Object.Calculate(new Order(10m))` checks the value mock `calc` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AFullMock_IsNameAlone",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AFullMock_IsNameAlone"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 17,
+            "column": 9,
+            "endLine": 17,
+            "endColumn": 68
+          }
+        },
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 17,
+            "returns": "42.5",
+            "root": "calc.Object.Calculate(new Order(10m))",
+            "setupLine": 15,
+            "text": "Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))` checks `calc.Object.Calculate(new Order(10m))`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 14,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d2c587b9518e66ca",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.APartialMock_IsNameAndActingCall",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.APartialMock_IsNameAndActingCall"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 23,
+            "column": 20,
+            "endLine": 23,
+            "endColumn": 81
+          }
+        },
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 20,
+            "column": 5,
+            "endLine": 26,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 23,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_0deb9942386660c4",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_IgnoresWhatIsNotAConstruction",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_IgnoresWhatIsNotAConstruction"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 28,
+            "column": 26,
+            "endLine": 28,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 19,
+            "column": 5,
+            "endLine": 31,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 28,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_bd4390ea63d2a9ef",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 59,
+            "column": 26,
+            "endLine": 59,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 56,
+            "column": 5,
+            "endLine": 63,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 22,
+            "column": 30,
+            "endLine": 22,
+            "endColumn": 65
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 59,
+            "oldLine": 22,
+            "oldVariable": "sut",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `new Mock<IFeeCalculator>()`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_12e47b047728a608",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 50
+          }
+        },
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 61
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "fakeiteasy",
+            "mockText": "A.Fake<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 12,
+            "oldLine": 12,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `A.Fake<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "fakeiteasy",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 16,
+            "returns": "42.5",
+            "root": "calculator.Calculate(new Order(100m))",
+            "setupLine": 13,
+            "text": "Assert.Equal(42.50m, calculator.Calculate(new Order(100m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calculator.Calculate(new Order(100m)))` checks `calculator.Calculate(new Order(100m))`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f7f7381644f8ac58",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `fake.FakedObject.Charge(10m)` checks the value mock `fake` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 50
+          }
+        },
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 29,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "fakeiteasy",
+            "member": "Charge",
+            "mockType": "IPaymentGateway",
+            "mockVariable": "fake",
+            "newLine": 38,
+            "returns": "true",
+            "root": "fake.FakedObject.Charge(10m)",
+            "setupLine": 36,
+            "text": "Assert.True(fake.FakedObject.Charge(10m))"
+          },
+          "text": "`Assert.True(fake.FakedObject.Charge(10m))` checks `fake.FakedObject.Charge(10m)`, which comes from mock `fake`, and expects what its setup returns: `true`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_ef17cbac2a8dd5e7",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 44,
+            "column": 26,
+            "endLine": 44,
+            "endColumn": 49
+          }
+        },
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 48,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "fakeiteasy",
+            "mockText": "A.Fake<FeeCalculator>()",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 44,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_56c0e9e53eefb872",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `calculator.Object.Calculate(new Order(100m))` checks the value mock `calculator` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ImportMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.ImportMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ImportMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 75
+          }
+        },
+        {
+          "path": "tests/Acme.ImportMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 21,
+            "returns": "42.5",
+            "root": "calculator.Object.Calculate(new Order(100m))",
+            "setupLine": 15,
+            "text": "Assert.Equal(42.50m, calculator.Object.Calculate(new Order(100m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calculator.Object.Calculate(new Order(100m)))` checks `calculator.Object.Calculate(new Order(100m))`, which comes from mock `calculator`, and expects what its setup returns:…"
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 14,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6e3b6f158494d32d",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 10,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 61
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 13,
+            "oldLine": 13,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `new Mock<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 19,
+            "returns": "42.5",
+            "root": "fee",
+            "setupLine": 14,
+            "text": "Assert.Equal(42.50m, fee)"
+          },
+          "text": "`Assert.Equal(42.50m, fee)` checks `fee`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_bd346591f04ad9a1",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Real `FeeCalculator` replaced by a partial mock.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 26,
+            "column": 26,
+            "endLine": 26,
+            "endColumn": 87
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 22,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 23,
+            "column": 26,
+            "endLine": 23,
+            "endColumn": 82
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 26,
+            "oldLine": 23,
+            "oldVariable": "calculator",
+            "partial": true,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a partial mock of `FeeCalculator`: `new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_0e20d8b67fe255ed",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 35,
+            "column": 26,
+            "endLine": 35,
+            "endColumn": 67
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 32,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default)",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 35,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_d364f2638adfc669",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `table.Rate` checks the value mock `table` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 47,
+            "column": 9,
+            "endLine": 47,
+            "endColumn": 39
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 49,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Rate",
+            "mockType": "ITaxTable",
+            "mockVariable": "table",
+            "newLine": 47,
+            "returns": "0.2",
+            "root": "table.Rate",
+            "setupLine": 44,
+            "text": "Assert.Equal(0.2m, table.Rate)"
+          },
+          "text": "`Assert.Equal(0.2m, table.Rate)` checks `table.Rate`, which comes from mock `table`, and expects what its setup returns: `0.2`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2cc15fe319156f89",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `table.RateFor(\"PL\")` checks the value mock `table` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_DependOnTheCountry",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_DependOnTheCountry"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 57,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 49
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 51,
+            "column": 5,
+            "endLine": 58,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "RateFor",
+            "mockType": "ITaxTable",
+            "mockVariable": "table",
+            "newLine": 57,
+            "returns": "0.23",
+            "root": "table.RateFor(\"PL\")",
+            "setupLine": 55,
+            "text": "Assert.Equal(0.23m, table.RateFor(\"PL\"))"
+          },
+          "text": "`Assert.Equal(0.23m, table.RateFor(\"PL\"))` checks `table.RateFor(\"PL\")`, which comes from mock `table`, and expects what its setup returns: `0.23`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9f79e8c01d8acb88",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `await gateway.Object.ChargeAsync(10m)` checks the value mock `gateway` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 83,
+            "column": 9,
+            "endLine": 83,
+            "endColumn": 59
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 69,
+            "column": 5,
+            "endLine": 84,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "mockType": "IPaymentGateway",
+            "mockVariable": "gateway",
+            "newLine": 83,
+            "returns": "true",
+            "root": "await gateway.Object.ChargeAsync(10m)",
+            "text": "Assert.True(await gateway.Object.ChargeAsync(10m))"
+          },
+          "text": "`Assert.True(await gateway.Object.ChargeAsync(10m))` checks `await gateway.Object.ChargeAsync(10m)`, which comes from mock `gateway`, and expects what its setup returns: `true`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6893180e30148248",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 89,
+            "column": 26,
+            "endLine": 89,
+            "endColumn": 67
+          }
+        },
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 86,
+            "column": 5,
+            "endLine": 93,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default)",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 89,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_67af7c738679e216",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 14,
+            "column": 26,
+            "endLine": 14,
+            "endColumn": 58
+          }
+        },
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 13,
+            "column": 26,
+            "endLine": 13,
+            "endColumn": 61
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "nsubstitute",
+            "mockText": "Substitute.For<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 14,
+            "oldLine": 13,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `Substitute.For<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "nsubstitute",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 18,
+            "returns": "42.5",
+            "root": "calculator.Calculate(new Order(100m))",
+            "setupLine": 15,
+            "text": "Assert.Equal(42.50m, calculator.Calculate(new Order(100m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calculator.Calculate(new Order(100m)))` checks `calculator.Calculate(new Order(100m))`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_5251bdf2a3186801",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `calculator.Describe()` checks the value mock `calculator` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 28,
+            "column": 9,
+            "endLine": 28,
+            "endColumn": 43
+          }
+        },
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "nsubstitute",
+            "member": "Describe",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 28,
+            "returns": "null",
+            "root": "calculator.Describe()",
+            "setupLine": 26,
+            "text": "Assert.Null(calculator.Describe())"
+          },
+          "text": "`Assert.Null(calculator.Describe())` checks `calculator.Describe()`, which comes from mock `calculator`, and expects what its setup returns: `null`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.For<IFeeCalculator, IDisposable>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 24,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_900aa3782bcb946a",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator` (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 34,
+            "column": 26,
+            "endLine": 34,
+            "endColumn": 80
+          }
+        },
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 31,
+            "column": 5,
+            "endLine": 41,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.ForPartsOf<FeeCalculator>(TaxTable.Default)",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 34,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calculator` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.ForTypeForwardingTo<IFeeCalculator, FeeCalculator>(TaxTable.Default)",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "forwarded",
+            "newLine": 36,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `forwarded` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_3832c4a7d0a6eff5",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Real `FeeCalculator` replaced by a partial mock.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 24,
+            "column": 20,
+            "endLine": 24,
+            "endColumn": 81
+          }
+        },
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 22,
+            "column": 20,
+            "endLine": 22,
+            "endColumn": 55
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 24,
+            "oldLine": 22,
+            "oldVariable": "calc",
+            "partial": true,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a partial mock of `FeeCalculator`: `new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_35fc3257a4f9ce8e",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `repo.Object.Rate` checks the value mock `repo` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NegativeMocks.Tests.FeeCalculatorTests.Repository_StoresTheRate",
+        "origin": "facts",
+        "name": "Acme.NegativeMocks.Tests.FeeCalculatorTests.Repository_StoresTheRate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 38,
+            "endColumn": 46
+          }
+        },
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 32,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Rate",
+            "mockType": "IFeeCalculatorRepository",
+            "mockVariable": "repo",
+            "newLine": 38,
+            "returns": "0.19",
+            "root": "repo.Object.Rate",
+            "setupLine": 36,
+            "text": "Assert.Equal(0.19m, repo.Object.Rate)"
+          },
+          "text": "`Assert.Equal(0.19m, repo.Object.Rate)` checks `repo.Object.Rate`, which comes from mock `repo`, and expects what its setup returns: `0.19`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_a5773629ccb067a2",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockFieldAssignedInTheConstructorAndSetUpAfterTheCall_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockFieldAssignedInTheConstructorAndSetUpAfterTheCall_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 14,
+            "column": 43,
+            "endLine": 14,
+            "endColumn": 54
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 142,
+            "column": 5,
+            "endLine": 149,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "_calculator",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "_calculator",
+            "newLine": 14,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `_calculator` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_8f6903fc8cccaeb2",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `calc.Object.Calculate(new Order(10m))` checks the value mock `calc` was set up to return (and 3 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughZeroOneAndTwoLocals",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughZeroOneAndTwoLocals"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 27,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 68
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 32,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 27,
+            "returns": "42.5",
+            "root": "calc.Object.Calculate(new Order(10m))",
+            "setupLine": 25,
+            "text": "Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))` checks `calc.Object.Calculate(new Order(10m))`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 29,
+            "returns": "42.5",
+            "root": "fee",
+            "setupLine": 25,
+            "text": "Assert.Equal(42.50m, fee)"
+          },
+          "text": "`Assert.Equal(42.50m, fee)` checks `fee`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 31,
+            "returns": "42.5",
+            "root": "copy",
+            "setupLine": 25,
+            "text": "Assert.Equal(42.50m, copy)"
+          },
+          "text": "`Assert.Equal(42.50m, copy)` checks `copy`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 24,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8e6e2bd0df519b44",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `handle.Calculate(new Order(10m))` checks the value mock `calc` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughTheHandle",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughTheHandle"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 9,
+            "endLine": 41,
+            "endColumn": 63
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 34,
+            "column": 5,
+            "endLine": 42,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 41,
+            "returns": "42.5",
+            "root": "handle.Calculate(new Order(10m))",
+            "setupLine": 38,
+            "text": "Assert.Equal(42.50m, handle.Calculate(new Order(10m)))"
+          },
+          "text": "`Assert.Equal(42.50m, handle.Calculate(new Order(10m)))` checks `handle.Calculate(new Order(10m))`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 37,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_352b6608a7f4ff33",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `rates.Object.Vat` checks the value mock `rates` was set up to return (and 2 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_OfAPropertySetupAndMockOf",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_OfAPropertySetupAndMockOf"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 51,
+            "column": 9,
+            "endLine": 51,
+            "endColumn": 46
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 44,
+            "column": 5,
+            "endLine": 54,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Vat",
+            "mockType": "IRateTable",
+            "mockVariable": "rates",
+            "newLine": 51,
+            "returns": "0.19",
+            "root": "rates.Object.Vat",
+            "setupLine": 48,
+            "text": "Assert.Equal(0.19m, rates.Object.Vat)"
+          },
+          "text": "`Assert.Equal(0.19m, rates.Object.Vat)` checks `rates.Object.Vat`, which comes from mock `rates`, and expects what its setup returns: `0.19`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Vat",
+            "mockType": "IRateTable",
+            "mockVariable": "table",
+            "newLine": 52,
+            "returns": "0.07",
+            "root": "table.Vat",
+            "setupLine": 49,
+            "text": "Assert.Equal(0.07m, table.Vat)"
+          },
+          "text": "`Assert.Equal(0.07m, table.Vat)` checks `table.Vat`, which comes from mock `table`, and expects what its setup returns: `0.07`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Inner.Rate",
+            "mockType": "IRateTable",
+            "mockVariable": "table",
+            "newLine": 53,
+            "returns": "2",
+            "root": "table.Inner.Rate",
+            "setupLine": 49,
+            "text": "Assert.Equal(2m, table.Inner.Rate)"
+          },
+          "text": "`Assert.Equal(2m, table.Inner.Rate)` checks `table.Inner.Rate`, which comes from mock `table`, and expects what its setup returns: `2`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_ebc112b5992fc3da",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `sub.Calculate(new Order(10m))` checks the value mock `sub` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASubstituteAssertedThroughFluentAssertions",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASubstituteAssertedThroughFluentAssertions"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 62,
+            "endColumn": 58
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 56,
+            "column": 5,
+            "endLine": 63,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "nsubstitute",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "sub",
+            "newLine": 62,
+            "returns": "42.5",
+            "root": "sub.Calculate(new Order(10m))",
+            "setupLine": 60,
+            "text": "sub.Calculate(new Order(10m)).Should().Be(42.50m)"
+          },
+          "text": "`sub.Calculate(new Order(10m)).Should().Be(42.50m)` checks `sub.Calculate(new Order(10m))`, which comes from mock `sub`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.For<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "sub",
+            "newLine": 59,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `sub` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_53468e68680680e1",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator` (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.NoSetupForTheMember_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.NoSetupForTheMember_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 68,
+            "column": 20,
+            "endLine": 68,
+            "endColumn": 46
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 65,
+            "column": 5,
+            "endLine": 75,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "full",
+            "newLine": 68,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `full` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "partial",
+            "newLine": 70,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `partial` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_9fb5f3b87a47f585",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `order.Total` checks the value mock `repo` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APropertyAndAMethodOnAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APropertyAndAMethodOnAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 85,
+            "column": 9,
+            "endLine": 85,
+            "endColumn": 39
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 77,
+            "column": 5,
+            "endLine": 87,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": false,
+            "library": "nsubstitute",
+            "mockType": "IOrderRepository",
+            "mockVariable": "repo",
+            "newLine": 85,
+            "root": "order.Total",
+            "text": "Assert.Equal(10m, order.Total)"
+          },
+          "text": "`Assert.Equal(10m, order.Total)` checks `order.Total`, which comes from mock `repo`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e41361f6624317f4",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockLocalReassignedToARealObject_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockLocalReassignedToARealObject_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 92,
+            "column": 31,
+            "endLine": 92,
+            "endColumn": 63
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 89,
+            "column": 5,
+            "endLine": 97,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "construction"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.For<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 92,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and a construction."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_322631b48b49588c",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `after` checks the value mock `calc` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpAfterTheCall_IsUnknown_AndBeforeIt_IsAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpAfterTheCall_IsUnknown_AndBeforeIt_IsAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 108,
+            "column": 9,
+            "endLine": 108,
+            "endColumn": 36
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 99,
+            "column": 5,
+            "endLine": 109,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 108,
+            "returns": "42.5",
+            "root": "after",
+            "setupLine": 104,
+            "text": "Assert.Equal(42.50m, after)"
+          },
+          "text": "`Assert.Equal(42.50m, after)` checks `after`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 102,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d73cdb0073f5f4ba",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockWithAnArgumentSpecificSetupOrAnotherOverload_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockWithAnArgumentSpecificSetupOrAnotherOverload_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 114,
+            "column": 20,
+            "endLine": 114,
+            "endColumn": 74
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 111,
+            "column": 5,
+            "endLine": 121,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.ForPartsOf<FeeCalculator>(TaxTable.Default)",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 114,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_892845d82059e7de",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `FeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpInAHelperCalledAfterTheCall_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpInAHelperCalledAfterTheCall_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 126,
+            "column": 20,
+            "endLine": 126,
+            "endColumn": 81
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 123,
+            "column": 5,
+            "endLine": 131,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "medium",
+            "guessFrom": [
+              "name",
+              "actingCall"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<FeeCalculator>(TaxTable.Default) { CallBase = true }",
+            "mockType": "FeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 126,
+            "partial": true,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `FeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name and an acting call."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_b5786aea02f01b7f",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `calc.Object.Calculate(new Order(10m))` checks the value mock `calc` was set up to return (and 1 more).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASetupInASameFileHelper",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASetupInASameFileHelper"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 139,
+            "column": 9,
+            "endLine": 139,
+            "endColumn": 68
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 133,
+            "column": 5,
+            "endLine": 140,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 139,
+            "returns": "42.5",
+            "root": "calc.Object.Calculate(new Order(10m))",
+            "setupLine": 194,
+            "text": "Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))"
+          },
+          "text": "`Assert.Equal(42.50m, calc.Object.Calculate(new Order(10m)))` checks `calc.Object.Calculate(new Order(10m))`, which comes from mock `calc`, and expects what its setup returns: `42.5`."
+        },
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 136,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_de56e371c809720d",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "info",
+      "message": "Mocks `IFeeCalculator`, which looks like the class under test `FeeCalculator`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.WhenDoAndThrowsSetups_AreUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.WhenDoAndThrowsSetups_AreUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 154,
+            "column": 20,
+            "endLine": 154,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 151,
+            "column": 5,
+            "endLine": 160,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "guessedClassMocked",
+          "source": "diff",
+          "data": {
+            "guessConfidence": "low",
+            "guessFrom": [
+              "name"
+            ],
+            "guessSide": "head",
+            "library": "nsubstitute",
+            "mockText": "Substitute.For<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calc",
+            "newLine": 154,
+            "partial": false,
+            "type": "FeeCalculator"
+          },
+          "text": "Mock `calc` of `IFeeCalculator` matches `FeeCalculator`, the class under test guessed from the test class name."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    },
+    {
+      "id": "xf_4fae6a01ee0d713d",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion on `repo.All()` checks the value mock `repo` was set up to return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubjectOnAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubjectOnAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 180,
+            "column": 9,
+            "endLine": 180,
+            "endColumn": 43
+          }
+        },
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 174,
+            "column": 5,
+            "endLine": 181,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": false,
+            "library": "nsubstitute",
+            "mockType": "IOrderRepository",
+            "mockVariable": "repo",
+            "newLine": 180,
+            "root": "repo.All()",
+            "text": "Assert.Equal(2, repo.All().Length)"
+          },
+          "text": "`Assert.Equal(2, repo.All().Length)` checks `repo.All()`, which comes from mock `repo`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b84e70d951da08cb",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.AutoFixtureMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_1bf602d59deafa82",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks",
+        "origin": "facts",
+        "name": "Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.Calculate_WithFrozenMocks"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.AutoFixtureMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 22,
+            "column": 5,
+            "endLine": 33,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 22
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9dd5f0693bba0ae7",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.AnInlineFactoryCall_PassedToAHelper_IsActedOn",
+        "origin": "facts",
+        "name": "Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.AnInlineFactoryCall_PassedToAHelper_IsActedOn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.AutoFixtureMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 35,
+            "column": 5,
+            "endLine": 40,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 35
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_4ab9740af2f9f459",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.AnInlineCreation_PassedToAHelper_IsActedOn",
+        "origin": "facts",
+        "name": "Acme.AutoFixtureMocks.Tests.FeeCalculatorTests.AnInlineCreation_PassedToAHelper_IsActedOn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.AutoFixtureMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 42,
+            "column": 5,
+            "endLine": 46,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 42
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2a3816b0dc9e98d1",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AFullMock_IsNameAlone",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AFullMock_IsNameAlone"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 11
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7cba8fe762fb1034",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.APartialMock_IsNameAndActingCall",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.APartialMock_IsNameAndActingCall"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 20,
+            "column": 5,
+            "endLine": 26,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 20
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_5daea1229b999705",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.ADeclaredInterfaceMember_GetsTheName",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.ADeclaredInterfaceMember_GetsTheName"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 28,
+            "column": 5,
+            "endLine": 32,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 28
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e2ece98886c5ce91",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AnInvocationReceiver_RunsOnNoConstruction",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.FeeCalculatorTests.AnInvocationReceiver_RunsOnNoConstruction"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 34,
+            "column": 5,
+            "endLine": 40,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 34
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_90a215a5378ce5e4",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ClassUnderTestMocks.Tests.GenericRepositoryTests.TypeArgumentsAreOneCandidate",
+        "origin": "facts",
+        "name": "Acme.ClassUnderTestMocks.Tests.GenericRepositoryTests.TypeArgumentsAreOneCandidate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ClassUnderTestMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 50,
+            "column": 5,
+            "endLine": 58,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 50
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_26bda3f8a91698c2",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_IgnoresWhatIsNotAConstruction",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_IgnoresWhatIsNotAConstruction"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 19,
+            "column": 5,
+            "endLine": 31,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 19
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f48dfe972a0be841",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithADeclaredSut",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithADeclaredSut"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 33,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 33
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7e033684bb1ffaca",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithAnUntypedSut",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithAnUntypedSut"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 47,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 41
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9dfaa41c82318cbd",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithParameters",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_WithParameters"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 49,
+            "column": 5,
+            "endLine": 54,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 49
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c9545a0dfd1ca5f7",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.FeeCalculatorTests.Calculate_ThroughTheMock"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 56,
+            "column": 5,
+            "endLine": 63,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 56
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2db4f8205c22c4f0",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.TaxTableTests.Rate_IsTwentyPercent",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.TaxTableTests.Rate_IsTwentyPercent"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 79,
+            "column": 5,
+            "endLine": 80,
+            "endColumn": 73
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 79
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_dfbfa65c64cc7860",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ConstructionMocks.Tests.InvoiceTests.Lines_AreEmpty",
+        "origin": "facts",
+        "name": "Acme.ConstructionMocks.Tests.InvoiceTests.Lines_AreEmpty"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ConstructionMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 87,
+            "column": 5,
+            "endLine": 88,
+            "endColumn": 65
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 87
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6b489cb74f6fca1a",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7b6a411171beb3a6",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_OverTheRealCalculator",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_OverTheRealCalculator"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 20,
+            "column": 5,
+            "endLine": 27,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 20
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_713379189221f829",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 29,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 29
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d438f1d5b9eb14c2",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+        "origin": "facts",
+        "name": "Acme.FakeItEasyMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.FakeItEasyMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 48,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 41
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_823079df2f1200cd",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ImportMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.ImportMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ImportMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 11
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2149b5e85f8501ae",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_UsesTheMembers",
+        "origin": "facts",
+        "name": "Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_UsesTheMembers"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MemberMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 27,
+            "column": 5,
+            "endLine": 38,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 27
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_25f0383343df50cd",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_WithAFrozenMock",
+        "origin": "facts",
+        "name": "Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_WithAFrozenMock"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MemberMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 40,
+            "column": 5,
+            "endLine": 47,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 40
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f5358a52ff93191d",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_WithTheConstructedMember",
+        "origin": "facts",
+        "name": "Acme.MemberMocks.Tests.FeeCalculatorTests.Calculate_WithTheConstructedMember"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MemberMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 49,
+            "column": 5,
+            "endLine": 51,
+            "endColumn": 64
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 49
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6c016ebe35dcd5eb",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 10,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 10
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_1ffa4626e65e2b83",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 22,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 22
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9c7374b637d099f3",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RoundsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 32,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 32
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2bd5139729dc22c7",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_ComeFromTheTable"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 49,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 41
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_def02ba46f5ab302",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_DependOnTheCountry",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Rates_DependOnTheCountry"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 51,
+            "column": 5,
+            "endLine": 58,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 51
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9f4c1743461ba577",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_WithARepositoryMock",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_WithARepositoryMock"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 60,
+            "column": 5,
+            "endLine": 67,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 60
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_acefa81a211a4ac9",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Gateway_ChargesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 69,
+            "column": 5,
+            "endLine": 84,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 69
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_74706634b8b58b2b",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation",
+        "origin": "facts",
+        "name": "Acme.MoqMocks.Tests.FeeCalculatorTests.Calculate_RunsTheRealCalculation"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.MoqMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 86,
+            "column": 5,
+            "endLine": 93,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 86
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7c29a21a15824f20",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_ReturnsTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 11,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 11
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_913f1922f2b76597",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_DescribesTheFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 21
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_74a06eff8b82f241",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 31,
+            "column": 5,
+            "endLine": 41,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 31
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_063e76b39648a3e0",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund",
+        "origin": "facts",
+        "name": "Acme.NSubstituteMocks.Tests.FeeCalculatorTests.Gateway_RefusesTheRefund"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NSubstituteMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 43,
+            "column": 5,
+            "endLine": 56,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 43
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2fee4d79b07e5e62",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_UsesTheRepository",
+        "origin": "facts",
+        "name": "Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_UsesTheRepository"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c89572404af56958",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount",
+        "origin": "facts",
+        "name": "Acme.NegativeMocks.Tests.FeeCalculatorTests.Calculate_AppliesTheDiscount"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 21
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_146a8dce899794a0",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.NegativeMocks.Tests.FeeCalculatorTests.Repository_StoresTheRate",
+        "origin": "facts",
+        "name": "Acme.NegativeMocks.Tests.FeeCalculatorTests.Repository_StoresTheRate"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.NegativeMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 32,
+            "column": 5,
+            "endLine": 39,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 32
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d5f40a6c0a13dbdb",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughZeroOneAndTwoLocals",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughZeroOneAndTwoLocals"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 32,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 21
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8272d1a582bdace3",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughTheHandle",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_ThroughTheHandle"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 34,
+            "column": 5,
+            "endLine": 42,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 34
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_a13cfe82624d07d3",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_OfAPropertySetupAndMockOf",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.MockReturn_OfAPropertySetupAndMockOf"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 44,
+            "column": 5,
+            "endLine": 54,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 44
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_277e4abde741bbb5",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASubstituteAssertedThroughFluentAssertions",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASubstituteAssertedThroughFluentAssertions"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 56,
+            "column": 5,
+            "endLine": 63,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 56
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_1f30915406ba0bb2",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.NoSetupForTheMember_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.NoSetupForTheMember_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 65,
+            "column": 5,
+            "endLine": 75,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 65
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c088ee3945686fa5",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APropertyAndAMethodOnAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APropertyAndAMethodOnAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 77,
+            "column": 5,
+            "endLine": 87,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 77
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e357d8da09f80599",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockLocalReassignedToARealObject_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockLocalReassignedToARealObject_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 89,
+            "column": 5,
+            "endLine": 97,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 89
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_fb892bb6b6617932",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpAfterTheCall_IsUnknown_AndBeforeIt_IsAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpAfterTheCall_IsUnknown_AndBeforeIt_IsAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 99,
+            "column": 5,
+            "endLine": 109,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 99
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_89e11cbaffaf248b",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockWithAnArgumentSpecificSetupOrAnotherOverload_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockWithAnArgumentSpecificSetupOrAnotherOverload_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 111,
+            "column": 5,
+            "endLine": 121,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 111
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d705b1d54eb233a6",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpInAHelperCalledAfterTheCall_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.APartialMockSetUpInAHelperCalledAfterTheCall_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 123,
+            "column": 5,
+            "endLine": 131,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 123
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2bdce35251a4f752",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASetupInASameFileHelper",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ASetupInASameFileHelper"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 133,
+            "column": 5,
+            "endLine": 140,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 133
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_3cc62c0296668429",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockFieldAssignedInTheConstructorAndSetUpAfterTheCall_IsUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.AMockFieldAssignedInTheConstructorAndSetUpAfterTheCall_IsUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 142,
+            "column": 5,
+            "endLine": 149,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 142
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_8a135148dbfc84ad",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.WhenDoAndThrowsSetups_AreUnknown",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.WhenDoAndThrowsSetups_AreUnknown"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 151,
+            "column": 5,
+            "endLine": 160,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 151
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_12ef5043818572c9",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ADependencyMock_GivesRealCall",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ADependencyMock_GivesRealCall"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 162,
+            "column": 5,
+            "endLine": 172,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 162
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_7e681881b110843f",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubjectOnAMockReturn",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ACountSubjectOnAMockReturn"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 174,
+            "column": 5,
+            "endLine": 181,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 174
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_3aa059b3b66e56ee",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ThrowsAndCallsAssertions_HaveNoValueOrigin",
+        "origin": "facts",
+        "name": "Acme.ValueOriginMocks.Tests.FeeCalculatorTests.ThrowsAndCallsAssertions_HaveNoValueOrigin"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.ValueOriginMocks.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 183,
+            "column": 5,
+            "endLine": 191,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "line": 183
+          },
+          "text": "Added without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

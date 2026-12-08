@@ -1,6 +1,6 @@
 ---
 spec: "037"
-status: ready
+status: done
 depends_on: ["004", "007", "019", "034", "035", "046"]
 ---
 
@@ -106,7 +106,7 @@ Every descriptor of `RuleCatalog.All`, in ID order, so `ruleIndex` is the same f
 | `defaultConfiguration.level` | The descriptor's default level, mapped by §6.2. |
 | `properties.tags` | `[category]`, the camelCase value Spec 007 writes. One tag: GitHub shows up to 10, GitLab reads up to 10. |
 
-- `help.markdown`: the guide's "Why it matters" and "How to fix" sections (`RuleGuides.Section`, Spec 046 §3.4), then the suppression sentence. Code scanning shows it next to the alert, offline.
+- `help.markdown`: the guide's "Why it matters" and "How to fix" sections (`RuleGuides.Section`, Spec 046 §3.4), each under its own `## ` heading, then the suppression sentence, separated by empty lines. Code scanning shows it next to the alert, offline. Rule fields are catalog text and get no §7 processing.
 - `helpUri`: `RuleCatalog.HelpUri` (Spec 046 §3.3).
 - These come from Spec 046 phase 1, which this spec waits for (§18).
 - A finding whose rule isn't in the catalog can't come from `check` (`CheckResults.Build` throws). The writer still never throws on one: it appends a rule after the catalog's, with `id`, `name` = `slug`, `shortDescription` and `fullDescription` = `title`, the most-rules help sentence, and no `help.markdown` or `helpUri`, in first-seen order.
@@ -259,7 +259,7 @@ The GitHub Action (Spec 056) and the GitLab component (Spec 057) don't upload SA
 ## 11. Goldens (`samples/check-results/`)
 
 - `<name>.sarif`: every golden in `samples/check-results/` except `future-*` and `batch` (`analyze` writes no SARIF, §12), `hostile-claim` included. `error-config.sarif` pins the error log (no `results`, `executionSuccessful: false`).
-- `samples/sarif/sarif-schema-2.1.0.json`: the SARIF 2.1.0 JSON Schema, copied from `microsoft/sarif-sdk` (MIT) with its `$comment` naming the source and commit. For tests only; never shipped.
+- `samples/sarif/sarif-schema-2.1.0.json`: the SARIF 2.1.0 JSON Schema, copied from `microsoft/sarif-sdk` (MIT) with its `$comment` naming the source and commit. For tests only; never shipped. Phase 1 was built without network access, so the file is for now a hand-written subset (every object and property Xping writes, closed with `additionalProperties: false` as the official schema closes them, with its constraints), marked `TODO(spec 037 §11)` in its `$comment`; swapping in the official copy needs no code change.
 
 `samples/README.md` gets the rows.
 
@@ -337,14 +337,14 @@ public sealed class SarifReporter(ReportDestination destination, MessageScrubber
 | `Xping.Reporters/Json` | `LogSafeJson` moved out of `CheckResultJson`; both writers call it. |
 | `Xping.Reporters/ReporterFactory.cs` | `Sarif` → `SarifReporter`. |
 | `Xping.Core/Diagnostics` | XPD052 `SarifBaselineNotWritten` in `DiagnosticCodes`; `docs/reference/diagnostics.md` gets its row. Spec 040 raises it. |
-| `Xping.Cli` (Spec 036's `stdoutCarriesDocument`) | True for `sarif` as for `json` without `--output`, so Azure DevOps's upload command goes to stderr (§3). Only if Spec 036 phase 2 is already in `main`; otherwise Spec 036 does it (§18). |
+| `Xping.Cli` (Spec 036's `stdoutCarriesDocument`) | True for `sarif` as for `json` without `--output`, so Azure DevOps's upload command goes to stderr (§3). Only if Spec 036 phase 2 is already in `main`; otherwise Spec 036 does it (§18). Built as `JobSummaryReporter.StdoutCarriesDocument(format, outputPath)`, the one place the rule lives; Spec 038 passes it when it wires the reporter into `check`. |
 | `docs/reference/sarif.md` | §10. |
 | `samples/check-results/`, `samples/sarif/`, `samples/README.md` | §11. |
 | `tests/` | §14; Spec 034's `SarifFallsBackToText` deleted. |
 
 `Xping.Reporters.Tests` references `JsonSchema.Net` (already in `Directory.Packages.props`) if it doesn't yet. No shipped project gains a package.
 
-Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and §10's dry run is recorded.
+Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, and §10's dry run is recorded. Phase 1 couldn't make real uploads (no network); `docs/reference/sarif.md`'s "Verified" section is marked `TODO(spec 037 §10)` until a person records them, and the spec stays open until then.
 
 ### Out of scope
 

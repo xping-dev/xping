@@ -5,7 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\Providers\*.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Providers\*.cs" Exclude="..\Shared\Providers\FakeHttpHandler.cs;..\Shared\Providers\FakeVcsProvider.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Cli\*.cs" Link="Shared\Cli\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\RepositoryPaths.cs" Link="Shared\RepositoryPaths.cs" />

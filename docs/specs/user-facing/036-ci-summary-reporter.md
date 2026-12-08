@@ -1,6 +1,6 @@
 ---
 spec: "036"
-status: ready
+status: done
 depends_on: ["004", "007", "008", "034", "035"]
 ---
 
@@ -63,10 +63,11 @@ public abstract record SummaryTarget { private protected SummaryTarget() { } }
 public sealed record StepSummaryFile(string Path) : SummaryTarget;      // GitHub: append
 public sealed record UploadedSummaryFile(string Path) : SummaryTarget;  // Azure DevOps: write, then ##vso[task.uploadsummary]
 public sealed record CodeQualityFile(string Path) : SummaryTarget;      // GitLab: write
-public sealed record NoSummaryTarget(string Variable) : SummaryTarget;  // the variable is missing or not usable
+public sealed record NoSummaryTarget(string Variable, SummaryVariableProblem Problem) : SummaryTarget;  // the variable is missing or not usable
+public enum SummaryVariableProblem { Unset, NotAbsolute, UnusableCharacter }
 ```
 
-In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private protected` constructor, as Spec 034's `ReportDestination`.
+In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private protected` constructor, as Spec 034's `ReportDestination`. `Problem` picks XPD051's wording (§9): the reporter sees only the target, not env. The check below is shared: `SummaryTarget.FromVariable(env, variable, value => target)`, which each adapter calls with its variable.
 
 | Provider | Target | Path |
 |---|---|---|
@@ -74,7 +75,7 @@ In `Xping.Providers.Abstractions/Summary`. Sibling records with a `private prote
 | Azure DevOps | `UploadedSummaryFile` | `AGENT_TEMPDIRECTORY` + `/xping/<pid>/Xping.md`. The file name is the section title on the summary tab; the process ID keeps two `check` steps in one job from overwriting each other's file before the agent reads it. |
 | GitLab | `CodeQualityFile` | `CI_PROJECT_DIR` + `/xping-code-quality.json`. Artifact paths are relative to the project directory, so the job declares `artifacts:reports:codequality: xping-code-quality.json`. |
 
-- A variable that is unset, empty, not an absolute path, or holds CR, LF or `%` gives `NoSummaryTarget` naming it. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
+- A variable that is unset, empty (or white space only), not an absolute path (`Path.IsPathFullyQualified`), or holds CR, LF or `%` gives `NoSummaryTarget` naming it. The value is used as set, not trimmed. `%` and line breaks would need the logging command's escapes; temp directories never hold them.
 - The names are constants on each adapter (`GitLabAdapter.CodeQualityFileName`, `AzureDevOpsAdapter.SummaryFileName`): `Xping.Reporters` can't see the adapters, and the renderers don't need the names.
 - The GitLab name is fixed, not an option. `init`'s `xping-check` and `xping-record` jobs declare it (Spec 043 §7.3); a hand-written `.gitlab-ci.yml` copies it from `docs/reference/ci.md` (Spec 043). Spec 057's component installs only and declares no report.
 
@@ -150,10 +151,10 @@ Spec 035 phase 1 builds the body in `CommentReport`. This spec moves the builder
 
 The widget shows the description as text, and on some tiers in the diff. It is untrusted: messages quote PR text and names.
 
-`CodeQualityText.Plain(string)`:
+`CodeQualityText.Description(ruleId, title, message)` does steps 1 and 2 on each value, joins them, and passes the whole to `CodeQualityText.Plain(string)`, which does steps 1 and 3:
 
 1. Each Cc, Cf, Zl and Zp character becomes U+FFFD (Spec 035 §7 step 1). No line break, bidi control or zero-width character survives.
-2. Each value is cut at 200 units with `…` (Spec 035 §2) before it is joined.
+2. Each value is cut at 200 units with `…` (Spec 035 §2) before it is joined, with `FindingText.Sentence`'s cut, which keeps a code span whole or drops it.
 3. U+2060 WORD JOINER after every `@`, `#`, `!`, `~`, `$`, `%`, `&`, `:`, `.` and `-`: Spec 035 §7's full list, applied to the whole text, code spans included. GitLab escapes HTML in the widget, so no backslash or entity is added: they would show. The joiner renders as nothing in plain text, and if a GitLab version renders the description as Markdown, it still breaks mentions, references and autolinks (`https://`, `www.`, `evil.example`).
 
 Code spans keep their backticks, as in the text report (Spec 034 §2). JSON escaping is `Utf8JsonWriter`'s.
@@ -206,7 +207,7 @@ CI runners act on commands printed to the log. Every log line Xping prints (the 
 
 **`TerminalText.Printable` gains two rules**, in every charset, `Command` included:
 
-- A `[` directly after `##` or `##vso`, anywhere in the value, becomes `?`. So `##vso[task.setvariable variable=X]1` prints as `##vso?task.setvariable variable=X]1`.
+- A `[` directly after `##` or `##vso` (in any case: the agent matches `##vso[` ignoring case), anywhere in the value, becomes `?`. So `##vso[task.setvariable variable=X]1` prints as `##vso?task.setvariable variable=X]1`. The rules run after the character replacements, so a removed control can't hide a command.
 - When the value, after leading white space (every `char.IsWhiteSpace` character, U+00A0 and U+3000 included, as the runner's `TrimStart` removes them), starts with `::`, the first `:` becomes `?`. So `::error file=x::forged` prints as `?:error file=x::forged`. Only at the start: `Foo::Bar` and `global::System` keep their colons.
 
 One `?` per rune, as for every other replacement, so widths hold (Spec 034 §2).
@@ -257,7 +258,7 @@ public static class LogSection
 
 `Xping.Providers.Abstractions/Summary`: `SummaryTarget` and its records (§4). `ICiProviderAdapter.ReadSummaryTarget`.
 
-`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stdout, TextWriter stderr, bool stdoutCarriesDocument, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, or on success; else one XPD051. `stdoutCarriesDocument` is §5.1's condition, set by the CLI from `--format` and `--output`. `LogSectionWriter` writes §7 after the `--format` reporter, under §7.1's three conditions. Spec 038 builds both and runs them in that order.
+`Xping.Cli/Summary`: `JobSummaryReporter(SummaryTarget target, CiProvider provider, TextWriter stdout, TextWriter stderr, bool stdoutCarriesDocument, MessageScrubber scrubber) : IReporter`, `Name` `"jobSummary"` (Spec 007 §11). The CLI builds it only when a provider context exists. `ReportAsync` returns `[]` when the result's `mode` isn't `ci`, on GitLab when it writes nothing (§3: no `inputs.pullRequest`, or `outcome: error`; no XPD051 then, even without a target), or on success; else one XPD051. `stdoutCarriesDocument` is §5.1's condition, set by the CLI from `--format` and `--output`. `LogSectionWriter(ProviderContext? context, string? outputPath, TextWriter stdout, ReportGlyphs glyphs, TimeProvider time)` writes §7 after the `--format` reporter, under §7.1's three conditions: `Write(result, formatReporterFailed)`. `ResultReporting.ReportAsync` takes it as an optional last argument and calls it after the reporter, with whether the reporter returned an error. Spec 038 builds both and runs them in that order; until then the CLI tests of §13 drive them in that order themselves.
 
 ## 11. Goldens (`samples/check-results/`)
 
@@ -321,7 +322,7 @@ public static class LogSection
 - `AnErrorResultWritesNoCodeQualityFile` / `ACleanResultWritesAnEmptyArray`
 - `AGitLabForkMrWritesTheReportAndNoComment` (fork MR fixture, no token, `--output`: the Code Quality file and the log section, no HTTP call, no XPD050)
 - `TheLogSectionNeedsOutput` (without `--output`: no markers on stdout, on every provider) / `TheLogSectionComesAfterTheFormatReporter` (its timing holds `posting`) / `WithOutputEveryProviderWritesTheLogSection`
-- `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a read-only directory on a `block` result: exit 1, XPD051 in the JSON) / `AMissingVariableIsXPD051`
+- `AnUnwritableSummaryIsXPD051AndKeepsTheExitCode` (a summary directory that can't be created because its parent is a file, on a `block` result: exit 1, XPD051 in the JSON; not a read-only directory, which doesn't stop root or a Windows runner) / `AMissingVariableIsXPD051`
 - `TheSummaryShowsTheCommentsXPD050` (comment 403, then the summary: XPD050 is a check note)
 - `LocalModeWritesNoSummary` / `LocalModeWritesNoLogSection` (`--local --output` in a CI env) / `NoContextWritesNoSummary`
 - `TheLogSectionIsSkippedWhenTheOutputFails` (XPD046, exit 2: no markers on stdout)
@@ -335,7 +336,7 @@ public static class LogSection
 | Where | Change |
 |---|---|
 | `Xping.Reporters/Summary` | `SummaryReport`, `CodeQualityReport`, `CodeQualityText`, `LogSection` (§5–§7). |
-| `Xping.Reporters/Comment` | The body builder moves to internal `MarkdownReport` with `MarkdownMedium`; `CommentReport.Render` calls it (§5). |
+| `Xping.Reporters/Comment`, `Xping.Reporters/Markdown` | The body builder moves to internal `MarkdownReport` with `MarkdownMedium` in `Markdown/`, beside the dialects; `CommentReport.Render` calls it (§5). Spec 034 §6.1's event words move to `ReportWords.EventWord`, shared by the text report and the summary header. |
 | `Xping.Reporters/Text/TerminalText.cs` | The log-command rules (§8). |
 | `Xping.Reporters/Json/CheckResultJson.cs` | `#` runs written as `\u0023` (§8). |
 | `Xping.Providers.Abstractions/Summary` | `SummaryTarget` and its records (§4). |
@@ -388,4 +389,4 @@ On `feat/spec-036-ci-summary`, two phases. Full `check` runs come with Spec 038;
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
 | 1. Rendering | `1-render` | §5 (with the `MarkdownReport` move), §6, §7.2–§7.3, §8's `Printable` rule, §11 | The Reporters tests of §13 | — (Spec 035 phase 1 in `main` [`CommentReport`, `MarkdownText`, the dialects] and Spec 034 [`TextReport`, `ReportCounts`]) |
-| 2. Writing | `2-write` | §4, §5.1, §7.1, §9, XPD051, `JobSummaryReporter`, `LogSectionWriter`, the diagnostic printer | The provider and CLI tests of §13 | 1 (Spec 008's adapters and `ProviderContext`) |
+| 2. Writing | `2-write` | §4, §5.1, §7.1, §9, XPD051, `JobSummaryReporter`, `LogSectionWriter`, the diagnostic printer, §8's JSON `#` escape in `CheckResultJson` | The provider and CLI tests of §13 | 1 (Spec 008's adapters and `ProviderContext`) |

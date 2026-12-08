@@ -1,0 +1,3 @@
+Added 5 fingerprints in 2 files.
+  tests/Tools.Tests/LexerTests.cs: 3 (comment)
+  tests/Tools.Tests/ParserTests.cs: 2 (comment)

@@ -1,0 +1,10 @@
+Added 13 fingerprints in 7 files.
+  tests/Enc.Tests/BomTests.cs: 1 (comment)
+  tests/Enc.Tests/CrlfTests.cs: 2 (comment)
+  tests/Enc.Tests/LfTests.cs: 2 (comment)
+  tests/Enc.Tests/LoneCrTests.cs: 2 (comment)
+  tests/Enc.Tests/MixedTests.cs: 3 (comment)
+  tests/Enc.Tests/NoFinalLineEndTests.cs: 1 (attribute)
+  tests/Enc.Tests/Utf16Tests.cs: 2 (comment)
+Not added (1):
+  tests/Enc.Tests/InvalidUtf8Tests.cs:8 Enc.Tests.InvalidUtf8Tests.CannotBeWrittenBack: the file can't be written back unchanged (encoding).

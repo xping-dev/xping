@@ -5,20 +5,31 @@
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Text.Json;
 
 namespace Xping.Providers.Comments;
 
 /// <summary>
-/// The status-to-failure mapping every adapter shares. Bodies are never put into a message: they can
+/// The status-to-failure mapping every client shares. Bodies are never put into a message: they can
 /// carry repository content.
 /// </summary>
 internal static class VcsHttpResponse
 {
     /// <summary>
+    /// <c>xping/&lt;informational version&gt;</c>: GitHub refuses API requests without a
+    /// <c>User-Agent</c>, and every client sends the same one (Spec 035 §9.3).
+    /// </summary>
+    public static ProductInfoHeaderValue UserAgent { get; } = new("xping", Version());
+
+    /// <summary>
     /// Null for a success status; otherwise the failure, with <paramref name="rateLimit"/> consulted
     /// first so a provider's own rate-limit shape (GitHub's 403) wins over the generic mapping.
     /// </summary>
-    public static VcsCallFailure? Map(HttpResponseMessage response, string operation, VcsCallFailure? rateLimit = null)
+    /// <remarks>Redirects are not followed (Spec 008 §6), so a <c>3xx</c> is <see cref="VcsFailureKind.Unexpected"/>.</remarks>
+    public static VcsCallFailure? Map(
+        HttpResponseMessage response, string operation, DateTimeOffset now, VcsCallFailure? rateLimit = null)
     {
         if (response.IsSuccessStatusCode)
             return null;
@@ -41,7 +52,7 @@ internal static class VcsHttpResponse
             _ => VcsFailureKind.Unexpected
         };
 
-        TimeSpan? retryAfter = kind == VcsFailureKind.RateLimited ? RetryAfterHeader(response) : null;
+        TimeSpan? retryAfter = kind == VcsFailureKind.RateLimited ? RetryAfterHeader(response, now) : null;
         return new VcsCallFailure(kind, message, status, retryAfter);
     }
 
@@ -55,8 +66,17 @@ internal static class VcsHttpResponse
             _ => null
         };
 
+    /// <summary>
+    /// A success response whose body isn't the JSON the client expects. Null for anything else,
+    /// which the caller rethrows.
+    /// </summary>
+    public static VcsCallFailure? MapMalformed(Exception exception, string operation) =>
+        exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException
+            ? new VcsCallFailure(VcsFailureKind.Unexpected, $"{operation}: the provider answered with an unexpected body", null, null)
+            : null;
+
     /// <summary>The <c>Retry-After</c> header as a delay, whether given in seconds or as a date.</summary>
-    public static TimeSpan? RetryAfterHeader(HttpResponseMessage response, DateTimeOffset? now = null)
+    public static TimeSpan? RetryAfterHeader(HttpResponseMessage response, DateTimeOffset now)
     {
         if (response.Headers.RetryAfter is not { } retryAfter)
             return null;
@@ -66,10 +86,17 @@ internal static class VcsHttpResponse
 
         if (retryAfter.Date is { } date)
         {
-            TimeSpan wait = date - (now ?? DateTimeOffset.UtcNow);
+            TimeSpan wait = date - now;
             return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
         }
 
         return null;
+    }
+
+    private static string Version()
+    {
+        string? version = typeof(VcsHttpResponse).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return string.IsNullOrEmpty(version) ? "0.0.0" : version;
     }
 }

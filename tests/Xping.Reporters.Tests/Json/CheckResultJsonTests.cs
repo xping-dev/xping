@@ -35,7 +35,7 @@ public sealed class CheckResultJsonTests
         [
             .. Directory.GetFiles(CheckResultSamples.Directory, "*.json")
                 .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => !name!.StartsWith("future-", StringComparison.Ordinal))
+                .Where(name => !name!.StartsWith("future-", StringComparison.Ordinal) && !name.EndsWith(".codequality", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal)!,
         ];
 

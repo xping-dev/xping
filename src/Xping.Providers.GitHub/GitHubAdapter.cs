@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Providers.Environment;
+using Xping.Providers.Summary;
 using Xping.Session.Models.Runs;
 
 namespace Xping.Providers.GitHub;
@@ -36,6 +37,19 @@ public sealed class GitHubAdapter : ICiProviderAdapter
     /// <inheritdoc />
     /// <remarks>TODO(spec 047): the GitHub lookups.</remarks>
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+
+    /// <inheritdoc />
+    public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(time);
+        return new GitHubVcsProvider(http, time);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The runner's step summary file, appended to (Spec 036 §4).</remarks>
+    public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) =>
+        SummaryTarget.FromVariable(env, "GITHUB_STEP_SUMMARY", path => new StepSummaryFile(path));
 
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {

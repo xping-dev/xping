@@ -1,0 +1,2414 @@
+[
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_14eb06ec3243b1cc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 18
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5a690bf32e863e64",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 18
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_a621004743752758",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 26
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_403775939a2d9608",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 34
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d5b7b6766c2f78b9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 42
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_37f061be5b878e6d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 50
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ce406596657b0594",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 58
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b5a20d42f8a5b3b3",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 66
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_38b1f5b275f4016e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 74
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0f7a20f811c0faf4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 82
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c5e667817bd5ec39",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 90
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0517e6f10cd462ac",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 98
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_123519ff593461f9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 106
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6290249c5933d972",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 114
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b2288e47ab19bbbb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 122
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7d3cbfe454c4affb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 130
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e0de41e5c7717683",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 138
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b60a96850a3d0e45",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 146
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_fb25fec751dfff3f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 154
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e2a0874a07ae0434",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 162
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0554a488eb9dc1ed",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 170
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d179a0290e8401f3",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 178
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8756c8088bff449f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 186
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c2e75b1cbf2be645",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 194
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c2665c91bcc9bef2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 202
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_813d4bee1c31820a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 210
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8d32dc0b18cab8ce",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 218
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_04dff8866682ec33",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 226
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_f759013ed869ba5a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 234
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d1f96af0705dd660",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 242
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7d7e239c9b45d300",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 250
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b8d8737b5b643830",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 258
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_a7fb474ac41ece10",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 266
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_441ee9566b2302bf",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 274
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_37d2c50adb774334",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 282
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_2fdd2b4e65823428",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 290
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_22a51ab8d81c5f78",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 298
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_9de3d98885e7ec1b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 306
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_3ac0cc77e259d984",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 314
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5f055b61627e6e68",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 322
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_573ca383422b7477",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 330
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8e0f7651180125b5",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 338
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0f538defda99ed5f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 346
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_452e54675057553d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 354
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ff3fa4f363aba630",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 362
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_a1f42626ecd5156e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 370
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_f1e64bb1948d928f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 378
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_9ef0cbaf897b7ece",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 386
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0010badb2634ac08",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 394
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_19611736c4562071",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 402
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_73ae1fbb6d9b4a0b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 410
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b3d7cf60983bfba0",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 418
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_74c2ad2d49c59b44",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 426
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e93b8c94ec5403dd",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 434
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8225f5c5f97e034a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 442
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d725fb1293075d0c",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 450
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0ad615016669eb9b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 458
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_13ddf69b4c40c4f4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 466
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_aaa10af2eb693d85",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 474
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d9a18515f0c9b8ec",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 482
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_12589633e293281a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 490
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_061d6081ab3a1051",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 498
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_3c983426cb8b5c75",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 506
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_50bf62b205a9dcbc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 514
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_2d451bda845b4734",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 522
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d5dcf6886e08ff67",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 530
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b2d2760bd8c42f41",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 538
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7f4166195324eb1a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 546
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_60750d7b9db7ac1d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 554
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_61c03c5566922781",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 562
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b73d1a38740d0ca4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 570
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_89dc283569e4a1df",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 578
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b8e32ed3d6d099c0",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 586
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7f78a14be29953d8",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 594
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_333af458d856b932",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 602
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5ed1d27ebe57dd3e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 610
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_da555675d82ed15b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 618
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_cdd4aa2c418e2e30",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 626
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8b9eb426f45f85b2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 634
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e25cb42e733717fe",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 642
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_98f260626516e14b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 650
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6f59834ac182ac10",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 658
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_f269d7936a0e16b2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 666
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_4ddeded9158fea52",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 674
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0d3d5a984897422c",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 682
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_1cfc7c418ad69094",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 690
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_edd3cd38b94a8657",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 698
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_fb1dd14942e6a9e9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 706
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_db13081a2571c8e9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 714
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_2c9049584980a629",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 722
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_41df931378792adc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 730
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_dc4ad8abdbfa5fa4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 738
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_9d51f533296d42f3",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 746
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_453a0e503dd99ac6",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 754
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ac1cc91e898c6333",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 762
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7f993435a58b4fea",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 770
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5743ba1f7e0a7dc9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 778
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ee2347ff0d00247f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 786
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_911c2baff0cd7e34",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 794
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_1d923c1e2b1988ea",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 802
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_498cce6194052415",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 810
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_79c7dadbd32b8c22",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 818
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_209d0c26f5d4a09d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 826
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d8b9446d350db38b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 834
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_974ac06492611e21",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 842
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5fdbc455666708fb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 850
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_07f07e4ea9b821fb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 858
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_67af2d9fb53a722e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 866
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b7d8782032546e06",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 874
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_71586aaf8c8a3502",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 882
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6fa499dbbd7b8e73",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 890
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0d53107cf2c57766",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 898
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e83ffd69e1a5635b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 906
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_017fa8d9bd24d279",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 914
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ab6a32ea20ed887f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 922
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c818b8c10e11a9d3",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 930
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_3f4141647b308629",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 938
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_26e0895025f06124",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 946
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_dfeba7806a806176",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 954
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ec08f5fea80ca149",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 962
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_2b40b96fe8bd7281",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 970
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_48cc2149fc5c1982",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 978
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_68c8759db3c875bd",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 986
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_da996ed338893579",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 994
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0cf5d974bec5e193",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1002
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_82f93e7378ed90ba",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1010
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b1d6a224044505b8",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1018
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c23ef722af3c581d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1026
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_159f93ffcbbdb791",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1034
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b4246662a888685f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1042
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_792ed1591b3d8b15",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1050
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_a4c3509fd47cefd1",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1058
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_1afcec77c60a71e1",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1066
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_90fd8c8c80e9780f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1074
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_36c007c08264442e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1082
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_18afba2bc4665cba",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1090
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6b9e2b52c146642c",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1098
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_8fbdcce3c33203a9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1106
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_71ddaba76329c36f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1114
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_31c5c10c91bd2426",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1122
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_4a27a2e798b06be2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1130
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_2eb6c85fac6b6c95",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1138
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_9a4e2720705f4226",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1146
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ccb181c27b72c8c7",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1154
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ecf863ebc2305c94",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1162
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_30a02f7feb39109b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1170
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d7c624463add0800",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1178
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_4a658c25937455f0",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1186
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_493d596b60c5ce03",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1194
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_f8a9c26a0edf10dc",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1202
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ebbba4c82e9fdb75",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1210
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_41c1471f866868b9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1218
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e736c954758dfdb9",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1226
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ab54af7c281fbe4c",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1234
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0eee793af8eaca6e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1242
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_4dbe3aaeca0fa1df",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1250
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_32a26178f366b4b4",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1258
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0f5756d9152c7dad",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1266
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_3341833e03879a02",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1274
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e92b0f09fab37f4f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1282
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_414627d578d7ad56",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1290
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_82886d77cee987c7",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1298
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_deed64879de11a96",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1306
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ff89f733a020ae53",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1314
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_fd1cd61838e7ad75",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1322
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_0c642c60679fd224",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1330
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_260ea9955104f940",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1338
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_664ba1b3342ed375",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1346
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_7ff0fa17ba03b4af",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1354
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_94be1f003cd75d34",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1362
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_94d4b359a73eca87",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1370
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_92dbcc46cbe9bf1c",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1378
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c824df46988834a2",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1386
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_06704e996d6c19ab",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1394
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d186b165ed78ba2b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1402
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_c62cdc6abf57f72a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1410
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_30100d2d794c9e9d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1418
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_44dece92ee37e95f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1426
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_410b726803b7da17",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1434
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e2d8303d4d8e2964",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1442
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_5d3d104476714d2b",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1450
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_fc2f1fa39a66cbb0",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1458
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e2363346ea434bd6",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1466
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_df196d14770e4469",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1474
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6484eb1872e78d06",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1482
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_e26d8c58998c20b1",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1490
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_09b35e49e009f93a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1498
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_ff1037e64cf5827f",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1506
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_933c7bf2b7058ede",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1514
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_740faaf721fd6c12",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1522
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_6c5d37e7f16525ae",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1530
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_b7dc9822a922c93e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1538
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_401af09bd2309093",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1546
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_24876327d974be30",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1554
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_67a41914ff33a564",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1562
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_47c05cc7d6b08a5a",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1570
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_f1546793f36d1b7d",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1578
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_d967ec311f8d5491",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1586
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_600446fb97eb348e",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1594
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_309b1b1731e50faf",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1602
+      }
+    }
+  },
+  {
+    "description": "XP005 Failing test triage:⁠ Never failed in 120 runs on `main`, and this change doesn't touch it:⁠ investigate the environment.⁠ See https://docs.xping.io/reference/rules/xp005.html.",
+    "check_name": "XP005",
+    "fingerprint": "xf_351d3e52b7aedacb",
+    "severity": "info",
+    "location": {
+      "path": "tests/Acme.Orders.Tests/OrderRepositoryTests.cs",
+      "lines": {
+        "begin": 1610
+      }
+    }
+  }
+]

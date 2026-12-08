@@ -1,0 +1,1624 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 3,
+      "testFiles": 3
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_8c372a4266ab6219",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion removed: `Assert.Equal(1, Order.Sample().Version)`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.CopiedNextToLive",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.CopiedNextToLive"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 10
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 71,
+            "column": 13,
+            "endLine": 71,
+            "endColumn": 52
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionCount",
+          "source": "diff",
+          "data": {
+            "newCount": 1,
+            "newSwallowed": 0,
+            "newTrivial": 0,
+            "oldCount": 2
+          },
+          "text": "Assertions that can fail: 2 before, 1 now."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 71,
+            "root": "Order.Sample().Version",
+            "text": "Assert.Equal(1, Order.Sample().Version)"
+          },
+          "text": "Removed: `Assert.Equal(1, Order.Sample().Version)` (line 71)."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b5e5d43273bdc010",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Assertion removed: `Assert.Equal(3, order.Lines.Count)`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.StatementsInside",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.StatementsInside"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 103,
+            "endColumn": 10
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 85,
+            "column": 13,
+            "endLine": 85,
+            "endColumn": 47
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionCount",
+          "source": "diff",
+          "data": {
+            "newCount": 1,
+            "newSwallowed": 0,
+            "newTrivial": 0,
+            "oldCount": 2
+          },
+          "text": "Assertions that can fail: 2 before, 1 now."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "count",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 85,
+            "root": "order.Lines",
+            "text": "Assert.Equal(3, order.Lines.Count)"
+          },
+          "text": "Removed: `Assert.Equal(3, order.Lines.Count)` (line 85)."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_d131a8d5dfc168fb",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.BlankLinesInside",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.BlankLinesInside"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 9,
+            "endLine": 14,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 9,
+            "endLine": 13,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 8,
+            "oldLine": 7
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_32fbe34ae25d649d",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.CommentedBlankLines",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.CommentedBlankLines"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 22,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 15,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 16,
+            "oldLine": 15
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_4a2fb646e27f162a",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.ProseAbove",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.ProseAbove"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 25,
+            "column": 9,
+            "endLine": 29,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 23,
+            "column": 9,
+            "endLine": 27,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 25,
+            "oldLine": 23
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_cb4a4b396d55ab23",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:5d1c0a52-commented-marker",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.CommentedMarker",
+        "fingerprint": "5d1c0a52-commented-marker"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 38,
+            "column": 9,
+            "endLine": 43,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 35,
+            "column": 9,
+            "endLine": 40,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 38,
+            "oldLine": 35
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_825f99b3932fa670",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.BlockComment",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.BlockComment"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 46,
+            "column": 9,
+            "endLine": 50,
+            "endColumn": 10
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 42,
+            "column": 9,
+            "endLine": 46,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 46,
+            "oldLine": 42
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2ac5fc7ccfed1b69",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.QualifiedAttribute",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.QualifiedAttribute"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 53,
+            "column": 9,
+            "endLine": 57,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 48,
+            "column": 9,
+            "endLine": 52,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 53,
+            "oldLine": 48
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b012ebd2a7779fcc",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:8e2f41c0-quadruple",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.QuadrupleSlashMarker",
+        "fingerprint": "8e2f41c0-quadruple"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 59,
+            "column": 9,
+            "endLine": 64,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 54,
+            "column": 9,
+            "endLine": 59,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 59,
+            "oldLine": 54
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_0d1513b545d71dda",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.DocCommentAbove",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.DocCommentAbove"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 67,
+            "column": 9,
+            "endLine": 71,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 62,
+            "column": 9,
+            "endLine": 66,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 67,
+            "oldLine": 62
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_78e87d5fdd61983c",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test attribute removed.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.AttributeOnlyCommented",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.AttributeOnlyCommented"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 106,
+            "column": 9,
+            "endLine": 109,
+            "endColumn": 10
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 89,
+            "column": 9,
+            "endLine": 93,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "attributeRemoved",
+            "newLine": 106,
+            "oldLine": 89
+          },
+          "text": "Test attribute removed: the method no longer runs as a test."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_10f36dc4e991f5e3",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.WholeClassTests.First",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.WholeClassTests.First"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 126,
+            "column": 5,
+            "endLine": 130,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 110,
+            "column": 9,
+            "endLine": 114,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 126,
+            "oldLine": 110
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e3963174f80e846e",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.WholeClassTests.Second",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.WholeClassTests.Second"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 132,
+            "column": 5,
+            "endLine": 137,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 116,
+            "column": 9,
+            "endLine": 121,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 132,
+            "oldLine": 116
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_544c04936cc92d7c",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Gone.Tests.GoneTests.StillGone",
+        "origin": "facts",
+        "name": "Acme.Gone.Tests.GoneTests.StillGone"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 147,
+            "column": 1,
+            "endLine": 151,
+            "endColumn": 9
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 129,
+            "column": 9,
+            "endLine": 133,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 147,
+            "oldLine": 129
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6c677138d720a138",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.HalfCommented",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.HalfCommented"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 74,
+            "column": 9,
+            "endLine": 79,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 74
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_ab16901903c1d357",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test compiled out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.IfFalse",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.IfFalse"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 12,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 11,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "preprocessor",
+            "newLine": 8,
+            "oldLine": 7
+          },
+          "text": "Test compiled out by a constant-false `#if`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_3cf5afa77e12b71c",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test compiled out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.Contradiction",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.Contradiction"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 13,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "preprocessor",
+            "newLine": 16,
+            "oldLine": 13
+          },
+          "text": "Test compiled out by a constant-false `#if`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_e6677d8f25255ba0",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test compiled out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.NestedUnderFalse",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.NestedUnderFalse"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 26,
+            "column": 5,
+            "endLine": 30,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 19,
+            "column": 5,
+            "endLine": 23,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "preprocessor",
+            "newLine": 26,
+            "oldLine": 19
+          },
+          "text": "Test compiled out by a constant-false `#if`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_69587fcb1d41bf32",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test compiled out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.ElseOfTrue",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.ElseOfTrue"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 41,
+            "column": 5,
+            "endLine": 45,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 31,
+            "column": 5,
+            "endLine": 35,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "preprocessor",
+            "newLine": 41,
+            "oldLine": 31
+          },
+          "text": "Test compiled out by a constant-false `#if`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_c68e88b687508bc3",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.InARegionThatStartsInAMethod",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.InARegionThatStartsInAMethod"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 67,
+            "column": 5,
+            "endLine": 71,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 67
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_5d8c91fc875c977f",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test attribute removed.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.AttributeRemoved",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.AttributeRemoved"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 11,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 12,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "attributeRemoved",
+            "newLine": 8,
+            "oldLine": 8
+          },
+          "text": "Test attribute removed: the method no longer runs as a test."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_47d40ee33d4cd164",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test attribute removed.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.ReplacedByACustomAttribute",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.ReplacedByACustomAttribute"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 14,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 14,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "attributeRemoved",
+            "newLine": 14,
+            "oldLine": 14
+          },
+          "text": "Test attribute removed: the method no longer runs as a test."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_20a671bfefd90aa0",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test attribute removed.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.MarkerRemovedTests.First",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.MarkerRemovedTests.First"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 48,
+            "column": 5,
+            "endLine": 52,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 42,
+            "column": 5,
+            "endLine": 46,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "attributeRemoved",
+            "newLine": 48,
+            "oldLine": 42
+          },
+          "text": "Test attribute removed: the method no longer runs as a test."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_cc608fe2e927913d",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test attribute removed.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.MarkerRemovedTests.Second",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.MarkerRemovedTests.Second"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 54,
+            "column": 5,
+            "endLine": 58,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 48,
+            "column": 5,
+            "endLine": 52,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "attributeRemoved",
+            "newLine": 54,
+            "oldLine": 48
+          },
+          "text": "Test attribute removed: the method no longer runs as a test."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_15741682d47ad6c9",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.NowAHelper",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.NowAHelper"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 20,
+            "column": 5,
+            "endLine": 24,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 20
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2f4b3f9415f81ab8",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test deleted.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.Overloaded",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.Overloaded"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "base",
+          "span": {
+            "line": 32,
+            "column": 5,
+            "endLine": 36,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "fileDeleted": false,
+            "oldLine": 32
+          },
+          "text": "Test deleted."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_9cdb9d05817de973",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.CopiedNextToLive",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.CopiedNextToLive"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 80,
+            "column": 9,
+            "endLine": 84,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "merged",
+            "line": 80
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2fc9dd654786cb43",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.StatementsInside",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.StatementsInside"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 93,
+            "column": 9,
+            "endLine": 103,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 93
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_b4d23ec72943e38c",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.RemovedAttributeTests.CallsTheFormerTest",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.RemovedAttributeTests.CallsTheFormerTest"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/RemovedAttributeTests.cs",
+          "side": "head",
+          "span": {
+            "line": 26,
+            "column": 5,
+            "endLine": 31,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 26
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [
+    {
+      "id": "xf_843521475dd323ec",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.SuppressedAbove",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.SuppressedAbove"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 31,
+            "column": 9,
+            "endLine": 36,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 29,
+            "column": 9,
+            "endLine": 33,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 31,
+            "oldLine": 29
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high",
+      "suppression": {
+        "source": "inline",
+        "rules": [
+          "XP003"
+        ],
+        "reason": "moved to the integration suite",
+        "file": "tests/Acme.Skips.Tests/CommentedTests.cs",
+        "line": 31,
+        "addedInChange": true
+      }
+    },
+    {
+      "id": "xf_60b57d8644be11c5",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test commented out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CommentedTests.RetiredAboveLive",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CommentedTests.RetiredAboveLive"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "head",
+          "span": {
+            "line": 111,
+            "column": 9,
+            "endLine": 116,
+            "endColumn": 13
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CommentedTests.cs",
+          "side": "base",
+          "span": {
+            "line": 95,
+            "column": 9,
+            "endLine": 99,
+            "endColumn": 10
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "commentedOut",
+            "newLine": 111,
+            "oldLine": 95
+          },
+          "text": "Test commented out."
+        }
+      ],
+      "confidence": "high",
+      "suppression": {
+        "source": "inline",
+        "rules": [
+          "XP003"
+        ],
+        "reason": "retired",
+        "file": "tests/Acme.Skips.Tests/CommentedTests.cs",
+        "line": 111,
+        "addedInChange": true
+      }
+    },
+    {
+      "id": "xf_c838b3cd21015c39",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test compiled out.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Skips.Tests.CompiledOutTests.MarkersAboveAndInside",
+        "origin": "facts",
+        "name": "Acme.Skips.Tests.CompiledOutTests.MarkersAboveAndInside"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "head",
+          "span": {
+            "line": 94,
+            "column": 5,
+            "endLine": 99,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+          "side": "base",
+          "span": {
+            "line": 73,
+            "column": 5,
+            "endLine": 77,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDisabled",
+          "source": "diff",
+          "data": {
+            "how": "preprocessor",
+            "newLine": 94,
+            "oldLine": 73
+          },
+          "text": "Test compiled out by a constant-false `#if`."
+        }
+      ],
+      "confidence": "high",
+      "suppression": {
+        "source": "inline",
+        "rules": [
+          "XP003"
+        ],
+        "reason": "compiled out until the new pricing ships",
+        "file": "tests/Acme.Skips.Tests/CompiledOutTests.cs",
+        "line": 94,
+        "addedInChange": true
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

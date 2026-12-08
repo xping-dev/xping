@@ -1,6 +1,6 @@
 ---
 spec: "029"
-status: ready
+status: done
 depends_on: ["002", "003", "004", "006", "013", "014", "017", "018", "023", "024", "025", "027", "028"]
 ---
 
@@ -59,7 +59,7 @@ So a split that repeats the parent's `CancellationTokenSource(250)` in one piece
 
 ## 5. Pairing
 
-Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Five passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side. Passes 1–2 run over **every** version pair of the group before passes 3–5 run over any: an old limit they paired anywhere (a split piece kept it) is not offered to passes 3–5 in the other version pairs, so it can't be paired with an unrelated limit of another piece and read as raised.
+Spec 014 lists every limit and gives no pairing key, so XP002 pairs them, per version pair (§4). Five passes, each in fact order on both sides, each on what earlier passes left; a pair consumes one limit from each side. Passes 1–2 run over **every** version pair of the group before passes 3–5 run over any: an old limit they paired anywhere (a split piece kept it) is not offered to pass 5 in the other version pairs, so it can't be paired with an unrelated limit of another source in another piece and read as raised. Passes 3–4 still see it: a piece that raised the limit another piece kept is a raise (§4's split example).
 
 1. `elapsedAssertion` limits with a `subject`, against a new `elapsedAssertion` with an equal `subject` (ordinal). This keeps XP001's hand-off (Spec 028 §8, Spec 014 §8.4): the bound XP001 skipped is the one XP002 compares;
 2. same `source`, value and `text`: an unchanged limit. Value too, because two calls of one same-file helper give facts with the helper's text and different values (Spec 014 §10). It runs before pass 3, so when one of two cancellation sources goes, the one that stayed is paired with itself and the other reads as removed, not as "raised";

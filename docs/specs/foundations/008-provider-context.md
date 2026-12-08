@@ -173,7 +173,7 @@ public enum CapabilityReason { Available, NoToken, ForkPullRequest, ForkUnknown,
 
 A capability says what Xping will try, not what the token's scopes allow: scopes can't be read without a call. A call that fails with 401 or 403 is a warning naming the missing permission (§6, Spec 035), never an error. Spec 038 turns an unavailable capability that `check` uses into one note in the result (XPD053, Spec 038 §5.2): `Comment`, and `ApiLookups` when a needed field is still unknown; the reason picks the wording. `NotNeeded`, `NotSupported` and `NotAPullRequest` give no note: none is something the user can fix or needs to know. `HistoryWrite` is `record`'s, `compact`'s, `backfill`'s and `history repair`'s (Specs 040, 041, 052, 084).
 
-`HistoryWrite` never falls back to `Tokens.Api` (Q7). On GitLab `CI_JOB_TOKEN` is always set, and it is never used for comments or pushes: the job token can't post notes on many versions (Spec 010) and must not write history.
+`HistoryWrite` never falls back to `Tokens.Api` (Q7). On GitLab `CI_JOB_TOKEN` is always set, and it is never used for comments or pushes: the job token can't post MR notes (Spec 010 T9: HTTP 401 on gitlab.com) and must not write history.
 
 ## 6. API lookups
 
@@ -212,7 +212,11 @@ GitHub job start: the jobs of `GITHUB_RUN_ID` attempt `GITHUB_RUN_ATTEMPT`, the 
 
 - **Env only.** No command-line option takes a token. No config key does either (Spec 005).
 - The names are in §4's table. `GITHUB_TOKEN` and `SYSTEM_ACCESSTOKEN` are not exported by default; the workflow maps them (`env: GITHUB_TOKEN: ${{ github.token }}`, `env: SYSTEM_ACCESSTOKEN: $(System.AccessToken)`). `init` (Spec 043) writes that mapping.
-- The names are decided, incl. `XPING_HISTORY_TOKEN` and `XPING_GITLAB_TOKEN` (2026-12-01). Spec 010 still decides whether the writer credential is a token or a deploy key; a deploy key, if chosen, gets its own variable. Spec 026 §4 passes it to git as an `Authorization` header through `GIT_CONFIG_*` environment entries, never in a URL or argument.
+- The names are decided, incl. `XPING_HISTORY_TOKEN` and `XPING_GITLAB_TOKEN` (2026-12-01). The writer credential is a token on every provider, never a deploy key (Spec 010 §11.2), so there is no SSH variable. What `XPING_HISTORY_TOKEN` holds:
+  - GitHub: a GitHub App installation token, minted in the job by `actions/create-github-app-token` from the app ID (variable) and private key (environment secret) and mapped into the Xping step. It lasts one hour.
+  - GitLab: a project access token (Premium or higher on gitlab.com), from a protected, masked CI/CD variable.
+  - Azure DevOps: an Entra token for the service principal behind a workload-identity service connection. Nothing is stored: the Xping step runs inside `AzureCLI@2` and sets the variable from `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798`.
+  Spec 026 §4 passes it to git as an `Authorization` header through `GIT_CONFIG_*` environment entries, never in a URL or argument.
 - `ICiProviderAdapter.ReadSecrets` returns `ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter, VcsCredential? HistoryReader, IReadOnlyList<string> RedactOnly)`. `HistoryReader` reads the history branch (Spec 026 §4.1): GitHub `GITHUB_TOKEN`, GitLab `CI_JOB_TOKEN` (reads only; never pushes or comments), Azure DevOps `SYSTEM_ACCESSTOKEN`. `RedactOnly` holds values Xping never uses but that are set in the job and could reach a log or failure excerpt. `ProviderContext` holds only `TokenPresence`. The CLI registers every secret with `Redaction.AddSecret` the moment it reads them, before anything is logged.
 - `Redaction` scrubs the token shapes `ghp_`, `gho_`, `ghs_`, `ghu_`, `ghr_`, `github_pat_`, `glpat-`, `glcbt-` (Spec 007 had already put them into `SecretScrubber`'s GitHub and GitLab patterns; phase 3 only adds the test). Azure DevOps tokens have no prefix and are scrubbed by value only.
 - `ProviderContextSource` runs as the first step of every command with `--provider`, before the config is loaded, so the secrets are registered before the command writes anything. XPD019 exits 2 (on `check`, as an error result).

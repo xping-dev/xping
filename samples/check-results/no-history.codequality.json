@@ -1,0 +1,14 @@
+[
+  {
+    "description": "XP008 Test without a fingerprint:⁠ `InvoiceTests.⁠Total_IncludesShipping` has no fingerprint, so a rename starts a new history.⁠ See https://docs.xping.io/reference/rules/xp008.html.",
+    "check_name": "XP008",
+    "fingerprint": "xf_49436c5a39529687",
+    "severity": "info",
+    "location": {
+      "path": "tests/Billing.Tests/InvoiceTests.cs",
+      "lines": {
+        "begin": 14
+      }
+    }
+  }
+]

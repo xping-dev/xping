@@ -1,0 +1,66 @@
+# Spec 010 spike, phase 2: F1-F3, F5, M1-M5 from a same-repo PR job.
+# Runs on a PR whose branch is `measure`. 20 jobs: 10 with actions/checkout's
+# default (depth 1), 10 with fetch-depth 0 (F5).
+name: measure
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [m4, split]
+        default: m4
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.event_name == 'pull_request' && github.head_ref == 'measure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        variant: [default, full]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        if: matrix.variant == 'default'
+      - uses: actions/checkout@v4
+        if: matrix.variant == 'full'
+        with:
+          fetch-depth: 0
+      - name: F5
+        env:
+          M_JOB: ${{ matrix.variant }}-${{ matrix.n }}
+          M_VARIANT: ${{ matrix.variant }}
+        run: bash scripts/measure.sh checkout .
+      - name: Free the checkout's history (keeps the disk for M1)
+        run: git update-ref -d refs/remotes/origin/xping-history 2>/dev/null; git gc -q --prune=now || true
+      - name: Measure
+        env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ github.token }}
+          M_JOB: ${{ matrix.variant }}-${{ matrix.n }}
+          M_EXTRA: ${{ matrix.n == 1 && '1' || '0' }}
+        run: bash scripts/measure.sh all
+  # check's read sequence alone, 20 times in a row (M4 alone). Started by hand on `measure`.
+  measure-alone:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ github.token }}
+          M_JOB: alone
+          M_REPEAT: ${{ inputs.action == 'split' && 5 || 20 }}
+          ACTION: ${{ inputs.action }}
+        run: bash scripts/measure.sh "$ACTION"

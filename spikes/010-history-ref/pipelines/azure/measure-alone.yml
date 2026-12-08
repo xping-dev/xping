@@ -1,0 +1,33 @@
+# Spec 010 spike, phase 2: check's read sequence alone, 20 times in a row in one
+# job (M4 alone), so no other job's clone shares the server. In the test repo's
+# `measure-alone` branch this file replaces .azure-pipelines/probe.yml; queued by hand.
+trigger: none
+pr: none
+
+parameters:
+  - name: action
+    type: string
+    default: m4
+    values: [m4, split]
+  - name: repeat
+    type: number
+    default: 20
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: alone
+    timeoutInMinutes: 30
+    steps:
+      - checkout: self
+        fetchDepth: 1
+      - bash: bash scripts/measure.sh ${{ parameters.action }}
+        displayName: measure alone
+        env:
+          HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
+          HR_AUTH: basic
+          HR_USER: build
+          HR_SECRET: $(System.AccessToken)
+          M_JOB: alone
+          M_REPEAT: ${{ parameters.repeat }}

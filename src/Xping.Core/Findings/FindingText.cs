@@ -44,7 +44,16 @@ public static class FindingText
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The code span.</returns>
-    public static string Quote(string text)
+    public static string Quote(string text) => CodeSpan(Collapse(text));
+
+    /// <summary>
+    /// What <see cref="Quote"/> puts in its code span: whitespace and control characters collapsed
+    /// to one space, trimmed, cut at 80 code units with <c>…</c>. For evidence <c>data</c> that
+    /// holds the same text as a quote (Spec 030 §6.4).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The collapsed text.</returns>
+    internal static string Collapse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -64,7 +73,7 @@ public static class FindingText
             collapsed.Append(c);
         }
 
-        return CodeSpan(CutEnd(collapsed.ToString(), MaxSpanContentLength));
+        return CutEnd(collapsed.ToString(), MaxSpanContentLength);
     }
 
     /// <summary>
@@ -102,8 +111,9 @@ public static class FindingText
     /// </summary>
     /// <param name="content">The content.</param>
     /// <returns>The code span.</returns>
-    internal static string CodeSpan(string content)
+    public static string CodeSpan(string content)
     {
+        ArgumentNullException.ThrowIfNull(content);
         // An all-space span keeps its spaces; an empty one isn't a code span at all.
         if (content.Length == 0)
             return "` `";

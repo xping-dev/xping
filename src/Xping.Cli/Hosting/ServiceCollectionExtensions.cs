@@ -2,16 +2,14 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
-using Xping.Cli.Reporting;
-using Xping.Cli.Services;
-using Xping.Core.Triage;
-using Xping.Core.Triage.Providers;
-using Xping.Core.Triage.Windowing;
+using Xping.Cli.Analysis;
+using Xping.Cli.Fingerprints;
 using Xping.Providers;
 using Xping.Providers.AzureDevOps;
 using Xping.Providers.Environment;
 using Xping.Providers.GitHub;
 using Xping.Providers.GitLab;
+using Xping.Reporters.Text;
 
 namespace Xping.Cli.Hosting;
 
@@ -23,32 +21,24 @@ internal static class ServiceCollectionExtensions
         TextWriter output,
         TextWriter error,
         TextReader input,
-        Terminals terminals)
+        Terminals terminals,
+        Stream? outputStream = null,
+        ReportGlyphs? outputGlyphs = null)
     {
-        services.AddSingleton(new ConsoleIO(output, error, input, terminals));
+        services.AddSingleton(new ConsoleIO(output, error, input, terminals, outputStream, outputGlyphs));
         services.AddSingleton<GlobalOptions>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEnvironmentVariableProvider, ProcessEnvironment>();
         services.AddSingleton<IWorkspace, GitWorkspace>();
-        services.AddSingleton<IReporterFactory, ReporterFactory>();
-        services.AddSingleton<ILocalSessionStoreFactory, LocalSessionStoreFactory>();
+        services.AddSingleton<IReporterFactory, CliReporters>();
         services.AddSingleton<ICiProviderAdapter, GitHubAdapter>();
         services.AddSingleton<ICiProviderAdapter, GitLabAdapter>();
         services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
         services.AddSingleton<ProviderContextSource>();
-        services.AddXpingLocalAnalysis();
-        return services;
-    }
+        services.AddSingleton(CheckAnalyzers.Set);
 
-    // TODO(spec): XP005 consumes these. Registered now so the triage engine stays composable.
-    private static IServiceCollection AddXpingLocalAnalysis(this IServiceCollection services)
-    {
-        services.AddSingleton<IWindowResolver, WindowResolver>();
-        services.AddSingleton<FindingCoordinator>();
-        services.AddSingleton<IFindingProvider, FailureModeProvider>();
-        services.AddSingleton<IFindingProvider, RetryProvider>();
-        services.AddSingleton<IFindingProvider, DurationProvider>();
-        services.AddSingleton<IFindingProvider, VanishedProvider>();
+        // The C# writer (Spec 042 §13).
+        services.AddSingleton(FingerprintServices.Default);
         return services;
     }
 }

@@ -10,7 +10,7 @@ on:
         required: true
       action:
         type: choice
-        options: [append, force, delete, read]
+        options: [append, force, delete, read, f4]
         default: append
       check:
         type: string
@@ -18,12 +18,20 @@ on:
       message:
         type: string
         default: 'xping record: spike [skip ci]'
+      jobs:
+        description: parallel jobs, as a JSON list (F4 uses [1,2,3,4,5])
+        type: string
+        default: '[1]'
 permissions:
   contents: read
 jobs:
   write:
     runs-on: ubuntu-24.04
     environment: xping-history
+    strategy:
+      fail-fast: false
+      matrix:
+        p: ${{ fromJSON(inputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +53,8 @@ jobs:
           HR_CHECK: ${{ inputs.check }}
           HR_MESSAGE: ${{ inputs.message }}
           ACTION: ${{ inputs.action }}
+          F4_TAG: ${{ github.run_id }}-${{ matrix.p }}
+          HR_FILTER: ${{ inputs.action == 'f4' && 'blob:none' || '' }}
         run: bash scripts/hr.sh "$ACTION"
       - name: Writer (G2, SSH deploy key)
         if: inputs.candidate == 'g2'

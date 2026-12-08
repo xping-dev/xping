@@ -1,0 +1,4 @@
+Added 1 fingerprint in 1 file.
+  tests/Left.Tests/DisabledTests.cs: 1 (comment)
+Skipped 2 generated files.
+Not a test file: src/Left/Cart.cs

@@ -5,7 +5,7 @@
 # Spec 010 spike: read and write the history ref with plain git, the way
 # Spec 026 will. Throwaway; not shipped.
 #
-# Usage: hr.sh <append|force|delete|read|version> [name]
+# Usage: hr.sh <append|force|delete|read|version|f4> [name]
 #
 # Environment (the secret only ever arrives through the environment):
 #   HR_URL        history remote (https://… or git@…:…)
@@ -17,7 +17,10 @@
 #   HR_CHECK      check ID printed in the result line (T1, T3, P3, …)
 #   HR_MESSAGE    commit message                    (default "xping record: spike [skip ci]")
 #   HR_PUSH_OPTS  extra push options, e.g. "-o ci.skip"
-#   HR_FILTER     fetch filter for read, e.g. blob:none
+#   HR_FILTER     fetch filter, e.g. blob:none (a partial clone; append writes on it as Spec 026)
+#   F4_PROCS      f4: writers in parallel in this job  (default 1)
+#   F4_COUNT      f4: appends per writer               (default 4)
+#   F4_TAG        f4: run-file name prefix, unique per job
 #
 # Prints one line per outcome: RESULT <check> <outcome> <detail>.
 # Never prints a credential: git is run without tracing, and the header
@@ -38,6 +41,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_DIR="$work/repo.git"
 git init -q --bare "$GIT_DIR"
+if [ -n "${HR_FILTER:-}" ]; then
+  # A partial clone, as Spec 026 reads and writes: the tip's trees only, blobs on demand.
+  git config core.repositoryformatversion 1
+  git config extensions.partialclone origin
+  git remote add origin "$HR_URL"
+  git config remote.origin.promisor true
+  git config remote.origin.partialclonefilter "$HR_FILTER"
+fi
 
 result() {
   printf 'RESULT %s %s %s\n' "$HR_CHECK" "$1" "${2:-}"
@@ -98,10 +109,12 @@ export GIT_COMMITTER_NAME=xping GIT_COMMITTER_EMAIL=history@xping.invalid
 # Fetch the tip into refs/xping/tip. Sets $tip (empty when the ref is missing).
 # Returns 1 on any other failure.
 fetch_tip() {
+  local src=$HR_URL
+  [ -n "${HR_FILTER:-}" ] && src=origin
   git update-ref -d refs/xping/tip 2>/dev/null || true
   # shellcheck disable=SC2086 # HR_FILTER is one word or empty
   if git fetch -q --no-tags --no-write-fetch-head --recurse-submodules=no --depth=1 \
-      ${HR_FILTER:+--filter=$HR_FILTER} "$HR_URL" "+refs/heads/$HR_REF:refs/xping/tip" 2>"$work/fetch.err"; then
+      ${HR_FILTER:+--filter=$HR_FILTER} "$src" "+refs/heads/$HR_REF:refs/xping/tip" 2>"$work/fetch.err"; then
     tip=$(git rev-parse refs/xping/tip)
     return 0
   fi
@@ -111,20 +124,21 @@ fetch_tip() {
 }
 
 commit_on() { # parent-or-empty path content → commit id
-  local parent=$1 path=$2 content=$3 blob tree
-  export GIT_INDEX_FILE="$work/index"
-  rm -f "$GIT_INDEX_FILE"
-  if [ -n "$parent" ]; then
-    git read-tree "$parent"
-  else
-    blob=$(printf '{"schemaVersion":"1.0","kind":"meta"}\n' | git hash-object -w --stdin)
-    git update-index --add --cacheinfo "100644,$blob,meta.json"
-  fi
+  # Trees from mktree --missing, as Spec 026 builds them: on a blobless fetch the parent's
+  # blobs are absent, and write-tree would fetch every one of them lazily, one request each.
+  # Only two levels are needed: <dir>/<file> under the root.
+  local parent=$1 content=$3 dir=${2%%/*} file=${2#*/} blob sub root
   blob=$(printf '%s\n' "$content" | git hash-object -w --stdin)
-  git update-index --add --cacheinfo "100644,$blob,$path"
-  tree=$(git write-tree)
-  unset GIT_INDEX_FILE
-  git commit-tree --no-gpg-sign ${parent:+-p "$parent"} -m "$HR_MESSAGE" "$tree"
+  if [ -n "$parent" ]; then
+    sub=$( { git ls-tree "$parent:$dir" 2>/dev/null; printf '100644 blob %s\t%s\n' "$blob" "$file"; } | git mktree --missing)
+    root=$( { git ls-tree "$parent" | awk -F'\t' -v d="$dir" '$2 != d'; printf '040000 tree %s\t%s\n' "$sub" "$dir"; } | git mktree --missing)
+  else
+    local meta
+    meta=$(printf '{"schemaVersion":"1.0","kind":"meta"}\n' | git hash-object -w --stdin)
+    sub=$(printf '100644 blob %s\t%s\n' "$blob" "$file" | git mktree --missing)
+    root=$(printf '100644 blob %s\tmeta.json\n040000 tree %s\t%s\n' "$meta" "$sub" "$dir" | git mktree --missing)
+  fi
+  git commit-tree --no-gpg-sign ${parent:+-p "$parent"} -m "$HR_MESSAGE" "$root"
 }
 
 push() { # [--force] refspec → 0 ok, 1 rejected-by-race, 2 refused
@@ -135,13 +149,13 @@ push() { # [--force] refspec → 0 ok, 1 rejected-by-race, 2 refused
     return 0
   fi
   cat "$work/push.out" >>"$work/push.err"
-  if grep -qE 'fetch first|non-fast-forward|incorrect old value|cannot lock ref|failed to update ref|reference already exists' "$work/push.err"; then
+  if grep -qE 'fetch first|non-fast-forward|incorrect old value|cannot lock ref|failed to update ref|reference already exists|TF401028' "$work/push.err"; then
     return 1
   fi
   return 2
 }
 
-action=${1:?usage: hr.sh <append|force|delete|read|version> [name]}
+action=${1:?usage: hr.sh <append|force|delete|read|version|f4> [name]}
 name=${2:-$(date -u +%Y%m%dT%H%M%S)-$$}
 
 case "$action" in
@@ -170,6 +184,8 @@ case "$action" in
         exit 0
       fi
       commit=$(commit_on "$tip" "runs/$name.json" "{\"run\":\"$name\"}")
+      # Never push an empty source: ":ref" deletes the ref.
+      [ -n "$commit" ] || { result commit-failed "tries=$try"; exit 0; }
       push "$commit:refs/heads/$HR_REF"
       case $? in
         0) result "$([ -n "$tip" ] && echo appended || echo created)" "commit=${commit:0:12} tries=$try"; exit 0 ;;
@@ -184,6 +200,7 @@ case "$action" in
     # An orphan commit over the tip: a rewrite, as an attacker would push it.
     if ! fetch_tip; then result fetch-failed "$(first_error "$work/fetch.err")"; exit 0; fi
     commit=$(commit_on "" "runs/forced-$name.json" "{\"forced\":true}")
+    [ -n "$commit" ] || { result commit-failed ""; exit 0; }
     push --force "$commit:refs/heads/$HR_REF"
     case $? in
       0) result force-accepted "tip was ${tip:0:12}, now ${commit:0:12}" ;;
@@ -197,6 +214,20 @@ case "$action" in
       0) result delete-accepted "" ;;
       *) result delete-refused "$(first_error "$work/push.err")" ;;
     esac
+    ;;
+
+  f4)
+    # F4: concurrent appends, each through the append loop above; one line per append, with its time.
+    for p in $(seq 1 "${F4_PROCS:-1}"); do
+      (
+        for i in $(seq 1 "${F4_COUNT:-4}"); do
+          s=$(date +%s%N)
+          line=$(HR_CHECK=F4 HR_RESULTS='' GITHUB_STEP_SUMMARY='' bash "$0" append "f4-${F4_TAG:-x}-$p-$i")
+          printf '%s ms=%d\n' "$line" $(( ($(date +%s%N) - s) / 1000000 ))
+        done
+      ) &
+    done
+    wait
     ;;
 
   *) echo "unknown action $action" >&2; exit 64 ;;

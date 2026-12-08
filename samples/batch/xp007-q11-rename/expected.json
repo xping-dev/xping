@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_c72b9f27e219ad72",
+      "ruleId": "XP002",
+      "slug": "timeout-loosened",
+      "title": "Timeout loosened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Timeout raised 8× (250 ms → 2000 ms).",
+      "subject": {
+        "kind": "test",
+        "key": "fp:e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch",
+        "fingerprint": "e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194",
+        "previousName": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 25,
+            "endLine": 16,
+            "endColumn": 77
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 24,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "base",
+          "span": {
+            "line": 15,
+            "column": 25,
+            "endLine": 15,
+            "endColumn": 84
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "timeoutChange",
+          "source": "diff",
+          "data": {
+            "change": "raised",
+            "newLine": 16,
+            "newMs": 2000.0,
+            "newText": "new CancellationTokenSource(TimeSpan.FromSeconds(2))",
+            "oldLine": 15,
+            "oldMs": 250.0,
+            "oldText": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))",
+            "ratio": 8.0,
+            "source": "cancellationToken"
+          },
+          "text": "Timeout raised from 250 ms to 2000 ms (8×)."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_ba1a6cd2f66a5369",
+      "ruleId": "XP007",
+      "slug": "fingerprint-changed",
+      "title": "Fingerprint changed",
+      "category": "fingerprint",
+      "level": "warn",
+      "message": "Fingerprint changed from `9a3c7e10-4b2f-4d6a-b815-e0c2d7f4a913` to `e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194`: the test's history stays under the old one.",
+      "subject": {
+        "kind": "test",
+        "key": "fp:e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch",
+        "fingerprint": "e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194",
+        "previousName": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 24,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "base",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 23,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintChanged",
+          "source": "diff",
+          "data": {
+            "change": "changed",
+            "duplicateFix": false,
+            "newFingerprint": "e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194",
+            "newLine": 9,
+            "oldFingerprint": "9a3c7e10-4b2f-4d6a-b815-e0c2d7f4a913",
+            "oldLine": 8,
+            "others": 0
+          },
+          "text": "Fingerprint changed from `9a3c7e10-4b2f-4d6a-b815-e0c2d7f4a913` to `e72b4d05-1c9a-4f38-a6d0-3b8e5c2f7194`."
+        },
+        {
+          "kind": "testPaired",
+          "source": "diff",
+          "data": {
+            "pairedBy": "body",
+            "previousName": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+            "score": 0.9444444444444444
+          },
+          "text": "Paired with `OrderServiceTests.OrderService_ProcessesBatch_Under250ms` by body, 94 % similar."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

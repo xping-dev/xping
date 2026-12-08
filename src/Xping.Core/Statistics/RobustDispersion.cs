@@ -25,10 +25,8 @@ namespace Xping.Core.Statistics;
 /// with two speeds.</b> It measures how far the typical reading sits from the middle, and when one
 /// mode holds a majority of the runs that mode <i>is</i> the middle — so a test that takes 500ms in
 /// twelve runs and 3s in eight reads a deviation of nearly zero. That is not a knife-edge at one
-/// split: it is every split except an exact tie. Left alone it would put a false-positive channel
-/// straight back into the regression gate, which reads a low dispersion as "steady enough to
-/// measure against", and it would hide the bimodal test from the instability gate that exists to
-/// report it. Bimodal durations are ordinary — a cache hit against a miss, a connection served from
+/// split: it is every split except an exact tie. Left alone it would call a two-speed test steady
+/// enough to measure against, which is the opposite of what it is. Bimodal durations are ordinary — a cache hit against a miss, a connection served from
 /// the pool or opened, a call that sometimes retries.
 /// </para>
 /// <para>
@@ -48,7 +46,7 @@ namespace Xping.Core.Statistics;
 /// <b><see cref="Correction"/> makes it mean the same thing at five readings as at twenty.</b> Both
 /// estimates are badly biased low on a handful of points, so a statistic thresholded at a fixed line
 /// without this waves small samples through and holds large ones to a stricter bar than the constant
-/// states. The gates this feeds sit at five readings.
+/// states.
 /// </para>
 /// <para>
 /// The correction factors are in the spirit of Croux and Rousseeuw (1992), derived by simulation for
@@ -68,9 +66,8 @@ internal static class RobustDispersion
     /// Reciprocal of the median absolute deviation of a standard normal (1 / 0.6745).
     /// </summary>
     /// <remarks>
-    /// Not in <see cref="Xping.Core.Triage.LocalAnalysisConstants"/>, and neither is <see cref="QuartileConsistency"/>.
-    /// That class holds the lines measurements are compared against; these are part of the definition
-    /// of the measurement, and changing one would not move a threshold but rename the statistic.
+    /// This and <see cref="QuartileConsistency"/> are part of the definition of the measurement, not
+    /// lines it is compared against: changing one would not move a threshold but rename the statistic.
     /// </remarks>
     private const double DeviationConsistency = 1.4826;
 
@@ -164,9 +161,7 @@ internal static class RobustDispersion
     /// Reads the median-unbiasing factor for a sample of <paramref name="count"/> readings.
     /// </summary>
     /// <remarks>
-    /// Past the table the correction is under half a percent and none is applied. A local window
-    /// holds twenty runs by default, so counts beyond forty are what a heavily retried test reaches
-    /// rather than the common case.
+    /// Past the table the correction is under half a percent and none is applied.
     /// </remarks>
     private static double Correction(int count) =>
         count < Corrections.Length ? Corrections[count] : 1.0;

@@ -1,0 +1,4494 @@
+{
+  "provider": "azure",
+  "date": "2026-12-07",
+  "repository": "dev.azure.com/xping-spike/history-ref (private project)",
+  "historyTip": "388f1bf6d1612b9606ba453540ab3abf10aea9ea",
+  "context": "same-repo PR 4 through build validation, build 40 (20 jobs; the organization's one free parallel job runs them one at a time), System.AccessToken as Basic",
+  "runner": "Microsoft-hosted ubuntu-24.04",
+  "jobs": 20,
+  "checkoutVariants": {
+    "default": "checkout: self, fetchDepth 1 (the YAML default for new pipelines)",
+    "full": "fetchDepth 0"
+  },
+  "runs": [
+    "https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=40",
+    "https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=41 (M4 alone)",
+    "https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=42 (split)",
+    "https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=43 (F4: TF401028 classified as refused by the spike script; discarded)",
+    "https://dev.azure.com/xping-spike/history-ref/_build/results?buildId=44 (F4 again, TF401028 treated as a race)"
+  ],
+  "f4": "one job with 5 parallel writer processes (one parallel job only), 4 appends each, hr.sh loop: blobless depth-1 fetch, mktree --missing, at most 5 tries, back-off 1-4 s without jitter",
+  "percentiles": "nearest rank",
+  "measures": {
+    "F1.depth1": {
+      "samples": 20,
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "F1.depth1-alone": {
+      "samples": 20,
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "F2.blobless": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 187,
+        "p50": 258,
+        "p95": 755,
+        "max": 877
+      },
+      "bytes": {
+        "n": 20,
+        "min": 113553,
+        "p50": 113553,
+        "p95": 113553,
+        "max": 113553
+      },
+      "blobs": {
+        "n": 20,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "trees": {
+        "n": 20,
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "max": 4
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "F2.blobless-alone": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 140,
+        "p50": 170,
+        "p95": 246,
+        "max": 257
+      },
+      "bytes": {
+        "n": 20,
+        "min": 113553,
+        "p50": 113553,
+        "p95": 113553,
+        "max": 113553
+      },
+      "blobs": {
+        "n": 20,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "trees": {
+        "n": 20,
+        "min": 4,
+        "p50": 4,
+        "p95": 4,
+        "max": 4
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "F3.batch": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 597,
+        "p50": 689,
+        "p95": 4517,
+        "max": 4556
+      },
+      "bytes": {
+        "n": 20,
+        "min": 4230141,
+        "p50": 4230141,
+        "p95": 4230141,
+        "max": 4230141
+      },
+      "fetches": {
+        "n": 20,
+        "min": 1,
+        "p50": 1,
+        "p95": 1,
+        "max": 1
+      },
+      "objects": {
+        "n": 20,
+        "min": 80,
+        "p50": 80,
+        "p95": 80,
+        "max": 80
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "missing": {
+          "0": 20
+        }
+      }
+    },
+    "F3.batch-alone": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 521,
+        "p50": 595,
+        "p95": 662,
+        "max": 772
+      },
+      "bytes": {
+        "n": 20,
+        "min": 4230141,
+        "p50": 4230141,
+        "p95": 4230141,
+        "max": 4230141
+      },
+      "fetches": {
+        "n": 20,
+        "min": 1,
+        "p50": 1,
+        "p95": 1,
+        "max": 1
+      },
+      "objects": {
+        "n": 20,
+        "min": 80,
+        "p50": 80,
+        "p95": 80,
+        "max": 80
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "missing": {
+          "0": 20
+        }
+      }
+    },
+    "F3.lazy": {
+      "samples": 1,
+      "ms": {
+        "n": 1,
+        "min": 3347,
+        "p50": 3347,
+        "p95": 3347,
+        "max": 3347
+      },
+      "fetches": {
+        "n": 1,
+        "min": 21,
+        "p50": 21,
+        "p95": 21,
+        "max": 21
+      },
+      "objects": {
+        "n": 1,
+        "min": 21,
+        "p50": 21,
+        "p95": 21,
+        "max": 21
+      }
+    },
+    "F5.default": {
+      "samples": 10,
+      "packBytes": {
+        "n": 10,
+        "min": 1003692408,
+        "p50": 1003692408,
+        "p95": 1003692408,
+        "max": 1003692408
+      },
+      "gitKb": {
+        "n": 10,
+        "min": 983560,
+        "p50": 983560,
+        "p95": 983560,
+        "max": 983560
+      },
+      "values": {
+        "historyRef": {
+          "True": 10
+        },
+        "shallow": {
+          "False": 10
+        },
+        "refs": {
+          "8": 10
+        },
+        "fetchRefspecs": {
+          "+refs/heads/*:refs/remotes/origin/* ": 10
+        }
+      }
+    },
+    "F5.full": {
+      "samples": 10,
+      "packBytes": {
+        "n": 10,
+        "min": 1003688180,
+        "p50": 1003690303,
+        "p95": 1003692408,
+        "max": 1003692408
+      },
+      "gitKb": {
+        "n": 10,
+        "min": 983548,
+        "p50": 983548,
+        "p95": 983560,
+        "max": 983560
+      },
+      "values": {
+        "historyRef": {
+          "True": 10
+        },
+        "shallow": {
+          "False": 10
+        },
+        "refs": {
+          "7": 8,
+          "8": 2
+        },
+        "fetchRefspecs": {
+          "+refs/heads/*:refs/remotes/origin/* ": 10
+        }
+      }
+    },
+    "F6.git": {
+      "samples": 20,
+      "values": {
+        "version": {
+          "2.56.1": 20
+        }
+      }
+    },
+    "M1.base": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 128,
+        "p50": 160,
+        "p95": 623,
+        "max": 725
+      },
+      "bytes": {
+        "n": 20,
+        "min": 14406,
+        "p50": 17782,
+        "p95": 17782,
+        "max": 17782
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "M1.full": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 72362,
+        "p50": 83434,
+        "p95": 102627,
+        "max": 106536
+      },
+      "bytes": {
+        "n": 20,
+        "min": 1003687977,
+        "p50": 1003692205,
+        "p95": 1003692205,
+        "max": 1003692205
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "historyRef": {
+          "True": 20
+        }
+      }
+    },
+    "M2.clone": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 73095,
+        "p50": 83623,
+        "p95": 105664,
+        "max": 109442
+      },
+      "bytes": {
+        "n": 20,
+        "min": 1003687977,
+        "p50": 1003692205,
+        "p95": 1003692205,
+        "max": 1003692205
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "historyRef": {
+          "True": 20
+        },
+        "defaultRef": {
+          "True": 20
+        },
+        "fetchRefspecs": {
+          "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ": 20
+        },
+        "bytesAfterFetch": {
+          "1003692205": 13,
+          "1003687977": 2,
+          "1003688710": 1,
+          "1003690100": 4
+        },
+        "historyRefAfterFetch": {
+          "True": 20
+        }
+      }
+    },
+    "M2.existing": {
+      "samples": 1,
+      "gitKbBefore": {
+        "n": 1,
+        "min": 983476,
+        "p50": 983476,
+        "p95": 983476,
+        "max": 983476
+      },
+      "gitKbAfter": {
+        "n": 1,
+        "min": 200,
+        "p50": 200,
+        "p95": 200,
+        "max": 200
+      },
+      "dropMs": {
+        "n": 1,
+        "min": 120,
+        "p50": 120,
+        "p95": 120,
+        "max": 120
+      },
+      "values": {
+        "historyRefAfterPrune": {
+          "True": 1
+        },
+        "historyRefAfterDrop": {
+          "False": 1
+        }
+      }
+    },
+    "M2.init": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 140,
+        "p50": 193,
+        "p95": 668,
+        "max": 681
+      },
+      "bytes": {
+        "n": 20,
+        "min": 16469,
+        "p50": 20697,
+        "p95": 20697,
+        "max": 20697
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "historyRef": {
+          "False": 20
+        },
+        "defaultRef": {
+          "True": 20
+        }
+      }
+    },
+    "M3.depth1": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 10968,
+        "p50": 11846,
+        "p95": 16943,
+        "max": 19839
+      },
+      "bytes": {
+        "n": 20,
+        "min": 122989986,
+        "p50": 122989986,
+        "p95": 122989986,
+        "max": 122989986
+      },
+      "shardBytes": {
+        "n": 1,
+        "min": 9553782,
+        "p50": 9553782,
+        "p95": 9553782,
+        "max": 9553782
+      },
+      "runBytes": {
+        "n": 1,
+        "min": 113322600,
+        "p50": 113322600,
+        "p95": 113322600,
+        "max": 113322600
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "runFiles": {
+          "1950": 1
+        }
+      }
+    },
+    "M4.sequence": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 1046,
+        "p50": 1265,
+        "p95": 5568,
+        "max": 5727
+      },
+      "bytes": {
+        "n": 20,
+        "min": 4410483,
+        "p50": 4410483,
+        "p95": 4410483,
+        "max": 4410483
+      },
+      "bloblessMs": {
+        "n": 20,
+        "min": 187,
+        "p50": 258,
+        "p95": 755,
+        "max": 877
+      },
+      "bloblessBytes": {
+        "n": 20,
+        "min": 113553,
+        "p50": 113553,
+        "p95": 113553,
+        "max": 113553
+      },
+      "treeMs": {
+        "n": 20,
+        "min": 5,
+        "p50": 7,
+        "p95": 8,
+        "max": 8
+      },
+      "stateMs": {
+        "n": 20,
+        "min": 144,
+        "p50": 188,
+        "p95": 529,
+        "max": 619
+      },
+      "stateBytes": {
+        "n": 20,
+        "min": 66789,
+        "p50": 66789,
+        "p95": 66789,
+        "max": 66789
+      },
+      "batchMs": {
+        "n": 20,
+        "min": 597,
+        "p50": 689,
+        "p95": 4517,
+        "max": 4556
+      },
+      "batchBytes": {
+        "n": 20,
+        "min": 4230141,
+        "p50": 4230141,
+        "p95": 4230141,
+        "max": 4230141
+      },
+      "fetches": {
+        "n": 20,
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "plan": {
+          "shards=20 pending=30 runs=60 retained=1950": 20
+        }
+      }
+    },
+    "M4.sequence-alone": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 872,
+        "p50": 966,
+        "p95": 1091,
+        "max": 1155
+      },
+      "bytes": {
+        "n": 20,
+        "min": 4410483,
+        "p50": 4410483,
+        "p95": 4410483,
+        "max": 4410483
+      },
+      "bloblessMs": {
+        "n": 20,
+        "min": 140,
+        "p50": 170,
+        "p95": 246,
+        "max": 257
+      },
+      "bloblessBytes": {
+        "n": 20,
+        "min": 113553,
+        "p50": 113553,
+        "p95": 113553,
+        "max": 113553
+      },
+      "treeMs": {
+        "n": 20,
+        "min": 5,
+        "p50": 5,
+        "p95": 8,
+        "max": 8
+      },
+      "stateMs": {
+        "n": 20,
+        "min": 110,
+        "p50": 128,
+        "p95": 175,
+        "max": 185
+      },
+      "stateBytes": {
+        "n": 20,
+        "min": 66789,
+        "p50": 66789,
+        "p95": 66789,
+        "max": 66789
+      },
+      "batchMs": {
+        "n": 20,
+        "min": 521,
+        "p50": 595,
+        "p95": 662,
+        "max": 772
+      },
+      "batchBytes": {
+        "n": 20,
+        "min": 4230141,
+        "p50": 4230141,
+        "p95": 4230141,
+        "max": 4230141
+      },
+      "fetches": {
+        "n": 20,
+        "min": 3,
+        "p50": 3,
+        "p95": 3,
+        "max": 3
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        },
+        "plan": {
+          "shards=20 pending=30 runs=60 retained=1950": 20
+        }
+      }
+    },
+    "M5.full": {
+      "samples": 20,
+      "ms": {
+        "n": 20,
+        "min": 73331,
+        "p50": 84541,
+        "p95": 105972,
+        "max": 115496
+      },
+      "bytes": {
+        "n": 20,
+        "min": 1003671540,
+        "p50": 1003671540,
+        "p95": 1003671540,
+        "max": 1003671540
+      },
+      "commits": {
+        "n": 20,
+        "min": 8170,
+        "p50": 8170,
+        "p95": 8170,
+        "max": 8170
+      },
+      "values": {
+        "ok": {
+          "True": 20
+        }
+      }
+    },
+    "SPLIT.batch-runs": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 504,
+        "p50": 530,
+        "p95": 679,
+        "max": 679
+      },
+      "bytes": {
+        "n": 5,
+        "min": 3500757,
+        "p50": 3500757,
+        "p95": 3500757,
+        "max": 3500757
+      },
+      "objects": {
+        "n": 5,
+        "min": 60,
+        "p50": 60,
+        "p95": 60,
+        "max": 60
+      }
+    },
+    "SPLIT.batch-shards": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 174,
+        "p50": 204,
+        "p95": 292,
+        "max": 292
+      },
+      "bytes": {
+        "n": 5,
+        "min": 729416,
+        "p50": 729416,
+        "p95": 729416,
+        "max": 729416
+      },
+      "objects": {
+        "n": 5,
+        "min": 20,
+        "p50": 20,
+        "p95": 20,
+        "max": 20
+      }
+    },
+    "SPLIT.limit300k": {
+      "samples": 5,
+      "ms": {
+        "n": 5,
+        "min": 105,
+        "p50": 111,
+        "p95": 113,
+        "max": 113
+      },
+      "bytes": {
+        "n": 5,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "blobs": {
+        "n": 5,
+        "min": 0,
+        "p50": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "errors": [
+        "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      ]
+    },
+    "F4.append": {
+      "samples": 20,
+      "landed": 19,
+      "outcomes": {
+        "appended": 19,
+        "push-retries-exhausted": 1
+      },
+      "tries": {
+        "n": 19,
+        "min": 1,
+        "p50": 1,
+        "p95": 5,
+        "max": 5
+      },
+      "triesHistogram": {
+        "1": 16,
+        "3": 1,
+        "4": 1,
+        "5": 1
+      },
+      "ms": {
+        "n": 20,
+        "min": 648,
+        "p50": 804,
+        "p95": 14083,
+        "max": 19071
+      },
+      "refused": [
+        "tries=5"
+      ]
+    }
+  },
+  "raw": {
+    "F1.depth1": [
+      {
+        "job": "default-1",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-10",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-2",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-3",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-4",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-5",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-6",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-7",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-8",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "default-9",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-1",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-10",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-2",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-3",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-4",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-5",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-6",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-7",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-8",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      },
+      {
+        "job": "full-9",
+        "id": "F1",
+        "variant": "depth1",
+        "ok": true
+      }
+    ],
+    "F1.depth1-alone": [
+      {
+        "job": "alone-1",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-10",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-11",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-12",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-13",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-14",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-15",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-16",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-17",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-18",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-19",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-2",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-20",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-3",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-4",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-5",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-6",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-7",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-8",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      },
+      {
+        "job": "alone-9",
+        "id": "F1",
+        "variant": "depth1-alone",
+        "ok": true
+      }
+    ],
+    "F2.blobless": [
+      {
+        "job": "default-1",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 240
+      },
+      {
+        "job": "default-10",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 260
+      },
+      {
+        "job": "default-2",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 232
+      },
+      {
+        "job": "default-3",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 233
+      },
+      {
+        "job": "default-4",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 267
+      },
+      {
+        "job": "default-5",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 187
+      },
+      {
+        "job": "default-6",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 204
+      },
+      {
+        "job": "default-7",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 320
+      },
+      {
+        "job": "default-8",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 271
+      },
+      {
+        "job": "default-9",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 201
+      },
+      {
+        "job": "full-1",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 755
+      },
+      {
+        "job": "full-10",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 633
+      },
+      {
+        "job": "full-2",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 877
+      },
+      {
+        "job": "full-3",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 199
+      },
+      {
+        "job": "full-4",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 293
+      },
+      {
+        "job": "full-5",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 399
+      },
+      {
+        "job": "full-6",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 226
+      },
+      {
+        "job": "full-7",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 258
+      },
+      {
+        "job": "full-8",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 225
+      },
+      {
+        "job": "full-9",
+        "id": "F2",
+        "variant": "blobless",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 258
+      }
+    ],
+    "F2.blobless-alone": [
+      {
+        "job": "alone-1",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 246
+      },
+      {
+        "job": "alone-10",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 179
+      },
+      {
+        "job": "alone-11",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 213
+      },
+      {
+        "job": "alone-12",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 153
+      },
+      {
+        "job": "alone-13",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 209
+      },
+      {
+        "job": "alone-14",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 170
+      },
+      {
+        "job": "alone-15",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 171
+      },
+      {
+        "job": "alone-16",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 219
+      },
+      {
+        "job": "alone-17",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 150
+      },
+      {
+        "job": "alone-18",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 173
+      },
+      {
+        "job": "alone-19",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 142
+      },
+      {
+        "job": "alone-2",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 181
+      },
+      {
+        "job": "alone-20",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 141
+      },
+      {
+        "job": "alone-3",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 257
+      },
+      {
+        "job": "alone-4",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 164
+      },
+      {
+        "job": "alone-5",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 175
+      },
+      {
+        "job": "alone-6",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 140
+      },
+      {
+        "job": "alone-7",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 161
+      },
+      {
+        "job": "alone-8",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 152
+      },
+      {
+        "job": "alone-9",
+        "id": "F2",
+        "variant": "blobless-alone",
+        "ok": true,
+        "blobs": 0,
+        "trees": 4,
+        "bytes": 113553,
+        "ms": 153
+      }
+    ],
+    "F3.batch": [
+      {
+        "job": "default-1",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 685,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-10",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 769,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-2",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 632,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-3",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 597,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-4",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 1049,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-5",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 608,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-6",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 861,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-7",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 895,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-8",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 707,
+        "bytes": 4230141
+      },
+      {
+        "job": "default-9",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 666,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-1",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 4517,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-10",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 4314,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-2",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 612,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-3",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 4556,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-4",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 652,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-5",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 3773,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-6",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 689,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-7",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 660,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-8",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 684,
+        "bytes": 4230141
+      },
+      {
+        "job": "full-9",
+        "id": "F3",
+        "variant": "batch",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 705,
+        "bytes": 4230141
+      }
+    ],
+    "F3.batch-alone": [
+      {
+        "job": "alone-1",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 631,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-10",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 595,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-11",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 613,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-12",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 620,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-13",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 602,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-14",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 544,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-15",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 614,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-16",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 590,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-17",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 530,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-18",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 540,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-19",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 561,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-2",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 662,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-20",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 591,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-3",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 589,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-4",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 620,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-5",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 521,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-6",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 646,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-7",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 772,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-8",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 542,
+        "bytes": 4230141
+      },
+      {
+        "job": "alone-9",
+        "id": "F3",
+        "variant": "batch-alone",
+        "ok": true,
+        "objects": 80,
+        "missing": 0,
+        "fetches": 1,
+        "ms": 604,
+        "bytes": 4230141
+      }
+    ],
+    "F3.lazy": [
+      {
+        "job": "default-1",
+        "id": "F3",
+        "variant": "lazy",
+        "objects": 21,
+        "fetches": 21,
+        "ms": 3347,
+        "error": ""
+      }
+    ],
+    "F5.default": [
+      {
+        "job": "default-1",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-10",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-2",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-3",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-4",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-5",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-6",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-7",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-8",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "default-9",
+        "id": "F5",
+        "variant": "default",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      }
+    ],
+    "F5.full": [
+      {
+        "job": "full-1",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003688180,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-10",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003688180,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-2",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003688180,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-3",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003688913,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-4",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003690303,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-5",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003690303,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-6",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003690303,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-7",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 7,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003690303,
+        "gitKb": 983548
+      },
+      {
+        "job": "full-8",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      },
+      {
+        "job": "full-9",
+        "id": "F5",
+        "variant": "full",
+        "historyRef": true,
+        "shallow": false,
+        "refs": 8,
+        "fetchRefspecs": "+refs/heads/*:refs/remotes/origin/* ",
+        "packBytes": 1003692408,
+        "gitKb": 983560
+      }
+    ],
+    "F6.git": [
+      {
+        "job": "default-1",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-10",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-2",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-3",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-4",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-5",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-6",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-7",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-8",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "default-9",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-1",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-10",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-2",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-3",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-4",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-5",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-6",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-7",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-8",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      },
+      {
+        "job": "full-9",
+        "id": "F6",
+        "variant": "git",
+        "version": "2.56.1"
+      }
+    ],
+    "M1.base": [
+      {
+        "job": "default-1",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 229,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 159,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 129,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 130,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 153,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 137,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 160,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 156,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 457,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 128,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 725,
+        "bytes": 14406,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 156,
+        "bytes": 15139,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 479,
+        "bytes": 14406,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 189,
+        "bytes": 16529,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 623,
+        "bytes": 16529,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 159,
+        "bytes": 16529,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 184,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 204,
+        "bytes": 16529,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 175,
+        "bytes": 17782,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M1",
+        "variant": "base",
+        "ok": true,
+        "ms": 241,
+        "bytes": 17782,
+        "error": ""
+      }
+    ],
+    "M1.full": [
+      {
+        "job": "default-1",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 83893,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 83434,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 73172,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 72362,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 85940,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 92408,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 83327,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 84061,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 78375,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 76293,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 106536,
+        "bytes": 1003687977,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 72658,
+        "bytes": 1003688710,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 73381,
+        "bytes": 1003687977,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 98217,
+        "bytes": 1003689672,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 85300,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 73935,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 83913,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 102627,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 85619,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M1",
+        "variant": "full",
+        "ok": true,
+        "ms": 77869,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "error": ""
+      }
+    ],
+    "M2.clone": [
+      {
+        "job": "default-1",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 83623,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 83581,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 73595,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 73095,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 84249,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 75403,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 85277,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 85431,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 77615,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 73752,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 105664,
+        "bytes": 1003687977,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003687977,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 73841,
+        "bytes": 1003688710,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003688710,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 104583,
+        "bytes": 1003687977,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003687977,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 104523,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003690100,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 85359,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003690100,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 80482,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003690100,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 101229,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 109442,
+        "bytes": 1003690100,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003690100,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 84208,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M2",
+        "variant": "clone",
+        "ok": true,
+        "ms": 77556,
+        "bytes": 1003692205,
+        "historyRef": true,
+        "defaultRef": true,
+        "fetchRefspecs": "^refs/heads/xping-history +refs/heads/*:refs/remotes/origin/* ",
+        "bytesAfterFetch": 1003692205,
+        "historyRefAfterFetch": true,
+        "error": ""
+      }
+    ],
+    "M2.existing": [
+      {
+        "job": "default-1",
+        "id": "M2",
+        "variant": "existing",
+        "historyRefAfterPrune": true,
+        "gitKbBefore": 983476,
+        "gitKbAfter": 200,
+        "dropMs": 120,
+        "historyRefAfterDrop": false,
+        "error": ""
+      }
+    ],
+    "M2.init": [
+      {
+        "job": "default-1",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 166,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 165,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 191,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 184,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 241,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 140,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 224,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 171,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 246,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 153,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 681,
+        "bytes": 16469,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 251,
+        "bytes": 17202,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 668,
+        "bytes": 16469,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 525,
+        "bytes": 18592,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 175,
+        "bytes": 18592,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 151,
+        "bytes": 18592,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 256,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 230,
+        "bytes": 18592,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 193,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M2",
+        "variant": "init",
+        "ok": true,
+        "ms": 238,
+        "bytes": 20697,
+        "historyRef": false,
+        "defaultRef": true,
+        "error": ""
+      }
+    ],
+    "M3.depth1": [
+      {
+        "job": "default-1",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11956,
+        "bytes": 122989986,
+        "shardBytes": 9553782,
+        "runBytes": 113322600,
+        "runFiles": 1950,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 12163,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11962,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11495,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 12586,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11723,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11863,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11597,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 10968,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11968,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 19839,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 16943,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 16940,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11673,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11310,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11470,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11846,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11722,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11886,
+        "bytes": 122989986,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M3",
+        "variant": "depth1",
+        "ok": true,
+        "ms": 11685,
+        "bytes": 122989986,
+        "error": ""
+      }
+    ],
+    "M4.sequence": [
+      {
+        "job": "default-1",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1208,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 240,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 202,
+        "stateBytes": 66789,
+        "batchMs": 685,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1304,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 260,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 185,
+        "stateBytes": 66789,
+        "batchMs": 769,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1093,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 232,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 153,
+        "stateBytes": 66789,
+        "batchMs": 632,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1050,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 233,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 144,
+        "stateBytes": 66789,
+        "batchMs": 597,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1572,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 267,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 165,
+        "stateBytes": 66789,
+        "batchMs": 1049,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1046,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 187,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 170,
+        "stateBytes": 66789,
+        "batchMs": 608,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1624,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 204,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 468,
+        "stateBytes": 66789,
+        "batchMs": 861,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1614,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 320,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 320,
+        "stateBytes": 66789,
+        "batchMs": 895,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1244,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 271,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 180,
+        "stateBytes": 66789,
+        "batchMs": 707,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1122,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 201,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 161,
+        "stateBytes": 66789,
+        "batchMs": 666,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 5727,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 755,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 363,
+        "stateBytes": 66789,
+        "batchMs": 4517,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 5568,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 633,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 529,
+        "stateBytes": 66789,
+        "batchMs": 4314,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 2069,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 877,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 493,
+        "stateBytes": 66789,
+        "batchMs": 612,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 5034,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 199,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 188,
+        "stateBytes": 66789,
+        "batchMs": 4556,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1253,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 293,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 228,
+        "stateBytes": 66789,
+        "batchMs": 652,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 4455,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 399,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 222,
+        "stateBytes": 66789,
+        "batchMs": 3773,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1162,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 226,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 174,
+        "stateBytes": 66789,
+        "batchMs": 689,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1164,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 258,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 159,
+        "stateBytes": 66789,
+        "batchMs": 660,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1597,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 225,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 619,
+        "stateBytes": 66789,
+        "batchMs": 684,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M4",
+        "variant": "sequence",
+        "ok": true,
+        "ms": 1265,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 258,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 227,
+        "stateBytes": 66789,
+        "batchMs": 705,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      }
+    ],
+    "M4.sequence-alone": [
+      {
+        "job": "alone-1",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1068,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 246,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 119,
+        "stateBytes": 66789,
+        "batchMs": 631,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-10",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1012,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 179,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 175,
+        "stateBytes": 66789,
+        "batchMs": 595,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-11",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 996,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 213,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 110,
+        "stateBytes": 66789,
+        "batchMs": 613,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-12",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 959,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 153,
+        "bloblessBytes": 113553,
+        "treeMs": 7,
+        "stateMs": 123,
+        "stateBytes": 66789,
+        "batchMs": 620,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-13",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 998,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 209,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 126,
+        "stateBytes": 66789,
+        "batchMs": 602,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-14",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 906,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 170,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 131,
+        "stateBytes": 66789,
+        "batchMs": 544,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-15",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1011,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 171,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 166,
+        "stateBytes": 66789,
+        "batchMs": 614,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-16",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 981,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 219,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 112,
+        "stateBytes": 66789,
+        "batchMs": 590,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-17",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 872,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 150,
+        "bloblessBytes": 113553,
+        "treeMs": 6,
+        "stateMs": 131,
+        "stateBytes": 66789,
+        "batchMs": 530,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-18",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 896,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 173,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 122,
+        "stateBytes": 66789,
+        "batchMs": 540,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-19",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 874,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 142,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 110,
+        "stateBytes": 66789,
+        "batchMs": 561,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1060,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 181,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 133,
+        "stateBytes": 66789,
+        "batchMs": 662,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-20",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 924,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 141,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 128,
+        "stateBytes": 66789,
+        "batchMs": 591,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1091,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 257,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 171,
+        "stateBytes": 66789,
+        "batchMs": 589,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 966,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 164,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 121,
+        "stateBytes": 66789,
+        "batchMs": 620,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 875,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 175,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 114,
+        "stateBytes": 66789,
+        "batchMs": 521,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-6",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 984,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 140,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 128,
+        "stateBytes": 66789,
+        "batchMs": 646,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-7",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 1155,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 161,
+        "bloblessBytes": 113553,
+        "treeMs": 8,
+        "stateMs": 153,
+        "stateBytes": 66789,
+        "batchMs": 772,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-8",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 939,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 152,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 185,
+        "stateBytes": 66789,
+        "batchMs": 542,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      },
+      {
+        "job": "alone-9",
+        "id": "M4",
+        "variant": "sequence-alone",
+        "ok": true,
+        "ms": 948,
+        "bytes": 4410483,
+        "fetches": 3,
+        "bloblessMs": 153,
+        "bloblessBytes": 113553,
+        "treeMs": 5,
+        "stateMs": 131,
+        "stateBytes": 66789,
+        "batchMs": 604,
+        "batchBytes": 4230141,
+        "plan": "shards=20 pending=30 runs=60 retained=1950",
+        "error": ""
+      }
+    ],
+    "M5.full": [
+      {
+        "job": "default-1",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 84541,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-10",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 105972,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-2",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 75251,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-3",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 73331,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-4",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 86227,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-5",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 77284,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-6",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 85986,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-7",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 84213,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-8",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 78082,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "default-9",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 74812,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-1",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 115496,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-10",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 101761,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-2",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 104443,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-3",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 104508,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-4",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 85882,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-5",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 74157,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-6",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 84642,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-7",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 105233,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-8",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 83933,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      },
+      {
+        "job": "full-9",
+        "id": "M5",
+        "variant": "full",
+        "ok": true,
+        "ms": 78597,
+        "bytes": 1003671540,
+        "commits": 8170,
+        "error": ""
+      }
+    ],
+    "SPLIT.batch-runs": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 60,
+        "ms": 512,
+        "bytes": 3500757,
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 60,
+        "ms": 607,
+        "bytes": 3500757,
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 60,
+        "ms": 679,
+        "bytes": 3500757,
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 60,
+        "ms": 530,
+        "bytes": 3500757,
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "batch-runs",
+        "objects": 60,
+        "ms": 504,
+        "bytes": 3500757,
+        "error": ""
+      }
+    ],
+    "SPLIT.batch-shards": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 216,
+        "bytes": 729416,
+        "error": ""
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 204,
+        "bytes": 729416,
+        "error": ""
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 292,
+        "bytes": 729416,
+        "error": ""
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 196,
+        "bytes": 729416,
+        "error": ""
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "batch-shards",
+        "objects": 20,
+        "ms": 174,
+        "bytes": 729416,
+        "error": ""
+      }
+    ],
+    "SPLIT.limit300k": [
+      {
+        "job": "alone-1",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 113,
+        "bytes": 0,
+        "blobs": 0,
+        "error": "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      },
+      {
+        "job": "alone-2",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 111,
+        "bytes": 0,
+        "blobs": 0,
+        "error": "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      },
+      {
+        "job": "alone-3",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 111,
+        "bytes": 0,
+        "blobs": 0,
+        "error": "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      },
+      {
+        "job": "alone-4",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 106,
+        "bytes": 0,
+        "blobs": 0,
+        "error": "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      },
+      {
+        "job": "alone-5",
+        "id": "SPLIT",
+        "variant": "limit300k",
+        "ms": 105,
+        "bytes": 0,
+        "blobs": 0,
+        "error": "error: RPC failed; HTTP 400 curl 22 The requested URL returned error: 400 fatal: the remote end hung up unexpectedly "
+      }
+    ]
+  },
+  "rawF4": [
+    {
+      "outcome": "appended",
+      "detail": "commit=035966e3b047 tries=1",
+      "tries": 1,
+      "ms": 782
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=06ef9318c588 tries=1",
+      "tries": 1,
+      "ms": 756
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=0ab7bdd558b1 tries=1",
+      "tries": 1,
+      "ms": 841
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=0c2a8bbfaadf tries=1",
+      "tries": 1,
+      "ms": 648
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=2711e3228007 tries=1",
+      "tries": 1,
+      "ms": 784
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=2a8cec2c5547 tries=1",
+      "tries": 1,
+      "ms": 838
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=2abaf782a70d tries=1",
+      "tries": 1,
+      "ms": 731
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=470d9df6e754 tries=1",
+      "tries": 1,
+      "ms": 795
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=8a53093365cc tries=1",
+      "tries": 1,
+      "ms": 1038
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=9a05562b883a tries=1",
+      "tries": 1,
+      "ms": 762
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=a125acfc2763 tries=1",
+      "tries": 1,
+      "ms": 834
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=aea555d07483 tries=1",
+      "tries": 1,
+      "ms": 698
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=ba73c6086eb3 tries=1",
+      "tries": 1,
+      "ms": 764
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=baf87775c425 tries=4",
+      "tries": 4,
+      "ms": 9260
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=cbf2f5083160 tries=1",
+      "tries": 1,
+      "ms": 804
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=e9f3b78d6228 tries=1",
+      "tries": 1,
+      "ms": 834
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=eb8d95c23080 tries=1",
+      "tries": 1,
+      "ms": 891
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=f3ad4cf8d71c tries=3",
+      "tries": 3,
+      "ms": 5417
+    },
+    {
+      "outcome": "appended",
+      "detail": "commit=f400eb60f1ed tries=5",
+      "tries": 5,
+      "ms": 14083
+    },
+    {
+      "outcome": "push-retries-exhausted",
+      "detail": "tries=5",
+      "tries": 5,
+      "ms": 19071
+    }
+  ]
+}

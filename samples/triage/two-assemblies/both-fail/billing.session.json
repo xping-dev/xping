@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "d8908257-407d-5fbc-8b10-5754a4beb974",
+  "startedAt": "2026-11-30T10:00:00Z",
+  "endedAt": "2026-11-30T10:00:01Z",
+  "state": "complete",
+  "environment": {
+    "key": "linux-x64/test",
+    "keySource": "auto",
+    "runnerClass": {
+      "os": "linux",
+      "arch": "x64"
+    },
+    "job": {
+      "name": "test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Billing.Tests.FeeCalculatorTests.Adds_Surcharge",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Billing.Tests.FeeCalculatorTests.Adds_Surcharge",
+        "displayName": "Billing.Tests.FeeCalculatorTests.Adds_Surcharge",
+        "assembly": "Billing.Tests"
+      },
+      "target": "net8.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 42,
+      "startedAt": "2026-11-30T10:00:00.1Z",
+      "failure": {
+        "message": "Assert.Equal() Failure: Values differ",
+        "stackTrace": "at Billing.Tests.FeeCalculatorTests.Adds_Surcharge() in /home/runner/work/acme/acme/tests/Billing.Tests/FeeCalculatorTests.cs:line 18",
+        "signature": {
+          "version": 1,
+          "hash": "433e3d7f55c07249",
+          "dialect": "dotnet",
+          "quality": "full"
+        }
+      }
+    }
+  ]
+}

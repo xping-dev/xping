@@ -13,6 +13,8 @@ probe:
   rules:
     - if: $HR_ACTION
       when: never
+    - if: $CI_COMMIT_REF_NAME == "measure" || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "measure" || $M_ALONE
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_PIPELINE_SOURCE == "web"
@@ -25,6 +27,54 @@ probe:
 writer:
   stage: write
   rules:
+    - if: $HR_ACTION == "f4"
+      when: never
     - if: $HR_ACTION && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - bash scripts/gl-writer.sh
+
+# Phase 2, F4: five writers in parallel, four appends each.
+writer-f4:
+  stage: write
+  rules:
+    - if: $HR_ACTION == "f4" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  parallel: 5
+  script:
+    - F4_TAG="$CI_JOB_ID" F4_COUNT=4 bash scripts/gl-writer.sh
+
+# Phase 2: F1-F3, F5, M1-M5 from a same-project MR pipeline (source branch `measure`).
+# 20 jobs: 10 with the project's default fetch, 10 with GIT_DEPTH 0 (F5).
+measure:
+  stage: probe
+  timeout: 60m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "measure"
+  parallel:
+    matrix:
+      - M_VARIANT: default
+        N: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+      - M_VARIANT: full
+        GIT_DEPTH: "0"
+        N: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+  before_script:
+    - apt-get update -qq >/dev/null && apt-get install -y -qq git ca-certificates python3 perl >/dev/null
+  script:
+    - M_JOB="$M_VARIANT-$N" bash scripts/measure.sh checkout .
+    - git update-ref -d refs/remotes/origin/xping-history 2>/dev/null; git gc -q --prune=now || true
+    - >-
+      HR_URL="$CI_SERVER_URL/$CI_PROJECT_PATH.git" HR_AUTH=basic HR_USER=gitlab-ci-token HR_SECRET="$CI_JOB_TOKEN"
+      M_JOB="$M_VARIANT-$N" M_EXTRA=$([ "$N" = 1 ] && echo 1 || echo 0) bash scripts/measure.sh all
+
+# Phase 2: check's read sequence alone, 20 times in a row in one job, so no clone of
+# another job shares the server (M4 alone). Started on `measure` with M_ALONE=1.
+measure-alone:
+  stage: probe
+  timeout: 30m
+  rules:
+    - if: $M_ALONE == "1"
+  before_script:
+    - apt-get update -qq >/dev/null && apt-get install -y -qq git ca-certificates python3 perl >/dev/null
+  script:
+    - >-
+      HR_URL="$CI_SERVER_URL/$CI_PROJECT_PATH.git" HR_AUTH=basic HR_USER=gitlab-ci-token HR_SECRET="$CI_JOB_TOKEN"
+      M_JOB=alone M_REPEAT="${M_REPEAT:-20}" bash scripts/measure.sh "${M_ACTION:-m4}"

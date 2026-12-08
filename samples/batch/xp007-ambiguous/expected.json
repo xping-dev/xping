@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_de4f5614ac7960a7",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "info",
+      "message": "Test deleted (or renamed to one of `QuotesStandardShippingToFrance`, `QuotesStandardShippingToSpain`).",
+      "subject": {
+        "kind": "test",
+        "key": "fp:5e0b9d27-3a6c-4f81-b2d4-8c7f1e0a6935",
+        "origin": "facts",
+        "name": "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToEurope",
+        "fingerprint": "5e0b9d27-3a6c-4f81-b2d4-8c7f1e0a6935"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "base",
+          "span": {
+            "line": 7,
+            "column": 5,
+            "endLine": 20,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Cart.Tests/ShippingTests.cs",
+          "side": "head",
+          "span": {
+            "line": 24,
+            "column": 5,
+            "endLine": 37,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testDeleted",
+          "source": "diff",
+          "data": {
+            "ambiguousWith": [
+              "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToFrance",
+              "Acme.Cart.Tests.ShippingTests.QuotesStandardShippingToSpain"
+            ],
+            "fileDeleted": false,
+            "oldLine": 7
+          },
+          "text": "Test deleted; it may have been renamed to one of `QuotesStandardShippingToFrance`, `QuotesStandardShippingToSpain`."
+        }
+      ],
+      "confidence": "medium",
+      "ceiling": "info"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

@@ -25,6 +25,18 @@ internal static class BaselineText
         return Decimals.Round(ms, 0).ToString("0", CultureInfo.InvariantCulture) + " ms";
     }
 
+    /// <summary>
+    /// The window part of a duration phrase (§8.3), without the branch: "over the last 100 of 412
+    /// runs", "over 12 passing of the last 100 runs". Shared with rules that cite a quantile in their
+    /// own message (Spec 029 §9.3).
+    /// </summary>
+    public static string DurationWindow(DurationStats durations)
+    {
+        string passing = durations.Samples < durations.WindowRuns ? $"{Count(durations.Samples)} passing of " : string.Empty;
+        string of = durations.Runs > durations.WindowRuns ? $" of {Count(durations.Runs)}" : string.Empty;
+        return $"over {passing}the last {Count(durations.WindowRuns)}{of} runs";
+    }
+
     /// <summary>A duration for <c>data</c>: to 0.01 ms, half away from zero (§2).</summary>
     public static double DataMilliseconds(double ms) => Decimals.Round(ms, 2);
 

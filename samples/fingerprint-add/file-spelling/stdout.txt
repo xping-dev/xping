@@ -1,0 +1,4 @@
+Added 5 fingerprints in 3 files.
+  tests/Shop.Tests/CartTests.cs: 3 (2 attribute, 1 comment)
+  tests/Shop.Tests/OrderTests.cs: 1 (comment)
+  tests/Shop.Tests/PaymentTests.cs: 1 (comment)

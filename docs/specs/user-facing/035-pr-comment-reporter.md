@@ -1,6 +1,6 @@
 ---
 spec: "035"
-status: ready
+status: done
 depends_on: ["007", "008", "034"]
 ---
 
@@ -101,7 +101,7 @@ Test skipped as flaky, but 0 failures in 380 runs on `main`.
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
-The raw body escapes plain text (§7); the example shows it unescaped for reading. Blocks are separated by one empty line.
+The raw body escapes plain text (§7); the example shows it unescaped for reading. Blocks are separated by one empty line, and the body ends with one newline. The hint lines show the layout only: Problem 2 is an agent PR, so `problem2-hollowed.comment.md` has none (§5.4).
 
 ## 5. Parts
 
@@ -117,7 +117,7 @@ The raw body escapes plain text (§7); the example shows it unescaped for readin
   - ``Head `5d6e7f8` (`agent/refactor-fees`) against `main` `1a2b3c4`.`` The branch from `pullRequest.headBranch`, else `head.ref`; the base from `pullRequest.baseBranch`, else `base.ref`. A side without a name shows its SHA only; no `base`: ``Head `5d6e7f8`.`` The PR number and repository are left out: the comment sits on that PR.
   - Then Spec 034 §6.1's line 2 clauses (changes, results, history), same wording.
   - Policy: Spec 034 §6.1's line 3, same cases and wording, on its own `<sub>` line. At most 5 signals, then ``; and 3 more``.
-- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, then `> … and 3 more notes in the job log.` This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log).
+- **Check notes**: every diagnostic with severity `warning` or `error`, in the result's order, one quoted line each: `> ⚠️ XP001 failed (InvalidOperationException); its findings are left out.` (`❌` for `error`). At most 10, then `> … and 3 more notes in the job log.` The lines are joined by the dialect's `LineBreak()` (`<br>` and a newline on GFM), since consecutive `>` lines are one paragraph. This is how XPD030 reaches the reviewer (Spec 018 §3.4): a rule that crashed means a missing block may be a missing rule. `info` diagnostics are not shown; the log has them. The message goes through `MarkdownText.Inline` (§7); the code is left out (it's in the log). A diagnostic with a `file` is prefixed with its location, as in §6.3.
 
 ### 5.3 Sections
 
@@ -132,7 +132,7 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 | `Info` | Info | ℹ️ | findings |
 
 - **Rule groups** as in Spec 034 §4.1: `**<ruleId> <title>**`, both through `MarkdownText.Escape`, then its findings. The rule ID links its page: `**[XP001](<url>) <title>**`, with the URL from `RuleCatalog.HelpUri` (Spec 046 §3.3), never from the result; a rule not in the catalog gets no link. If this spec is built before Spec 046 phase 1, no link and a `TODO(spec)`; that phase adds it (Spec 046 §9). `FailingTests` and `ExpectationsChanged` leave out the rule line (one rule each).
-- **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests**`.
+- **`ExpectationsChanged` groups by class under test** instead (Q17): `**`FeeCalculator`** (3)`, groups in order of their first finding. The class (`MarkdownText.Code`) is the `classUnderTest` string in the `data` of the finding's first evidence item that has one (Spec 085 writes it). Findings without one go last, under `**Other tests** (<n>)`. `Other tests` is no class, so only the section cap (§8.2) applies to it; what it leaves out is counted in the section's `… and 40 more expectation changes.` line, as are the groups the section cap never reaches.
 - **Collapsed**: `ExpectationsChanged` and `Info` sit in the dialect's `Details` with summary `Show <n>` under their heading, as do suppressions not added in this change (§5.5). `Blocking`, `Warnings` and `FailingTests` are always open: they are what a reviewer acts on.
 
 ### 5.4 Finding
@@ -149,13 +149,13 @@ After the suppressions added in this change (§5.5), one block per section of Sp
 
 - **Subject**: a test's `name`, a file's `path`, as `MarkdownText.Code` (§7). Nothing without a subject (the line starts with the location, or the message when there is no location either).
 - **Location**: Spec 034 §6.2's text (`path:line`, ` (base)`, ` (base, now <headPath>)`) with the path in a code span: ``in `tests/Billing/FeeCalculatorTests.cs:42` (base)``. No link: the result has no server URL.
-- **Message** and **evidence texts** through `MarkdownText.Inline` (§7). An item with an empty `text` is left out; no list when none is left. At most 10 items, then ``- … and 3 more in the job log.``
-- **Hint** for `warn` and `block` only, from `SuppressionHints` (Spec 034 §4.3), worded as Spec 034 §6.2: inline ``add `xping:ignore XP001: <why>` to the test``; config ``add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged)``. Hint values are exact or absent, by 034's rule; inside a code span they need no escaping, so a pasted hint matches.
+- **Message** and **evidence texts** through `MarkdownText.Inline` (§7). An evidence text loses its leading spaces first (four after `- ` would make the item an indented code block that shows the escaped text raw); an item whose `text` is then empty is left out; no list when none is left. At most 10 items, then ``- … and 3 more in the job log.``
+- **Hint** for `warn` and `block` only, and none when `policy.authorship` is `agent` (Spec 034 §6.2: a printed hint would invite an agent to suppress), from `SuppressionHints` (Spec 034 §4.3), worded as Spec 034 §6.2: inline ``add `xping:ignore XP001: <why>` to the test``; config ``add to `suppressions` in .xping.yml: `- { rules: [XP003], test: "fp:7d1c9e2a", reason: "<why>" }` (applies once merged)``. Hint values are exact or absent, by 034's rule; inside a code span they need no escaping, so a pasted hint matches.
 
 ### 5.5 Suppressed
 
 - **Added in this change** (`addedInChange: true`): `#### ⚠️ Suppressions added in this change (<n>)`, open, **before the sections**, each: ``⚠️ <ruleId> <subject> in <location><br>`` then the message, then ``Suppressed inline at `<file>:<line>`: `<reason>` `` (``in `.xping.yml:<line>` `` for config; ``at `<file>:<line>` `` when `source` is absent). These are how an agent would silence Xping (Spec 019 risk); the reviewer must see them without a click, so they are part of the frame that truncation never drops (§8.3). At most 5, then `… and 4 more added in this change.`
-- **The others**: `#### 🔕 Suppressed (<n>)` after the sections, `<n>` the suppressed findings not added in this change, in one `Details` block with summary `Show <n>`, same lines without the warning prefix. Left out when `<n>` is 0. The summary line counts all of them and says how many were added in this change.
+- **The others**: `#### 🔕 Suppressed (<n>)` after the sections, `<n>` the suppressed findings not added in this change, in one `Details` block with summary `Show <n>`, same lines with 🔕 instead of the warning prefix (a fixed glyph, so no value from the result starts the line, §7). Left out when `<n>` is 0. The summary line counts all of them and says how many were added in this change.
 - **The reason is a code span** (`MarkdownText.Code`). It is written by whoever wrote the PR, so it is untrusted, and a code span keeps it inert and whole.
 - No evidence and no hint.
 
@@ -192,7 +192,7 @@ Invalid input (exit 2) on head `9a8b7c6`. The job log has the details. Earlier f
 <sub>Xping 0.4.0 · [Feedback](https://github.com/xping-dev/xping/discussions)</sub>
 ```
 
-`Internal error (exit 70)` for 70. Without `inputs.head` (`check` failed before git) the sentence ends after the exit code: ``Invalid input (exit 2).`` The check notes (§5.2) follow: they are the error diagnostics. A diagnostic with a `file` and `line` is prefixed with them as in Spec 005 §8, the location through `MarkdownText.Code` (`` `.xping.yml:3:3`: ``); the texts above are illustrative, `error-config.comment.md` fixes them.
+`Internal error (exit 70)` for 70, `Check failed (exit N)` for any other code. Without `inputs.head` (`check` failed before git) the sentence ends after the exit code: ``Invalid input (exit 2).`` The check notes (§5.2) follow: they are the error diagnostics. A diagnostic with a `file` and `line` is prefixed with them as in Spec 005 §8, the location through `MarkdownText.Code` (`` `.xping.yml:3:3`: ``); the texts above are illustrative, `error-config.comment.md` fixes them.
 
 ## 7. Markdown safety
 
@@ -262,6 +262,8 @@ public enum CommentPublishOutcome { Created, Updated, Unchanged, NotNeeded, Fail
 public sealed record CommentPublishResult(CommentPublishOutcome Outcome, VcsCallFailure? Failure);
 ```
 
+The publisher finds by `CommentPublisher.Marker`, a copy of `CommentReport.Marker`: `Xping.Providers.Abstractions` can't reference `Xping.Reporters`, so a CLI test keeps the two equal.
+
 1. `ResolveRepositoryAsync` (GitLab project id, Azure DevOps repository GUID).
 2. `FindOwnCommentAsync` (§9.2).
 3. Found: same body → `Unchanged`, no call; else `UpdateCommentAsync` → `Updated`.
@@ -300,7 +302,7 @@ Any `Failed` outcome is one **XPD050 `CommentNotPosted`** (warning). The exit co
 | GitLab | ``XPING_GITLAB_TOKEN needs the `api` scope and the Reporter role or higher`` |
 | Azure DevOps | ``the build service needs "Contribute to pull requests" on the repository`` |
 
-Other kinds: `NotFound` ("pull request or comment not found"), `RateLimited` ("rate limited"), `Transient` ("the provider didn't answer"), `InvalidBody` ("the provider refused the comment"), `Unexpected`. Never the token, never a response body. The message goes through Spec 007's `MessageScrubber` like every diagnostic.
+Other kinds: `NotFound` ("pull request or comment not found"), `RateLimited` ("rate limited"), `Transient` ("the provider didn't answer"), `InvalidBody` ("the provider refused the comment"), `Unexpected` (no reason; a redirect, or a success whose body isn't the expected JSON). The shape: ``The PR comment was not posted: Creating the GitHub comment returned HTTP 403; the token needs `pull-requests: write`.`` Never the token, never a response body. The message goes through Spec 007's `MessageScrubber` like every diagnostic.
 
 XPD050 reaches the JSON and the text report (the `--format` reporter runs last), and stderr. It doesn't reach the comment: there is none.
 
@@ -320,6 +322,7 @@ The clients copied from the dashboard (migration plan §1.2) change:
 `IMarkdownDialect`, `GfmMarkdownDialect` and the three provider dialects move from `Xping.Providers.*` to `Xping.Reporters/Markdown` and become internal there. `Xping.Reporters` may not reference the provider projects (module boundaries), and Spec 036's GitHub and Azure DevOps summaries need them too.
 
 - `MarkdownDialects.For(CiProvider)`: GitHub and GitLab → GFM; Azure DevOps → GFM with `LineBreak()` = `"\n"` (a newline is already a hard break there).
+- `BodyBudget` leaves the dialect: the budget is one constant, `CommentReport.BodyBudget` (§8.1). `Details` gains `DetailsOpen(summary)` and `DetailsClose()`, so truncation can stop inside a collapsed section and close it (§8.3). `IVcsProvider.Dialect` goes with the move (§10).
 - `CiProvider` is Session's (Spec 008 §3.1).
 - `ReportEmoji` keeps `Pass` ✅, `Fail` ❌, `Warning` ⚠️ and gains `Info` ℹ️ and `Suppressed` 🔕, mirroring `ReportGlyphs` (Spec 034 §8). `Running` and `Unclear` go.
 - `EscapeCell` and `Link` go: no tables (§7), and the only links are the constant footer and the catalog's rule page URLs, written as is. `PlainTextDialect` goes: it served the Portal.
@@ -338,16 +341,18 @@ public static class CommentReport
     public const string Marker = "<!-- xping:check -->";
     public const string FeedbackUrl = "https://github.com/xping-dev/xping/discussions";
     public const int BodyBudget = 60_000;
-    public static CommentBody Render(CheckResult result, CiProvider provider, CommentRelay? relay);   // §4–§8, pure; check passes null
+    public static CommentKind KindOf(CheckResult result);                    // §3
+    public static CommentBody Render(CheckResult result, CiProvider provider);   // §4–§8, pure
 }
-public sealed record CommentRelay(string HeadSha);   // Spec 051 §6: the relay notice line in the frame
 ```
+
+Spec 051 adds `CommentRelay(string HeadSha)` and a `CommentRelay? relay` parameter for its relay notice line in the frame (Spec 051 §6); `check` has no relay, so this spec doesn't build it.
 
 `Xping.Reporters/Markdown`: `MarkdownText.Inline`, `MarkdownText.Code`, `MarkdownText.Escape` (§7); the internal dialects (§11).
 
 `Xping.Providers.Abstractions/Comments`: `CommentPublisher`, `CommentTarget`, `CommentWrite`, `CommentPublishOutcome`, `CommentPublishResult` (§9.1); `VcsComment` (§10).
 
-`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, IVcsProvider client, CommentPublisher publisher, MessageScrubber scrubber) : IReporter` (the CLI gets `client` from the adapter's `CreateCommentClient` with its one `HttpClient`), `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post, else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3).
+`Xping.Cli/Comments`: `PrCommentReporter(ProviderContext context, ProviderSecrets secrets, IVcsProvider client, CommentPublisher publisher, MessageScrubber scrubber, bool noComment = false) : IReporter` (the CLI gets `client` from `ProviderContextSource.CreateCommentClient(TimeProvider)`, which calls the adapter's `CreateCommentClient` with its one `HttpClient`), `Name` `"prComment"`. `ReportAsync` returns `[]` when §3 says not to post (`noComment` is `check --no-comment`), else XPD050 on failure. Spec 038 builds it and runs it in the `posting` stage. `check --no-comment` (§3) is parsed here; until Spec 038 it reaches no reporter.
 
 ## 13. Goldens (`samples/check-results/`)
 
@@ -427,7 +432,7 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 | `Xping.Cli/Comments` | `PrCommentReporter` (§12). |
 | `Xping.Cli/Commands/CheckCommand.cs` | `--no-comment`. Spec 038 wires the reporter into the `posting` stage. |
 | `samples/check-results/`, `samples/README.md` | §13. |
-| `tests/` | §15. The dialect tests move to `Xping.Reporters.Tests/Markdown`; tests of deleted members (`DeleteCommentAsync`, `EscapeCell`, `Link`, `PlainTextDialect`) go. |
+| `tests/` | §15. The dialect tests move to `Xping.Reporters.Tests/Markdown`; tests of deleted members (`DeleteCommentAsync`, `EscapeCell`, `Link`, `PlainTextDialect`) go. The provider client tests run on a fake `HttpMessageHandler` (`tests/Shared/Providers/FakeHttpHandler.cs`) instead of a WireMock server, so `WireMock.Net` and `NSubstitute` leave the test projects and `Directory.Packages.props`, and so does the `Humanizer` pin that only resolved WireMock's conflict with JsonSchema.Net (Spec 005). The Azure DevOps client's log warning on a used-up rate limit goes with its logger. |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.
 

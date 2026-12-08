@@ -1,0 +1,14 @@
+Pull request #301 in acme/shop: base main 4f1c2a9, head checkout-skip c3d4e5f.
+1 file changed, 1 of them a test. Results: 1 file, 88 executions. History: 120 runs.
+
+⚠ Warnings (1)
+
+  XP003 Test skipped, disabled or deleted
+    ⚠ `Acme.Shop.Tests.CheckoutTests.Pay_WithSavedCard_Charges`  tests/Acme.Shop.Tests/CheckoutTests.cs:33
+      Test skipped as flaky: ``flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !``; 0 failures in 120 runs on `main`.
+      · Skip added by an attribute.
+      · The pull request description says flaky: ``flaky `x` <script>alert(1)</script> [x](http://evil.example) @team **bold** !``.
+      To suppress: add `xping:ignore XP003: <why>` to the test.
+
+Passed with warnings: 1 warning. Exit 0.
+Took 4.2 s.
