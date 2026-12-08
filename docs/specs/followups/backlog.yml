@@ -41,7 +41,7 @@
   target_spec: 038
   target_phase: 2
   depends_on: []
-  status: open
+  status: done
   needs_human: false
   summary: Map an import error diagnostic (ImportResult.HasErrors) to exit code 2 (ExitCodes.InputError)
     in xping check, and print the diagnostics. Spec 001 §7 requires it; no command imports yet.

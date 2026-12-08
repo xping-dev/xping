@@ -89,7 +89,7 @@ Results come from the head side's `results` and `--results` (`ConfigPrecedence.R
 
 1. `ResultReader.ListAsync` expands the patterns, reads each file's head and picks its importer (Spec 023 §4.1–§4.3). Time to `import`.
 2. **Identity scan**, only when the listing has a JUnit or TRX file (Spec 012 §9.1) and no error (an error already makes the exit 2, so the keys don't matter): `TestFiles.List` with the base side's `ClassificationOptions` (`DiffAnalysis.Classification`; the head config's on a run without a diff), the scanners, `FingerprintLookup.From`. Time to `analysis`. XPD027 when files were skipped.
-3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, --env)` (Spec 008 §9), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
+3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, null)` (Spec 008 §9) as the captured environment and `--env` as its `EnvOverride` (Spec 024 §7: stamping compares a file's leg with the leg as captured), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
 4. `RunAssembler.Assemble` (Spec 023 §5) → `TestRun`. Time to `import`.
 
 `check` tests `ResultRead.HasErrors` only after `ImportAsync`: an error from the listing (XPD001, XPD002 on a literal file) stops neither the scan nor the import, so every file is still read and every diagnostic reported. Then `HasErrors` → exit 2 with all of them (FU-001-0003). No result files at all is not an error: `Results` is `null`, rules that need results skip with XPD029, and the report says "Results: none." (Spec 034 §6.1).
@@ -311,7 +311,9 @@ public static class CheckStages                                     // the names
 }
 ```
 
-- The constructor grows by phase: phase 1 takes `(cli, gitRunner, processStart)` and builds `GitChangeSource` and `DiffPipeline` itself; phases 2 and 3 add the reader, scanners, history factory and reporter seam. `CheckCommand` reads `processStart` (`Process.StartTime`, UTC) as its action starts; a test passes its own. A stage name not in `CheckStages.Order` is an `ArgumentException`, so a typo can't add a stage the schema doesn't list.
+- The constructor grows by phase: phase 1 takes `(cli, gitRunner, processStart)` and builds `GitChangeSource` and `DiffPipeline` itself; phase 2 takes the importers and scanners from `CliContext.Results` (`ResultServices`: session, TRX and JUnit importers, the C# scanner), a DI seam like `AnalyzerSet`, and builds the `ResultReader` from them; phase 3 adds the history factory and reporter seam.
+- `inputs.results[]` is `ResultRead.Files` ordered by path; a file outside the repository is named by its file name (Spec 007 §3.2).
+- A bad `--results` pattern is checked by the option's validator (`ResultPatternSyntax.Validate`), so it is exit 64 before anything runs (§6.1). `CheckCommand` reads `processStart` (`Process.StartTime`, UTC) as its action starts; a test passes its own. A stage name not in `CheckStages.Order` is an `ArgumentException`, so a typo can't add a stage the schema doesn't list.
 - An `Evaluate` that throws is timed as `rules`.
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
