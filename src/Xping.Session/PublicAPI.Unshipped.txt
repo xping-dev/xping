@@ -1,0 +1,692 @@
+#nullable enable
+const Xping.Session.Identity.FingerprintMarkers.Keyword = "xping:fp" -> string!
+const Xping.Session.Identity.IdentityKeys.CaseSeparator = '#' -> char
+const Xping.Session.Identity.IdentityKeys.ClassSeparator = '@' -> char
+const Xping.Session.Identity.IdentityKeys.FingerprintPrefix = "fp:" -> string!
+const Xping.Session.Identity.IdentityKeys.FqnPrefix = "fqn:" -> string!
+const Xping.Session.Models.Environments.EnvironmentKey.MaxOverrideLength = 256 -> int
+const Xping.Session.Models.Environments.SessionEnvironment.DefaultKey = "default" -> string!
+const Xping.Session.Models.SessionProducer.ImportJunit = "xping-import-junit" -> string!
+const Xping.Session.Models.SessionProducer.ImportTrx = "xping-import-trx" -> string!
+const Xping.Session.Models.SessionProducer.SdkDotnet = "xping-sdk-dotnet" -> string!
+const Xping.Session.Models.SessionProducer.SessionLibrary = "xping-session" -> string!
+const Xping.Session.SessionSchema.Current = "1.0" -> string!
+const Xping.Session.SessionSchema.CurrentMajor = 1 -> int
+const Xping.Session.Signatures.FailureSignatureBuilder.Version = 1 -> int
+const Xping.Session.Store.LocalSessionStore.StoreVariable = "XPING_LOCAL_STORE" -> string!
+override Xping.Session.Identity.CaseIdResult.Equals(object? obj) -> bool
+override Xping.Session.Identity.CaseIdResult.GetHashCode() -> int
+override Xping.Session.Identity.CaseIdResult.ToString() -> string!
+override Xping.Session.Identity.ContainingType.Equals(object? obj) -> bool
+override Xping.Session.Identity.ContainingType.GetHashCode() -> int
+override Xping.Session.Identity.ContainingType.ToString() -> string!
+override Xping.Session.Identity.FingerprintEntry.Equals(object? obj) -> bool
+override Xping.Session.Identity.FingerprintEntry.GetHashCode() -> int
+override Xping.Session.Identity.FingerprintEntry.ToString() -> string!
+override Xping.Session.Identity.FingerprintResolution.Equals(object? obj) -> bool
+override Xping.Session.Identity.FingerprintResolution.GetHashCode() -> int
+override Xping.Session.Identity.FingerprintResolution.ToString() -> string!
+override Xping.Session.Identity.IdentityAlias.Equals(object? obj) -> bool
+override Xping.Session.Identity.IdentityAlias.GetHashCode() -> int
+override Xping.Session.Identity.IdentityAlias.ToString() -> string!
+override Xping.Session.Identity.IdentityNote.Equals(object? obj) -> bool
+override Xping.Session.Identity.IdentityNote.GetHashCode() -> int
+override Xping.Session.Identity.IdentityNote.ToString() -> string!
+override Xping.Session.Identity.ResultName.Equals(object? obj) -> bool
+override Xping.Session.Identity.ResultName.GetHashCode() -> int
+override Xping.Session.Identity.ResultName.ToString() -> string!
+override Xping.Session.Models.Environments.HostFacts.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.HostFacts.GetHashCode() -> int
+override Xping.Session.Models.Environments.HostFacts.ToString() -> string!
+override Xping.Session.Models.Environments.JobIdentity.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.JobIdentity.GetHashCode() -> int
+override Xping.Session.Models.Environments.JobIdentity.ToString() -> string!
+override Xping.Session.Models.Environments.RunnerClass.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.RunnerClass.GetHashCode() -> int
+override Xping.Session.Models.Environments.RunnerClass.ToString() -> string!
+override Xping.Session.Models.Environments.RunnerFacts.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.RunnerFacts.GetHashCode() -> int
+override Xping.Session.Models.Environments.RunnerFacts.ToString() -> string!
+override Xping.Session.Models.Environments.RunnerInfo.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.RunnerInfo.GetHashCode() -> int
+override Xping.Session.Models.Environments.RunnerInfo.ToString() -> string!
+override Xping.Session.Models.Environments.SessionEnvironment.Equals(object? obj) -> bool
+override Xping.Session.Models.Environments.SessionEnvironment.GetHashCode() -> int
+override Xping.Session.Models.Environments.SessionEnvironment.ToString() -> string!
+override Xping.Session.Models.Executions.Attempt.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.Attempt.GetHashCode() -> int
+override Xping.Session.Models.Executions.Attempt.ToString() -> string!
+override Xping.Session.Models.Executions.DotNetOutput.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.DotNetOutput.GetHashCode() -> int
+override Xping.Session.Models.Executions.DotNetOutput.ToString() -> string!
+override Xping.Session.Models.Executions.Failure.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.Failure.GetHashCode() -> int
+override Xping.Session.Models.Executions.Failure.ToString() -> string!
+override Xping.Session.Models.Executions.FailureSignature.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.FailureSignature.GetHashCode() -> int
+override Xping.Session.Models.Executions.FailureSignature.ToString() -> string!
+override Xping.Session.Models.Executions.SourceLocation.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.SourceLocation.GetHashCode() -> int
+override Xping.Session.Models.Executions.SourceLocation.ToString() -> string!
+override Xping.Session.Models.Executions.TestExecution.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.TestExecution.GetHashCode() -> int
+override Xping.Session.Models.Executions.TestExecution.ToString() -> string!
+override Xping.Session.Models.Executions.TestIdentity.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.TestIdentity.GetHashCode() -> int
+override Xping.Session.Models.Executions.TestIdentity.ToString() -> string!
+override Xping.Session.Models.Executions.TimeoutBudget.Equals(object? obj) -> bool
+override Xping.Session.Models.Executions.TimeoutBudget.GetHashCode() -> int
+override Xping.Session.Models.Executions.TimeoutBudget.ToString() -> string!
+override Xping.Session.Models.Runs.PullRequestInfo.Equals(object? obj) -> bool
+override Xping.Session.Models.Runs.PullRequestInfo.GetHashCode() -> int
+override Xping.Session.Models.Runs.PullRequestInfo.ToString() -> string!
+override Xping.Session.Models.Runs.RunContext.Equals(object? obj) -> bool
+override Xping.Session.Models.Runs.RunContext.GetHashCode() -> int
+override Xping.Session.Models.Runs.RunContext.ToString() -> string!
+override Xping.Session.Models.SessionProducer.Equals(object? obj) -> bool
+override Xping.Session.Models.SessionProducer.GetHashCode() -> int
+override Xping.Session.Models.SessionProducer.ToString() -> string!
+override Xping.Session.Models.TestSession.Equals(object? obj) -> bool
+override Xping.Session.Models.TestSession.GetHashCode() -> int
+override Xping.Session.Models.TestSession.ToString() -> string!
+override Xping.Session.Serialization.SessionReadResult.Equals(object? obj) -> bool
+override Xping.Session.Serialization.SessionReadResult.GetHashCode() -> int
+override Xping.Session.Serialization.SessionReadResult.ToString() -> string!
+override Xping.Session.Serialization.SkippedExecution.Equals(object? obj) -> bool
+override Xping.Session.Serialization.SkippedExecution.GetHashCode() -> int
+override Xping.Session.Serialization.SkippedExecution.ToString() -> string!
+static Xping.Session.Diagnostics.RepositoryRoot.Find(string? startDirectory) -> string?
+static Xping.Session.Diagnostics.SourceLocationLookup.Of(System.Reflection.MethodInfo? method, string? repositoryRoot) -> (string? File, int? Line)
+static Xping.Session.Identity.CaseIdResult.None.get -> Xping.Session.Identity.CaseIdResult!
+static Xping.Session.Identity.CaseIdResult.operator !=(Xping.Session.Identity.CaseIdResult? left, Xping.Session.Identity.CaseIdResult? right) -> bool
+static Xping.Session.Identity.CaseIdResult.operator ==(Xping.Session.Identity.CaseIdResult? left, Xping.Session.Identity.CaseIdResult? right) -> bool
+static Xping.Session.Identity.CaseIds.FromArguments(System.Collections.Generic.IReadOnlyList<object?>? arguments) -> Xping.Session.Identity.CaseIdResult!
+static Xping.Session.Identity.CaseIds.FromDisplayName(string? displayName, Xping.Session.Identity.DisplayNameEscaping escaping = Xping.Session.Identity.DisplayNameEscaping.None) -> Xping.Session.Identity.CaseIdResult!
+static Xping.Session.Identity.ContainingType.operator !=(Xping.Session.Identity.ContainingType? left, Xping.Session.Identity.ContainingType? right) -> bool
+static Xping.Session.Identity.ContainingType.operator ==(Xping.Session.Identity.ContainingType? left, Xping.Session.Identity.ContainingType? right) -> bool
+static Xping.Session.Identity.FingerprintAttributes.IsMatch(string? attributeName) -> bool
+static Xping.Session.Identity.FingerprintEntry.operator !=(Xping.Session.Identity.FingerprintEntry? left, Xping.Session.Identity.FingerprintEntry? right) -> bool
+static Xping.Session.Identity.FingerprintEntry.operator ==(Xping.Session.Identity.FingerprintEntry? left, Xping.Session.Identity.FingerprintEntry? right) -> bool
+static Xping.Session.Identity.FingerprintLookup.Empty.get -> Xping.Session.Identity.FingerprintLookup!
+static Xping.Session.Identity.FingerprintLookup.From(System.Collections.Generic.IEnumerable<(string! RunName, Xping.Session.Identity.FingerprintEntry! Entry)>! entries) -> Xping.Session.Identity.FingerprintLookup!
+static Xping.Session.Identity.FingerprintMarkers.ParseComment(string? commentText) -> string?
+static Xping.Session.Identity.FingerprintMarkers.Resolve(System.Collections.Generic.IEnumerable<string?>! natives, System.Collections.Generic.IEnumerable<string?>! comments) -> Xping.Session.Identity.FingerprintResolution!
+static Xping.Session.Identity.FingerprintResolution.operator !=(Xping.Session.Identity.FingerprintResolution? left, Xping.Session.Identity.FingerprintResolution? right) -> bool
+static Xping.Session.Identity.FingerprintResolution.operator ==(Xping.Session.Identity.FingerprintResolution? left, Xping.Session.Identity.FingerprintResolution? right) -> bool
+static Xping.Session.Identity.Fingerprints.Normalize(string? value) -> string?
+static Xping.Session.Identity.IdentityAlias.operator !=(Xping.Session.Identity.IdentityAlias? left, Xping.Session.Identity.IdentityAlias? right) -> bool
+static Xping.Session.Identity.IdentityAlias.operator ==(Xping.Session.Identity.IdentityAlias? left, Xping.Session.Identity.IdentityAlias? right) -> bool
+static Xping.Session.Identity.IdentityAliases.Collect(System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<Xping.Session.Models.TestSession!>!>! runsInOrder) -> System.Collections.Generic.IReadOnlyList<Xping.Session.Identity.IdentityAlias!>!
+static Xping.Session.Identity.IdentityAliases.Of(Xping.Session.Models.Executions.TestIdentity! identity) -> (string! From, string! To)?
+static Xping.Session.Identity.IdentityKeys.DeclarationKey(string! key) -> string!
+static Xping.Session.Identity.IdentityKeys.ForFingerprint(string! fingerprint, string? concreteClass, string? caseId) -> string!
+static Xping.Session.Identity.IdentityKeys.ForRunName(string! runName, string? caseId) -> string!
+static Xping.Session.Identity.IdentityKeys.MethodKey(string! key) -> string!
+static Xping.Session.Identity.IdentityKeys.RunName(string! fullyQualifiedName, string? concreteClass) -> string!
+static Xping.Session.Identity.IdentityNote.operator !=(Xping.Session.Identity.IdentityNote? left, Xping.Session.Identity.IdentityNote? right) -> bool
+static Xping.Session.Identity.IdentityNote.operator ==(Xping.Session.Identity.IdentityNote? left, Xping.Session.Identity.IdentityNote? right) -> bool
+static Xping.Session.Identity.QuotedText.Append(System.Text.StringBuilder! builder, string! text, char quote) -> void
+static Xping.Session.Identity.ResultName.operator !=(Xping.Session.Identity.ResultName? left, Xping.Session.Identity.ResultName? right) -> bool
+static Xping.Session.Identity.ResultName.operator ==(Xping.Session.Identity.ResultName? left, Xping.Session.Identity.ResultName? right) -> bool
+static Xping.Session.Identity.SourcePaths.IsRooted(string? path) -> bool
+static Xping.Session.Identity.SourcePaths.RepoRelative(string? file, string? repositoryRoot) -> string?
+static Xping.Session.Identity.TestNames.Build(System.Collections.Generic.IEnumerable<string!>? namespaces, System.Collections.Generic.IReadOnlyList<Xping.Session.Identity.ContainingType!>! containingTypes, string! method) -> string!
+static Xping.Session.Identity.TestNames.BuildType(System.Collections.Generic.IEnumerable<string!>? namespaces, System.Collections.Generic.IReadOnlyList<Xping.Session.Identity.ContainingType!>! containingTypes) -> string!
+static Xping.Session.Identity.TestNames.FromResult(string? className, string? methodName, Xping.Session.Identity.DisplayNameEscaping escaping = Xping.Session.Identity.DisplayNameEscaping.None) -> Xping.Session.Identity.ResultName!
+static Xping.Session.Identity.TestNames.Open(string! runName) -> string!
+static Xping.Session.Models.Environments.EnvironmentCapture.Build(Xping.Session.Models.Environments.JobIdentity? job, Xping.Session.Models.Environments.RunnerFacts? runner, Xping.Session.Models.Environments.HostFacts! host) -> Xping.Session.Models.Environments.SessionEnvironment!
+static Xping.Session.Models.Environments.EnvironmentCapture.Capture(Xping.Session.Models.Runs.CiProvider? provider, System.Func<string!, string?>! variables, Xping.Session.Models.Environments.HostFacts! host) -> Xping.Session.Models.Environments.SessionEnvironment!
+static Xping.Session.Models.Environments.EnvironmentCapture.DetectProvider(System.Func<string!, string?>! variables) -> Xping.Session.Models.Runs.CiProvider?
+static Xping.Session.Models.Environments.EnvironmentCapture.ReadJob(Xping.Session.Models.Runs.CiProvider provider, System.Func<string!, string?>! variables) -> Xping.Session.Models.Environments.JobIdentity?
+static Xping.Session.Models.Environments.EnvironmentCapture.ReadRunner(Xping.Session.Models.Runs.CiProvider provider, System.Func<string!, string?>! variables) -> Xping.Session.Models.Environments.RunnerFacts!
+static Xping.Session.Models.Environments.EnvironmentKey.Build(Xping.Session.Models.Environments.RunnerClass? runnerClass, Xping.Session.Models.Environments.JobIdentity? job) -> string!
+static Xping.Session.Models.Environments.EnvironmentKey.OverrideProblem(string? envOverride) -> string?
+static Xping.Session.Models.Environments.EnvironmentKey.WithOverride(Xping.Session.Models.Environments.SessionEnvironment! environment, string? envOverride) -> Xping.Session.Models.Environments.SessionEnvironment!
+static Xping.Session.Models.Environments.HostFacts.Current.get -> Xping.Session.Models.Environments.HostFacts!
+static Xping.Session.Models.Environments.HostFacts.operator !=(Xping.Session.Models.Environments.HostFacts? left, Xping.Session.Models.Environments.HostFacts? right) -> bool
+static Xping.Session.Models.Environments.HostFacts.operator ==(Xping.Session.Models.Environments.HostFacts? left, Xping.Session.Models.Environments.HostFacts? right) -> bool
+static Xping.Session.Models.Environments.JobIdentity.operator !=(Xping.Session.Models.Environments.JobIdentity? left, Xping.Session.Models.Environments.JobIdentity? right) -> bool
+static Xping.Session.Models.Environments.JobIdentity.operator ==(Xping.Session.Models.Environments.JobIdentity? left, Xping.Session.Models.Environments.JobIdentity? right) -> bool
+static Xping.Session.Models.Environments.RunnerClass.operator !=(Xping.Session.Models.Environments.RunnerClass? left, Xping.Session.Models.Environments.RunnerClass? right) -> bool
+static Xping.Session.Models.Environments.RunnerClass.operator ==(Xping.Session.Models.Environments.RunnerClass? left, Xping.Session.Models.Environments.RunnerClass? right) -> bool
+static Xping.Session.Models.Environments.RunnerFacts.operator !=(Xping.Session.Models.Environments.RunnerFacts? left, Xping.Session.Models.Environments.RunnerFacts? right) -> bool
+static Xping.Session.Models.Environments.RunnerFacts.operator ==(Xping.Session.Models.Environments.RunnerFacts? left, Xping.Session.Models.Environments.RunnerFacts? right) -> bool
+static Xping.Session.Models.Environments.RunnerFacts.Unknown.get -> Xping.Session.Models.Environments.RunnerFacts!
+static Xping.Session.Models.Environments.RunnerInfo.operator !=(Xping.Session.Models.Environments.RunnerInfo? left, Xping.Session.Models.Environments.RunnerInfo? right) -> bool
+static Xping.Session.Models.Environments.RunnerInfo.operator ==(Xping.Session.Models.Environments.RunnerInfo? left, Xping.Session.Models.Environments.RunnerInfo? right) -> bool
+static Xping.Session.Models.Environments.SessionEnvironment.operator !=(Xping.Session.Models.Environments.SessionEnvironment? left, Xping.Session.Models.Environments.SessionEnvironment? right) -> bool
+static Xping.Session.Models.Environments.SessionEnvironment.operator ==(Xping.Session.Models.Environments.SessionEnvironment? left, Xping.Session.Models.Environments.SessionEnvironment? right) -> bool
+static Xping.Session.Models.Executions.Attempt.Initial.get -> Xping.Session.Models.Executions.Attempt!
+static Xping.Session.Models.Executions.Attempt.operator !=(Xping.Session.Models.Executions.Attempt? left, Xping.Session.Models.Executions.Attempt? right) -> bool
+static Xping.Session.Models.Executions.Attempt.operator ==(Xping.Session.Models.Executions.Attempt? left, Xping.Session.Models.Executions.Attempt? right) -> bool
+static Xping.Session.Models.Executions.DotNetOutput.operator !=(Xping.Session.Models.Executions.DotNetOutput? left, Xping.Session.Models.Executions.DotNetOutput? right) -> bool
+static Xping.Session.Models.Executions.DotNetOutput.operator ==(Xping.Session.Models.Executions.DotNetOutput? left, Xping.Session.Models.Executions.DotNetOutput? right) -> bool
+static Xping.Session.Models.Executions.DotNetOutputs.Parse(string? path) -> Xping.Session.Models.Executions.DotNetOutput!
+static Xping.Session.Models.Executions.Failure.operator !=(Xping.Session.Models.Executions.Failure? left, Xping.Session.Models.Executions.Failure? right) -> bool
+static Xping.Session.Models.Executions.Failure.operator ==(Xping.Session.Models.Executions.Failure? left, Xping.Session.Models.Executions.Failure? right) -> bool
+static Xping.Session.Models.Executions.FailureSignature.operator !=(Xping.Session.Models.Executions.FailureSignature? left, Xping.Session.Models.Executions.FailureSignature? right) -> bool
+static Xping.Session.Models.Executions.FailureSignature.operator ==(Xping.Session.Models.Executions.FailureSignature? left, Xping.Session.Models.Executions.FailureSignature? right) -> bool
+static Xping.Session.Models.Executions.FailureSiteExtensions.IsLifecycle(this Xping.Session.Models.Executions.FailureSite site) -> bool
+static Xping.Session.Models.Executions.SourceLocation.operator !=(Xping.Session.Models.Executions.SourceLocation? left, Xping.Session.Models.Executions.SourceLocation? right) -> bool
+static Xping.Session.Models.Executions.SourceLocation.operator ==(Xping.Session.Models.Executions.SourceLocation? left, Xping.Session.Models.Executions.SourceLocation? right) -> bool
+static Xping.Session.Models.Executions.TestExecution.operator !=(Xping.Session.Models.Executions.TestExecution? left, Xping.Session.Models.Executions.TestExecution? right) -> bool
+static Xping.Session.Models.Executions.TestExecution.operator ==(Xping.Session.Models.Executions.TestExecution? left, Xping.Session.Models.Executions.TestExecution? right) -> bool
+static Xping.Session.Models.Executions.TestIdentity.operator !=(Xping.Session.Models.Executions.TestIdentity? left, Xping.Session.Models.Executions.TestIdentity? right) -> bool
+static Xping.Session.Models.Executions.TestIdentity.operator ==(Xping.Session.Models.Executions.TestIdentity? left, Xping.Session.Models.Executions.TestIdentity? right) -> bool
+static Xping.Session.Models.Executions.TestOutcomeExtensions.IsFailure(this Xping.Session.Models.Executions.TestOutcome outcome) -> bool
+static Xping.Session.Models.Executions.TimeoutBudget.Declared(System.TimeSpan budget) -> Xping.Session.Models.Executions.TimeoutBudget!
+static Xping.Session.Models.Executions.TimeoutBudget.Infinite.get -> Xping.Session.Models.Executions.TimeoutBudget!
+static Xping.Session.Models.Executions.TimeoutBudget.operator !=(Xping.Session.Models.Executions.TimeoutBudget? left, Xping.Session.Models.Executions.TimeoutBudget? right) -> bool
+static Xping.Session.Models.Executions.TimeoutBudget.operator ==(Xping.Session.Models.Executions.TimeoutBudget? left, Xping.Session.Models.Executions.TimeoutBudget? right) -> bool
+static Xping.Session.Models.Runs.PullRequestInfo.operator !=(Xping.Session.Models.Runs.PullRequestInfo? left, Xping.Session.Models.Runs.PullRequestInfo? right) -> bool
+static Xping.Session.Models.Runs.PullRequestInfo.operator ==(Xping.Session.Models.Runs.PullRequestInfo? left, Xping.Session.Models.Runs.PullRequestInfo? right) -> bool
+static Xping.Session.Models.Runs.RunCapture.Capture(Xping.Session.Models.Runs.CiProvider? provider, System.Func<string!, string?>! variables) -> Xping.Session.Models.Runs.RunContext?
+static Xping.Session.Models.Runs.RunContext.operator !=(Xping.Session.Models.Runs.RunContext? left, Xping.Session.Models.Runs.RunContext? right) -> bool
+static Xping.Session.Models.Runs.RunContext.operator ==(Xping.Session.Models.Runs.RunContext? left, Xping.Session.Models.Runs.RunContext? right) -> bool
+static Xping.Session.Models.SessionProducer.operator !=(Xping.Session.Models.SessionProducer? left, Xping.Session.Models.SessionProducer? right) -> bool
+static Xping.Session.Models.SessionProducer.operator ==(Xping.Session.Models.SessionProducer? left, Xping.Session.Models.SessionProducer? right) -> bool
+static Xping.Session.Models.SessionProducer.ThisLibrary.get -> Xping.Session.Models.SessionProducer!
+static Xping.Session.Models.TestSession.operator !=(Xping.Session.Models.TestSession? left, Xping.Session.Models.TestSession? right) -> bool
+static Xping.Session.Models.TestSession.operator ==(Xping.Session.Models.TestSession? left, Xping.Session.Models.TestSession? right) -> bool
+static Xping.Session.Serialization.SessionDocument.Read(string! json) -> Xping.Session.Serialization.SessionReadResult!
+static Xping.Session.Serialization.SessionDocument.Write(Xping.Session.Models.TestSession! session, bool indented = false) -> string!
+static Xping.Session.Serialization.SessionReadResult.operator !=(Xping.Session.Serialization.SessionReadResult? left, Xping.Session.Serialization.SessionReadResult? right) -> bool
+static Xping.Session.Serialization.SessionReadResult.operator ==(Xping.Session.Serialization.SessionReadResult? left, Xping.Session.Serialization.SessionReadResult? right) -> bool
+static Xping.Session.Serialization.SkippedExecution.operator !=(Xping.Session.Serialization.SkippedExecution? left, Xping.Session.Serialization.SkippedExecution? right) -> bool
+static Xping.Session.Serialization.SkippedExecution.operator ==(Xping.Session.Serialization.SkippedExecution? left, Xping.Session.Serialization.SkippedExecution? right) -> bool
+static Xping.Session.Serialization.XpingSerializerOptions.FileOptions.get -> System.Text.Json.JsonSerializerOptions!
+static Xping.Session.Serialization.XpingSerializerOptions.IndentedOptions.get -> System.Text.Json.JsonSerializerOptions!
+static Xping.Session.Signatures.FailureSignatureBuilder.Build(Xping.Session.Models.Executions.TestOutcome outcome, string? exceptionType, string? message, string? stackTrace, Xping.Session.Models.Executions.FailureSite? site = null, string? repositoryRoot = null) -> Xping.Session.Models.Executions.FailureSignature?
+static Xping.Session.Signatures.FailureSignatureBuilder.Build(Xping.Session.Models.Executions.TestOutcome outcome, Xping.Session.Models.Executions.Failure! failure, string? repositoryRoot = null) -> Xping.Session.Models.Executions.FailureSignature?
+static Xping.Session.Store.LocalSessionStore.Open(Microsoft.Extensions.Logging.ILogger? logger = null, string? startDirectory = null, string? storePath = null) -> Xping.Session.Store.LocalSessionStore!
+Xping.Session.Diagnostics.RepositoryRoot
+Xping.Session.Diagnostics.SourceLocationLookup
+Xping.Session.Identity.CaseIdResult
+Xping.Session.Identity.CaseIdResult.<Clone>$() -> Xping.Session.Identity.CaseIdResult!
+Xping.Session.Identity.CaseIdResult.CaseId.get -> string?
+Xping.Session.Identity.CaseIdResult.CaseId.init -> void
+Xping.Session.Identity.CaseIdResult.CaseIdResult(string? CaseId, Xping.Session.Identity.CaseIdUnsafeReason? Unsafe) -> void
+Xping.Session.Identity.CaseIdResult.Deconstruct(out string? CaseId, out Xping.Session.Identity.CaseIdUnsafeReason? Unsafe) -> void
+Xping.Session.Identity.CaseIdResult.Equals(Xping.Session.Identity.CaseIdResult? other) -> bool
+Xping.Session.Identity.CaseIdResult.Unsafe.get -> Xping.Session.Identity.CaseIdUnsafeReason?
+Xping.Session.Identity.CaseIdResult.Unsafe.init -> void
+Xping.Session.Identity.CaseIds
+Xping.Session.Identity.CaseIdUnsafeReason
+Xping.Session.Identity.CaseIdUnsafeReason.Truncated = 0 -> Xping.Session.Identity.CaseIdUnsafeReason
+Xping.Session.Identity.CaseIdUnsafeReason.TypeNameOnly = 1 -> Xping.Session.Identity.CaseIdUnsafeReason
+Xping.Session.Identity.CaseIdUnsafeReason.Unparsable = 2 -> Xping.Session.Identity.CaseIdUnsafeReason
+Xping.Session.Identity.ContainingType
+Xping.Session.Identity.ContainingType.<Clone>$() -> Xping.Session.Identity.ContainingType!
+Xping.Session.Identity.ContainingType.Arity.get -> int
+Xping.Session.Identity.ContainingType.Arity.init -> void
+Xping.Session.Identity.ContainingType.ContainingType(string! Name, int Arity = 0) -> void
+Xping.Session.Identity.ContainingType.Deconstruct(out string! Name, out int Arity) -> void
+Xping.Session.Identity.ContainingType.Equals(Xping.Session.Identity.ContainingType? other) -> bool
+Xping.Session.Identity.ContainingType.Name.get -> string!
+Xping.Session.Identity.ContainingType.Name.init -> void
+Xping.Session.Identity.DisplayNameEscaping
+Xping.Session.Identity.DisplayNameEscaping.Backslash = 1 -> Xping.Session.Identity.DisplayNameEscaping
+Xping.Session.Identity.DisplayNameEscaping.None = 0 -> Xping.Session.Identity.DisplayNameEscaping
+Xping.Session.Identity.FingerprintAttributes
+Xping.Session.Identity.FingerprintEntry
+Xping.Session.Identity.FingerprintEntry.<Clone>$() -> Xping.Session.Identity.FingerprintEntry!
+Xping.Session.Identity.FingerprintEntry.DeclaringFullyQualifiedName.get -> string!
+Xping.Session.Identity.FingerprintEntry.DeclaringFullyQualifiedName.init -> void
+Xping.Session.Identity.FingerprintEntry.Deconstruct(out string? Fingerprint, out string! DeclaringFullyQualifiedName, out bool IsParameterized) -> void
+Xping.Session.Identity.FingerprintEntry.Equals(Xping.Session.Identity.FingerprintEntry? other) -> bool
+Xping.Session.Identity.FingerprintEntry.Fingerprint.get -> string?
+Xping.Session.Identity.FingerprintEntry.Fingerprint.init -> void
+Xping.Session.Identity.FingerprintEntry.FingerprintEntry(string? Fingerprint, string! DeclaringFullyQualifiedName, bool IsParameterized) -> void
+Xping.Session.Identity.FingerprintEntry.IsParameterized.get -> bool
+Xping.Session.Identity.FingerprintEntry.IsParameterized.init -> void
+Xping.Session.Identity.FingerprintLookup
+Xping.Session.Identity.FingerprintLookup.Find(string! runName, bool hasCaseId) -> Xping.Session.Identity.FingerprintEntry?
+Xping.Session.Identity.FingerprintMarkers
+Xping.Session.Identity.FingerprintResolution
+Xping.Session.Identity.FingerprintResolution.<Clone>$() -> Xping.Session.Identity.FingerprintResolution!
+Xping.Session.Identity.FingerprintResolution.Conflict.get -> bool
+Xping.Session.Identity.FingerprintResolution.Conflict.init -> void
+Xping.Session.Identity.FingerprintResolution.Deconstruct(out string? Fingerprint, out bool Conflict) -> void
+Xping.Session.Identity.FingerprintResolution.Equals(Xping.Session.Identity.FingerprintResolution? other) -> bool
+Xping.Session.Identity.FingerprintResolution.Fingerprint.get -> string?
+Xping.Session.Identity.FingerprintResolution.Fingerprint.init -> void
+Xping.Session.Identity.FingerprintResolution.FingerprintResolution(string? Fingerprint, bool Conflict) -> void
+Xping.Session.Identity.Fingerprints
+Xping.Session.Identity.IdentityAlias
+Xping.Session.Identity.IdentityAlias.<Clone>$() -> Xping.Session.Identity.IdentityAlias!
+Xping.Session.Identity.IdentityAlias.Covers(int position) -> bool
+Xping.Session.Identity.IdentityAlias.Deconstruct(out string! From, out string! To, out int FirstSeen) -> void
+Xping.Session.Identity.IdentityAlias.Equals(Xping.Session.Identity.IdentityAlias? other) -> bool
+Xping.Session.Identity.IdentityAlias.FirstSeen.get -> int
+Xping.Session.Identity.IdentityAlias.FirstSeen.init -> void
+Xping.Session.Identity.IdentityAlias.From.get -> string!
+Xping.Session.Identity.IdentityAlias.From.init -> void
+Xping.Session.Identity.IdentityAlias.IdentityAlias(string! From, string! To, int FirstSeen) -> void
+Xping.Session.Identity.IdentityAlias.To.get -> string!
+Xping.Session.Identity.IdentityAlias.To.init -> void
+Xping.Session.Identity.IdentityAliases
+Xping.Session.Identity.IdentityKeys
+Xping.Session.Identity.IdentityNote
+Xping.Session.Identity.IdentityNote.<Clone>$() -> Xping.Session.Identity.IdentityNote!
+Xping.Session.Identity.IdentityNote.Deconstruct(out string! MethodKey, out string! RunName, out Xping.Session.Identity.IdentityNoteReason Reason, out string? ExampleDisplayName) -> void
+Xping.Session.Identity.IdentityNote.Equals(Xping.Session.Identity.IdentityNote? other) -> bool
+Xping.Session.Identity.IdentityNote.ExampleDisplayName.get -> string?
+Xping.Session.Identity.IdentityNote.ExampleDisplayName.init -> void
+Xping.Session.Identity.IdentityNote.IdentityNote(string! MethodKey, string! RunName, Xping.Session.Identity.IdentityNoteReason Reason, string? ExampleDisplayName) -> void
+Xping.Session.Identity.IdentityNote.MethodKey.get -> string!
+Xping.Session.Identity.IdentityNote.MethodKey.init -> void
+Xping.Session.Identity.IdentityNote.Reason.get -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNote.Reason.init -> void
+Xping.Session.Identity.IdentityNote.RunName.get -> string!
+Xping.Session.Identity.IdentityNote.RunName.init -> void
+Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNoteReason.Collision = 3 -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNoteReason.Indistinct = 4 -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNoteReason.Truncated = 0 -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNoteReason.TypeNameOnly = 1 -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IdentityNoteReason.Unparsable = 2 -> Xping.Session.Identity.IdentityNoteReason
+Xping.Session.Identity.IFingerprintGenerator
+Xping.Session.Identity.IFingerprintGenerator.NewFingerprint() -> string!
+Xping.Session.Identity.IFingerprintLookup
+Xping.Session.Identity.IFingerprintLookup.Find(string! runName, bool hasCaseId) -> Xping.Session.Identity.FingerprintEntry?
+Xping.Session.Identity.QuotedText
+Xping.Session.Identity.RandomFingerprintGenerator
+Xping.Session.Identity.RandomFingerprintGenerator.NewFingerprint() -> string!
+Xping.Session.Identity.RandomFingerprintGenerator.RandomFingerprintGenerator() -> void
+Xping.Session.Identity.ResultName
+Xping.Session.Identity.ResultName.<Clone>$() -> Xping.Session.Identity.ResultName!
+Xping.Session.Identity.ResultName.Deconstruct(out string! RunName, out bool MethodRecovered) -> void
+Xping.Session.Identity.ResultName.Equals(Xping.Session.Identity.ResultName? other) -> bool
+Xping.Session.Identity.ResultName.MethodRecovered.get -> bool
+Xping.Session.Identity.ResultName.MethodRecovered.init -> void
+Xping.Session.Identity.ResultName.ResultName(string! RunName, bool MethodRecovered) -> void
+Xping.Session.Identity.ResultName.RunName.get -> string!
+Xping.Session.Identity.ResultName.RunName.init -> void
+Xping.Session.Identity.SourcePaths
+Xping.Session.Identity.TestNames
+Xping.Session.Models.Builders.TestExecutionBuilder
+Xping.Session.Models.Builders.TestExecutionBuilder.Build() -> Xping.Session.Models.Executions.TestExecution!
+Xping.Session.Models.Builders.TestExecutionBuilder.TestExecutionBuilder() -> void
+Xping.Session.Models.Builders.TestExecutionBuilder.WithAttempt(int number, Xping.Session.Models.Executions.AttemptOrigin origin, string? retryAttribute = null) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithDuration(System.TimeSpan? duration) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithException(string? exceptionType, string? message, string? stackTrace = null) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithFailureSignature(Xping.Session.Models.Executions.FailureSignature? signature) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithFailureSite(Xping.Session.Models.Executions.FailureSite? site) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithIdentity(Xping.Session.Models.Executions.TestIdentity! identity) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithOutcome(Xping.Session.Models.Executions.TestOutcome outcome) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithRepositoryRoot(string? repositoryRoot) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithStartedAt(System.DateTime? startedAt) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithTarget(string? target) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithTimeoutBudget(Xping.Session.Models.Executions.TimeoutBudget? budget) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestExecutionBuilder.WithTimeRange(System.DateTime startedAt, System.DateTime endedAt) -> Xping.Session.Models.Builders.TestExecutionBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder
+Xping.Session.Models.Builders.TestIdentityBuilder.Build() -> Xping.Session.Models.Executions.TestIdentity!
+Xping.Session.Models.Builders.TestIdentityBuilder.TestIdentityBuilder() -> void
+Xping.Session.Models.Builders.TestIdentityBuilder.WithAssembly(string? assembly) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithCaseArguments(System.Collections.Generic.IReadOnlyList<object?>? arguments) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithCaseId(string? caseId, Xping.Session.Models.Executions.CaseIdSource source) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithConcreteClass(string? concreteClass) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithDisplayName(string? displayName) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithDisplayNameCase(string? displayName, Xping.Session.Identity.DisplayNameEscaping escaping = Xping.Session.Identity.DisplayNameEscaping.None) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithFingerprint(string? fingerprint) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithFullyQualifiedName(string! fullyQualifiedName) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestIdentityBuilder.WithSource(string? file, int? line = null) -> Xping.Session.Models.Builders.TestIdentityBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder
+Xping.Session.Models.Builders.TestSessionBuilder.AddExecution(Xping.Session.Models.Executions.TestExecution! execution) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.AddExecutions(System.Collections.Generic.IEnumerable<Xping.Session.Models.Executions.TestExecution!>! executions) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.Build() -> Xping.Session.Models.TestSession!
+Xping.Session.Models.Builders.TestSessionBuilder.IdentityNotes.get -> System.Collections.Generic.IReadOnlyList<Xping.Session.Identity.IdentityNote!>!
+Xping.Session.Models.Builders.TestSessionBuilder.TestSessionBuilder() -> void
+Xping.Session.Models.Builders.TestSessionBuilder.WithEndedAt(System.DateTime? endedAt) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithEnvironment(Xping.Session.Models.Environments.SessionEnvironment? environment) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithProducer(Xping.Session.Models.SessionProducer! producer) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithRun(Xping.Session.Models.Runs.RunContext? run) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithSessionId(System.Guid sessionId) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithStartedAt(System.DateTime? startedAt) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Builders.TestSessionBuilder.WithState(Xping.Session.Models.TestSessionState state) -> Xping.Session.Models.Builders.TestSessionBuilder!
+Xping.Session.Models.Environments.EnvironmentCapture
+Xping.Session.Models.Environments.EnvironmentKey
+Xping.Session.Models.Environments.EnvironmentKeySource
+Xping.Session.Models.Environments.EnvironmentKeySource.Auto = 0 -> Xping.Session.Models.Environments.EnvironmentKeySource
+Xping.Session.Models.Environments.EnvironmentKeySource.Override = 1 -> Xping.Session.Models.Environments.EnvironmentKeySource
+Xping.Session.Models.Environments.HostFacts
+Xping.Session.Models.Environments.HostFacts.<Clone>$() -> Xping.Session.Models.Environments.HostFacts!
+Xping.Session.Models.Environments.HostFacts.Arch.get -> Xping.Session.Models.Environments.RunnerArch?
+Xping.Session.Models.Environments.HostFacts.Arch.init -> void
+Xping.Session.Models.Environments.HostFacts.CpuCount.get -> int?
+Xping.Session.Models.Environments.HostFacts.CpuCount.init -> void
+Xping.Session.Models.Environments.HostFacts.Deconstruct(out Xping.Session.Models.Environments.RunnerOs? Os, out Xping.Session.Models.Environments.RunnerArch? Arch, out int? CpuCount) -> void
+Xping.Session.Models.Environments.HostFacts.Equals(Xping.Session.Models.Environments.HostFacts? other) -> bool
+Xping.Session.Models.Environments.HostFacts.HostFacts(Xping.Session.Models.Environments.RunnerOs? Os, Xping.Session.Models.Environments.RunnerArch? Arch, int? CpuCount) -> void
+Xping.Session.Models.Environments.HostFacts.Os.get -> Xping.Session.Models.Environments.RunnerOs?
+Xping.Session.Models.Environments.HostFacts.Os.init -> void
+Xping.Session.Models.Environments.JobIdentity
+Xping.Session.Models.Environments.JobIdentity.<Clone>$() -> Xping.Session.Models.Environments.JobIdentity!
+Xping.Session.Models.Environments.JobIdentity.Equals(Xping.Session.Models.Environments.JobIdentity? other) -> bool
+Xping.Session.Models.Environments.JobIdentity.JobIdentity() -> void
+Xping.Session.Models.Environments.JobIdentity.MatrixLeg.get -> string?
+Xping.Session.Models.Environments.JobIdentity.MatrixLeg.init -> void
+Xping.Session.Models.Environments.JobIdentity.Name.get -> string?
+Xping.Session.Models.Environments.JobIdentity.Name.init -> void
+Xping.Session.Models.Environments.RunnerArch
+Xping.Session.Models.Environments.RunnerArch.Arm = 3 -> Xping.Session.Models.Environments.RunnerArch
+Xping.Session.Models.Environments.RunnerArch.Arm64 = 2 -> Xping.Session.Models.Environments.RunnerArch
+Xping.Session.Models.Environments.RunnerArch.X64 = 0 -> Xping.Session.Models.Environments.RunnerArch
+Xping.Session.Models.Environments.RunnerArch.X86 = 1 -> Xping.Session.Models.Environments.RunnerArch
+Xping.Session.Models.Environments.RunnerClass
+Xping.Session.Models.Environments.RunnerClass.<Clone>$() -> Xping.Session.Models.Environments.RunnerClass!
+Xping.Session.Models.Environments.RunnerClass.Arch.get -> Xping.Session.Models.Environments.RunnerArch?
+Xping.Session.Models.Environments.RunnerClass.Arch.init -> void
+Xping.Session.Models.Environments.RunnerClass.Equals(Xping.Session.Models.Environments.RunnerClass? other) -> bool
+Xping.Session.Models.Environments.RunnerClass.Image.get -> string?
+Xping.Session.Models.Environments.RunnerClass.Image.init -> void
+Xping.Session.Models.Environments.RunnerClass.Os.get -> Xping.Session.Models.Environments.RunnerOs?
+Xping.Session.Models.Environments.RunnerClass.Os.init -> void
+Xping.Session.Models.Environments.RunnerClass.Pool.get -> string?
+Xping.Session.Models.Environments.RunnerClass.Pool.init -> void
+Xping.Session.Models.Environments.RunnerClass.RunnerClass() -> void
+Xping.Session.Models.Environments.RunnerClass.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Xping.Session.Models.Environments.RunnerClass.Tags.init -> void
+Xping.Session.Models.Environments.RunnerFacts
+Xping.Session.Models.Environments.RunnerFacts.<Clone>$() -> Xping.Session.Models.Environments.RunnerFacts!
+Xping.Session.Models.Environments.RunnerFacts.Arch.get -> Xping.Session.Models.Environments.RunnerArch?
+Xping.Session.Models.Environments.RunnerFacts.Arch.init -> void
+Xping.Session.Models.Environments.RunnerFacts.Deconstruct(out Xping.Session.Models.Environments.RunnerOs? Os, out Xping.Session.Models.Environments.RunnerArch? Arch, out string? Image, out string? Pool, out System.Collections.Generic.IReadOnlyList<string!>? Tags, out Xping.Session.Models.Environments.RunnerType? Type, out string? Name) -> void
+Xping.Session.Models.Environments.RunnerFacts.Equals(Xping.Session.Models.Environments.RunnerFacts? other) -> bool
+Xping.Session.Models.Environments.RunnerFacts.Image.get -> string?
+Xping.Session.Models.Environments.RunnerFacts.Image.init -> void
+Xping.Session.Models.Environments.RunnerFacts.Name.get -> string?
+Xping.Session.Models.Environments.RunnerFacts.Name.init -> void
+Xping.Session.Models.Environments.RunnerFacts.Os.get -> Xping.Session.Models.Environments.RunnerOs?
+Xping.Session.Models.Environments.RunnerFacts.Os.init -> void
+Xping.Session.Models.Environments.RunnerFacts.Pool.get -> string?
+Xping.Session.Models.Environments.RunnerFacts.Pool.init -> void
+Xping.Session.Models.Environments.RunnerFacts.RunnerFacts(Xping.Session.Models.Environments.RunnerOs? Os, Xping.Session.Models.Environments.RunnerArch? Arch, string? Image, string? Pool, System.Collections.Generic.IReadOnlyList<string!>? Tags, Xping.Session.Models.Environments.RunnerType? Type, string? Name) -> void
+Xping.Session.Models.Environments.RunnerFacts.Tags.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Xping.Session.Models.Environments.RunnerFacts.Tags.init -> void
+Xping.Session.Models.Environments.RunnerFacts.Type.get -> Xping.Session.Models.Environments.RunnerType?
+Xping.Session.Models.Environments.RunnerFacts.Type.init -> void
+Xping.Session.Models.Environments.RunnerInfo
+Xping.Session.Models.Environments.RunnerInfo.<Clone>$() -> Xping.Session.Models.Environments.RunnerInfo!
+Xping.Session.Models.Environments.RunnerInfo.CpuCount.get -> int?
+Xping.Session.Models.Environments.RunnerInfo.CpuCount.init -> void
+Xping.Session.Models.Environments.RunnerInfo.Equals(Xping.Session.Models.Environments.RunnerInfo? other) -> bool
+Xping.Session.Models.Environments.RunnerInfo.Name.get -> string?
+Xping.Session.Models.Environments.RunnerInfo.Name.init -> void
+Xping.Session.Models.Environments.RunnerInfo.RunnerInfo() -> void
+Xping.Session.Models.Environments.RunnerInfo.Type.get -> Xping.Session.Models.Environments.RunnerType?
+Xping.Session.Models.Environments.RunnerInfo.Type.init -> void
+Xping.Session.Models.Environments.RunnerOs
+Xping.Session.Models.Environments.RunnerOs.Linux = 0 -> Xping.Session.Models.Environments.RunnerOs
+Xping.Session.Models.Environments.RunnerOs.MacOS = 2 -> Xping.Session.Models.Environments.RunnerOs
+Xping.Session.Models.Environments.RunnerOs.Windows = 1 -> Xping.Session.Models.Environments.RunnerOs
+Xping.Session.Models.Environments.RunnerType
+Xping.Session.Models.Environments.RunnerType.Hosted = 0 -> Xping.Session.Models.Environments.RunnerType
+Xping.Session.Models.Environments.RunnerType.SelfHosted = 1 -> Xping.Session.Models.Environments.RunnerType
+Xping.Session.Models.Environments.SessionEnvironment
+Xping.Session.Models.Environments.SessionEnvironment.<Clone>$() -> Xping.Session.Models.Environments.SessionEnvironment!
+Xping.Session.Models.Environments.SessionEnvironment.Equals(Xping.Session.Models.Environments.SessionEnvironment? other) -> bool
+Xping.Session.Models.Environments.SessionEnvironment.Job.get -> Xping.Session.Models.Environments.JobIdentity?
+Xping.Session.Models.Environments.SessionEnvironment.Job.init -> void
+Xping.Session.Models.Environments.SessionEnvironment.Key.get -> string!
+Xping.Session.Models.Environments.SessionEnvironment.Key.init -> void
+Xping.Session.Models.Environments.SessionEnvironment.KeySource.get -> Xping.Session.Models.Environments.EnvironmentKeySource
+Xping.Session.Models.Environments.SessionEnvironment.KeySource.init -> void
+Xping.Session.Models.Environments.SessionEnvironment.Runner.get -> Xping.Session.Models.Environments.RunnerInfo?
+Xping.Session.Models.Environments.SessionEnvironment.Runner.init -> void
+Xping.Session.Models.Environments.SessionEnvironment.RunnerClass.get -> Xping.Session.Models.Environments.RunnerClass?
+Xping.Session.Models.Environments.SessionEnvironment.RunnerClass.init -> void
+Xping.Session.Models.Environments.SessionEnvironment.SessionEnvironment() -> void
+Xping.Session.Models.Executions.Attempt
+Xping.Session.Models.Executions.Attempt.<Clone>$() -> Xping.Session.Models.Executions.Attempt!
+Xping.Session.Models.Executions.Attempt.Attempt() -> void
+Xping.Session.Models.Executions.Attempt.Equals(Xping.Session.Models.Executions.Attempt? other) -> bool
+Xping.Session.Models.Executions.Attempt.Number.get -> int
+Xping.Session.Models.Executions.Attempt.Number.init -> void
+Xping.Session.Models.Executions.Attempt.Origin.get -> Xping.Session.Models.Executions.AttemptOrigin
+Xping.Session.Models.Executions.Attempt.Origin.init -> void
+Xping.Session.Models.Executions.Attempt.RetryAttribute.get -> string?
+Xping.Session.Models.Executions.Attempt.RetryAttribute.init -> void
+Xping.Session.Models.Executions.AttemptOrigin
+Xping.Session.Models.Executions.AttemptOrigin.FrameworkRetry = 1 -> Xping.Session.Models.Executions.AttemptOrigin
+Xping.Session.Models.Executions.AttemptOrigin.Initial = 0 -> Xping.Session.Models.Executions.AttemptOrigin
+Xping.Session.Models.Executions.AttemptOrigin.XpingRerun = 2 -> Xping.Session.Models.Executions.AttemptOrigin
+Xping.Session.Models.Executions.CaseIdSource
+Xping.Session.Models.Executions.CaseIdSource.DisplayName = 1 -> Xping.Session.Models.Executions.CaseIdSource
+Xping.Session.Models.Executions.CaseIdSource.Producer = 0 -> Xping.Session.Models.Executions.CaseIdSource
+Xping.Session.Models.Executions.DotNetOutput
+Xping.Session.Models.Executions.DotNetOutput.<Clone>$() -> Xping.Session.Models.Executions.DotNetOutput!
+Xping.Session.Models.Executions.DotNetOutput.Assembly.get -> string?
+Xping.Session.Models.Executions.DotNetOutput.Assembly.init -> void
+Xping.Session.Models.Executions.DotNetOutput.Deconstruct(out string? Assembly, out string? Target) -> void
+Xping.Session.Models.Executions.DotNetOutput.DotNetOutput(string? Assembly, string? Target) -> void
+Xping.Session.Models.Executions.DotNetOutput.Equals(Xping.Session.Models.Executions.DotNetOutput? other) -> bool
+Xping.Session.Models.Executions.DotNetOutput.Target.get -> string?
+Xping.Session.Models.Executions.DotNetOutput.Target.init -> void
+Xping.Session.Models.Executions.DotNetOutputs
+Xping.Session.Models.Executions.Failure
+Xping.Session.Models.Executions.Failure.<Clone>$() -> Xping.Session.Models.Executions.Failure!
+Xping.Session.Models.Executions.Failure.Equals(Xping.Session.Models.Executions.Failure? other) -> bool
+Xping.Session.Models.Executions.Failure.ExceptionType.get -> string?
+Xping.Session.Models.Executions.Failure.ExceptionType.init -> void
+Xping.Session.Models.Executions.Failure.Failure() -> void
+Xping.Session.Models.Executions.Failure.Message.get -> string?
+Xping.Session.Models.Executions.Failure.Message.init -> void
+Xping.Session.Models.Executions.Failure.Signature.get -> Xping.Session.Models.Executions.FailureSignature?
+Xping.Session.Models.Executions.Failure.Signature.init -> void
+Xping.Session.Models.Executions.Failure.Site.get -> Xping.Session.Models.Executions.FailureSite?
+Xping.Session.Models.Executions.Failure.Site.init -> void
+Xping.Session.Models.Executions.Failure.StackTrace.get -> string?
+Xping.Session.Models.Executions.Failure.StackTrace.init -> void
+Xping.Session.Models.Executions.FailureSignature
+Xping.Session.Models.Executions.FailureSignature.<Clone>$() -> Xping.Session.Models.Executions.FailureSignature!
+Xping.Session.Models.Executions.FailureSignature.Dialect.get -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.FailureSignature.Dialect.init -> void
+Xping.Session.Models.Executions.FailureSignature.Equals(Xping.Session.Models.Executions.FailureSignature? other) -> bool
+Xping.Session.Models.Executions.FailureSignature.ExceptionType.get -> string?
+Xping.Session.Models.Executions.FailureSignature.ExceptionType.init -> void
+Xping.Session.Models.Executions.FailureSignature.FailureSignature() -> void
+Xping.Session.Models.Executions.FailureSignature.Hash.get -> string!
+Xping.Session.Models.Executions.FailureSignature.Hash.init -> void
+Xping.Session.Models.Executions.FailureSignature.Quality.get -> Xping.Session.Models.Executions.SignatureQuality
+Xping.Session.Models.Executions.FailureSignature.Quality.init -> void
+Xping.Session.Models.Executions.FailureSignature.Site.get -> Xping.Session.Models.Executions.FailureSite?
+Xping.Session.Models.Executions.FailureSignature.Site.init -> void
+Xping.Session.Models.Executions.FailureSignature.Version.get -> int
+Xping.Session.Models.Executions.FailureSignature.Version.init -> void
+Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.AssemblySetup = 5 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.AssemblyTeardown = 6 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.FixtureSetup = 3 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.FixtureTeardown = 4 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.TestBody = 0 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.TestSetup = 1 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSite.TestTeardown = 2 -> Xping.Session.Models.Executions.FailureSite
+Xping.Session.Models.Executions.FailureSiteExtensions
+Xping.Session.Models.Executions.IdentityKeyKind
+Xping.Session.Models.Executions.IdentityKeyKind.Fingerprint = 0 -> Xping.Session.Models.Executions.IdentityKeyKind
+Xping.Session.Models.Executions.IdentityKeyKind.Fqn = 1 -> Xping.Session.Models.Executions.IdentityKeyKind
+Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.DotNet = 0 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.Go = 4 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.JavaScript = 3 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.Jvm = 1 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.None = 5 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureDialect.Python = 2 -> Xping.Session.Models.Executions.SignatureDialect
+Xping.Session.Models.Executions.SignatureQuality
+Xping.Session.Models.Executions.SignatureQuality.Degraded = 1 -> Xping.Session.Models.Executions.SignatureQuality
+Xping.Session.Models.Executions.SignatureQuality.Full = 0 -> Xping.Session.Models.Executions.SignatureQuality
+Xping.Session.Models.Executions.SourceLocation
+Xping.Session.Models.Executions.SourceLocation.<Clone>$() -> Xping.Session.Models.Executions.SourceLocation!
+Xping.Session.Models.Executions.SourceLocation.Equals(Xping.Session.Models.Executions.SourceLocation? other) -> bool
+Xping.Session.Models.Executions.SourceLocation.File.get -> string!
+Xping.Session.Models.Executions.SourceLocation.File.init -> void
+Xping.Session.Models.Executions.SourceLocation.Line.get -> int?
+Xping.Session.Models.Executions.SourceLocation.Line.init -> void
+Xping.Session.Models.Executions.SourceLocation.SourceLocation() -> void
+Xping.Session.Models.Executions.TestExecution
+Xping.Session.Models.Executions.TestExecution.<Clone>$() -> Xping.Session.Models.Executions.TestExecution!
+Xping.Session.Models.Executions.TestExecution.Attempt.get -> Xping.Session.Models.Executions.Attempt!
+Xping.Session.Models.Executions.TestExecution.Attempt.init -> void
+Xping.Session.Models.Executions.TestExecution.Duration.get -> System.TimeSpan?
+Xping.Session.Models.Executions.TestExecution.Duration.init -> void
+Xping.Session.Models.Executions.TestExecution.Equals(Xping.Session.Models.Executions.TestExecution? other) -> bool
+Xping.Session.Models.Executions.TestExecution.Failure.get -> Xping.Session.Models.Executions.Failure?
+Xping.Session.Models.Executions.TestExecution.Failure.init -> void
+Xping.Session.Models.Executions.TestExecution.Identity.get -> Xping.Session.Models.Executions.TestIdentity!
+Xping.Session.Models.Executions.TestExecution.Identity.init -> void
+Xping.Session.Models.Executions.TestExecution.Outcome.get -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestExecution.Outcome.init -> void
+Xping.Session.Models.Executions.TestExecution.StartedAt.get -> System.DateTime?
+Xping.Session.Models.Executions.TestExecution.StartedAt.init -> void
+Xping.Session.Models.Executions.TestExecution.Target.get -> string?
+Xping.Session.Models.Executions.TestExecution.Target.init -> void
+Xping.Session.Models.Executions.TestExecution.TestExecution() -> void
+Xping.Session.Models.Executions.TestExecution.TimeoutBudget.get -> Xping.Session.Models.Executions.TimeoutBudget?
+Xping.Session.Models.Executions.TestExecution.TimeoutBudget.init -> void
+Xping.Session.Models.Executions.TestIdentity
+Xping.Session.Models.Executions.TestIdentity.<Clone>$() -> Xping.Session.Models.Executions.TestIdentity!
+Xping.Session.Models.Executions.TestIdentity.Assembly.get -> string?
+Xping.Session.Models.Executions.TestIdentity.Assembly.init -> void
+Xping.Session.Models.Executions.TestIdentity.CaseId.get -> string?
+Xping.Session.Models.Executions.TestIdentity.CaseId.init -> void
+Xping.Session.Models.Executions.TestIdentity.CaseIdSource.get -> Xping.Session.Models.Executions.CaseIdSource?
+Xping.Session.Models.Executions.TestIdentity.CaseIdSource.init -> void
+Xping.Session.Models.Executions.TestIdentity.ConcreteClass.get -> string?
+Xping.Session.Models.Executions.TestIdentity.ConcreteClass.init -> void
+Xping.Session.Models.Executions.TestIdentity.DisplayName.get -> string?
+Xping.Session.Models.Executions.TestIdentity.DisplayName.init -> void
+Xping.Session.Models.Executions.TestIdentity.Equals(Xping.Session.Models.Executions.TestIdentity? other) -> bool
+Xping.Session.Models.Executions.TestIdentity.Fingerprint.get -> string?
+Xping.Session.Models.Executions.TestIdentity.Fingerprint.init -> void
+Xping.Session.Models.Executions.TestIdentity.FullyQualifiedName.get -> string!
+Xping.Session.Models.Executions.TestIdentity.FullyQualifiedName.init -> void
+Xping.Session.Models.Executions.TestIdentity.Indistinct.get -> bool?
+Xping.Session.Models.Executions.TestIdentity.Indistinct.init -> void
+Xping.Session.Models.Executions.TestIdentity.Key.get -> string!
+Xping.Session.Models.Executions.TestIdentity.Key.init -> void
+Xping.Session.Models.Executions.TestIdentity.KeyKind.get -> Xping.Session.Models.Executions.IdentityKeyKind
+Xping.Session.Models.Executions.TestIdentity.KeyKind.init -> void
+Xping.Session.Models.Executions.TestIdentity.Source.get -> Xping.Session.Models.Executions.SourceLocation?
+Xping.Session.Models.Executions.TestIdentity.Source.init -> void
+Xping.Session.Models.Executions.TestIdentity.TestIdentity() -> void
+Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.Failed = 1 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.Inconclusive = 3 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.NotExecuted = 4 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.Passed = 0 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.Skipped = 2 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcome.Timeout = 5 -> Xping.Session.Models.Executions.TestOutcome
+Xping.Session.Models.Executions.TestOutcomeExtensions
+Xping.Session.Models.Executions.TimeoutBudget
+Xping.Session.Models.Executions.TimeoutBudget.<Clone>$() -> Xping.Session.Models.Executions.TimeoutBudget!
+Xping.Session.Models.Executions.TimeoutBudget.Budget.get -> System.TimeSpan?
+Xping.Session.Models.Executions.TimeoutBudget.Budget.init -> void
+Xping.Session.Models.Executions.TimeoutBudget.Equals(Xping.Session.Models.Executions.TimeoutBudget? other) -> bool
+Xping.Session.Models.Executions.TimeoutBudget.Kind.get -> Xping.Session.Models.Executions.TimeoutBudgetKind
+Xping.Session.Models.Executions.TimeoutBudget.Kind.init -> void
+Xping.Session.Models.Executions.TimeoutBudget.TimeoutBudget() -> void
+Xping.Session.Models.Executions.TimeoutBudgetKind
+Xping.Session.Models.Executions.TimeoutBudgetKind.Declared = 0 -> Xping.Session.Models.Executions.TimeoutBudgetKind
+Xping.Session.Models.Executions.TimeoutBudgetKind.Infinite = 1 -> Xping.Session.Models.Executions.TimeoutBudgetKind
+Xping.Session.Models.Runs.CiProvider
+Xping.Session.Models.Runs.CiProvider.AzureDevOps = 2 -> Xping.Session.Models.Runs.CiProvider
+Xping.Session.Models.Runs.CiProvider.GitHub = 0 -> Xping.Session.Models.Runs.CiProvider
+Xping.Session.Models.Runs.CiProvider.GitLab = 1 -> Xping.Session.Models.Runs.CiProvider
+Xping.Session.Models.Runs.PullRequestInfo
+Xping.Session.Models.Runs.PullRequestInfo.<Clone>$() -> Xping.Session.Models.Runs.PullRequestInfo!
+Xping.Session.Models.Runs.PullRequestInfo.BaseBranch.get -> string?
+Xping.Session.Models.Runs.PullRequestInfo.BaseBranch.init -> void
+Xping.Session.Models.Runs.PullRequestInfo.Equals(Xping.Session.Models.Runs.PullRequestInfo? other) -> bool
+Xping.Session.Models.Runs.PullRequestInfo.HeadBranch.get -> string?
+Xping.Session.Models.Runs.PullRequestInfo.HeadBranch.init -> void
+Xping.Session.Models.Runs.PullRequestInfo.Number.get -> int
+Xping.Session.Models.Runs.PullRequestInfo.Number.init -> void
+Xping.Session.Models.Runs.PullRequestInfo.PullRequestInfo() -> void
+Xping.Session.Models.Runs.RunCapture
+Xping.Session.Models.Runs.RunContext
+Xping.Session.Models.Runs.RunContext.<Clone>$() -> Xping.Session.Models.Runs.RunContext!
+Xping.Session.Models.Runs.RunContext.Branch.get -> string?
+Xping.Session.Models.Runs.RunContext.Branch.init -> void
+Xping.Session.Models.Runs.RunContext.CommitSha.get -> string?
+Xping.Session.Models.Runs.RunContext.CommitSha.init -> void
+Xping.Session.Models.Runs.RunContext.Equals(Xping.Session.Models.Runs.RunContext? other) -> bool
+Xping.Session.Models.Runs.RunContext.Provider.get -> Xping.Session.Models.Runs.CiProvider
+Xping.Session.Models.Runs.RunContext.Provider.init -> void
+Xping.Session.Models.Runs.RunContext.PullRequest.get -> Xping.Session.Models.Runs.PullRequestInfo?
+Xping.Session.Models.Runs.RunContext.PullRequest.init -> void
+Xping.Session.Models.Runs.RunContext.Repository.get -> string?
+Xping.Session.Models.Runs.RunContext.Repository.init -> void
+Xping.Session.Models.Runs.RunContext.RunAttempt.get -> int?
+Xping.Session.Models.Runs.RunContext.RunAttempt.init -> void
+Xping.Session.Models.Runs.RunContext.RunContext() -> void
+Xping.Session.Models.Runs.RunContext.RunId.get -> string?
+Xping.Session.Models.Runs.RunContext.RunId.init -> void
+Xping.Session.Models.SessionProducer
+Xping.Session.Models.SessionProducer.<Clone>$() -> Xping.Session.Models.SessionProducer!
+Xping.Session.Models.SessionProducer.Deconstruct(out string! Name, out string! Version) -> void
+Xping.Session.Models.SessionProducer.Equals(Xping.Session.Models.SessionProducer? other) -> bool
+Xping.Session.Models.SessionProducer.Name.get -> string!
+Xping.Session.Models.SessionProducer.Name.init -> void
+Xping.Session.Models.SessionProducer.SessionProducer(string! Name, string! Version) -> void
+Xping.Session.Models.SessionProducer.Version.get -> string!
+Xping.Session.Models.SessionProducer.Version.init -> void
+Xping.Session.Models.TestSession
+Xping.Session.Models.TestSession.<Clone>$() -> Xping.Session.Models.TestSession!
+Xping.Session.Models.TestSession.EndedAt.get -> System.DateTime?
+Xping.Session.Models.TestSession.EndedAt.init -> void
+Xping.Session.Models.TestSession.Environment.get -> Xping.Session.Models.Environments.SessionEnvironment?
+Xping.Session.Models.TestSession.Environment.init -> void
+Xping.Session.Models.TestSession.Equals(Xping.Session.Models.TestSession? other) -> bool
+Xping.Session.Models.TestSession.Executions.get -> System.Collections.Generic.IReadOnlyList<Xping.Session.Models.Executions.TestExecution!>!
+Xping.Session.Models.TestSession.Executions.init -> void
+Xping.Session.Models.TestSession.Producer.get -> Xping.Session.Models.SessionProducer!
+Xping.Session.Models.TestSession.Producer.init -> void
+Xping.Session.Models.TestSession.Run.get -> Xping.Session.Models.Runs.RunContext?
+Xping.Session.Models.TestSession.Run.init -> void
+Xping.Session.Models.TestSession.SchemaVersion.get -> string!
+Xping.Session.Models.TestSession.SessionId.get -> System.Guid
+Xping.Session.Models.TestSession.SessionId.init -> void
+Xping.Session.Models.TestSession.StartedAt.get -> System.DateTime?
+Xping.Session.Models.TestSession.StartedAt.init -> void
+Xping.Session.Models.TestSession.State.get -> Xping.Session.Models.TestSessionState
+Xping.Session.Models.TestSession.State.init -> void
+Xping.Session.Models.TestSession.TestSession() -> void
+Xping.Session.Models.TestSessionState
+Xping.Session.Models.TestSessionState.Complete = 0 -> Xping.Session.Models.TestSessionState
+Xping.Session.Models.TestSessionState.Partial = 1 -> Xping.Session.Models.TestSessionState
+Xping.Session.Serialization.SessionDocument
+Xping.Session.Serialization.SessionReadResult
+Xping.Session.Serialization.SessionReadResult.<Clone>$() -> Xping.Session.Serialization.SessionReadResult!
+Xping.Session.Serialization.SessionReadResult.Deconstruct(out Xping.Session.Models.TestSession! Session, out System.Collections.Generic.IReadOnlyList<Xping.Session.Serialization.SkippedExecution!>! Skipped, out string! Version) -> void
+Xping.Session.Serialization.SessionReadResult.Equals(Xping.Session.Serialization.SessionReadResult? other) -> bool
+Xping.Session.Serialization.SessionReadResult.IsLossless.get -> bool
+Xping.Session.Serialization.SessionReadResult.Session.get -> Xping.Session.Models.TestSession!
+Xping.Session.Serialization.SessionReadResult.Session.init -> void
+Xping.Session.Serialization.SessionReadResult.SessionReadResult(Xping.Session.Models.TestSession! Session, System.Collections.Generic.IReadOnlyList<Xping.Session.Serialization.SkippedExecution!>! Skipped, string! Version) -> void
+Xping.Session.Serialization.SessionReadResult.Skipped.get -> System.Collections.Generic.IReadOnlyList<Xping.Session.Serialization.SkippedExecution!>!
+Xping.Session.Serialization.SessionReadResult.Skipped.init -> void
+Xping.Session.Serialization.SessionReadResult.Version.get -> string!
+Xping.Session.Serialization.SessionReadResult.Version.init -> void
+Xping.Session.Serialization.SkippedExecution
+Xping.Session.Serialization.SkippedExecution.<Clone>$() -> Xping.Session.Serialization.SkippedExecution!
+Xping.Session.Serialization.SkippedExecution.Deconstruct(out int Index, out string! Reason) -> void
+Xping.Session.Serialization.SkippedExecution.Equals(Xping.Session.Serialization.SkippedExecution? other) -> bool
+Xping.Session.Serialization.SkippedExecution.Index.get -> int
+Xping.Session.Serialization.SkippedExecution.Index.init -> void
+Xping.Session.Serialization.SkippedExecution.Reason.get -> string!
+Xping.Session.Serialization.SkippedExecution.Reason.init -> void
+Xping.Session.Serialization.SkippedExecution.SkippedExecution(int Index, string! Reason) -> void
+Xping.Session.Serialization.UnsupportedSchemaVersionException
+Xping.Session.Serialization.UnsupportedSchemaVersionException.UnsupportedSchemaVersionException() -> void
+Xping.Session.Serialization.UnsupportedSchemaVersionException.UnsupportedSchemaVersionException(string! message, System.Exception! innerException) -> void
+Xping.Session.Serialization.UnsupportedSchemaVersionException.UnsupportedSchemaVersionException(string! version) -> void
+Xping.Session.Serialization.UnsupportedSchemaVersionException.Version.get -> string?
+Xping.Session.Serialization.XpingSerializerOptions
+Xping.Session.SessionSchema
+Xping.Session.Signatures.FailureSignatureBuilder
+Xping.Session.Store.LocalSessionStore
+Xping.Session.Store.LocalSessionStore.IsAvailable.get -> bool
+Xping.Session.Store.LocalSessionStore.SessionsPath.get -> string?
+Xping.Session.Store.LocalSessionStore.StorePath.get -> string?
+Xping.Session.Store.LocalSessionStore.Write(Xping.Session.Models.TestSession! session) -> bool

@@ -31,6 +31,9 @@ public sealed class SourceLocationLookupTests
 
     private const BindingFlags Probes = BindingFlags.NonPublic | BindingFlags.Static;
 
+    // What the SDK passes: the root found from the test binary's folder (Spec 061 §2).
+    private static readonly string? Root = RepositoryRoot.Find(AppContext.BaseDirectory);
+
     // ---------------------------------------------------------------------------
     // Of
     // ---------------------------------------------------------------------------
@@ -38,7 +41,7 @@ public sealed class SourceLocationLookupTests
     [Fact]
     public void ANullMethodResolvesToNothingRatherThanThrowing()
     {
-        (string? file, int? line) = SourceLocationLookup.Of(null);
+        (string? file, int? line) = SourceLocationLookup.Of(null, Root);
 
         Assert.Null(file);
         Assert.Null(line);
@@ -94,7 +97,7 @@ public sealed class SourceLocationLookupTests
     {
         MethodInfo method = typeof(Nested).GetMethod(nameof(Nested.Probe))!;
 
-        (string? file, int? line) = SourceLocationLookup.Of(method);
+        (string? file, int? line) = SourceLocationLookup.Of(method, Root);
 
         Assert.NotNull(file);
         Assert.EndsWith(ThisFile, file, StringComparison.Ordinal);
@@ -112,7 +115,7 @@ public sealed class SourceLocationLookupTests
         ILGenerator il = dynamic.GetILGenerator();
         il.Emit(System.Reflection.Emit.OpCodes.Ret);
 
-        (string? file, int? line) = SourceLocationLookup.Of(dynamic);
+        (string? file, int? line) = SourceLocationLookup.Of(dynamic, Root);
 
         Assert.Null(file);
         Assert.Null(line);
@@ -142,7 +145,7 @@ public sealed class SourceLocationLookupTests
         Assert.NotEqual(string.Empty, dynamic.Module.Assembly.Location);
         Assert.Throws<InvalidOperationException>(() => dynamic.MetadataToken);
 
-        (string? file, int? line) = SourceLocationLookup.Of(dynamic);
+        (string? file, int? line) = SourceLocationLookup.Of(dynamic, Root);
 
         Assert.Null(file);
         Assert.Null(line);
@@ -169,10 +172,10 @@ public sealed class SourceLocationLookupTests
             typeof(SourceLocationLookupTests).GetMethod(nameof(GenericProbe), Probes)!
         ];
 
-        (string?, int?)[] expected = methods.Select(SourceLocationLookup.Of).ToArray();
+        (string?, int?)[] expected = methods.Select(m => SourceLocationLookup.Of(m, Root)).ToArray();
 
         var actual = new (string?, int?)[methods.Length * 32];
-        Parallel.For(0, actual.Length, i => actual[i] = SourceLocationLookup.Of(methods[i % methods.Length]));
+        Parallel.For(0, actual.Length, i => actual[i] = SourceLocationLookup.Of(methods[i % methods.Length], Root));
 
         for (int i = 0; i < actual.Length; i++)
             Assert.Equal(expected[i % methods.Length], actual[i]);
@@ -195,7 +198,7 @@ public sealed class SourceLocationLookupTests
     [Fact]
     public void AMethodInAnAssemblyWithNoSymbolsResolvesToNothing()
     {
-        (string? file, int? line) = SourceLocationLookup.Of(typeof(object).GetMethod(nameof(ToString)));
+        (string? file, int? line) = SourceLocationLookup.Of(typeof(object).GetMethod(nameof(ToString)), Root);
 
         Assert.Null(file);
         Assert.Null(line);
@@ -209,7 +212,7 @@ public sealed class SourceLocationLookupTests
     public void AMethodWithNoBodyResolvesToNothing()
     {
         (string? file, int? line) = SourceLocationLookup.Of(
-            typeof(Bodyless).GetMethod(nameof(Bodyless.Declared)));
+            typeof(Bodyless).GetMethod(nameof(Bodyless.Declared)), Root);
 
         Assert.Null(file);
         Assert.Null(line);
@@ -235,117 +238,92 @@ public sealed class SourceLocationLookupTests
     }
 
     // ---------------------------------------------------------------------------
-    // Relativize
+    // The root (Spec 061 §3)
     // ---------------------------------------------------------------------------
 
     /// <summary>
-    /// The deterministic root is the one case that survives the assembly being built somewhere other
-    /// than where it runs, since every other route probes the filesystem.
+    /// The root is the caller's, applied on every call: the cache holds the PDB's own path, so a
+    /// first caller's root can't stick to the method.
     /// </summary>
     [Fact]
-    public void ADeterministicBuildPathIsStrippedToItsRepositoryRelativePart()
+    public void TheRootIsAppliedPerCallNotCached()
     {
-        Assert.Equal(
-            "tests/Cart/CartTests.cs",
-            SourceLocationLookup.Relativize("/_/tests/Cart/CartTests.cs", repositoryRoot: null));
-    }
+        (string? file, int? line) = Of(nameof(RootProbe));
+        Assert.NotNull(file);
 
-    [Fact]
-    public void APathUnderTheRepositoryRootIsMadeRelativeToIt()
-    {
-        Assert.Equal(
-            "tests/Cart/CartTests.cs",
-            SourceLocationLookup.Relativize("/build/shop/tests/Cart/CartTests.cs", "/build/shop"));
-    }
-
-    [Fact]
-    public void AWindowsPathIsMadeRelativeAndNormalized()
-    {
-        Assert.Equal(
-            "tests/Cart/CartTests.cs",
-            SourceLocationLookup.Relativize(@"C:\build\shop\tests\Cart\CartTests.cs", @"C:\build\shop"));
+        Assert.Equal((null, null), Of(nameof(RootProbe), Path.Combine(Path.GetTempPath(), "another-repository")));
+        Assert.Equal((file, line), Of(nameof(RootProbe)));
     }
 
     /// <summary>
-    /// A path built on another machine has no root to hang off. It is reported verbatim rather than
-    /// dropped: an absolute path a reader has to translate still beats no location at all.
+    /// A deterministic build's path survives the assembly being built somewhere other than where it
+    /// runs: what follows <c>/_/</c> is already repository-relative.
     /// </summary>
     [Fact]
-    public void APathOutsideAnyKnownRootIsKeptVerbatim()
+    public void TheDeterministicRootIsStripped()
     {
-        Assert.Equal(
-            "/elsewhere/agent/work/CartTests.cs",
-            SourceLocationLookup.Relativize("/elsewhere/agent/work/CartTests.cs", "/build/shop"));
-    }
-
-    [Fact]
-    public void AnEmptyPathIsReturnedUnchanged()
-    {
-        Assert.Equal(string.Empty, SourceLocationLookup.Relativize(string.Empty, repositoryRoot: null));
+        Assert.Equal("tests/Cart/CartTests.cs", SourceLocationLookup.ToSourceFile("/_/tests/Cart/CartTests.cs", repositoryRoot: null));
+        Assert.Equal("tests/Cart/CartTests.cs", SourceLocationLookup.ToSourceFile("/_/tests/Cart/CartTests.cs", "/build/shop"));
+        Assert.Null(SourceLocationLookup.ToSourceFile("/_/../outside/CartTests.cs", repositoryRoot: null));
+        Assert.Null(SourceLocationLookup.ToSourceFile("/_/", repositoryRoot: null));
     }
 
     /// <summary>
-    /// No deterministic root, no tree on this machine, and no root supplied: there is nothing to
-    /// shorten against, and the absolute path is kept rather than dropped.
+    /// SourceLink's extra roots (a submodule, say) are relative to a folder whose place in the
+    /// repository the PDB doesn't record.
     /// </summary>
-    [Fact]
-    public void APathWithNoRootAnywhereIsKeptVerbatim()
+    [Theory]
+    [InlineData("/_1/src/Lib.cs")]
+    [InlineData("/_12/src/Lib.cs")]
+    public void AnotherDeterministicRootGivesNoSource(string path)
     {
-        const string path = "/elsewhere/agent/work/CartTests.cs";
-
-        Assert.Equal(path, SourceLocationLookup.Relativize(path, repositoryRoot: null));
+        Assert.Null(SourceLocationLookup.ToSourceFile(path, "/build/shop"));
     }
 
     /// <summary>
-    /// A malformed path is carried through rather than throwing.
+    /// The importers' rule (Spec 020 §5.4): a path not under the root is dropped, not kept absolute.
     /// </summary>
-    /// <remarks>
-    /// On .NET, <see cref="Path.GetDirectoryName(string)"/> accepts this and returns a directory, so
-    /// what is covered here is the ordinary route with odd input. The <c>ArgumentException</c> guard
-    /// in the resolver is for the .NET Framework side of the netstandard2.0 target, where the same
-    /// call rejects invalid path characters — unreachable from this test project, and kept because
-    /// the assembly is built to run there too.
-    /// </remarks>
-    [Fact]
-    public void AMalformedPathIsKeptRatherThanThrowing()
+    [Theory]
+    [InlineData("/elsewhere/agent/work/CartTests.cs", "/build/shop")]
+    [InlineData("/build/shop-legacy/tests/CartTests.cs", "/build/shop")]
+    [InlineData("/build/shop/tests/CartTests.cs", null)]
+    [InlineData("tests/CartTests.cs", "/build/shop")]
+    [InlineData("", "/build/shop")]
+    public void APdbPathOutsideTheRootGivesNoSource(string path, string? root)
     {
-        const string path = "\u0000invalid/CartTests.cs";
+        Assert.Null(SourceLocationLookup.ToSourceFile(path, root));
+    }
 
-        Assert.Equal(path, SourceLocationLookup.Relativize(path, repositoryRoot: null));
+    [Theory]
+    [InlineData("/build/shop/tests/Cart/CartTests.cs", "/build/shop")]
+    [InlineData(@"C:\build\shop\tests\Cart\CartTests.cs", @"C:\build\shop")]
+    public void APathUnderTheRootIsMadeRelativeWithForwardSlashes(string path, string root)
+    {
+        Assert.Equal("tests/Cart/CartTests.cs", SourceLocationLookup.ToSourceFile(path, root));
     }
 
     /// <summary>
-    /// A solution below the repository root no longer takes the root (Spec 022 §6): the path is
-    /// repository-relative, as JUnit and TRX imports give it.
+    /// A submodule has its own <c>.git</c>. The file is relative to the root the caller gives, not
+    /// to the submodule the file sits in.
     /// </summary>
     [Fact]
-    public void SourceFilesAreRelativeToTheGitRootUnderANestedSolution()
+    public void ASubmoduleFileIsRelativeToTheGivenRoot()
     {
-        string repo = Directory.CreateTempSubdirectory("xping-relativize-").FullName;
+        string repo = Directory.CreateTempSubdirectory("xping-submodule-").FullName;
         try
         {
             Directory.CreateDirectory(Path.Combine(repo, ".git"));
-            string project = Directory.CreateDirectory(Path.Combine(repo, "src", "Shop")).FullName;
-            File.WriteAllText(Path.Combine(repo, "src", "Shop.sln"), string.Empty);
-            string file = Path.Combine(project, "CartTests.cs");
+            string submodule = Directory.CreateDirectory(Path.Combine(repo, "lib", "sub")).FullName;
+            File.WriteAllText(Path.Combine(submodule, ".git"), "gitdir: ../../.git/modules/sub");
+            string file = Path.Combine(Directory.CreateDirectory(Path.Combine(submodule, "src")).FullName, "Lib.cs");
             File.WriteAllText(file, string.Empty);
 
-            Assert.Equal("src/Shop/CartTests.cs", SourceLocationLookup.Relativize(file, repositoryRoot: null));
+            Assert.Equal("lib/sub/src/Lib.cs", SourceLocationLookup.ToSourceFile(file, repo));
         }
         finally
         {
             Directory.Delete(repo, recursive: true);
         }
-    }
-
-    [Fact]
-    public void APathThatMerelySharesAPrefixWithTheRootIsNotTruncated()
-    {
-        // "/build/shop-legacy" is not inside "/build/shop", and a naive prefix test would report it
-        // as "-legacy/tests/CartTests.cs".
-        Assert.Equal(
-            "/build/shop-legacy/tests/CartTests.cs",
-            SourceLocationLookup.Relativize("/build/shop-legacy/tests/CartTests.cs", "/build/shop"));
     }
 
     // ---------------------------------------------------------------------------
@@ -374,6 +352,12 @@ public sealed class SourceLocationLookupTests
     }
 
     private static int GenericProbe<T>()
+    {
+        return Line();
+    }
+
+    // Its own method, so no other test has resolved it first.
+    private static int RootProbe()
     {
         return Line();
     }
@@ -420,6 +404,8 @@ public sealed class SourceLocationLookupTests
         Assert.InRange(actual.Value, firstStatement - 1, firstStatement);
     }
 
-    private static (string? File, int? Line) Of(string name) =>
-        SourceLocationLookup.Of(typeof(SourceLocationLookupTests).GetMethod(name, Probes)!);
+    private static (string? File, int? Line) Of(string name, string? root = null) =>
+        SourceLocationLookup.Of(Probe(name), root ?? Root);
+
+    private static MethodInfo Probe(string name) => typeof(SourceLocationLookupTests).GetMethod(name, Probes)!;
 }

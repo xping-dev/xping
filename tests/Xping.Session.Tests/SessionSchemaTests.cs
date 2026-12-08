@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
+using Xping.Session.Models;
 using Xping.Session.Serialization;
+using Xping.Session.Store;
 using Xping.Testing;
 
 namespace Xping.Session.Tests;
@@ -85,6 +89,34 @@ public sealed class SessionSchemaTests
         EvaluationResults results = Validate(JsonNode.Parse(SessionDocument.Write(read.Session)));
 
         Assert.True(results.IsValid, Describe(results));
+    }
+
+    /// <summary>
+    /// The SDK's write path (Spec 061 §8): every property of <c>full.json</c>, through the public store,
+    /// gunzipped from disk.
+    /// </summary>
+    [Fact]
+    public void AStoredSessionMatchesTheSchema()
+    {
+        string root = Directory.CreateTempSubdirectory("xping-stored-schema-").FullName;
+        try
+        {
+            TestSession session = SessionDocument.Read(SessionSamples.Read("full.json")).Session;
+            LocalSessionStore store = LocalSessionStore.Open(storePath: root);
+
+            Assert.True(store.Write(session));
+
+            string file = Assert.Single(Directory.GetFiles(store.SessionsPath!));
+            using var gzip = new GZipStream(File.OpenRead(file), CompressionMode.Decompress);
+            using var reader = new StreamReader(gzip, Encoding.UTF8);
+            EvaluationResults results = Validate(JsonNode.Parse(reader.ReadToEnd()));
+
+            Assert.True(results.IsValid, Describe(results));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public sealed class GitHubContextReaderTests : IDisposable
     public void TheRunIdAndAttemptAreRunCaptures(string fixture)
     {
         FakeEnvironment env = FakeEnvironment.Fixture("github", fixture);
-        RunContext captured = RunCapture.Capture(CiProvider.GitHub, env.GetVariable)!;
+        RunContext captured = RunCapture.Capture(EnvironmentCapture.DetectProvider(env.GetVariable), env.GetVariable)!;
 
         RunContext run = ProviderStamping.Run(_adapter.ReadContext(env).Context);
 

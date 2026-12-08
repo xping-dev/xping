@@ -8,7 +8,7 @@ namespace Xping.Session.Serialization;
 /// This interface provides a centralized way to serialize test execution data to JSON format
 /// and deserialize it back to strongly typed objects.
 /// </summary>
-public interface IXpingSerializer
+internal interface IXpingSerializer
 {
     /// <summary>
     /// Serializes an object to a JSON string.

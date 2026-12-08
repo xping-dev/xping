@@ -25,8 +25,12 @@ namespace Xping.Session.Store.Internals;
 /// partial JSON Lines file parses cleanly and silently under-reports its executions. A reader that
 /// counts executions cannot tolerate the second failure mode.
 /// </para>
+/// <para>
+/// <see cref="LocalSessionStore"/> wraps it with the default options; tests that set retention
+/// options construct it directly.
+/// </para>
 /// </remarks>
-internal sealed class JsonSessionStore : ILocalSessionStore
+internal sealed class JsonSessionStore
 {
     private readonly LocalStoreOptions _options;
     private readonly ILogger _logger;
@@ -40,18 +44,40 @@ internal sealed class JsonSessionStore : ILocalSessionStore
     /// <param name="storePath">
     /// The store root, when configured explicitly. An absolute path is used as it is; a relative
     /// one is read from the repository root or project folder found from
-    /// <paramref name="startDirectory"/>. The directory is created on first write like any
-    /// resolved root.
+    /// <paramref name="startDirectory"/>. Trimmed; blank is none. The directory is created on first
+    /// write like any resolved root.
     /// </param>
     public JsonSessionStore(
         LocalStoreOptions options, ILogger logger, string? startDirectory = null, string? storePath = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _storePath = new Lazy<string?>(() =>
-            string.IsNullOrWhiteSpace(storePath)
-                ? LocalStorePathResolver.Resolve(startDirectory)
-                : LocalStorePathResolver.ResolveExplicit(storePath!, startDirectory));
+        string? explicitPath = string.IsNullOrWhiteSpace(storePath) ? null : storePath!.Trim();
+        _storePath = new Lazy<string?>(() => ResolveStorePath(startDirectory, explicitPath));
+    }
+
+    // A path that can't be resolved (invalid characters, too long, access denied) is no store, never
+    // an exception: Lazy would cache one and rethrow it from every member (Spec 061 §3). A named
+    // store that can't be written is no store either; it is never replaced by another location.
+    private string? ResolveStorePath(string? startDirectory, string? explicitPath)
+    {
+        try
+        {
+            if (explicitPath is null)
+                return LocalStorePathResolver.Resolve(startDirectory);
+
+            string path = LocalStorePathResolver.ResolveExplicit(explicitPath, startDirectory);
+            if (LocalStorePathResolver.IsWritable(path))
+                return path;
+
+            _logger.LogDebug("Local session store '{Path}' is not writable.", path);
+            return null;
+        }
+        catch (Exception ex) when (StoreRetention.IsStorageFailure(ex))
+        {
+            _logger.LogDebug("Local session store unavailable: {Message}", ex.Message);
+            return null;
+        }
     }
 
     public bool IsAvailable => _storePath.Value != null;
