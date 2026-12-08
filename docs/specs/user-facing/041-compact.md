@@ -70,7 +70,7 @@ The job checks out the default branch, so `HEAD` is its tip. A shallow checkout 
 
 ### 4.4 Open
 
-1. `HistoryStores.OpenForWrite(context, secrets, config, repoRoot)` (Spec 026 §7). No history remote → XPD056 with the reason, exit 2. Any other refusal here is a bug (exit 70), as Spec 040 §4.6.
+1. `HistoryStores.OpenForWrite(provider, historyRef, repoRoot)` (Spec 026 §7). No history remote → XPD056 with the reason, exit 2. Any other refusal here is a bug (exit 70), as Spec 040 §4.6.
 2. `OpenAsync` → the **snapshot**. `null` (no ref) → stdout ``No history on `<ref>` yet; nothing to compact.``, exit 0. Nothing else runs.
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`, as Spec 040 §4.6:
    - `NewerMajor` in either → XPD014 and XPD056 (``History on `<ref>` was written by a newer Xping; upgrade to compact.``), exit 2.
