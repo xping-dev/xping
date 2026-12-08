@@ -26,7 +26,7 @@ namespace Xping.Session.Diagnostics;
 /// vendored copy, a release archive — still resolves rather than falling through to a fallback.
 /// </para>
 /// </remarks>
-internal static class RepositoryRoot
+public static class RepositoryRoot
 {
     // Bounds the upward walk. A repository nested deeper than this is pathological, and an unbounded
     // walk on a detached or virtualised path would climb to the filesystem root.
@@ -62,7 +62,7 @@ internal static class RepositoryRoot
     /// <param name="startDirectory">The directory to walk up from.</param>
     /// <param name="isMatch">Tests one directory; it may enumerate it.</param>
     /// <returns>The absolute path of the match, or <see langword="null"/>.</returns>
-    public static string? FindNearest(string? startDirectory, Func<DirectoryInfo, bool> isMatch)
+    internal static string? FindNearest(string? startDirectory, Func<DirectoryInfo, bool> isMatch)
     {
         if (string.IsNullOrEmpty(startDirectory))
             return null;

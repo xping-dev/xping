@@ -38,7 +38,7 @@ public static class RunCapture
     /// <summary>The variable holding a provider's run id.</summary>
     /// <param name="provider">The provider.</param>
     /// <returns><c>GITHUB_RUN_ID</c>, <c>CI_PIPELINE_ID</c> or <c>BUILD_BUILDID</c>.</returns>
-    public static string RunIdVariable(CiProvider provider) => provider switch
+    internal static string RunIdVariable(CiProvider provider) => provider switch
     {
         CiProvider.GitHub => "GITHUB_RUN_ID",
         CiProvider.GitLab => "CI_PIPELINE_ID",

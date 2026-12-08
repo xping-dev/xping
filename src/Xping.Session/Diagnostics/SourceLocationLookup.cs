@@ -10,6 +10,7 @@ using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using Xping.Session.Identity;
 
 namespace Xping.Session.Diagnostics;
 
@@ -39,20 +40,27 @@ namespace Xping.Session.Diagnostics;
 /// one configuration and fail under the other.
 /// </para>
 /// <para>
+/// The path is a stored value (<c>identity.source.file</c>), so it follows the importers' rule,
+/// <see cref="SourcePaths.RepoRelative"/>, against a root the caller passes (Spec 061 §3): the SDK
+/// passes <see cref="RepositoryRoot.Find"/> of the test binary's folder. A path the rule can't place
+/// gives no location rather than an absolute path from another machine.
+/// </para>
+/// <para>
 /// Every failure is silent. A missing PDB, a <c>DebugType=none</c> build, a single-file host with no
 /// assembly location, a dynamic method with no token — each yields two nulls, and the report simply
 /// omits the location. Source location is a convenience laid over a test run and must never be able
 /// to disturb one.
 /// </para>
 /// </remarks>
-internal static class SourceLocationLookup
+public static class SourceLocationLookup
 {
     // The root a deterministic build rewrites source paths to when ContinuousIntegrationBuild is set
     // and no SourceRoot maps the path. What follows it is already repository-relative.
     private const string DeterministicRoot = "/_/";
 
-    // Per-method results. A [TestCase]/[Theory]/[DataRow] method arrives once per case, and the blob
-    // walk below should happen once per method rather than once per execution.
+    // Per-method PDB paths and lines, as the PDB spells them. A [TestCase]/[Theory]/[DataRow] method
+    // arrives once per case, and the blob walk below should happen once per method rather than once
+    // per execution. The root is applied per call, so one cache serves every caller's root.
     private static readonly ConcurrentDictionary<MethodInfo, (string?, int?)> _locations = new();
 
     // Per-assembly readers. Held for the process lifetime deliberately: the MetadataReader borrows
@@ -69,17 +77,72 @@ internal static class SourceLocationLookup
     /// Returns the source file and line the given method is declared at.
     /// </summary>
     /// <param name="method">The test method, or <see langword="null"/>.</param>
+    /// <param name="repositoryRoot">
+    /// The repository root the file is made relative to: <see cref="RepositoryRoot.Find"/> of the
+    /// test binary's folder.
+    /// </param>
     /// <returns>
-    /// The file path and line, or two nulls when no debug information could be read. The path is
-    /// relative to the repository root when one could be determined, and uses forward slashes so an
-    /// assembly built on Windows and one built on Linux read identically.
+    /// The repository-relative file, with <c>/</c> separators, and its line; or two nulls when no
+    /// debug information could be read or the file is not under <paramref name="repositoryRoot"/>.
     /// </returns>
-    public static (string? File, int? Line) Of(MethodInfo? method)
+    /// <remarks>
+    /// A deterministic build's path (<c>/_/…</c>) is already repository-relative and is kept without
+    /// the prefix, unless it has a <c>..</c> segment. A path under another deterministic root
+    /// (<c>/_1/</c>, <c>/_2/</c>…, a SourceLink root such as a submodule) gives no location: the PDB
+    /// doesn't say where that root sits in the repository. Any other path goes through
+    /// <see cref="SourcePaths.RepoRelative"/>.
+    /// </remarks>
+    public static (string? File, int? Line) Of(MethodInfo? method, string? repositoryRoot)
     {
         if (method == null)
             return (null, null);
 
-        return _locations.GetOrAdd(method, Resolve);
+        (string? path, int? line) = PdbLocationOf(method);
+        return ToSourceFile(path, repositoryRoot) is { } file ? (file, line) : (null, null);
+    }
+
+    /// <summary>The path and line as the PDB records them, before any root is applied.</summary>
+    /// <param name="method">The method.</param>
+    /// <returns>The PDB's path and line, or two nulls.</returns>
+    internal static (string? Path, int? Line) PdbLocationOf(MethodInfo method) => _locations.GetOrAdd(method, Resolve);
+
+    /// <summary>
+    /// Turns the path a PDB records into a stored <c>source.file</c>, or <see langword="null"/>.
+    /// </summary>
+    /// <param name="path">The path as the PDB spells it.</param>
+    /// <param name="repositoryRoot">The caller's repository root.</param>
+    /// <returns>The repository-relative path, or <see langword="null"/>.</returns>
+    internal static string? ToSourceFile(string? path, string? repositoryRoot)
+    {
+        if (string.IsNullOrEmpty(path))
+            return null;
+
+        string normalized = path!.Replace('\\', '/');
+
+        if (normalized.StartsWith(DeterministicRoot, StringComparison.Ordinal))
+        {
+            string relative = normalized.Substring(DeterministicRoot.Length);
+            return relative.Length == 0 || relative.Split('/').Contains("..") ? null : relative;
+        }
+
+        if (IsOtherDeterministicRoot(normalized))
+            return null;
+
+        return SourcePaths.RepoRelative(path, repositoryRoot);
+    }
+
+    // "/_1/", "/_2/"…: the extra roots SourceLink maps, whose place in the repository the PDB doesn't
+    // record.
+    private static bool IsOtherDeterministicRoot(string path)
+    {
+        if (!path.StartsWith("/_", StringComparison.Ordinal))
+            return false;
+
+        int i = 2;
+        while (i < path.Length && path[i] >= '0' && path[i] <= '9')
+            i++;
+
+        return i > 2 && i < path.Length && path[i] == '/';
     }
 
     private static (string?, int?) Resolve(MethodInfo method)
@@ -121,7 +184,7 @@ internal static class SourceLocationLookup
     }
 
     /// <summary>
-    /// Reads the first visible sequence point of a method, translated to a reportable path.
+    /// Reads the first visible sequence point of a method: the PDB's path and the line.
     /// </summary>
     private static (string?, int?) SequencePointOf(AssemblyDebugInfo debug, int metadataToken)
     {
@@ -157,64 +220,7 @@ internal static class SourceLocationLookup
         if (!found || document.IsNil)
             return (null, null);
 
-        string path = debug.Reader.GetString(debug.Reader.GetDocument(document).Name);
-
-        return (Relativize(path, debug.RepositoryRoot), line);
-    }
-
-    /// <summary>
-    /// Turns the absolute path a PDB records into one that reads the same on any machine.
-    /// </summary>
-    /// <param name="path">The path as the PDB spells it.</param>
-    /// <param name="repositoryRoot">The repository root, when one was found.</param>
-    /// <returns>A repository-relative path where possible, otherwise the input.</returns>
-    /// <remarks>
-    /// A PDB records the path of the machine that compiled the assembly. Printing
-    /// <c>/home/runner/work/shop/shop/tests/CartTests.cs</c> in a report read on a laptop is noise,
-    /// and uploading it discloses the build agent's layout for nothing. The deterministic root is
-    /// checked first because it is the one case that survives the assembly being built somewhere
-    /// other than where it runs — nothing else can, since the other routes probe the filesystem.
-    /// </remarks>
-    public static string Relativize(string path, string? repositoryRoot)
-    {
-        if (string.IsNullOrEmpty(path))
-            return path;
-
-        string normalized = path.Replace('\\', '/');
-
-        if (normalized.StartsWith(DeterministicRoot, StringComparison.Ordinal))
-            return normalized.Substring(DeterministicRoot.Length);
-
-        // The root of the tree the source file itself lives in, which is the right answer whenever
-        // the assembly was built on the machine now reading it.
-        string? root = RepositoryRoot.Find(DirectoryOf(path)) ?? repositoryRoot;
-        if (root == null)
-            return normalized;
-
-        string prefix = root.Replace('\\', '/').TrimEnd('/') + "/";
-
-        // Ordinal rather than a culture-aware or case-insensitive compare: a path that differs only
-        // by case is a different path on the platforms most likely to be running this in CI, and
-        // guessing wrong produces a path relative to the wrong root rather than no path at all.
-        return normalized.StartsWith(prefix, StringComparison.Ordinal)
-            ? normalized.Substring(prefix.Length)
-            : normalized;
-    }
-
-    private static string? DirectoryOf(string path)
-    {
-        try
-        {
-            return Path.GetDirectoryName(path);
-        }
-        catch (ArgumentException)
-        {
-            // A path spelled for another platform can carry characters this one rejects. Reachable
-            // only on .NET Framework, which this netstandard2.0 assembly still targets: .NET Core
-            // stopped validating path characters here, so the same call returns a value there and
-            // no test in this repository can enter this branch.
-            return null;
-        }
+        return (debug.Reader.GetString(debug.Reader.GetDocument(document).Name), line);
     }
 
     private static AssemblyDebugInfo? DebugInfoOf(Assembly assembly) =>
@@ -246,11 +252,7 @@ internal static class SourceLocationLookup
                 return null;
             }
 
-            return new AssemblyDebugInfo(
-                peReader,
-                provider,
-                provider.GetMetadataReader(),
-                RepositoryRoot.Find(Path.GetDirectoryName(location)));
+            return new AssemblyDebugInfo(peReader, provider, provider.GetMetadataReader());
         }
         catch (Exception ex) when (
             ex is IOException
@@ -264,12 +266,8 @@ internal static class SourceLocationLookup
     }
 
     /// <summary>
-    /// A test assembly's debug metadata, plus the repository it was found in.
+    /// A test assembly's debug metadata.
     /// </summary>
-    /// <remarks>
-    /// The root is resolved once here rather than per method: it is a filesystem walk, and every
-    /// method in an assembly resolves to the same answer.
-    /// </remarks>
     private sealed class AssemblyDebugInfo
     {
         // Neither is read after construction. They are held so that the memory the MetadataReader
@@ -279,22 +277,14 @@ internal static class SourceLocationLookup
         private readonly PEReader _peReader;
         private readonly MetadataReaderProvider _provider;
 
-        public AssemblyDebugInfo(
-            PEReader peReader,
-            MetadataReaderProvider provider,
-            MetadataReader reader,
-            string? repositoryRoot)
+        public AssemblyDebugInfo(PEReader peReader, MetadataReaderProvider provider, MetadataReader reader)
         {
             _peReader = peReader;
             _provider = provider;
             Reader = reader;
-            RepositoryRoot = repositoryRoot;
         }
 
         /// <summary>Gets the reader over the assembly's Portable PDB.</summary>
         public MetadataReader Reader { get; }
-
-        /// <summary>Gets the repository root the assembly was built in, when known.</summary>
-        public string? RepositoryRoot { get; }
     }
 }
