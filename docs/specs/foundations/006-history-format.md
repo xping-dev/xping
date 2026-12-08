@@ -44,6 +44,7 @@ meta.json                                   written once, by the first append
 runs/<name>.json                            one immutable file per job (§5)
 stats/state.json                            compaction state (§6.1)
 stats/tests/<xx>.json                       stats shards, xx = 00…ff (§6.2)
+stats/folded/<name>.json                    empty fold markers, one per run file in state.folded (§6.4)
 changes/<xx>/<commitSha>.json               findings counts of one default-branch commit, xx = the SHA's first two characters, written by `record` (Spec 083 §5)
 badge/xping.svg                             the README badge, written by `record` and `compact` (Spec 087 §5)
 badge/xping.json                            the same badge in shields.io's endpoint format (Spec 087 §5.3)
@@ -243,6 +244,12 @@ A window sample is an array, so 1.5 M of them stay small:
 
 The fifth element is the **first failing attempt's** signature (Spec 001 §3.8 object), present when the outcome is `fail` or `flaky` and that attempt had one. `durationMs` is `null` for `fail` (§5.2 step 7). The `null` here is the one exception to "no `null`" (§2): it keeps the array positional.
 
+### 6.4 Fold markers
+
+`stats/folded/<name>.json`: an empty file for each `runs/<name>.json` listed in `state.folded`, written and deleted by the compaction that adds or removes the `folded` entry (§7.6 step 7). They let a reader name the pending runs from the tree listing alone, before it has read `state.json`, so `check` reads `state.json`, its shards and the pending runs in one batch (§9.1; FU-006-0001, Spec 010 §11.5: on GitLab each request costs ~0.8 s).
+
+The markers are a hint, never the truth: `state.folded` decides what is pending (§7.6 step 1). A marker without a `folded` entry costs the reader one more batch; a `folded` entry without a marker one wasted file read. Neither changes a result, so a forged marker can't hide a run. Their content is never read; `history verify` (Spec 084) replays them with the rest of `stats/`.
+
 ## 7. The fold
 
 Pure functions in `Xping.History/Fold`, no IO, no clock (the caller passes `now`). `compact`, the reader (§9) and `history verify` all use them.
@@ -298,12 +305,12 @@ Readers use the stored windows as they are; `state.window` says what the last co
 
 0. **Refuse** (exit 2, nothing written) when `meta.json`, `state.json` or any shard is invalid (§9.3), when shards exist without `state.json`, or when any file is of a newer major (§4). Folding over a damaged state would double-count runs or lose counters; the team repairs or resets the branch (Spec 084 names the file).
 1. **Pending** = run files under `runs/` not in `state.folded`, **except** runs with `startedAt` before `prunedBefore` (§10): those are deleted unfolded, never folded.
-2. **Eligible** = pending runs with `startedAt ≤ now − 24 h` (the **settle time**, fixed in code). It is measured from the **job** start (§5.1), so approval gates and queues before a job don't count. A job that doesn't finish within it is rare, so a run started before an eligible one has normally landed. Pending runs that aren't eligible stay pending; readers still see them (§9).
+2. **Eligible** = pending runs with `startedAt ≤ now − 6 h` (the **settle time**, fixed in code; `HistoryCompaction.SettleTime`). It is measured from the **job** start (§5.1), so approval gates and queues before a job don't count. Six hours is the longest a hosted job may run on GitHub and Azure DevOps, so a job that doesn't finish within it is rare, and a run started before an eligible one has normally landed. It was 24 h until FU-006-0001: with a daily compaction that left up to two days of pending runs for `check` to read, now about one (§12.1). Pending runs that aren't eligible stay pending; readers still see them (§9).
 3. Invalid run files (§9.3) are left as they are and reported; they are never folded or deleted. `history verify` reports them too.
 4. Cut windows if `options.Window` is smaller (§7.5).
 5. Take the aliases (§8.2), then walk eligible runs in run order. At each run, first apply the aliases first seen there, then fold each of its tests into the entry `(key, environment.key, target)`, with `t = run.startedAt`.
 6. Retention (§10). Then change files with `recordedAt` before `now − retainDays` are folded into `state.changeTotals` and deleted; invalid ones stay (Spec 083 §5.4).
-7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `changeTotals`, `folded`, `aliases`).
+7. Write every shard with a changed entry, including entries only cut by step 4, delete emptied ones, and write the new `state.json` (`compactedAt = now`, `window`, `retainDays`, `prunedBefore`, `prunedRuns`, `changeTotals`, `folded`, `aliases`). Write a fold marker (§6.4) for each run folded here and kept, and delete the marker of each run retention deleted; a run folded and pruned in the same compaction never gets one.
 
 Nothing eligible, nothing to prune and no change file to fold → an empty plan; `compact` makes no commit. `Plan` and `PlanAsync` take the change files (`PlanAsync` reads every one under `changes/` in its second batch) and `CompactionPlan` lists `FoldedChanges` (Spec 083 §5.4).
 
@@ -334,7 +341,7 @@ A run file's `aliases` lists `IdentityAliases.Of(identity)` for each fingerprint
 
 ### 9.1 The view
 
-`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `meta.json`, `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in two batches: `meta.json` and `state.json`, then every shard and pending run it needs in one `ReadManyAsync` call (§11), so a lazily fetched store makes two round trips, not one per file. The one exception: a pending alias's pairs are known only once its run is read, so when a pending alias into a requested key needs the shard of its `from` key and that shard wasn't requested, a third batch reads it. So `check` sees a run as soon as `record` pushed it. The view never throws for bad content: an unusable history is an empty view with its `XPD013` or `XPD014` (§9.3).
+`HistoryView.LoadAsync(IHistorySnapshot, HistoryReadOptions, CancellationToken)` reads `meta.json`, `state.json`, the shards it needs, and every **pending** run file (§7.6 step 1, so runs before `prunedBefore` are skipped; without the settle time), and folds the pending runs into the loaded entries in memory with the same code as §7.6 step 5 (aliases included). It reads in one batch: `meta.json`, `state.json`, every shard it needs and every run file without a fold marker (§6.4), in one `ReadManyAsync` call (§11), so a lazily fetched store makes one round trip, not one per file (FU-006-0001: it was two, `meta.json` and `state.json` first). `state.folded` then decides which of those runs are pending; a pending run the markers hid is read in a second batch, a folded one read by mistake is ignored. The other exception: a pending alias's pairs are known only once its run is read, so when a pending alias into a requested key needs the shard of its `from` key and that shard wasn't requested, one more batch reads it. So `check` sees a run as soon as `record` pushed it. The view never throws for bad content: an unusable history is an empty view with its `XPD013` or `XPD014` (§9.3).
 
 `HistoryReadOptions.Window`: required, from `history.window` like `HistoryOptions.Window`. When it is smaller than the stored windows, the reader cuts them first (§7.5), as the next compaction will; when larger, windows grow from pending runs only. So the view equals what compaction will write.
 
@@ -503,7 +510,8 @@ So `FU-006-0001` (target Spec 026 phase 3) now: measures the split between run f
 | Run file name | §5.4: flat, commit, run id, attempt, hash of environment key and job identity. Same job → same path, whoever records it. |
 | Compaction cursor | The `folded` list in `state.json` (§6.1), not a time or a commit. Readers need no git history to find pending runs. |
 | Order | By run start time, not record time (§7.1), so backfill and slow jobs land in place. |
-| Late runs | Folded with a defined rule (§7.3); a 24 h settle time from the job start keeps them rare. |
+| Late runs | Folded with a defined rule (§7.3); a 6 h settle time from the job start keeps them rare (24 h until FU-006-0001, §7.6). |
+| Finding pending runs before `state.json` | Fold markers (§6.4): an empty file per folded run, so `check` reads everything in one batch. A hint only; `state.folded` decides. Alternatives dropped: a pending index (one more file to read), moving folded runs to another folder (edits run paths, which Spec 084 relies on). |
 | First-attempt failures | No separate counter: Spec 025's flakiness measure is `(flakyRuns + finalFailures) / runs`, and the window holds the same outcomes. `TestBaseline.FirstAttemptFailures` is removed (Spec 004 §7.4). |
 | Order key | The job's start time, not the run's (§5.1), so job retries and gated jobs come after earlier attempts. |
 | Outcomes not counted | `skipped`, `notExecuted`, `inconclusive` aren't recorded; `timeout` is a failure (§5.2). |
@@ -582,7 +590,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 ## 16. Open questions and risks
 
 - **Size** (§12): measured. A repacked year adds 1 002 MB to a full clone, on the 1 GB budget (Spec 010 §11.5); accepted for v1. `check`'s history read takes 5.5–7.3 s at p95 on real providers, over its 3 s share, on latency rather than bytes. Shrinking run files and pending runs, and cutting round trips, is `FU-006-0001`.
-- **Settle time** of 24 h, measured from the job start, means compacted stats lag a day; readers fold pending runs, so `check` doesn't. A job running longer than 24 h folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
+- **Settle time** of 6 h, measured from the job start, means compacted stats lag up to a day with a daily compaction; readers fold pending runs, so `check` doesn't. A job running longer than 6 h (a self-hosted runner, a raised GitLab timeout), or a `record` job that starts more than 6 h after the job it records, folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 §9 backfills before the first `compact` where it can, and says so (XPD082) when it can't.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.
 - **Spec 087 (README badge)**: `badge/xping.svg` and `badge/xping.json` are listed in §3 as output, not history; §11 gains output paths (the `AppendRunsAsync` overload, output writes in a compaction, the exception to "never overwrites") and their contract tests (§14). This spec has no conflicts section; the line is here.

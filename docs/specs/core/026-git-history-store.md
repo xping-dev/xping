@@ -22,7 +22,7 @@ The git store is the default `IHistoryStore` (Spec 006 §11). It keeps history o
 
 Rules of thumb: **the store never touches the checkout** (no working tree, no refs, no config in the customer's repo); **every git call goes through `GitRunner`** (Spec 011 §9); **a token never appears in an argument, a URL or a message**; **only fast-forward pushes**, so the protections of Spec 010 hold for Xping too.
 
-Items marked *provisional* are Spec 010's to confirm on real providers (§11 there). The defaults below are what the code uses until phase 3 (§16) applies that record.
+Every provider-dependent choice below (read credential, credential form, batch fetch, git floor, `[skip ci]` and push options) was checked on GitHub.com, GitLab.com and Azure DevOps Services by Spec 010 (§11 there, 2026-12-04 to 2026-12-07) and applied in phase 3 (§16). Self-managed GitLab, GitHub Enterprise Server and Azure DevOps Server were not tested.
 
 ## 2. Conventions
 
@@ -72,8 +72,8 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 
 | Job | Credential | Source |
 |---|---|---|
-| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; the token then stays in `RedactOnly`), where the fork's job token may not read the target and anonymous works for a public one (a fork MR pipeline a member runs in the parent project has the parent's token and uses it, Spec 049 §6); Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
-| Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
+| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (Spec 010 §11.4 P1–P3: each reads the ref on its provider) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; the token then stays in `RedactOnly`), where the fork's job token may not read the target and anonymous works for a public one (a fork MR pipeline a member runs in the parent project has the parent's token and uses it, Spec 049 §6); Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
+| Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). What it holds is Spec 010 §11.2's choice: GitHub a GitHub App installation token the job mints; GitLab a project access token (Premium; Free has no protected writer); Azure DevOps an Entra token for a service principal, from `az account get-access-token` inside `AzureCLI@2`. |
 
 `ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`, except when the pipeline runs in the fork, where it stays in `RedactOnly` (§4.1): it reads, never pushes or comments.
 
@@ -86,7 +86,7 @@ A write job uses only the writer credential. If the writer can't read the ref, t
 - `Basic(user, secret)`: GitHub `x-access-token`; GitLab `gitlab-ci-token` for the job token, `oauth2` for an access token; Azure DevOps a PAT with an empty user.
 - `Bearer(secret)`: Azure DevOps when the value has JWT form (three base64url parts, the first starting `eyJ`): `SYSTEM_ACCESSTOKEN` (the form Azure Pipelines' own checkout sends) and an Entra token (Spec 010 candidate A2). A PAT has no JWT form, so it stays `Basic`.
 
-The user names are *provisional* (Spec 010 P3). A deploy key, if Spec 010 picks one for a provider, needs an SSH path: its variable goes into Spec 008 §7 and its transport into this spec (phase 3). Until then the store speaks HTTPS only.
+Spec 010 §11.4 (P3) confirmed each form: GitHub takes the job token and the app token as Basic `x-access-token` and refuses Bearer; GitLab takes the job token only as Basic `gitlab-ci-token` and a project access token as Basic `oauth2`; Azure DevOps takes `SYSTEM_ACCESSTOKEN` as Basic or Bearer and an Entra token as Bearer. No provider chose a deploy key (Spec 010 §11.2: G1, L1, A2 are all tokens over HTTPS), so there is no `XPING_HISTORY_SSH_KEY` and no SSH path: the store speaks HTTPS only.
 
 ### 4.3 Passing it to git
 
@@ -133,11 +133,11 @@ If stderr says the server ignored the filter (`filtering not recognized by serve
 ### 5.3 Reading files
 
 - `ReadManyAsync(paths)`: blob IDs from the map; those not fetched yet in this snapshot go to one batch fetch, then one `git cat-file --batch` reads them all. Missing paths are left out (Spec 006 §11).
-- Batch fetch (*provisional*, Spec 010 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs.
+- Batch fetch (confirmed on every provider, Spec 010 §11.4 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs. The noop negotiation matters: without it the client sends the tip as a "have" and the server leaves out every blob reachable from it.
 - `ReadAsync(path)` is `ReadManyAsync([path])`.
 - Size: `git cat-file --batch-check` gives each blob's size first; only blobs within 64 MiB go to `cat-file --batch`, in calls of at most 128 MiB of content each. One `ReadManyAsync` returns at most 512 MiB in total; more makes the history unavailable (XPD042). Real reads are far smaller (`check` ~22 MB, all shards and pending runs ~70 MB, Spec 006 §12). A larger blob is never read: it comes back as empty content, which `HistoryJson` rejects as invalid (XPD013, Spec 006 §9.3, naming the file). The store has no logger, so the size isn't logged. So the store never buffers more than the limit per file, though `GitRunner` drains output whole (Spec 011 §9).
 
-`HistoryView` reads in two or three batches (Spec 006 §9.1), so a `check` makes one tip fetch plus two or three blob fetches.
+`HistoryView` reads in one batch (Spec 006 §9.1; two before FU-006-0001's fold markers), so a `check` makes one tip fetch plus one blob fetch: two requests. A forged or hand-edited tree, or a pending alias whose FQN shard wasn't requested, costs one more each.
 
 ### 5.4 Snapshots
 
@@ -166,7 +166,7 @@ Built with plumbing on the fetched tip, never in a working tree:
 
 A blobless depth-1 repo can push this: the server has the parent, and git sends only the new blob, the changed trees and the commit.
 
-Messages, each with `[skip ci]` (*provisional*, Spec 010 R2):
+Messages, each with `[skip ci]` (Spec 010 §11.3 R2: honoured on all three, including GitLab pipelines from a configuration file in another project and Azure DevOps classic pipelines, which an orphan branch without a pipeline file doesn't stop):
 
 | Operation | Message |
 |---|---|
@@ -178,7 +178,7 @@ Outputs don't change the message (Spec 087 §6.3). A compaction commit with only
 
 Spec 084 must not trust messages: anyone with the writer credential can write any message. It tells operations apart by what a commit changes.
 
-On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.PushOptions`; `git push -o ci.skip`). GitHub and Azure DevOps get none, since a server that doesn't support push options rejects the push.
+On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.PushOptions`; `git push -o ci.skip`; Spec 010 R2 saw it skip on its own too). GitHub and Azure DevOps get none, since a server that doesn't support push options rejects the push.
 
 ### 6.2 Append
 
@@ -346,11 +346,14 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 | Worktree vs plumbing | Plumbing (`hash-object`, `mktree --missing`, `commit-tree`) on a blobless depth-1 fetch. A worktree would need every blob of the tip (~120 MB at 90 days), and `pull --rebase` would need a checkout. The breakdown's `pull --rebase` becomes "rebuild on the new tip and push again": the same loop (Spec 010 F4). |
 | Retry bound | 10 tries with capped, jittered back-off (§6.4). A race (non-fast-forward or lost ref lock) and a transient failure (network, 5xx, timeout) retry; a server rule or auth failure doesn't. |
 | Read source | The repository Spec 008 names, never `origin` (Spec 010 §12). |
-| Read credential | Per provider (§4.1), *provisional* on Spec 010 P1–P3. Writers use only the writer credential. |
+| Read credential | Per provider (§4.1), confirmed by Spec 010 P1–P3. Writers use only the writer credential. |
 | How the token reaches git | An `Authorization` header through `GIT_CONFIG_*` environment entries, helpers off. Not in the URL (it shows up in errors and `ps`), not on the command line. |
-| Batch fetch | `fetch --stdin` of blob IDs into a temp repo set up as a partial clone (§5.3), *provisional* on Spec 010 F3. |
-| Git floor | 2.30, as Spec 011, *provisional* on Spec 010 F6. `GIT_NO_LAZY_FETCH` needs 2.44 and only guards speed. |
-| `[skip ci]` | In every message, plus `ci.skip` push option on GitLab (§6.1), *provisional* on Spec 010 R2. |
+| Batch fetch | `fetch --stdin` of blob IDs with the noop negotiation, into a temp repo set up as a partial clone (§5.3); confirmed by Spec 010 F2–F3 on every provider. |
+| Git floor | 2.30, as Spec 011; kept by Spec 010 F6 (hosted runners have 2.56.1; GitLab's job image supplies git, 2.47.3 on `debian:trixie-slim`; `fetch --stdin` needs 2.29). `GIT_NO_LAZY_FETCH` needs 2.44 and only guards speed. |
+| `[skip ci]` | In every message, plus `ci.skip` push option on GitLab (§6.1); confirmed by Spec 010 R1–R3. |
+| Credential form | Basic per provider, Bearer for a JWT on Azure DevOps (§4.2); confirmed by Spec 010 P3. |
+| SSH transport | None: Spec 010 chose a token on every provider (G1, L1, A2), so no deploy key needs one. |
+| Reading in two requests (FU-006-0001) | Tip fetch plus one blob batch: fold markers (Spec 006 §6.4) name the pending runs before `state.json` is read. GitLab costs ~0.8 s per request whatever its size (Spec 010 §11.5). |
 | Batch append | `AppendRunsAsync` in `IHistoryStore`: backfill writes thousands of files, and one push each would take hours. |
 | Writing to a branch that isn't history | Refused when the tip has no `meta.json` (§3.2). |
 | Local and no-CI reads | `refs/remotes/origin/<ref>` only, never fetched (Q21). Writes need CI. |
@@ -388,7 +391,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `CredentialHelpersAndAskpassAreNotAsked` (a global helper, `core.askPass` and `GIT_ASKPASS` that would answer each write a marker; after a 401 none is called)
   - `InheritedExtraHeadersAreCleared` (unscoped and URL-scoped in global config, and in `GIT_CONFIG_PARAMETERS`) / `InheritedEnvironmentConfigIsDropped`
   - `TheServerSeesExactlyOneAuthorizationHeader`
-  - `TheCredentialFormFollowsTheProvider` (theory: GitHub, GitLab job and access tokens, Azure DevOps PAT and JWT), in `Xping.Cli.Tests`: the real adapters through `HistoryStores`, comparing the read and write `Header`. That the header reaches the server exactly as built is `TheServerSeesExactlyOneAuthorizationHeader`'s job, so this one needs no server.
+  - `TheCredentialFormFollowsTheProvider` (theory over Spec 010's readers and chosen writers: GitHub job and app installation tokens, GitLab job and project access tokens, Azure DevOps `SYSTEM_ACCESSTOKEN` and an Entra token; and an Azure DevOps PAT), in `Xping.Cli.Tests`: the real adapters through `HistoryStores`, comparing the read and write `Header`. That the header reaches the server exactly as built is `TheServerSeesExactlyOneAuthorizationHeader`'s job, so this one needs no server.
 - Remote and guard (`Xping.Providers.*.Tests`, `Xping.Cli.Tests`):
   - `CloneUrlsPerProvider` (theory: GitHub, GitLab MR uses the target project, Azure DevOps with spaces and non-ASCII names; `ServerUrl` with and without a trailing `/`) / `AzureDevOpsBuildingAGitHubRepoHasNoRemote`
   - `APullRequestContextRefusesToWrite` / `AnUnknownDefaultBranchRefusesToWrite` / `WritesNeverUseTheApiOrJobToken` / `AGitLabForkPipelineReadsAnonymously` / `AGitLabForkPipelineRunInTheParentReadsWithTheJobToken`
@@ -415,11 +418,11 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - The `record`, `compact`, `backfill`, `history verify` and `stats` commands (Specs 040, 041, 052, 084, 083) and wiring into `check` (Specs 038, 039).
 - Compaction policy (Spec 041); other stores (Spec 069).
 - Provider setup: the writer credential, branch protection, permissions (Specs 010, 043).
-- An SSH transport, unless Spec 010 picks a deploy key (§4.2).
+- An SSH transport: Spec 010 picked no deploy key (§4.2).
 
 ## 14. Risks
 
-- **Provider behaviour.** The read credential, batch fetch, credential form, push options and `[skip ci]` are *provisional* until Spec 010 §11. A wrong guess fails visibly (XPD042, or a write error), never silently.
+- **Provider behaviour.** The read credential, batch fetch, credential form, push options and `[skip ci]` are as Spec 010 §11 found them on 2026-12-07, on the hosted services only. A provider that changes (or a self-managed server that differs) fails visibly (XPD042, or a write error), never silently.
 - **History poisoning** by anyone with the writer credential (Q7). Out of reach here: Spec 010's protection, Spec 084's detection, and history never lowering a finding (Spec 004 §8).
 - **A forged huge blob** is downloaded before the size check, within the 120 s fetch timeout. It is never read into memory (§5.3).
 - **Commit rules on the server** (GitLab push rules on author email, GitHub rulesets on commit metadata) can refuse the fixed identity. That is `RefProtected` with the server's message; Spec 043 documents the exception to add.

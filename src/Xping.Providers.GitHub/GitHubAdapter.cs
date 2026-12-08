@@ -64,7 +64,10 @@ public sealed class GitHubAdapter : ICiProviderAdapter
             []);
     }
 
-    /// <summary>The Basic user name GitHub takes with a token over HTTPS. Provisional (Spec 010 P3).</summary>
+    /// <summary>
+    /// The Basic user name for the job token and the writer's app installation token over HTTPS;
+    /// GitHub refuses them as Bearer (Spec 010 §11.4, P3).
+    /// </summary>
     public const string TokenUser = "x-access-token";
 
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)

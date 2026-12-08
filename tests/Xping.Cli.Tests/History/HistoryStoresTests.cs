@@ -26,6 +26,9 @@ public sealed class HistoryStoresTests : IDisposable
     private const string Ref = "xping-history";
     private const string Jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl";
 
+    // An Entra access token: a JWT too, with another issuer and subject.
+    private const string EntraJwt = "eyJ0eXAiOiJKV1QifQ.eyJpc3MiOiJlbnRyYSJ9.ZW50cmFTaWduYXR1cmU";
+
     private readonly HistoryStores _stores = new(new GitRunner(), TimeProvider.System);
     private readonly TempGitRepo _repo = TempGitRepo.Init();
 
@@ -107,11 +110,13 @@ public sealed class HistoryStoresTests : IDisposable
         Assert.DoesNotContain(header, Redaction.Scrub("git said " + header), StringComparison.Ordinal);
     }
 
+    // The writers Spec 010 §11.2 chose (GitHub App installation token, GitLab project access token,
+    // Azure DevOps Entra token) and the readers it ran (§11.4 P1–P3); a PAT still works on Azure DevOps.
     [Theory]
-    [InlineData("github", "ghs_job", "ghp_writer", "Basic x-access-token:ghs_job", "Basic x-access-token:ghp_writer")]
-    [InlineData("gitlab", "glcbt-job", "glpat-writer", "Basic gitlab-ci-token:glcbt-job", "Basic oauth2:glpat-writer")]
+    [InlineData("github", "ghs_job", "ghs_appInstallation", "Basic x-access-token:ghs_job", "Basic x-access-token:ghs_appInstallation")]
+    [InlineData("gitlab", "glcbt-job", "glpat-projectAccess", "Basic gitlab-ci-token:glcbt-job", "Basic oauth2:glpat-projectAccess")]
+    [InlineData("azure-entra", Jwt, EntraJwt, "Bearer " + Jwt, "Bearer " + EntraJwt)]
     [InlineData("azure-pat", "pat0123456789", "pat9876543210", "Basic :pat0123456789", "Basic :pat9876543210")]
-    [InlineData("azure-jwt", Jwt, Jwt, "Bearer " + Jwt, "Bearer " + Jwt)]
     public async Task TheCredentialFormFollowsTheProvider(string provider, string reader, string writer, string readForm, string writeForm)
     {
         (ICiProviderAdapter adapter, ProviderContext context) = provider switch

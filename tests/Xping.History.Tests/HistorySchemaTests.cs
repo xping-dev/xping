@@ -54,6 +54,11 @@ public sealed class HistorySchemaTests
         Assert.Equal(2, state.Folded.Count);
         Assert.All(state.Folded, f => Assert.Contains(f.Path, runs));
 
+        // One empty fold marker per folded run (§6.4), and no other.
+        string[] markers = [.. Directory.GetFiles(Path.Combine(HistoryModels.SamplesDirectory, "stats", "folded")).Order(StringComparer.Ordinal)];
+        Assert.Equal(state.Folded.Select(f => HistoryPaths.FoldMarker(f.Path)), markers.Select(m => HistoryPaths.Folded + Path.GetFileName(m)));
+        Assert.All(markers, m => Assert.Equal(0, new FileInfo(m).Length));
+
         // Every entry sits in the shard its declaration key hashes to.
         foreach (string shard in ValidSamples().Where(p => p.StartsWith(HistoryPaths.Shards, StringComparison.Ordinal)))
         {
@@ -109,7 +114,7 @@ public sealed class HistorySchemaTests
     private static IEnumerable<string> ValidSamples() =>
         Directory.GetFiles(HistoryModels.SamplesDirectory, "*.json", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(HistoryModels.SamplesDirectory, f).Replace('\\', '/'))
-            .Where(f => !f.StartsWith("invalid/", StringComparison.Ordinal))
+            .Where(f => !f.StartsWith("invalid/", StringComparison.Ordinal) && !f.StartsWith(HistoryPaths.Folded, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
 
     private static string Describe(EvaluationResults results) =>

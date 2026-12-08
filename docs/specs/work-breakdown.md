@@ -1043,7 +1043,7 @@ The default, durable store: read history from and write to a ref in the customer
 - In: every history commit message carries `[skip ci]`; GitLab pushes add `-o ci.skip`.
 - In: append-only: the store never edits an existing run file; only `compact` deletes files (retention). One exception: `history repair`'s rollback push restores earlier bytes and deletes invalid files (Spec 084 §6). `xping history verify` (Spec 084) relies on this.
 - In: a local read of `refs/remotes/origin/<ref>` without fetching, for `--local` and runs outside CI (Q21); a full fetch of the ref for Spec 084.
-- Provisional until Spec 010 §11: the read credential, the batch-fetch method, the minimum git version (2.30, as Spec 011), the credential form and `[skip ci]`. Phase 3 applies that record, then follow-up FU-006-0001 (the repacked year is 1 002 MB, Spec 010 §11.5: shrink it, and bring `check`'s history read under 3 s at p95).
+- Confirmed by Spec 010 §11 and applied in phase 3: the read credential, the batch-fetch method, the minimum git version (2.30, as Spec 011), the credential form, `[skip ci]` and `ci.skip`; no deploy key, so no SSH path. Phase 3 also handles follow-up FU-006-0001 (the repacked year is 1 002 MB, Spec 010 §11.5): fold markers let `check` read in two requests, a 6 h settle time halves the pending runs it reads, and Spec 006 §12.1 records the split between run files and shards.
 - Out: compaction policy (Spec 041), the commands (Specs 038–041, 052, 083, 084), other stores (Spec 069), provider setup (Spec 043).
 - Detailed spec: [`core/026-git-history-store.md`](core/026-git-history-store.md). `GitHistoryStore` in `Xping.History/Git`, `GitHistoryRemote` and `GitCredential` in `Xping.Core/Git`, `ICiProviderAdapter.HistoryRemote`, and the CLI's `HistoryStores` as the one place that opens a store. New codes XPD042 `HistoryUnavailable` (warning), XPD043 `HistoryRefRefused` (error), XPD044 `HistoryPartialCloneUnsupported` (info).
 
@@ -1063,7 +1063,7 @@ L
 - `HistoryStoreContract` (Spec 006) passes against the git store.
 
 ### Risks
-- Credential handling differs per provider (basic vs bearer, user names); provisional until Spec 010. Must never log tokens.
+- Credential handling differs per provider (basic vs bearer, user names), as Spec 010 §11.4 found it. Must never log tokens.
 - History poisoning by anyone with push rights (Q7).
 - Server commit rules (author email, metadata rulesets) may refuse the fixed commit identity.
 

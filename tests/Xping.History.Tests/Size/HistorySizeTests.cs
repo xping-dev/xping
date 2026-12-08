@@ -43,6 +43,19 @@ public sealed class HistorySizeTests
         TestContext.Current.TestOutputHelper?.WriteLine(markdown);
     }
 
+    [Fact(Explicit = true)]
+    public async Task Experiment()
+    {
+        string[] modes = ["2dp", "3sig", "2sig", "1ms"];
+        await Task.WhenAll(modes.Select(m => Task.Run(async () =>
+        {
+            TestPopulation.Mode.Value = m;
+            HistorySizeReport report = await RunAsync(new HistorySizeScenario(1000, 3, 10, 100, 90, 120, 20));
+            Directory.CreateDirectory(RepositoryPaths.Combine("artifacts"));
+            await File.WriteAllTextAsync(RepositoryPaths.Combine("artifacts", "size-exp-" + m + ".md"), report.ToMarkdown());
+        })));
+    }
+
     private static async Task<HistorySizeReport> RunAsync(HistorySizeScenario scenario)
     {
         string root = Path.Combine(Path.GetTempPath(), "xping-history-size-" + Guid.NewGuid().ToString("N"));
