@@ -2,7 +2,7 @@
 
 What to run, by hand, with provider access. It reuses phase 2's repos, pipelines and scripts (`phase2-log.md`). Only two things changed:
 
-- **The history.** It was generated with the format after FU-006-0001: fold markers, the 6 h settle time, and durations to 0.1 ms / 1 ms. The bare repo is `/Users/adrian/Dev/xping/fu006-history/history.git`, and its report is `report.md` next to it.
+- **The history.** It was generated with the format after FU-006-0001: fold markers, the 6 h settle time, and durations to 0.1 ms / 1 ms. The bare repo is `/Users/adrian/Dev/xping/fu006-history/history.git`, and its report is `report.md` next to it. Generated 2026-12-08: tip `771336e1faf5ebbe34c26bc0a72943a660b6fcad`, 8 131 commits, 863.3 MB after the repack (the same as `TheFullSizeEstimate`'s 863.2 MB in Spec 006 §12.1).
 - **`scripts/measure.sh m4`** now does `check`'s read as Spec 026 phase 3 does it, in two requests: a blobless depth-1 fetch, then one batch with `state.json`, 20 shards and every run file without a fold marker. It no longer reads `state.json` first or pads the batch to 60 runs: with the 6 h settle time the worst point is one day's 30 runs, and the tip (a Monday) has exactly those pending. `hiddenPending` counts pending runs the markers hid (it should be 0). `split` reads the pending runs only.
 
 The bars (Spec 010 §9.3): **S1** M4 p95 ≤ 3 s and ≤ 20 MB on each provider; **S2** M1 growth ≤ 1 GB.
@@ -17,7 +17,7 @@ git push <remote-url> +xping-history:refs/heads/xping-history              # Git
 git push -o ci.skip <remote-url> +xping-history:refs/heads/xping-history   # GitLab
 ```
 
-Note the pushed tip (`git rev-parse xping-history`). GitHub queued Actions events for ~25 min after the last big push, so wait until a test run starts normally before step 2.
+Check each provider has tip `771336e1faf5…` after the push. GitHub queued Actions events for ~25 min after the last big push, so wait until a test run starts normally before step 2.
 
 ## 2. Update the measure branches
 
