@@ -5,7 +5,10 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Analysis;
 using Xping.Cli.Commands;
+using Xping.Cli.Comments;
+using Xping.Cli.History;
 using Xping.Cli.Hosting;
+using Xping.Cli.Summary;
 using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
@@ -19,9 +22,14 @@ using Xping.Core.Rules.Inputs;
 using Xping.Core.Runs;
 using Xping.Evidence;
 using Xping.Evidence.Results;
+using Xping.History.Git;
+using Xping.History.Reading;
+using Xping.History.Stores;
 using Xping.Providers;
+using Xping.Providers.Comments;
 using Xping.Session.Identity;
 using Xping.Session.Models.Environments;
+using Xping.Session.Models.Executions;
 
 namespace Xping.Cli.Check;
 
@@ -30,10 +38,6 @@ namespace Xping.Cli.Check;
 /// report. Composes Spec 027's <see cref="DiffPipeline"/> and <see cref="CheckEvaluation"/>, so
 /// <c>check</c> and <c>analyze</c> run the same code.
 /// </summary>
-/// <remarks>
-/// TODO(spec 038 phase 3): provider lookups and capability notes (§4.2, §5.2), history (§4.5), posting (§4.8), and the
-/// exception containment of those stages (§6.2).
-/// </remarks>
 internal sealed partial class CheckPipeline
 {
     private const string NoBaseMessage =
@@ -84,17 +88,8 @@ internal sealed partial class CheckPipeline
         StageClock clock = new(_time, _processStart);
         Run run = new(options, clock);
 
-        // §4.2 step 1, first: the job's tokens are known to redaction before anything is written.
-        // TODO(spec 038 phase 3): ReadContext errors as XPD018, the lookups and the capability notes.
-        ProviderResolution providers = clock.Run(CheckStages.Provider, () => _cli.Providers.Resolve(options.Provider));
-        RepoConfig.WriteDiagnostics(_cli, providers.Diagnostics);
-        run.Own.AddRange(providers.Diagnostics);
-        if (providers.IsAmbiguous)
-            return await ReportErrorAsync(run, ExitCodes.InputError, [], cancellationToken).ConfigureAwait(false);
-
-        run.Context = providers.Context;
-        run.Inputs = FromContext(providers.Context);
-
+        // §6.2: an exception in detection, ReadContext or ReadSecrets is XPD018 too, with an error
+        // result and no posting, since there is no context yet.
         try
         {
             return await CheckAsync(run, cancellationToken).ConfigureAwait(false);
@@ -133,6 +128,26 @@ internal sealed partial class CheckPipeline
     {
         CheckOptions options = run.Options;
         StageClock clock = run.Clock;
+
+        // §4.2 step 1, first: the job's tokens are known to redaction before anything is written.
+        ProviderResolution providers = clock.Run(CheckStages.Provider, () => _cli.Providers.Resolve(options.Provider));
+        RepoConfig.WriteDiagnostics(_cli, providers.Diagnostics);
+        run.Own.AddRange(providers.Diagnostics);
+        if (providers.IsAmbiguous)
+            return await ReportErrorAsync(run, ExitCodes.InputError, [], cancellationToken).ConfigureAwait(false);
+
+        run.Provider = providers;
+        if (providers.Context is { } read)
+        {
+            // §4.2 steps 3 and 4: the fields check uses, then the notes on what it won't do.
+            ProviderContext completed = await clock.RunAsync(
+                    CheckStages.Provider, () => CompleteContextAsync(run, read, providers.Api, cancellationToken))
+                .ConfigureAwait(false);
+            run.Context = completed;
+            run.Own.AddRange(CapabilityNotes.For(completed, options.NoComment));
+        }
+
+        run.Inputs = CheckInputFields.FromContext(run.Context);
 
         // §4.3: git rev-parse --show-toplevel from the current directory; outside a repo, XPD017.
         string? root;
@@ -214,18 +229,7 @@ internal sealed partial class CheckPipeline
             return await ReportErrorAsync(run, ExitCodes.InputError, [noHead], cancellationToken).ConfigureAwait(false);
         }
 
-        if (diff is not null)
-        {
-            run.Inputs = run.Inputs with
-            {
-                Base = new BaseInput(
-                    diff.Changes.Range.MergeBaseSha,
-                    change.ExplicitBase ?? context?.PullRequest?.BaseBranch ?? context?.DiffBase?.Ref),
-                Changes = new ChangeCounts(diff.Changes.Files.Count, diff.Changes.Files.Count(file => file.Role == FileRole.Test)),
-            };
-        }
-
-        run.Inputs = run.Inputs with { Head = new HeadInput(headSha, context?.Branch) };
+        run.Inputs = CheckInputFields.WithChange(run.Inputs, context, change.ExplicitBase, diff?.Changes, headSha);
 
         // §4.3: config comes from commits, so the nested files are listed from the head commit.
         run.Own.AddRange(clock.Run(CheckStages.Git, () => IgnoredConfigs(root, headSha, allowFetch, cancellationToken)));
@@ -257,14 +261,22 @@ internal sealed partial class CheckPipeline
         if (importFailed)
             return await ReportErrorAsync(run, ExitCodes.InputError, diff?.Diagnostics ?? [], cancellationToken).ConfigureAwait(false);
 
-        // TODO(spec 038 phase 3): history baselines (§4.5).
+        // §4.5: the ref check always runs; XPD043 stops the check whatever the PR touches.
+        (IBaselineSource? baselines, Diagnostic? refused) = await HistoryAsync(run, root, sides.History, diff, results, cancellationToken)
+            .ConfigureAwait(false);
+        if (refused is not null)
+        {
+            run.Own.Add(refused);
+            return await ReportErrorAsync(run, ExitCodes.InputError, diff?.Diagnostics ?? [], cancellationToken).ConfigureAwait(false);
+        }
+
         // TODO(spec 050): authorship from the change set's commits and the context (§4.6).
         long evaluationStarted = clock.Start(CheckStages.Rules);
         Evaluation evaluation;
         try
         {
             evaluation = CheckEvaluation.Evaluate(
-                diff, single, results, baselines: null, fingerprints, AuthorshipVerdict.Unknown, _time, cancellationToken);
+                diff, single, results, baselines, fingerprints, AuthorshipVerdict.Unknown, _time, cancellationToken);
         }
         catch
         {
@@ -281,23 +293,255 @@ internal sealed partial class CheckPipeline
             clock.Add(stage);
 
         MessageScrubber scrubber = Scrubber(root);
-        CheckResult result = CheckResults.Build(
-            CheckMode.Ci,
-            run.Inputs,
-            evaluation.Policy.Summary,
-            evaluation.Policy.Findings,
-            [.. run.Own, .. evaluation.Diagnostics],
-            clock.Timing(),
-            ProducerInfo.Xping(XpingApp.InformationalVersion),
-            scrubber);
+        CheckResult result = await PostAsync(
+                run,
+                scrubber,
+                posted => CheckResults.Build(
+                    CheckMode.Ci,
+                    run.Inputs,
+                    evaluation.Policy.Summary,
+                    evaluation.Policy.Findings,
+                    [.. run.Own, .. evaluation.Diagnostics, .. posted],
+                    clock.Timing(),
+                    ProducerInfo.Xping(XpingApp.InformationalVersion),
+                    scrubber),
+                cancellationToken)
+            .ConfigureAwait(false);
         LogTimes(clock.Stages, evaluation.Runs);
 
-        // TODO(spec 038 phase 3): posting (§4.8) and the log section with --output (§4.9).
         run.Reporting = true;
         return await ResultReporting.ReportAsync(
-                _cli, options.Format, options.Output, result, scrubber, writeStderr: true, cancellationToken)
+                _cli, options.Format, options.Output, result, scrubber, writeStderr: true, cancellationToken, LogSection(run))
             .ConfigureAwait(false);
     }
+
+    // §4.2 step 3: the default branch always, the PR text only on a pull request. An exception is
+    // XPD021 naming its type (§6.2); the fields stay as read.
+    private async Task<ProviderContext> CompleteContextAsync(
+        Run run, ProviderContext context, IProviderApi api, CancellationToken cancellationToken)
+    {
+        ContextNeeds needs = context.PullRequest is null
+            ? ContextNeeds.DefaultBranch
+            : ContextNeeds.DefaultBranch | ContextNeeds.PullRequestText;
+        try
+        {
+            (ProviderContext completed, IReadOnlyList<Diagnostic> diagnostics) =
+                await ProviderContextLookups.CompleteAsync(context, needs, api, cancellationToken).ConfigureAwait(false);
+            run.Own.AddRange(diagnostics);
+            return completed;
+        }
+#pragma warning disable CA1031 // §6.2: a lookup is optional input; any failure leaves the field unknown.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogContained(_cli.Log, "provider lookups", Redaction.Scrub(ex.ToString()));
+            run.Own.Add(DiagnosticCodes.Create(
+                DiagnosticCodes.ProviderLookupFailed, $"The provider API lookups failed: {ex.GetType().FullName}."));
+            return context;
+        }
+    }
+
+    /// <summary>
+    /// §4.5: the ref check, then, when there is something to look up, the read. A failed read is
+    /// XPD042 and the check goes on without baselines.
+    /// </summary>
+    /// <returns>The baselines, null without history; or XPD043, which stops the check.</returns>
+    private async Task<(IBaselineSource? Baselines, Diagnostic? Refused)> HistoryAsync(
+        Run run, string root, HistoryConfig history, DiffAnalysis? diff, TestRun? results, CancellationToken cancellationToken)
+    {
+        StageClock clock = run.Clock;
+        long started = clock.Start(CheckStages.History);
+        try
+        {
+            if (HistoryRefs.Check(_gitRunner, run.Context, history.Ref, root, cancellationToken) is { } refused)
+                return (null, refused);
+
+            // Nothing to look up: no diff tests and no failing executions. inputs.history stays absent.
+            IReadOnlyList<string> keys = HistoryKeys(diff, results);
+            if (keys.Count == 0)
+                return (null, null);
+
+            return await ReadHistoryAsync(run, root, history, keys, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            clock.AddSince(CheckStages.History, started);
+        }
+    }
+
+    private async Task<(IBaselineSource? Baselines, Diagnostic? Refused)> ReadHistoryAsync(
+        Run run, string root, HistoryConfig history, IReadOnlyList<string> keys, CancellationToken cancellationToken)
+    {
+        HistoryInput unreadable = new(HistoryState.Unreadable, history.Ref);
+        IHistoryStore? store = null;
+        try
+        {
+            // The resolution with the completed context: the store's own ref check sees the looked-up default branch.
+            ProviderResolution provider = run.Provider! with { Context = run.Context };
+            HistoryStoreOpening opening = _cli.History.OpenForRead(provider, history.Ref, root, local: false, cancellationToken);
+            if (opening.Refusal is not null)
+                return (null, opening.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.HistoryRefRefused));
+
+            run.Own.AddRange(opening.Diagnostics);
+            store = opening.Store;
+            if (store is null)
+            {
+                run.Inputs = run.Inputs with { History = unreadable };
+                return (null, null);
+            }
+
+            IHistorySnapshot? snapshot = await store.OpenAsync(cancellationToken).ConfigureAwait(false);
+
+            // No ref yet (before the first record): "no history", no diagnostic (Spec 026 §9).
+            if (snapshot is null)
+            {
+                run.Inputs = run.Inputs with { History = new HistoryInput(HistoryState.Missing, history.Ref) };
+                return (null, null);
+            }
+
+            HistoryView view = await HistoryView.LoadAsync(
+                    snapshot, new HistoryReadOptions { Window = history.Window, DeclarationKeys = keys }, cancellationToken)
+                .ConfigureAwait(false);
+            run.Own.AddRange(view.Diagnostics);
+            if (view.IsUnusable)
+            {
+                run.Inputs = run.Inputs with { History = unreadable };
+                return (null, null);
+            }
+
+            run.Inputs = run.Inputs with { History = new HistoryInput(HistoryState.Available, history.Ref, view.Runs) };
+            return (new HistoryBaselines(view, BaselineBranch(run.Context, root, cancellationToken)), null);
+        }
+        catch (HistoryStoreException ex)
+        {
+            run.Own.Add(ex.ToDiagnostic());
+            run.Inputs = run.Inputs with { History = unreadable };
+            return (null, null);
+        }
+#pragma warning disable CA1031 // §6.2: history is optional input; any failure is XPD042 and the check goes on.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            // The type only: this warning reaches the PR comment. The rest goes to the verbose log.
+            LogContained(_cli.Log, "history", Redaction.Scrub(ex.ToString()));
+            run.Own.Add(DiagnosticCodes.Create(DiagnosticCodes.HistoryUnavailable, $"History is unavailable: {ex.GetType().FullName}."));
+            run.Inputs = run.Inputs with { History = unreadable };
+            return (null, null);
+        }
+        finally
+        {
+            // XPD044: the server sent the whole tip.
+            if (store is GitHistoryStore git)
+                run.Own.AddRange(git.Diagnostics);
+            if (store is IAsyncDisposable disposable)
+                await disposable.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// §4.5 step 2: every declaration key of both sides of each test change, and of every test with a
+    /// failing attempt (Spec 006 §9.1). Ordinal, without duplicates.
+    /// </summary>
+    internal static IReadOnlyList<string> HistoryKeys(DiffAnalysis? diff, TestRun? results)
+    {
+        IEnumerable<string> changed = (diff?.TestChanges ?? [])
+            .SelectMany(change => new[] { change.Old, change.New })
+            .OfType<TestVersion>()
+            .SelectMany(version => DeclarationKeys.Of(version.Test));
+        IEnumerable<string> failing = (results?.Environments ?? [])
+            .SelectMany(environment => environment.Tests)
+            .Where(test => test.Attempts.Any(attempt => attempt.Execution.Outcome is TestOutcome.Failed or TestOutcome.Timeout))
+            .Select(test => IdentityKeys.DeclarationKey(test.Key));
+        return [.. changed.Concat(failing).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+    }
+
+    // §4.5 step 3: never the history ref's name, which is a data branch.
+    private string BaselineBranch(ProviderContext? context, string root, CancellationToken cancellationToken) =>
+        (context is null
+            ? HistoryRefs.LocalDefaultBranch(_gitRunner, root, cancellationToken)
+            : context.DefaultBranch ?? context.PullRequest?.BaseBranch)
+        ?? "default branch";
+
+    /// <summary>
+    /// §4.8: the comment, then the summary, each with the result as it stands; the result is rebuilt
+    /// after each with its diagnostics. Nothing without a context.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="scrubber">Scrubs the reporters' diagnostics.</param>
+    /// <param name="build">Builds the result with the posting diagnostics so far and the stages so far.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The final result.</returns>
+    private async Task<CheckResult> PostAsync(
+        Run run, MessageScrubber scrubber, Func<IReadOnlyList<Diagnostic>, CheckResult> build, CancellationToken cancellationToken)
+    {
+        CheckResult result = build([]);
+        if (run.Context is not { } context || run.Provider is not { } provider)
+            return result;
+
+        StageClock clock = run.Clock;
+        List<Diagnostic> posted = [];
+        if (!run.Options.NoComment && context.Capabilities.Comment.IsAvailable)
+        {
+            long commentStarted = clock.Start(CheckStages.Posting);
+            posted.AddRange(await CommentAsync(context, provider.Secrets, result, scrubber, cancellationToken).ConfigureAwait(false));
+            clock.AddSince(CheckStages.Posting, commentStarted);
+            result = build(posted);
+        }
+
+        long summaryStarted = clock.Start(CheckStages.Posting);
+        posted.AddRange(await SummaryAsync(context, run.Options, result, scrubber, cancellationToken).ConfigureAwait(false));
+        clock.AddSince(CheckStages.Posting, summaryStarted);
+        return build(posted);
+    }
+
+    private async Task<IReadOnlyList<Diagnostic>> CommentAsync(
+        ProviderContext context, ProviderSecrets secrets, CheckResult result, MessageScrubber scrubber, CancellationToken cancellationToken)
+    {
+        try
+        {
+            IVcsProvider client = _cli.Providers.CreateCommentClient(_time)
+                ?? throw new InvalidOperationException("The provider has no comment client.");
+            var reporter = new PrCommentReporter(context, secrets, client, new CommentPublisher(_time), scrubber);
+            return await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // §6.2: a side reporter never changes the outcome; any failure is XPD050.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogContained(_cli.Log, "PR comment", Redaction.Scrub(ex.ToString()));
+            return [DiagnosticCodes.Create(DiagnosticCodes.CommentNotPosted, $"The PR comment was not posted: {ex.GetType().FullName}.")];
+        }
+    }
+
+    private async Task<IReadOnlyList<Diagnostic>> SummaryAsync(
+        ProviderContext context, CheckOptions options, CheckResult result, MessageScrubber scrubber, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (_cli.Providers.ReadSummaryTarget() is not { } target)
+                return [];
+
+            var reporter = new JobSummaryReporter(
+                target,
+                context.Provider,
+                _cli.Output,
+                _cli.Error,
+                JobSummaryReporter.StdoutCarriesDocument(options.Format, options.Output),
+                scrubber);
+            return await reporter.ReportAsync(result, cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // §6.2: a side reporter never changes the outcome; any failure is XPD051.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogContained(_cli.Log, "CI summary", Redaction.Scrub(ex.ToString()));
+            return [DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, $"CI summary not written: {ex.GetType().FullName}.")];
+        }
+    }
+
+    // §4.9: with --output and a context, the job log gets the text report too (Spec 036 §7).
+    private LogSectionWriter? LogSection(Run run) =>
+        run.Context is null ? null : new LogSectionWriter(run.Context, run.Options.Output, _cli.Output, _cli.OutputGlyphs, _time);
 
     /// <summary>
     /// An error result (Spec 007 §7) to the <c>--format</c> reporter: every diagnostic so far, the
@@ -311,14 +555,21 @@ internal sealed partial class CheckPipeline
         Run run, int exitCode, IReadOnlyList<Diagnostic> diagnostics, bool writeStderr, CancellationToken cancellationToken)
     {
         MessageScrubber scrubber = Scrubber(run.Root);
-        CheckResult result = CheckResults.Error(
-            exitCode,
-            CheckMode.Ci,
-            run.Inputs,
-            [.. run.Own, .. diagnostics],
-            run.Clock.Timing(),
-            ProducerInfo.Xping(XpingApp.InformationalVersion),
-            scrubber);
+
+        // §4.8: posted too, so an old comment isn't read as current; not without a context.
+        CheckResult result = await PostAsync(
+                run,
+                scrubber,
+                posted => CheckResults.Error(
+                    exitCode,
+                    CheckMode.Ci,
+                    run.Inputs,
+                    [.. run.Own, .. diagnostics, .. posted],
+                    run.Clock.Timing(),
+                    ProducerInfo.Xping(XpingApp.InformationalVersion),
+                    scrubber),
+                cancellationToken)
+            .ConfigureAwait(false);
         LogTimes(run.Clock.Stages, []);
 
         // §4.9: every diagnostic reaches stderr before the reporter. After an internal error only
@@ -331,10 +582,9 @@ internal sealed partial class CheckPipeline
                     diagnostic.Code != DiagnosticCodes.InternalError && !_cli.Printed.Contains(diagnostic, scrubber))]);
         }
 
-        // TODO(spec 038 phase 3): posting runs for an error result too, when there is a context (§4.8).
         run.Reporting = true;
         ReportOutcome outcome = await ResultReporting.ReportWithProblemsAsync(
-                _cli, run.Options.Format, run.Options.Output, result, scrubber, writeStderr, cancellationToken)
+                _cli, run.Options.Format, run.Options.Output, result, scrubber, writeStderr, cancellationToken, LogSection(run))
             .ConfigureAwait(false);
 
         // §6.3 rule 3: with the report unwritten there is no rethrow, so XPD018 is printed here,
@@ -437,21 +687,6 @@ internal sealed partial class CheckPipeline
         file.Sessions,
         file.Executions);
 
-    private static CheckInputs FromContext(ProviderContext? context)
-    {
-        if (context is null)
-            return CheckInputs.Empty;
-
-        return new CheckInputs
-        {
-            Provider = context.Provider,
-            Repository = context.Repository,
-            Event = context.Event,
-            Run = context.RunId is null ? null : new Xping.Core.Results.RunInput(context.RunId, context.RunAttempt),
-            PullRequest = context.PullRequest is { } pr ? new PullRequestInput(pr.Number, pr.BaseBranch, pr.HeadBranch) : null,
-        };
-    }
-
     // HEAD on a run without a diff; null when HEAD is not a commit (an empty repository).
     private string? ResolveHead(string root, CancellationToken cancellationToken)
     {
@@ -543,6 +778,9 @@ internal sealed partial class CheckPipeline
     [LoggerMessage(Level = LogLevel.Information, Message = "{RuleId} threw: {Detail}")]
     private static partial void LogRuleError(ILogger logger, string ruleId, string detail);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Step} failed: {Detail}")]
+    private static partial void LogContained(ILogger logger, string step, string detail);
+
     /// <summary>What one run has found so far, for an error result at any point.</summary>
     private sealed class Run(CheckOptions options, StageClock clock)
     {
@@ -550,9 +788,16 @@ internal sealed partial class CheckPipeline
 
         public StageClock Clock { get; } = clock;
 
-        /// <summary><c>check</c>'s own diagnostics (§4.7): provider, XPD011, the head config without a diff.</summary>
+        /// <summary>
+        /// <c>check</c>'s own diagnostics (§4.7): provider, lookups, notes, XPD011, the head config
+        /// without a diff, scan, import, history.
+        /// </summary>
         public List<Diagnostic> Own { get; } = [];
 
+        /// <summary>What the provider stage found; null until detection returns, or when ambiguous.</summary>
+        public ProviderResolution? Provider { get; set; }
+
+        /// <summary>The context as completed by the lookups (§4.2); null outside CI.</summary>
         public ProviderContext? Context { get; set; }
 
         public CheckInputs Inputs { get; set; } = CheckInputs.Empty;

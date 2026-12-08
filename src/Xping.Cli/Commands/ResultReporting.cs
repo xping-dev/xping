@@ -29,7 +29,7 @@ internal static class ResultReporting
     /// <param name="cancellationToken">Stops the work.</param>
     /// <param name="logSection">
     /// The job-log section, written after the reporter from the same result (Spec 036 §7.1); null
-    /// where there is none. TODO(spec 038): <c>check</c> passes it.
+    /// where there is none: <c>check</c> passes it in CI (Spec 038 §4.8).
     /// </param>
     /// <returns>The exit code: the result's, or <see cref="ExitCodes.InputError"/> when the output couldn't be written.</returns>
     public static async Task<int> ReportAsync(

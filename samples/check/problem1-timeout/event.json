@@ -1,0 +1,17 @@
+{
+  "provider": "gitHub",
+  "event": "pullRequest",
+  "repository": "acme/orders",
+  "runId": "8812",
+  "runAttempt": 1,
+  "branch": "perf/batch-timeout",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 214,
+    "baseBranch": "main",
+    "headBranch": "perf/batch-timeout",
+    "title": "Give the batch test more headroom",
+    "description": "CI runners are slow today.",
+    "isFork": false
+  }
+}

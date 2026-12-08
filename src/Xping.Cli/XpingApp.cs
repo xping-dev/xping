@@ -11,6 +11,7 @@ using Xping.Cli.Analysis;
 using Xping.Cli.Check;
 using Xping.Cli.Commands;
 using Xping.Cli.Fingerprints;
+using Xping.Cli.History;
 using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Reporters.Text;
@@ -107,6 +108,8 @@ internal static class XpingApp
                 Analyzers = services.GetRequiredService<AnalyzerSet>(),
                 Fingerprints = services.GetRequiredService<FingerprintServices>(),
                 Results = services.GetRequiredService<ResultServices>(),
+                History = services.GetRequiredService<IHistoryStoreFactory>(),
+                OutputGlyphs = services.GetRequiredService<ConsoleIO>().OutputGlyphs,
                 Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
             };
             Option<bool> verbose = CommonOptions.Verbose();

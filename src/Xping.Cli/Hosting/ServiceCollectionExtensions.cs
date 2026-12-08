@@ -41,6 +41,7 @@ internal static class ServiceCollectionExtensions
 
         // The one place that opens a history store (Spec 026 §7).
         services.AddSingleton(sp => new HistoryStores(new GitRunner(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IHistoryStoreFactory>(sp => sp.GetRequiredService<HistoryStores>());
         services.AddSingleton(CheckAnalyzers.Set);
         services.AddSingleton(ResultServices.Default);
 

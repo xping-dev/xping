@@ -22,7 +22,7 @@ namespace Xping.Cli.IntegrationTests.Check;
 /// </summary>
 public sealed class CheckCiTests : IDisposable
 {
-    private const string Production = """
+    internal const string Production = """
         namespace Acme;
 
         public sealed class Cart
@@ -33,7 +33,7 @@ public sealed class CheckCiTests : IDisposable
         }
         """;
 
-    private const string Tests = """
+    internal const string Tests = """
         using Xunit;
 
         namespace Acme.Tests;
@@ -52,7 +52,7 @@ public sealed class CheckCiTests : IDisposable
         """;
 
     // The same test with an assertion gone: XP001.
-    private const string WeakenedTests = """
+    internal const string WeakenedTests = """
         using Xunit;
 
         namespace Acme.Tests;
@@ -69,14 +69,14 @@ public sealed class CheckCiTests : IDisposable
         }
         """;
 
-    private const string BlockPolicy = """
+    internal const string BlockPolicy = """
         schemaVersion: "1.0"
         policy:
           rules:
             XP001: block
         """;
 
-    private static readonly string InvalidConfig =
+    internal static readonly string InvalidConfig =
         File.ReadAllText(RepositoryPaths.Combine("samples", "config", "invalid", "unknown-key.xping.yml"));
 
     private readonly List<IDisposable> _cleanup = [];
@@ -155,7 +155,7 @@ public sealed class CheckCiTests : IDisposable
         var (_, output, _) = Check(repo.Root, "--base", "main", "--format", "json");
 
         CheckResult result = Read(output);
-        Assert.Equal(["startup", "provider", "git", "analysis", "import", "rules", "policy"], Stages(result));
+        Assert.Equal(["startup", "provider", "git", "analysis", "import", "history", "rules", "policy"], Stages(result));
         Assert.True(result.Timing!.DurationMs >= result.Timing.Stages.Sum(stage => stage.DurationMs) - result.Timing.Stages.Count);
     }
 
