@@ -102,6 +102,74 @@ public sealed class GitRunnerTests
     }
 
     [Fact]
+    public void ConfigEnvironmentComesAfterTheInheritedEntries()
+    {
+        Dictionary<string, string?> environment = new(StringComparer.Ordinal)
+        {
+            ["GIT_CONFIG_COUNT"] = "1",
+            ["GIT_CONFIG_KEY_0"] = "safe.directory",
+            ["GIT_CONFIG_VALUE_0"] = "*",
+        };
+
+        GitRunner.AddConfigEnvironment(environment, [new("http.extraHeader", string.Empty), new("credential.helper", string.Empty)]);
+
+        Assert.Equal("3", environment["GIT_CONFIG_COUNT"]);
+        Assert.Equal("safe.directory", environment["GIT_CONFIG_KEY_0"]);
+        Assert.Equal("http.extraHeader", environment["GIT_CONFIG_KEY_1"]);
+        Assert.Equal("credential.helper", environment["GIT_CONFIG_KEY_2"]);
+        Assert.Equal(string.Empty, environment["GIT_CONFIG_VALUE_2"]);
+    }
+
+    [Fact]
+    public void InheritedConfigEnvironmentCanBeDropped()
+    {
+        Dictionary<string, string?> environment = new(StringComparer.Ordinal)
+        {
+            ["GIT_CONFIG_PARAMETERS"] = "'http.extraheader=X: 1'",
+            ["GIT_CONFIG_COUNT"] = "1",
+            ["GIT_CONFIG_KEY_0"] = "credential.helper",
+            ["GIT_CONFIG_VALUE_0"] = "store",
+            ["GIT_CONFIG_GLOBAL"] = "/home/me/.gitconfig",
+            ["PATH"] = "/usr/bin",
+        };
+
+        GitRunner.DropConfigEnvironment(environment);
+
+        Assert.Equal(["GIT_CONFIG_GLOBAL", "PATH"], environment.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void ConfigEnvironmentReachesGitWithoutTheCommandLine()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        GitRunOptions options = new()
+        {
+            DropInheritedConfigEnvironment = true,
+            ConfigEnvironment = [new("xping.probe", "from-environment")],
+        };
+
+        GitResult probe = Git.Run(repo.Root, ["config", "--get", "xping.probe"], options, Token);
+
+        Assert.True(probe.Succeeded, probe.Error);
+        Assert.Equal("from-environment", probe.FirstLine);
+    }
+
+    [Fact]
+    public void OutputPastTheLimitStopsGit()
+    {
+        using TempGitRepo repo = TempGitRepo.Init();
+        string head = repo.Commit("one", ("a.txt", new string('a', 4096)));
+
+        GitResult shown = Git.Run(repo.Root, ["cat-file", "-p", head + ":a.txt"], new GitRunOptions { MaxOutputBytes = 100 }, Token);
+        GitResult whole = Git.Run(repo.Root, ["cat-file", "-p", head + ":a.txt"], new GitRunOptions { MaxOutputBytes = 4096 }, Token);
+
+        Assert.True(shown.OutputLimitReached);
+        Assert.Equal(100, shown.Output.Length);
+        Assert.False(whole.OutputLimitReached);
+        Assert.Equal(4096, whole.Output.Length);
+    }
+
+    [Fact]
     public void StandardInputReachesGitAndOutputComesBackAsBytes()
     {
         using TempGitRepo repo = TempGitRepo.Init();

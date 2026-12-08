@@ -227,6 +227,25 @@ public static class DiagnosticCodes
     public const string ResultFileSkipped = "XPD041";
 
     /// <summary>
+    /// History couldn't be read (Spec 026 §9): no remote, the fetch failed (network, auth, timeout),
+    /// the tree or a read too large, or a blob missing from a local clone. Names the URL (never a
+    /// secret) and the reason, with a hint. The command goes on without history.
+    /// </summary>
+    public const string HistoryUnavailable = "XPD042";
+
+    /// <summary>
+    /// <c>history.ref</c> equals the default branch or the branch being built (Spec 026 §3.2).
+    /// Exit 2.
+    /// </summary>
+    public const string HistoryRefRefused = "XPD043";
+
+    /// <summary>
+    /// The history server ignored <c>--filter=blob:none</c> or refused blobs by ID (Spec 026 §5.2):
+    /// the read downloads the whole tip. Hints at a shorter <c>history.retainDays</c>.
+    /// </summary>
+    public const string HistoryPartialCloneUnsupported = "XPD044";
+
+    /// <summary>
     /// <c>analyze</c>'s manifest can't be used (Spec 027 §4): missing, unreadable, too large, not
     /// UTF-8, or a line that breaks a rule. One per problem, with its line; nothing runs. Exit 2.
     /// </summary>
@@ -288,7 +307,7 @@ public static class DiagnosticCodes
     {
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
-            or BatchManifestInvalid or PartialCloneRefused
+            or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
             or ProviderAmbiguous or DiffBaseNotFound => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
@@ -298,10 +317,10 @@ public static class DiagnosticCodes
             or FingerprintNotLiteral or TestPairingLimited or RuleFailed
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
-            or ResultFileSkipped or CommentNotPosted or SummaryNotWritten
+            or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
-            or ResultFilesNotRecognized or ResultsReportedTwice => DiagnosticSeverity.Info,
+            or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

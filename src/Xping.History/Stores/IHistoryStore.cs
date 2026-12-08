@@ -29,6 +29,21 @@ public interface IHistoryStore
     Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Adds run files as one atomic change (one commit for git): a reader sees all of them or none.
+    /// Each path behaves as in <see cref="AppendRunAsync"/>. When every path exists nothing is
+    /// written. <see cref="AppendRunAsync"/> is a batch of one.
+    /// </summary>
+    /// <param name="files">Run file paths, under <c>runs/</c>, with their bytes.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>One result per file, in the order given.</returns>
+    /// <exception cref="ArgumentException">
+    /// A path isn't a file under <c>runs/</c>, a path appears twice, or the batch is over
+    /// <see cref="AppendLimits.MaxFiles"/> files or <see cref="AppendLimits.MaxBytes"/> bytes.
+    /// </exception>
+    Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
+        IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Writes <c>stats/</c> files and deletes <c>runs/</c> files as one atomic change. Runs appended
     /// after <paramref name="basedOn"/> are kept. Deleting a missing path is not an error.
     /// </summary>

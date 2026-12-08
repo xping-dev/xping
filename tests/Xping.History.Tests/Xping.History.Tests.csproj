@@ -4,4 +4,8 @@
     <ProjectReference Include="..\..\src\Xping.History\Xping.History.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>
