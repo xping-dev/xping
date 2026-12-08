@@ -48,13 +48,15 @@ jobs:
     # A cache miss generates the year of history first.
     timeout-minutes: 300
     steps:
-      # The runner context isn't available in job-level env. Everything lives under $RUNNER_TEMP,
-      # never inside the checkout.
+      # The runner context isn't available in job-level env. The fixture, history and runs live
+      # under $RUNNER_TEMP, never inside the checkout. The benchmark binary is the exception: it
+      # reuses test code that finds samples/ through Xping.slnx above its own folder, so it builds
+      # into the checkout's ignored artifacts/.
       - name: Paths
         run: |
           {
             echo "XPING_DIR=$RUNNER_TEMP/xping"
-            echo "BENCH_DIR=$RUNNER_TEMP/bench"
+            echo "BENCH_DIR=$GITHUB_WORKSPACE/artifacts/bench"
             echo "HISTORY_DIR=$RUNNER_TEMP/history"
             echo "FIXTURE_DIR=$RUNNER_TEMP/fixture"
             echo "RUNS_DIR=$RUNNER_TEMP/runs"

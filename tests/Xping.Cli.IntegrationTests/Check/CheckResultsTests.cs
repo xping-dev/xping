@@ -174,7 +174,7 @@ public sealed class CheckResultsTests : IDisposable
     {
         TempGitRepo repo = Repo();
 
-        var (exitCode, output, error) = Check(repo.Root, null, "--results", "out\\junit.xml");
+        var (exitCode, output, error) = Check(repo.Root, null, "--results", "out/*/report?.xml");
 
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Empty(output);
