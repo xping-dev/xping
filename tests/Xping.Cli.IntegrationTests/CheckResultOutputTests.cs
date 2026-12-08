@@ -270,7 +270,26 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
-    public void AnUnwritableOutputDoesNotAddToAnInternalError()
+    public void AnUnwritableOutputAfterAnInternalErrorExits2()
+    {
+        // A file where a directory should be: the output can't be written.
+        _repo.Write("blocker", "a file");
+        string path = Path.Combine(_repo.Path, "blocker", "result.json");
+        var workspace = new StubWorkspace(_repo.Path) { Failure = new InvalidOperationException("the real failure") };
+
+        var (exitCode, _, error) = RunInProcess(workspace, null, "check", "--format", "json", "--output", path);
+
+        // Spec 038 §6.3 rule 3: XPD046 wins over 70, and stderr still has the XPD018, then the XPD046.
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        int internalError = error.IndexOf("System.InvalidOperationException: the real failure", StringComparison.Ordinal);
+        int unwritable = error.IndexOf("cannot write", StringComparison.Ordinal);
+        Assert.True(internalError >= 0, error);
+        Assert.True(unwritable > internalError, error);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void AWrittenOutputAfterAnInternalErrorExits70()
     {
         string path = Path.Combine(_repo.Path, "no-such-dir", "result.json");
         var workspace = new StubWorkspace(_repo.Path) { Failure = new InvalidOperationException("the real failure") };
@@ -278,6 +297,7 @@ public sealed class CheckResultOutputTests : IDisposable
         var (exitCode, _, error) = RunInProcess(workspace, null, "check", "--format", "json", "--output", path);
 
         Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.True(File.Exists(path));
         Assert.Contains("xping: internal error: the real failure", error, StringComparison.Ordinal);
         Assert.DoesNotContain("cannot write", error, StringComparison.Ordinal);
     }

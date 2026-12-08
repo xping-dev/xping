@@ -64,7 +64,9 @@ internal sealed partial class CheckPipeline
     /// <exception cref="OperationCanceledException">Cancelled.</exception>
     /// <remarks>
     /// An internal error (§6.2) is reported as an error result with XPD018, then rethrown, so
-    /// <see cref="XpingApp"/> writes its stderr line and exits 70 as for any command.
+    /// <see cref="XpingApp"/> writes its stderr line and exits 70 as for any command. When that
+    /// result's <c>--format</c> output can't be written, XPD018 and XPD046 go to stderr here and
+    /// the exit is 2 (§6.3 rule 3).
     /// </remarks>
     public async Task<int> RunAsync(CheckOptions options, CancellationToken cancellationToken)
     {
@@ -94,9 +96,17 @@ internal sealed partial class CheckPipeline
             Diagnostic internalError = DiagnosticCodes.Create(DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}");
             try
             {
-                await ReportErrorAsync(
-                        run, ExitCodes.InternalError, [.. run.Diff?.Diagnostics ?? [], internalError], cancellationToken, writeStderr: false)
+                ReportOutcome outcome = await ReportErrorAsync(
+                        run, ExitCodes.InternalError, [.. run.Diff?.Diagnostics ?? [], internalError], writeStderr: false, cancellationToken)
                     .ConfigureAwait(false);
+
+                // §6.3 rule 3: XPD046 wins over 70. XPD018 is already on stderr; the stack trace
+                // goes to the verbose log, as XpingApp would have written it.
+                if (outcome.Unwritten)
+                {
+                    LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+                    return ExitCodes.InputError;
+                }
             }
 #pragma warning disable CA1031 // Any failure to report (a closed pipe, a refused model) must not replace the bug that got here.
             catch (Exception)
@@ -227,7 +237,8 @@ internal sealed partial class CheckPipeline
             ? null
             : clock.Run(
                 CheckStages.Analysis,
-                () => FingerprintSearches.Create(diff, _gitRunner, root, _cli.Analyzers.MarkerReaders, _time, cancellationToken)).Search;
+                () => FingerprintSearches.Create(
+                    diff, _gitRunner, root, _cli.Analyzers.MarkerReaders, _time, noLazyFetch: !allowFetch, cancellationToken)).Search;
 
         // TODO(spec 038 phase 2): results (§4.4). TODO(spec 038 phase 3): history baselines (§4.5).
         // TODO(spec 050): authorship from the change set's commits and the context (§4.6).
@@ -272,7 +283,11 @@ internal sealed partial class CheckPipeline
     /// inputs as far as known, the stages that ran.
     /// </summary>
     private async Task<int> ReportErrorAsync(
-        Run run, int exitCode, IReadOnlyList<Diagnostic> diagnostics, CancellationToken cancellationToken, bool writeStderr = true)
+        Run run, int exitCode, IReadOnlyList<Diagnostic> diagnostics, CancellationToken cancellationToken) =>
+        (await ReportErrorAsync(run, exitCode, diagnostics, writeStderr: true, cancellationToken).ConfigureAwait(false)).ExitCode;
+
+    private async Task<ReportOutcome> ReportErrorAsync(
+        Run run, int exitCode, IReadOnlyList<Diagnostic> diagnostics, bool writeStderr, CancellationToken cancellationToken)
     {
         MessageScrubber scrubber = Scrubber(run.Root);
         CheckResult result = CheckResults.Error(
@@ -287,9 +302,19 @@ internal sealed partial class CheckPipeline
 
         // TODO(spec 038 phase 3): posting runs for an error result too, when there is a context (§4.8).
         run.Reporting = true;
-        return await ResultReporting.ReportAsync(
+        ReportOutcome outcome = await ResultReporting.ReportWithProblemsAsync(
                 _cli, run.Options.Format, run.Options.Output, result, scrubber, writeStderr, cancellationToken)
             .ConfigureAwait(false);
+
+        // §6.3 rule 3: after an internal error the stderr lines were held back for XpingApp's; with
+        // the report unwritten there is no rethrow, so they are printed here: XPD018, then XPD046.
+        if (!writeStderr && outcome.Unwritten)
+        {
+            ResultReporting.WriteUnprinted(_cli, result, scrubber);
+            RepoConfig.WriteDiagnostics(_cli, outcome.Problems);
+        }
+
+        return outcome;
     }
 
     private static CheckInputs FromContext(ProviderContext? context)
@@ -391,6 +416,9 @@ internal sealed partial class CheckPipeline
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{RuleId} {State} {Milliseconds} ms, {Findings}")]
     private static partial void LogRule(ILogger logger, string ruleId, string state, string milliseconds, string findings);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "internal error: {Detail}")]
+    private static partial void LogInternalError(ILogger logger, string detail);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{RuleId} threw: {Detail}")]
     private static partial void LogRuleError(ILogger logger, string ruleId, string detail);

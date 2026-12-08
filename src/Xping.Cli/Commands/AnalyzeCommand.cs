@@ -408,7 +408,7 @@ internal static partial class AnalyzeCommand
                 Stages = [.. diff.Stages.Select(stage => stage.Name == "git" ? stage with { DurationMs = stage.DurationMs + (long)repoTime.TotalMilliseconds } : stage)],
             };
             // Spec 033 §4.5: after matching, inside the analysis stage.
-            PreparedSearch fingerprints = FingerprintSearches.Create(diff, git, root, context.Analyzers.MarkerReaders, context.Time, cancellationToken);
+            PreparedSearch fingerprints = FingerprintSearches.Create(diff, git, root, context.Analyzers.MarkerReaders, context.Time, noLazyFetch: false, cancellationToken);
             diff = FingerprintSearches.WithPrefetchTime(diff, fingerprints);
             analyzed = diff;
 

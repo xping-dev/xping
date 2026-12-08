@@ -81,7 +81,7 @@ The pipeline reads both config sides from commits: base at M, head at H (Spec 02
 
 The time of the `Analyze` call goes to `git` in that case.
 
-Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch.
+Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch. Without a context its `git grep` and `git cat-file` run with `GIT_NO_LAZY_FETCH` too (§3): a blob missing from a partial clone fails only XP006 and XP007 (XPD030).
 
 ### 4.4 Results (`import`, `analysis`)
 
@@ -277,6 +277,8 @@ internal sealed class CheckPipeline
 
     // §4–§6. Returns the exit code. Never throws except OperationCanceledException, and the
     // internal error of §6.2, rethrown after its error result so XpingApp exits 70 as for any command.
+    // When that error result's --format output can't be written, it prints XPD018 and XPD046 to
+    // stderr itself and returns 2 instead (§6.3 rule 3).
     public Task<int> RunAsync(CheckOptions options, CancellationToken cancellationToken);
 }
 
