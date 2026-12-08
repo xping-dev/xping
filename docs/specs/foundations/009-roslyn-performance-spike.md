@@ -133,6 +133,7 @@ Work runs in this order, so that if the time box runs out the decision is alread
 - The workflow runs one matrix job per repo. It clones the pinned SHAs under `$RUNNER_TEMP`, never inside the checkout (`--filter=blob:none`, then a non-cone sparse checkout of `*.cs`, since the synthetic PR draws production files from the whole repo, plus `*.csproj`, `*.props` and `*.targets`, which give the census its project boundaries and `<Using>` items), prefetches the blobs the 50-commit replay reads in one batch, then caches the clone with `actions/cache`, runs the census, the PR replays and the synthetic runs, and uploads raw results as a workflow artifact.
 - A summary JSON per repo is committed, because workflow artifacts expire: `spikes/009-roslyn-perf/results/<repo>.json` (census) and `<repo>.timings.json` (synthetic PR and replay), a few KB each. §11 is written from those files.
 - No tests for the harness. It is deleted when Spec 038's benchmark lands. Spec 071 doesn't reuse it: it measures its own cost (§13 there).
+- **Deleted** with its workflow and `results/` by Spec 038 phase 4 (`benchmarks/check/`, Spec 038 §12.3). The paths in this file name them as they were; the code and the result files are in git history, in the commit before that phase's.
 
 ## 11. Decision record
 

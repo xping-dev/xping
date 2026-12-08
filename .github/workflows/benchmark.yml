@@ -1,0 +1,148 @@
+# Spec 038 §12.3: times `xping check` on Q24's typical PR (5 000 xUnit tests, 40 changed files of which
+# 15 are tests, JUnit results, a year of history) with the published single-file binary, cold, pinned
+# to 2 CPUs (a private-repo runner). Fails when the median total is over the 30 s budget or a targeted
+# stage is over 1.5× its target (CheckBudget in Xping.Core/Results).
+#
+# The year of history takes Spec 006's generator about 1.5 h, so it is cached, keyed on what shapes
+# the history files. A cache saved by a pull request is visible only to that pull request, so pushes
+# to main run too: they keep a cache every pull request can restore.
+name: Benchmark
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - benchmarks/**
+      - schema/history.schema.json
+      - tests/Xping.History.Tests/Size/**
+      - tests/Xping.History.Tests/HistoryModels.cs
+      - tests/Xping.History.Tests/Fold/Seeded.cs
+      - .github/workflows/benchmark.yml
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - benchmarks/**
+      - schema/history.schema.json
+      - tests/Xping.History.Tests/Size/**
+      - tests/Xping.History.Tests/HistoryModels.cs
+      - tests/Xping.History.Tests/Fold/Seeded.cs
+      - .github/workflows/benchmark.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  check:
+    name: xping check (typical PR)
+    runs-on: ubuntu-latest
+    # A cache miss generates the year of history first.
+    timeout-minutes: 300
+    steps:
+      # The runner context isn't available in job-level env. Everything lives under $RUNNER_TEMP,
+      # never inside the checkout.
+      - name: Paths
+        run: |
+          {
+            echo "XPING_DIR=$RUNNER_TEMP/xping"
+            echo "BENCH_DIR=$RUNNER_TEMP/bench"
+            echo "HISTORY_DIR=$RUNNER_TEMP/history"
+            echo "FIXTURE_DIR=$RUNNER_TEMP/fixture"
+            echo "RUNS_DIR=$RUNNER_TEMP/runs"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # As release.yml builds it: self-contained single file, from Xping.Cli.csproj's own settings.
+      - name: Publish xping
+        run: |
+          set -euo pipefail
+          dotnet publish src/Xping.Cli/Xping.Cli.csproj -c Release -r linux-x64 -o "$XPING_DIR"
+          "$XPING_DIR/xping" --version
+
+      - name: Build the benchmark
+        run: dotnet build benchmarks/check/CheckBenchmark.csproj -c Release -o "$BENCH_DIR"
+
+      # Keyed on the history format and the generator; a change to either regenerates.
+      - name: Restore history
+        id: history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/history
+          key: benchmark-history-v1-${{ hashFiles('schema/history.schema.json', 'src/Xping.History/**/*.cs', '!src/Xping.History/Git/**', 'tests/Xping.History.Tests/Size/*.cs', 'tests/Xping.History.Tests/HistoryModels.cs', 'tests/Xping.History.Tests/Fold/Seeded.cs') }}
+
+      # Spec 006's size generator, full scale (Spec 006 §12: 5 000 tests × 3 environments, a year).
+      # Only its depth-1 clone is kept: the fixture reads the tip, as a CI fetch does.
+      - name: Generate history
+        if: steps.history.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          "$BENCH_DIR/Xping.History.Tests" history --scale full --out "$RUNNER_TEMP/history-gen"
+          mv "$RUNNER_TEMP/history-gen/depth1.git" "$HISTORY_DIR"
+          cp "$RUNNER_TEMP/history-gen/report.md" "$HISTORY_DIR/report.md"
+          rm -rf "$RUNNER_TEMP/history-gen"
+
+      - name: Save history
+        if: steps.history.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/history
+          key: ${{ steps.history.outputs.cache-primary-key }}
+
+      - name: Fixture
+        run: |
+          set -euo pipefail
+          "$BENCH_DIR/Xping.History.Tests" fixture --out "$FIXTURE_DIR" --history "$HISTORY_DIR"
+          cat "$FIXTURE_DIR/fixture.env" >> "$GITHUB_ENV"
+
+      - name: Runner
+        run: |
+          { echo "nproc: $(nproc)"; lscpu | grep -E 'Model name|^CPU\(s\)'; free -m | head -2; } | tee "$RUNNER_TEMP/runner.txt"
+
+      # Five cold processes, one after another, each pinned to 2 CPUs. Exit 1 (a block) is a normal
+      # outcome; anything else means the check didn't run as §12.3 describes.
+      - name: Measure
+        working-directory: ${{ env.REPO }}
+        env:
+          DOTNET_PROCESSOR_COUNT: 2
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNS_DIR"
+          for run in 1 2 3 4 5; do
+            code=0
+            taskset -c 0,1 "$XPING_DIR/xping" check --provider none --base "$BASE_SHA" --results "$RESULTS_FILE" --format json \
+              > "$RUNS_DIR/run-$run.json" 2> "$RUNS_DIR/run-$run.stderr" || code=$?
+            echo "run $run: exit $code"
+            if [ "$code" -gt 1 ]; then
+              cat "$RUNS_DIR/run-$run.stderr"
+              exit 1
+            fi
+          done
+
+      - name: Judge
+        run: '"$BENCH_DIR/Xping.History.Tests" summarize --runs "$RUNS_DIR"'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmark-check
+          path: |
+            ${{ runner.temp }}/runs
+            ${{ runner.temp }}/runner.txt
+            ${{ runner.temp }}/history/report.md
+          if-no-files-found: warn
