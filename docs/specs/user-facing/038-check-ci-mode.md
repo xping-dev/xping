@@ -397,7 +397,7 @@ Then:
 - **Run**: the published single-file binary, as `release.yml` builds it, as a cold process: `xping check --provider none --base <M> --results <junit> --format json`, pinned to 2 CPUs (`taskset -c 0,1`, `DOTNET_PROCESSOR_COUNT=2`), five runs, the median per stage.
 - **Bar**: total under 30 s, and every targeted stage under 1.5× its target (§7.1), both read from `CheckBudget`. Otherwise the job fails and prints the stage table (also to the job summary). A run that exits other than 0 or 1, has history other than `available`, or lacks a stage other than `provider` and `posting` fails the job too: it measured less than the PR.
 - Not covered: `provider` and `posting` (no provider without network) and the history fetch, which Spec 010 S1 measures on real providers.
-- Triggers: pull requests that touch `src/**`, `benchmarks/**`, the generator (`tests/Xping.History.Tests/Size/**`) or the workflow, `workflow_dispatch`, and pushes to `main` on the same paths. A cache saved by a pull request is visible to that pull request only; the `main` runs keep one that every pull request restores, so only a change to the history format regenerates.
+- Triggers: pull requests that touch `src/**`, `benchmarks/**`, `schema/history.schema.json`, the generator (`tests/Xping.History.Tests/Size/**`, `HistoryModels.cs`, `Fold/Seeded.cs`) or the workflow (every file the cache key hashes), `workflow_dispatch`, and pushes to `main` on the same paths. A cache saved by a pull request is visible to that pull request only; the `main` runs keep one that every pull request restores, so only a change to the history format regenerates.
 
 Spec 009's harness is deleted in the same phase (Spec 009 §10).
 

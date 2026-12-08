@@ -13,14 +13,20 @@ on:
     paths:
       - src/**
       - benchmarks/**
+      - schema/history.schema.json
       - tests/Xping.History.Tests/Size/**
+      - tests/Xping.History.Tests/HistoryModels.cs
+      - tests/Xping.History.Tests/Fold/Seeded.cs
       - .github/workflows/benchmark.yml
   push:
     branches: [main]
     paths:
       - src/**
       - benchmarks/**
+      - schema/history.schema.json
       - tests/Xping.History.Tests/Size/**
+      - tests/Xping.History.Tests/HistoryModels.cs
+      - tests/Xping.History.Tests/Fold/Seeded.cs
       - .github/workflows/benchmark.yml
   workflow_dispatch:
 
