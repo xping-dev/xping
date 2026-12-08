@@ -391,10 +391,13 @@ Then:
 `benchmarks/check/`: a console app outside `Xping.slnx` (as Spec 009's harness), and `.github/workflows/benchmark.yml`.
 
 - **Fixture**, generated under `$RUNNER_TEMP`: a C# repo with 5 000 xUnit tests, a PR of 40 changed files of which 15 are tests, JUnit results for the head (so the identity scan runs), and a year of history built with Spec 006's size-estimate generator, kept at `refs/remotes/origin/xping-history` (Q24's typical PR).
+  - The tests are the generator's own population (`TestPopulation(5000, seed 6)`, one file per class under `tests/Acme.Shop.<Area>.Tests/`, a production class beside each under `src/`), so the history has entries for the PR's tests. Each changed test file has one change (an assertion dropped, a skip, a changed expectation, a rename, a loosened timeout, an added test); three tests fail in the JUnit file, two of them in changed files.
+  - The history is the generator's full scale (Spec 006 §12) and takes it about 1.5 h, so the workflow caches its depth-1 clone, keyed on `schema/history.schema.json`, `src/Xping.History` outside `Git/`, and the generator's files. The fixture adds the tip's tree to its own pack as a parentless commit, so the checkout isn't shallow; the local reader (Spec 026 §5.5) reads only the tip's tree.
+  - The results are `TestResults/junit.xml` in the checkout (git-ignored), as a test job leaves them.
 - **Run**: the published single-file binary, as `release.yml` builds it, as a cold process: `xping check --provider none --base <M> --results <junit> --format json`, pinned to 2 CPUs (`taskset -c 0,1`, `DOTNET_PROCESSOR_COUNT=2`), five runs, the median per stage.
-- **Bar**: total under 30 s, and every targeted stage under 1.5× its target (§7.1). Otherwise the job fails and prints the stage table.
+- **Bar**: total under 30 s, and every targeted stage under 1.5× its target (§7.1), both read from `CheckBudget`. Otherwise the job fails and prints the stage table (also to the job summary). A run that exits other than 0 or 1, has history other than `available`, or lacks a stage other than `provider` and `posting` fails the job too: it measured less than the PR.
 - Not covered: `provider` and `posting` (no provider without network) and the history fetch, which Spec 010 S1 measures on real providers.
-- Triggers: pull requests that touch `src/**`, `benchmarks/**` or the workflow, and `workflow_dispatch`.
+- Triggers: pull requests that touch `src/**`, `benchmarks/**`, the generator (`tests/Xping.History.Tests/Size/**`) or the workflow, `workflow_dispatch`, and pushes to `main` on the same paths. A cache saved by a pull request is visible to that pull request only; the `main` runs keep one that every pull request restores, so only a change to the history format regenerates.
 
 Spec 009's harness is deleted in the same phase (Spec 009 §10).
 

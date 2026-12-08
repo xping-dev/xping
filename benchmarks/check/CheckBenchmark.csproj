@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Spec 038 §12.3's CI benchmark. Not in Xping.slnx: dotnet build, test and format and ci.yml never
+    see it; .github/workflows/benchmark.yml runs it. It builds the fixture (a C# repo, its JUnit results
+    and a year of history from Spec 006's size generator) and judges the stage timings of xping check.
+    The generator's files are compiled from tests/ as links, unchanged.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Xping.History shows its internals to this name only; the linked generator needs them. -->
+    <AssemblyName>Xping.History.Tests</AssemblyName>
+    <RootNamespace>Xping.Benchmarks.Check</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- CA1303: a console harness prints fixed English text; there is nothing to localize.
+         The linked test files follow the test projects' rules (Directory.Build.props, tests/). -->
+    <NoWarn>$(NoWarn);CA1303;CA1515;CA1707;CA2007;CA1859</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Xping.History\Xping.History.csproj" />
+    <ProjectReference Include="..\..\src\Xping.Core\Xping.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tests\Xping.History.Tests\Size\GitCli.cs" Link="Linked\GitCli.cs" />
+    <Compile Include="..\..\tests\Xping.History.Tests\Size\HistorySizeGenerator.cs" Link="Linked\HistorySizeGenerator.cs" />
+    <Compile Include="..\..\tests\Xping.History.Tests\Size\HistorySizeScenario.cs" Link="Linked\HistorySizeScenario.cs" />
+    <Compile Include="..\..\tests\Xping.History.Tests\Size\TestPopulation.cs" Link="Linked\TestPopulation.cs" />
+    <Compile Include="..\..\tests\Xping.History.Tests\HistoryModels.cs" Link="Linked\HistoryModels.cs" />
+    <Compile Include="..\..\tests\Xping.History.Tests\Fold\Seeded.cs" Link="Linked\Seeded.cs" />
+    <Compile Include="..\..\tests\Shared\RepositoryPaths.cs" Link="Linked\RepositoryPaths.cs" />
+  </ItemGroup>
+
+</Project>
