@@ -97,9 +97,14 @@ public static class SourceLocationLookup
         if (method == null)
             return (null, null);
 
-        (string? path, int? line) = _locations.GetOrAdd(method, Resolve);
+        (string? path, int? line) = PdbLocationOf(method);
         return ToSourceFile(path, repositoryRoot) is { } file ? (file, line) : (null, null);
     }
+
+    /// <summary>The path and line as the PDB records them, before any root is applied.</summary>
+    /// <param name="method">The method.</param>
+    /// <returns>The PDB's path and line, or two nulls.</returns>
+    internal static (string? Path, int? Line) PdbLocationOf(MethodInfo method) => _locations.GetOrAdd(method, Resolve);
 
     /// <summary>
     /// Turns the path a PDB records into a stored <c>source.file</c>, or <see langword="null"/>.

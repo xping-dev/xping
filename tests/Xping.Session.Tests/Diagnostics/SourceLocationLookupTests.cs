@@ -245,13 +245,26 @@ public sealed class SourceLocationLookupTests
     /// The root is the caller's, applied on every call: the cache holds the PDB's own path, so a
     /// first caller's root can't stick to the method.
     /// </summary>
+    /// <remarks>
+    /// Which case runs depends on the build: CI builds are deterministic, and a <c>/_/</c> path
+    /// ignores the root (it is already repository-relative), so every root gives the same answer.
+    /// A local build records an absolute path, and another root gives nothing.
+    /// </remarks>
     [Fact]
     public void TheRootIsAppliedPerCallNotCached()
     {
+        (string? pdbPath, _) = SourceLocationLookup.PdbLocationOf(Probe(nameof(RootProbe)));
+        Assert.NotNull(pdbPath);
+        string another = Path.Combine(Path.GetTempPath(), "another-repository");
+
         (string? file, int? line) = Of(nameof(RootProbe));
         Assert.NotNull(file);
 
-        Assert.Equal((null, null), Of(nameof(RootProbe), Path.Combine(Path.GetTempPath(), "another-repository")));
+        if (pdbPath.Replace('\\', '/').StartsWith("/_/", StringComparison.Ordinal))
+            Assert.Equal((file, line), Of(nameof(RootProbe), another));
+        else
+            Assert.Equal((null, null), Of(nameof(RootProbe), another));
+
         Assert.Equal((file, line), Of(nameof(RootProbe)));
     }
 
