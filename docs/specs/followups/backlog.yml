@@ -69,19 +69,20 @@
     phase: 4
     pr: 61
     finding: R1-1
-  target_spec: '026'
+  target_spec: null
   target_phase: null
   depends_on:
   - '010'
   status: open
-  needs_human: false
-  summary: A year of history adds up to 2.75 GB to a full clone (Spec 006 §12.1), over the 1 GB budget
-    in Spec 006 §12; accepted for v1. That is an upper bound from fast-import's packing after a plain
-    git gc; first rerun TheFullSizeEstimate, which now repacks with -a -d -f --window=250 --depth=50,
-    for the real number. Then measure how it splits between run files (583 KB each, 1.7x the estimate)
-    and the daily shard rewrites, then shrink whichever dominates (coarser duration rounding, leaner run
-    lines, a per-shard run table, a smaller default window) before the history schema becomes a public
-    contract at first release.
+  needs_human: true
+  summary: A repacked year of history adds 1 002 MB to a full clone (Spec 010 §11.5), on the 1 GB budget
+    in Spec 006 §12, and check's read misses its 3 s p95 share on real providers (5.5-7.3 s, Spec 010
+    S1). Spec 026 phase 3 cut the read to two requests (fold markers) and halved the pending runs (6 h
+    settle time). Still to do, before the history schema becomes a public contract at first release -
+    rerun TheFullSizeEstimate (~1.5 h) and record in Spec 006 §12.1 how the repacked year splits between
+    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner run
+    lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab and
+    Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
   created: '2026-12-01'
 - id: FU-006-0002
   from:

@@ -92,7 +92,7 @@ No result files at all, or no environment left: XPD058 (§4.9), exit 0. The hist
 
 ### 4.6 History read
 
-1. `HistoryStores.OpenForWrite(context, secrets, config, repoRoot)` (Spec 026 §7). No history remote (`HistoryRemoteResult.UnavailableReason`, Spec 026 §3.1: `ServerUrl` or `Repository` missing, or an Azure DevOps pipeline building a repo outside Azure Repos) → XPD056 with that reason, exit 2. The gate (§4.2) and the guard (§4.3) already passed, so any other refusal here is a bug (exit 70).
+1. `HistoryStores.OpenForWrite(provider, historyRef, repoRoot)` (Spec 026 §7). No history remote (`HistoryRemoteResult.UnavailableReason`, Spec 026 §3.1: `ServerUrl` or `Repository` missing, or an Azure DevOps pipeline building a repo outside Azure Repos) → XPD056 with that reason, exit 2. The gate (§4.2) and the guard (§4.3) already passed, so any other refusal here is a bug (exit 70).
 2. `OpenAsync`. `null` (no ref yet) → no stored aliases; the first append creates the branch (Spec 026 §6.3).
 3. One `ReadManyAsync(["meta.json", "stats/state.json"])`, then `HistoryJson.ReadMeta` and `ReadState`:
    - `NewerMajor` in either → XPD014 and XPD056 ("upgrade Xping"), exit 2. An older CLI never writes into a newer tree (Spec 006 §4).

@@ -67,7 +67,7 @@ public sealed class HistoryViewTests
         MemorySnapshot snapshot = history.Snapshot();
         HistoryView onlyB = await ViewAsync(snapshot, declarationKeys: [b]);
 
-        Assert.Equal(2, snapshot.Batches.Count);
+        Assert.Single(snapshot.Batches);
         Assert.DoesNotContain(HistoryPaths.Shard(a), snapshot.Batches.SelectMany(p => p));
         Assert.Equal([b], onlyB.Entries.Select(e => e.Key));
 
@@ -79,6 +79,60 @@ public sealed class HistoryViewTests
         Assert.Contains(HistoryPaths.Shard(a), snapshot.Batches.SelectMany(p => p));
         Assert.Equal([Fp1], fingerprint.Entries.Select(e => e.Key));
         Assert.Equal(2, fingerprint.Entries[0].Runs);
+    }
+
+    [Fact]
+    public async Task TheHeadShardsAndPendingRunsAreReadInOneBatch()
+    {
+        const string key = "fqn:Acme.Shop.Tests.CartTests.AddsItem";
+        var history = new TestHistory();
+        string folded = history.Add(Day(0), Pass(key));
+        await history.CompactAsync(After(Day(0)));
+        string pending = history.Add(Day(2), Fail(key));
+
+        MemorySnapshot snapshot = history.Snapshot();
+        HistoryView view = await ViewAsync(snapshot, declarationKeys: [key]);
+
+        IReadOnlyList<string> batch = Assert.Single(snapshot.Batches);
+        Assert.Equal([HistoryPaths.Meta, HistoryPaths.State, HistoryPaths.Shard(key), pending], batch);
+        Assert.DoesNotContain(folded, batch);
+        Assert.Equal(2, view.Find(key, Env, null)!.Runs);
+    }
+
+    [Fact]
+    public async Task AForgedFoldMarkerCannotHideAPendingRun()
+    {
+        const string key = "fqn:Acme.Shop.Tests.CartTests.AddsItem";
+        var history = new TestHistory();
+        history.Add(Day(0), Pass(key));
+        await history.CompactAsync(After(Day(0)));
+        string pending = history.Add(Day(2), Fail(key));
+        history.Files[HistoryPaths.FoldMarker(pending)] = [];
+
+        MemorySnapshot snapshot = history.Snapshot();
+        HistoryView view = await ViewAsync(snapshot);
+
+        // state.folded decides: the hidden run costs one more batch, and still counts.
+        Assert.Equal(2, snapshot.Batches.Count);
+        Assert.Equal([pending], snapshot.Batches[1]);
+        Assert.Equal(1, view.Find(key, Env, null)!.FinalFailures);
+    }
+
+    [Fact]
+    public async Task AMissingFoldMarkerOnlyCostsARead()
+    {
+        const string key = "fqn:Acme.Shop.Tests.CartTests.AddsItem";
+        var history = new TestHistory();
+        string folded = history.Add(Day(0), Pass(key));
+        await history.CompactAsync(After(Day(0)));
+        Assert.True(history.Files.Remove(HistoryPaths.FoldMarker(folded)));
+
+        MemorySnapshot snapshot = history.Snapshot();
+        HistoryView view = await ViewAsync(snapshot);
+
+        // Read with the batch, then ignored: it is in state.folded, so it isn't counted twice.
+        Assert.Contains(folded, Assert.Single(snapshot.Batches));
+        Assert.Equal(1, view.Find(key, Env, null)!.Runs);
     }
 
     [Fact]

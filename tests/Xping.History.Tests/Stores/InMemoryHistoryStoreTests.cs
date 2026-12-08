@@ -14,6 +14,9 @@ public sealed class InMemoryHistoryStoreTests : HistoryStoreContract
     protected override Task<IHistoryStore> CreateAsync() =>
         Task.FromResult<IHistoryStore>(new InMemoryHistoryStore(HistoryModels.Producer));
 
+    protected override async Task<int> ChangesAsync(IHistoryStore store) =>
+        await store.OpenAsync(Ct) is { } snapshot ? int.Parse(snapshot.Version, System.Globalization.CultureInfo.InvariantCulture) : 0;
+
     [Fact]
     public async Task MetaRecordsTheProducerAndTheClock()
     {

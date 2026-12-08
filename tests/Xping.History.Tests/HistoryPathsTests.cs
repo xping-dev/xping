@@ -15,4 +15,11 @@ public sealed class HistoryPathsTests
         Assert.Equal(shard, HistoryPaths.Shard("fp:pin@Shop.SqlCartTests#2"));
         Assert.Equal(HistoryPaths.Shard("fqn:Shop.T.M"), HistoryPaths.Shard("fqn:Shop.T.M#case"));
     }
+
+    [Fact]
+    public void AFoldMarkerIsNamedAsItsRunFile()
+    {
+        Assert.Equal("stats/folded/abc-1-1-1e110b91.json", HistoryPaths.FoldMarker("runs/abc-1-1-1e110b91.json"));
+        Assert.Throws<ArgumentException>(() => HistoryPaths.FoldMarker("stats/state.json"));
+    }
 }

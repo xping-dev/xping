@@ -18,9 +18,11 @@ public static class HistoryCompaction
 {
     /// <summary>
     /// How long after its job started a run becomes eligible (§7.6 step 2), so a run started before an
-    /// eligible one has normally landed. Fixed in code.
+    /// eligible one has normally landed. Fixed in code. Six hours, the longest a hosted job runs on
+    /// GitHub and Azure DevOps: shorter than a day, so a daily compaction leaves at most about a day of
+    /// pending runs for <c>check</c> to read (FU-006-0001), not two.
     /// </summary>
-    public static TimeSpan SettleTime { get; } = TimeSpan.FromHours(24);
+    public static TimeSpan SettleTime { get; } = TimeSpan.FromHours(6);
 
     /// <summary>Reads what a compaction needs from a snapshot, in two batches, and plans it.</summary>
     /// <param name="snapshot">The history.</param>

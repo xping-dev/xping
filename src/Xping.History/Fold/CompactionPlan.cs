@@ -70,7 +70,7 @@ public sealed class CompactionPlan
 
     /// <summary>
     /// The changes for <c>IHistoryStore.CommitCompactionAsync</c>: every shard and <c>state.json</c>
-    /// serialized, and a null for each file to delete.
+    /// serialized, an empty fold marker for each run folded (§6.4), and a null for each file to delete.
     /// </summary>
     /// <returns>The changes by path; empty for an empty plan.</returns>
     /// <exception cref="HistoryWriteException">A file readers would reject, such as one over the size limit; the message names it.</exception>
@@ -91,6 +91,15 @@ public sealed class CompactionPlan
 
         foreach (string run in DeletedRuns)
             changes[run] = null;
+
+        // The fold markers follow state.folded (§6.4): one for each run folded and kept, none for a run
+        // retention deletes. A run folded and pruned in this compaction (backfill of old jobs) never
+        // gets one; a dropped run was never folded and has none.
+        var pruned = new HashSet<string>(DeletedRuns.Except(DroppedRuns, StringComparer.Ordinal), StringComparer.Ordinal);
+        foreach (string run in FoldedRuns.Where(r => !pruned.Contains(r)))
+            changes[HistoryPaths.FoldMarker(run)] = ReadOnlyMemory<byte>.Empty;
+        foreach (string run in pruned.Except(FoldedRuns, StringComparer.Ordinal))
+            changes[HistoryPaths.FoldMarker(run)] = null;
 
         changes[HistoryPaths.State] = Write(HistoryPaths.State, () => HistoryJson.Write(State));
         return changes;

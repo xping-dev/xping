@@ -63,4 +63,9 @@ internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCi
     public SummaryTarget SummaryTarget { get; init; } = new NoSummaryTarget("FAKE_SUMMARY", SummaryVariableProblem.Unset);
 
     public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) => SummaryTarget;
+
+    /// <summary>The result <see cref="HistoryRemote"/> returns; no remote by default.</summary>
+    public HistoryRemoteResult HistoryRemoteResult { get; init; } = HistoryRemoteResult.Unavailable("the fake adapter has no history remote");
+
+    public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets) => HistoryRemoteResult;
 }

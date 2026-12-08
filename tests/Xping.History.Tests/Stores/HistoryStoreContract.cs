@@ -22,6 +22,74 @@ public abstract class HistoryStoreContract
     /// <summary>An empty store: no history.</summary>
     protected abstract Task<IHistoryStore> CreateAsync();
 
+    /// <summary>How many atomic changes (commits, for git) the store has taken so far.</summary>
+    protected abstract Task<int> ChangesAsync(IHistoryStore store);
+
+    [Fact]
+    public async Task ABatchAppendIsOneCommit()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        int before = await ChangesAsync(store);
+
+        IReadOnlyList<AppendResult> results = await store.AppendRunsAsync([new(RunB, Bytes("b")), new("runs/c.json", Bytes("c"))], Ct);
+
+        Assert.Equal([AppendResult.Added, AppendResult.Added], results);
+        Assert.Equal(before + 1, await ChangesAsync(store));
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([RunA, RunB, "runs/c.json"], snapshot.List(HistoryPaths.Runs));
+        Assert.Equal("c", await TextAsync(snapshot, "runs/c.json"));
+    }
+
+    [Fact]
+    public async Task ABatchAppendReportsExistingPathsAsAlreadyExists()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("first"), Ct);
+
+        IReadOnlyList<AppendResult> results = await store.AppendRunsAsync([new(RunB, Bytes("b")), new(RunA, Bytes("second"))], Ct);
+
+        Assert.Equal([AppendResult.Added, AppendResult.AlreadyExists], results);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal("first", await TextAsync(snapshot, RunA));
+        Assert.Equal("b", await TextAsync(snapshot, RunB));
+    }
+
+    [Fact]
+    public async Task ABatchOfExistingPathsWritesNothing()
+    {
+        IHistoryStore store = await CreateAsync();
+        await store.AppendRunAsync(RunA, Bytes("a"), Ct);
+        int before = await ChangesAsync(store);
+
+        IReadOnlyList<AppendResult> results = await store.AppendRunsAsync([new(RunA, Bytes("again"))], Ct);
+
+        Assert.Equal([AppendResult.AlreadyExists], results);
+        Assert.Equal(before, await ChangesAsync(store));
+    }
+
+    [Fact]
+    public async Task ADuplicatePathInOneBatchIsRefused()
+    {
+        IHistoryStore store = await CreateAsync();
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunsAsync([new(RunA, Bytes("a")), new(RunA, Bytes("b"))], Ct));
+
+        Assert.Null(await store.OpenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ABatchOverTheFileLimitIsRefused()
+    {
+        IHistoryStore store = await CreateAsync();
+        KeyValuePair<string, ReadOnlyMemory<byte>>[] files =
+            [.. Enumerable.Range(0, AppendLimits.MaxFiles + 1).Select(i => new KeyValuePair<string, ReadOnlyMemory<byte>>($"runs/{i}.json", Bytes("x")))];
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunsAsync(files, Ct));
+
+        Assert.Null(await store.OpenAsync(Ct));
+    }
+
     [Fact]
     public async Task AnEmptyStoreHasNoHistory()
     {
@@ -89,6 +157,21 @@ public abstract class HistoryStoreContract
         await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunAsync(path, Bytes("x"), Ct));
 
         Assert.Null(await store.OpenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AppendInASubfolderOfRunsIsRefused()
+    {
+        IHistoryStore store = await CreateAsync();
+        Assert.Equal(AppendResult.Added, await store.AppendRunAsync("runs/a", Bytes("leaf"), Ct));
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunAsync("runs/a/b.json", Bytes("x"), Ct));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunsAsync(
+            [new("runs/c", Bytes("x")), new("runs/c/d.json", Bytes("y"))], Ct));
+
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal("leaf", await TextAsync(snapshot, "runs/a"));
+        Assert.Null(await snapshot.ReadAsync("runs/c", Ct));
     }
 
     [Fact]
